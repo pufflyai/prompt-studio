@@ -330,9 +330,9 @@ test("user bindings persist through the preference adapter and reset removes the
     },
   };
   const first = createWorkbench({ preferencePersistence: persistence });
-  await first.keyboard.setAssignment("test", { keybinding: "Alt+Shift+U" });
+  await first.keyboard.setAssignment("test", { keybinding: "Alt+F12" });
   const second = createWorkbench({ preferencePersistence: persistence });
-  expect(second.keyboard.getAssignment("test")).toEqual({ keybinding: "Alt+Shift+U" });
+  expect(second.keyboard.getAssignment("test")).toEqual({ keybinding: "Alt+F12" });
   await second.keyboard.resetAssignment("test");
   expect(second.keyboard.getAssignment("test")).toBeUndefined();
 });
@@ -345,6 +345,37 @@ test("rebinding rejects direct collisions and prefix aliases without changing sa
   expect(core.keyboard.getAssignment("workbench.keyboard.tab.1")).toBeUndefined();
   await core.keyboard.setAlias("one", "P");
   await expect(core.keyboard.setAlias("two", "PL")).rejects.toThrow("prefix");
+});
+
+test("personal shortcuts cannot claim keys used in another view or restore an occupied default", async () => {
+  const { core } = setup();
+  const tab = "workbench.keyboard.tab.1";
+  const other = "context-action";
+  core.commands.registerCommand({ id: other, label: "Context action" }, { execute() {} });
+  core.keybindings.registerKeybinding({
+    id: other,
+    action: { kind: "command", commandId: other },
+    keybinding: "Alt+F8",
+    when: "otherView",
+  });
+  await expect(core.keyboard.setAssignment(tab, { keybinding: "Alt+F8" })).rejects.toThrow("Context action");
+  await core.keyboard.setAssignment(tab, { keybinding: "Alt+F9" });
+  await core.keyboard.setAssignment(other, { keybinding: "Alt+Shift+1" });
+  await expect(core.keyboard.resetAssignment(tab)).rejects.toThrow("Context action");
+  expect(core.keyboard.getAssignment(tab)?.keybinding).toBe("Alt+F9");
+  await core.keyboard.resetAssignment(other);
+  const later = core.keybindings.registerKeybinding({
+    id: "later",
+    label: "Later extension",
+    action: { kind: "command", commandId: other },
+    keybinding: "Alt+Shift+1",
+  });
+  await expect(core.keyboard.resetAssignment(tab)).rejects.toThrow("Later extension");
+  later.dispose();
+  await expect(core.keyboard.setAssignment(tab, { keybinding: "Alt+Shift+space" })).rejects.toThrow("assigned");
+  await expect(core.keyboard.setAssignment(tab, { keybinding: "Alt+Shift+space K" })).rejects.toThrow("assigned");
+  await core.keyboard.resetAssignment(tab);
+  expect(core.keyboard.getAssignment(tab)).toBeUndefined();
 });
 
 test("move flow changes nothing until a destination is selected and preserves presentation identity", async () => {

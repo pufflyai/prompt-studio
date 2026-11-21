@@ -1,10 +1,15 @@
+import { getKeybindingSteps } from "../../registries/keybindings/keybinding-registry";
 import {
   readShortcutPreferences,
   SHORTCUT_PREFERENCE_KEY,
   type ShortcutAssignment,
 } from "../../registries/keybindings/shortcut-preferences";
 import type { WorkbenchCore } from "../../workbench-core-types";
-import { validateShortcutAlias, validateShortcutAssignment } from "./shortcut-validation";
+import {
+  validateDirectShortcutCollision,
+  validateShortcutAlias,
+  validateShortcutAssignment,
+} from "./shortcut-validation";
 export const createKeyboardPreferences = (getCore: () => WorkbenchCore, refresh: () => void) => ({
   getAssignment(id: string) {
     return readShortcutPreferences(getCore().preferences).overrides[id];
@@ -23,6 +28,10 @@ export const createKeyboardPreferences = (getCore: () => WorkbenchCore, refresh:
   async resetAssignment(id: string) {
     const core = getCore();
     const config = readShortcutPreferences(core.preferences);
+    if (!config.overrides[id]) return;
+    const declared = core.keybindings.listKeybindings().find((binding) => core.keybindings.getId(binding) === id);
+    const steps = getKeybindingSteps(declared?.keybinding ?? "");
+    if (!declared?.layer && steps.length) validateDirectShortcutCollision(core, id, steps);
     const overrides = { ...config.overrides };
     delete overrides[id];
     await core.preferences.setValue(SHORTCUT_PREFERENCE_KEY, { ...config, overrides }, { scope: "user" });

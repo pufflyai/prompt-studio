@@ -1,6 +1,11 @@
 import { normalizeHotkey, validateHotkey } from "@tanstack/hotkeys";
+import { withNamedKeyCase } from "pstdio-api-contracts";
 import { getKeybindingSteps, isTypingKeybinding } from "../../registries/keybindings/keybinding-registry";
-import { type ShortcutAssignment, sharedShortcutLayer } from "../../registries/keybindings/shortcut-preferences";
+import {
+  readShortcutPreferences,
+  type ShortcutAssignment,
+  sharedShortcutLayer,
+} from "../../registries/keybindings/shortcut-preferences";
 import type { WorkbenchCore } from "../../workbench-core-types";
 
 export const validateShortcutAlias = (aliases: Record<string, string>, id: string, alias: string) => {
@@ -13,12 +18,25 @@ export const validateShortcutAlias = (aliases: Record<string, string>, id: strin
   )
     throw new Error("An alias cannot share a prefix with another extension.");
 };
+// A temporarily unavailable command still owns its keys when its view regains focus.
+export const validateDirectShortcutCollision = (core: WorkbenchCore, id: string, steps: string[]) => {
+  const key = steps.map((step) => normalizeHotkey(step)).join(" ");
+  const { overrides } = readShortcutPreferences(core.preferences);
+  const collision = core.keyboard.catalog().find((candidate) => {
+    if (candidate.id === id || overrides[candidate.id]?.disabled || candidate.binding.layer) return false;
+    const other = getKeybindingSteps(candidate.binding.keybinding)
+      .map((step) => normalizeHotkey(step))
+      .join(" ");
+    return other && (other === key || other.startsWith(`${key} `) || key.startsWith(`${other} `));
+  });
+  if (collision) throw new Error(`Already assigned to ${collision.label}.`);
+};
 export const validateShortcutAssignment = (core: WorkbenchCore, id: string, assignment: ShortcutAssignment) => {
   if (assignment.disabled) return;
   const binding = core.keybindings.listCatalog().find((binding) => core.keybindings.getId(binding) === id);
   const assigned = assignment.layer === "direct" ? undefined : (assignment.layer ?? binding?.layer);
   const layer = assigned ? sharedShortcutLayer(assigned) : undefined;
-  const steps = getKeybindingSteps(assignment.keybinding ?? binding?.keybinding ?? "");
+  const steps = getKeybindingSteps(assignment.keybinding ?? binding?.keybinding ?? "").map(withNamedKeyCase);
   if (!steps.length) return;
   if (layer) {
     if (steps.some((step) => !(/^[a-z0-9]$/i.test(step) || step === "ArrowLeft" || step === "ArrowRight")))
@@ -34,17 +52,7 @@ export const validateShortcutAssignment = (core: WorkbenchCore, id: string, assi
   }
   for (const step of steps) if (!validateHotkey(step).valid) throw new Error(`Invalid shortcut: ${step}`);
   if (isTypingKeybinding(steps)) throw new Error("Add Ctrl, Cmd or Alt. A key alone or with Shift types text.");
-  const key = steps.map((step) => normalizeHotkey(step)).join(" ");
-  const collision = core.keyboard.catalog().find(
-    (candidate) =>
-      candidate.id !== id &&
-      !candidate.disabled &&
-      !candidate.binding.layer &&
-      getKeybindingSteps(candidate.binding.keybinding)
-        .map((step) => normalizeHotkey(step))
-        .join(" ") === key,
-  );
-  if (collision) throw new Error(`Already assigned to ${collision.label}.`);
+  validateDirectShortcutCollision(core, id, steps);
   if (steps.some((step) => /^(Escape|Enter|ArrowLeft|ArrowRight)$/i.test(step)))
     throw new Error("Use a modifier for a direct navigation shortcut.");
 };
