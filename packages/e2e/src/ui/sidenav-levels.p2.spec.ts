@@ -1,5 +1,6 @@
 import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket } from "../helpers/planner-api";
+import { nativePublicTextEditor } from "../helpers/verify-public-text-editor";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 import { leaveSidenavLevel } from "./helpers/sidenav-navigation";
@@ -16,7 +17,7 @@ test("Notes and Sidenav levels keep rows users pinned to the header", async ({ p
   const ticket = await createPlannerTicket(request, uiOrigin, project.id, { content: "Sidenav level ticket" });
   const noteResponse = await request.post(
     `${uiOrigin}/v1/projects/${project.id}/extensions/commands/pstdio.notes.command.notes.create/execute`,
-    { data: { params: { title: "Level note" }, source: "api" } },
+    { data: { params: { title: "Existing note" }, source: "api" } },
   );
   expect(noteResponse.ok()).toBe(true);
   expect((await noteResponse.json()).outcome.status).toBe("success");
@@ -63,6 +64,22 @@ test("Notes and Sidenav levels keep rows users pinned to the header", async ({ p
   await row("Notes").click();
   await expect(row("Sessions")).toBeVisible();
   await expect(headerRows).toHaveText(["Search", "Tickets", "Home"]);
+  await sidenav.getByText("Notes", { exact: true }).hover();
+  const navReads: string[] = [];
+  const trackNotes = (req: import("@playwright/test").Request) => {
+    if (req.url().includes("pstdio.notes.view.note-list.tree.body/execute")) navReads.push(req.url());
+  };
+  page.on("request", trackNotes);
+  const editor = nativePublicTextEditor(page);
+  try {
+    await sidenav.getByRole("button", { name: "New note", exact: true }).click();
+    await expect(row("New note")).toBeVisible();
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    expect(navReads).toHaveLength(1);
+  } finally {
+    page.off("request", trackNotes);
+  }
+  await editor.fill("Level note");
   await expect(row("Level note")).toBeVisible({ timeout: 15_000 });
   // Individual notes are data; the Notes collection can be hidden from the customize menu.
   await row("Search").click({ button: "right" });
