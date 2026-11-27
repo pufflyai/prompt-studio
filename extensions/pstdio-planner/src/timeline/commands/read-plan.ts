@@ -27,6 +27,7 @@ export interface PlanDisplay extends MilestoneDisplay {
 type PlanReadInput = Pick<Partial<KanbanRendererQueryParams>, "filter" | "page"> & {
   display?: PlanDisplay;
   ticketId?: string;
+  includeSavedViews?: boolean;
 };
 
 const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
@@ -172,7 +173,10 @@ const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
         : { ...summarizeSection(section, view.tags, null), globalCounts: undefined };
     }),
     projectId: ctx.projectId,
-    savedViews: input.ticketId ? { views: [], defaultViewId: null } : await ctx.views.list(timelineBoard),
+    savedViews:
+      input.ticketId || input.includeSavedViews === false
+        ? { views: [], defaultViewId: null }
+        : await ctx.views.list(timelineBoard),
     ticketRows: planTicketRows(view, page.rows),
     ticketAttributes: view.result.attributes,
     page: view.result.page,
@@ -188,6 +192,7 @@ export const readPlanCommand = defineCommand({
     page: params.json<KanbanRendererQueryParams["page"]>(),
     display: params.json<PlanDisplay>(),
     ticketId: params.text(),
+    includeSavedViews: params.boolean(),
   },
   async run(ctx, input) {
     await ensureTicketStorage(ctx);
