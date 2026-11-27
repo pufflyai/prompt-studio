@@ -11,6 +11,7 @@ import {
   reviewSummaryBadgeItems,
 } from "./review-request-summary";
 import { readTicketFilterStatistics } from "./ticket-filter-statistics";
+import { ticketViewComputedFields } from "./ticket-view-fields";
 import {
   appendLegacyPullRequestBadges,
   loadTicketLinkedResources,
@@ -45,7 +46,19 @@ export const readTicketViewPage = async (
   // The same bounded review counts supply the card badges and the selected attribute.
   const reuseReviewCounts = showReviews && scope.fields?.includes("reviewRequests");
   if (reuseReviewCounts) scope.fields = scope.fields?.filter((field) => field !== "reviewRequests");
-  const selected = await readCollectionPage(ctx.storage, scope);
+  // Do not inspect relationships belonging only to unselected attributes.
+  // Filter statistics read the shared scope later and still need every filterable field.
+  const selected = await readCollectionPage(ctx.storage, {
+    ...scope,
+    computed: ticketViewComputedFields(scope.computed ?? {}, [
+      ...(scope.fields ?? Object.keys(scope.computed ?? {})).map((field) => ({ field })),
+      ...(scope.groups ?? []).map(({ indexField }) => ({ field: indexField })),
+      scope.where,
+      scope.search,
+      scope.visible,
+      scope.orderBy,
+    ]),
+  });
   const tickets = selected.records.flatMap(({ fields }) => {
     const ticket = ticketQuerySummary(fields);
     return ticket ? [ticket] : [];

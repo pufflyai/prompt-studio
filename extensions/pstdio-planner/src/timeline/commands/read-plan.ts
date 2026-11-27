@@ -16,6 +16,7 @@ import { planPlacements } from "./placement-store";
 import { planPageRows } from "./plan-page-rows";
 import { planQuerySummary } from "./plan-query-summary";
 import { planReadWindow } from "./plan-read-window";
+import { planTicketRows } from "./plan-ticket-rows";
 import { readTrack } from "./track-commands";
 
 export interface PlanDisplay extends MilestoneDisplay {
@@ -127,7 +128,7 @@ const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
       "milestone",
       "milestoneDate",
       "milestoneState",
-      "needsAttention",
+      "hasUnfinishedDependent",
       "reviewRequests",
       "blockedReason",
       "independentBlockedReason",
@@ -172,7 +173,7 @@ const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
     }),
     projectId: ctx.projectId,
     savedViews: input.ticketId ? { views: [], defaultViewId: null } : await ctx.views.list(timelineBoard),
-    ticketRows: view.result.rows,
+    ticketRows: planTicketRows(view, page.rows),
     ticketAttributes: view.result.attributes,
     page: view.result.page,
   };
