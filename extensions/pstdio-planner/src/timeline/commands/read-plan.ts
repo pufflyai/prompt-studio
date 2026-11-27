@@ -29,7 +29,8 @@ type PlanReadInput = Pick<Partial<KanbanRendererQueryParams>, "filter" | "page">
 };
 
 const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
-  const workflow = usableWorkflowStatuses(await readWorkflowStatuses(ctx));
+  const [statuses] = await Promise.all([readWorkflowStatuses(ctx), ensureDefaultTags(ctx.storage)]);
+  const workflow = usableWorkflowStatuses(statuses);
   const display = input.display;
   const hidden = Boolean(
     display?.collapsedMilestones?.length ||
@@ -139,9 +140,11 @@ const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
   });
   if (view.tickets.some(({ id }) => typeof view.projections.get(id)?.planPosition !== "string"))
     throw new Error("Timeline execution order is stale; restart the query with a numeric offset");
-  const page = await planPageRows(ctx, view, executionOffset);
-  // Selection outside the visible window needs only its row and section.
-  const summary = input.ticketId ? undefined : await planQuerySummary(ctx.storage, view, executionOffset !== undefined);
+  const [page, summary] = await Promise.all([
+    planPageRows(ctx, view, executionOffset),
+    // Selection outside the visible window needs only its row and section.
+    input.ticketId ? undefined : planQuerySummary(ctx.storage, view, executionOffset !== undefined),
+  ]);
   const deadlines = [...view.metadata.deadlines, null].filter(
     (deadline) => !input.ticketId || page.rows.some((row) => row.deadlineId === (deadline?.id ?? null)),
   );
@@ -187,7 +190,6 @@ export const readPlanCommand = defineCommand({
   },
   async run(ctx, input) {
     await ensureTicketStorage(ctx);
-    await ensureDefaultTags(ctx.storage);
     // Restart from placement initialization when a move invalidates an internally pinned read.
     return readStableTicketPage(
       Boolean(input.page?.cursor) || input.page?.revision !== undefined,
