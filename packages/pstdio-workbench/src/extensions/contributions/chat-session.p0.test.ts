@@ -690,6 +690,22 @@ test("an accepted native command that fails later returns its input to the compo
   expect(session.getSnapshot().draft.text).toBe("/fail\n\nNewer");
 });
 
+test("a native failure received before its action response keeps the returned input in the composer", async () => {
+  const accepted = deferred<{ snapshot: { sentTag: null } }>();
+  const session = createChatSession({ query: async () => ({}), action: () => accepted.promise });
+  const failed = { text: "/fail", attachments: [{ id: "A", name: "A.txt" }], values: { model: "current" } };
+  session.changeDraft(failed);
+  const submission = session.run({ type: "submit", ...failed });
+  expect(session.getSnapshot().sending).toBe(true);
+  session.accept({ revision: 0, recoverDraft: failed });
+  expect(session.getSnapshot().draft).toEqual(failed);
+  accepted.resolve({ snapshot: { sentTag: null } });
+  await submission;
+  expect(session.getSnapshot().sending).toBe(false);
+  expect(session.getSnapshot().pending).toBeUndefined();
+  expect(session.getSnapshot().draft).toEqual(failed);
+});
+
 test("consecutive identical submissions keep distinct pending rows and consume separate canonical echoes", async () => {
   const session = createChatSession({ query: async () => ({}), action: async () => ({}) });
   const action = { type: "submit" as const, text: "Same", attachments: [], values: {} };

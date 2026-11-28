@@ -178,7 +178,9 @@ export const createChatSession = (input: ChatSessionInput) => {
     // An accepted native command can fail later; its input comes back like a failed send.
     recover: (failed) => {
       const returned = returnFailedChatInput(state.draft, failed);
-      if (returned !== state.draft) drafts.change(returned);
+      // A fast failure can arrive before its accepted action response. Even identical
+      // returned input must count as an edit so that response cannot clear it.
+      if (returned !== state.draft || state.sending) drafts.change(returned);
     },
   });
   const pin = () => (finite.query.isDisposed() ? () => {} : finite.query.subscribe(() => {}, { automatic: false }));
