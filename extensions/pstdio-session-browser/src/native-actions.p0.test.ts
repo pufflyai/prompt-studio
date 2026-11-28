@@ -119,6 +119,7 @@ test("tagged native input invokes the public operation once, keeps saved request
   const result = await act(ctx, {
     renderer,
     draftKey: "s",
+    draftClientId: "invoking-host",
     action: { type: "submit", text: "Keep the full objective", attachments: [], values: tagged },
   });
   expect(invokes).toEqual([["s", { kind: "command", text: "/goal Keep the full objective" }, "agent"]]);
@@ -129,6 +130,7 @@ test("tagged native input invokes the public operation once, keeps saved request
   const saved = await readNativeSubmissions(ctx, "s");
   expect(saved[0]?.body.draft).toMatchObject({ text: "Keep the full objective", values: tagged });
   expect(saved[0]?.value.previousRequest).toBe("before");
+  expect(saved[0]?.value.draftClientId).toBe("invoking-host");
 });
 
 test("hiding a submitted reference keeps its record and refuses another session's record", async () => {

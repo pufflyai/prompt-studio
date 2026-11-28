@@ -130,12 +130,13 @@ test("a hidden native command is deleted once the session moves past it; a faile
     "b",
     true,
     "c",
+    "owner",
   );
   const failed = { status: "failed", lastRequestStarted: "c" };
-  await confirmNativeInputs(ctx, "s", failed, async () => false);
+  await confirmNativeInputs(ctx, "s", failed, async () => false, "owner");
   expect((await readNativeSubmissions(ctx, "s"))[0]?.value.state).toBe("pending");
-  await confirmNativeInputs(ctx, "s", failed, returnInput);
-  await confirmNativeInputs(ctx, "s", failed, returnInput);
+  await confirmNativeInputs(ctx, "s", failed, returnInput, "owner");
+  await confirmNativeInputs(ctx, "s", failed, returnInput, "owner");
   expect(returned).toEqual([{ text: "/goal Ship", attachments: [], values: {} }]);
   expect((await nativePresentation(ctx, "s", undefined, "agent", undefined, failed)).notice).toContain("failed");
 });

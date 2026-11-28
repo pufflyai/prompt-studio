@@ -126,8 +126,15 @@ Refresh events follow the normal native renderer path. When an accepted operatio
 later, the watch can write a versioned `recoverDraft` event with that input. The host
 returns its text and files to the composer ahead of any newer typing, as for a failed
 send; input already in the composer is left alone. There is no restore prompt or
-saved-draft synchronization. Delivery has no acknowledgement: closing a watch before
-the host applies the event can leave only the failure notice in the conversation.
+saved-draft synchronization. The host carries its retained native owner's opaque
+`draftClientId` on query, action and watch requests. Sessions records that identity with
+the accepted native input and only its matching watch may emit or consume recovery.
+Main/Side remounts and reconnects keep the same owner; an authorized new-session
+replacement transfers it. Other browser or desktop owners cannot receive or consume
+that input. Closing the owner or reloading creates a new identity, so recovery is no
+longer delivered and the command's failure remains visible. Delivery has no
+acknowledgement: a disconnect after writing but before application can also leave
+only that failure notice. No saved drafts are synchronized or restored across owners.
 
 Use `ctx.sessions.getConversation`, `getConversationSources`, `stream`,
 `getQueuedMessages` and `getHarnessCommands`; do not duplicate transcripts or

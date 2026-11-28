@@ -12,7 +12,7 @@ export const nativeSubmissionIndex: StorageRecordIndex = {
   name: "native-inputs",
   fields: {
     sessionId: { path: ["sessionId"], type: "string" },
-    // Records written before PS-1405 carry draftClientId; the index keeps its declared shape.
+    // A retained native owner receives only the failed input it submitted.
     draftClientId: { path: ["draftClientId"], type: "string" },
     state: { path: ["state"], type: "string" },
     createdAt: { path: ["createdAt"], type: "string" },
@@ -22,6 +22,7 @@ export const nativeSubmissionIndex: StorageRecordIndex = {
 };
 interface NativeSubmission {
   sessionId: string;
+  draftClientId?: string;
   fileId: string;
   previousRequest: string | null;
   requestStarted?: string | null;
@@ -43,6 +44,7 @@ export const saveNativeSubmission = async (
   previousRequest: string | null,
   started: boolean,
   requestStarted?: string | null,
+  draftClientId?: string,
 ) => {
   const file = await ctx.storage.files.put({
     name: "native-input.json",
@@ -51,6 +53,7 @@ export const saveNativeSubmission = async (
   });
   const submission: NativeSubmission = {
     sessionId: id,
+    ...(draftClientId && { draftClientId }),
     fileId: file.id,
     previousRequest,
     ...(requestStarted !== undefined && { requestStarted }),
@@ -122,6 +125,7 @@ export const confirmNativeInputs = async (
   session: { status: string; lastRequestStarted: string | null },
   /** Resolves false when the watch closed before the input was written. */
   returnInput: (draft: ChatDraft) => Promise<boolean>,
+  draftClientId?: string,
 ) => {
   if (["in_progress", "awaiting_input", "queued"].includes(session.status)) return;
   const page = await ctx.storage.records.query({
@@ -143,6 +147,8 @@ export const confirmNativeInputs = async (
       await updateNativeSubmission(ctx, record.recordId, { state: "confirmed" });
       continue;
     }
+    // Another host may observe this session first. It must neither receive nor consume this input.
+    if (!draftClientId || value.draftClientId !== draftClientId) continue;
     const { draft, operation } = JSON.parse(
       new TextDecoder().decode(await ctx.storage.files.getBytes(value.fileId)),
     ) as NativeSubmissionBody;
