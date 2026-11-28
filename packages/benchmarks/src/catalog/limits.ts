@@ -45,6 +45,12 @@ export const retainedLimit = (scenario: string, metric: string, platform: string
       value: 1_000,
       evidence: "User-approved 2026-11-27 in PS-309: New note under 1,000 ms with 100 notes on Apple Silicon Chromium",
     };
+  if (scenario === "B4" && metric === "session-return")
+    return {
+      value: 250,
+      evidence:
+        "Requested 2026-11-28 after PS-1363 rebuilt transcripts on every session tab switch; B4 foreground limits are delegated",
+    };
   if (scenario === "B2" && metric === "extensions-ready")
     return {
       value: 1_800,
