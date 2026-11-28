@@ -1,4 +1,4 @@
-import type { ApprovalRequest, SessionMessage } from "@pstdio/sdk/extensions";
+import type { ApprovalRequest, ChatDraft, SessionMessage } from "@pstdio/sdk/extensions";
 import {
   applySessionMessagePatch,
   type ChatRendererEvent,
@@ -26,6 +26,7 @@ import { executionNotice, type readSessionSnapshot } from "./snapshot";
 
 type ChatWatchUpdate =
   | { snapshot: ChatRendererSnapshot }
+  | { recoverDraft: ChatDraft }
   | { patch: Extract<ChatRendererEvent, { patch: unknown }>["patch"] };
 
 export const approvalSnapshot = (approval?: ApprovalRequest): ChatRendererSnapshot["approval"] => {
@@ -260,7 +261,9 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
     }
     await write(snapshot);
     if (result.sessionRead || result.marks.some(([field]) => field === "storage"))
-      await confirmNativeInputs(ctx, id, session);
+      await confirmNativeInputs(ctx, id, session, (recoverDraft) =>
+        writeEvent({ recoverDraft }).then(() => !ctx.signal.aborted),
+      );
   };
   try {
     stopMetadata = metadata.observe(changed);
