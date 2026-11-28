@@ -706,6 +706,25 @@ test("a native failure received before its action response keeps the returned in
   expect(session.getSnapshot().draft).toEqual(failed);
 });
 
+test.each([false, true])("early tagged-command recovery preserves only newer typing (%s)", async (edited) => {
+  const accepted = deferred<{ snapshot: { sentTag: null } }>();
+  const session = createChatSession({ query: async () => ({}), action: () => accepted.promise });
+  const original = { text: "Ship", attachments: [{ id: "A", name: "A.txt" }], values: { model: "old" } };
+  session.changeDraft(original);
+  const submission = session.run({ type: "submit", ...original });
+  session.changeDraft({ ...(edited && { text: "Newer" }), values: { model: "current" } });
+  session.accept({ revision: 0, recoverDraft: { text: "/goal Ship", attachments: original.attachments, values: {} } });
+  const expected = {
+    text: edited ? "/goal Ship\n\nNewer" : "/goal Ship",
+    attachments: original.attachments,
+    values: { model: "current" },
+  };
+  expect(session.getSnapshot().draft).toEqual(expected);
+  accepted.resolve({ snapshot: { sentTag: null } });
+  await submission;
+  expect(session.getSnapshot().draft).toEqual(expected);
+});
+
 test("consecutive identical submissions keep distinct pending rows and consume separate canonical echoes", async () => {
   const session = createChatSession({ query: async () => ({}), action: async () => ({}) });
   const action = { type: "submit" as const, text: "Same", attachments: [], values: {} };
