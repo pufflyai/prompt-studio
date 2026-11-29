@@ -1,0 +1,47 @@
+name: Release native command diagnostic
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native_commands:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-noble
+      options: --user 1001 --init --ipc=host
+    env:
+      NX_DAEMON: "false"
+      CI_PROFILE: production
+      CI_PRIORITY: P2
+      TEST_PRIORITIES: P2
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 4301222b382a31587fdf1b93f486063805dc33d0
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26.7.0"
+      - name: Setup Bun
+        run: node scripts/ci/setup-container-bun.ts
+      - uses: ./.github/actions/setup-ci-cache
+        with:
+          profile: playwright
+      - name: Execute the complete owning command plan once
+        shell: bash
+        run: |
+          set +e
+          bun scripts/test.ts --file packages/e2e/src/ui/harness-commands.p2.spec.ts
+          command_status=$?
+          find test-results/ci/planned -name results.json -exec cat {} \;
+          exit "$command_status"
+      - name: Preserve execution reports and browser traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-command-recovery-attempt-${{ github.run_attempt }}
+          path: |
+            test-results/ci
+            packages/e2e/test-results
+          if-no-files-found: error
