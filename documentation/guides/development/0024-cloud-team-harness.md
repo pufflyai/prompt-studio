@@ -69,7 +69,7 @@ managed. `test` is destructive: it releases policy and removes the member. Start
 another complete run. `down` can also clean a partially provisioned pair using its saved state.
 Default lifetime is 60 minutes (`--minutes 10..120`). Do not copy real device credentials into it.
 
-[ADR0169](../../adrs/0169-temporary-cloud-team-bootstrap.md) records why this local app lifecycle currently uses operator bootstrap rather than generic test-command dispatch. No controller deployment or credentials change is required.
+[ADR 0172](../../adrs/0172-temporary-cloud-team-bootstrap.md) records why this local app lifecycle currently uses operator bootstrap rather than generic test-command dispatch. No controller deployment or credentials change is required.
 
 The native apps listen on port 3030 inside their separate pods. This runner qualifies public host APIs
 and extension commands; it does not provide simultaneous browser preview links or automate clicks in
