@@ -1,12 +1,27 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
-import { matchesPlatform, quarantineRegistry } from "../../../../scripts/ci/test-quarantine";
+
+interface QuarantineCase {
+  runner: string;
+  file: string;
+  name: string;
+  platforms: string[];
+  arch?: string;
+  failureMessageIncludes?: string[];
+}
 
 export const verifyHarnessUpgradeSignals = async (input: string, output: string) => {
   const file = "packages/e2e/src/packaged/packaged-harness-smoke.ts";
   const runner = "packaged-harness-upgrade";
-  const selected = quarantineRegistry.filter(
-    (entry) => entry.runner === runner && entry.file === file && matchesPlatform(entry, process.platform, process.arch),
+  const registry: QuarantineCase[] = await Bun.file(
+    new URL("../../../../scripts/ci/test-quarantine.json", import.meta.url),
+  ).json();
+  const selected = registry.filter(
+    (entry) =>
+      entry.runner === runner &&
+      entry.file === file &&
+      entry.platforms.includes(process.platform) &&
+      (!entry.arch || entry.arch === process.arch),
   );
   const results: { name: string; status: string; error?: string }[] = [];
   const errors: string[] = [];
