@@ -58,7 +58,7 @@ test("a deadline moved to the future during initialization is visible in the ret
   expect(result.sections.find(({ deadline: d }) => d?.id === deadline.id)?.deadline?.date).toBe(addDays(today, 1));
 });
 
-test("a deadline edit after the query snapshot rejects the stale visibility filter", async () => {
+test("a deadline edit after the query snapshot refreshes the visibility filter", async () => {
   const { storage, ctx, deadline, today } = await fixture();
   await readPlanCommand.run(ctx, {});
   const query = storage.records.query;
@@ -71,8 +71,11 @@ test("a deadline edit after the query snapshot rejects the stale visibility filt
     }
     return result;
   };
-  await expect(readPlanCommand.run(ctx, { display: { showPassedMilestones: false } })).rejects.toThrow("stale");
+  const result = await readPlanCommand.run(ctx, { display: { showPassedMilestones: false } });
   expect(edited).toBe(true);
+  const section = result.sections.find(({ deadline: current }) => current?.id === deadline.id);
+  expect(section?.deadline?.date).toBe(addDays(today, 1));
+  expect(section?.rows.map(({ id }) => id)).toEqual(["placed"]);
 });
 
 test.each([
@@ -120,7 +123,7 @@ test("track options and the page mapping include a tag edit during placement ini
   expect(result.tags.find(({ id }) => id === track.id)?.options.map(({ id }) => id)).toEqual(["new"]);
 });
 
-test("a tag definition edit after the query snapshot rejects the stale page mapping", async () => {
+test("a tag definition edit after the query snapshot refreshes the page mapping", async () => {
   const { storage, ctx } = await fixture();
   await readPlanCommand.run(ctx, {});
   const [tag] = await readTagDefinitions(storage);
@@ -134,6 +137,7 @@ test("a tag definition edit after the query snapshot rejects the stale page mapp
     }
     return result;
   };
-  await expect(readPlanCommand.run(ctx, {})).rejects.toThrow("stale");
+  const result = await readPlanCommand.run(ctx, {});
   expect(edited).toBe(true);
+  expect(result.tags.find(({ id }) => id === tag.id)?.name).toBe("Changed during the read");
 });

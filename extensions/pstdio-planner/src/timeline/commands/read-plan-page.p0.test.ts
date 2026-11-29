@@ -2,8 +2,48 @@ import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../../commands/command-context.fixture";
 import { putTicket } from "../../data/ticket-context.fixture";
+import { createDeadlineCommand } from "./deadline-commands";
+import { moveTicketInPlan } from "./move-ticket";
 import { planPlacements, readPlanMetadata } from "./placement-store";
 import { readPlanCommand } from "./read-plan";
+
+test("Timeline restarts an unpinned read interrupted by a milestone move", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {} });
+  await putTicket(storage, {
+    id: "moving",
+    shorthand: "T-1",
+    title: "Moving ticket",
+    content: "# Moving ticket",
+    statusId: "ready",
+    archived: false,
+    createdAt: "2026-01-01",
+    updatedAt: "2026-01-01",
+  });
+  const deadline = (await createDeadlineCommand.run(ctx, { name: "Release", date: "2030-01-02" }))!;
+  const page = { limit: 10, offset: 0, fields: ["id"], search: "" };
+  const before = await readPlanCommand.run(ctx, { page });
+  expect(before.sections.find((section) => section.deadline === null)?.rows.map(({ id }) => id)).toEqual(["moving"]);
+
+  const query = storage.records.query.bind(storage.records);
+  let movePending = true;
+  storage.records.query = async (input) => {
+    if (movePending && input.index === "ticket-view" && input.revision !== undefined) {
+      movePending = false;
+      await moveTicketInPlan(ctx, { ticket: "moving", deadline: deadline.id });
+    }
+    return query(input);
+  };
+
+  const after = await readPlanCommand.run(ctx, { page });
+  expect(after.sections.find((section) => section.deadline?.id === deadline.id)?.rows.map(({ id }) => id)).toEqual([
+    "moving",
+  ]);
+  expect(after.sections.find((section) => section.deadline === null)?.rows).toEqual([]);
+  await expect(readPlanCommand.run(ctx, { page: { ...page, revision: before.page.revision } })).rejects.toThrow(
+    "revision is stale",
+  );
+});
 
 test("Timeline retains linked-resource badges with its title and ID search projection", async () => {
   const storage = createMemoryStorage();
