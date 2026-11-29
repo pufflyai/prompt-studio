@@ -148,13 +148,16 @@ export const confirmNativeInputs = async (
     },
     limit: 100,
   });
-  const records = await ctx.storage.records.readMany(page.records.map((row) => row.recordId));
+  // Inputs whose preceding request is still observed cannot settle, so they need no authority read.
+  const records = (await ctx.storage.records.readMany(page.records.map((row) => row.recordId))).filter(
+    (record) =>
+      (record.value as unknown as NativeSubmission | undefined)?.previousRequest !== session.lastRequestStarted,
+  );
   if (!records.length || !(await isCurrentNativeObservation(ctx, id, session))) return;
   const failed = ["failed", "disconnected"].includes(session.status);
   for (const record of records) {
     const value = record.value as unknown as NativeSubmission | undefined;
     if (!record.exists || record.deleted || !value || value.sessionId !== id) continue;
-    if (session.lastRequestStarted === value.previousRequest) continue;
     if (!failed || (value.requestStarted !== undefined && value.requestStarted !== session.lastRequestStarted)) {
       await updateNativeSubmission(ctx, record.recordId, { state: "confirmed" });
       continue;
