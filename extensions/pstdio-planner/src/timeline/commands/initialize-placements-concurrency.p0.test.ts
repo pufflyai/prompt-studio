@@ -88,7 +88,7 @@ test("work arriving after a short placement batch still joins the durable execut
   expect(await readOrder(ctx, 2)).toEqual(["0", "arriving"]);
 });
 
-test("work arriving after the completion proof invalidates the first displayed page", async () => {
+test("the first displayed page restarts when work arrives after the completion proof", async () => {
   const { ctx } = await fixture(1);
   const query = ctx.storage.records.query;
   let arrived = false;
@@ -117,10 +117,11 @@ test("work arriving after the completion proof invalidates the first displayed p
     return result;
   };
 
-  await expect(readPlanCommand.run(ctx, { page: { limit: 1, offset: 0, fields: ["id"], search: "" } })).rejects.toThrow(
-    "stale",
-  );
+  const result = await readPlanCommand.run(ctx, { page: { limit: 1, offset: 0, fields: ["id"], search: "" } });
   expect(arrived).toBe(true);
+  expect(result.page.total).toBe(2);
+  expect(result.sections.flatMap(({ rows }) => rows.map(({ id }) => id))).toEqual(["0"]);
+  expect(await readOrder(ctx, 2)).toEqual(["0", "arriving-after-proof"]);
 });
 
 test("a bounded Timeline initializer and a full initializer preserve execution order across batches", async () => {
