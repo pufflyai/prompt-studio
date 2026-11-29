@@ -195,11 +195,14 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
       stdio: "inherit",
     });
     await expect(page).toHaveURL(/canvases\/design/);
+    const main = page.locator('[data-workbench-panel="main"]');
     const frame = viewer.frameLocator('iframe[data-frame-ready="true"]:visible');
     await expect(frame.getByRole("button", { name: "Startup: Save" })).toBeVisible();
+    await expect(main.getByRole("tablist")).toHaveCount(0);
     const viewerDocument = await viewer.locator("html").elementHandle();
     await page.getByText("Secondary", { exact: true }).first().click();
     await expect(frame.getByRole("textbox", { name: "Preview note" })).toBeVisible();
+    await expect(main.getByRole("tablist")).toHaveCount(0);
     // The same live viewer owns the shared asset cache, while each example has its own sandbox.
     expect(await viewer.locator("html").evaluate((element, previous) => element === previous, viewerDocument)).toBe(
       true,
