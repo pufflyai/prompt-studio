@@ -2,19 +2,30 @@ import { describe, expect, test } from "bun:test";
 import { parseClaudeModels } from "./models";
 
 describe("parseClaudeModels", () => {
-  test("lists Opus once when the CLI reports both the default model and Opus", () => {
+  test("lists named models in CLI order and deduplicates exact IDs", () => {
     const models = parseClaudeModels({
       models: [
-        { value: "default", displayName: "Default (recommended)", description: "Opus 5.5 · Best for everyday tasks" },
+        { value: "default", displayName: "Default (recommended)", description: "Sonnet 5.5 · Best for everyday tasks" },
+        { value: "sonnet", displayName: "Sonnet 5.5" },
         { value: "opus", displayName: "Opus 5.5", description: "For complex work and everyday tasks" },
+        { value: "opus", displayName: "Repeated Opus entry" },
         { value: "haiku", displayName: "Haiku 4.5" },
       ],
     });
 
-    expect(models.map(({ id, isDefault }) => ({ id, isDefault }))).toEqual([
-      { id: "opus", isDefault: true },
-      { id: "haiku", isDefault: undefined },
+    expect(models.map(({ id, label }) => ({ id, label }))).toEqual([
+      { id: "sonnet", label: "Sonnet 5.5" },
+      { id: "opus", label: "Opus 5.5" },
+      { id: "haiku", label: "Haiku 4.5" },
     ]);
+  });
+
+  test("lets Claude choose when its catalog offers no named models", () => {
+    const models = parseClaudeModels({
+      models: [{ value: "default", displayName: "Default (recommended)", description: "Use the default model" }],
+    });
+
+    expect(models).toEqual([{ id: "default", label: "Managed by Claude Code", paramOverrides: { thinking: null } }]);
   });
 
   test("removes thinking for unsupported models and preserves per-model effort levels", () => {
@@ -22,8 +33,8 @@ describe("parseClaudeModels", () => {
       parseClaudeModels({
         models: [
           {
-            value: "default",
-            displayName: "Default (recommended)",
+            value: "opus[1m]",
+            displayName: "Opus (1M context)",
             description: "Opus 4.7 with 1M context",
             supportsEffort: true,
             supportedEffortLevels: ["low", "medium", "high", "xhigh"],
@@ -47,10 +58,9 @@ describe("parseClaudeModels", () => {
       }),
     ).toEqual([
       {
-        id: "opus",
-        label: "Opus",
+        id: "opus[1m]",
+        label: "Opus (1M context)",
         description: "Opus 4.7 with 1M context",
-        isDefault: true,
         paramOverrides: {
           thinking: {
             type: "select",
@@ -85,7 +95,7 @@ describe("parseClaudeModels", () => {
       { id: "haiku", label: "Haiku", paramOverrides: { thinking: null } },
       {
         id: "claude-fable-5[1m]",
-        label: "Fable",
+        label: "claude-fable-5[1m]",
         description: "Custom model",
         paramOverrides: {
           thinking: {

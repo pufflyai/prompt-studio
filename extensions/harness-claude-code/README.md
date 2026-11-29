@@ -35,7 +35,7 @@ If neither CLI installation can run, Claude Code shows as unavailable in the mod
 
 ## Models and thinking
 
-Prompt Studio asks Claude Code for its list of models, so the menu shows what your Claude Code account can use. The default model appears as **Opus**.
+The model menu shows the named choices and labels reported by the installed Claude Code CLI. When Claude Code selects the model for the account, the menu shows **Managed by Claude Code**.
 
 The **Thinking** option sets how much effort Claude Code spends before it answers: Low, Medium, High, XHigh, or Max. New sessions use Medium when the model supports it. Models that do not support it hide the option, and some models offer fewer levels.
 
