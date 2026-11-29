@@ -1,5 +1,8 @@
 name: Release native command diagnostic
 on:
+  push:
+    branches: [test/release-native-command-recovery-diagnostic]
+    paths: [.github/workflows/release-native-command-diagnostic.yml]
   workflow_dispatch:
 permissions:
   contents: read
