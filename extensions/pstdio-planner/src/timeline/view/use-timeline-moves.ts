@@ -1,0 +1,71 @@
+import type { WebviewCommandQuery } from "@pstdio/sdk/extensions";
+import { useRef, useState } from "react";
+import type { DropTarget } from "./drag";
+import { previewTimelineMove, type TimelineWindow } from "./timeline-move-preview";
+import type { PlanClient } from "./use-plan";
+
+interface PendingMove {
+  id: symbol;
+  query: WebviewCommandQuery<TimelineWindow>;
+  base: TimelineWindow;
+  ticketId: string;
+  target: DropTarget;
+  rejected?: true;
+}
+
+export function useTimelineMoves(
+  client: PlanClient,
+  query: PendingMove["query"],
+  confirmed: TimelineWindow | undefined,
+) {
+  const [pending, setPending] = useState<PendingMove[]>([]);
+  const writes = useRef(Promise.resolve());
+  const moveTicket = (ticketId: string, target: DropTarget) => {
+    if (!confirmed) return;
+    const id = Symbol();
+    setPending((current) => [
+      ...current,
+      { id, query, base: current.find((item) => item.query === query)?.base ?? confirmed, ticketId, target },
+    ]);
+    const settle = () =>
+      setPending((current) =>
+        current.findLast((item) => item.query === query)?.id === id
+          ? current.filter((item) => item.query !== query)
+          : current,
+      );
+    // Keep command order for rapid drops while each card responds immediately.
+    writes.current = writes.current.then(async () => {
+      try {
+        if (target.trackId !== undefined) {
+          await client.commands["timeline.track.assign"]({ ticket: ticketId, track: target.trackId ?? "none" });
+        }
+        await client.commands["timeline.plan.move"]({
+          ticket: ticketId,
+          deadline: target.deadlineId ?? "none",
+          before: target.beforeId,
+        });
+      } catch {
+        // The bridge shows the action error. Re-read in case the track change already saved.
+        setPending((current) => current.map((item) => (item.id === id ? { ...item, rejected: true } : item)));
+      }
+      if (query.isDisposed()) {
+        settle();
+        return;
+      }
+      // Reconcile independently. Only the last write can replace the whole preview with saved data.
+      void query.refresh().then(settle, settle);
+    });
+  };
+  const local = pending.filter((move) => move.query === query);
+  // Keep the same base through a series of drops. A background refresh can already include some
+  // of those writes, and applying them again before the last write settles can change their order.
+  const base = local[0]?.base ?? confirmed;
+  const plan =
+    confirmed && base
+      ? local.reduce(
+          (current, move) => (move.rejected ? current : previewTimelineMove(current, move.ticketId, move.target)),
+          base,
+        )
+      : undefined;
+  return { plan, moveTicket };
+}

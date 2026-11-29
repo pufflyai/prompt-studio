@@ -48,6 +48,7 @@ test("an unloaded dependency exposes a failed selection and can retry the same t
       sections: [],
       tracks: { list: [], indexOf: () => 0 },
       toggle: () => {},
+      moveTicket: () => {},
       onReview: () => {},
     });
     return null;

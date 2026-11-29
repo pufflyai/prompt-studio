@@ -6,7 +6,6 @@ import { milestoneVisible } from "../model/milestone-visibility";
 import { type DropTarget, sameTarget } from "./drag";
 import type { Relation } from "./plan-view";
 import { useTimelinePresentation } from "./timeline-presentation";
-import type { PlanClient } from "./use-plan";
 
 export function relationsFor(selected: PlanRow | undefined, plan: Plan | undefined) {
   const relations = new Map<string, Relation>();
@@ -34,7 +33,7 @@ export function relationsFor(selected: PlanRow | undefined, plan: Plan | undefin
   return relations;
 }
 
-export function useDragAndDrop(client: PlanClient) {
+export function useDragAndDrop(move: (ticketId: string, target: DropTarget) => void) {
   const [dragId, setDragId] = useState<string>();
   const [dropTarget, setDropTarget] = useState<DropTarget>();
   // A drag cancelled with Escape or released outside a target ends without a drop.
@@ -46,26 +45,14 @@ export function useDragAndDrop(client: PlanClient) {
     document.addEventListener("dragend", end);
     return () => document.removeEventListener("dragend", end);
   }, []);
-  const drop = async () => {
+  const drop = () => {
     const target = dropTarget;
     setDragId(undefined);
     setDropTarget(undefined);
     if (!dragId || !target || target.beforeId === dragId) {
       return;
     }
-    try {
-      if (target.trackId !== undefined) {
-        await client.commands["timeline.track.assign"]({ ticket: dragId, track: target.trackId ?? "none" });
-      }
-
-      await client.commands["timeline.plan.move"]({
-        ticket: dragId,
-        deadline: target.deadlineId ?? "none",
-        before: target.beforeId,
-      });
-    } catch {
-      // The command bridge reports the rejected action in host chrome.
-    }
+    move(dragId, target);
   };
 
   // Dropping a ticket before itself changes nothing, so that target shows no preview.

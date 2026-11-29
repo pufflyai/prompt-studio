@@ -117,7 +117,13 @@ function PlanContent(props: PlanContentProps) {
     (state) => state.activeViewId,
   );
   const ready = views.some(({ id }) => id === activeViewId);
-  const { plan, paging, error: windowError, retry: retryWindow } = usePlanWindow(client, filter, search, ready);
+  const {
+    plan,
+    paging,
+    error: windowError,
+    retry: retryWindow,
+    moveTicket,
+  } = usePlanWindow(client, filter, search, ready);
   const attentionSection = plan?.sections.find(({ deadline }) => (deadline?.id ?? null) === attention?.id);
   const attentionRows =
     attention?.kind === "milestone"
@@ -155,6 +161,7 @@ function PlanContent(props: PlanContentProps) {
     sections,
     tracks,
     toggle,
+    moveTicket,
     onReview: (id, trigger, fallback) =>
       setAttention({
         kind: "milestone",
