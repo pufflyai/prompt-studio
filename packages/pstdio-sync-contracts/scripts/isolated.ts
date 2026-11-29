@@ -20,6 +20,7 @@ const targets = (requested.length ? requested : ["src"]).map(
 const evidence = process.env.BUN_TEST_EVIDENCE_FILE;
 const reports = evidence ? join(dirname(evidence), "conformance") : undefined;
 if (reports) {
+  rmSync(evidence!, { force: true });
   rmSync(reports, { recursive: true, force: true });
   mkdirSync(reports, { recursive: true });
 }
@@ -81,7 +82,12 @@ const config = {
 function conformanceReport(reports: string, index: number, file: string) {
   const status = JSON.parse(readFileSync(join(reports, `${index}.json`), "utf8"));
   const expected = relative(root, file).replaceAll("\\", "/");
-  if (status.file !== `/repo/${expected}` || status.signal || ![0, 1].includes(status.exitCode))
+  if (
+    status.file !== `/repo/${expected}` ||
+    status.signal ||
+    status.unhandledErrors !== false ||
+    ![0, 1].includes(status.exitCode)
+  )
     throw new Error(`Invalid conformance completion: ${file}`);
   const xml = readFileSync(join(reports, `${index}.xml`), "utf8");
   if (!xml.includes("</testsuites>") || /<testsuites\b[^>]*\berrors="[1-9]\d*"/.test(xml))

@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { Client } from "pg";
 import { matchesPlatform, quarantinePattern, quarantineRegistry } from "../../../scripts/ci/test-quarantine";
 import { conformanceFiles } from "./conformance-files";
@@ -26,6 +27,22 @@ const files = conformanceFiles(process.argv.slice(2), (process.env.TEST_PRIORITI
 const admin = new Client({ connectionString: process.env.SYNC_TEST_DATABASE_URL });
 await admin.connect();
 const failed: string[] = [];
+const completed: Array<{
+  index: number;
+  file: string;
+  exitCode: number;
+  signal: string | number | null;
+  unhandledErrors: boolean;
+}> = [];
+async function tee(stream: ReadableStream<Uint8Array>, target: NodeJS.WriteStream) {
+  const decoder = new TextDecoder();
+  let output = "";
+  for await (const chunk of stream) {
+    target.write(chunk);
+    output += decoder.decode(chunk, { stream: true });
+  }
+  return stripVTControlCharacters(output + decoder.decode());
+}
 const root = resolve(import.meta.dir, "../../..");
 const reports = process.env.SYNC_TEST_REPORT_DIR;
 const quarantine = process.env.E2E_TEST_LANE === "quarantine";
@@ -67,13 +84,21 @@ try {
         ],
         {
           env: { ...process.env, SYNC_TEST_DATABASE_URL: url.toString() },
-          stdout: "inherit",
-          stderr: "inherit",
+          stdout: "pipe",
+          stderr: "pipe",
         },
       );
+      const output = Promise.all([tee(child.stdout, process.stdout), tee(child.stderr, process.stderr)]);
       const exitCode = await child.exited;
-      if (reports)
-        writeFileSync(join(reports, `${index}.json`), JSON.stringify({ file, exitCode, signal: child.signalCode }));
+      const [stdout, stderr] = await output;
+      const unhandledErrors = [stdout, stderr].some(
+        (text) => /^# Unhandled error between tests\s*$/m.test(text) || /^\s*[1-9]\d* errors?\s*$/m.test(text),
+      );
+      if (reports) {
+        writeFileSync(join(reports, `${index}.stdout.log`), stdout);
+        writeFileSync(join(reports, `${index}.stderr.log`), stderr);
+      }
+      completed.push({ index, file, exitCode, signal: child.signalCode, unhandledErrors });
       if (exitCode) {
         failed.push(file);
         if (process.env.CI_PRIORITY === "P1") break;
@@ -85,5 +110,9 @@ try {
 } finally {
   await admin.end();
 }
+// Completion is authoritative only after every per-file database and the admin connection close.
+// A known case failure must never conceal fixture teardown errors.
+if (reports)
+  for (const { index, ...status } of completed) writeFileSync(join(reports, `${index}.json`), JSON.stringify(status));
 for (const file of failed) console.error(`Conformance failed: ${file}`);
 process.exitCode = failed.length ? 1 : 0;
