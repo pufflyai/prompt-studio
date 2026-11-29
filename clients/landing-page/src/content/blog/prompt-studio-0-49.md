@@ -1,11 +1,12 @@
 ---
 title: "Prompt Studio 0.49"
 description: "Jump between conversation turns, review updates to customized extensions, and arrange the Side Panel."
+published: 2026-11-29T03:04:37Z
 author: aurelien-franky
 category: release
 image:
-  light: ../images/blog-prompt-studio-0-49-light.png
-  dark: ../images/blog-prompt-studio-0-49.png
+  light: ./images/blog-prompt-studio-0-49-light.png
+  dark: ./images/blog-prompt-studio-0-49.png
 ---
 
 Prompt Studio 0.49 makes long conversations easier to navigate and gives you more control over what happens when a tool you’ve customized gets an update. You can also put the floating Side Panel where it fits your work and open large ticket boards as soon as the first cards are ready.
@@ -14,9 +15,9 @@ Prompt Studio 0.49 makes long conversations easier to navigate and gives you mor
 
 Use the outline beside a conversation to jump back to a decision. Hover over a mark to preview its prompt and reply, then select it to go to that turn.
 
-![Jumping to an earlier decision in the checkout conversation, then back to the latest reply](../../../../../../documentation/images/prompt-studio-0-49-conversation-light.gif)
+![Jumping to an earlier decision in the checkout conversation, then back to the latest reply](../../../../../documentation/images/prompt-studio-0-49-conversation-light.gif)
 
-![Jumping to an earlier decision in the checkout conversation, then back to the latest reply](../../../../../../documentation/images/prompt-studio-0-49-conversation-dark.gif)
+![Jumping to an earlier decision in the checkout conversation, then back to the latest reply](../../../../../documentation/images/prompt-studio-0-49-conversation-dark.gif)
 
 Jump back to the decision about where to revalidate a discount, then return to the latest reply.
 
@@ -28,9 +29,9 @@ Saved sessions also have a short nickname that stays the same when you rename th
 
 If a published extension update conflicts with your local edits, choose **Resolve** in **Extensions**. You can keep your version, use the published version, or ask an agent to reconcile the two.
 
-![Entering instructions to keep a custom Release Checklist view while adopting the updated defaults](../../../../../../documentation/images/prompt-studio-0-49-extension-light.gif)
+![Entering instructions to keep a custom Release Checklist view while adopting the updated defaults](../../../../../documentation/images/prompt-studio-0-49-extension-light.gif)
 
-![Entering instructions to keep a custom Release Checklist view while adopting the updated defaults](../../../../../../documentation/images/prompt-studio-0-49-extension-dark.gif)
+![Entering instructions to keep a custom Release Checklist view while adopting the updated defaults](../../../../../documentation/images/prompt-studio-0-49-extension-dark.gif)
 
 Tell the agent which part of the Release Checklist to keep before choosing **Ask agent**.
 
@@ -42,9 +43,9 @@ When a desktop update finishes downloading, **Update available** appears in the 
 
 Drag the floating Side Panel to the left, center, or right, or switch to **Move freely**. Resize it from a top corner and Prompt Studio remembers the size.
 
-![Dragging the floating Notes panel up and to the left over the release checklist](../../../../../../documentation/images/prompt-studio-0-49-panel-light.gif)
+![Dragging the floating Notes panel up and to the left over the release checklist](../../../../../documentation/images/prompt-studio-0-49-panel-light.gif)
 
-![Dragging the floating Notes panel up and to the left over the release checklist](../../../../../../documentation/images/prompt-studio-0-49-panel-dark.gif)
+![Dragging the floating Notes panel up and to the left over the release checklist](../../../../../documentation/images/prompt-studio-0-49-panel-dark.gif)
 
 With **Move freely** enabled, drag Notes by its header to position it over the checklist.
 
@@ -54,9 +55,9 @@ In **Settings → Workbench → Appearance**, choose whether to show the Side Pa
 
 Projects reopen faster, and Project Planner shows the first page of the Tickets board as soon as it’s ready. Loading a large Sessions history, running long database queries, and using slow tools are less likely to stall the workbench. [Tickets board](https://github.com/pufflyai/prompt-studio/pull/2506), [workbench responsiveness](https://github.com/pufflyai/prompt-studio/pull/2400).
 
-![Pause while loading Sessions: 5.09 s before, 115 ms after; Extensions ready: 3.33 s before, 1.34 s after; First interaction: 311 ms before, 180 ms after](../../../../../../documentation/images/prompt-studio-0-49-performance-light.svg)
+![Pause while loading Sessions: 5.09 s before, 115 ms after; Extensions ready: 3.33 s before, 1.34 s after; First interaction: 311 ms before, 180 ms after](../../../../../documentation/images/prompt-studio-0-49-performance-light.svg)
 
-![Pause while loading Sessions: 5.09 s before, 115 ms after; Extensions ready: 3.33 s before, 1.34 s after; First interaction: 311 ms before, 180 ms after](../../../../../../documentation/images/prompt-studio-0-49-performance-dark.svg)
+![Pause while loading Sessions: 5.09 s before, 115 ms after; Extensions ready: 3.33 s before, 1.34 s after; First interaction: 311 ms before, 180 ms after](../../../../../documentation/images/prompt-studio-0-49-performance-dark.svg)
 
 The Sessions test measured a UI pause while loading a copy of saved desktop history. The restart benchmark reopened the same project on the same hosted Mac, with one run per build. [Sessions test](https://github.com/pufflyai/prompt-studio/pull/2420), [restart benchmark](https://github.com/pufflyai/prompt-studio/pull/2532).
 
@@ -65,7 +66,9 @@ The Sessions test measured a UI pause while loading a copy of saved desktop hist
 - Reopen a conversation at the latest reply and send reordered follow-ups in the order shown in the queue. [Session queue](https://github.com/pufflyai/prompt-studio/pull/2387).
 - Dismiss any item in **System activity** and find dismissed recovery details with **Recover changes**. [System activity](https://github.com/pufflyai/prompt-studio/pull/2546).
 - Tools that connect to another service can share one sign-in across projects on the same computer. [Shared connections](https://github.com/pufflyai/prompt-studio/pull/2230).
+- Extension backends now run in separate worker processes. Extension API 0.6 adds host-owned child processes and workspace file reads; extension authors should review the environment and credential changes in the [release notes](https://github.com/pufflyai/prompt-studio/releases/tag/pstdio%400.49.0).
+- Upgrading from 0.48 keeps current records, local edits, documents and attachments, and saves a recovery copy of the old database with the suffix `.before-0.49`. Previous save IDs and sync markers are not retained.
 
 ## Release sources
 
-See the pending 0.49 release notes and the changes behind the conversation outline, upgrade review, and floating Side Panel. [Pending 0.49 release notes](https://github.com/pufflyai/prompt-studio/tree/86174ec518f69c0a2ecb08cf44a547b27d8b2e19/.changeset), [conversation outline](https://github.com/pufflyai/prompt-studio/pull/2427), [extension upgrade review](https://github.com/pufflyai/prompt-studio/pull/2498), [Side Panel](https://github.com/pufflyai/prompt-studio/pull/2333).
+See the published [0.49.0 release notes and downloads](https://github.com/pufflyai/prompt-studio/releases/tag/pstdio%400.49.0), [source at the release tag](https://github.com/pufflyai/prompt-studio/tree/pstdio%400.49.0), [conversation outline](https://github.com/pufflyai/prompt-studio/pull/2427), [extension upgrade review](https://github.com/pufflyai/prompt-studio/pull/2498), [Side Panel](https://github.com/pufflyai/prompt-studio/pull/2333).

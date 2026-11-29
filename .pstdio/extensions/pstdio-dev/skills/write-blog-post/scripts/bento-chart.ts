@@ -49,7 +49,20 @@ const PAD = 28;
 const COLUMN_WIDTH = (WIDTH - GAP) / 2;
 const FONT = `font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"`;
 
-const escapeXml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const escapeXml = (text: string) => {
+  for (const character of text) {
+    const point = character.codePointAt(0) ?? 0;
+    const valid =
+      point === 0x9 ||
+      point === 0xa ||
+      point === 0xd ||
+      (point >= 0x20 && point <= 0xd7ff) ||
+      (point >= 0xe000 && point <= 0xfffd) ||
+      (point >= 0x10000 && point <= 0x10ffff);
+    if (!valid) throw new Error("Chart labels must contain valid XML 1.0 characters.");
+  }
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+};
 
 // Wide tiles take a full row; other tiles fill two columns in order.
 const place = (tiles: Tile[]) => {
