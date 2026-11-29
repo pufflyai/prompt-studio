@@ -177,6 +177,50 @@ test("opens notes in the project Sidenav tree and follows the active note throug
   }
 });
 
+test("Retry reconnects a note after its text session was closed", async ({ page, request }) => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "pstdio-note-reconnect-"));
+  const response = await request.post(`${uiOrigin}/v1/projects`, {
+    data: folderProjectInput({ name: "Notes reconnect" }, repoRoot),
+  });
+  expect(response.ok()).toBe(true);
+  const project = (await response.json()) as { id: string };
+  try {
+    const note = await executeNoteCommand(request, project.id, "create", { title: "Reconnect note" });
+    const notePath = join(repoRoot, ".pstdio/extension-storage/pstdio.notes/documents", note.id, "content.md");
+    writeFileSync(notePath, `${readFileSync(notePath, "utf8")}\nOriginal text`);
+    await page.addInitScript((projectId: string) => {
+      if (window.top !== window) return;
+      localStorage.setItem("onboarding-complete", "true");
+      localStorage.setItem("dashboard-wb2:selected-project:global", projectId);
+    }, project.id);
+    const params = new URLSearchParams({
+      resource: `pstdio://extension-resource/note/${note.id}?extensionId=pstdio.notes&projectId=${project.id}`,
+    });
+    await page.goto(`/projects/${project.id}/extensions/pstdio.notes/notes/note?${params}`);
+    const editor = await verifyNativePublicTextEditor(page, "Original text");
+
+    let disposedToken: string | undefined;
+    const message = "This text connection was disposed";
+    await page.route(`**/v1/projects/${project.id}/text-editing/request`, (route) => {
+      const { token, request } = route.request().postDataJSON();
+      if (request.operation === "presence") disposedToken ??= token;
+      if (token !== disposedToken) return route.fallback();
+      return route.fulfill({ json: { ok: false, error: { code: "session_closed", message, retryable: false } } });
+    });
+    await editor.click();
+    await editor.press("ArrowRight");
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(page.getByText(message, { exact: true })).toBeHidden();
+    await verifyNativePublicTextEditor(page, "Original text");
+    await editor.fill("Text saved after reconnecting");
+    await expect.poll(() => readFileSync(notePath, "utf8")).toContain("Text saved after reconnecting");
+  } finally {
+    await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
+
 test("keeps note titles independent of the body and renames them through the context menu", async ({
   page,
   request,
