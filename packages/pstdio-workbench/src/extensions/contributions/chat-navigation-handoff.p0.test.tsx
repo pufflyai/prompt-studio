@@ -34,6 +34,7 @@ for (const region of ["main", "side"] as const) {
       test(`first send hands presentation to its authorized ${region} destination (stale=${stale}, terminal=${terminal})`, async () => {
         const { w, side } = createResourceViewerFixture();
         const saved: Array<{ key: unknown; draft: unknown }> = [];
+        const actionClientIds: unknown[] = [];
         let firstAction = true;
         let complete!: (value: unknown) => void;
         const registered = registerWorkbenchExtensionChatRenderers({
@@ -66,6 +67,7 @@ for (const region of ["main", "side"] as const) {
               return {};
             }
             if (id === "chat.action") {
+              actionClientIds.push(body.params?.draftClientId);
               if (!firstAction) return {};
               firstAction = false;
               return new Promise((resolve) => {
@@ -128,6 +130,7 @@ for (const region of ["main", "side"] as const) {
         await source.props.session.flushDraft();
         const sending = source.props.session.run({ type: "submit", text: "First", attachments: [], values: {} });
         const receipt = source.props.session.getSnapshot().messages[0]!;
+        expect(actionClientIds).toEqual([source.key]);
         if (stale) {
           if (region === "main")
             await w.navigation.openPage({ page: viewerPage("chat"), resource: viewerResource("picked") });
@@ -168,6 +171,7 @@ for (const region of ["main", "side"] as const) {
           expect(target.props.session.getSnapshot().messages[0]).toEqual(receipt);
           target.props.session.accept({ revision: 0, snapshot: { streaming: true } });
           await target.props.session.run({ type: "submit", text: "First", attachments: [], values: {} });
+          expect(actionClientIds).toEqual([source.key, source.key]);
           target.props.session.accept({
             revision: 1,
             snapshot: { queuedFollowUps: [{ id: "later-queue", prompt: "First" }] },

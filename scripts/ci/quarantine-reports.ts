@@ -17,6 +17,17 @@ const matchesTitle = (title: string, name: string) => title === name || title.en
 const matchesCase = (actual: ReportedCase, expected: ExpectedCase) =>
   actual.file.replaceAll("\\", "/") === expected.file && matchesTitle(actual.title, expected.name);
 
+const detailedFailureMessages = (messages: string[] = []) => {
+  const plain = messages.map((message) => stripVTControlCharacters(message).trim());
+  // Playwright reports a timeout summary alongside its detailed locator error. Ignore
+  // only that redundant summary; the matching detail and every other error must qualify.
+  return plain.filter(
+    (message) =>
+      !/^Test timeout of \d+ms exceeded\.$/.test(message) ||
+      !plain.some((detail) => detail !== message && detail.includes(message)),
+  );
+};
+
 export const verifyBunQuarantineCases = (reported: ReportedCase[], expected: ExpectedCase[]) => {
   let failures = 0;
   for (const entry of expected) {
@@ -26,15 +37,12 @@ export const verifyBunQuarantineCases = (reported: ReportedCase[], expected: Exp
     const actual = found[0]!;
     if (actual.outcome === "failure") {
       const signature = entry.failureMessageIncludes;
+      const messages = detailedFailureMessages(actual.errorMessages);
       if (
         signature &&
         (!signature.length ||
-          !actual.errorMessages?.length ||
-          actual.errorMessages.some((message) => {
-            // Playwright's native report can color parts of a recorded failure signature.
-            const plain = stripVTControlCharacters(message);
-            return !signature.every((text) => plain.includes(text));
-          }))
+          !messages.length ||
+          messages.some((message) => !signature.every((text) => message.includes(text))))
       )
         throw new Error(`Unexpected quarantine failure: ${entry.file}: ${entry.name}`);
       failures++;
