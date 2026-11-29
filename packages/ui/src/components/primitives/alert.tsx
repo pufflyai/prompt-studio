@@ -1,6 +1,7 @@
 import { Box, ButtonPropsProvider, Alert as ChakraAlert, HStack, IconButton } from "@chakra-ui/react";
 import { X } from "lucide-react";
 import * as React from "react";
+import { linkifyAlertContent } from "./alert-content";
 import { CopyButton } from "./copy-button";
 import { ScrollArea } from "./scroll-area";
 
@@ -47,8 +48,8 @@ export const AlertMessage = React.forwardRef<HTMLDivElement, AlertProps>(functio
           <Box position="relative" minW="0" minH="0" flex="1">
             <ScrollArea contentRef={contentRef}>
               <Box paddingEnd={close ? "xl" : undefined}>
-                <ChakraAlert.Title>{title}</ChakraAlert.Title>
-                {children ? <ChakraAlert.Description>{children}</ChakraAlert.Description> : null}
+                <ChakraAlert.Title>{linkifyAlertContent(title)}</ChakraAlert.Title>
+                {children ? <ChakraAlert.Description>{linkifyAlertContent(children)}</ChakraAlert.Description> : null}
               </Box>
             </ScrollArea>
             {close ? (

@@ -575,6 +575,20 @@ test("a held submission belongs to its shared owner, shows files once and reconc
   reopen();
 });
 
+test("the next draft keeps its text and files without carrying over the sent attachment", async () => {
+  const held = deferred<unknown>();
+  const sentFile = { id: "old", name: "Old.txt" };
+  const newFile = { id: "new", name: "New.txt" };
+  const session = createChatSession({ query: async () => ({}), action: () => held.promise });
+  session.changeDraft({ attachments: [sentFile] });
+  const submission = session.run({ type: "submit", text: "First message", attachments: [sentFile], values: {} });
+
+  session.changeDraft({ text: "Next draft", attachments: [...session.getSnapshot().draft.attachments, newFile] });
+  held.resolve({ snapshot: { messages: [], streaming: false } });
+  await submission;
+  expect(session.getSnapshot().draft).toMatchObject({ text: "Next draft", attachments: [newFile] });
+});
+
 test("a failed held submission restores its text and files after its presentation closes", async () => {
   let reject!: (error: Error) => void;
   const held = new Promise((_, fail) => {
@@ -590,6 +604,22 @@ test("a failed held submission restores its text and files after its presentatio
   await expect(pending).rejects.toThrow("Unavailable");
   expect(session.getSnapshot().messages).toEqual([]);
   expect(session.getSnapshot().draft).toMatchObject({ text: "Keep this", attachments: [attachment] });
+});
+
+test("a rejected submission preserves the whitespace of a draft that still contains its text", async () => {
+  const attachment = { id: "A", name: "A.txt" };
+  const session = createChatSession({
+    query: async () => ({}),
+    action: async () => {
+      throw new Error("Unavailable");
+    },
+  });
+  const text = "  Keep this \n";
+  session.changeDraft({ text, attachments: [attachment] });
+  await expect(
+    session.run({ type: "submit", text: text.trim(), attachments: [attachment], values: {} }),
+  ).rejects.toThrow("Unavailable");
+  expect(session.getSnapshot().draft).toMatchObject({ text, attachments: [attachment] });
 });
 
 test("rejected pending work returns ahead of a newer draft and never enters canonical patch indexes", async () => {

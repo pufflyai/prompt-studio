@@ -50,6 +50,17 @@ const createTagSettingsView = (baseUrl: string) =>
       capabilities: ["commands.execute", "editing.session"],
     },
   });
+const createTimelineSettingsView = (baseUrl: string) =>
+  defineView({
+    id: "timeline-settings",
+    title: l10n("settingsPanels.timeline.title", "Tracks and milestones"),
+    icon: "chart-no-axes-gantt",
+    body: {
+      kind: "webview",
+      entry: packageAsset("./src/views/timeline-settings-panel.tsx", baseUrl),
+      capabilities: ["commands.execute"],
+    },
+  });
 const createTicketFilesView = () =>
   defineView({
     id: "ticket-files",
@@ -138,6 +149,7 @@ export const createPlannerUi = (baseUrl: string) => {
       refreshEvents: [plannerTicketsChanged],
     },
   });
+  const timelineSettings = createTimelineSettingsView(baseUrl);
   const requests = defineView({
     id: "ticket-requests",
     title: l10n("requests.view.title", "Needs attention"),
@@ -262,6 +274,7 @@ export const createPlannerUi = (baseUrl: string) => {
       tagSettings,
       requests,
       workflowSettings,
+      timelineSettings,
       planningNavigation,
     ],
     pages: [ticketsPage, ticketDetailPage, requestsPage],
@@ -313,6 +326,12 @@ export const createPlannerUi = (baseUrl: string) => {
       defineSettingsPanel({
         id: "ticket-tags",
         view: tagSettings.ref,
+        slot: workbenchSlots.projectSettings,
+        section: settingsSection.ref,
+      }),
+      defineSettingsPanel({
+        id: "timeline",
+        view: timelineSettings.ref,
         slot: workbenchSlots.projectSettings,
         section: settingsSection.ref,
       }),

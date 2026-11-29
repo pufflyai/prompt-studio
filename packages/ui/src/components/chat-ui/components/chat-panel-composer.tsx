@@ -35,6 +35,7 @@ export interface ChatPanelComposerProps {
   chatInputCommands: PromptCommand[];
   hasWorkspaceHub: boolean;
   inputDisabled: boolean;
+  keepDraftEditableWhileSubmitting?: boolean;
   submitDisabled: boolean;
   onAttachFiles?: (files: File[]) => void;
   onAttachText?: (text: string) => void;

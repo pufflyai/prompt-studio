@@ -169,5 +169,8 @@ test("archival during initialization cannot expose unordered pending tickets", a
     }
     return result;
   };
-  await expect(readPlanCommand.run(ctx, { page })).rejects.toThrow("stale");
+  const refreshed = await readPlanCommand.run(ctx, { page });
+  expect(changed).toBe(true);
+  expect(refreshed.ticketRows.map(({ id }) => id)).toEqual(tickets.slice(100, 200).map(({ id }) => id));
+  expect(refreshed.page.total).toBe(103);
 });

@@ -15,6 +15,7 @@ export const alertSlotRecipe = defineSlotRecipe({
       maxW: "full",
       maxH: "alert-max-height",
       overflow: "hidden",
+      "& [data-alert-link]": { display: "inline", color: "inherit", textDecoration: "underline" },
       "& [data-scope=scroll-area][data-part=scrollbar]": {
         color: "inherit",
         margin: "0",
