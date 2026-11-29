@@ -13,6 +13,7 @@ import {
   filterDeployedMachines,
 } from "./deployed-machines-filters";
 import { deployedMachinePageRef, deployedPageRef } from "./lab-navigation";
+import { changed } from "./resources";
 import { MonitoringError } from "./workspace-monitoring-ui";
 
 type CommandDefinitions = typeof deployedMachinesCommands & {
@@ -67,6 +68,19 @@ export default defineExtensionView({
       const [template, setTemplate] = useState("");
       const [name, setName] = useState("");
       const [pendingStop, setPendingStop] = useState<DeployedMachineRow>();
+
+      useEffect(() => {
+        const invalidate = () => setRefresh((value) => value + 1);
+        const stopChanged = client.events.subscribe(changed, invalidate);
+        const stopAutomation = client.events.subscribe(
+          "pocketcoder.pocketcoder.event.automation-run-changed",
+          invalidate,
+        );
+        return () => {
+          stopChanged();
+          stopAutomation();
+        };
+      }, []);
 
       // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
       useEffect(() => {

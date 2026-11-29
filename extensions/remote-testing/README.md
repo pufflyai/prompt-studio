@@ -33,14 +33,15 @@ when Prompt Studio is offline.
 
 Recovery checks controller state before retrying a stop. It reconciles expired claims saved by older
 versions against the project's managed workspace inventory. Ownership stays held until cleanup
-accepts the stop. The sweep admits at most 20 per-run background jobs per rolling minute for
-cleanup, logs and collection. Durable cursors rotate admission when an earlier intent fails.
+accepts the stop. Each rolling minute, the sweep admits at most 20 per-run jobs (eight cleanup,
+eight log and four collection), leaving room for launches within the host's 60-job limit. Durable
+cursors rotate admission when an earlier intent fails.
 
 A kept environment stays open when the controller can confirm cancellation of its overdue request.
 The claim remains held until a terminal receipt arrives. If an overdue submission has no receipt,
 collection stops the workspace before releasing ownership because admission may still be in flight.
 A documented `attachment.unsupported` registration rejection occurs before admission and releases a
-reused workspace for another test. Ambiguous responses and lost replies retain ownership and request
+reused workspace for another test while preserving the original error. Ambiguous responses and lost replies retain ownership and request
 identity for reconciliation. A finished receipt retains the actual result.
 
 `pst` records the calling agent's session automatically. Runs started outside a session have no
