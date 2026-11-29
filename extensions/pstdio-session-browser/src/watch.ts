@@ -82,7 +82,7 @@ const writeFrames = async (ctx: CommandContext, id: string, revision: number, ev
   }
 };
 
-const returnNativeInput =
+const returnInput =
   (signal: AbortSignal, write: (event: ChatWatchUpdate) => Promise<void>) => async (recoverDraft: ChatDraft) => {
     await write({ recoverDraft });
     return !signal.aborted;
@@ -137,7 +137,6 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
     return writes;
   };
   const writeEvent = (event: ChatWatchUpdate) => enqueue(() => writeFrames(ctx, id, revision++, event));
-  const returnInput = returnNativeInput(ctx.signal, writeEvent);
   const observe = createStreamObservation(ctx, id, (observation) =>
     writeFrames(ctx, id, revision++, { snapshot: observation }),
   );
@@ -272,9 +271,9 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
       delete snapshot.decisions;
     }
     await write(snapshot);
-    if (result.sessionRead) await confirmNativeInputs(ctx, id, session, returnInput, draftClientId);
-    else if (result.marks.some(([field]) => field === "storage"))
-      await confirmNativeInputs(ctx, id, session, returnInput, draftClientId, () => metadata.refresh("session"));
+    const refresh = result.sessionRead ? undefined : () => metadata.refresh("session");
+    if (result.sessionRead || result.marks.some(([field]) => field === "storage"))
+      await confirmNativeInputs(ctx, id, session, returnInput(ctx.signal, writeEvent), draftClientId, refresh);
   };
   try {
     stopMetadata = metadata.observe(changed);
