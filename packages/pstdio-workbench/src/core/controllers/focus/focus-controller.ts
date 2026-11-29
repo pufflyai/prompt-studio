@@ -1,5 +1,6 @@
 import type { ContextKeyService } from "../../shared/context/context-key-service";
 import { createDisposable, type Disposable } from "../../shared/disposable";
+import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
 
 export const workbenchFocusRegions = ["activity", "sidenav", "main", "secondary", "side", "status"] as const;
@@ -59,14 +60,18 @@ export const createWorkbenchFocusController = (
     setActiveRegion(region) {
       if (input.isRegionFocusable?.(region) === false) return;
       if (store.getState().activeRegion === region) return;
-      store.setState({ activeRegion: region }, false, "setActiveWorkbenchFocusRegion");
-      applyContext(region);
+      batchWorkbenchChanges(() => {
+        store.setState({ activeRegion: region }, false, "setActiveWorkbenchFocusRegion");
+        applyContext(region);
+      });
     },
 
     clearFocus() {
       if (store.getState().activeRegion === undefined) return;
-      store.setState({ activeRegion: undefined }, false, "clearWorkbenchFocusRegion");
-      applyContext(undefined);
+      batchWorkbenchChanges(() => {
+        store.setState({ activeRegion: undefined }, false, "clearWorkbenchFocusRegion");
+        applyContext(undefined);
+      });
     },
 
     getActiveRegion() {
