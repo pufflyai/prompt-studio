@@ -31,6 +31,7 @@
 7. For the Prompt Studio 0.48 post, commit final PNG banners and JSON recipes under `clients/landing-page/src/content/blog/images/blog-prompt-studio-0-48*`, plus GIF workflows and SVG screenshots under `documentation/images/prompt-studio-0-48-*`. Keep raw captures and site build output excluded.
 
 8. For the Prompt Studio 0.49 post, commit final PNG banners and JSON recipes under `clients/landing-page/src/content/blog/images/blog-prompt-studio-0-49*`, plus workflow GIFs and the performance chart and its recipe under `documentation/images/prompt-studio-0-49-*`. Keep raw captures and site build output excluded.
+9. For the Home idea carousel, commit the requested light and dark screenshots under `clients/landing-page/public/images/home-ideas/`. Keep capture builds and raw image-generation outputs excluded.
 
 ## 4. Large changes
 
