@@ -1,5 +1,5 @@
 name: Benchmarks
-run-name: Profile retained Side Panel session return
+run-name: Profile retained Side Panel session return at corrected PR head
 on:
   workflow_dispatch:
 permissions:
@@ -16,9 +16,8 @@ jobs:
         include:
           - {platform: linux-x64, os: ubuntu-24.04}
           - {platform: darwin-arm64, os: macos-15}
-          - {platform: win32-x64, os: windows-2025}
     env:
-      BENCHMARK_SOURCE_SHA: 3c03c1b1537afb826458e2568f0cc9433fc7f6f3
+      BENCHMARK_SOURCE_SHA: 0ce4f699ff15a73ed54dd2f85943d19937b46c4b
       GH_TOKEN: ${{ github.token }}
     defaults:
       run:
@@ -29,7 +28,7 @@ jobs:
           path: diagnostic
       - uses: actions/checkout@v5
         with:
-          ref: 3c03c1b1537afb826458e2568f0cc9433fc7f6f3
+          ref: 0ce4f699ff15a73ed54dd2f85943d19937b46c4b
           path: candidate
       - uses: oven-sh/setup-bun@v2
         with:
