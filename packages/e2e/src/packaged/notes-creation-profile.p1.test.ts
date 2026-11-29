@@ -75,13 +75,56 @@ const saveScriptAssets = async (output: string, responses: Map<string, BrowserRe
       manifest.push({ path, bytes: 0, error: String(error) });
       continue;
     }
+    if (total + body.length >= 48 * 1024 * 1024) {
+      manifest.push({ path, bytes: 0, error: "Asset capture limit exceeded; manifest is incomplete" });
+      await writeFile(join(output, "asset-manifest.json"), JSON.stringify(manifest, null, 2));
+      await writeFile(
+        join(output, "asset-status.json"),
+        JSON.stringify({ complete: false, truncated: true, limitBytes: 48 * 1024 * 1024, savedBytes: total }),
+      );
+      throw new Error("Diagnostic assets exceeded 48MiB; partial manifest retained");
+    }
     total += body.length;
-    assert(total < 48 * 1024 * 1024, "Diagnostic assets exceeded 48MiB");
     const file = `${manifest.length}-${path.split("/").at(-1)}`;
     await writeFile(join(assets, file), body);
     manifest.push({ path, file, bytes: body.length });
   }
   await writeFile(join(output, "asset-manifest.json"), JSON.stringify(manifest, null, 2));
+  await writeFile(
+    join(output, "asset-status.json"),
+    JSON.stringify({ complete: true, truncated: false, bytes: total }),
+  );
+};
+
+const saveTrace = async (cdp: CDPSession, stream: string, output: string) => {
+  const chunks: Buffer[] = [];
+  const limit = 24 * 1024 * 1024;
+  let total = 0;
+  try {
+    while (true) {
+      const read = await cdp.send("IO.read", { handle: stream, size: 1024 * 1024 });
+      const chunk = Buffer.from(read.data, read.base64Encoded ? "base64" : "utf8");
+      if (total + chunk.length >= limit) {
+        chunks.push(chunk.subarray(0, limit - total));
+        await writeFile(join(output, "chromium-trace.partial.json"), Buffer.concat(chunks));
+        await writeFile(
+          join(output, "trace-status.json"),
+          JSON.stringify({ complete: false, truncated: true, limitBytes: limit, savedBytes: limit }),
+        );
+        throw new Error("Diagnostic trace exceeded 24MiB; incomplete raw prefix retained");
+      }
+      chunks.push(chunk);
+      total += chunk.length;
+      if (read.eof) break;
+    }
+    await writeFile(join(output, "chromium-trace.json"), Buffer.concat(chunks));
+    await writeFile(
+      join(output, "trace-status.json"),
+      JSON.stringify({ complete: true, truncated: false, bytes: total }),
+    );
+  } finally {
+    await cdp.send("IO.close", { handle: stream });
+  }
 };
 
 // Temporary diagnostic only: no benchmark capture, acceptance or discovery changes.
@@ -243,18 +286,7 @@ test("diagnostic: split cold Notes creation phases without a timing acceptance a
         const completed = new Promise<{ stream: string }>((resolve) => cdp.once("Tracing.tracingComplete", resolve));
         await cdp.send("Tracing.end");
         const { stream } = await completed;
-        const chunks: Buffer[] = [];
-        let total = 0;
-        while (true) {
-          const read = await cdp.send("IO.read", { handle: stream });
-          const chunk = Buffer.from(read.data, read.base64Encoded ? "base64" : "utf8");
-          chunks.push(chunk);
-          total += chunk.length;
-          assert(total < 24 * 1024 * 1024, "The bounded diagnostic trace exceeded 24MiB");
-          if (read.eof) break;
-        }
-        await cdp.send("IO.close", { handle: stream });
-        await writeFile(join(output, "chromium-trace.json"), Buffer.concat(chunks));
+        await saveTrace(cdp, stream, output);
         await cdp.detach();
         await saveScriptAssets(output, scriptResponses);
         result.browser = await page.evaluate(() => ({
