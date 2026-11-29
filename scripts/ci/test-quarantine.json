@@ -183,5 +183,20 @@
       "at connect (../sdk/dist/client/index.js:",
       "src/modules/settings/data/use-templates.p0.test.ts:58:35"
     ]
+  },
+  {
+    "runner": "bun",
+    "file": "services/relay/src/storage/sync-bound.p1.integration.ts",
+    "name": "document storage stays below twice its latest state plus the grace-period copy (R23)",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1408",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46189607167/job/141123544926",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46181534119/job/141097800207",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46229956637/job/141244559688"
+    ],
+    "removalCriteria": "Find why this unchanged ten-cycle storage-bound contract exceeded its default 5000 ms allowance on the hosted Linux runner after passing both preceding Release Packages dry runs (2100 ms and 1857 ms). Restore the unchanged case to stable with first-attempt native evidence preserving all ten cycles, upload concurrency, stored-byte bounds and the default allowance. Any outside-case error, including Relay database is closed during teardown, remains blocking and must be resolved separately.",
+    "failureMessageIncludes": ["test timed out"]
   }
 ]

@@ -42,7 +42,7 @@ import type {
 /** Current host extension API version. `engines.pstdio` declares caret ranges, such as `^0.1.0`. */
 // Stays on 0.x until the API is settled, so a breaking change moves the minor. The version moves at
 // most one step per release; the manifest reference has the change levels.
-export const EXTENSION_API_VERSION = "0.6.0";
+export const EXTENSION_API_VERSION = "0.6.1";
 
 type SchemaParams<TSchema extends ParamObjectSchema | undefined> = TSchema extends ParamObjectSchema
   ? ParamsOf<TSchema>
@@ -251,6 +251,39 @@ export interface ExtensionConnectionContribution extends ContributionDefinition<
   supportsStreaming?: boolean;
 }
 
+export interface RestOAuthConnectionAuth {
+  type: "oauth";
+  baseUrl: string;
+  authorizationEndpoint: string;
+  issuer?: string;
+  tokenEndpoint: string;
+  revocationEndpoint?: string;
+  clientId: string;
+  scopes?: readonly string[];
+}
+
+export interface RestOAuthExtensionConnection extends Omit<ExtensionConnectionContribution, "scope" | "auth"> {
+  scope?: "project";
+  auth: RestOAuthConnectionAuth;
+}
+
+export interface McpExtensionConnection extends ContributionDefinition<"connection"> {
+  label: Localizable<string>;
+  transport: "mcp";
+  scope?: "project";
+  auth: {
+    type: "oauth";
+    resourceUrl: string;
+    /** Declare an exact trusted origin when the authorization server is separate from the MCP server. */
+    authorizationServerOrigin?: string;
+    scopes?: readonly string[];
+  };
+  allowedTools: readonly string[];
+}
+
+export type HttpExtensionConnection = ExtensionConnectionContribution | RestOAuthExtensionConnection;
+export type DeclaredExtensionConnection = HttpExtensionConnection | McpExtensionConnection;
+
 export interface LocalExtensionSource {
   name: string;
   path: string;
@@ -336,7 +369,7 @@ export interface AssetContributions {
 
 /** Provider contributions: harnesses, workspace types. */
 export interface ProviderContributions {
-  connections?: readonly ExtensionConnectionContribution[];
+  connections?: readonly DeclaredExtensionConnection[];
   workspaceTypes?: readonly WorkspaceTypeProvider[];
   harnesses?: readonly HarnessProvider[];
   resourceHierarchyProviders?: readonly ResourceHierarchyProvider[];
