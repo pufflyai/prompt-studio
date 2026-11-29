@@ -33,6 +33,9 @@ const completeBrowserReport = (
   report.cases.every(
     (entry: { id: string; file: string }) => report.selected.includes(entry.id) && run.files.includes(entry.file),
   );
+const hasNativeCases = (run: PlannedRun) =>
+  ["bun", "cli", "browser-helper", "packaged-cli"].includes(run.runner) ||
+  (run.runner === "integration" && ["pstdio-relay", "pstdio-relay-monitoring", "pstdio-psx"].includes(run.owner));
 export const collectRunEvidence = (
   root: string,
   directory: string,
@@ -104,7 +107,7 @@ export const collectRunEvidence = (
         outcome: ({ passed: "success", skipped: "skipped" } as Record<string, string>)[entry.outcome] ?? "failure",
       }));
       reportedFiles = [...new Set(cases.map((entry) => entry.file))];
-    } else if (["bun", "cli", "browser-helper", "packaged-cli"].includes(run.runner)) {
+    } else if (hasNativeCases(run)) {
       const report = read("cases.json");
       reports = ["cases.json"];
       complete =
