@@ -103,17 +103,20 @@ const Statuses: Story = {
 const Links: Story = {
   render: () => (
     <Stack width="sm" maxW="full" gap="sm">
-      <AlertMessage status="error" title="Setup failed. See https://example.com/setup.">
+      <AlertMessage status="error" title="Setup failed. See “https://example.com/setup”.">
         <Stack gap="xs">
           <Text>
             Open (http://localhost:3000/status?check=setup#result), or read https://example.com/guide_(setup).
           </Text>
+          <ul>
+            <li>{"Open <https://example.com/callback?token=alpha!> to finish setup."}</li>
+          </ul>
           <Text>Unsupported link: javascript:alert(1)</Text>
           <Link href="https://example.com/account">Account settings</Link>
         </Stack>
       </AlertMessage>
       <AlertMessage status="warning" title="Update available">
-        Open https://example.com/releases for details.
+        {`Open https://example.com/releases/${"notices-".repeat(24)}details for details.`}
       </AlertMessage>
     </Stack>
   ),
