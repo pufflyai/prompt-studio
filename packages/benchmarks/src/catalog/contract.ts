@@ -13,6 +13,8 @@ export const workloadSource = (file: string) =>
     file,
   ) ||
   file.startsWith("packages/e2e/src/perf/critical/") ||
+  file === "packages/e2e/src/helpers/session-side-panel.ts" ||
+  file === "packages/e2e/src/ui/helpers/resource-actions.ts" ||
   /^packages\/e2e\/src\/(packaged|helpers)\/.*(helpers|source|folder-project)\.ts$/.test(file) ||
   /^packages\/e2e\/src\/perf\/desktop-memory-(app|samples)\.ts$/.test(file) ||
   file.startsWith("packages/storage-scale-fixture/") ||

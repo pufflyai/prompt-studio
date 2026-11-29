@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import { runScenario } from "pstdio-benchmarks/writer";
 import { afterPaint, desktopWorkload, input } from "./desktop-lifecycle";
 import { projectActions, request, seedProject, wait } from "./desktop-project";
+import { measureSessionReturn } from "./session-return";
 import { installStreamingClock } from "./streaming-clock";
 
 await runScenario("B4", (capture) =>
@@ -126,35 +127,7 @@ await runScenario("B4", (capture) =>
       capture.record("longest-stall", Math.max(...clock.frames, ...clock.tasks));
       capture.record("script", (after.script - before.script) / (after.at - before.at));
       capture.record("task", (after.task - before.task) / (after.at - before.at));
-      const conversation = await request(first.runtime, `/sessions/${first.fixture.session.id}/conversation`);
-      assert.equal(conversation.messages.length, 131);
-      assert.equal(
-        conversation.messages
-          .slice(101)
-          .filter((message: { parts: { type: string }[] }) => message.parts.some((part) => part.type === "tool"))
-          .length,
-        30,
-      );
-      // Returning to an open session tab reveals its retained transcript instead of rebuilding it.
-      const other = await request(first.runtime, "/sessions", {
-        project_id: first.fixture.project.id,
-        title: "Session tab return",
-        agent: "pstdio.workbench-fixture.harness.fake",
-      });
-      const streamTab = first.page.getByRole("tab", { name: first.fixture.session.title, exact: true });
-      await streamTab.click({ button: "right" });
-      await first.page.getByRole("menuitem", { name: "Pin tab", exact: true }).click();
-      await first.page.getByRole("option", { name: other.title, exact: true }).click();
-      await expect(first.page.getByRole("tab", { name: other.title, exact: true })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      await expect(streamTab).toHaveAttribute("aria-selected", "false");
-      const returning = await first.page.evaluate(() => performance.now());
-      await streamTab.click();
-      await expect(streamTab).toHaveAttribute("aria-selected", "true");
-      await expect(first.page.getByText(/^Step 30\./).filter({ visible: true })).toBeVisible();
-      capture.record("session-return", (await afterPaint(first.page)) - returning);
+      capture.record("session-return", await measureSessionReturn(first.runtime, first.page, first.fixture));
       await request(first.runtime, `/sessions/${first.fixture.session.id}/follow-up`, {
         prompt: "Replay __fake_long_stream__",
       });
