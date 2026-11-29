@@ -606,6 +606,22 @@ test("a failed held submission restores its text and files after its presentatio
   expect(session.getSnapshot().draft).toMatchObject({ text: "Keep this", attachments: [attachment] });
 });
 
+test("a rejected submission preserves the whitespace of a draft that still contains its text", async () => {
+  const attachment = { id: "A", name: "A.txt" };
+  const session = createChatSession({
+    query: async () => ({}),
+    action: async () => {
+      throw new Error("Unavailable");
+    },
+  });
+  const text = "  Keep this \n";
+  session.changeDraft({ text, attachments: [attachment] });
+  await expect(
+    session.run({ type: "submit", text: text.trim(), attachments: [attachment], values: {} }),
+  ).rejects.toThrow("Unavailable");
+  expect(session.getSnapshot().draft).toMatchObject({ text, attachments: [attachment] });
+});
+
 test("rejected pending work returns ahead of a newer draft and never enters canonical patch indexes", async () => {
   let reject!: (error: Error) => void;
   const held = new Promise((_, fail) => {

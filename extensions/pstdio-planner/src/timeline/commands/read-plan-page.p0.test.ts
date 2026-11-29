@@ -7,7 +7,10 @@ import { moveTicketInPlan } from "./move-ticket";
 import { planPlacements, readPlanMetadata } from "./placement-store";
 import { readPlanCommand } from "./read-plan";
 
-test("Timeline restarts an unpinned read interrupted by a milestone move", async () => {
+test.each([
+  undefined,
+  "",
+])("Timeline restarts a read interrupted by a milestone move with cursor %p", async (cursor) => {
   const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {} });
   await putTicket(storage, {
@@ -21,7 +24,7 @@ test("Timeline restarts an unpinned read interrupted by a milestone move", async
     updatedAt: "2026-01-01",
   });
   const deadline = (await createDeadlineCommand.run(ctx, { name: "Release", date: "2030-01-02" }))!;
-  const page = { limit: 10, offset: 0, fields: ["id"], search: "" };
+  const page = { limit: 10, offset: 0, fields: ["id"], search: "", cursor };
   const before = await readPlanCommand.run(ctx, { page });
   expect(before.sections.find((section) => section.deadline === null)?.rows.map(({ id }) => id)).toEqual(["moving"]);
 

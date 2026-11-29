@@ -36,7 +36,21 @@ test("alert titles and messages expose recovery URLs as keyboard-accessible link
     "href",
     callbackUrl,
   );
-  await expect(alert.getByRole("link")).toHaveCount(5);
+  for (const url of ["https://example.com/docs/O'Reilly", "https://example.com/O'Reilly?token=alpha!"]) {
+    await expect(alert.getByRole("link", { name: url, exact: true })).toHaveAttribute("href", url);
+  }
+  await expect(alert).toContainText(
+    "See https://example.com/docs/O'Reilly or 'https://example.com/O'Reilly?token=alpha!'.",
+  );
+  for (const url of [
+    "https://example.com/verify!",
+    "https://example.com/status",
+    "https://example.com/one",
+    "https://example.com/two",
+  ]) {
+    await expect(alert.getByRole("link", { name: url, exact: true })).toHaveAttribute("href", url);
+  }
+  await expect(alert.getByRole("link")).toHaveCount(11);
   const releaseUrl = `https://example.com/releases/${"notices-".repeat(24)}details`;
   const releaseLink = preview.getByRole("link", { name: releaseUrl, exact: true });
   await expect(releaseLink).toHaveAttribute("href", releaseUrl);

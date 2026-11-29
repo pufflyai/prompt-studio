@@ -190,7 +190,7 @@ export const readPlanCommand = defineCommand({
     await ensureDefaultTags(ctx.storage);
     // Restart from placement initialization when a move invalidates an internally pinned read.
     return readStableTicketPage(
-      input.page?.cursor !== undefined || input.page?.revision !== undefined,
+      Boolean(input.page?.cursor) || input.page?.revision !== undefined,
       () => readPlan(ctx, input),
       ctx.signal,
     );

@@ -2,7 +2,8 @@ import { Box, Link, Stack, Text } from "@chakra-ui/react";
 import { Children, cloneElement, Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
 import { resolveMarkdownUrl } from "../rich-text/shared/markdown-url";
 
-const webUrl = /(?<![\w+:/.-])https?:\/\/[^\s<>"'`“”‘’«»‹›]+/gi;
+// An apostrophe can be part of a URL, except at a quoted boundary before surrounding prose.
+const webUrl = /(?<![\w+:/.-])https?:\/\/(?:[^\s<>"'`“”‘’«»‹›]|'(?![–—…]|[.,:;!?()[\]{}]*(?:\s|$|'https?:\/\/)))+/gi;
 const explicitDelimiters = new Map([
   ["<", ">"],
   ['"', '"'],
@@ -42,7 +43,9 @@ const linkifyText = (text: string) => {
     const source = match[0];
     const closingDelimiter = explicitDelimiters.get(text[match.index - 1]);
     const isDelimited = closingDelimiter && text[match.index + source.length] === closingDelimiter;
-    const url = isDelimited ? source : trimWebUrl(source);
+    const candidate = isDelimited ? source : trimWebUrl(source);
+    // The URL can contain apostrophes, including inside a single-quoted span.
+    const url = closingDelimiter === "'" && candidate.endsWith("'") ? candidate.slice(0, -1) : candidate;
     const href = resolveMarkdownUrl(url, "link");
     if (!href) continue;
     content.push(

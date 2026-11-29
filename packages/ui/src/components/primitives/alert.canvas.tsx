@@ -111,6 +111,11 @@ const Links: Story = {
           <ul>
             <li>{"Open <https://example.com/callback?token=alpha!> to finish setup."}</li>
           </ul>
+          <Text>{"See https://example.com/docs/O'Reilly or 'https://example.com/O'Reilly?token=alpha!'."}</Text>
+          <Text>
+            {"Open 'https://example.com/verify!'—then return here. See https://example.com/status' for details."}
+          </Text>
+          <Text>{"Compare 'https://example.com/one':'https://example.com/two'…then continue."}</Text>
           <Text>Unsupported link: javascript:alert(1)</Text>
           <Link href="https://example.com/account">Account settings</Link>
         </Stack>
