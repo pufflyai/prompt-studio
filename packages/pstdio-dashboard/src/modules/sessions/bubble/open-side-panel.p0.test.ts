@@ -13,8 +13,9 @@ import { openDashboardSidePanel } from "./open-side-panel";
 
 let fixture: ReturnType<typeof createWorkbench> | undefined;
 afterEach(async () => {
-  await fixture?.dispose();
+  const current = fixture;
   fixture = undefined;
+  await current?.dispose();
 });
 
 const createFixture = (input: Parameters<typeof createWorkbench>[0]) => {

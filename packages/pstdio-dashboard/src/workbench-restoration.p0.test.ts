@@ -19,8 +19,8 @@ import { createDashboardWorkbench as createWorkbench, dashboardWorkbenchStorageN
 
 const workbenches = new Set<ReturnType<typeof createWorkbench>>();
 const disposeWorkbench = async (workbench: ReturnType<typeof createWorkbench>) => {
-  await workbench.dispose();
   workbenches.delete(workbench);
+  await workbench.dispose();
 };
 
 const createDashboardWorkbench = (input: Parameters<typeof createWorkbench>[0] = {}) => {
@@ -120,11 +120,13 @@ const selectProject = async (workbench: ReturnType<typeof createDashboardWorkben
 };
 afterEach(async () => {
   // Shut down session retention and other listeners before clearing shared rows.
-  for (const workbench of workbenches) await disposeWorkbench(workbench);
+  const disposals = await Promise.allSettled([...workbenches].map(disposeWorkbench));
   getWriter("projects")?.truncateAndWrite([]);
   getWriter("sessions")?.truncateAndWrite([]);
   getWriter("workspaces")?.truncateAndWrite([]);
   getWriter("workspace_sessions")?.truncateAndWrite([]);
+  const failures = disposals.flatMap((disposal) => (disposal.status === "rejected" ? [disposal.reason] : []));
+  if (failures.length) throw new AggregateError(failures, "Failed to dispose dashboard workbench fixtures");
 });
 describe("createDashboardWorkbench restoration", () => {
   test("restores the chosen status bar order when the dashboard starts again", async () => {

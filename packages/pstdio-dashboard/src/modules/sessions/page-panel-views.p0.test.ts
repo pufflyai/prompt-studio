@@ -12,8 +12,9 @@ import { registerSessionProvider } from "./session-provider.fixture";
 
 let workbench: ReturnType<typeof createWorkbench> | undefined;
 afterEach(async () => {
-  await workbench?.dispose();
+  const current = workbench;
   workbench = undefined;
+  await current?.dispose();
 });
 
 const fixture = () => {
