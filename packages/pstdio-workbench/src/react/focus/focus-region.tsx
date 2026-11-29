@@ -36,7 +36,7 @@ export const WorkbenchFocusRegion = (props: WorkbenchFocusRegionProps) => {
       // Let store listeners settle redirects before focusing the still-mounted region.
       // This runs before React replaces its content and avoids measuring the new layout.
       notifyWorkbenchEffect(owner, () => {
-        if (!active) return;
+        if (!active || !workbench.activation.isActive()) return;
         focusRegion(ref.current, region, workbench.focus.getActiveRegion(), workbench.keyboard.store.getState().active);
       });
     });

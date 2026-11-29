@@ -49,9 +49,10 @@ const fixture = async () => {
     }, [opened]);
     return <span>{opened ? "New document" : "Previous document"}</span>;
   };
-  const view = (hidden = false) => (
-    <WorkbenchThemeProvider>
-      <Activity mode={hidden ? "hidden" : "visible"}>
+  const Regions = ({ hidden }: { hidden: boolean }) => {
+    const active = useWorkbenchStore(workbench.activation.store, (state) => state.active);
+    return (
+      <Activity mode={hidden || !active ? "hidden" : "visible"}>
         <WorkbenchFocusRegion workbench={workbench} region="main">
           <Content />
         </WorkbenchFocusRegion>
@@ -59,6 +60,11 @@ const fixture = async () => {
           {null}
         </WorkbenchFocusRegion>
       </Activity>
+    );
+  };
+  const view = (hidden = false) => (
+    <WorkbenchThemeProvider>
+      <Regions hidden={hidden} />
     </WorkbenchThemeProvider>
   );
   let tree: ReactTestRenderer | undefined;
@@ -180,6 +186,22 @@ test("hidden and unmounted regions release focus observation while remount retai
     f.workbench.focus.setActiveRegion("side");
     f.workbench.focus.setActiveRegion("main");
     expect(f.document.activeElement).toBe(f.outside);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a workbench deactivated in the focus batch preserves the outside focus", async () => {
+  const f = await fixture();
+  try {
+    await act(async () => {
+      batchWorkbenchChanges(() => {
+        f.workbench.focus.setActiveRegion("main");
+        f.workbench.activation.setActive(false);
+      });
+    });
+    expect(f.document.activeElement).toBe(f.outside);
+    expect(f.events).toEqual([]);
   } finally {
     await f.close();
   }
