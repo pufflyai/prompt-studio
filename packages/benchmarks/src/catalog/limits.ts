@@ -34,28 +34,36 @@ const approvedReleaseLimits: Record<string, Record<string, number>> = {
   },
 };
 
+const explicitlyApproved: Record<string, Record<string, { value: number; evidence: string }>> = {
+  B9: {
+    "click-to-type": {
+      value: 1_000,
+      evidence: "User-approved 2026-11-27 in PS-309: New note under 1,000 ms with 100 notes on Apple Silicon Chromium",
+    },
+  },
+  B4: {
+    "session-return": {
+      value: 250,
+      evidence:
+        "Requested 2026-11-28 after PS-1363 rebuilt transcripts on every session tab switch; B4 foreground limits are delegated",
+    },
+  },
+  B2: {
+    "extensions-ready": {
+      value: 1_800,
+      evidence: "User-approved 2026-11-27: retain the 1,800 ms ordinary restart target on all three desktop platforms",
+    },
+  },
+};
+
 // Human-approved targets use strict < for milliseconds and bytes. Retained renderer
 // share guards keep their original inclusive boundary.
 export const meetsLimit = (value: number, budget: number, unit: BenchmarkUnit) =>
   unit === "share" ? Number.isFinite(value) && value <= budget : isBelowBudget(value, budget);
 
 export const retainedLimit = (scenario: string, metric: string, platform: string = process.platform) => {
-  if (scenario === "B9" && metric === "click-to-type")
-    return {
-      value: 1_000,
-      evidence: "User-approved 2026-11-27 in PS-309: New note under 1,000 ms with 100 notes on Apple Silicon Chromium",
-    };
-  if (scenario === "B4" && metric === "session-return")
-    return {
-      value: 250,
-      evidence:
-        "Requested 2026-11-28 after PS-1363 rebuilt transcripts on every session tab switch; B4 foreground limits are delegated",
-    };
-  if (scenario === "B2" && metric === "extensions-ready")
-    return {
-      value: 1_800,
-      evidence: "User-approved 2026-11-27: retain the 1,800 ms ordinary restart target on all three desktop platforms",
-    };
+  const explicit = explicitlyApproved[scenario]?.[metric];
+  if (explicit) return explicit;
   const desktop = desktopBudgets();
   if (scenario === "B1" && metric === "window") return desktop.startupWindowMs;
   if (scenario === "B1" && metric === "shell") return desktop.coldStartMs;
