@@ -95,6 +95,7 @@ export const pageDeclarationSchema = z
           view: localRefSchema("view"),
           cardinality: z.enum(["one", "many"]),
           presentation: z.enum(["page", "tabs"]).optional(),
+          reuseViewForResources: z.boolean().optional(),
           empty: empty.optional(),
           ...presentation,
         })

@@ -80,7 +80,7 @@ floatingWorkbench.sidePanel.setMode("floating");
 export const DetachedSide: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--detached-side",
   description:
-    "Open the Add panel dropdown or a tab context menu to create a session without dragging the floating panel. Both Snap to alignment and Move freely preserve normal menu activation and existing drafts.",
+    "Open the Add panel dropdown or a tab context menu to create a session without dragging the floating panel. Both movement modes preserve menu activation and drafts. Drag the header in Snap to alignment mode to show the drop targets in place of the resize handles.",
   args: { workbench: floatingWorkbench },
 };
 const terminalWorkbench = createArrangementWorkbench();
