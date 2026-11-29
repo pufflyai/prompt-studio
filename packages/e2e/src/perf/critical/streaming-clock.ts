@@ -75,13 +75,16 @@ export const installStreamingClock = (page: Page) =>
             while (boundary >= 0) {
               const event = buffered.slice(0, boundary);
               buffered = buffered.slice(boundary + 2);
-              if (event.split("\n").includes("event: patch")) {
-                const data = event
-                  .split("\n")
+              const lines = event.split("\n");
+              if (lines.includes("event: chunk")) {
+                const data = lines
                   .filter((line) => line.startsWith("data: "))
                   .map((line) => line.slice(6))
                   .join("\n");
-                collect(JSON.parse(data), performance.now());
+                // Native chat paints the conversation watch's command chunks. The fixed
+                // replay's incremental message frames fit in one chunk.
+                const frame = JSON.parse(data).data;
+                if (typeof frame?.revision === "number") collect(frame, performance.now());
               }
               boundary = buffered.indexOf("\n\n");
             }

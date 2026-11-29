@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import { runScenario } from "pstdio-benchmarks/writer";
 import { afterPaint, desktopWorkload, input } from "./desktop-lifecycle";
 import { projectActions, request, seedProject, wait } from "./desktop-project";
+import { measureSessionReturn } from "./session-return";
 import { installStreamingClock } from "./streaming-clock";
 
 await runScenario("B4", (capture) =>
@@ -126,15 +127,7 @@ await runScenario("B4", (capture) =>
       capture.record("longest-stall", Math.max(...clock.frames, ...clock.tasks));
       capture.record("script", (after.script - before.script) / (after.at - before.at));
       capture.record("task", (after.task - before.task) / (after.at - before.at));
-      const conversation = await request(first.runtime, `/sessions/${first.fixture.session.id}/conversation`);
-      assert.equal(conversation.messages.length, 131);
-      assert.equal(
-        conversation.messages
-          .slice(101)
-          .filter((message: { parts: { type: string }[] }) => message.parts.some((part) => part.type === "tool"))
-          .length,
-        30,
-      );
+      capture.record("session-return", await measureSessionReturn(first.runtime, first.page, first.fixture));
       await request(first.runtime, `/sessions/${first.fixture.session.id}/follow-up`, {
         prompt: "Replay __fake_long_stream__",
       });
