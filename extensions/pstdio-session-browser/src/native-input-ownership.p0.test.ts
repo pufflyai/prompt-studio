@@ -91,3 +91,41 @@ test("a different native watch cannot consume the invoking host's failed input",
     await Promise.all([watchingOther, watchingOwner]);
   }
 });
+
+test("an input storage change restores a fast failure observed after the cached session", async () => {
+  const f = createWatchObservationFixture();
+  const watchedRequest = "2026-11-28T22:00:00Z";
+  const failedRequest = "2026-11-28T22:00:01Z";
+  f.session.lastRequestStarted = watchedRequest;
+  const watching = watchConversation(f.ctx, { type: "session", id: "s" }, "owner");
+  const draft = { text: "/fail", attachments: [], values: {} };
+  try {
+    await f.connected;
+    f.session.status = "failed";
+    f.session.lastRequestStarted = failedRequest;
+    // The receipt's storage hint can arrive before a refresh of the cached session.
+    await saveNativeSubmission(
+      f.ctx,
+      "s",
+      { draft, operation: { kind: "command", text: "/fail" } },
+      watchedRequest,
+      true,
+      failedRequest,
+      "owner",
+    );
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(f.frames.filter((frame) => "recoverDraft" in frame)).toEqual([
+      { revision: expect.any(Number), recoverDraft: draft },
+    ]);
+    expect(f.frames).toContainEqual({
+      revision: expect.any(Number),
+      snapshot: expect.objectContaining({
+        notice: "Native command /fail failed. Check the conversation before retrying.",
+      }),
+    });
+    expect((await readNativeSubmissions(f.ctx, "s"))[0]?.value.state).toBe("recovered");
+  } finally {
+    f.controller.abort();
+    await watching;
+  }
+});

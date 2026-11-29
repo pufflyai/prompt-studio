@@ -122,7 +122,7 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
     retryStream = true;
     changed();
   });
-  const queueRecovery = createRecoveryBackoff(() => metadata.refreshQueue());
+  const queueRecovery = createRecoveryBackoff(() => metadata.refresh("queue"));
   const recoverQueue = (readOnly: boolean) => {
     if (remote && available && readOnly) queueRecovery.failed();
     else queueRecovery.succeeded();
@@ -272,8 +272,9 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
       delete snapshot.decisions;
     }
     await write(snapshot);
-    if (result.sessionRead || result.marks.some(([field]) => field === "storage"))
-      await confirmNativeInputs(ctx, id, session, returnInput, draftClientId);
+    if (result.sessionRead) await confirmNativeInputs(ctx, id, session, returnInput, draftClientId);
+    else if (result.marks.some(([field]) => field === "storage"))
+      await confirmNativeInputs(ctx, id, session, returnInput, draftClientId, () => metadata.refresh("session"));
   };
   try {
     stopMetadata = metadata.observe(changed);
