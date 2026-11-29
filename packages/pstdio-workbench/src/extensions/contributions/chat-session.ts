@@ -180,7 +180,11 @@ export const createChatSession = (input: ChatSessionInput) => {
         !state.pending?.some((next) => next.message.id === item.message.id),
     );
     if (delivered?.returned) drafts.change(delivered.returned.previous);
-    if (expectedValues && merged.valuesChanged) drafts.changed(capturedSave);
+    if (expectedValues && merged.valuesChanged) {
+      drafts.changed(capturedSave);
+      // A read that still has the submitted controls can restore a badge the action cleared.
+      finite.query.invalidate();
+    }
   };
   const reader = createChatEventReader({
     reserve: () => ++clock,

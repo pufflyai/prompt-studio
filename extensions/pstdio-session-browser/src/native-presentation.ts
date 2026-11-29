@@ -4,6 +4,22 @@ import { decisionSnapshot } from "./harness-confirmation";
 import { isCurrentNativeObservation, readNativeSubmissions, updateNativeSubmission } from "./native-submission";
 import { submittedInputTag } from "./submit-native";
 
+const completedNativeNotice = async (
+  ctx: ExtensionContextBase,
+  id: string,
+  submitted: Awaited<ReturnType<typeof readNativeSubmissions>>[number] | undefined,
+  observedRequest: string | null | undefined,
+  cachedSession: boolean,
+) => {
+  if (!submitted || submitted.value.started || !submitted.body.message) return "";
+  const request = submitted.value.requestStarted ?? submitted.value.previousRequest;
+  if (observedRequest === request) return submitted.body.message;
+  // The receipt can arrive before the session hint. Its message belongs to the accepted request.
+  if (cachedSession && typeof request === "string" && (await ctx.sessions.get(id))?.lastRequestStarted === request)
+    return submitted.body.message;
+  return "";
+};
+
 export const nativePresentation = async (
   ctx: ExtensionContextBase,
   id: string,
@@ -11,6 +27,7 @@ export const nativePresentation = async (
   harnessId: string,
   values?: ControlValueMap,
   session?: { status: string; lastRequestStarted: string | null },
+  cachedSession = false,
 ) => {
   const [submitted] = await readNativeSubmissions(ctx, id);
   if (
@@ -46,11 +63,7 @@ export const nativePresentation = async (
   });
   return {
     notice:
-      failureNotice ??
-      (!submitted?.value.started &&
-      session?.lastRequestStarted === (submitted?.value.requestStarted ?? submitted?.value.previousRequest)
-        ? (submitted?.body.message ?? "")
-        : ""),
+      failureNotice ?? (await completedNativeNotice(ctx, id, submitted, session?.lastRequestStarted, cachedSession)),
     sentTag,
     decisions,
     ...(values && { draftTag: commandDraftTag(values, harnessId, state) }),

@@ -402,6 +402,45 @@ test("provider-only metadata updates do not prevent a successful submission from
   expect(session.getSnapshot().draft).toEqual({ text: "", attachments: [], values: { intent: "" } });
 });
 
+test("a refresh of the submitted draft cannot restore its command badge or erase its outcome", async () => {
+  const draftTag = { label: "Goal", description: "Draft input", clearActionId: "clear-command" };
+  const staleReadStarted = deferred<void>();
+  const staleRead = deferred<{ draftTag: typeof draftTag; notice: string }>();
+  const acknowledge = deferred<{ snapshot: { values: { intent: string }; draftTag: null; notice: string } }>();
+  let refreshing = false;
+  const session = createChatSession({
+    query: async (_signal, values) => {
+      if (!refreshing) return { draftTag };
+      if (values.intent === "/goal") {
+        staleReadStarted.resolve();
+        return staleRead.promise;
+      }
+      return { draftTag: null, notice: "Native action completed" };
+    },
+    action: () => acknowledge.promise,
+  });
+  session.changeDraft({ text: "Finish the release notes", values: { intent: "/goal" } });
+  const close = session.retain();
+  try {
+    await session.query.read();
+    const sending = session.run({ type: "submit", ...session.getSnapshot().draft });
+    refreshing = true;
+    session.query.invalidate();
+    const refresh = session.query.read();
+    await staleReadStarted.promise;
+    acknowledge.resolve({ snapshot: { values: { intent: "" }, draftTag: null, notice: "Native action completed" } });
+    await sending;
+    staleRead.resolve({ draftTag, notice: "" });
+    await refresh;
+    expect(session.getSnapshot().conversation).toMatchObject({
+      draftTag: null,
+      notice: "Native action completed",
+    });
+  } finally {
+    close();
+  }
+});
+
 test("delayed command values survive unrelated live controls and persist after closing", async () => {
   const response = deferred<unknown>();
   let saved: unknown;
