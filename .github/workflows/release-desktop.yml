@@ -69,7 +69,8 @@ permissions:
 
 jobs:
   targets:
-    if: github.event_name != 'workflow_dispatch'
+    # Reusable workflows inherit the caller's event; release verification is also dispatched.
+    if: ${{ !inputs.artifact_run_id }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -98,7 +99,7 @@ jobs:
           echo "include=$INCLUDE" >> "$GITHUB_OUTPUT"
 
   harness_diagnostic:
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.artifact_run_id
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     permissions:
