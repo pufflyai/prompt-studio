@@ -2,7 +2,7 @@ import "@pstdio/ui/style.css";
 import { Box, Button, ChakraProvider, Flex, HStack, Input, NativeSelect, Stack, Table, Text } from "@chakra-ui/react";
 import { createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
 import { Chip, DeleteConfirmationModal, psTheme, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
 import type { stopDeployedWorkspace } from "./deployed-machine";
@@ -65,6 +65,8 @@ export default defineExtensionView({
       const [dismissed, setDismissed] = useState(false);
       const [refresh, setRefresh] = useState(0);
       const [launching, setLaunching] = useState(false);
+      const [submitting, setSubmitting] = useState(false);
+      const launchInFlight = useRef(false);
       const [template, setTemplate] = useState("");
       const [name, setName] = useState("");
       const [pendingStop, setPendingStop] = useState<DeployedMachineRow>();
@@ -115,7 +117,9 @@ export default defineExtensionView({
       };
 
       const launch = async () => {
-        if (!template) return;
+        if (!template || launchInFlight.current) return;
+        launchInFlight.current = true;
+        setSubmitting(true);
         setError(undefined);
         try {
           await client.commands["deployed.machine-launch"]({ template, name: name.trim() || undefined });
@@ -124,6 +128,9 @@ export default defineExtensionView({
           setRefresh((value) => value + 1);
         } catch (failure) {
           setError(failure instanceof Error ? failure.message : String(failure));
+        } finally {
+          launchInFlight.current = false;
+          setSubmitting(false);
         }
       };
 
@@ -199,7 +206,7 @@ export default defineExtensionView({
                     onChange={(event) => setName(event.target.value)}
                   />
                 </Stack>
-                <Button size="sm" disabled={!template} onClick={() => void launch()}>
+                <Button size="sm" disabled={!template || submitting} onClick={() => void launch()}>
                   {t("cloud-workspaces.launch", "Launch")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setLaunching(false)}>
