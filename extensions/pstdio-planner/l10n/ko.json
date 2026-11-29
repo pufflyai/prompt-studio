@@ -16,7 +16,7 @@
   "kanbanRenderers.tickets.rowActions.breakIntoSubTickets": "하위 티켓으로 분할",
   "kanbanRenderers.tickets.rowActions.createWorkspace": "워크스페이스 생성",
   "kanbanRenderers.tickets.rowActions.refineTicket": "티켓 개선",
-  "kanbanRenderers.tickets.rowActions.runAttempt": "시도 실행",
+  "kanbanRenderers.tickets.rowActions.runAttempt": "티켓 구현",
   "kanbanRenderers.tickets.rowActions.unarchive": "보관 해제",
   "kanbanRenderers.tickets.title": "티켓",
   "displayMenu.orderingOptions.shorthand": "ID",
@@ -70,5 +70,6 @@
   "commands.cleanupBoard.title": "보드 정리",
   "commands.cleanupBoard.model": "모델",
   "activity.context": "활동 컨텍스트 읽기",
-  "activity.migrate": "이전 결과를 티켓 활동으로 이동"
+  "activity.migrate": "이전 결과를 티켓 활동으로 이동",
+  "navigation.projectPlanning": "프로젝트 계획"
 }

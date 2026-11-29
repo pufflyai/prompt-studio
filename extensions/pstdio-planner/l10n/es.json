@@ -16,7 +16,7 @@
   "kanbanRenderers.tickets.rowActions.breakIntoSubTickets": "Dividir en subtareas",
   "kanbanRenderers.tickets.rowActions.createWorkspace": "Crear espacio de trabajo",
   "kanbanRenderers.tickets.rowActions.refineTicket": "Refinar tarea",
-  "kanbanRenderers.tickets.rowActions.runAttempt": "Ejecutar tentativa",
+  "kanbanRenderers.tickets.rowActions.runAttempt": "Implementar el ticket",
   "kanbanRenderers.tickets.rowActions.unarchive": "Desarchivar",
   "kanbanRenderers.tickets.title": "Tareas",
   "displayMenu.orderingOptions.shorthand": "ID",
@@ -70,5 +70,6 @@
   "commands.cleanupBoard.title": "Limpiar tablero",
   "commands.cleanupBoard.model": "Modelo",
   "activity.context": "Leer el contexto de actividad",
-  "activity.migrate": "Mover los resultados históricos a la actividad de la tarea"
+  "activity.migrate": "Mover los resultados históricos a la actividad de la tarea",
+  "navigation.projectPlanning": "Planificación del proyecto"
 }

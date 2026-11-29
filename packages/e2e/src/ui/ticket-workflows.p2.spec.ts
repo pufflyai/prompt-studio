@@ -190,7 +190,7 @@ test("opens ticket action sessions and hides the lone Sessions page tab", async 
   await expect(page.getByRole("button", { name: "Close Session", exact: true })).toHaveCount(0);
 });
 
-test("Run attempt starts from the chosen base branch", async ({ page, fixture }) => {
+test("Implement ticket starts from the chosen base branch", async ({ page, fixture }) => {
   const git = (...args: string[]) => execFileSync("git", ["-C", fixture.repo, ...args], { encoding: "utf8" }).trim();
   git("checkout", "-q", "-b", "feature/base");
   writeFileSync(resolve(fixture.repo, "base.txt"), "Base branch\n");
@@ -203,8 +203,8 @@ test("Run attempt starts from the chosen base branch", async ({ page, fixture })
   await page
     .getByRole("button", { name: `Actions for ${fixture.ticket.shorthand} Ticket workflow`, exact: true })
     .click();
-  await page.getByRole("menuitem", { name: "Run attempt", exact: true }).click();
-  const dialog = page.getByRole("dialog").filter({ has: page.getByText("Run attempt", { exact: true }) });
+  await page.getByRole("menuitem", { name: "Implement ticket", exact: true }).click();
+  const dialog = page.getByRole("dialog").filter({ has: page.getByText("Implement ticket", { exact: true }) });
   await expect(dialog.getByRole("button", { name: "Git worktree", exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "main", exact: true }).click();
   await page.getByRole("menuitem", { name: "feature/base", exact: true }).click();
@@ -220,7 +220,11 @@ test("Run attempt starts from the chosen base branch", async ({ page, fixture })
   ).toBe(baseSha);
 });
 
-test("Run attempt shows why the ticket cannot start after its dialog closes", async ({ page, request, fixture }) => {
+test("Implement ticket shows why the ticket cannot start after its dialog closes", async ({
+  page,
+  request,
+  fixture,
+}) => {
   const blocker = await createPlannerTicket(request, apiBase, fixture.project.id, {
     content: "# Blocker\n\nFinish this first.",
   });
@@ -233,13 +237,13 @@ test("Run attempt shows why the ticket cannot start after its dialog closes", as
   await page
     .getByRole("button", { name: `Actions for ${fixture.ticket.shorthand} Ticket workflow`, exact: true })
     .click();
-  await page.getByRole("menuitem", { name: "Run attempt", exact: true }).click();
-  const dialog = page.getByRole("dialog").filter({ has: page.getByText("Run attempt", { exact: true }) });
+  await page.getByRole("menuitem", { name: "Implement ticket", exact: true }).click();
+  const dialog = page.getByRole("dialog").filter({ has: page.getByText("Implement ticket", { exact: true }) });
   await dialog.getByRole("button", { name: "Run", exact: true }).click();
 
   await expect(dialog).toBeHidden();
   await page.locator('[data-status-bar-item="workbench.system-activity"]').click();
-  await expect(page.getByRole("alert").filter({ hasText: "Run attempt" })).toContainText(blocker.shorthand);
+  await expect(page.getByRole("alert").filter({ hasText: "Implement ticket" })).toContainText(blocker.shorthand);
   await expect(page.getByRole("button", { name: "Copy action details", exact: true })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Inspect resources", exact: true })).toHaveCount(0);
 });

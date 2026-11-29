@@ -53,9 +53,9 @@ test("shows the same ticket and workspace actions on rows and open page headers"
     await expect(ticketCard).toBeVisible();
 
     await ticketCard.click({ button: "right" });
-    await expectMenuItems(page, ["Run attempt", "Refine ticket", "Break into sub-tickets"]);
+    await expectMenuItems(page, ["Implement ticket", "Refine ticket", "Break into sub-tickets"]);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("menuitem", { name: "Run attempt", exact: true })).toBeHidden();
+    await expect(page.getByRole("menuitem", { name: "Implement ticket", exact: true })).toBeHidden();
     await ticketCard.getByText(ticket.title, { exact: true }).click();
     await expect(
       sidenav.getByRole("option", {
@@ -99,9 +99,9 @@ test("shows the same ticket and workspace actions on rows and open page headers"
     const breadcrumbAction = page.locator("[data-workbench-breadcrumb-resource-actions]");
     await expect(breadcrumbAction).toBeVisible();
     await breadcrumbAction.click();
-    await expectMenuItems(page, ["Run attempt", "Refine ticket", "Break into sub-tickets"]);
+    await expectMenuItems(page, ["Implement ticket", "Refine ticket", "Break into sub-tickets"]);
     await breadcrumbAction.click();
-    await expect(page.getByRole("menuitem", { name: "Run attempt", exact: true })).toBeHidden();
+    await expect(page.getByRole("menuitem", { name: "Implement ticket", exact: true })).toBeHidden();
 
     await leaveSidenavLevel(page);
     await workspacesNavigation.click();
