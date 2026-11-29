@@ -194,3 +194,27 @@ jobs:
             ${{ runner.temp }}/benchmark-results/.samples/*.jsonl
           include-hidden-files: true
           if-no-files-found: error
+
+      - name: Measure session return in isolation
+        if: ${{ !cancelled() && matrix.suite == 'B4' }}
+        timeout-minutes: 4
+        env:
+          BENCHMARK_SOURCE_SHA: ${{ inputs.commits }}
+        run: |
+          set -euo pipefail
+          temp="$RUNNER_TEMP"
+          if command -v cygpath > /dev/null; then temp=$(cygpath -m "$RUNNER_TEMP"); fi
+          mkdir -p "$temp/session-return"
+          checkout="$temp/checkouts/$BENCHMARK_SOURCE_SHA"
+          cp .github/diagnostics/session-return.ts "$checkout/packages/e2e/src/perf/session-return.diagnostic.ts"
+          cd "$checkout"
+          command=(bun --conditions=source packages/e2e/src/perf/session-return.diagnostic.ts)
+          if [[ "$RUNNER_OS" == "Linux" ]]; then command=(xvfb-run -a "${command[@]}"); fi
+          "${command[@]}" 2>&1 | tee "$temp/session-return/result.jsonl"
+
+      - name: Upload isolated session-return evidence
+        if: ${{ !cancelled() && matrix.suite == 'B4' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: session-return-diagnostic-${{ matrix.platform }}
+          path: ${{ runner.temp }}/session-return/result.jsonl
