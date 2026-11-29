@@ -210,3 +210,99 @@ for (const interruption of ["normal", "schema", "restore"])
       await rm(root, { recursive: true, force: true });
     }
   });
+
+test("0.46 settled records retain divergent query values and deletion states across reopen", async () => {
+  const root = await mkdtemp(join(tmpdir(), "released-record-facets-"));
+  const old = await createTextLogOwnerFixture(root, 4);
+  let connection: { close(): Promise<void> } | undefined = old;
+  try {
+    await old.pglite.exec(`INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES('project','Records','R',now(),now());
+      INSERT INTO storage_ordered_owners(workbench_id,extension_id) VALUES('project','example.records');
+      INSERT INTO storage_documents(workbench_id,extension_id,document_id,state,revision,folded_revision) VALUES('project','example.records','records',decode('0000','hex'),1,1);
+      INSERT INTO storage_record_projections(workbench_id,extension_id,document_id,revision,live_count) VALUES('project','example.records','records',1,4)`);
+    const confirmed = new Map<string, OrderedRecord>();
+    for (const id of ["edited", "removed", "restored"]) {
+      const canonical = { ...record(id, "confirmed"), deleted: id === "restored" };
+      confirmed.set(id, canonical);
+      await old.pglite.query("INSERT INTO storage_ordered_records VALUES($1,$2,$3,$4)", [
+        owner.workbenchId,
+        owner.extensionId,
+        id,
+        encodeOrderedJson(canonical),
+      ]);
+      await old.pglite.query(
+        `INSERT INTO storage_current_records(workbench_id,extension_id,record_id,deleted,value,revision,record_lifetime)
+        VALUES($1,$2,$3,$4,$5,$6,$7)`,
+        [
+          owner.workbenchId,
+          owner.extensionId,
+          id,
+          id === "removed",
+          id === "removed" ? null : '{"title":"local"}',
+          "visible-revision",
+          "initial",
+        ],
+      );
+    }
+    for (const id of ["legacy-edited", "legacy-query-only", "legacy-removed"]) {
+      if (id !== "legacy-query-only")
+        await old.pglite.query("INSERT INTO storage_ordered_records VALUES($1,$2,$3,$4)", [
+          owner.workbenchId,
+          owner.extensionId,
+          id,
+          encodeOrderedJson(record(id, "confirmed")),
+        ]);
+      await old.pglite.query(
+        `INSERT INTO storage_current_records(workbench_id,extension_id,record_id,deleted,value,revision)
+        VALUES($1,$2,$3,$4,$5,$6)`,
+        [
+          owner.workbenchId,
+          owner.extensionId,
+          id,
+          id === "legacy-removed",
+          id === "legacy-removed" ? null : '{"title":"visible","keep":7}',
+          "a".repeat(64),
+        ],
+      );
+    }
+    await old.close();
+    connection = undefined;
+    for (let i = 0; i < 2; i++) {
+      const db = await createDb({ path: old.path });
+      connection = db;
+      const service = createDocumentStorageDBService(db.db);
+      const records = service.open({ owner }).records;
+      for (const id of ["edited", "restored"])
+        expect(await records.read(id)).toMatchObject({ value: { title: "local" }, revision: "visible-revision" });
+      expect(await records.read("removed")).toMatchObject({ deleted: true, value: null, revision: "visible-revision" });
+      await withOrderedOwner(db.db, owner, async (journal) => {
+        expect(await journal.pending()).toEqual([]);
+        expect(await journal.canonical([...confirmed.keys()])).toEqual(confirmed);
+      });
+      const removed = await records.read("legacy-removed");
+      expect(removed).toMatchObject({ deleted: true, value: null });
+      if (i === 1) {
+        await records.commit({
+          operationId: "restore-legacy",
+          edits: [{ recordId: "legacy-removed", expectedRevision: removed.revision!, deleted: false }],
+        });
+        expect((await records.read("legacy-removed")).value).toEqual({ title: "confirmed" });
+        for (const id of ["legacy-edited", "legacy-query-only"]) {
+          const before = await records.read(id);
+          const edit = { recordId: id, expectedRevision: before.revision!, set: { "/title": "after" } };
+          await records.commit({ operationId: id, edits: [edit] });
+          expect((await records.read(id)).value).toEqual({ title: "after", keep: 7 });
+          await records.commit({ operationId: `${id}-stale`, edits: [{ ...edit, set: { "/title": "stale" } }] });
+          expect(await records.outcome(`${id}-stale`)).toMatchObject({ state: "refused" });
+          expect((await records.read(id)).value).toEqual({ title: "after", keep: 7 });
+        }
+      }
+      await service.flushStatistics();
+      await db.close();
+      connection = undefined;
+    }
+  } finally {
+    await connection?.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

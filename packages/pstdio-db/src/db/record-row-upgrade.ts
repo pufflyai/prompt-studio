@@ -11,6 +11,7 @@ import {
 } from "../services/extension-storage/ordered-record-row";
 import { decodeProjectionValue, encodeProjectionValue } from "../services/extension-storage/record-projection-codec";
 import type { DbClient } from "./connection.pglite";
+import { upgradeReleasedLocalRecords } from "./released-local-records";
 import { records } from "./schemas.pg";
 import { decodeUpgradeBytes } from "./upgrade-bytes";
 import { readUpgradeRows } from "./upgrade-rows";
@@ -133,19 +134,24 @@ type Change = ReturnType<typeof stableRecordColumns> & {
   normalize: boolean;
   base: string | null;
 };
-const finalRecordChange = (row: Stored, pending: boolean): Change | undefined => {
+const finalRecordChange = (row: Stored, pending: boolean, localReset: boolean): Change | undefined => {
   if (pending && row.base !== null) return;
   if (!pending && row.base === null) return;
   const canonical = canonicalRecordFromRow(row);
   if (pending) return { ...row, normalize: false, base: Buffer.from(confirmedRecordBase(canonical)).toString("hex") };
   if (!canonical) return { ...row, normalize: false, meta: null, base: null };
   const stable = stableRecordColumns(canonical),
-    normalize = row.revision === null || canonical.deleted;
+    normalize = row.revision === null || (canonical.deleted && (row.deleted || localReset));
   const restored = canonicalRecordFromRow({ ...row, meta: stable.meta, base: null, ...(normalize ? stable : {}) });
-  if (!equal(restored, canonical)) throw new Error("Settled query and canonical record restoration disagree");
+  if (!equal(restored, canonical)) {
+    // Earlier releases stored both facets independently, even without a pending operation.
+    // Their confirmed base already holds the exact record when the query cannot represent it.
+    if (!localReset && !normalize) return;
+    throw new Error("Settled query and canonical record restoration disagree");
+  }
   return { ...stable, owner_id: row.owner_id, record_id: row.record_id, normalize, base: null };
 };
-const finalizeBatch = async (db: DbClient, rows: Stored[]) =>
+const finalizeBatch = async (db: DbClient, rows: Stored[], localReset: boolean) =>
   db.transaction(async (tx) => {
     const positions = rows.map((row) => ({ owner_id: row.owner_id, record_id: row.record_id }));
     const { rows: touched } = await tx.execute<{
@@ -156,7 +162,7 @@ const finalizeBatch = async (db: DbClient, rows: Stored[]) =>
     WHERE EXISTS(SELECT 1 FROM operations WHERE owner_id=input.owner_id AND envelope IS NOT NULL AND settled_epoch IS NULL AND touches @> ARRAY[input.record_id])`);
     const pending = new Set(touched.map(key));
     const changes = rows.flatMap((row) => {
-      const change = finalRecordChange(row, pending.has(key(row)));
+      const change = finalRecordChange(row, pending.has(key(row)), localReset);
       return change ? [change] : [];
     });
     for (const batch of jsonBatches(changes))
@@ -172,10 +178,16 @@ const finalizeBatch = async (db: DbClient, rows: Stored[]) =>
     WHERE target.owner_id=input.owner_id AND target.record_id=input.record_id`);
   });
 const finalizeRows = async (db: DbClient) => {
+  const {
+    rows: [state],
+  } = await db.execute<{ local_reset: boolean }>(
+    sql`SELECT to_regnamespace('pstdio_local_upgrade_049') IS NOT NULL AS local_reset`,
+  );
+  if (!state!.local_reset) await upgradeReleasedLocalRecords(db);
   let rows: Stored[] = [],
     bytes = 0;
   const flush = async () => {
-    if (rows.length) await finalizeBatch(db, rows);
+    if (rows.length) await finalizeBatch(db, rows, state!.local_reset);
     rows = [];
     bytes = 0;
   };
