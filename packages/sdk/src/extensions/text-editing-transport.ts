@@ -39,15 +39,19 @@ export const createTextEditingOperations = (input: {
     },
     setSelection(selection: TextSelection | null) {
       if (input.closed()) return;
+      const handle = input.handle();
       void input.host
         .call("editing.text", {
           operation: "presence",
-          handle: input.handle(),
+          handle,
           selection: selection
             ? { anchor: encodeTextBytes(selection.anchor), head: encodeTextBytes(selection.head) }
             : null,
         })
-        .catch(input.failed);
+        .catch((error) => {
+          // Cursor updates may finish after close or after the editor has rejoined on a new handle.
+          if (!input.closed() && input.handle() === handle) input.failed(error);
+        });
     },
   };
 };

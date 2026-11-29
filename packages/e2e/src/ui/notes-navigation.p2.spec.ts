@@ -33,6 +33,70 @@ const executeNoteCommand = async (
   return body.outcome.value as { id: string; title: string };
 };
 
+const returnToNoteWithLateCaretReply = async (
+  page: import("@playwright/test").Page,
+  projectId: string,
+  home: import("@playwright/test").Locator,
+  note: import("@playwright/test").Locator,
+) => {
+  const textRoute = `**/v1/projects/${projectId}/text-editing`;
+  const caretReceived = Promise.withResolvers<string>();
+  const releaseCaret = Promise.withResolvers<void>();
+  const reopening = Promise.withResolvers<void>();
+  const releaseOpen = Promise.withResolvers<void>();
+  let holdingCaret = false;
+  await page.route(`${textRoute}/request`, async (route) => {
+    const { token, request } = route.request().postDataJSON();
+    if (request.operation !== "presence" || holdingCaret) return route.fallback();
+    holdingCaret = true;
+    const response = await route.fetch();
+    expect((await response.json()).ok).toBe(true);
+    caretReceived.resolve(token);
+    await releaseCaret.promise;
+    await route.fulfill({ response });
+  });
+  try {
+    const editor = nativePublicTextEditor(page);
+    await editor.click();
+    await editor.press("ArrowLeft");
+    const token = await caretReceived.promise;
+    const disconnected = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/text-editing/disconnect") && response.request().postDataJSON().token === token,
+    );
+    await home.click();
+    await disconnected;
+    await page.route(
+      `${textRoute}/open`,
+      async (route) => {
+        reopening.resolve();
+        await releaseOpen.promise;
+        await route.fallback();
+      },
+      { times: 1 },
+    );
+    await note.click();
+    await reopening.promise;
+    const lateReply = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/text-editing/request") && response.request().postDataJSON().token === token,
+    );
+    releaseCaret.resolve();
+    await (await lateReply).finished();
+    // Let the renderer process the old receipt while the new admission stays held.
+    await page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    );
+    await expect(
+      page.getByRole("region", { name: "Main", exact: true }).getByRole("button", { name: "Retry", exact: true }),
+    ).toHaveCount(0);
+  } finally {
+    releaseCaret.resolve();
+    releaseOpen.resolve();
+    await page.unroute(`${textRoute}/request`);
+  }
+};
+
 test("opens notes in the project Sidenav tree and follows the active note through navigation and deletion", async ({
   page,
   request,
@@ -187,9 +251,13 @@ test("keeps note titles independent of the body and renames them through the con
     await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Critical: a note keeps its edit permission after leaving its page and opening it again.
-    await sidebar.getByRole("option", { name: "Home", exact: true }).click();
-    await row.click();
+    // Critical: a delayed caret acknowledgement must not report a closed editor's failure on return.
+    await returnToNoteWithLateCaretReply(
+      page,
+      project.id,
+      sidebar.getByRole("option", { name: "Home", exact: true }),
+      row,
+    );
     await expect(editor).toHaveText(body);
     body += " after returning";
     await editor.fill(body);
