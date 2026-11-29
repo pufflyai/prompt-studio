@@ -1,5 +1,10 @@
 import { HStack, Stack, Text } from "@chakra-ui/react";
-import { createWebviewClient, type TeamMember } from "@pstdio/sdk/extensions";
+import {
+  createWebviewClient,
+  type DeviceLogin,
+  type TeamInvitationView,
+  type TeamMember,
+} from "@pstdio/sdk/extensions";
 import { DeleteConfirmationModal, SettingsPage } from "@pstdio/ui";
 import { type ReactNode, useState } from "react";
 import { Button } from "./button";
@@ -8,6 +13,7 @@ import { CloudIcon } from "./cloud-label";
 import { InviteMember } from "./invite-member";
 import { ManagedExtensionRows } from "./managed-extensions";
 import type { cloudCommands } from "./project-state";
+import { TeamEnrollment } from "./team-enrollment";
 import { TeamPeople } from "./team-people";
 
 export default {
@@ -15,17 +21,43 @@ export default {
   description: "Production presentation components with synthetic people and policy; no account calls.",
 };
 
+const inviteCode = "c".repeat(43);
+const recipient = { userId: "riley", name: "Riley Chen", handle: "rileychen", role: "member" } as const;
+const recipientLogin: DeviceLogin = {
+  accountId: recipient.userId,
+  deviceId: "canvas-device",
+  managerOrigin: "https://accounts.example.test",
+  relayOrigin: "https://relay.example.test",
+  email: "riley@example.test",
+};
+
+const accountCall = async (method: string, params?: { request?: { op?: string; code?: string } }) => {
+  const request = params?.request;
+  if (method === "account.read" && request?.op === "inspectInviteCode") {
+    const view: TeamInvitationView =
+      request.code === inviteCode
+        ? { state: "pending", teamName: "Studio Team", signedInEmail: recipientLogin.email }
+        : { state: "unknown" };
+    return view;
+  }
+  if (method === "account.manage" && request?.op === "acceptInviteCode" && request.code === inviteCode) {
+    return { state: "joined", accountId: "studio-team" };
+  }
+  throw new Error("This action is unavailable in Canvas");
+};
+
 const client = createWebviewClient<typeof cloudCommands>({
   extensionId: "pstdio.cloud",
-  call: async () => {
-    throw new Error("Canvas has no account service");
-  },
+  call: accountCall as Parameters<typeof createWebviewClient>[0]["call"],
   onEvent: () => () => {},
 });
-const people: TeamMember[] = [
-  { userId: "alex", name: "Alex Morgan", role: "owner" },
-  { userId: "riley", name: "Riley Chen", role: "member" },
-  { userId: "sam", name: "Sam Rivera", role: "member" },
+const people: (TeamMember & { handle: string })[] = [
+  { userId: "alex", name: "Alex Morgan", handle: "alexmorgan", role: "owner" },
+  { userId: "morgan", name: "Morgan Lee", handle: "morganlee", role: "member" },
+  { userId: "lana", name: "Lana Steiner", handle: "lanasteiner", role: "member" },
+  { userId: "sofia", name: "Sofia Davis", handle: "sofiadavis", role: "member" },
+  { userId: "drew", name: "Drew Cano", handle: "drewcano", role: "member" },
+  { userId: "marcus", name: "Marcus Lane", handle: "marcuslane", role: "member" },
 ];
 const Context = (props: { children: ReactNode }) => {
   const { children } = props;
@@ -42,9 +74,11 @@ const Context = (props: { children: ReactNode }) => {
   );
 };
 
-const TeamFrame = (props: { owner: boolean }) => {
-  const { owner } = props;
-  const [members, setMembers] = useState(people);
+const TeamFrame = (props: { owner: boolean; joined?: boolean }) => {
+  const { owner, joined } = props;
+  const [members, setMembers] = useState(joined ? [...people, recipient] : people);
+  const memberId = owner ? "alex" : "morgan";
+  const userId = joined ? recipient.userId : memberId;
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState<TeamMember>();
   return (
@@ -63,7 +97,7 @@ const TeamFrame = (props: { owner: boolean }) => {
             )
           }
         >
-          <TeamPeople members={members} userId={owner ? "alex" : "riley"} owner={owner} remove={setRemoving} />
+          <TeamPeople members={members} userId={userId} owner={owner} remove={setRemoving} />
           <HStack>
             <Button size="sm" variant="ghost">
               Team actions
@@ -75,7 +109,7 @@ const TeamFrame = (props: { owner: boolean }) => {
           <InviteMember
             invitation={{
               id: "synthetic-invite",
-              code: "synthetic_canvas_code_not_a_live_invitation_1",
+              code: inviteCode,
               expiresAt: "2026-12-01T18:00:00Z",
             }}
             busy={false}
@@ -105,9 +139,51 @@ const TeamFrame = (props: { owner: boolean }) => {
 export const OwnerTeam = () => <TeamFrame owner />;
 export const MemberTeam = () => <TeamFrame owner={false} />;
 
+const InviteRecipientFrame = () => {
+  const [open, setOpen] = useState(false);
+  const [joined, setJoined] = useState(false);
+  if (joined) return <TeamFrame owner={false} joined />;
+  return (
+    <Context>
+      <SettingsPage title="Team" icon={<CloudIcon name="users" />}>
+        <Text color="fg.muted">Create a team or join with an invite code.</Text>
+        <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+          Join team
+        </Button>
+      </SettingsPage>
+      {open && (
+        <TeamEnrollment
+          mode="join"
+          login={recipientLogin}
+          close={() => setOpen(false)}
+          created={() => {}}
+          joined={() => setJoined(true)}
+        />
+      )}
+    </Context>
+  );
+};
+export const InviteRecipient = {
+  description: "Copy the example code in Owner Team, then inspect and accept it as Riley.",
+  render: InviteRecipientFrame,
+};
+
+const extensions = [
+  { extensionId: "onefin.pulse", name: "Onefin Pulse", publisher: "Onefin", version: "1.2.0", icon: "activity" },
+  {
+    extensionId: "pstdio.planner",
+    name: "Planner",
+    publisher: "Prompt Studio",
+    version: "0.48.0",
+    icon: "list-checks",
+  },
+  { extensionId: "pstdio.notes", name: "Notes", publisher: "Prompt Studio", version: "0.48.0", icon: "notebook-pen" },
+  { extensionId: "pstdio.files", name: "Files", publisher: "Prompt Studio", version: "0.48.0", icon: "folder" },
+];
+
 const ManagedFrame = (props: { owner: boolean }) => {
   const { owner } = props;
-  const [required, setRequired] = useState(["pstdio.notes"]);
+  const [required, setRequired] = useState(["onefin.pulse"]);
   return (
     <Context>
       <Stack h="2xl" maxH="full" minH="0">
@@ -126,10 +202,7 @@ const ManagedFrame = (props: { owner: boolean }) => {
           <ManagedExtensionRows
             owner={owner}
             ready
-            rows={[
-              { extensionId: "pstdio.notes", name: "Notes", icon: "notebook", version: "1.0.0" },
-              { extensionId: "pstdio.planner", name: "Planner", icon: "list-todo", version: "1.0.0" },
-            ].map((row) => ({
+            rows={extensions.map((row) => ({
               ...row,
               source: { ...row, instanceId: row.extensionId },
               decision: {

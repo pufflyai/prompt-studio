@@ -5,7 +5,7 @@ import { useCloudContext } from "./cloud-context";
 import { CloudIcon } from "./cloud-label";
 
 interface TeamPeopleProps {
-  members: TeamMember[];
+  members: (TeamMember & { handle?: string })[];
   userId: string;
   owner: boolean;
   busy?: boolean;
@@ -39,6 +39,11 @@ export const TeamPeople = (props: TeamPeopleProps) => {
                     {member.name}
                     {userId === member.userId ? t("members.you", " (you)") : ""}
                   </Text>
+                  {member.handle && (
+                    <Text color="fg.muted" textStyle="label/S/regular" truncate>
+                      @{member.handle}
+                    </Text>
+                  )}
                 </Stack>
               </HStack>
             </Table.Cell>

@@ -15,6 +15,7 @@ interface ManagedRow {
   extensionId: string;
   name: string;
   version?: string | null;
+  publisher?: string;
   icon?: string;
   source?: Source;
   decision?: TeamExtensionPolicy;
@@ -169,7 +170,7 @@ export const ManagedExtensionRows = (props: {
                     {row.name}
                   </Text>
                   <Text color="fg.muted" textStyle="label/S/regular">
-                    {row.extensionId.split(".")[0]}
+                    {row.publisher ?? row.extensionId.split(".")[0]}
                   </Text>
                   {owner && row.source && row.decision?.required && (
                     <Button
