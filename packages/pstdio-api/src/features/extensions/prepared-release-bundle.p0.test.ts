@@ -103,9 +103,10 @@ test("an additive API patch keeps an installed release command available without
   expect((await readAcceptedRevision(source))?.id).toBe(inherited.id);
 });
 
+const [apiMajor, apiMinor, apiPatch] = EXTENSION_API_VERSION.split(".").map(Number);
 for (const [name, version] of [
   ["a breaking API line", "0.5.0"],
-  ["a newer API patch", "0.6.2"],
+  ["a newer API patch", `${apiMajor}.${apiMinor}.${apiPatch! + 1}`],
 ])
   test(`an updated executable rejects an inherited release built for ${name}`, async () => {
     const { source, inherited } = await releaseInstall();
