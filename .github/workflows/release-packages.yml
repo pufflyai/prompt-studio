@@ -662,7 +662,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "tag=$(gh release view --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
 
+      # Changesets action counts ignored changesets, even when versioning has no work.
+      - name: Plan the next version PR
+        id: version_plan
+        env:
+          PSTDIO_STABLE_TAG: ${{ steps.baseline.outputs.tag }}
+        run: |
+          set -euo pipefail
+          bun scripts/release/align-release-baseline.ts
+          bunx changeset status --output "$RUNNER_TEMP/changeset-status.json"
+          RELEASE_COUNT=$(jq -er '.releases | arrays | length' "$RUNNER_TEMP/changeset-status.json")
+          if [ "$RELEASE_COUNT" -gt 0 ] || ! git diff --quiet; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          # The action owns versioning; restore the baseline probe before it runs.
+          git reset --hard HEAD
+
       - name: Create or update the version PR
+        if: steps.version_plan.outputs.changed == 'true'
         uses: changesets/action@v1
         with:
           version: bun run --cwd scripts release:version

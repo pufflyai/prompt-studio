@@ -163,5 +163,25 @@
       "at connect (../sdk/dist/client/index.js:",
       "src/shared/extensions/extension-setting-operations.p0.test.ts:194:85"
     ]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-dashboard/src/modules/settings/data/use-templates.p0.test.ts",
+    "name": "a lost template save keeps the same text across views and checks the exact template without saving again",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1408",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46220195961/job/141213341566",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46189607167/job/141123544971",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46181534119/job/141097800215"
+    ],
+    "removalCriteria": "Diagnose why the template recovery fixture intermittently opens a runtime collection subscription through lib/api.ts with an invalid URL while reconciling a lost save response. The test and covered settings, runtime-collection, SDK-client and mutation-operation inputs are unchanged from dry-run candidates 60e70b35d95ce50f32eafcd289ad6ad7c59eb400 and b7a060eb8f900e698721f9dc6edb27265cc6b5fa, where the case passed in 4.00 ms and 16.34 ms. Its first focused local owning-file attempt also passed all three cases. Repair the cause and restore this case after first-attempt Linux x64 evidence through the full owning Dashboard runner, preserving shared text, exact-template reconciliation, one save and cleared pending-operation assertions. Missing, skipped, retried, incomplete, setup, unhandled non-case or differently failing execution remains blocking.",
+    "failureMessageIncludes": [
+      "TypeError: fetch() URL is invalid",
+      "src/lib/api.ts:59:78",
+      "at connect (../sdk/dist/client/index.js:",
+      "src/modules/settings/data/use-templates.p0.test.ts:58:35"
+    ]
   }
 ]
