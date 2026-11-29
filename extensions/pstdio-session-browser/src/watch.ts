@@ -1,4 +1,4 @@
-import type { ApprovalRequest, SessionMessage } from "@pstdio/sdk/extensions";
+import type { ApprovalRequest, ChatDraft, SessionMessage } from "@pstdio/sdk/extensions";
 import {
   applySessionMessagePatch,
   type ChatRendererEvent,
@@ -26,6 +26,7 @@ import { executionNotice, type readSessionSnapshot } from "./snapshot";
 
 type ChatWatchUpdate =
   | { snapshot: ChatRendererSnapshot }
+  | { recoverDraft: ChatDraft }
   | { patch: Extract<ChatRendererEvent, { patch: unknown }>["patch"] };
 
 export const approvalSnapshot = (approval?: ApprovalRequest): ChatRendererSnapshot["approval"] => {
@@ -81,7 +82,13 @@ const writeFrames = async (ctx: CommandContext, id: string, revision: number, ev
   }
 };
 
-export const watchConversation = async (ctx: CommandContext, resource?: ResourceRef) => {
+const returnNativeInput =
+  (signal: AbortSignal, write: (event: ChatWatchUpdate) => Promise<void>) => async (recoverDraft: ChatDraft) => {
+    await write({ recoverDraft });
+    return !signal.aborted;
+  };
+
+export const watchConversation = async (ctx: CommandContext, resource?: ResourceRef, draftClientId?: string) => {
   const id = sessionId(resource);
   let revision = 0;
   // A visible draft retains its shared watch until disposal, without reconnect churn.
@@ -130,6 +137,7 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
     return writes;
   };
   const writeEvent = (event: ChatWatchUpdate) => enqueue(() => writeFrames(ctx, id, revision++, event));
+  const returnInput = returnNativeInput(ctx.signal, writeEvent);
   const observe = createStreamObservation(ctx, id, (observation) =>
     writeFrames(ctx, id, revision++, { snapshot: observation }),
   );
@@ -260,7 +268,7 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
     }
     await write(snapshot);
     if (result.sessionRead || result.marks.some(([field]) => field === "storage"))
-      await confirmNativeInputs(ctx, id, session);
+      await confirmNativeInputs(ctx, id, session, returnInput, draftClientId);
   };
   try {
     stopMetadata = metadata.observe(changed);
@@ -305,9 +313,9 @@ export const watch = defineCommand({
   stream: streamOf<ChatRendererStreamEvent & JsonObject>(),
   params: {
     renderer: params.json<{ resource?: ResourceRef }>(),
-    // The host sends these with every chat stream; hosts before PS-1405 also send draftClientId. Both are unused.
+    // Routes failed accepted input only to its invoking native owner; no saved drafts are read.
     draftClientId: params.text(),
     draftKey: params.text(),
   },
-  run: (ctx, input) => watchConversation(ctx, input.renderer?.resource ?? ctx.resource),
+  run: (ctx, input) => watchConversation(ctx, input.renderer?.resource ?? ctx.resource, input.draftClientId),
 });

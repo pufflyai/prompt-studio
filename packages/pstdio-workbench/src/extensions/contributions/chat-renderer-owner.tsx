@@ -151,28 +151,36 @@ export const createChatRendererOwner = (
       selectRegistration(owner, render, registration, Boolean(body.stream));
       retention.touch(owner.session);
     }
+    const presentationKey = owner?.presentationKey ?? crypto.randomUUID();
     const binding = () => {
       const current = owner?.render ?? render;
       const calling = owner?.registration ?? registration;
-      return createChatCommandBinding(calling, current, view.id, draftKey, (params) => (resource) => {
-        const state = owner!.session.getSnapshot();
-        const action = params.action as ChatRendererAction | undefined;
-        // The command's authorized replacement owns this receipt. Explicit switches,
-        // stale results and already displayed targets never inherit another prompt.
-        if (
-          action?.type !== "submit" ||
-          action.questionResponse ||
-          !state.pending?.length ||
-          state.conversation.messages?.length ||
-          sessions.has(keyFor(resource, queries))
-        )
-          return;
-        const target = sessionFor({ ...current, instance: { ...current.instance, resource } }, calling, token);
-        owner!.session.transferPending(target.session.receivePending);
-        const destination = sessions.get(keyFor(resource, queries))!;
-        destination.presentationKey = owner!.presentationKey;
-        owner!.presentationKey = crypto.randomUUID();
-      });
+      return createChatCommandBinding(
+        calling,
+        current,
+        view.id,
+        draftKey,
+        owner?.presentationKey ?? presentationKey,
+        (params) => (resource) => {
+          const state = owner!.session.getSnapshot();
+          const action = params.action as ChatRendererAction | undefined;
+          // The command's authorized replacement owns this receipt. Explicit switches,
+          // stale results and already displayed targets never inherit another prompt.
+          if (
+            action?.type !== "submit" ||
+            action.questionResponse ||
+            !state.pending?.length ||
+            state.conversation.messages?.length ||
+            sessions.has(keyFor(resource, queries))
+          )
+            return;
+          const target = sessionFor({ ...current, instance: { ...current.instance, resource } }, calling, token);
+          owner!.session.transferPending(target.session.receivePending);
+          const destination = sessions.get(keyFor(resource, queries))!;
+          destination.presentationKey = owner!.presentationKey;
+          owner!.presentationKey = crypto.randomUUID();
+        },
+      );
     };
     if (!owner) {
       const { session, releaseDrafts, isSource } = createChatSessionProvider({
@@ -185,7 +193,7 @@ export const createChatRendererOwner = (
         binding,
         idle: retention.trim,
       });
-      owner = { session, render, registration, presentationKey: crypto.randomUUID(), releaseDrafts };
+      owner = { session, render, registration, presentationKey, releaseDrafts };
       sessions.set(key, owner);
       const capturedOwner = owner;
       owner.bindings = createChatRendererBindings({

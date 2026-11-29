@@ -31,7 +31,12 @@ export interface ChatRendererContribution extends RendererContributionBase {
   initial?: ChatRendererSnapshot;
   query: RendererCallback<JsonObject, ChatRendererSnapshot>;
   onAction: RendererCallback<
-    { action: ChatRendererAction; draftKey: string },
+    {
+      action: ChatRendererAction;
+      draftKey: string;
+      /** Retained invoking-host identity for asynchronous failed-input routing, never saved-draft synchronization. */
+      draftClientId?: string;
+    },
     // biome-ignore lint/suspicious/noConfusingVoidType: side-effect-only callbacks may infer Promise<void>.
     ChatRendererActionResult | void
   >;

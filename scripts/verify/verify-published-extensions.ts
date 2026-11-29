@@ -42,8 +42,10 @@ export async function stageExtension(root: string, dir: string, temporaryRoot: s
 }
 
 async function run(dir: string, command: string[]) {
-  // Pass the current environment: Bun's default is the environment at launch.
-  const child = Bun.spawn(command, { cwd: dir, env: { ...process.env }, stdout: "inherit", stderr: "inherit" });
+  const env = { ...process.env };
+  // Lifecycle fixtures own descendant cleanup, as in the local review runner.
+  delete env.BUN_FEATURE_FLAG_NO_ORPHANS;
+  const child = Bun.spawn(command, { cwd: dir, env, stdout: "inherit", stderr: "inherit" });
   if ((await child.exited) !== 0) throw new Error(`${command.join(" ")} failed`);
 }
 

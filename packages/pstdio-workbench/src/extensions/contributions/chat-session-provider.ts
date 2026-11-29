@@ -130,14 +130,14 @@ export const createChatSessionProvider = (source: {
           const input = source.input();
           watchSource = input;
           if (!input.streamChatCommand) throw new Error("This host cannot stream native conversations.");
-          const { renderer, slot } = binding();
+          const { renderer, slot, draftClientId } = binding();
           return input.streamChatCommand(
             commandRefId(body.stream!),
             {
               projectId: input.projectId,
               resource: renderer.resource,
               slot,
-              params: { renderer, draftKey },
+              params: { renderer, draftKey, draftClientId },
               source: "dashboard",
             },
             signal,

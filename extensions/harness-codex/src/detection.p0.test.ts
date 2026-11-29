@@ -7,6 +7,13 @@ const probe = async (stdout: string, stderr = "", exitCode = 0) => {
   const context: HarnessContext = {
     extensionId: "fixture",
     name: "fixture",
+    ...{
+      targetFiles: {
+        readText: async () => {
+          throw new Error("Unexpected targetFiles.readText in harness fixture");
+        },
+      },
+    },
     net: { findFreePort: async () => 0 },
     state: { get: async () => undefined, set: async () => {}, delete: async () => {} },
     connections: {
@@ -17,7 +24,16 @@ const probe = async (stdout: string, stderr = "", exitCode = 0) => {
         yield { type: "end" } as const;
       },
     },
-    process: { run, runOrThrow: run, spawnDetached: async () => ({ pid: 0 }) },
+    process: {
+      ...{
+        spawn: () => {
+          throw new Error("Unexpected process.spawn in harness fixture");
+        },
+      },
+      run,
+      runOrThrow: run,
+      spawnDetached: async () => ({ pid: 0 }),
+    },
     logger: { warn: () => {}, info: () => {}, error: () => {} },
   };
   return detectCodex(context);

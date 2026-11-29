@@ -12,6 +12,7 @@ export const createChatCommandBinding = (
   render: WorkbenchPanelRenderInput,
   viewId: string,
   draftKey: string,
+  draftClientId: string,
   replace: (params: Record<string, unknown>) => ExecuteWorkbenchExtensionCommandInput["onViewerReplace"],
 ) => {
   const resource = render.instance.resource;
@@ -31,7 +32,7 @@ export const createChatCommandBinding = (
         ? input.captureChatContext?.(render.workbench, render.instance.instanceId)
         : undefined;
     return executeWorkbenchExtensionCommand(input, commandId, {
-      params: { renderer, draftKey, ...params },
+      params: { renderer, draftKey, draftClientId, ...params },
       resource,
       slot,
       signal,
@@ -44,6 +45,7 @@ export const createChatCommandBinding = (
   return {
     renderer,
     slot,
+    draftClientId,
     run,
     captureRequired: required.capture,
     required: (commandId: string, params: Record<string, unknown>) => required.run(() => run(commandId, params)),
