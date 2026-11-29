@@ -33,6 +33,29 @@ export const OtherDevice = () => (
   />
 );
 
+// Hold the local acknowledgement so the next draft can be edited before the send settles.
+export const PendingSend = {
+  description: "Send a message and start the next draft while Send is disabled. Accept or reject the first send.",
+  render: function PendingSendPreview() {
+    const [{ session, acknowledgement }] = useState(() => {
+      const acknowledgement = Promise.withResolvers<unknown>();
+      const session = createChatSession({ query: async () => ({}), action: () => acknowledgement.promise });
+      return { session, acknowledgement };
+    });
+    return (
+      <Stack h="100vh" p="sm">
+        <HStack>
+          <Button onClick={() => acknowledgement.resolve({})}>Accept send</Button>
+          <Button onClick={() => acknowledgement.reject(new Error("Could not send the message"))}>Reject send</Button>
+        </HStack>
+        <Box flex="1" minH="0">
+          <NativeChatView session={session} conversationKey="pending-send" action={undefined} />
+        </Box>
+      </Stack>
+    );
+  },
+};
+
 // Synthetic trusted-host states; no account or session service is contacted by these frames.
 type AccountPreviewState =
   | "signed-out"
