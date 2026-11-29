@@ -1,5 +1,5 @@
 name: Benchmarks
-run-name: Profile retained Side Panel session return at corrected PR head
+run-name: Track retained transcript identity on the corrected PR head
 on:
   workflow_dispatch:
 permissions:
@@ -15,7 +15,6 @@ jobs:
       matrix:
         include:
           - {platform: linux-x64, os: ubuntu-24.04}
-          - {platform: darwin-arm64, os: macos-15}
     env:
       BENCHMARK_SOURCE_SHA: 0ce4f699ff15a73ed54dd2f85943d19937b46c4b
       GH_TOKEN: ${{ github.token }}
@@ -64,6 +63,16 @@ jobs:
           command=(bun --conditions=source packages/e2e/src/perf/session-return.diagnostic.ts)
           if [[ "$RUNNER_OS" == "Linux" ]]; then command=(xvfb-run -a "${command[@]}"); fi
           "${command[@]}" 2>&1 | tee "$SESSION_RETURN_TRACE/result.jsonl"
+      - name: Retain asset names and the packaged renderer code for stack lookup
+        if: ${{ !cancelled() }}
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          assets=packages/pstdio-dashboard/dist/assets
+          if [[ -d "$assets" ]]; then
+            find "$assets" -maxdepth 1 -name '*.js' -printf '%f\n' | sort > "$RUNNER_TEMP/session-return-profile/renderer-assets.txt"
+            tar -czf "$RUNNER_TEMP/session-return-profile/renderer-assets.tar.gz" -C "$assets" --wildcards --exclude='*monaco*' --exclude='*.css' .
+          fi
       - name: Upload raw profiling evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

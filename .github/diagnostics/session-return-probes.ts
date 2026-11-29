@@ -25,7 +25,6 @@ export const beginProfile = async (page: Page) => {
         "toplevel",
         "cc",
         "v8",
-        "disabled-by-default-v8.cpu_profiler",
       ],
     },
   });
@@ -39,7 +38,14 @@ export const beginProfile = async (page: Page) => {
       probe.resources?.disconnect();
       return {
         events: probe.events,
-        sameViewport: probe.viewport?.isConnected && probe.viewport === probe.side.querySelector('[role="log"] [data-part="viewport"]'),
+        sameViewport: probe.viewport.isConnected && probe.viewport === probe.instance.querySelector('[role="log"] [data-part="viewport"]'),
+        samePlacement: probe.instance.isConnected && probe.instance.dataset.workbenchInstance === probe.widgetId,
+        originalScrollTop: probe.originalScrollTop,
+        visibleAfter: probe.instance.getClientRects().length > 0,
+        originalRowConnected: probe.row?.isConnected,
+        originalRowsHeld: probe.rows.filter((row: Element) => row.isConnected).length,
+        originalRowsTotal: probe.rows.length,
+        finalRowIds: [...probe.viewport.querySelectorAll('[data-chat-message-list-item]')].map((row) => row.getAttribute('data-index')),
         originalViewportConnected: probe.viewport?.isConnected,
         originalLatestConnected: probe.latest?.isConnected,
         originalLatestInViewport: probe.viewport?.contains(probe.latest),
@@ -69,15 +75,26 @@ export const beginProfile = async (page: Page) => {
   };
 };
 
-export const timedStart = (title: string) => {
-  const side = document.querySelector('[data-workbench-panel="side"]')!;
-  const header = document.querySelector('[data-workbench-panel-header="side"]')!;
-  const tab = [...header.querySelectorAll('[role="tab"]')].find((node) => node.querySelector('[data-tab-label]')?.textContent === title)!;
-  const walker = document.createTreeWalker(side, NodeFilter.SHOW_TEXT);
-  let latest = walker.nextNode();
-  while (latest && !/^Step 30\./.test(latest.textContent ?? "")) latest = walker.nextNode();
-  const viewport = latest?.parentElement?.closest('[role="log"] [data-part="viewport"]');
-  const instance = latest?.parentElement?.closest('[data-workbench-instance]');
+export const recordIdentity = (latest: Element) => {
+  const viewport = latest.closest('[role="log"] [data-part="viewport"]')!;
+  const instance = latest.closest('[data-workbench-instance]') as HTMLElement;
+  const side = instance.closest('[data-workbench-panel="side"]')!;
+  const row = latest.closest('[data-chat-message-list-item]');
+  const rows = [...viewport.querySelectorAll('[data-chat-message-list-item]')];
+  (window as any).__sessionReturnAnchor = {
+    latest, viewport, instance, side, row, rows,
+    widgetId: instance.dataset.workbenchInstance,
+    originalScrollTop: viewport.scrollTop,
+  };
+};
+
+export const timedStart = () => {
+  const anchor = (window as any).__sessionReturnAnchor;
+  const { side, viewport, latest, instance, widgetId, row, rows } = anchor as {
+    side: HTMLElement; viewport: HTMLElement; latest: Element; instance: HTMLElement;
+    widgetId: string; row: Element; rows: Element[];
+  };
+  const tab = [...side.querySelectorAll('[role="tab"]')].find((node) => node.getAttribute('data-value') === widgetId)!;
   const events: unknown[][] = [];
   const record = (name: string, ...data: unknown[]) => events.push([name, performance.now(), ...data]);
   const observer = new MutationObserver((mutations) => {
@@ -114,8 +131,8 @@ export const timedStart = (title: string) => {
     }
   });
   resources.observe({ type: "resource" });
-  (window as any).__sessionReturn = { events, observer, resources, side, viewport, latest };
-  record("baseline", !!tab, !!viewport, !!latest, viewport?.querySelectorAll("*").length);
+  (window as any).__sessionReturn = { ...anchor, events, observer, resources };
+  record("baseline", !!tab, viewport.isConnected, latest.isConnected, row?.isConnected, rows.filter((row) => row.isConnected).length, rows.length, viewport.querySelectorAll("*").length, instance.className, instance.hasAttribute("inert"));
   const start = performance.now();
   performance.mark("session-return:start", { startTime: start });
   return start;

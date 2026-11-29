@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { expect, type Page } from "@playwright/test";
 import { switchSession } from "../../helpers/session-side-panel";
 import { addSideNewSession, openSessionSidePanel } from "../../ui/helpers/resource-actions";
-import { phase, timedStart } from "./session-return-probes";
+import { phase, recordIdentity, timedStart } from "./session-return-probes";
 import { afterPaint } from "./desktop-lifecycle";
 import { type ProjectFixture, request } from "./desktop-project";
 
@@ -33,13 +33,14 @@ export const measureSessionReturn = async (
   const side = page.locator('[data-workbench-panel="side"]');
   const latest = side.getByText(/^Step 30\./).filter({ visible: true });
   await expect(latest).toBeVisible();
+  await latest.evaluate(recordIdentity);
   const nextTab = await addSideNewSession(page);
   await nextTab.click({ button: "right" });
   await switchSession(page, other.title);
   await expect(header.getByRole("tab", { name: other.title, exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(streamTab).toHaveAttribute("aria-selected", "false");
   phase("start-evaluate");
-  const returning = await page.evaluate(timedStart, fixture.session.title);
+  const returning = await page.evaluate(timedStart);
   phase("start-click");
   await streamTab.click();
   phase("start-selected-assert");
