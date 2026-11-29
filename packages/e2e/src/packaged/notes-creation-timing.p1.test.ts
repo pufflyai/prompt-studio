@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium, expect, type Locator } from "@playwright/test";
+import { type CDPSession, chromium, expect, type Locator } from "@playwright/test";
 import { noteCreationFixture } from "pstdio-benchmarks/writer";
 import { folderProjectInput } from "../helpers/folder-project";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
@@ -229,8 +229,21 @@ test("diagnostic: observe current cold Notes HTTP, DOM and focus phases", async 
     diagnosticOnly: true,
     productSource: "201424631acc01cf36f03bfe52fb9d175b66e42c",
     source: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim(),
-    capture: "One canonical cold journey with lightweight observers; descriptive, never acceptance evidence",
+    capture: "CPUProfiler-only + lightweight observers; no Trace, descriptive NEVER acceptance evidence",
+    cpuProfileOutput: "chromium.cpuprofile",
+    cpuProfileProductBasis: "201424631acc01cf36f03bfe52fb9d175b66e42c",
     events,
+  };
+  let cpuProfile: unknown;
+  const cleanupErrors: string[] = [];
+  const cleanup = async (name: string, operation: () => Promise<unknown>) => {
+    try {
+      await operation();
+      record(name);
+    } catch (error) {
+      cleanupErrors.push(`${name}: ${String(error)}`);
+      record("cleanup-error", { name, error: String(error) });
+    }
   };
   const home = await mkdtemp(join(tmpdir(), "pstdio-notes-benchmark-"));
   record("setup-start");
@@ -294,12 +307,39 @@ test("diagnostic: observe current cold Notes HTTP, DOM and focus phases", async 
           record("request-failed", { path: new URL(request.url()).pathname, error: request.failure()?.errorText }),
         );
         page.on("pageerror", (error) => record("page-error", String(error)));
+        let cdp: CDPSession | undefined;
+        let profiling = false;
+        const metrics: { before?: unknown; after?: unknown } = {};
+        result.cdpMetrics = metrics;
+        result.samplingIntervalUs = 1000;
+        const stopProfile = async () => {
+          if (!profiling || !cdp) return;
+          profiling = false;
+          try {
+            cpuProfile = (await cdp.send("Profiler.stop")).profile;
+          } catch (error) {
+            result.profileError = String(error);
+          }
+          try {
+            metrics.after = (await cdp.send("Performance.getMetrics")).metrics;
+          } catch (error) {
+            result.metricsError = String(error);
+          }
+        };
         const collect = () =>
           page.evaluate(() => {
             const state = (globalThis as unknown as { notesTiming?: { finish(): unknown } }).notesTiming;
             return state?.finish();
           });
         try {
+          cdp = await page.context().newCDPSession(page);
+          await cdp.send("Profiler.enable");
+          await cdp.send("Profiler.setSamplingInterval", { interval: 1000 });
+          await cdp.send("Performance.enable");
+          metrics.before = (await cdp.send("Performance.getMetrics")).metrics;
+          await cdp.send("Profiler.start");
+          profiling = true;
+          record("profiler-started");
           await prepareClickTiming(create);
           await installTiming(create);
           const createResponse = page.waitForResponse((response) =>
@@ -317,6 +357,7 @@ test("diagnostic: observe current cold Notes HTTP, DOM and focus phases", async 
             () => performance.getEntriesByName("notes-click-to-type", "measure")[0]?.duration,
           );
           record("typed-paint", { diagnosticElapsedMs: await elapsed.jsonValue() });
+          await stopProfile();
           result.browser = await collect();
           const response = await createResponse;
           assert(response.ok(), `New note failed: HTTP ${response.status()}`);
@@ -330,12 +371,16 @@ test("diagnostic: observe current cold Notes HTTP, DOM and focus phases", async 
             )
             .toBe(true);
           record("saved-markdown", true);
+          assert(!result.profileError, `CPU profile collection failed: ${result.profileError}`);
+          assert(!result.metricsError, `CDP metrics collection failed: ${result.metricsError}`);
           assert.equal(
             events.filter((event) => event.name === "page-error").length,
             0,
             "Browser page errors occurred; captured in phases",
           );
         } finally {
+          await stopProfile();
+          if (cdp) await cleanup("cdp-detached", () => cdp!.detach());
           if (!result.browser) {
             try {
               result.browser = await collect();
@@ -345,21 +390,28 @@ test("diagnostic: observe current cold Notes HTTP, DOM and focus phases", async 
           }
         }
       } finally {
-        await browser.close();
-        record("browser-closed");
+        await cleanup("browser-closed", () => browser.close());
       }
     } finally {
-      await stopProcess(runtime.child);
-      record("runtime-stopped", { pid: runtime.descriptor.pid });
+      await cleanup("runtime-stopped", () => stopProcess(runtime.child));
     }
   } catch (error) {
     result.failure = String(error);
     throw error;
   } finally {
-    await rm(home, { recursive: true, force: true });
-    record("temporary-home-removed");
+    await cleanup("temporary-home-removed", () => rm(home, { recursive: true, force: true }));
+    result.cleanupErrors = cleanupErrors;
     await mkdir(output, { recursive: true });
+    if (cpuProfile) {
+      try {
+        await writeFile(join(output, "chromium.cpuprofile"), JSON.stringify(cpuProfile));
+      } catch (error) {
+        result.profileWriteError = String(error);
+      }
+    }
     await writeFile(join(output, "phases.json"), JSON.stringify(result, null, 2));
     console.log("NOTES_CREATION_TIMING", JSON.stringify(result));
   }
+  assert.equal(cleanupErrors.length, 0, `Diagnostic cleanup failed: ${cleanupErrors.join("; ")}`);
+  assert(!result.profileWriteError, `CPU profile write failed: ${result.profileWriteError}`);
 }, 120_000);
