@@ -399,6 +399,7 @@
         "extension.ts",
         "src/**/*.test.{ts,tsx}",
         "src/workspace-monitoring-webview.tsx",
+        "src/deployed-machines-webview.tsx",
         // The operator runs prepare.ts, and the image starts start.ts by path.
         "src/codex-template/{prepare,start}.ts"
       ],
