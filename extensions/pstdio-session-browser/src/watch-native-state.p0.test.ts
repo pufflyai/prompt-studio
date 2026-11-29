@@ -18,10 +18,19 @@ test("a submitted native input cannot erase a newer native mode while its separa
   const watching = watchConversation(f.ctx, resource);
   try {
     await f.connected;
-    const goal = { id: "goal", label: "Goal", description: "Finish the release notes", state: "active", actions: [] };
+    const goal = {
+      id: "goal",
+      label: "Goal",
+      description: "Finish the release notes",
+      state: "active",
+      confirmation: { id: "approve-goal", title: "Approve goal", actionId: "approve" },
+      actions: [{ id: "approve", label: "Approve" }],
+    };
     modes = [goal];
     let displayed = await readSnapshot(f.ctx, resource, undefined, { messages: false });
     expect(displayed.harness?.modes).toEqual([goal]);
+    const decisions = displayed.decisions;
+    expect(decisions).toHaveLength(1);
     const updated = Promise.withResolvers<void>();
     f.state.wrote = (frame) => {
       if (!("snapshot" in frame)) return;
@@ -40,6 +49,7 @@ test("a submitted native input cannot erase a newer native mode while its separa
     );
     await updated.promise;
     expect(displayed.harness?.modes).toEqual([goal]);
+    expect(displayed.decisions).toEqual(decisions);
   } finally {
     f.controller.abort();
     await watching;
