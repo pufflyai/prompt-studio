@@ -47,15 +47,7 @@ const linkifyText = (text: string) => {
     if (!href) continue;
     content.push(
       text.slice(offset, match.index),
-      <Link
-        key={match.index}
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        display="inline"
-        color="inherit"
-        textDecoration="underline"
-      >
+      <Link key={match.index} href={href} target="_blank" rel="noopener noreferrer" data-alert-link="">
         {url}
       </Link>,
     );

@@ -7,12 +7,14 @@ test("alert titles and messages expose recovery URLs as keyboard-accessible link
     "packages/ui/src/components/primitives/alert.canvas.tsx#Actions",
     "Links",
   );
-  const alert = preview.getByRole("alert");
+  const alert = preview.getByRole("alert").filter({ hasText: "Setup failed" });
   const titleLink = alert.getByRole("link", { name: "https://example.com/setup", exact: true });
   await expect(titleLink).toHaveAttribute("href", "https://example.com/setup");
   await expect(alert).toContainText("Setup failed. See “https://example.com/setup”.");
   await expect(titleLink).toHaveAttribute("target", "_blank");
   await expect(titleLink).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(titleLink).toHaveCSS("display", "inline");
+  await expect(titleLink).toHaveCSS("text-decoration-line", "underline");
   await titleLink.focus();
   await expect(titleLink).toBeFocused();
   await titleLink.press("Tab");
