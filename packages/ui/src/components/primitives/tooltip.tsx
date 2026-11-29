@@ -38,7 +38,10 @@ export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function T
       for (const child of label.querySelectorAll("*")) if (child.textContent?.trim()) observer.observe(child);
     };
     observeLabels();
-    const textObserver = new MutationObserver(observeLabels);
+    const textObserver = new MutationObserver(() => {
+      observeLabels();
+      measure();
+    });
     textObserver.observe(label, {
       childList: true,
       characterData: true,
