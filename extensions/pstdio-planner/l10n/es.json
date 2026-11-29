@@ -70,5 +70,6 @@
   "commands.cleanupBoard.title": "Limpiar tablero",
   "commands.cleanupBoard.model": "Modelo",
   "activity.context": "Leer el contexto de actividad",
-  "activity.migrate": "Mover los resultados históricos a la actividad de la tarea"
+  "activity.migrate": "Mover los resultados históricos a la actividad de la tarea",
+  "navigation.projectPlanning": "Planificación del proyecto"
 }

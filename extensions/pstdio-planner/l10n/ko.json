@@ -70,5 +70,6 @@
   "commands.cleanupBoard.title": "보드 정리",
   "commands.cleanupBoard.model": "모델",
   "activity.context": "활동 컨텍스트 읽기",
-  "activity.migrate": "이전 결과를 티켓 활동으로 이동"
+  "activity.migrate": "이전 결과를 티켓 활동으로 이동",
+  "navigation.projectPlanning": "프로젝트 계획"
 }

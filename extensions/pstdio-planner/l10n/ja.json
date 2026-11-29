@@ -70,5 +70,6 @@
   "commands.cleanupBoard.title": "ボードを整理",
   "commands.cleanupBoard.model": "モデル",
   "activity.context": "アクティビティのコンテキストを読む",
-  "activity.migrate": "過去の成果をチケットのアクティビティに移動"
+  "activity.migrate": "過去の成果をチケットのアクティビティに移動",
+  "navigation.projectPlanning": "プロジェクト計画"
 }

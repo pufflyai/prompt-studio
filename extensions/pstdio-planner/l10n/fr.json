@@ -95,6 +95,7 @@
   "activity.migrate": "Déplacer les résultats historiques vers l’activité de la tâche",
   "commands.resolveTicketOpening": "Résoudre la destination du ticket",
   "navigation.tickets": "Tâches",
+  "navigation.projectPlanning": "Planification du projet",
   "navigation.notes": "Notes",
   "navigation.reports": "Rapports",
   "navigation.pullRequests": "Demandes de fusion",

@@ -80,17 +80,19 @@ const createTicketFilesView = () =>
     },
   });
 
+const projectPlanningTitle = l10n("navigation.projectPlanning", "Project Planning");
+
 const createPlanningNavigation = (ticketsPage: PageRef) =>
   defineView({
     id: "planning-navigation",
-    title: "Project Planning",
+    title: projectPlanningTitle,
     body: {
       kind: "tree",
       defaultExpandedSectionIds: ["project-planning"],
       body: () => [
         {
           id: "project-planning",
-          label: "Project Planning",
+          label: projectPlanningTitle,
           collapsible: true,
           nodes: [
             {

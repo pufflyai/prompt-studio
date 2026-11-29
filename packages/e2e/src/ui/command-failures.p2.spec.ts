@@ -135,14 +135,14 @@ test("a failing keybinding produces one report", async ({ page, request }) => {
   });
 });
 
-test("an unconfirmed Run attempt has one recovery entry after its dialog closes", async ({ page, request }) => {
+test("an unconfirmed Implement ticket has one recovery entry after its dialog closes", async ({ page, request }) => {
   const project = await createProject(request);
   const ticket = await createPlannerTicket(request, apiBase, project.id, { content: "# Failed attempt" });
   await failCommand(page, "pstdio.planner.command.run-attempt");
   await openBoard(page, project.id);
   await page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first().click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Run attempt", exact: true }).click();
-  const dialog = page.getByRole("dialog").filter({ has: page.getByText("Run attempt", { exact: true }) });
+  await page.getByRole("menuitem", { name: "Implement ticket", exact: true }).click();
+  const dialog = page.getByRole("dialog").filter({ has: page.getByText("Implement ticket", { exact: true }) });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Run", exact: true }).click();
   await expect(dialog).toBeHidden();
