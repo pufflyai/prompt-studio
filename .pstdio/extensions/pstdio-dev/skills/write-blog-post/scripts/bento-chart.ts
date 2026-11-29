@@ -49,7 +49,20 @@ const PAD = 28;
 const COLUMN_WIDTH = (WIDTH - GAP) / 2;
 const FONT = `font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"`;
 
-const escapeXml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const escapeXml = (text: string) => {
+  for (const character of text) {
+    const point = character.codePointAt(0) ?? 0;
+    const valid =
+      point === 0x9 ||
+      point === 0xa ||
+      point === 0xd ||
+      (point >= 0x20 && point <= 0xd7ff) ||
+      (point >= 0xe000 && point <= 0xfffd) ||
+      (point >= 0x10000 && point <= 0x10ffff);
+    if (!valid) throw new Error("Chart labels must contain valid XML 1.0 characters.");
+  }
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+};
 
 // Wide tiles take a full row; other tiles fill two columns in order.
 const place = (tiles: Tile[]) => {
@@ -95,7 +108,7 @@ const barRows = (theme: Theme, tile: BarsTile, x: number, y: number, width: numb
       const color = row.strong ? theme.text : theme.muted;
       const weight = row.strong ? 600 : 400;
       const text = (textX: number, value: string) =>
-        `<text x="${textX}" y="${rowY + 28}" font-size="24" font-weight="${weight}" fill="${color}">${escape(value)}</text>`;
+        `<text x="${textX}" y="${rowY + 28}" font-size="24" font-weight="${weight}" fill="${color}">${escapeXml(value)}</text>`;
       return [
         text(x + PAD, row.name),
         bar(x + PAD + labelWidth, rowY, barWidth, barHeight, row.fill),
@@ -117,15 +130,15 @@ const render = (theme: Theme, tiles: Tile[]) => {
     const x = column * (COLUMN_WIDTH + GAP);
     const y = row * (ROW_HEIGHT + GAP);
     const width = span * COLUMN_WIDTH + (span - 1) * GAP;
-    const title = `<text x="${x + PAD}" y="${y + PAD + 22}" font-size="28" font-weight="600" fill="${theme.text}">${escape(tile.title)}</text>`;
+    const title = `<text x="${x + PAD}" y="${y + PAD + 22}" font-size="28" font-weight="600" fill="${theme.text}">${escapeXml(tile.title)}</text>`;
     const content =
       tile.kind === "number"
-        ? `<text x="${x + PAD}" y="${y + ROW_HEIGHT - PAD - 6}" font-size="84" font-weight="600" letter-spacing="-2" fill="${theme.accent}">${escape(tile.value)}</text>`
+        ? `<text x="${x + PAD}" y="${y + ROW_HEIGHT - PAD - 6}" font-size="84" font-weight="600" letter-spacing="-2" fill="${theme.accent}">${escapeXml(tile.value)}</text>`
         : barRows(theme, tile, x, y, width);
     return `<rect x="${x}" y="${y}" width="${width}" height="${ROW_HEIGHT}" rx="20" fill="${theme.tile}"/>${title}${content}`;
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" role="img" ${FONT}>
-<title>${escape(tiles.map(describe).join("; "))}</title>
+<title>${escapeXml(tiles.map(describe).join("; "))}</title>
 <rect width="${WIDTH}" height="${height}" fill="${theme.surface}"/>
 ${body.join("\n")}
 </svg>
