@@ -3,6 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import type { NativeTextPresentation } from "../../../extensions/bridge/native-text-presentation";
 import { createRetainedTextPresentation } from "../../../extensions/bridge/retained-text-presentation";
 
+const textConnectionErrorMessage = (error: unknown) => {
+  if (typeof error === "string") return error;
+  const message = (error as { message?: unknown })?.message;
+  return typeof message === "string" ? message : "Could not connect to the document.";
+};
+
 export const usePublicTextPresentation = (connect: () => NativeTextPresentation, open: boolean) => {
   const connectRef = useRef(connect);
   connectRef.current = connect;
@@ -25,7 +31,7 @@ export const usePublicTextPresentation = (connect: () => NativeTextPresentation,
         const value = await operation();
         if (mounted && value) setSession(value);
       } catch (error) {
-        if (mounted) setOpeningError(error instanceof Error ? error.message : String(error));
+        if (mounted) setOpeningError(textConnectionErrorMessage(error));
       }
     };
     retryRef.current = () => receive(presentation.retry);

@@ -13,16 +13,23 @@ export const createRetainedTextPresentation = (connect: () => NativeTextPresenta
   };
   const replace = async () => {
     retry = replace;
-    admitted = undefined;
     await current?.close();
+    admitted = undefined;
     const next = connect();
     current = next;
+    const session = await next.open();
+    admitted = session;
     retry = async () => {
-      admitted = await next.retry();
-      return admitted;
+      if (session.getSnapshot().error?.code !== "session_closed") {
+        try {
+          return await next.retry();
+        } catch (error) {
+          if ((error as { code?: unknown })?.code !== "session_closed") throw error;
+        }
+      }
+      return replace();
     };
-    admitted = await next.open();
-    return admitted;
+    return session;
   };
   let retry = replace;
   return {

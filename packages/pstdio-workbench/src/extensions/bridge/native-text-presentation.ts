@@ -1,4 +1,4 @@
-import { createTextEditingClient, type TextEditingSession } from "@pstdio/sdk/extensions";
+import { createTextEditingClient, type TextEditingRequest, type TextEditingSession } from "@pstdio/sdk/extensions";
 import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
 import { createGuestHost } from "pstdio-extensions/bridge/guest";
 import { capabilityReply, createHostEventPublisher } from "pstdio-extensions/bridge/host";
@@ -44,9 +44,20 @@ export const createNativeTextPresentation = (input: NativeTextPresentationInput)
   });
   const host = createGuestHost(
     (request) =>
-      capabilityReply(() => {
+      capabilityReply(async () => {
         if (lifetime.signal.aborted) throw closed();
-        return gate.call(request);
+        try {
+          return await gate.call(request);
+        } catch (error) {
+          // The session has already drained local work before releasing its handle.
+          // The native presentation owns releasing the entire guest afterward.
+          if (
+            request.method !== "editing.text" ||
+            (request.params as TextEditingRequest)?.operation !== "close" ||
+            (error as { code?: unknown })?.code !== "session_closed"
+          )
+            throw error;
+        }
       }),
     (scope, listener) => {
       let scoped = listeners.get(scope);

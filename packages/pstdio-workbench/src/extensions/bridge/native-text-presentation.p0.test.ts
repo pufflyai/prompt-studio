@@ -260,6 +260,57 @@ test("retained native reopening cannot replace a refused private draft and retri
   }
 });
 
+test("Retry replaces a disposed retained text connection and the replacement can save edits", async () => {
+  const f = fixture();
+  const owner = createRetainedTextPresentation(f.connect);
+  try {
+    const session = await owner.open();
+    f.setConnectionDisposed(true);
+    const disconnected = Promise.withResolvers<void>();
+    const stop = session.subscribe(() => {
+      if (session.getSnapshot().error?.code === "session_closed") disconnected.resolve();
+    });
+    session.setSelection(null);
+    await disconnected.promise;
+    stop();
+
+    const recovered = await owner.retry();
+    expect(recovered).not.toBe(session);
+    expect(owner.owns(recovered)).toBe(true);
+    expect(recovered.getSnapshot().error).toBeUndefined();
+    expect(f.calls.indexOf("disconnect")).toBeLessThan(f.calls.lastIndexOf("connect"));
+    recovered.transact((text) => text.insert(text.length, " recovered"));
+    await recovered.flush();
+    expect(f.document.getText("content").toString()).toBe("source recovered");
+  } finally {
+    f.setConnectionDisposed(false);
+    await owner.close();
+    await f.stop();
+  }
+});
+
+test("Retry keeps edits whose disposed retained text connection never acknowledged them", async () => {
+  const f = fixture();
+  const owner = createRetainedTextPresentation(f.connect);
+  try {
+    const session = await owner.open();
+    f.setConnectionDisposed(true);
+    session.transact((text) => text.insert(text.length, " unsaved"));
+    await expect(session.flush()).rejects.toMatchObject({ code: "session_closed" });
+
+    await expect(owner.retry()).rejects.toMatchObject({ code: "session_closed" });
+    expect(owner.owns(session)).toBe(true);
+    expect(session.getSnapshot().pending).toBe(true);
+    expect(session.getSnapshot().text.toString()).toBe("source unsaved");
+    expect(f.calls.filter((call) => call === "connect")).toHaveLength(1);
+  } finally {
+    // Authoritative removal is the explicit discard path for this test's refused edits.
+    f.workbench.resources.removed(f.placement.resource!);
+    await owner.close();
+    await f.stop();
+  }
+});
+
 test("retained native reopening waits for the admitted close finalizer before successor admission", async () => {
   const f = fixture();
   const owner = createRetainedTextPresentation(f.connect);

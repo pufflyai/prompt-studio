@@ -16,6 +16,7 @@ export const nativeTextFixture = () => {
   const connectionObservers = new Set<() => void>();
   let refuseConnection = false;
   let refuseSubmit = false;
+  let disposedConnection = false;
   let revision = 1;
   const snapshot = () => ({
     state: Buffer.from(Y.encodeStateAsUpdate(document)).toString("base64"),
@@ -29,6 +30,11 @@ export const nativeTextFixture = () => {
   const call = async (input: WireRequest) => {
     const operation = input.operation;
     calls.push(operation);
+    if (disposedConnection)
+      return Response.json({
+        ok: false,
+        error: { code: "session_closed", message: "This text connection was disposed", retryable: false },
+      });
     if (operation === "current") return reply({ token: "selected" });
     if (operation === "open") {
       entered.resolve();
@@ -66,6 +72,7 @@ export const nativeTextFixture = () => {
         error: { code: "source_unavailable", message: "Opening interrupted", retryable: true },
       });
     }
+    disposedConnection = false;
     if (initial) {
       calls.push("initial");
       const response = await call({ operation: "open", memberId: initial.memberId });
@@ -149,6 +156,9 @@ export const nativeTextFixture = () => {
     },
     refuseSubmit(value: boolean) {
       refuseSubmit = value;
+    },
+    setConnectionDisposed(value: boolean) {
+      disposedConnection = value;
     },
     resume() {
       release.resolve();
