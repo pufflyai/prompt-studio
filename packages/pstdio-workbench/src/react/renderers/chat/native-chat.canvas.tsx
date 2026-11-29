@@ -49,7 +49,12 @@ export const PendingSend = {
           <Button onClick={() => acknowledgement.reject(new Error("Could not send the message"))}>Reject send</Button>
         </HStack>
         <Box flex="1" minH="0">
-          <NativeChatView session={session} conversationKey="pending-send" action={undefined} />
+          <NativeChatView
+            session={session}
+            resource={{ type: "session", id: "pending-send" }}
+            conversationKey="pending-send"
+            action={undefined}
+          />
         </Box>
       </Stack>
     );

@@ -575,6 +575,20 @@ test("a held submission belongs to its shared owner, shows files once and reconc
   reopen();
 });
 
+test("the next draft keeps its text and files without carrying over the sent attachment", async () => {
+  const held = deferred<unknown>();
+  const sentFile = { id: "old", name: "Old.txt" };
+  const newFile = { id: "new", name: "New.txt" };
+  const session = createChatSession({ query: async () => ({}), action: () => held.promise });
+  session.changeDraft({ attachments: [sentFile] });
+  const submission = session.run({ type: "submit", text: "First message", attachments: [sentFile], values: {} });
+
+  session.changeDraft({ text: "Next draft", attachments: [...session.getSnapshot().draft.attachments, newFile] });
+  held.resolve({ snapshot: { messages: [], streaming: false } });
+  await submission;
+  expect(session.getSnapshot().draft).toMatchObject({ text: "Next draft", attachments: [newFile] });
+});
+
 test("a failed held submission restores its text and files after its presentation closes", async () => {
   let reject!: (error: Error) => void;
   const held = new Promise((_, fail) => {

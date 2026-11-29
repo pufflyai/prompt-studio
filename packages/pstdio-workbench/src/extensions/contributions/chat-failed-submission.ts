@@ -4,10 +4,11 @@ import type { ChatDraft } from "@pstdio/sdk/extensions";
 export const returnFailedChatInput = (draft: ChatDraft, failed: Pick<ChatDraft, "text" | "attachments">) => {
   const known = new Set(draft.attachments.map((attachment) => attachment.id));
   const attachments = failed.attachments.filter((attachment) => !known.has(attachment.id));
-  if (!attachments.length && (!failed.text || draft.text.includes(failed.text))) return draft;
+  const alreadyReturned = !failed.text || draft.text === failed.text || draft.text.startsWith(`${failed.text}\n\n`);
+  if (!attachments.length && alreadyReturned) return draft;
   return {
     ...draft,
-    text: draft.text.includes(failed.text) ? draft.text : [failed.text, draft.text].filter(Boolean).join("\n\n"),
+    text: alreadyReturned ? draft.text : [failed.text, draft.text].filter(Boolean).join("\n\n"),
     attachments: [...attachments, ...draft.attachments],
   };
 };

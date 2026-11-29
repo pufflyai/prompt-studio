@@ -1,5 +1,5 @@
 import { Box } from "@chakra-ui/react";
-import type { ChatAttachment, ChatQueuedRequest, ChatRendererSnapshot } from "@pstdio/sdk/extensions";
+import type { ChatAttachment, ChatQueuedRequest } from "@pstdio/sdk/extensions";
 import { type ChatLinkHandler, ChatPanel } from "@pstdio/ui/chat-ui";
 import { type ComponentProps, type ComponentType, useCallback, useState, useSyncExternalStore } from "react";
 import { visibleChatDraftAttachments } from "../../../extensions/contributions/chat-pending-submission";
@@ -13,6 +13,7 @@ import {
   nativeChatTextAttachment,
   uploadNativeChatAttachments,
 } from "./native-chat-attachments";
+import { nativeChatComposerAvailability } from "./native-chat-composer";
 import {
   NativeChatControls,
   NativeChatHarnessControls,
@@ -49,36 +50,6 @@ interface NativeChatViewProps extends NativeChatHostServices {
   emptyDescription?: string;
   renderParamField?: CommandParamFieldRenderer;
 }
-
-interface NativeChatComposerAvailability {
-  conversation: ChatRendererSnapshot;
-  account?: NativeChatHostServices["account"];
-  text: string;
-  sending: boolean;
-  uploading: boolean;
-  editingQueue: boolean;
-  unresolved: boolean;
-}
-
-const nativeChatComposerAvailability = (props: NativeChatComposerAvailability) => {
-  const { conversation, account, text, sending, uploading, editingQueue, unresolved } = props;
-  const composerRequestsDisabled = Boolean(conversation.readOnly || account?.progress || unresolved);
-  const inputDisabled = sending || uploading;
-  return {
-    inputDisabled,
-    composerRequestsDisabled,
-    showAgentQuestionAlongsideDraft: Boolean(
-      account?.progress && !conversation.readOnly && !editingQueue && !conversation.approval,
-    ),
-    agentQuestionSubmitDisabled: Boolean(account?.blocked || account?.progress),
-    submitDisabled:
-      composerRequestsDisabled ||
-      conversation.submitDisabled ||
-      (editingQueue && conversation.queueReadOnly) ||
-      inputDisabled ||
-      Boolean(account?.blocked && !account.isCommand(text)),
-  };
-};
 
 const nativeChatAttachmentHandlers = (readOnly: boolean | undefined, upload: (files: File[]) => Promise<void>) =>
   readOnly
@@ -147,11 +118,9 @@ const runQueueGesture = (work: () => Promise<unknown>, report: (error: unknown) 
 const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean; unresolved: boolean }) => {
   const { session, conversationKey, renderParamField, unresolved, sourceRegion, sourcePlacement } = props;
   const state = useSyncExternalStore(session.subscribeToView, session.getSnapshot, session.getSnapshot);
-  const { conversation: confirmed, draft, messages, queuedFollowUps, pending, loading, initializing, sending } = state;
+  const { conversation, draft, messages, queuedFollowUps, pending, loading, initializing, sending } = state;
   const observation = useNativeChatObservation(props, state);
-  const pendingActions = useNativeChatActions(session, confirmed);
-  // Queue changes show immediately and run in order; the queue stays editable meanwhile.
-  const conversation = confirmed;
+  const pendingActions = useNativeChatActions(session, conversation);
   const run: ChatSession["run"] = (action) => runNativeChatAction(session, action, props.action, Boolean(selected));
   const [uploading, setUploading] = useState(0);
   const [selected, setSelected] = useState<ChatQueuedRequest | null>(null);
@@ -216,6 +185,7 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
           account: host.account,
           text: draft.text,
           sending,
+          resource: props.resource,
           unresolved,
           uploading: uploading > 0,
           editingQueue: Boolean(selected),
@@ -262,11 +232,13 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             onSubmitMessage={(text, files, questionResponse) =>
               approval && questionResponse && questionResponse.callId === approval.prompt.callId
                 ? approval.answer(questionResponse)
-                : nativeChatInputHandler({ account: host.account, session, run, draft: { attachments, values } })(
-                    text,
-                    files,
-                    questionResponse,
-                  )
+                : nativeChatInputHandler({
+                    account: host.account,
+                    session,
+                    run,
+                    draft: { attachments, values },
+                    restoreFailedDraft: availability.keepDraftEditableWhileSubmitting,
+                  })(text, files, questionResponse)
             }
             onInterrupt={interrupt}
             chatInputQuestionPrompt={approval?.prompt}
