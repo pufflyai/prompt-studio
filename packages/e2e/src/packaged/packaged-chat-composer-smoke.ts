@@ -96,6 +96,7 @@ export const expectPackagedChatComposer = async (
     phase("creation draft handed off");
     await expect.poll(() => destinationReadStarted).toBe(true);
     const next = "Packaged composer follow-up";
+    const nextDraft = "Draft for the next message";
     const { pending: heldFollowUp, release: releaseFollowUp } = fixture.hold();
     let followUpSubmits = 0;
     await page.route(sessionChatActionRoute, async (route) => {
@@ -121,14 +122,21 @@ export const expectPackagedChatComposer = async (
       await expect(editor).toBeEmpty();
       await expect(page.getByText(next, { exact: true })).toHaveCount(1);
       await expect.poll(() => followUpSubmits).toBe(1);
-      await expect(editor).toHaveAttribute("contenteditable", "false");
+      await expect(editor).toBeEditable();
+      await expect(editor).toBeFocused();
+      await editor.fill(nextDraft);
+      await editor.press("Enter");
+      await expect(editor).toHaveText(nextDraft);
       await expect(send).toBeDisabled();
     } finally {
       releaseFollowUp();
     }
-    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await expect(send).toBeEnabled();
+    expect(followUpSubmits).toBe(1);
+    await expect(editor).toHaveText(nextDraft);
     await expect(editor).toBeFocused();
     await page.unroute(sessionChatActionRoute);
+    await editor.fill("");
     phase("follow-up draft handed off");
 
     for (const recalled of [next, prompt]) {
