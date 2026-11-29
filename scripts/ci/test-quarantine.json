@@ -198,5 +198,31 @@
     ],
     "removalCriteria": "Find why this unchanged ten-cycle storage-bound contract exceeded its default 5000 ms allowance on the hosted Linux runner after passing both preceding Release Packages dry runs (2100 ms and 1857 ms). Restore the unchanged case to stable with first-attempt native evidence preserving all ten cycles, upload concurrency, stored-byte bounds and the default allowance. Any outside-case error, including Relay database is closed during teardown, remains blocking and must be resolved separately.",
     "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "packaged-harness-upgrade",
+    "file": "packages/e2e/src/packaged/packaged-harness-smoke.ts",
+    "name": "harness-codex upgrade reports a source change",
+    "platforms": ["darwin", "linux", "win32"],
+    "owner": "PS-1371",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46245551605",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46210598424"
+    ],
+    "removalCriteria": "Resolve the same-content upgrade signal: the unchanged assertion and covered upgrade code passed candidate 0d99b5bc0aea2010bef8af7366d35cadcc0fbf26 against 0.48.0, then returned changed:false in candidate 65402c627d4266e5e62b74383f9dab51e222b1ab against 0.49.0 (both harnesses already 0.48.1). Restore this original assertion to the stable lane after first-attempt evidence on all four native targets against the current published baseline. Keep model discovery, first reply and same-session follow-up blocking. Missing, skipped, retried, incomplete or differently failing execution remains blocking.",
+    "failureMessageIncludes": ["harness-codex did not upgrade"]
+  },
+  {
+    "runner": "packaged-harness-upgrade",
+    "file": "packages/e2e/src/packaged/packaged-harness-smoke.ts",
+    "name": "harness-claude-code upgrade reports a source change",
+    "platforms": ["darwin", "linux", "win32"],
+    "owner": "PS-1371",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46245551605",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46210598424"
+    ],
+    "removalCriteria": "Resolve the same-content upgrade signal: the unchanged assertion and covered upgrade code passed candidate 0d99b5bc0aea2010bef8af7366d35cadcc0fbf26 against 0.48.0, then returned changed:false in candidate 65402c627d4266e5e62b74383f9dab51e222b1ab against 0.49.0 (both harnesses already 0.48.1). Restore this original assertion to the stable lane after first-attempt evidence on all four native targets against the current published baseline. Keep model discovery, first reply and same-session follow-up blocking. Missing, skipped, retried, incomplete or differently failing execution remains blocking.",
+    "failureMessageIncludes": ["harness-claude-code did not upgrade"]
   }
 ]

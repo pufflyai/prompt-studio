@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 // Release installs ship the editable source without its dependency tree; only the prebuilt runtime runs it.
-const releaseInstall = async () => {
+const releaseInstall = async (apiVersion = EXTENSION_API_VERSION) => {
   const root = mkdtempSync(join(tmpdir(), "prepared-release-"));
   roots.push(root);
   process.env.PSTDIO_HOME = join(root, "home");
@@ -38,7 +38,7 @@ const releaseInstall = async () => {
       publisher: "test",
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${apiVersion}` },
       dependencies: { "release-dependency": "1.0.0" },
     }),
   );
@@ -86,6 +86,43 @@ test("an updated executable keeps running a release install that has no dependen
   await acceptPreparedRevision(source, replacement, { expectedState: preparedRevisionState(previous) });
   expect((await readAcceptedRevision(source))?.id).toBe(replacement.id);
 });
+
+test("an additive API patch keeps an installed release command available without reinstalling dependencies", async () => {
+  const { source, inherited } = await releaseInstall("0.6.0");
+  const manifestPath = join(dirname(inherited.packagePath), "release-bundle.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const host = manifest.host.split(":");
+  host[1] = "0.6.0";
+  writeFileSync(manifestPath, JSON.stringify({ ...manifest, host: host.join(":") }));
+
+  const loaded = await loadExtensionSource(source, { accepted: true });
+
+  expect(loaded.diagnostics.filter((diagnostic) => diagnostic.severity === "error")).toEqual([]);
+  const commands = loaded.definition.commands as { run: () => Promise<string> }[];
+  expect(await commands[0]!.run()).toBe("released");
+  expect((await readAcceptedRevision(source))?.id).toBe(inherited.id);
+});
+
+const [apiMajor, apiMinor, apiPatch] = EXTENSION_API_VERSION.split(".").map(Number);
+for (const [name, version] of [
+  ["a breaking API line", "0.5.0"],
+  ["a newer API patch", `${apiMajor}.${apiMinor}.${apiPatch! + 1}`],
+])
+  test(`an updated executable rejects an inherited release built for ${name}`, async () => {
+    const { source, inherited } = await releaseInstall();
+    const manifestPath = join(dirname(inherited.packagePath), "release-bundle.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const host = manifest.host.split(":");
+    host[1] = version;
+    writeFileSync(manifestPath, JSON.stringify({ ...manifest, host: host.join(":") }));
+
+    expect(await readAcceptedRevision(source)).toBeNull();
+    const error = await acceptPreparedRevision(source, inherited).then(
+      () => undefined,
+      (cause: unknown) => cause,
+    );
+    expect(String(error)).toContain("unavailable or incompatible");
+  });
 
 test("an updated executable rejects an inherited release built for a different bundle host", async () => {
   const { source, inherited } = await releaseInstall();

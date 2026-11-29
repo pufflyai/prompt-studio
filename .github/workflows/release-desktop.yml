@@ -3,6 +3,16 @@ name: Build desktop release
 # Builds, signs and verifies the desktop apps of a release candidate and uploads them as
 # artifacts. Release Packages publishes them only after every release check passed.
 on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: Release Packages run whose immutable apps need a harness diagnostic
+        required: true
+        type: string
+      baseline:
+        description: Published baseline tag for the upgraded profile
+        required: true
+        type: string
   workflow_call:
     inputs:
       version:
@@ -59,6 +69,8 @@ permissions:
 
 jobs:
   targets:
+    # Reusable workflows inherit the caller's event; release verification is also dispatched.
+    if: ${{ !inputs.artifact_run_id }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -85,6 +97,69 @@ jobs:
             exit 1
           fi
           echo "include=$INCLUDE" >> "$GITHUB_OUTPUT"
+
+  harness_diagnostic:
+    if: inputs.artifact_run_id
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: darwin-arm64, os: macos-15, fresh: true }
+          - { target: darwin-x64, os: macos-15-intel, fresh: false }
+          - { target: linux-x64, os: ubuntu-latest, fresh: true }
+          - { target: win32-x64, os: windows-2025, fresh: false }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26.7.0"
+      - uses: actions/download-artifact@v4
+        with:
+          name: validation-app-${{ matrix.target }}
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ github.token }}
+      - name: Run the owning harness smoke on the original native app
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE: ${{ inputs.baseline }}
+          TARGET: ${{ matrix.target }}
+          FRESH: ${{ matrix.fresh }}
+        run: |
+          set -euo pipefail
+          tar -xzf "validation-app-$TARGET.tar.gz" -C clients/desktop
+          candidate=$(bun -e 'import { resolve } from "node:path"; import { resolvePackagedLayout } from "./clients/desktop/src/packaging/package-layout"; console.log(resolvePackagedLayout(resolve("clients/desktop"), process.platform, process.arch).sidecar.replaceAll("\\", "/"))')
+          asset="pstdio-$TARGET"
+          if [[ "$TARGET" == win32-x64 ]]; then asset="pstdio-win-x64.exe"; fi
+          baseline_dir="$RUNNER_TEMP/harness-smoke-baseline"
+          gh release download "$BASELINE" --pattern "$asset" --pattern checksums.sha256 --dir "$baseline_dir"
+          ASSET="$baseline_dir/$asset" CHECKSUMS="$baseline_dir/checksums.sha256" bun -e '
+            import { basename } from "node:path";
+            const asset = process.env.ASSET;
+            const expected = (await Bun.file(process.env.CHECKSUMS).text()).split(/\r?\n/).map(line => line.trim().split(/\s+/)).find(([, name]) => name === basename(asset))?.[0];
+            const hash = new Bun.CryptoHasher("sha256");
+            for await (const chunk of Bun.file(asset).stream()) hash.update(chunk);
+            if (expected !== hash.digest("hex")) throw new Error("Baseline checksum mismatch");'
+          chmod +x "$candidate" "$baseline_dir/$asset"
+          set -- "$candidate" "$baseline_dir/$asset"
+          if [[ "$FRESH" != true ]]; then set -- "$@" --upgrade-only; fi
+          unset GH_TOKEN
+          bun run --cwd packages/e2e test:packaged:harnesses "$@"
+      - name: Preserve the required quarantine report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-upgrade-quarantine-${{ matrix.target }}
+          path: packages/e2e/test-results/packaged-harness-quarantine.json
+          if-no-files-found: error
 
   native:
     name: ${{ matrix.target }}
@@ -124,6 +199,9 @@ jobs:
             /packages/e2e/src/cli/timeouts.ts
             /packages/e2e/src/packaged/packaged-harness-model.fixture.ts
             /packages/e2e/src/packaged/packaged-harness-smoke.ts
+            /packages/e2e/src/packaged/run-packaged-harness-smoke.ts
+            /packages/e2e/src/packaged/packaged-harness-upgrade-quarantine.ts
+            /scripts/ci/test-quarantine.json
             /packages/e2e/src/packaged/packaged-helpers.ts
             /packages/e2e/src/packaged/packaged-package-cache.ts
             /packages/e2e/src/packaged/packaged-serve-helpers.ts
@@ -400,6 +478,14 @@ jobs:
           if [[ "$FRESH_HARNESS_SMOKE" != true ]]; then set -- "$@" --upgrade-only; fi
           unset GH_TOKEN
           bun run --cwd __test-tmp__/native-installer/packages/e2e test:packaged:harnesses "$@"
+
+      - name: Preserve the separate harness upgrade quarantine lane
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-upgrade-quarantine-${{ matrix.target }}-attempt-${{ github.run_attempt }}
+          path: __test-tmp__/native-installer/packages/e2e/test-results/packaged-harness-quarantine.json
+          if-no-files-found: error
 
       - name: Verify macOS signatures and notarization
         if: matrix.platform == 'darwin' && !cancelled() && success()

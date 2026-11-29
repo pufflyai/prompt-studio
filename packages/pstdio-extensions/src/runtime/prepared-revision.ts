@@ -43,15 +43,27 @@ export interface PreparedExtensionRevision {
   webviews?: Record<string, { id: string; distDir: string }>;
 }
 
-// A release install has no dependency tree to rebuild from. Its runtime stays valid for a
-// new executable while that executable still matches the bundle host the release was verified for.
+const compatibleReleaseHost = (host: string) => {
+  const actual = host.split(":");
+  const expected = releaseBundleHost().split(":");
+  return (
+    actual.length === expected.length &&
+    /^\d+\.\d+\.\d+$/.test(actual[1] ?? "") &&
+    actual.every((value, index) =>
+      index === 1 ? Bun.semver.satisfies(EXTENSION_API_VERSION, `^${value}`) : value === expected[index],
+    )
+  );
+};
+
+// A release install has no dependency tree to rebuild from. Additive API updates can
+// keep its verified runtime, but format, Bun build, platform and architecture must match.
 export const runsOnThisHost = (revision: PreparedExtensionRevision | null) => {
   if (!revision) return false;
   if (revision.host === preparationHostIdentity()) return true;
   if (!revision.prebuiltRelease) return false;
   try {
     const bundle = JSON.parse(readFileSync(join(dirname(revision.packagePath), releaseBundleManifest), "utf8"));
-    return bundle.host === releaseBundleHost();
+    return typeof bundle.host === "string" && compatibleReleaseHost(bundle.host);
   } catch {
     return false;
   }

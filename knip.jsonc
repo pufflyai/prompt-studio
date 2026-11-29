@@ -140,6 +140,9 @@
         // Playwright launches the prepared test runtime through a command string.
         "src/scripts/serve-ui.ts",
         "src/scripts/bun-process-cleanup.ts",
+        // The harness runner executes its stable and quarantine lanes in separate processes.
+        "src/packaged/packaged-harness-smoke.ts",
+        "src/packaged/packaged-harness-upgrade-quarantine.ts",
         "src/**/*.spec.ts",
         "src/**/*.diagnostic.ts",
         "src/**/*.bench.ts",
