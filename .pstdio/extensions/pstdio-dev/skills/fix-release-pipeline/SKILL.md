@@ -25,6 +25,7 @@ The `release-dry-run-repair` automation starts a session with this skill when a 
 Do all of these in parallel. Don't wait for one before starting the next.
 
 1. **Dispatch a release run** from `main`, even if you expect test failures. It is the only place release tooling, signing, upgrade and publication run.
+   - A run you dispatch from Release Packages is yours: the `release-dry-run-repair` automation only repairs runs that the Release Dry Run workflow started, so it will not fix your run's failures. To use automated repair, first confirm the schedule is enabled in Prompt Studio and the candidate has no existing verify run. Dispatch `gh workflow run release-dry-run.yml --ref main` and confirm it started a verify run before handing off. Keep ownership of a directly dispatched run if the schedule is disabled or Release Dry Run skips the candidate.
    - Nightly: `gh workflow run release-packages.yml --ref main -f channel=nightly`
    - Verify the version candidate: `-f channel=verify -f source_sha=<head of changeset-release/main>`
 2. **Run the release-only gates locally** from a Prompt Studio workspace on `origin/main` (`pst workspaces create --provider pstdio.worktree --params '{"base":"origin/main"}'`):
@@ -35,7 +36,7 @@ Do all of these in parallel. Don't wait for one before starting the next.
    - Read the full output of `validation_results` too. It lists problems that no job is marked failed for, such as `Browser selection never reported: <file>`, which happens when every test in a spec is quarantined.
    - Treat `cancelled` and `timed_out` jobs as failures. A cancelled shard hides whatever tests it never reached.
    - Check each failing test's history across the last 5–10 runs (grep the job logs for its `✓`/`✘` line). A test that fails once in three runs is a flake to fix now, not something to rediscover in later runs. Playwright retries are 0 here, so a first-attempt `✘` is a real failure even if the job ended green or cancelled.
-4. **Open or update one coordination issue on GitHub.** List each failure group, its owner or PR, and the maintainer's decisions. Comment on related PRs so other agents can claim work. Check open PRs (`gh pr list`) before starting anything, because another agent may already own a group.
+4. **Open or update one coordination issue on GitHub.** List each failure group, its owner or PR, and the maintainer's decisions. Comment on related PRs so other agents can claim work. Check open PRs (`gh pr list`) and active `Repair release dry run:` sessions (`pst sessions list`) before starting anything, because another agent may already own a group.
 
 ## 2. Triage every failure by root cause
 

@@ -3,6 +3,9 @@ import { defineCommand, defineSchedule } from "@pstdio/sdk/extensions";
 // Release Packages names verify runs `Release Packages · verify <candidate sha>`. The twice-daily
 // Release Dry Run workflow (.github/workflows/release-dry-run.yml) dispatches them.
 const VERIFY_TITLE = "Release Packages · verify ";
+// The Release Dry Run workflow dispatches with GITHUB_TOKEN. A verify run that a person or agent
+// dispatches directly belongs to whoever started it, so the automation leaves it alone.
+const DRY_RUN_ACTOR = "github-actions[bot]";
 const REPAIR_TITLE = "Repair release dry run: ";
 const ESCALATE_TITLE = "Escalate release dry run: ";
 // Matrix job names can contain commas, so escalation titles separate jobs with semicolons.
@@ -19,6 +22,7 @@ interface VerifyRun {
   status: string;
   conclusion: string;
   url: string;
+  dispatchActor: string;
 }
 
 interface RunJob {
@@ -79,25 +83,23 @@ export const repairDryRunCommand = defineCommand({
         })
       ).items.some((session) => (active ? session.title.startsWith(title) : session.title === title));
 
+    // Read the original dispatching actor from the API. A rerun can have a different initiator.
     const listed = JSON.parse(
       await run([
         "gh",
-        "run",
-        "list",
-        "--workflow",
-        "release-packages.yml",
-        "--event",
-        "workflow_dispatch",
-        "--limit",
-        "100",
-        "--json",
-        "databaseId,displayTitle,status,conclusion,url",
+        "api",
+        "repos/{owner}/{repo}/actions/workflows/release-packages.yml/runs?event=workflow_dispatch&per_page=100",
+        "--jq",
+        '[.workflow_runs[] | {databaseId: .id, displayTitle: .display_title, status, conclusion: (.conclusion // ""), url: .html_url, dispatchActor: .actor.login}]',
       ]),
     ) as VerifyRun[];
     // Newest first. Cancelled runs say nothing about the candidate. A newest run that is still going,
     // including a rerun of a failed one, supersedes every older failure.
     const verifyRuns = listed.filter(
-      (item) => item.displayTitle.startsWith(VERIFY_TITLE) && item.conclusion !== "cancelled",
+      (item) =>
+        item.displayTitle.startsWith(VERIFY_TITLE) &&
+        item.dispatchActor === DRY_RUN_ACTOR &&
+        item.conclusion !== "cancelled",
     );
     const latest = verifyRuns[0];
     if (!latest || latest.status !== "completed" || latest.conclusion === "success") return { sessionIds: [] };
