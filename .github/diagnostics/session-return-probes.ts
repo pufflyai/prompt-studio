@@ -38,7 +38,10 @@ export const beginProfile = async (page: Page) => {
       probe.resources?.disconnect();
       return {
         events: probe.events,
-        sameViewport: probe.viewport.isConnected && probe.viewport === probe.instance.querySelector('[role="log"] [data-part="viewport"]'),
+        sameViewport: probe.viewport.isConnected && probe.viewport === probe.log.querySelector(':scope > [data-scope="scroll-area"] > [data-part="viewport"]'),
+        setupMutations: probe.setupMutations,
+        originalRowIds: probe.rowIdsBefore,
+        originalLatestIsCurrentRow: probe.row === [...probe.instance.querySelectorAll('[data-chat-message-list-item]')].find((node) => node.getAttribute('data-index') === probe.row?.getAttribute('data-index')),
         samePlacement: probe.instance.isConnected && probe.instance.dataset.workbenchInstance === probe.widgetId,
         originalScrollTop: probe.originalScrollTop,
         visibleAfter: probe.instance.getClientRects().length > 0,
@@ -76,13 +79,23 @@ export const beginProfile = async (page: Page) => {
 };
 
 export const recordIdentity = (latest: Element) => {
-  const viewport = latest.closest('[role="log"] [data-part="viewport"]')!;
+  const log = latest.closest('[role="log"]')!;
+  const viewport = log.querySelector<HTMLElement>(':scope > [data-scope="scroll-area"] > [data-part="viewport"]')!;
+  if (!viewport?.contains(latest)) throw new Error("Cannot anchor the conversation's outer viewport");
   const instance = latest.closest('[data-workbench-instance]') as HTMLElement;
   const side = instance.closest('[data-workbench-panel="side"]')!;
   const row = latest.closest('[data-chat-message-list-item]');
   const rows = [...viewport.querySelectorAll('[data-chat-message-list-item]')];
+  const rowIdsBefore = rows.map((node) => node.getAttribute('data-index'));
+  const setupMutations: unknown[][] = [];
+  const setupObserver = new MutationObserver(() => {
+    const signature = [viewport.isConnected, row?.isConnected, latest.isConnected];
+    if (setupMutations.at(-1)?.slice(1).join() !== signature.join())
+      setupMutations.push([performance.now(), ...signature]);
+  });
+  setupObserver.observe(instance, { childList: true, subtree: true, attributes: true, attributeFilter: ["inert"] });
   (window as any).__sessionReturnAnchor = {
-    latest, viewport, instance, side, row, rows,
+    latest, viewport, log, instance, side, row, rows, rowIdsBefore, setupObserver, setupMutations,
     widgetId: instance.dataset.workbenchInstance,
     originalScrollTop: viewport.scrollTop,
   };
@@ -90,6 +103,7 @@ export const recordIdentity = (latest: Element) => {
 
 export const timedStart = () => {
   const anchor = (window as any).__sessionReturnAnchor;
+  anchor.setupObserver.disconnect();
   const { side, viewport, latest, instance, widgetId, row, rows } = anchor as {
     side: HTMLElement; viewport: HTMLElement; latest: Element; instance: HTMLElement;
     widgetId: string; row: Element; rows: Element[];
