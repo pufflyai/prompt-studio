@@ -498,6 +498,7 @@
         "src/**/*.test.tsx",
         "src/views/tags-settings-panel.tsx",
         "src/views/status-settings-panel.tsx",
+        "src/views/timeline-settings-panel.tsx",
         "src/views/ticket-review-requests.tsx",
         "src/commands/reorder-ticket.diagnostic.ts",
         "src/timeline/view/entry.tsx",
