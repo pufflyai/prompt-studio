@@ -29,17 +29,17 @@ export const createSessionMetadataQuery = (
       // The host subscribes before resolving link/provider owners. Await it before the finite read.
       const observation = ctx.sessions.observeMetadata(id, changed, { signal });
       ready = observation.then(() => {});
+      // Admission can reject after the last reader leaves. Keep the original rejection for reads.
+      void ready.catch(() => {});
       const storage = ctx.storage.observe(() => changed("storage"), {
         recordIds: [nativeSubmissionObservationId(ctx, id)],
         signal,
       });
       return () => {
+        // The signal owns metadata cleanup, including setup that has not returned its handle yet.
+        // Calling a returned close after abort can race the host revoking that callback.
         controller.abort();
         storage.close();
-        void observation.then(
-          (watch) => watch.close(),
-          () => {},
-        );
       };
     },
     async read(signal) {
