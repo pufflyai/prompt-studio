@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
 import { createWorkbench } from "@pstdio/workbench";
 import { dashboardCommandIds } from "@/shared/app/commands";
@@ -11,8 +11,19 @@ import { createSessionsModule } from "../module";
 import { registerSessionProvider } from "../session-provider.fixture";
 import { openDashboardSidePanel } from "./open-side-panel";
 
+let fixture: ReturnType<typeof createWorkbench> | undefined;
+afterEach(async () => {
+  await fixture?.dispose();
+  fixture = undefined;
+});
+
+const createFixture = (input: Parameters<typeof createWorkbench>[0]) => {
+  fixture = createWorkbench(input);
+  return fixture;
+};
+
 test("opens an empty chat panel with a workspace session draft and reuses it on reopen", async () => {
-  const workbench = createWorkbench({ initialSidePanelMode: "closed" });
+  const workbench = createFixture({ initialSidePanelMode: "closed" });
   registerWorkspaceProviderViews(workbench);
   workbench.registerModule(createWorkspacesModule());
   workbench.registerModule(createSessionsModule());
@@ -41,7 +52,7 @@ test("opens an empty chat panel with a workspace session draft and reuses it on 
 });
 
 test("opens the session draft in the Side Panel while a session page is open", async () => {
-  const workbench = createWorkbench({ initialSidePanelMode: "closed" });
+  const workbench = createFixture({ initialSidePanelMode: "closed" });
   registerWorkspaceProviderViews(workbench);
   workbench.registerModule(createWorkspacesModule());
   workbench.registerModule(createSessionsModule());
@@ -64,7 +75,7 @@ test("opens the session draft in the Side Panel while a session page is open", a
 });
 
 test("opens a session beside an extension page and keeps each mode's sessions separate", async () => {
-  const workbench = createWorkbench({ initialSidePanelMode: "closed" });
+  const workbench = createFixture({ initialSidePanelMode: "closed" });
   registerWorkspaceProviderViews(workbench);
   workbench.registerModule(createWorkspacesModule());
   workbench.registerModule(createSessionsModule());
@@ -102,7 +113,7 @@ test("opens a session beside an extension page and keeps each mode's sessions se
 });
 
 test("opens a session tab alongside an extension reader", async () => {
-  const workbench = createWorkbench({ initialSidePanelMode: "attached" });
+  const workbench = createFixture({ initialSidePanelMode: "attached" });
   registerWorkspaceProviderViews(workbench);
   workbench.registerModule(createWorkspacesModule());
   workbench.registerModule(createSessionsModule());
@@ -130,7 +141,7 @@ test("opens a session tab alongside an extension reader", async () => {
 });
 
 test("reopens the active session when several session tabs exist", async () => {
-  const workbench = createWorkbench({ initialSidePanelMode: "closed" });
+  const workbench = createFixture({ initialSidePanelMode: "closed" });
   registerWorkspaceProviderViews(workbench);
   workbench.registerModule(createWorkspacesModule());
   workbench.registerModule(createSessionsModule());
@@ -151,7 +162,7 @@ test("reopens the active session when several session tabs exist", async () => {
 });
 
 test("a Side Panel requested while the project loads opens its session once the project mode starts", async () => {
-  const workbench = createWorkbench({ initialSidePanelMode: "closed" });
+  const workbench = createFixture({ initialSidePanelMode: "closed" });
   registerWorkspaceProviderViews(workbench);
   workbench.registerModule(createWorkspacesModule());
   workbench.registerModule(createSessionsModule());
@@ -172,7 +183,7 @@ test("a Side Panel requested while the project loads opens its session once the 
 });
 
 test("reopens the provider session after resource navigation clears an instance view override", async () => {
-  const workbench = createWorkbench({ initialSidePanelMode: "closed" });
+  const workbench = createFixture({ initialSidePanelMode: "closed" });
   registerWorkspaceProviderViews(workbench);
   workbench.registerModule(createWorkspacesModule());
   workbench.registerModule(createSessionsModule());
@@ -204,7 +215,7 @@ test("reopens the provider session after resource navigation clears an instance 
 });
 
 test("an explicit reader override does not reuse its registered session renderer", async () => {
-  const workbench = createWorkbench({ initialSidePanelMode: "closed" });
+  const workbench = createFixture({ initialSidePanelMode: "closed" });
   registerWorkspaceProviderViews(workbench);
   workbench.registerModule(createWorkspacesModule());
   workbench.registerModule(createSessionsModule());
@@ -223,7 +234,7 @@ test("an explicit reader override does not reuse its registered session renderer
 });
 
 test("the bubble opens a generic Side shell when Sessions is absent", async () => {
-  const workbench = createWorkbench({ initialSidePanelMode: "closed" });
+  const workbench = createFixture({ initialSidePanelMode: "closed" });
   registerWorkspaceProviderViews(workbench);
   workbench.registerModule(createWorkspacesModule());
   workbench.registerModule(createSessionsModule());
