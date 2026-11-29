@@ -18,6 +18,7 @@ export interface FileRendererContentViewProps {
   open: boolean;
   position?: FileSourcePosition;
   editorKey: string;
+  focusOnOpen?: (root: HTMLElement) => boolean;
   errorNotice: ReactNode;
   contributionCanSave: boolean;
   selectionToolbar?: MarkdownEditorProps["selectionToolbar"];
