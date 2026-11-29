@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Browser, expect, type Page } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { isSessionChatAction, sessionChatActionRoute } from "../helpers/session-chat-actions";
 import { logTestPhase } from "../scripts/log-test-phase";
@@ -21,6 +21,18 @@ const preserveComposerFailure = async (page: Page) => {
 
 const agentReply = (page: Page, prompt: string) =>
   page.locator(".ai-message__root").filter({ hasText: "Fake Agent: follow-up" }).filter({ hasText: prompt });
+
+const expectPromptHistory = async (editor: Locator, latest: string, earlier: string) => {
+  for (const prompt of [latest, earlier]) {
+    await editor.press("ArrowUp");
+    await expect(editor).toHaveText(prompt);
+    await expect(editor).toBeFocused();
+  }
+  await editor.press("ArrowDown");
+  await expect(editor).toHaveText(latest);
+  await editor.press("ArrowDown");
+  await expect(editor).toBeEmpty();
+};
 
 export const expectPackagedChatComposer = async (
   baseUrl: string,
@@ -136,18 +148,13 @@ export const expectPackagedChatComposer = async (
     await expect(editor).toHaveText(nextDraft);
     await expect(editor).toBeFocused();
     await page.unroute(sessionChatActionRoute);
-    await editor.fill("");
+    // Playwright's fill selects in the DOM, so Lexical can handle its Delete with a stale caret.
+    await editor.press("ControlOrMeta+a");
+    await editor.press("Backspace");
+    await expect(editor).toBeEmpty();
     phase("follow-up draft handed off");
 
-    for (const recalled of [next, prompt]) {
-      await editor.press("ArrowUp");
-      await expect(editor).toHaveText(recalled);
-      await expect(editor).toBeFocused();
-    }
-    await editor.press("ArrowDown");
-    await expect(editor).toHaveText(next);
-    await editor.press("ArrowDown");
-    await expect(editor).toBeEmpty();
+    await expectPromptHistory(editor, next, prompt);
     phase("prompt history recalled through saved drafts");
 
     const equations =
