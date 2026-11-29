@@ -1,5 +1,24 @@
 # pstdio-session-browser
 
+## 0.5.0
+
+_2026-11-29_
+
+### Minor Changes
+
+- eacfba7: Contribute Ask agent to editor selection actions and open a fresh unsent draft with the selected passage as context.
+- eacfba7: Build a custom Home from hosted theme-aware ideas or ask an agent for project-specific suggestions, see quotas in project navigation, open Social radar sections as peer tabs, comment on selected text in tickets, follow resource links in Side, and default supported harnesses to Medium reasoning.
+
+  Project Timeline starts hidden in Planner. You can show it from the sidebar’s **Hide/show items** menu.
+
+  Add tags from the top of Ticket tags and find new tags there. Reset clears unsaved tags and inline edits.
+
+### Patch Changes
+
+- 86c7f30: Pin sessions by dragging them to Pinned in the sidebar.
+- 1a031fd: Keep saved conversations readable when an agent CLI is missing or its connection closes.
+- 8840bde: Release session metadata observers through their cancellation signal, avoiding unhandled promise rejections when views close while observation setup is pending.
+
 ## 0.4.0
 
 _2026-11-29_

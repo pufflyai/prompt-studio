@@ -1,5 +1,22 @@
 # @pstdio/workbench
 
+## 0.50.0
+
+_2026-11-29_
+
+### Patch Changes
+
+- af86656: Avoid forcing layout while mounting overflow tooltips so newly opened views can start loading sooner.
+
+  Avoid reading unused inherited indentation while clearing zero indentation in the host Markdown editor.
+
+  Apply region focus requests before replacing mounted content while preserving keyboard mode, focused child editors and complete focus context.
+
+- 91d0798: Focus newly opened Markdown documents so you can start typing as soon as they are ready.
+- 86c7f30: Pin sessions by dragging them to Pinned in the sidebar.
+- 2796cc2: Reconnect Markdown editors after a closed text session and show readable errors while preserving unsaved edits.
+- 26ad591: Refresh the affected sidebar contribution once after a command announces a change.
+
 ## 0.49.0
 
 _2026-11-29_

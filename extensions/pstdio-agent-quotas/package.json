@@ -1,6 +1,6 @@
 {
   "name": "agent-quotas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Agent Quotas",
   "description": "See how much of an agent's 5-hour and weekly allowance is left in the status bar, with a forecast at the current pace.",
   "publisher": "pstdio",

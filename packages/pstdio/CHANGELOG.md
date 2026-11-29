@@ -1,5 +1,39 @@
 # pstdio
 
+## 0.50.0
+
+_2026-11-29_
+
+### Minor Changes
+
+- eebf28f: Let extension connections use browser sign-in and keep authorized REST and MCP reads available to scheduled commands.
+
+### Patch Changes
+
+- 09ba5b8: Offer Agent Quotas in the extension catalog, off by default: the status bar shows how much of the selected agent's 5-hour and weekly allowance is left, colored by a forecast at the current pace, with every quota window and a harness dropdown in its popover.
+- 76336ba: Keep escaped placeholders and dollar prices editable and recognize adjoining formulas in Markdown notes.
+- 4fc73d1: Show OAuth connections in extension settings so project members can connect, reconnect, and disconnect in their browser.
+
+  Allow extension connection checks to send protocol headers such as an API version.
+
+- a8697b6: Keep a late cursor reply from showing a connection error after reopening a Markdown editor.
+- c2dfa08: Keep installed extension commands available after an additive extension API update without reinstalling their dependencies.
+- af86656: Avoid forcing layout while mounting overflow tooltips so newly opened views can start loading sooner.
+
+  Avoid reading unused inherited indentation while clearing zero indentation in the host Markdown editor.
+
+  Apply region focus requests before replacing mounted content while preserving keyboard mode, focused child editors and complete focus context.
+
+- dbc63ab: Speed up the 0.49 upgrade for local projects with unsent edits.
+- 91d0798: Focus newly opened Markdown documents so you can start typing as soon as they are ready.
+- 3501bae: Reconcile a panel’s first invalidated data read promptly while keeping repeated background reads bounded.
+- 86c7f30: Pin sessions by dragging them to Pinned in the sidebar.
+- 1a031fd: Keep saved conversations readable when an agent CLI is missing or its connection closes.
+- 4f581f3: Open older projects with divergent extension records and preserve local edits when saving after the upgrade.
+- 2796cc2: Reconnect Markdown editors after a closed text session and show readable errors while preserving unsaved edits.
+- 661c230: Retry an extension folder install after fixing its files without dropping the folder again.
+- 26ad591: Refresh the affected sidebar contribution once after a command announces a change.
+
 ## 0.49.0
 
 _2026-11-29_

@@ -1,5 +1,13 @@
 # harness-open-code
 
+## 0.48.2
+
+_2026-11-29_
+
+### Patch Changes
+
+- de72fba: Keep sessions responsive when a follow-up arrives while OpenCode opens a question.
+
 ## 0.48.1
 
 _2026-11-29_

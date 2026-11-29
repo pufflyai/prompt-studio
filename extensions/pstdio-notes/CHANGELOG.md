@@ -1,5 +1,13 @@
 # pstdio-notes
 
+## 0.47.2
+
+_2026-11-29_
+
+### Patch Changes
+
+- 26ad591: Start typing in a new note while the Notes sidebar refreshes.
+
 ## 0.47.1
 
 _2026-11-29_

@@ -1,5 +1,20 @@
 # @pstdio/ui
 
+## 0.50.0
+
+_2026-11-29_
+
+### Patch Changes
+
+- 76336ba: Keep escaped placeholders and dollar prices editable and recognize adjoining formulas in Markdown notes.
+- af86656: Avoid forcing layout while mounting overflow tooltips so newly opened views can start loading sooner.
+
+  Avoid reading unused inherited indentation while clearing zero indentation in the host Markdown editor.
+
+  Apply region focus requests before replacing mounted content while preserving keyboard mode, focused child editors and complete focus context.
+
+- 91d0798: Focus newly opened Markdown documents so you can start typing as soon as they are ready.
+
 ## 0.49.0
 
 _2026-11-29_
