@@ -35,6 +35,8 @@ export interface PageMainView extends PlacementPresentation {
   readonly cardinality: PageSlotCardinality;
   /** Render page content without tab controls, or normal tabs. Defaults to tabs. */
   readonly presentation?: "page" | "tabs";
+  /** Keep one live viewer as the routed resource changes in a standalone, single-resource page. */
+  readonly reuseViewForResources?: boolean;
   /** Custom content for an empty Main. */
   readonly empty?: PagePlaceholder;
 }

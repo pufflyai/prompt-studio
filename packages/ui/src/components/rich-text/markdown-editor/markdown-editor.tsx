@@ -2,7 +2,6 @@ import "../theme/rich-text-theme.css";
 
 import { Box, Flex } from "@chakra-ui/react";
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
-import { CheckListPlugin } from "@lexical/react/LexicalCheckListPlugin";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { HorizontalRulePlugin } from "@lexical/react/LexicalHorizontalRulePlugin";
@@ -32,6 +31,7 @@ import { joinFrontmatter, splitFrontmatter } from "../utils/markdown";
 import { MarkdownEditorProvider } from "./markdown-editor-context";
 import { MarkdownSectionNavigationPlugin } from "./plugins/MarkdownSectionNavigationPlugin";
 import { MarkdownSlashCommandPlugin } from "./plugins/MarkdownSlashCommandPlugin";
+import { MarkdownChecklistPlugin } from "./plugins/markdown-checklist-plugin";
 import { type MarkdownCollaboration, MarkdownCollaborationPlugin } from "./plugins/markdown-collaboration-plugin";
 import { MarkdownFindPlugin } from "./plugins/markdown-find-plugin";
 import { MarkdownFocusOnOpenPlugin } from "./plugins/markdown-focus-on-open-plugin";
@@ -180,7 +180,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
               <ListPlugin />
               <ListMarkerWidthPlugin />
               {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
-              <CheckListPlugin />
+              <MarkdownChecklistPlugin />
               {isEditable ? <MarkdownShortcutPlugin transformers={editorTransformers} /> : null}
               <HorizontalRulePlugin />
               <CodeHighlightingPlugin />

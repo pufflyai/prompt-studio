@@ -247,7 +247,7 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
         overlay={
           <>
             <WorkbenchTabDropTarget region="side" visible={visible} />
-            {visible && policy.resizable ? (
+            {visible && policy.resizable && !position.dropAlignment ? (
               <FloatingSidePanelResizeHandle alignment={position.resizeAlignment} resizeProps={position.resizeProps} />
             ) : null}
           </>
