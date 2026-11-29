@@ -127,7 +127,7 @@ const Details = (props: { client: WebviewClient<typeof commands> }) => {
   const [pending, setPending] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
   const [actionError, setActionError] = useState<string>();
-  // Both actions save and emit `quotas.changed`, which makes the query read again.
+  // Keep action failures visible in the popover.
   const run = async (action: () => Promise<unknown>) => {
     setActionError(undefined);
     try {
@@ -138,7 +138,10 @@ const Details = (props: { client: WebviewClient<typeof commands> }) => {
   };
   const refresh = async () => {
     setRefreshing(true);
-    await run(() => client.commands.refresh());
+    await run(async () => {
+      await client.commands.refresh();
+      query.refresh();
+    });
     setRefreshing(false);
   };
   // The select command returns the new provider's quotas. Show them at once: the query
@@ -188,7 +191,7 @@ const Details = (props: { client: WebviewClient<typeof commands> }) => {
           variant="ghost"
           onClick={refresh}
           loading={refreshing}
-          disabled={!selected || pending !== undefined}
+          disabled={pending !== undefined}
           aria-label={t("details.refresh", "Refresh quotas")}
         >
           <RefreshCw size={14} />
