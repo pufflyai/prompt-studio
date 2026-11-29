@@ -14,6 +14,7 @@ for (const concurrent of [false, true]) {
     const storage = createMemoryStorage({ indexes: [nativeSubmissionIndex] });
     const owner = makeCommandContext({ storage, params: {} });
     const other = makeCommandContext({ storage, params: {} });
+    owner.sessions.get = other.sessions.get = async () => ({ status: "failed", lastRequestStarted: "native" }) as never;
     const failed = { text: "/fail", attachments: [], values: {} };
     await saveNativeSubmission(
       owner,

@@ -60,6 +60,7 @@ test("accepted native command failure stays visible across refresh", async () =>
   const draft = { text: "/fail", attachments: [], values: { harness: { harnessId: "agent" } } };
   await saveNativeSubmission(ctx, "s", { draft, operation: { kind: "command", text: "/fail" } }, "old", true);
   const session = { status: "failed", lastRequestStarted: "new" };
+  ctx.sessions.get = async () => session as never;
   const read = () => nativePresentation(ctx, "s", undefined, "agent", undefined, session);
   expect((await read()).notice).toContain("Native command /fail failed");
   expect((await read()).notice).toContain("Native command /fail failed");
@@ -73,6 +74,7 @@ test("a later ordinary failure cannot revive an earlier native command error", a
   const ctx = makeCommandContext({ storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }), params: {} });
   const draft = { text: "/fail", attachments: [], values: {} };
   await saveNativeSubmission(ctx, "s", { draft, operation: { kind: "command", text: "/fail" } }, "before", true);
+  ctx.sessions.get = async () => ({ status: "failed", lastRequestStarted: "native" }) as never;
   expect(
     (
       await nativePresentation(ctx, "s", undefined, "agent", undefined, {
@@ -117,6 +119,7 @@ test("a hidden native command is deleted once the session moves past it; a faile
   await updateNativeSubmission(ctx, hidden, { hidden: true });
   await confirmNativeInputs(ctx, "s", { status: "in_progress", lastRequestStarted: "b" }, returnInput);
   expect(await readNativeSubmissions(ctx, "s")).toHaveLength(1);
+  ctx.sessions.get = async () => ({ status: "completed", lastRequestStarted: "b" }) as never;
   await confirmNativeInputs(ctx, "s", { status: "completed", lastRequestStarted: "b" }, returnInput);
   expect(await readNativeSubmissions(ctx, "s")).toHaveLength(0);
   expect(returned).toEqual([]);
@@ -133,6 +136,7 @@ test("a hidden native command is deleted once the session moves past it; a faile
     "owner",
   );
   const failed = { status: "failed", lastRequestStarted: "c" };
+  ctx.sessions.get = async () => failed as never;
   await confirmNativeInputs(ctx, "s", failed, async () => false, "owner");
   expect((await readNativeSubmissions(ctx, "s"))[0]?.value.state).toBe("pending");
   await confirmNativeInputs(ctx, "s", failed, returnInput, "owner");
@@ -154,10 +158,78 @@ test("a later failed request cannot return an earlier native command to the comp
     "native",
   );
   const returned: ChatDraft[] = [];
+  ctx.sessions.get = async () => ({ status: "failed", lastRequestStarted: "ordinary" }) as never;
   await confirmNativeInputs(ctx, "s", { status: "failed", lastRequestStarted: "ordinary" }, async (input) => {
     returned.push(input);
     return true;
   });
   expect(returned).toEqual([]);
   expect((await readNativeSubmissions(ctx, "s"))[0]?.value.state).toBe("confirmed");
+});
+
+test.each([
+  "completed",
+  "failed",
+  "disconnected",
+])("an older %s observation cannot retire a newer accepted native input", async (status) => {
+  const { saveNativeSubmission, confirmNativeInputs, readNativeSubmissions } = await import("./native-submission");
+  const ctx = makeCommandContext({ storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }), params: {} });
+  const draft = { text: "/goal Ship", attachments: [], values: {} };
+  const olderRequest = "2026-11-28T22:00:00.000Z";
+  const previousRequest = "2026-11-28T22:00:01.000Z";
+  const nativeRequest = "2026-11-28T22:00:02.000Z";
+  await saveNativeSubmission(
+    ctx,
+    "s",
+    { draft, operation: { kind: "command", text: "/goal Ship" } },
+    previousRequest,
+    true,
+    nativeRequest,
+    "owner",
+  );
+  ctx.sessions.get = async () => ({ status: "failed", lastRequestStarted: nativeRequest }) as never;
+  const returned: ChatDraft[] = [];
+  const returnInput = async (input: ChatDraft) => {
+    returned.push(input);
+    return true;
+  };
+  await confirmNativeInputs(ctx, "s", { status, lastRequestStarted: olderRequest }, returnInput, "owner");
+  expect((await readNativeSubmissions(ctx, "s"))[0]?.value.state).toBe("pending");
+  expect(returned).toEqual([]);
+  await confirmNativeInputs(ctx, "s", { status: "failed", lastRequestStarted: nativeRequest }, returnInput, "owner");
+  expect(returned).toEqual([draft]);
+  expect((await readNativeSubmissions(ctx, "s"))[0]?.value.state).toBe("recovered");
+});
+
+test("an older observation cannot bind a newer native input's unknown request identity", async () => {
+  const { saveNativeSubmission, confirmNativeInputs, readNativeSubmissions } = await import("./native-submission");
+  const ctx = makeCommandContext({ storage: createMemoryStorage({ indexes: [nativeSubmissionIndex] }), params: {} });
+  const draft = { text: "/goal Ship", attachments: [], values: {} };
+  await saveNativeSubmission(
+    ctx,
+    "s",
+    { draft, operation: { kind: "command", text: "/goal Ship" } },
+    "R1",
+    true,
+    undefined,
+    "owner",
+  );
+  const current = { status: "failed", lastRequestStarted: "R2" };
+  ctx.sessions.get = async () => current as never;
+  await nativePresentation(ctx, "s", undefined, "agent", undefined, { status: "failed", lastRequestStarted: "R0" });
+  expect((await readNativeSubmissions(ctx, "s"))[0]?.value.requestStarted).toBeUndefined();
+  await nativePresentation(ctx, "s", undefined, "agent", undefined, current);
+  expect((await readNativeSubmissions(ctx, "s"))[0]?.value.requestStarted).toBe("R2");
+  const returned: ChatDraft[] = [];
+  await confirmNativeInputs(
+    ctx,
+    "s",
+    current,
+    async (input) => {
+      returned.push(input);
+      return true;
+    },
+    "owner",
+  );
+  expect(returned).toEqual([draft]);
 });

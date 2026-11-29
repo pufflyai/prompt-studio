@@ -115,6 +115,16 @@ export const updateNativeSubmission = async (
   });
 };
 
+/** Read after the native records so an older observation cannot settle a newly submitted input. */
+export const isCurrentNativeObservation = async (
+  ctx: ExtensionContextBase,
+  id: string,
+  session: { status: string; lastRequestStarted: string | null },
+) => {
+  const current = await ctx.sessions.get(id);
+  return current?.status === session.status && current.lastRequestStarted === session.lastRequestStarted;
+};
+
 /**
  * Settle accepted native inputs once the session has moved past them, so hidden ones are deleted.
  * A failed input goes back to the composer once; it stays visible with its failure notice until hidden.
@@ -138,8 +148,10 @@ export const confirmNativeInputs = async (
     },
     limit: 100,
   });
-  const failed = session.status === "failed" || session.status === "disconnected";
-  for (const record of await ctx.storage.records.readMany(page.records.map((row) => row.recordId))) {
+  const records = await ctx.storage.records.readMany(page.records.map((row) => row.recordId));
+  if (!records.length || !(await isCurrentNativeObservation(ctx, id, session))) return;
+  const failed = ["failed", "disconnected"].includes(session.status);
+  for (const record of records) {
     const value = record.value as unknown as NativeSubmission | undefined;
     if (!record.exists || record.deleted || !value || value.sessionId !== id) continue;
     if (session.lastRequestStarted === value.previousRequest) continue;
