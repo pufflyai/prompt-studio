@@ -1256,6 +1256,8 @@
       "devDependencies": {
         "@changesets/config": "3.1.3",
         "@types/bun": "1.4.4",
+        "@types/pg": "^8.18.0",
+        "pg": "^8.20.0",
         "pstdio-benchmarks": "workspace:*",
         "typescript": "6.0.2",
       },
