@@ -23,9 +23,21 @@ const ctx: HarnessContext = {
     },
   },
   process: {
+    ...{
+      spawn: () => {
+        throw new Error("Unexpected process.spawn in harness fixture");
+      },
+    },
     run: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
     runOrThrow: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
     spawnDetached: async () => ({}),
+  },
+  ...{
+    targetFiles: {
+      readText: async () => {
+        throw new Error("Unexpected targetFiles.readText in harness fixture");
+      },
+    },
   },
   net: { findFreePort: async () => 0 },
   logger: { info: () => {}, warn: () => {}, error: () => {} },

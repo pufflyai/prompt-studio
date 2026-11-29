@@ -282,7 +282,7 @@ test("closing a terminal tab leaves no shell process behind", async ({ page, req
     await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}`);
     // The project layout replaces the initial layout after its data loads.
-    await expect(homePage(page).getByText("Terminal Cleanup", { exact: true })).toBeVisible();
+    await expect(homePage(page)).toBeVisible();
 
     const showSecondary = page.getByRole("button", { name: "Show Bottom Panel" });
     if (await showSecondary.isVisible()) await showSecondary.click();
@@ -330,6 +330,8 @@ test("keeps tab-menu focus when the terminal renderer finishes loading", async (
     await header.getByRole("button", { name: "Add panel", exact: true }).click();
     await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
     await requested.promise;
+    // The previous click can leave the pointer inside the keyboard-opened menu as it animates.
+    await page.mouse.move(0, 0);
     const tab = header.getByRole("tab").first();
     await tab.focus();
     await page.keyboard.press("Shift+F10");

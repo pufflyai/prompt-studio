@@ -2,12 +2,20 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
-import { createClient, PstdioConnectionError } from "@pstdio/sdk/client";
+import { createClient, type ProjectSyncStatus } from "@pstdio/sdk/client";
 import { signInDevice, writeCertificate } from "./packaged-folder-recovery.fixture";
-import { startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import { startPackagedServe } from "./packaged-serve-helpers";
 import { createPackagedSyncPeer } from "./packaged-sync-relay.fixture";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 import { installUpgradePlanner, planner, seedUpgradeProject, upgradeApi } from "./project-upgrade-fixture";
+import { stopUpgradeProcess } from "./project-upgrade-shutdown";
+
+const syncReady = (status: ProjectSyncStatus) => {
+  const sources = status.sources ?? [];
+  return (
+    status.state === "synced" && status.offlineReady && sources.every((source) => source.downloaded && !source.busy)
+  );
+};
 
 export const checkCloudProjectUpgrade = async (
   home: string,
@@ -41,12 +49,12 @@ export const checkCloudProjectUpgrade = async (
     return { home: directory, host, client: createClient({ baseUrl: host.baseUrl, token: host.descriptor.token }) };
   };
   const stop = async (device: Awaited<ReturnType<typeof start>>) => {
-    await stopProcess(device.host.child);
+    await stopUpgradeProcess(device.host.child);
     running.delete(device.host);
   };
   const stopAll = async () => {
     try {
-      const stopped = await Promise.allSettled([...running].map((host) => stopProcess(host.child)));
+      const stopped = await Promise.allSettled([...running].map((host) => stopUpgradeProcess(host.child)));
       return stopped.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
     } finally {
       peer.stop();
@@ -54,7 +62,6 @@ export const checkCloudProjectUpgrade = async (
   };
   try {
     let a = await start("a", baseline, "baseline");
-    let b = await start("b", baseline, "baseline");
     const seed = await seedUpgradeProject(upgradeApi(a.host.descriptor), { home: a.home, evidence, profile: "active" });
     const commands = (device: typeof a) => planner(upgradeApi(device.host.descriptor), seed.id);
     const content = async (device: typeof a, ticket = seed.firstTicket) =>
@@ -66,10 +73,13 @@ export const checkCloudProjectUpgrade = async (
     const deviceId = await signInDevice(a, peer.origin);
     await a.client.account.syncProject(seed.id);
     await expect
-      .poll(async () => (await a.client.account.projectSyncStatus(seed.id)).offlineReady, {
+      .poll(async () => syncReady(await a.client.account.projectSyncStatus(seed.id)), {
         timeout: PACKAGED_TEST_TIMEOUT,
       })
       .toBe(true);
+    // Released hosts provision their default tools on first launch. Finish the first
+    // device's project setup before the second cold install competes for the runner.
+    let b = await start("b", baseline, "baseline");
     await signInDevice(b, peer.origin);
     await expect
       .poll(async () => (await b.client.projects.query()).items.some((p) => p.id === seed.id), {
@@ -77,19 +87,13 @@ export const checkCloudProjectUpgrade = async (
       })
       .toBe(true);
     await expect
-      .poll(async () => (await b.client.account.projectSyncStatus(seed.id)).offlineReady, {
+      // offlineReady alone does not require the reported owners to finish their
+      // current work. Wait for this device's sync to settle before opening once.
+      .poll(async () => syncReady(await b.client.account.projectSyncStatus(seed.id)), {
         timeout: PACKAGED_TEST_TIMEOUT,
       })
       .toBe(true);
-    try {
-      await b.client.projects.open(seed.id);
-    } catch (error) {
-      // Released hosts can close the idle HTTP socket while the synced folder is still
-      // provisioning. Reopening the same project resumes that idempotent operation.
-      if (!(error instanceof PstdioConnectionError) || (error.cause as NodeJS.ErrnoException)?.code !== "ECONNRESET")
-        throw error;
-      await b.client.projects.open(seed.id);
-    }
+    await b.client.projects.open(seed.id);
     await installUpgradePlanner(upgradeApi(b.host.descriptor), seed.id);
     await seen(b, await content(a));
     console.log("[Cloud upgrade] Second released device read the saved ticket");

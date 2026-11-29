@@ -4,12 +4,14 @@ import { e2eRunId, serveWebServer } from "./src/serve-web-server";
 import { uiOrigin } from "./src/ui-server";
 
 const quarantine = process.env.E2E_TEST_LANE === "quarantine";
+const discovery = process.env.CI_PLAN_BROWSER_DISCOVERY === "1";
 export default defineConfig({
   testDir: "./src/ui",
   testMatch:
     process.env.TEST_PRIORITIES?.split(",").map((priority) => `**/*.${priority.toLowerCase()}.spec.ts`) ??
     "**/*.spec.ts",
-  ...playwrightQuarantineSelection("playwright-ui", "packages/e2e/src/ui", quarantine),
+  // CLI grep filters add to project filters, so declaration discovery must start unfiltered.
+  ...(discovery ? {} : playwrightQuarantineSelection("playwright-ui", "packages/e2e/src/ui", quarantine)),
   // Cold project/tool setup takes 24–45 s in release CI; UI settlement can exceed 5 s.
   // These execution allowances do not change the independent benchmark budgets (PS-1232).
   timeout: 120_000,

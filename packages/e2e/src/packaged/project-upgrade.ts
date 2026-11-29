@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
-import { appendFile, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { chromium, expect, type Page } from "@playwright/test";
 import { describeProductionPayload, projectUpgradeLimitMs } from "pstdio-scripts/testing";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
-import { signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import { signInBrowser, startPackagedServe } from "./packaged-serve-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 import { checkCloudProjectUpgrade } from "./project-upgrade-cloud";
 import {
   assertProjectToolsRetained,
   assertUpgradeEdit,
-  BaselineProjectCreateTimeout,
   candidateToolVersions,
   editUpgradeProject,
   installedProjectTools,
@@ -27,6 +26,7 @@ import {
 } from "./project-upgrade-fixture";
 import { assertHomeConflict, assertHomeOpens, checkHomeHistory } from "./project-upgrade-home";
 import { captureUpgradeLayouts } from "./project-upgrade-layout";
+import { stopUpgradeProcess } from "./project-upgrade-shutdown";
 import { preparePublishedHost, versionFromTag } from "./published-host-binary";
 
 type Seed = Awaited<ReturnType<typeof seedUpgradeProject>>;
@@ -125,9 +125,10 @@ const openSavedWork = async (
       .click();
     await expect(page.getByTestId("content-editable").filter({ visible: true }).first()).toBeVisible(firstOpen);
     await page.goto(new URL(routes.home, descriptor.origin).href);
+    await expect(page.frameLocator('iframe[title="Home"]:visible').getByTestId("start-page")).toBeVisible(firstOpen);
     await expect(
-      page.frameLocator('iframe[title="Home"]:visible').getByText(fixture.name, { exact: true }),
-    ).toBeVisible(firstOpen);
+      page.getByRole("banner", { name: "App header" }).getByText(fixture.name, { exact: true }),
+    ).toBeVisible();
     await page.goto(new URL(routes.conversation, descriptor.origin).href);
     await expect(page.getByText("Keep the change small.", { exact: false }).first()).toBeVisible(firstOpen);
     await page.screenshot({ path: join(evidence, "saved-conversation.png") });
@@ -258,12 +259,12 @@ const run = async (
     runtime = await launch(baseline, "baseline");
     if (input.profile === "direct") {
       const ticket = await seedDirectUpgrade(upgradeApi(runtime.descriptor), input.home);
-      await stopProcess(runtime.child);
+      await stopUpgradeProcess(runtime.child);
       runtime = undefined;
       const start = performance.now();
       runtime = await launch(candidate, "upgrade");
       await verifyFirstProjectEdit(runtime, ticket, start, input.evidence, limitMs, ticket.content);
-      await stopProcess(runtime.child);
+      await stopUpgradeProcess(runtime.child);
       runtime = await launch(candidate, "restart");
       await assertUpgradeEdit(upgradeApi(runtime.descriptor), ticket);
       assert.equal(await Bun.file(ticket.file).text(), ticket.content);
@@ -271,20 +272,20 @@ const run = async (
     }
     if (input.profile === "conflicted") {
       const id = await seedConflictedProject(upgradeApi(runtime.descriptor), input.home);
-      await stopProcess(runtime.child);
+      await stopUpgradeProcess(runtime.child);
       runtime = undefined;
       const before = await checkHomeHistory(input, id);
       runtime = await launch(candidate, "upgrade");
       await assertCurrentDatabase(input.home);
       await assertHomeConflict(upgradeApi(runtime.descriptor), id);
-      await stopProcess(runtime.child);
+      await stopUpgradeProcess(runtime.child);
       runtime = undefined;
       await checkHomeHistory(input, id, before);
       return;
     }
     const state = await seed(runtime.descriptor, input);
     const layouts = await captureUpgradeLayouts(runtime.descriptor, state.fixture.id);
-    await stopProcess(runtime.child);
+    await stopUpgradeProcess(runtime.child);
     runtime = undefined;
     const home = await checkHomeHistory(input, state.fixture.id);
     const start = performance.now();
@@ -300,7 +301,7 @@ const run = async (
       /^pstdio@0\.(46|47|48)\./.test(pair.from) && candidateVersion.startsWith("0.49."),
     );
     const routes = await workbenchRoutes(runtime.descriptor, state.fixture);
-    await stopProcess(runtime.child);
+    await stopUpgradeProcess(runtime.child);
     runtime = await launch(candidate, "restart");
     await openSavedWork(runtime.descriptor, state.fixture, input.evidence, routes, layouts);
     await assertProjectToolsRetained(
@@ -310,11 +311,11 @@ const run = async (
       pair.expectedVersions,
     );
     await verifyRestart(runtime.descriptor, input.evidence, state.fixture, edited);
-    await stopProcess(runtime.child);
+    await stopUpgradeProcess(runtime.child);
     runtime = undefined;
     await checkHomeHistory(input, state.fixture.id, home);
   } finally {
-    if (runtime) await stopProcess(runtime.child);
+    if (runtime) await stopUpgradeProcess(runtime.child);
   }
 };
 
@@ -366,19 +367,8 @@ if (import.meta.main) {
       await run({ home, evidence: output, profile: variant }, pair);
       await record(output, "result", { status: "passed" });
     } catch (error) {
-      // PS-1371 / #2437. Remove when the released Cloud devices set up independently.
-      const quarantined =
-        process.env.QUARANTINE_NIGHTLY_048_MAC_CLOUD_SETUP === "true" &&
-        from === "pstdio@0.48.0" &&
-        process.platform === "darwin" &&
-        process.arch === "arm64" &&
-        variant === "cloud" &&
-        error instanceof BaselineProjectCreateTimeout;
-      if (quarantined) {
-        console.warn(`::warning::Quarantined 0.48 macOS Cloud baseline setup: ${error.message}`);
-        if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "quarantined=true\n");
-      } else failures.push(error);
-      await record(output, "result", { status: quarantined ? "quarantined" : "failed", error: String(error) });
+      failures.push(error);
+      await record(output, "result", { status: "failed", error: String(error) });
     } finally {
       await rm(root, { recursive: true, force: true });
     }
