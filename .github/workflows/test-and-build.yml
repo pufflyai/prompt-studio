@@ -112,6 +112,8 @@ jobs:
         run: |
           docker info
           docker compose version
+          # Temporary isolated-review exception to shared mirror selection; see ADR 0170.
+          printf '%s\n' 'https://azure.archive.ubuntu.com/ubuntu' | sudo tee /etc/apt/apt-mirrors.txt
           bunx playwright@1.60.0 install --with-deps chromium firefox
           sudo apt-get install -y openbox x11-utils
       - name: Run every check selected by the isolated review gate
