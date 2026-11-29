@@ -1049,8 +1049,6 @@
       },
       "devDependencies": {
         "@types/bun": "1.4.4",
-        "@types/pg": "^8.18.0",
-        "pg": "^8.20.0",
         "typescript": "6.0.2",
       },
     },
