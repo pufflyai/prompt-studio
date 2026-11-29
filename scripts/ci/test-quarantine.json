@@ -143,5 +143,25 @@
       "at connect (../sdk/dist/client/index.js:",
       "src/shared/extensions/webview-service-adapters.p0.test.ts:151:62"
     ]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-dashboard/src/shared/extensions/extension-setting-operations.p0.test.ts",
+    "name": "a live authorized instance can verify a device write after its source project disappears",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1408",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46206905395/job/141172593567",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46189607167/job/141123544971",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46181534119/job/141097800215"
+    ],
+    "removalCriteria": "Diagnose why the device-setting recovery fixture intermittently opens a runtime collection subscription through lib/api.ts with an invalid URL while verifying through a still-authorized peer project. The unchanged test and covered setting, runtime-collection and SDK-client code passed dry-run candidates 60e70b35d95ce50f32eafcd289ad6ad7c59eb400 and b7a060eb8f900e698721f9dc6edb27265cc6b5fa in 3.48 ms and 2.91 ms. The first local complete owning Dashboard P0 attempt on the failed head passed 810 cases across 210 files. Repair the cause and restore this case to the stable lane after first-attempt Linux x64 evidence through the full owning Dashboard runner, preserving the disappeared-project lookup, authorized peer verification, observed accepted value and drained-recovery assertions. Missing, skipped, retried, incomplete, setup, unhandled non-case or differently failing execution remains blocking.",
+    "failureMessageIncludes": [
+      "TypeError: fetch() URL is invalid",
+      "src/lib/api.ts:59:78",
+      "at connect (../sdk/dist/client/index.js:",
+      "src/shared/extensions/extension-setting-operations.p0.test.ts:194:85"
+    ]
   }
 ]
