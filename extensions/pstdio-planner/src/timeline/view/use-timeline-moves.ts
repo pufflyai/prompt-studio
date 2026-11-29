@@ -1,5 +1,5 @@
 import type { WebviewCommandQuery } from "@pstdio/sdk/extensions";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DropTarget } from "./drag";
 import { previewTimelineMove, type TimelineWindow } from "./timeline-move-preview";
 import type { PlanClient } from "./use-plan";
@@ -11,6 +11,7 @@ interface PendingMove {
   ticketId: string;
   target: DropTarget;
   rejected?: true;
+  recovery?: ReturnType<PendingMove["query"]["getSnapshot"]>;
 }
 
 export function useTimelineMoves(
@@ -53,10 +54,31 @@ export function useTimelineMoves(
         return;
       }
       // Reconcile independently. Only the last write can replace the whole preview with saved data.
-      void query.refresh().then(settle, settle);
+      const observed = query.getSnapshot();
+      void query.refresh().then(settle, () => {
+        // The write may have succeeded. Keep its preview until a subsequent read confirms it.
+        setPending((current) => {
+          const local = current.filter((item) => item.query === query);
+          if (local.at(-1)?.id !== id) return current;
+          return local.every((item) => item.rejected)
+            ? current.filter((item) => item.query !== query)
+            : current.map((item) => (item.id === id ? { ...item, recovery: observed } : item));
+        });
+      });
     });
   };
   const local = pending.filter((move) => move.query === query);
+  const recovery = local.at(-1);
+  const observed = query.getSnapshot();
+  useEffect(() => {
+    if (!recovery?.recovery || observed === recovery.recovery || !observed.data || observed.fetching || observed.error)
+      return;
+    setPending((current) =>
+      current.findLast((item) => item.query === query)?.id === recovery.id
+        ? current.filter((item) => item.query !== query)
+        : current,
+    );
+  }, [observed, query, recovery]);
   // Keep the same base through a series of drops. A background refresh can already include some
   // of those writes, and applying them again before the last write settles can change their order.
   const base = local[0]?.base ?? confirmed;

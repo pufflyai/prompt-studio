@@ -1,4 +1,4 @@
-import { Dialog, Portal } from "@chakra-ui/react";
+import { CloseButton, Dialog, Portal } from "@chakra-ui/react";
 import { DeadlineForm } from "./deadline-form";
 import { TrackForm } from "./track-form";
 import type { PlanClient } from "./use-plan";
@@ -23,7 +23,9 @@ export function PlanCreationDialog(props: { editor: PlanCreation; client: PlanCl
                 <DeadlineForm client={client} initialDate={editor.date} onDone={onDone} />
               )}
             </Dialog.Body>
-            <Dialog.CloseTrigger />
+            <Dialog.CloseTrigger asChild>
+              <CloseButton aria-label="Close" size="sm" />
+            </Dialog.CloseTrigger>
           </Dialog.Content>
         </Dialog.Positioner>
       </Portal>
