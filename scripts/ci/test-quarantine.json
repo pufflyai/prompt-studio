@@ -123,5 +123,25 @@
       "First waiting message",
       "element is not visible"
     ]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-dashboard/src/shared/extensions/webview-service-adapters.p0.test.ts",
+    "name": "exact expiry retires an unknown resolve and settles a queued dismissal",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1408",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46205725780/job/141169008095",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46189607167/job/141123544971",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46181534119/job/141097800215"
+    ],
+    "removalCriteria": "Diagnose why the notification collection subscription intermittently opens through lib/api.ts with an invalid URL at the expiry/recovery fixture's queued dismissal. The unchanged test and covered notification, runtime-collection and SDK-client code passed dry-run candidates 60e70b35d95ce50f32eafcd289ad6ad7c59eb400 and b7a060eb8f900e698721f9dc6edb27265cc6b5fa in 3.58 ms and 3.12 ms; the first local owning-file attempt on the failed PR head also passed all four cases. Repair the cause and restore this case to the stable lane after first-attempt Linux x64 evidence through the full owning Dashboard runner, preserving the expiry, queued-dismissal, exactly-one write and drained-pending assertions. Missing, skipped, retried, incomplete, setup, unhandled non-case or differently failing execution remains blocking.",
+    "failureMessageIncludes": [
+      "TypeError: fetch() URL is invalid",
+      "src/lib/api.ts:59:78",
+      "at connect (../sdk/dist/client/index.js:",
+      "src/shared/extensions/webview-service-adapters.p0.test.ts:151:62"
+    ]
   }
 ]
