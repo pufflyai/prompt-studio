@@ -22,7 +22,7 @@ interface VerifyRun {
   status: string;
   conclusion: string;
   url: string;
-  triggeringActor: string;
+  dispatchActor: string;
 }
 
 interface RunJob {
@@ -83,14 +83,14 @@ export const repairDryRunCommand = defineCommand({
         })
       ).items.some((session) => (active ? session.title.startsWith(title) : session.title === title));
 
-    // `gh run list` cannot report who triggered a run, so read the runs from the API.
+    // Read the original dispatching actor from the API. A rerun can have a different initiator.
     const listed = JSON.parse(
       await run([
         "gh",
         "api",
         "repos/{owner}/{repo}/actions/workflows/release-packages.yml/runs?event=workflow_dispatch&per_page=100",
         "--jq",
-        '[.workflow_runs[] | {databaseId: .id, displayTitle: .display_title, status, conclusion: (.conclusion // ""), url: .html_url, triggeringActor: .triggering_actor.login}]',
+        '[.workflow_runs[] | {databaseId: .id, displayTitle: .display_title, status, conclusion: (.conclusion // ""), url: .html_url, dispatchActor: .actor.login}]',
       ]),
     ) as VerifyRun[];
     // Newest first. Cancelled runs say nothing about the candidate. A newest run that is still going,
@@ -98,7 +98,7 @@ export const repairDryRunCommand = defineCommand({
     const verifyRuns = listed.filter(
       (item) =>
         item.displayTitle.startsWith(VERIFY_TITLE) &&
-        item.triggeringActor === DRY_RUN_ACTOR &&
+        item.dispatchActor === DRY_RUN_ACTOR &&
         item.conclusion !== "cancelled",
     );
     const latest = verifyRuns[0];

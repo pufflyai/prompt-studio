@@ -25,7 +25,7 @@ The `release-dry-run-repair` automation starts a session with this skill when a 
 Do all of these in parallel. Don't wait for one before starting the next.
 
 1. **Dispatch a release run** from `main`, even if you expect test failures. It is the only place release tooling, signing, upgrade and publication run.
-   - A run you dispatch from Release Packages is yours: the `release-dry-run-repair` automation only repairs runs that the Release Dry Run workflow started, so it will not fix your run's failures. To hand a candidate to the automation instead, dispatch `gh workflow run release-dry-run.yml --ref main` and don't fix its failures yourself.
+   - A run you dispatch from Release Packages is yours: the `release-dry-run-repair` automation only repairs runs that the Release Dry Run workflow started, so it will not fix your run's failures. To use automated repair, first confirm the schedule is enabled in Prompt Studio and the candidate has no existing verify run. Dispatch `gh workflow run release-dry-run.yml --ref main` and confirm it started a verify run before handing off. Keep ownership of a directly dispatched run if the schedule is disabled or Release Dry Run skips the candidate.
    - Nightly: `gh workflow run release-packages.yml --ref main -f channel=nightly`
    - Verify the version candidate: `-f channel=verify -f source_sha=<head of changeset-release/main>`
 2. **Run the release-only gates locally** from a Prompt Studio workspace on `origin/main` (`pst workspaces create --provider pstdio.worktree --params '{"base":"origin/main"}'`):
