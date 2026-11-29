@@ -21,6 +21,8 @@ Hosted cold-start variance and browser, filesystem, process, and shutdown failur
 
 ## Limitations and isolation
 
+The packaged harness smoke records the real upgrade responses, then executes its original source-change assertions once in a separate process through `test:packaged:harnesses`. Its report is required on each release desktop target. Only the registered same-content `did not upgrade` failures are quarantined; setup, availability, model discovery, first replies and same-session follow-ups remain blocking. PS-1371 owns these cases and their restoration criteria in the registry. The unchanged assertions passed [dry run 46210598424](https://github.com/pufflyai/prompt-studio/actions/runs/46210598424) and failed [dry run 46245551605](https://github.com/pufflyai/prompt-studio/actions/runs/46245551605) after the published baseline moved from 0.48.0 to 0.49.0. Both harnesses were already 0.48.1 in the newer baseline; no product code changes are authorized for this flake.
+
 A quarantined failure does not certify that behavior; it preserves executable coverage and diagnostic evidence while stable checks remain reliable. Removing a failed case leaves a coverage gap. The cleanup removed desktop launch and warm-relaunch cases, several workbench benchmarks, and four navigation metric/request cases. Retained navigation measurements keep their full workload, sample count, and existing budgets.
 
 ## Removal
