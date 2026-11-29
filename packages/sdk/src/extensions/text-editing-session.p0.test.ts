@@ -20,6 +20,21 @@ test("close drains a second SDK edit queued behind a held durable acknowledgemen
   f.document.destroy();
 });
 
+test("a caret reply from a closed editor cannot report an editing failure", async () => {
+  const f = await fixture();
+  const presence = Promise.withResolvers<void>();
+  f.holdPresence(presence.promise);
+  try {
+    f.session.setSelection(null);
+    await f.session.close();
+    presence.reject(Object.assign(new Error("Connection closed"), { code: "session_closed" }));
+    await Bun.sleep(0);
+    expect(f.session.getSnapshot().error).toBeUndefined();
+  } finally {
+    f.document.destroy();
+  }
+});
+
 test("a tentative draft blocks close and its original authored delta survives peer edits", async () => {
   const f = await fixture();
   const draft = f.session.createDraft();

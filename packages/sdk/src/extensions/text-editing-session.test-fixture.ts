@@ -11,6 +11,7 @@ export const textEditingSessionFixture = async (editable = true, generation?: st
   const listeners = new Set<(value: unknown) => void>();
   let revision = 1;
   let hold: (() => Promise<void>) | undefined;
+  let presenceReply: Promise<void> | undefined;
   const snapshot = async (): Promise<TextWireSnapshot> => ({
     state: encodeTextBytes(Y.encodeStateAsUpdate(document)),
     seedId: (await readTextDocumentSeed(document)).id,
@@ -59,6 +60,7 @@ export const textEditingSessionFixture = async (editable = true, generation?: st
         return reply;
       }
       if (input.operation === "snapshot") return snapshot();
+      if (input.operation === "presence") return presenceReply;
       if (input.operation === "project") {
         projects.push(input.revision);
         return { revision: input.revision };
@@ -105,6 +107,9 @@ export const textEditingSessionFixture = async (editable = true, generation?: st
       for (const listener of listeners) listener({ ...event, memberId, handle: memberId });
     },
     host,
+    holdPresence(reply: Promise<void>) {
+      presenceReply = reply;
+    },
     hold: (next?: () => Promise<void>) => {
       hold = next;
     },
