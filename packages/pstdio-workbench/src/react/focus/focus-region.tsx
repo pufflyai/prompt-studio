@@ -1,6 +1,7 @@
 import { Box, type BoxProps } from "@chakra-ui/react";
 import { type ReactNode, useEffect, useRef } from "react";
 import type { WorkbenchCore, WorkbenchFocusRegionId } from "../../core";
+import { notifyWorkbenchEffect } from "../../core/shared/store/workbench-batch";
 import { WorkbenchActionErrors } from "../notifications/action-errors";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 
@@ -10,6 +11,18 @@ interface WorkbenchFocusRegionProps extends BoxProps {
   children: ReactNode;
 }
 
+const focusRegion = (
+  element: HTMLElement | null,
+  region: WorkbenchFocusRegionId,
+  activeRegion: WorkbenchFocusRegionId | undefined,
+  keyboardActive: boolean,
+) => {
+  if (!element || activeRegion !== region || keyboardActive) return;
+  const panel = element.closest("[data-workbench-panel]") ?? element;
+  if (panel.contains(document.activeElement)) return;
+  element.focus({ preventScroll: true });
+};
+
 export const WorkbenchFocusRegion = (props: WorkbenchFocusRegionProps) => {
   const { workbench, region, children, ...boxProps } = props;
   const keyboardActive = useWorkbenchStore(workbench.keyboard.store, (state) => state.active);
@@ -17,11 +30,24 @@ export const WorkbenchFocusRegion = (props: WorkbenchFocusRegionProps) => {
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const element = ref.current;
-    if (!element || activeRegion !== region || keyboardActive) return;
-    const panel = element.closest("[data-workbench-panel]") ?? element;
-    if (panel.contains(document.activeElement)) return;
-    element.focus({ preventScroll: true });
+    let active = true;
+    const owner = {};
+    const subscription = workbench.focus.onDidChange(() => {
+      // Let store listeners settle redirects before focusing the still-mounted region.
+      // This runs before React replaces its content and avoids measuring the new layout.
+      notifyWorkbenchEffect(owner, () => {
+        if (!active) return;
+        focusRegion(ref.current, region, workbench.focus.getActiveRegion(), workbench.keyboard.store.getState().active);
+      });
+    });
+    return () => {
+      active = false;
+      subscription.dispose();
+    };
+  }, [workbench, region]);
+
+  useEffect(() => {
+    focusRegion(ref.current, region, activeRegion, keyboardActive);
   }, [activeRegion, region, keyboardActive]);
 
   return (
