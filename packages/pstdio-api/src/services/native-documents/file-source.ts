@@ -9,6 +9,7 @@ import { canonicalRuntimeId, createReadBoundary } from "pstdio-extensions";
 import { StorageRevisionChangedError } from "pstdio-sync";
 import { z } from "zod";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { notesPhase } from "../text-editing/notes-phase-diagnostic";
 import { withNativeFileWrite } from "./file-write-context";
 import { resolveNativeLoadedSource } from "./source-binding";
 import { executeNativeDocumentCommand } from "./source-command";
@@ -57,19 +58,21 @@ export const resolveNativeFilePresentation = async (
   deps: ExtensionsRouteDeps,
   input: NativeDocumentTarget & { projectId: string; signal?: AbortSignal },
 ) => {
-  const { view, load, save, renderer, slot } = await resolveFile(deps, input);
-  const result = await executeNativeDocumentCommand(deps, {
-    projectId: input.projectId,
-    commandId: load.id,
-    signal: input.signal,
-    body: {
-      params: { renderer },
-      resource: input.resource,
-      source: "dashboard",
-      metadata: { fileStorageVersions: {} },
-      slot,
-    },
-  });
+  const { view, load, save, renderer, slot } = await notesPhase("file.resolveCatalog", () => resolveFile(deps, input));
+  const result = await notesPhase("file.loadCommand", () =>
+    executeNativeDocumentCommand(deps, {
+      projectId: input.projectId,
+      commandId: load.id,
+      signal: input.signal,
+      body: {
+        params: { renderer },
+        resource: input.resource,
+        source: "dashboard",
+        metadata: { fileStorageVersions: {} },
+        slot,
+      },
+    }),
+  );
   if (!result.outcome.ok)
     throw new NativeDocumentSourceError(502, "native_document_load_failed", result.outcome.reason);
   const parsed = nativeFileContentSchema.safeParse(result.outcome.value ?? {});

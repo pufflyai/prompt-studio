@@ -13,6 +13,7 @@ import { textHandleMember } from "./handles";
 import { openTextMember } from "./member-open";
 import { currentTextMembers } from "./member-ownership";
 import { registerTextMember, releaseTextMember } from "./members";
+import { notesPhase } from "./notes-phase-diagnostic";
 import { observeTextMember } from "./observe";
 import { requestOpenMember } from "./request-open-member";
 import type { TextConnection, TextConnectionAddress, TextEditingDeps } from "./types";
@@ -69,7 +70,7 @@ export const createTextEditingService = (deps: TextEditingDeps) => {
   const open = async (connection: TextConnection, input: Extract<TextEditingRequest, { operation: "open" }>) => {
     const member = connection.members.get(input.memberId);
     if (!member) throw textFailure("session_closed", "Register the member before opening its source");
-    const result = await openTextMember(deps, connection, member, input);
+    const result = await notesPhase("admission.openTextMember", () => openTextMember(deps, connection, member, input));
     observeTextMember(deps, connection, member);
     return result;
   };
@@ -134,12 +135,14 @@ export const createTextEditingService = (deps: TextEditingDeps) => {
     };
     await validateTextPresentation(deps, connection);
     if (input.target) {
-      const grant = await grantTextSource(deps, connection, input.target);
+      const grant = await notesPhase("admission.grantTextSource", () =>
+        grantTextSource(deps, connection, input.target!),
+      );
       connection.selected = grant.token;
     }
     if (initial) {
       try {
-        const opened = await openSelected(connection, initial.memberId);
+        const opened = await notesPhase("admission.openSelected", () => openSelected(connection, initial.memberId));
         if (disposed) throw textFailure("session_closed", "The text service was closed");
         connections.set(connection.token, connection);
         // A lost admission response leaves no client with the token to release its room.

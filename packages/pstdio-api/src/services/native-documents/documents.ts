@@ -10,6 +10,7 @@ import {
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { apiLogger } from "../../lib/logger";
 import type { createProjectWork } from "../project-work";
+import { notesPhase } from "../text-editing/notes-phase-diagnostic";
 import { createNativeFileProjector } from "./file-projection";
 import { type loadNativeMarkdownFile, NativeDocumentSourceError, type saveNativeMarkdownFile } from "./file-source";
 import { createNativeProjectionQueue } from "./projection-queue";
@@ -161,9 +162,15 @@ export const createNativeDocumentService = (deps: {
     resolveSource(input: NativeTextTarget & { projectId: string; signal?: AbortSignal }) {
       return track(() =>
         inProject(input.projectId, async () => {
-          const expectedSource = await deps.access({ ...input, verifyRecordField: true });
+          const expectedSource = await notesPhase("resolveSource.access", () =>
+            deps.access({ ...input, verifyRecordField: true }),
+          );
           if (expectedSource.verifiedRecordField) return expectedSource;
-          return projection.read(expectedSource, () => loadNativeRoomSource(deps, { ...input, expectedSource }));
+          return notesPhase("resolveSource.projectionRead", () =>
+            projection.read(expectedSource, () =>
+              notesPhase("resolveSource.load", () => loadNativeRoomSource(deps, { ...input, expectedSource })),
+            ),
+          );
         }),
       );
     },

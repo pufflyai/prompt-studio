@@ -64,6 +64,7 @@ const prepareClickTiming = async (button: Locator) => {
 // Temporary diagnostic only: no benchmark capture, acceptance or discovery changes.
 // Uses the same canonical fixture to inspect the already-retained B9 failure.
 test("diagnostic: split cold Notes creation phases without a timing acceptance assertion", async () => {
+  const runtimeOutput: string[] = [];
   const events: { at: number; name: string; value?: unknown }[] = [];
   const record = (name: string, value?: unknown) => events.push({ at: Date.now(), name, value });
   const output = join(repo, "packages/e2e/test-results/notes-creation-profile");
@@ -82,9 +83,18 @@ test("diagnostic: split cold Notes creation phases without a timing acceptance a
       install: true,
       dependencies: "declared",
     });
-    const runtime = await startPackagedServe(home, {
-      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([{ source, installName: "pstdio-notes" }]),
-    });
+    const runtime = await startPackagedServe(
+      home,
+      {
+        PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([{ source, installName: "pstdio-notes" }]),
+        PSTDIO_NOTES_PHASE_DIAGNOSTIC: "1",
+      },
+      undefined,
+      undefined,
+      (chunk) => {
+        runtimeOutput.push(chunk.toString());
+      },
+    );
     try {
       const headers = { ...runtimeAuthorization(runtime.descriptor), "content-type": "application/json" };
       const created = await fetch(`${runtime.baseUrl}/v1/projects`, {
@@ -176,6 +186,12 @@ test("diagnostic: split cold Notes creation phases without a timing acceptance a
         const cdp = await page.context().newCDPSession(page);
         await cdp.send("Profiler.enable");
         await cdp.send("Profiler.start");
+        await cdp.send("Performance.enable");
+        const metricsBefore = await cdp.send("Performance.getMetrics");
+        await cdp.send("Tracing.start", {
+          categories: "devtools.timeline,v8,blink.user_timing,disabled-by-default-v8.compile",
+          transferMode: "ReturnAsStream",
+        });
         await prepareClickTiming(create);
         await create.click();
         await page.waitForFunction((selector) => {
@@ -190,6 +206,23 @@ test("diagnostic: split cold Notes creation phases without a timing acceptance a
 
         const cpu = await cdp.send("Profiler.stop");
         await writeFile(join(output, "chromium.cpuprofile"), JSON.stringify(cpu.profile));
+        const metricsAfter = await cdp.send("Performance.getMetrics");
+        result.metrics = { before: metricsBefore.metrics, after: metricsAfter.metrics };
+        const completed = new Promise<{ stream: string }>((resolve) => cdp.once("Tracing.tracingComplete", resolve));
+        await cdp.send("Tracing.end");
+        const { stream } = await completed;
+        const chunks: Buffer[] = [];
+        let total = 0;
+        while (true) {
+          const read = await cdp.send("IO.read", { handle: stream });
+          const chunk = Buffer.from(read.data, read.base64Encoded ? "base64" : "utf8");
+          chunks.push(chunk);
+          total += chunk.length;
+          assert(total < 24 * 1024 * 1024, "The bounded diagnostic trace exceeded 24MiB");
+          if (read.eof) break;
+        }
+        await cdp.send("IO.close", { handle: stream });
+        await writeFile(join(output, "chromium-trace.json"), Buffer.concat(chunks));
         await cdp.detach();
         result.browser = await page.evaluate(() => ({
           events: (globalThis as unknown as { notesProfile: { events: unknown[] } }).notesProfile.events,
@@ -222,6 +255,7 @@ test("diagnostic: split cold Notes creation phases without a timing acceptance a
     await rm(home, { recursive: true, force: true });
     record("temporary-home-removed");
     await writeFile(join(output, "phases.json"), JSON.stringify(result, null, 2));
+    await writeFile(join(output, "backend-output.log"), runtimeOutput.join(""));
     console.log("NOTES_CREATION_DIAGNOSTIC", JSON.stringify(result));
   }
 }, 120_000);

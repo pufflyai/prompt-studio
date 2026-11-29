@@ -2,6 +2,7 @@ import type { NativeTextTarget } from "pstdio-api-contracts";
 import { NativeDocumentRoomError } from "pstdio-db";
 import { NativeSourceRecoveryError, type StorageOwner } from "pstdio-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { notesPhase } from "../text-editing/notes-phase-diagnostic";
 import { type loadNativeMarkdownFile, NativeDocumentSourceError } from "./file-source";
 import { validateReplaySource } from "./replay-source";
 import type { NativeSourceAccess, resolveNativeTextAccess } from "./source-access";
@@ -44,9 +45,9 @@ const validateRoomSource = (input: NativeRoomOpenInput, loaded: RoomSource) => {
   return editable;
 };
 export const initializeNativeRoomSource = async (deps: SourceDeps, input: NativeRoomOpenInput) => {
-  const loaded = await deps.load(input);
+  const loaded = await notesPhase("room.initialize.load", () => deps.load(input));
   const editable = validateRoomSource(input, loaded);
-  await deps.initialize(loaded);
+  await notesPhase("room.initialize.state", () => deps.initialize(loaded));
   return { loaded, editable, initial: loaded };
 };
 

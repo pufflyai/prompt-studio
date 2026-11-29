@@ -2,6 +2,7 @@ import { nativeDocumentSourceSchema, type TextSourceTarget } from "pstdio-api-co
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { z } from "zod";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
+import { notesPhase } from "../text-editing/notes-phase-diagnostic";
 import { resolveNativeLoadedSource } from "./source-binding";
 import { executeNativeDocumentCommand } from "./source-command";
 import { NativeDocumentSourceError } from "./source-error";
@@ -18,7 +19,7 @@ const invoke = async (
 ) => {
   input = { ...input, extensionId: canonicalExtensionId(input.extensionId) };
   const id = `${input.extensionId}.text-source.${input.textDocument.sourceId}`;
-  const snapshot = await deps.extensionRuntimeCatalog.get(input.projectId);
+  const snapshot = await notesPhase("provider.catalog", () => deps.extensionRuntimeCatalog.get(input.projectId));
   const handler = snapshot.runtime.privateHandlers.find(
     (entry) =>
       entry.rendererKind === "textSource" &&
@@ -32,21 +33,23 @@ const invoke = async (
       "native_document_source_unavailable",
       "The text source provider is unavailable",
     );
-  const result = await executeNativeDocumentCommand(deps, {
-    projectId: input.projectId,
-    commandId: handler.id,
-    signal: input.signal,
-    body: {
-      params: {
-        params: input.textDocument.params,
-        ...(input.textDocument.resource && { resource: input.textDocument.resource }),
-        ...(content !== undefined && { content }),
+  const result = await notesPhase(`provider.${operation}Command`, () =>
+    executeNativeDocumentCommand(deps, {
+      projectId: input.projectId,
+      commandId: handler.id,
+      signal: input.signal,
+      body: {
+        params: {
+          params: input.textDocument.params,
+          ...(input.textDocument.resource && { resource: input.textDocument.resource }),
+          ...(content !== undefined && { content }),
+        },
+        resource: input.textDocument.resource,
+        source: "dashboard",
+        metadata: { fileStorageVersions: metadata },
       },
-      resource: input.textDocument.resource,
-      source: "dashboard",
-      metadata: { fileStorageVersions: metadata },
-    },
-  });
+    }),
+  );
   if (!result.outcome.ok) {
     if (result.outcome.error?.name === "StorageRevisionChangedError") {
       const { StorageRevisionChangedError } = await import("pstdio-sync");
