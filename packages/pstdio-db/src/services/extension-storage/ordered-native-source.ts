@@ -26,6 +26,7 @@ import { records as current, owners } from "../../db/schemas.pg";
 import { registerSharedDocument } from "./document-directory";
 import { runDocumentTransaction } from "./document-persistence";
 import { nativeDocumentId, readNativeTextIn } from "./native-record-projection";
+import { notesStoragePhase } from "./notes-phase-diagnostic";
 import type { OrderedJournal } from "./ordered-journal";
 import {
   type OrderedFieldMarker,
@@ -141,23 +142,27 @@ const bindNativeAsset = async (
   const bytes = new TextEncoder().encode(value);
   if (bytes.length !== asset.byteLength || createHash("sha256").update(bytes).digest("hex") !== asset.sha256)
     throw new Error("A native file view must load its full source bytes");
-  const native = await runDocumentTransaction(
-    tx,
-    {
-      owner,
-      address: {
-        workbench_id: owner.workbenchId,
-        extension_id: owner.extensionId,
-        document_id: nativeDocumentId(key),
+  const native = await notesStoragePhase("bind.assetTransaction", () =>
+    runDocumentTransaction(
+      tx,
+      {
+        owner,
+        address: {
+          workbench_id: owner.workbenchId,
+          extension_id: owner.extensionId,
+          document_id: nativeDocumentId(key),
+        },
       },
-    },
-    async ({ document }) => importTextSource(document, key, value),
+      async ({ document }) => notesStoragePhase("bind.assetImport", () => importTextSource(document, key, value)),
+    ),
   );
-  await registerSharedDocument(tx, owner, nativeDocumentId(key));
+  await notesStoragePhase("bind.assetRegister", () => registerSharedDocument(tx, owner, nativeDocumentId(key)));
   try {
     return {
       asset: asset,
-      baseline: Buffer.from(await nativeAssetBindingBaseline(native.document, value)).toString("base64"),
+      baseline: Buffer.from(
+        await notesStoragePhase("bind.assetBaseline", () => nativeAssetBindingBaseline(native.document, value)),
+      ).toString("base64"),
       lifetime: lifetime,
     };
   } finally {
@@ -184,7 +189,9 @@ export const bindOrderedNativeSource = async (
   input: OrderedSourceInput,
   observer?: StorageObserver,
 ) => {
-  const { views } = await rebaseOrderedProjection(journal, tx, owner, [input.recordId]);
+  const { views } = await notesStoragePhase("bind.firstRebase", () =>
+    rebaseOrderedProjection(journal, tx, owner, [input.recordId]),
+  );
   const record = views.get(input.recordId);
   if (!record || record.deleted) throw new NativeSourceRetiredError(input.recordId);
   await validateObservedRevision(tx, owner, input.recordId, observer);
@@ -230,7 +237,10 @@ export const bindOrderedNativeSource = async (
         field: input.field,
         lifetime: record.lifetime,
       });
-  } else source = await bindNativeAsset(tx, owner, key, value, body.asset, record.lifetime);
+  } else
+    source = await notesStoragePhase("bind.nativeAsset", () =>
+      bindNativeAsset(tx, owner, key, value, body.asset, record.lifetime),
+    );
   const operationId = crypto.randomUUID();
   const requiresOriginalSource =
     !input.field || !record.texts?.[jsonPointer(["value", ...parseJsonPointer(input.field)])];
@@ -251,9 +261,13 @@ export const bindOrderedNativeSource = async (
     },
     views,
   );
-  await rememberOrderedTextGeneration(tx, owner, operation);
-  await journal.queue(operation, await fingerprint({ bind: input as unknown as Json }));
-  const saved = await rebaseOrderedProjection(journal, tx, owner, [record.recordId]);
+  await notesStoragePhase("bind.rememberGeneration", () => rememberOrderedTextGeneration(tx, owner, operation));
+  await notesStoragePhase("bind.queue", async () =>
+    journal.queue(operation, await fingerprint({ bind: input as unknown as Json })),
+  );
+  const saved = await notesStoragePhase("bind.finalRebase", () =>
+    rebaseOrderedProjection(journal, tx, owner, [record.recordId]),
+  );
   observeBindingWrite(observer, owner, saved, record.recordId, operationId);
   return { ...saved, changed: true, recordId: record.recordId, documentKey: key, lifetime: record.lifetime };
 };

@@ -10,6 +10,7 @@ import {
 import type { DbClient } from "../../db/connection.pglite";
 import { storage_ordered_operations as operations } from "../../db/schemas.pg";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
+import { notesStoragePhase } from "./notes-phase-diagnostic";
 import { admitOrderedOperation, identifyOrderedAdmission } from "./ordered-admission";
 import {
   createOrderedAuthorship,
@@ -350,14 +351,16 @@ export const withOrderedOwner = async <T>(
   run: (journal: OrderedJournal, tx: Transaction) => Promise<T>,
 ) => {
   assertStorageOwnerAdmitted(db, owner);
-  return db.transaction(async (tx) => {
-    // The marker's ensure path creates the owner inside this project lock and
-    // transaction. A separate pre-transaction ensure repeats that same lookup.
-    await lockRecordOwner(tx, owner);
-    const result = await run(createOrderedJournal(tx, owner), tx);
-    await finishOrderedRecordWrites(tx, owner);
-    return result;
-  });
+  return notesStoragePhase("owner.transaction", () =>
+    db.transaction(async (tx) => {
+      // The marker's ensure path creates the owner inside this project lock and
+      // transaction. A separate pre-transaction ensure repeats that same lookup.
+      await notesStoragePhase("owner.lock", () => lockRecordOwner(tx, owner));
+      const result = await notesStoragePhase("owner.body", () => run(createOrderedJournal(tx, owner), tx));
+      await notesStoragePhase("owner.finishWrites", () => finishOrderedRecordWrites(tx, owner));
+      return result;
+    }),
+  );
 };
 
 export type OrderedJournal = ReturnType<typeof createOrderedJournal>;

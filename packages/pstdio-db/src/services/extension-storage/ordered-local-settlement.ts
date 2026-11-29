@@ -7,6 +7,7 @@ import {
   operationDependencies,
 } from "pstdio-sync/records";
 import { owners } from "../../db/schemas.pg";
+import { notesStorageState } from "./notes-phase-diagnostic";
 import type { createOrderedCanonicalBatch } from "./ordered-canonical-batch";
 import type { OrderedJournal } from "./ordered-journal";
 import { isOrderedNativeRequest } from "./ordered-native-identity";
@@ -67,13 +68,18 @@ export const settleLocalOrderedSaves = async (
   authored?: OrderedLocalSettlement,
 ) => {
   const row = authored?.ownerState ?? (await readOrderedOwner(tx, owner));
-  if (orderedOwnerJoinedCloud(row)) return;
+  if (orderedOwnerJoinedCloud(row)) {
+    notesStorageState("settlement", { joinedCloud: true });
+    return;
+  }
   const epoch = row.epoch ?? `local:${crypto.randomUUID()}`;
   if (!row.epoch) await tx.update(owners).set({ epoch }).where(orderedOwnerWhere(owners, owner));
   const changed = new Set<string>();
   let pending = false;
+  let observedPendingOperations = false;
   const operations = authored ? [authored.queued] : (selected ?? pendingOrderedOperations(journal));
   for await (const { operation, requestFingerprint } of operations) {
+    observedPendingOperations = true;
     const resolved = await localDependencies(journal, operation);
     // A foreign editor source can carry an unknown Cloud parent; local authority cannot decide it.
     if (!resolved) {
@@ -107,5 +113,6 @@ export const settleLocalOrderedSaves = async (
     }
     for (const id of ids) changed.add(id);
   }
+  notesStorageState("settlement", { joinedCloud: false, observedPendingOperations, unresolvedPending: pending });
   return { changed, pending };
 };

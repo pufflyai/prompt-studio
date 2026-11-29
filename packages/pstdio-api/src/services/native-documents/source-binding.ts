@@ -17,6 +17,7 @@ import { ProjectFolderMissingError } from "../../features/projects/project-folde
 import { fileRecordId } from "../shared-files/file-tree";
 import { workspaceFileObservationKey } from "../shared-files/observed-file-mount";
 import { withStorageObservation } from "../shared-files/storage-observation";
+import { notesPhase } from "../text-editing/notes-phase-diagnostic";
 import { validateLoadedRecordSource } from "./loaded-record-source";
 import { NativeDocumentSourceError } from "./source-error";
 
@@ -173,7 +174,9 @@ export const initializeNativeSource = async (
 ) => {
   const source = loaded.content.documentSource;
   if (!source) throw new Error("This view has no declared text source");
-  const address = await resolveNativeSource(deps, loaded.owner, source);
+  const address = await notesPhase("initialize.resolveNativeSource", () =>
+    resolveNativeSource(deps, loaded.owner, source),
+  );
   if (address.documentKey !== loaded.documentKey) throw new Error("The view changed its declared text source");
   const text = deps.extensionStorageService.openNativeTextDocument({
     owner: loaded.owner,
@@ -185,11 +188,15 @@ export const initializeNativeSource = async (
       else await importTextSource(document, address.documentKey, loaded.content.content ?? "");
     });
   } else if (address.recordId !== undefined) {
-    const storage = await deps.extensionStorageService.open({ owner: loaded.owner });
-    const observed = await withStorageObservation(loaded.fileStorageVersions, () =>
-      storage.records.bindText({ ...address, recordId: address.recordId, content: loaded.content.content ?? "" }),
+    const storage = await notesPhase("initialize.storageOpen", () =>
+      deps.extensionStorageService.open({ owner: loaded.owner }),
+    );
+    const observed = await notesPhase("initialize.bindText", () =>
+      withStorageObservation(loaded.fileStorageVersions, () =>
+        storage.records.bindText({ ...address, recordId: address.recordId!, content: loaded.content.content ?? "" }),
+      ),
     );
     loaded.fileStorageVersions = { ...loaded.fileStorageVersions, ...observed.versions };
-    await text.read();
+    await notesPhase("initialize.textRead", () => text.read());
   }
 };
