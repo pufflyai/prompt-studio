@@ -1,7 +1,7 @@
 import type { ControlValueMap, ExtensionContextBase, HarnessCommandState } from "@pstdio/sdk/extensions";
 import { commandDraftTag, commandIntent, commandSuggestions } from "./command-intent";
 import { decisionSnapshot } from "./harness-confirmation";
-import { readNativeSubmissions, updateNativeSubmission } from "./native-submission";
+import { isCurrentNativeObservation, readNativeSubmissions, updateNativeSubmission } from "./native-submission";
 import { submittedInputTag } from "./submit-native";
 
 export const nativePresentation = async (
@@ -17,7 +17,8 @@ export const nativePresentation = async (
     submitted?.value.state === "pending" &&
     submitted.value.requestStarted === undefined &&
     session &&
-    session.lastRequestStarted !== submitted.value.previousRequest
+    session.lastRequestStarted !== submitted.value.previousRequest &&
+    (await isCurrentNativeObservation(ctx, id, session))
   ) {
     await updateNativeSubmission(ctx, submitted.recordId, { requestStarted: session.lastRequestStarted }, id);
     submitted.value.requestStarted = session.lastRequestStarted;

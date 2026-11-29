@@ -13,7 +13,8 @@ export const expectPackagedChatHistory = async (
   const side = page.locator('[data-workbench-panel="side"]');
   const replayTab = page.getByRole("tab", { name: "Motion replay", exact: true });
   const instanceId = await replayTab.locator("..").getAttribute("data-workbench-tab");
-  const log = page.locator(`[data-workbench-instance="${instanceId}"]`).getByRole("log", { includeHidden: true });
+  const conversation = page.locator(`[data-workbench-instance="${instanceId}"]`);
+  const log = conversation.getByRole("log", { includeHidden: true });
   const viewport = log.locator('[data-scope="scroll-area"][data-part="viewport"]').first();
   await viewport.evaluate((element) => {
     element.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true }));
@@ -60,7 +61,7 @@ export const expectPackagedChatHistory = async (
     logTestPhase("Packaged chat history: reopen");
     await replayTab.click();
     await expect(replayTab).toHaveAttribute("aria-selected", "true");
-    // Switching collection tabs preserves the existing view and reading position.
+    // Nothing new arrived: selecting the retained session keeps its view and reading position.
     await expect
       .poll(() =>
         viewport.evaluate((element) => {
@@ -71,9 +72,6 @@ export const expectPackagedChatHistory = async (
         }),
       )
       .toBeLessThan(20);
-    logTestPhase(
-      `Packaged chat history: restored position, latest controls=${await page.getByRole("button", { name: "Scroll to latest message", exact: true }).count()}`,
-    );
     await page.getByRole("button", { name: "Scroll to latest message", exact: true }).click();
     logTestPhase("Packaged chat history: show final response");
     await expect(page.getByText(/^Step 30\./).filter({ visible: true })).toBeVisible();
@@ -100,7 +98,7 @@ export const expectPackagedChatHistory = async (
     logTestPhase("Packaged chat history: recover overflow without an error alert");
     await expectPackagedChatOverflowRecovery(page, sessionId, baseUrl, headers);
     logTestPhase("Packaged chat history: recover observation after connection loss");
-    const retry = page.getByRole("alert").getByRole("button", { name: "Retry", exact: true });
+    const retry = conversation.getByRole("alert").getByRole("button", { name: "Retry", exact: true });
     await page.evaluate(() => Reflect.get(window, "interruptChatStream")());
     await expect(retry).toBeVisible();
     await expect(page.getByText(/^Step 30\./).filter({ visible: true })).toBeVisible();

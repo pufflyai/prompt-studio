@@ -2,16 +2,9 @@ import type { ChatDraft, ChatRendererAction, ChatRendererSnapshot, ControlValueM
 import type { SessionMessage } from "@pstdio/ui/chat-ui";
 import { chatRendererSnapshotSchema } from "pstdio-api-contracts";
 import { type ChatActionOperations, executeChatAction, trackChatActionExecution } from "./chat-action-operations";
-import {
-  canReplaceRecoveredChatDraft,
-  chatDraftContentKey,
-  hydrateChatDraft,
-  rebaseChatRecoveryKey,
-  recoverChatDraft,
-} from "./chat-draft-recovery";
 import { createChatDraftRestoration, hasUnresolvedChatSubmission } from "./chat-draft-restoration";
 import { createChatEventReader } from "./chat-event-reader";
-import { clearDeliveredChatRecoveries } from "./chat-failed-submission";
+import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatQueryContext, createChatFiniteRead } from "./chat-finite-read";
 import { type ChatPendingSubmission, createChatSubmissionPresentation } from "./chat-pending-submission";
 import { createChatSessionDraft } from "./chat-session-draft";
@@ -37,20 +30,18 @@ export interface ChatSessionInput {
   watch?(signal: AbortSignal): AsyncIterable<unknown> & { result?: Promise<unknown> };
   loadDraft?(): Promise<unknown>;
   saveDraft?(draft: ChatDraft): Promise<unknown>;
-  /** Stage edits synchronously until the provider acknowledges the asynchronous save. */
+  /** Keep each edit synchronously, before the asynchronous save settles. */
   stageDraft?(draft: ChatDraft): void;
-  acknowledgeRecovery?(draft: ChatDraft): Promise<unknown>;
 }
 
+/** A provider draft replaces the composer only when nobody typed while the action ran. */
 const applyChatActionDraft = (
   drafts: ReturnType<typeof createChatSessionDraft>,
-  current: ChatDraft,
   incoming: ChatDraft | undefined,
   expectedEdits: number,
   capturedSave?: ChatSessionInput["saveDraft"],
 ) => {
-  if (incoming)
-    drafts.change(drafts.edits() === expectedEdits ? incoming : hydrateChatDraft(current, incoming), capturedSave);
+  if (incoming && drafts.edits() === expectedEdits) drafts.change(incoming, capturedSave);
 };
 
 const initialChatState = (initial?: ChatRendererSnapshot) => ({
@@ -114,6 +105,16 @@ const chatErrorMessage = (error: unknown) => (error instanceof Error ? error.mes
 
 const refreshFailure = (error: unknown) => ({ error: chatErrorMessage(error), canRefreshError: true });
 
+const recoverNativeChatInput = (draft: ChatDraft, failed: ChatDraft, submitting?: ChatDraft) => {
+  // A tagged command returns its expanded text. Replace the objective still held
+  // by the outstanding submit; only text typed since then belongs after it.
+  const current =
+    submitting && failed.text && failed.text !== draft.text && draft.text === submitting.text
+      ? { ...draft, text: "" }
+      : draft;
+  return returnFailedChatInput(current, failed);
+};
+
 const chatReadUpdate = <T extends { error?: string }>(update: T, draftError?: string) => {
   const error = draftError ?? update.error;
   return error ? { ...update, ...refreshFailure(error) } : update;
@@ -157,10 +158,9 @@ export const createChatSession = (input: ChatSessionInput) => {
   let hasLoaded = false;
   const snapshots = createChatSnapshot(state.conversation);
   const actions = new Set<Promise<unknown>>();
+  let submittingDraft: ChatDraft | undefined;
   let retired = false;
   const retiredState = initialChatState();
-  // Unchanged composer writes may replace the object without creating newer work.
-  let recoverableDraft: string | undefined;
   const merge = (
     incoming: ChatRendererSnapshot,
     issued = ++clock,
@@ -170,30 +170,28 @@ export const createChatSession = (input: ChatSessionInput) => {
   ) => {
     const pending = state.pending;
     const merged = snapshots.merge(state, incoming, issued, expectedValues, action);
-    // Host control defaults do not create a new composer draft; explicit user edits still fence recovery.
-    recoverableDraft = rebaseChatRecoveryKey(recoverableDraft, state.draft, merged.state.draft);
     const transcriptOnly = isTranscriptUpdate(hasLoaded, incoming);
     hasLoaded = true;
     publish({ ...merged.state, loading: false }, transcriptOnly);
-    const recovery = clearDeliveredChatRecoveries(state.draft, pending ?? [], state.pending);
-    if (recovery.pending !== state.pending) publish({ pending: recovery.pending });
-    if (recovery.recovery) drafts.change(recovery.recovery);
+    // A failed message arrived after all; take its returned text back out of an unchanged composer.
+    const delivered = pending?.find(
+      (item) =>
+        item.returned?.draftEdits === drafts.edits() &&
+        !state.pending?.some((next) => next.message.id === item.message.id),
+    );
+    if (delivered?.returned) drafts.change(delivered.returned.previous);
     if (expectedValues && merged.valuesChanged) drafts.changed(capturedSave);
   };
   const reader = createChatEventReader({
     reserve: () => ++clock,
     merge,
     messages: () => state.conversation.messages ?? [],
-    recover: (recovered) => {
-      drafts.change(
-        recoverChatDraft(
-          state.draft,
-          recovered,
-          canReplaceRecoveredChatDraft(state.draft, drafts.changes(), recoverableDraft),
-        ),
-      );
-      recoverableDraft = undefined;
-      void input.acknowledgeRecovery?.(recovered).catch(fail);
+    // An accepted native command can fail later; its input comes back like a failed send.
+    recover: (failed) => {
+      const returned = recoverNativeChatInput(state.draft, failed, submittingDraft);
+      // A fast failure can arrive before its accepted action response. Even identical
+      // returned input must count as an edit so that response cannot clear it.
+      if (returned !== state.draft || state.sending) drafts.change(returned);
     },
   });
   const pin = () => (finite.query.isDisposed() ? () => {} : finite.query.subscribe(() => {}, { automatic: false }));
@@ -247,19 +245,19 @@ export const createChatSession = (input: ChatSessionInput) => {
     const pending = removed(state.pending);
     if (pending) publish({ pending });
     if (result.snapshot) merge(result.snapshot, issued, expectedValues, action, capturedSave);
-    applyChatActionDraft(drafts, state.draft, result.draft, changed, capturedSave);
+    applyChatActionDraft(drafts, result.draft, changed, capturedSave);
     return result;
   };
   const submit = createChatSubmissionRunner({
     trackSubmission: input.trackSubmission,
     read: () => ({ ...state, edits: drafts.edits(), active: !retired }),
     execute,
-    publish: (update) => publish({ ...update, ...(update.sending ? { error: drafts.error() } : {}) }),
+    publish: (update) => {
+      if (update.sending === false) submittingDraft = undefined;
+      publish({ ...update, ...(update.sending ? { error: drafts.error() } : {}) });
+    },
     changeDraft: drafts.change,
     fail,
-    markRecoverable: () => {
-      recoverableDraft = chatDraftContentKey(state.draft);
-    },
   });
   const run = (action: ChatRendererAction, handler = input.action) => {
     if (retired) return Promise.reject(new Error("Chat authority is closed"));
@@ -267,13 +265,20 @@ export const createChatSession = (input: ChatSessionInput) => {
     const release = pin();
     const capturedSave = input.captureSaveDraft?.();
     const admittedChange = (update: Partial<ChatDraft>) => drafts.change(update, capturedSave);
-    const admittedExecute = (action: ChatRendererAction, handler = input.action) =>
-      execute(action, handler, capturedSave);
+    const admittedExecute = (action: ChatRendererAction, handler = input.action) => {
+      if (action.type === "submit" && !action.questionResponse && action.text === state.draft.text)
+        submittingDraft = state.draft;
+      return execute(action, handler, capturedSave);
+    };
     const running = work<Awaited<ReturnType<typeof execute>> | undefined>(() =>
       action.type === "submit"
         ? submit(action, handler, { execute: admittedExecute, changeDraft: admittedChange }).then(() => undefined)
-        : trackChatActionExecution(input.actionOperations, action, state.conversation, () =>
-            admittedExecute(action, handler),
+        : trackChatActionExecution(
+            input.actionOperations,
+            action,
+            state.conversation,
+            (next) => admittedExecute(next, handler),
+            () => state.conversation.queuedFollowUps ?? [],
           ).catch(failChatAction(fail, action)),
     );
     return trackChatAction(actions, running, release, input.onIdle);
@@ -307,8 +312,6 @@ export const createChatSession = (input: ChatSessionInput) => {
       ...input,
       active: () => !retired,
       read: readState,
-      values: snapshots.values,
-      changeDraft: drafts.change,
       publish,
     }),
     run,
