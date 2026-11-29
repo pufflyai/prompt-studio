@@ -9,6 +9,7 @@ import { gt, valid } from "semver";
 import { openPackagedProject } from "../src/e2e/packaged-project-helpers";
 import { prepareDesktopReleaseArtifacts } from "../src/release/release-artifacts";
 import { validateSidecarArtifact } from "../src/runtime/sidecar-artifact";
+import { openInstalledSessions, verifyRestoredSessions } from "./windows-installation-sessions";
 import { verifyWindowsUpdateData } from "./windows-update-data";
 
 if (process.platform !== "win32" || !process.env.CI) {
@@ -221,8 +222,7 @@ try {
   const projectPath = join(home, "Windows installed project");
   const project = await createInstalledProject(active.page, projectPath);
   await openPackagedProject(active.page, project);
-  await active.page.getByRole("option", { name: "Sessions", exact: true }).click();
-  await expect(active.page.getByLabel("Main").getByRole("log")).toBeVisible();
+  await openInstalledSessions(active.page, project.id, baseline.version);
   writeFileSync(join(projectPath, "persisted.txt"), "Signed Windows update preservation\n");
   assert((await run(files.sidecar, ["projects", "list"])).includes(project.id));
   await active.page.screenshot({ path: join(evidence, "baseline-workbench.png") });
@@ -308,14 +308,11 @@ try {
     assert.deepEqual(upgrades.failed, [], "Every enabled project tool must load after Upgrade all");
   }
   await openPackagedProject(active.page, updatedProject);
-  // Preserved projects restore the Sessions page. A replacement project opens it from the root.
   if (retirement) {
-    await active.page.getByRole("option", { name: "Sessions", exact: true }).click();
+    await openInstalledSessions(active.page, updatedProject.id, candidate.version);
   } else {
-    await expect(active.page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversations\/compose(?:[?#]|$)/);
+    await verifyRestoredSessions(active.page, updatedProject.id);
   }
-  // Installed harnesses can replace the empty-state title with account setup.
-  await expect(active.page.getByLabel("Main").getByRole("log")).toBeVisible();
   assert.equal(readFileSync(join(projectPath, "persisted.txt"), "utf8"), "Signed Windows update preservation\n");
   assert((await run(updated.sidecar, ["projects", "list"])).includes(updatedProject.id));
   await active.page.screenshot({ path: join(evidence, "updated-workbench.png") });

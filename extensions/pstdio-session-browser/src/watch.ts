@@ -266,6 +266,8 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
       delete snapshot.streaming;
       delete snapshot.streamingStartedAt;
     }
+    // Reused native controls must not overwrite a newer finite read while a harness hint is pending.
+    if (!result.sessionRead && !result.marks.some(([field]) => field === "harness")) delete snapshot.harness;
     await write(snapshot);
     if (result.sessionRead || result.marks.some(([field]) => field === "storage"))
       await confirmNativeInputs(ctx, id, session, returnInput, draftClientId);
