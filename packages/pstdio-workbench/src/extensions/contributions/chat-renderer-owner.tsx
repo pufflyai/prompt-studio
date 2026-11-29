@@ -1,5 +1,5 @@
 import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
-import { type ChatRendererAction, contributionRefId, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
+import { type ChatRendererAction, contributionRefId, type ResourceRef } from "@pstdio/sdk/extensions";
 import { text } from "pstdio-extensions/workbench";
 import { type ComponentType, createElement } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchPanelRenderInput } from "../../core";
@@ -13,6 +13,7 @@ import { getWorkbenchQueries } from "../../core/workbench-queries";
 import type { NativeChatHostProps } from "../../react/renderers/chat/native-chat-host";
 import { NativeChatView } from "../../react/renderers/chat/native-chat-view";
 import type { RegisterWorkbenchExtensionContributionsInput } from "../host/workbench-extension-host-types";
+import { chatDraftOwnerKey } from "./chat-browser-draft-key";
 import { createChatCommandBinding } from "./chat-command-binding";
 import { createChatLinkHandler } from "./chat-link-handler";
 import type { createChatOwnerRetention } from "./chat-owner-retention";
@@ -28,7 +29,6 @@ interface ChatRendererSessionOwner {
   render: WorkbenchPanelRenderInput;
   registration: RegisterWorkbenchExtensionContributionsInput;
   presentationKey: string;
-  draftClientId?: string;
   releaseDrafts?(): void;
   bindings?: ReturnType<typeof createChatRendererBindings>;
   untrack?(): void;
@@ -134,7 +134,7 @@ export const createChatRendererOwner = (
     resource ? (input.resolveChatResource?.(resource, input.projectId) ?? resource) : undefined;
   const rootKey = createQueryRootKeys();
   const resourceIdentity = (resource: WorkbenchPanelRenderInput["instance"]["resource"]) =>
-    JSON.stringify([input.projectId, view.id, resourceKey(normalizeResource(resource)) ?? body.draftKey]);
+    chatDraftOwnerKey(input.projectId, view.id, normalizeResource(resource), body.draftKey);
   const keyFor = (resource: ResourceRef | undefined, queries: ScopedQueryClient) =>
     JSON.stringify([rootKey(queries), resourceIdentity(resource)]);
   const sessionFor = (
@@ -151,31 +151,39 @@ export const createChatRendererOwner = (
       selectRegistration(owner, render, registration, Boolean(body.stream));
       retention.touch(owner.session);
     }
+    const presentationKey = owner?.presentationKey ?? crypto.randomUUID();
     const binding = () => {
       const current = owner?.render ?? render;
       const calling = owner?.registration ?? registration;
-      return createChatCommandBinding(calling, current, view.id, draftKey, (params) => (resource) => {
-        const state = owner!.session.getSnapshot();
-        const action = params.action as ChatRendererAction | undefined;
-        // The command's authorized replacement owns this receipt. Explicit switches,
-        // stale results and already displayed targets never inherit another prompt.
-        if (
-          action?.type !== "submit" ||
-          action.questionResponse ||
-          !state.pending?.length ||
-          state.conversation.messages?.length ||
-          sessions.has(keyFor(resource, queries))
-        )
-          return;
-        const target = sessionFor({ ...current, instance: { ...current.instance, resource } }, calling, token);
-        owner!.session.transferPending(target.session.receivePending);
-        const destination = sessions.get(keyFor(resource, queries))!;
-        destination.presentationKey = owner!.presentationKey;
-        owner!.presentationKey = crypto.randomUUID();
-      });
+      return createChatCommandBinding(
+        calling,
+        current,
+        view.id,
+        draftKey,
+        owner?.presentationKey ?? presentationKey,
+        (params) => (resource) => {
+          const state = owner!.session.getSnapshot();
+          const action = params.action as ChatRendererAction | undefined;
+          // The command's authorized replacement owns this receipt. Explicit switches,
+          // stale results and already displayed targets never inherit another prompt.
+          if (
+            action?.type !== "submit" ||
+            action.questionResponse ||
+            !state.pending?.length ||
+            state.conversation.messages?.length ||
+            sessions.has(keyFor(resource, queries))
+          )
+            return;
+          const target = sessionFor({ ...current, instance: { ...current.instance, resource } }, calling, token);
+          owner!.session.transferPending(target.session.receivePending);
+          const destination = sessions.get(keyFor(resource, queries))!;
+          destination.presentationKey = owner!.presentationKey;
+          owner!.presentationKey = crypto.randomUUID();
+        },
+      );
     };
     if (!owner) {
-      const { session, releaseDrafts, isSource, draftClientId } = createChatSessionProvider({
+      const { session, releaseDrafts, isSource } = createChatSessionProvider({
         input: () => owner?.registration ?? registration,
         view,
         render,
@@ -185,7 +193,7 @@ export const createChatRendererOwner = (
         binding,
         idle: retention.trim,
       });
-      owner = { session, render, registration, presentationKey: crypto.randomUUID(), releaseDrafts, draftClientId };
+      owner = { session, render, registration, presentationKey, releaseDrafts };
       sessions.set(key, owner);
       const capturedOwner = owner;
       owner.bindings = createChatRendererBindings({
@@ -203,15 +211,14 @@ export const createChatRendererOwner = (
         session.query.dispose();
       });
     }
-    const { session, draftClientId } = owner;
+    const { session } = owner;
     owner.bindings!.attach(render, registration, token);
     const { required: run } = binding();
     return {
       session,
       key: owner.presentationKey,
       linkHandler: createChatLinkHandler(session, body, run),
-      action: (action: Parameters<ChatSession["run"]>[0]) =>
-        run(body.actionHandlerId, { action, ...(draftClientId && { draftClientId }) }),
+      action: (action: Parameters<ChatSession["run"]>[0]) => run(body.actionHandlerId, { action }),
     };
   };
   return {
@@ -282,6 +289,7 @@ export const createChatRendererOwner = (
                 resolve: slot.resolve,
                 visible: render.visible,
                 placementOpen: render.placementOpen,
+                placementSelected: render.placementSelected,
                 workbench: render.workbench,
                 resource: render.instance.resource,
                 extensionId: view.extensionId,
