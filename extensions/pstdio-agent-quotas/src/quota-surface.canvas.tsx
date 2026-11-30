@@ -88,8 +88,7 @@ export default { title: "Extensions/Agent quotas", component: Preview } satisfie
 
 export const Overview: CanvasFrame<PreviewProps> = {
   name: "Popover overview and detailed view",
-  description:
-    "Start with Claude Code, choose Show all to compare harnesses, and open Detailed view in one section at a time.",
+  description: "Show all keeps Claude Code first. Use each harness’s chart button to switch between bars and plots.",
   args: { state: "readings" },
   controls: {
     state: { type: "select", options: ["readings", "empty", "loading"].map((value) => ({ value, label: value })) },

@@ -39,9 +39,14 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
   }, []);
 
   const t = useT();
-  const active = providers?.find((provider) => provider.id === current?.id) ?? current;
+  const currentReport = providers?.find((provider) => provider.id === current?.id);
+  const active = currentReport ?? current;
+  const allProviders =
+    providers && currentReport
+      ? [currentReport, ...providers.filter((provider) => provider.id !== currentReport.id)]
+      : providers;
   const quickProviders = active ? [active] : undefined;
-  const visibleProviders = showAll ? providers : quickProviders;
+  const visibleProviders = showAll ? allProviders : quickProviders;
   const reading = showAll ? providers === undefined : !active && pending;
   return (
     <Box minH={naturalHeight === undefined ? undefined : `${naturalHeight}px`}>

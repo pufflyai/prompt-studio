@@ -55,9 +55,9 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
           }),
         ),
         lineY(history, { x: "time", y: "used", color: () => "Usage" }),
-        dot(history.slice(-1), { x: "time", y: "used", color: () => "Usage" }),
         lineY(forecast, { x: "time", y: "used", color: () => "Forecast" }),
         decorative(ruleY([100], { color: () => "Limit" })),
+        dot(history.slice(-1), { x: "time", y: "used", color: () => "Usage" }),
       ],
       scales: {
         x: { scale: scaleLinear().domain([start, end]), axis: { ticks: { format: tick } } },

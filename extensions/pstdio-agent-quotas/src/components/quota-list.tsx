@@ -1,6 +1,6 @@
-import { Badge, Button, HStack, Progress, Stack, Text } from "@chakra-ui/react";
-import { EmptyState } from "@pstdio/ui";
-import { AlertTriangle, ChevronDown, ChevronUp, Gauge } from "lucide-react";
+import { Badge, HStack, IconButton, Progress, Stack, Text } from "@chakra-ui/react";
+import { EmptyState, Tooltip } from "@pstdio/ui";
+import { AlertTriangle, ChartLine, Gauge } from "lucide-react";
 import { useId } from "react";
 import { formatPercent, formatResetIn, providerSeverity } from "../format";
 import { quotaSeries } from "../quota-history";
@@ -72,7 +72,6 @@ const ProviderSection = (props: ProviderSectionProps) => {
   const severity = providerSeverity(provider, now);
   const readingsId = useId();
   const nameId = useId();
-  const toggleId = useId();
   const available = provider.status === "available" && provider.limits.length > 0;
   return (
     <Stack as="li" aria-labelledby={nameId} gap="sm" py="md">
@@ -88,18 +87,20 @@ const ProviderSection = (props: ProviderSectionProps) => {
           </Badge>
         )}
         {available && (
-          <Button
-            id={toggleId}
-            size="2xs"
-            variant="ghost"
-            aria-expanded={detailed}
-            aria-controls={readingsId}
-            aria-labelledby={`${toggleId} ${nameId}`}
-            onClick={() => onToggleDetails(provider.id)}
+          <Tooltip
+            content={detailed ? t("details.showOverview", "Overview") : t("details.showDetails", "Detailed view")}
           >
-            {detailed ? t("details.showOverview", "Overview") : t("details.showDetails", "Detailed view")}
-            {detailed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </Button>
+            <IconButton
+              size="2xs"
+              variant={detailed ? "subtle" : "ghost"}
+              aria-label={t("details.toggleCharts", "Quota charts for {{provider}}", { provider: provider.label })}
+              aria-pressed={detailed}
+              aria-controls={readingsId}
+              onClick={() => onToggleDetails(provider.id)}
+            >
+              <ChartLine aria-hidden="true" />
+            </IconButton>
+          </Tooltip>
         )}
       </HStack>
       {available ? (

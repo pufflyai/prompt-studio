@@ -44,7 +44,7 @@ test("the quota popover starts with one harness and keeps its expanded list in a
     },
   ];
   await page.route("**/extensions/commands/pstdio.agent-quotas.command.quotas/execute", (route) =>
-    route.fulfill({ json: { outcome: { ok: true, value: providers } } }),
+    route.fulfill({ json: { outcome: { ok: true, value: providers.toReversed() } } }),
   );
 
   await page.route("**/extensions/commands/pstdio.agent-quotas.command.status/execute", (route) =>
@@ -65,20 +65,22 @@ test("the quota popover starts with one harness and keeps its expanded list in a
   await expect(codex.getByText("At risk", { exact: true })).toBeVisible();
   await expect(claude).toHaveCount(0);
 
-  const toggle = codex.getByRole("button", { name: /Detailed view/ });
+  const toggle = codex.getByRole("button", { name: "Quota charts for Codex" });
   const originalHeight = (await popover.boundingBox())!.height;
   await toggle.focus();
   await toggle.press("Enter");
   await expect.poll(async () => (await popover.boundingBox())!.height).toBeGreaterThan(originalHeight);
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(codexChart).toBeVisible();
   await expect(reading).toHaveCount(0);
   await expect(codexChart.getByText("18% left")).toBeVisible();
   await expect(codexChart.getByText(/^Resets in/)).toBeVisible();
 
   await frame.getByRole("button", { name: "Show all" }).click();
+  await expect(frame.getByRole("listitem").first()).toHaveAccessibleName("Codex");
   await expect(claude.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "59");
   await page.setViewportSize({ width: 1024, height: 420 });
-  await claude.getByRole("button", { name: /Detailed view/ }).scrollIntoViewIfNeeded();
+  await claude.getByRole("button", { name: "Quota charts for Claude Code" }).scrollIntoViewIfNeeded();
   const viewport = frame.locator('[data-scope="scroll-area"][data-part="viewport"]');
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   expect(
@@ -90,9 +92,10 @@ test("the quota popover starts with one harness and keeps its expanded list in a
     }),
   ).toBe(0);
   await expect(frame.getByRole("button", { name: "Show current" })).toBeInViewport();
-  await claude.getByRole("button", { name: /Detailed view/ }).click();
+  await claude.getByRole("button", { name: "Quota charts for Claude Code" }).click();
   await expect(claudeChart).toBeVisible();
   await expect(codexChart).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(reading).toBeVisible();
   await frame.getByRole("button", { name: "Show current" }).click();
   await expect(claude).toHaveCount(0);

@@ -24,6 +24,7 @@
   "details.showCurrent": "Afficher l’agent actif",
   "details.showOverview": "Vue d’ensemble",
   "details.showDetails": "Vue détaillée",
+  "details.toggleCharts": "Graphiques de quota pour {{provider}}",
   "details.critical": "Critique",
   "details.warning": "À risque",
   "details.readError": "Impossible de lire les quotas. Actualisez pour réessayer.",
