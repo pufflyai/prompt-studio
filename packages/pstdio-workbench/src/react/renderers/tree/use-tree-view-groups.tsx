@@ -63,7 +63,15 @@ export const useTreeViewGroups = (
   ) =>
     orderedSections.map((section) => {
       const group = groups.find((group) => group.id === section.id);
-      if (!group) return section;
+      if (!group) {
+        if (!savedGroups.some(({ id }) => id === section.id)) return section;
+        // Only the owning level can edit the group. A nested level may see only some of its entries.
+        return {
+          ...section,
+          canReorder: false,
+          nodes: section.nodes.map((node) => ({ ...node, canReorder: false })),
+        };
+      }
       const menuItems: TreeListActionMenuItem[] = [
         {
           id: "tree-group:rename",

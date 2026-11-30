@@ -11,26 +11,36 @@ export const activeTreeGroupLayout = (
     groupScope ? [groupScope.active] : [undefined, ...sections.map((section) => section.moveScope)],
   );
   const activeGroups: TreeListGroup[] = [];
-  const inactiveGroupIds = new Set<string>();
+  const inactiveGroupScopes = new Map<string, string | undefined>();
   for (const group of groups) {
     const moveScope = group.moveScope ?? groupScope?.root;
     if (scopes.has(moveScope)) activeGroups.push(moveScope === group.moveScope ? group : { ...group, moveScope });
-    else inactiveGroupIds.add(group.id);
+    else inactiveGroupScopes.set(group.id, moveScope);
   }
+
+  const groupOrders = new Map(activeGroups.map(({ id }) => [id, nodeOrderBySection[id] ?? []]));
+  if (groupScope && inactiveGroupScopes.size > 0) {
+    const nodeScopes = new Map(
+      sections.flatMap(({ nodes }) => nodes.map(({ id, moveScope }) => [id, moveScope] as const)),
+    );
+    // Keep enclosing group placements as loose rows. Slot filtering keeps body rows local,
+    // and rows in pinned slots carry through without the enclosing group's heading.
+    for (const [id, moveScope] of inactiveGroupScopes) {
+      const nodeIds = nodeOrderBySection[id]?.filter((nodeId) => nodeScopes.get(nodeId) === moveScope);
+      if (nodeIds?.length) groupOrders.set(id, nodeIds);
+    }
+  }
+
   // A pinned row reordered in a subnav can also belong to a group in its original level.
-  // Give the group precedence while it is visible and keep the saved subnav order for later.
-  const activeGroupIds = new Set(activeGroups.map((group) => group.id));
-  const groupedNodeIds = new Set(groupScope ? activeGroups.flatMap(({ id }) => nodeOrderBySection[id] ?? []) : []);
-  // Inactive groups must not turn into unnamed runs reconstructed from saved memberships.
+  // Give its group placement precedence over stale ordering in its old section.
+  const groupedNodeIds = new Set(groupScope ? [...groupOrders.values()].flat() : []);
   const activeNodeOrder = Object.fromEntries(
-    Object.entries(nodeOrderBySection)
-      .filter(([id]) => !inactiveGroupIds.has(id))
-      .map(([id, nodeIds]) => [
-        id,
-        groupedNodeIds.size > 0 && !activeGroupIds.has(id)
-          ? nodeIds.filter((nodeId) => !groupedNodeIds.has(nodeId))
-          : nodeIds,
-      ]),
+    Object.entries(nodeOrderBySection).flatMap(([id, nodeIds]) => {
+      const groupOrder = groupOrders.get(id);
+      if (groupOrder) return [[id, groupOrder]];
+      if (inactiveGroupScopes.has(id)) return [];
+      return [[id, groupedNodeIds.size > 0 ? nodeIds.filter((nodeId) => !groupedNodeIds.has(nodeId)) : nodeIds]];
+    }),
   );
   return { groups: activeGroups, nodeOrderBySection: activeNodeOrder };
 };
