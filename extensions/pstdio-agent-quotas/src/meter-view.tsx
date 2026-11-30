@@ -1,32 +1,16 @@
 import "@pstdio/ui/style.css";
 import { Button, Text } from "@chakra-ui/react";
-import {
-  createWebviewClient,
-  defineExtensionView,
-  type PropsStore,
-  type WebviewClient,
-  type WebviewHostProps,
-} from "@pstdio/sdk/extensions";
-import { useWebviewCommandQuery, useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
+import { createWebviewClient, defineExtensionView, type PropsStore, type WebviewClient } from "@pstdio/sdk/extensions";
+import { useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { Hourglass } from "lucide-react";
-import { Component, type ContextType, type ReactNode, useState, useSyncExternalStore } from "react";
+import { Component, type ContextType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./commands";
 import { MeterReadout } from "./meter-readout";
-import { type QuotaStatus, quotasChanged } from "./shared";
 import { QuotaTranslations } from "./translations";
 import { useAutoRefresh } from "./use-auto-refresh";
-
-// Older supported hosts omit this optional prop.
-type StatusProps = WebviewHostProps & {
-  statusBarContext?: { activeView?: { resource?: { type: string; id: string; extensionId?: string } } };
-};
-
-const activeSession = (props: StatusProps) => {
-  const resource = props.statusBarContext?.activeView?.resource;
-  return resource?.type === "session" && resource.extensionId === "pstdio" ? resource.id : undefined;
-};
+import { type StatusProps, useActiveSession, useQuotaStatus } from "./use-quota-status";
 
 const Meter = ({
   client,
@@ -35,30 +19,16 @@ const Meter = ({
   client: WebviewClient<typeof commands>;
   propsStore: PropsStore<StatusProps>;
 }) => {
-  const sessionId = useSyncExternalStore(
-    propsStore.subscribe,
-    () => activeSession(propsStore.get()),
-    () => undefined,
-  );
+  const sessionId = useActiveSession(propsStore);
   const scope = useWebviewScope(client.queries);
   return <SessionMeter key={scope} client={client} sessionId={sessionId} />;
 };
 
 const SessionMeter = ({ client, sessionId }: { client: WebviewClient<typeof commands>; sessionId?: string }) => {
   const visible = useWebviewVisibility();
-  const query = useWebviewCommandQuery(
-    client.commands.status.query({ sessionId }, { events: [quotasChanged] }),
-    visible,
-  );
+  const query = useQuotaStatus(client, sessionId, visible);
   useAutoRefresh(query.refresh, visible);
-  const [settled, setSettled] = useState<QuotaStatus>();
-  const nextSettled = query.data ?? (query.error ? undefined : settled);
-  if (nextSettled !== settled) setSettled(nextSettled);
-  const pending = !query.data && !query.error;
-  const provider = pending ? settled?.selected : query.data?.selected;
-
-  // Keep the previous reading through a pending request. A settled empty result clears it.
-  return <MeterReadout provider={provider} pending={pending} />;
+  return <MeterReadout provider={query.status?.selected} pending={query.pending} />;
 };
 
 // A status webview that renders nothing has no width and is never laid out again,

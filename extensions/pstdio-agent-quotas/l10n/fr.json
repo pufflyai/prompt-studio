@@ -20,6 +20,8 @@
   "details.noHarness": "Aucun harnais d'agent prenant en charge les quotas n'est activé dans ce projet.",
   "commands.quotas": "Lire tous les quotas des agents",
   "details.schedule": "Enregistrer l’historique des quotas",
+  "details.showAll": "Tout afficher",
+  "details.showCurrent": "Afficher l’agent actif",
   "details.showOverview": "Vue d’ensemble",
   "details.showDetails": "Vue détaillée",
   "details.critical": "Critique",

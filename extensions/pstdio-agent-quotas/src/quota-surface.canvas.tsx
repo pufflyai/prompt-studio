@@ -73,6 +73,9 @@ const Preview = ({ state }: PreviewProps) => (
     <Box w="performance-popover" bg="bg" borderWidth="1px" borderRadius="xs">
       <QuotaSurface
         now={now}
+        current={state === "readings" ? providers[1] : undefined}
+        canShowAll={state === "readings"}
+        pending={state === "loading"}
         providers={{ loading: undefined, empty: [], readings: providers }[state]}
         onRefresh={() => {}}
         onDismissError={() => {}}
@@ -85,7 +88,8 @@ export default { title: "Extensions/Agent quotas", component: Preview } satisfie
 
 export const Overview: CanvasFrame<PreviewProps> = {
   name: "Popover overview and detailed view",
-  description: "Open Detailed view to expand the harness list with history and prediction plots.",
+  description:
+    "Start with Claude Code, choose Show all to compare harnesses, and open Detailed view in one section at a time.",
   args: { state: "readings" },
   controls: {
     state: { type: "select", options: ["readings", "empty", "loading"].map((value) => ({ value, label: value })) },

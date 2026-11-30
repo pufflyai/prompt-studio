@@ -1,7 +1,10 @@
 import { folderProjectInput } from "../helpers/folder-project";
 import { expect, test } from "../scripts/session-test";
 
-test("the quota popover expands in place and keeps all harnesses reachable", async ({ page, request }) => {
+test("the quota popover starts with one harness and keeps its expanded list in a single viewport", async ({
+  page,
+  request,
+}) => {
   const response = await request.post("/v1/projects", { data: folderProjectInput({ name: "Agent quotas" }) });
   expect(response.ok()).toBe(true);
   const project = await response.json();
@@ -27,13 +30,25 @@ test("the quota popover expands in place and keeps all harnesses reachable", asy
       id: "harness-claude-code",
       label: "Claude Code",
       short: "Claude",
-      status: "unavailable",
+      status: "available",
       checkedAt: new Date(now).toISOString(),
-      limits: [],
+      limits: [
+        {
+          id: "five_hour",
+          label: "5-hour window",
+          remainingPercent: 59,
+          windowMinutes: 300,
+          resetsAt: new Date(now + 93 * 60_000).toISOString(),
+        },
+      ],
     },
   ];
   await page.route("**/extensions/commands/pstdio.agent-quotas.command.quotas/execute", (route) =>
     route.fulfill({ json: { outcome: { ok: true, value: providers } } }),
+  );
+
+  await page.route("**/extensions/commands/pstdio.agent-quotas.command.status/execute", (route) =>
+    route.fulfill({ json: { outcome: { ok: true, value: { selected: providers[0], options: providers } } } }),
   );
 
   await page.setViewportSize({ width: 1024, height: 640 });
@@ -41,27 +56,47 @@ test("the quota popover expands in place and keeps all harnesses reachable", asy
   await page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true }).click();
   const popover = page.getByRole("dialog", { name: "Agent quotas", exact: true });
   const frame = popover.frameLocator("iframe");
-  const reading = frame.getByRole("progressbar", { name: "5-hour window" });
+  const codex = frame.getByRole("listitem", { name: "Codex" });
+  const claude = frame.getByRole("listitem", { name: "Claude Code" });
+  const reading = codex.getByRole("progressbar", { name: "5-hour window" });
+  const codexChart = frame.getByLabel(/Codex 5-hour window quota history/);
+  const claudeChart = frame.getByLabel(/Claude Code 5-hour window quota history/);
   await expect(reading).toHaveAttribute("aria-valuenow", "18");
-  await expect(frame.getByText("At risk", { exact: true })).toBeVisible();
-  await expect(frame.getByText("Claude Code", { exact: true })).toBeVisible();
+  await expect(codex.getByText("At risk", { exact: true })).toBeVisible();
+  await expect(claude).toHaveCount(0);
 
-  const toggle = frame.getByRole("button", { name: "Detailed view" });
+  const toggle = codex.getByRole("button", { name: /Detailed view/ });
   const originalHeight = (await popover.boundingBox())!.height;
   await toggle.focus();
   await toggle.press("Enter");
   await expect.poll(async () => (await popover.boundingBox())!.height).toBeGreaterThan(originalHeight);
-  await expect(frame.getByLabel("Codex 5-hour window quota history, percentage used")).toBeVisible();
-  await expect(frame.getByRole("progressbar")).toHaveCount(0);
+  await expect(codexChart).toBeVisible();
+  await expect(reading).toHaveCount(0);
+  await expect(codexChart.getByText("18% left")).toBeVisible();
+  await expect(codexChart.getByText(/^Resets in/)).toBeVisible();
+
+  await frame.getByRole("button", { name: "Show all" }).click();
+  await expect(claude.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "59");
   await page.setViewportSize({ width: 1024, height: 420 });
-  await frame.getByText("Claude Code", { exact: true }).scrollIntoViewIfNeeded();
-  await expect(frame.getByText("Claude Code", { exact: true })).toBeInViewport();
+  await claude.getByRole("button", { name: /Detailed view/ }).scrollIntoViewIfNeeded();
   const viewport = frame.locator('[data-scope="scroll-area"][data-part="viewport"]');
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-  await expect(frame.getByRole("button", { name: "Overview" })).toBeInViewport();
-  await frame.getByRole("button", { name: "Overview" }).click();
-  await expect(frame.getByLabel("Codex 5-hour window quota history, percentage used")).toHaveCount(0);
-  await expect(reading).toHaveAttribute("aria-valuenow", "18");
+  expect(
+    await viewport.evaluate((element) => {
+      const guest = element.ownerDocument.defaultView!;
+      guest.scrollTo(0, 100);
+      element.ownerDocument.body.scrollTop = 100;
+      return Math.max(guest.scrollY, element.ownerDocument.body.scrollTop);
+    }),
+  ).toBe(0);
+  await expect(frame.getByRole("button", { name: "Show current" })).toBeInViewport();
+  await claude.getByRole("button", { name: /Detailed view/ }).click();
+  await expect(claudeChart).toBeVisible();
+  await expect(codexChart).toHaveCount(0);
+  await expect(reading).toBeVisible();
+  await frame.getByRole("button", { name: "Show current" }).click();
+  await expect(claude).toHaveCount(0);
+  await expect(reading).toBeVisible();
 });
 
 test("switching sessions keeps the last quota reading and a stable status widget while loading", async ({
@@ -133,4 +168,9 @@ test("switching sessions keeps the last quota reading and a stable status widget
   await expect(button).toHaveAttribute("aria-label", /^OpenCode/);
   expect((await button.boundingBox())?.width).toBe(width);
   expect(await meterFrame.evaluate((frame, initial) => frame === initial, initialFrame)).toBe(true);
+
+  await page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true }).click();
+  const popover = page.getByRole("dialog", { name: "Agent quotas", exact: true }).frameLocator("iframe");
+  await expect(popover.getByRole("listitem")).toHaveCount(1);
+  await expect(popover.getByRole("listitem", { name: "OpenCode" })).toBeVisible();
 });
