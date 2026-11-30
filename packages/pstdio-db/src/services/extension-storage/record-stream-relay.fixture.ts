@@ -3,15 +3,19 @@ import type { Asset, ReadResult, StateEnvelope, StateInfo, StoredUpdate, UpdateE
 
 const decode = (payload: string) => Uint8Array.from(Buffer.from(payload, "base64"));
 
+/** Documents within one relay project share a blob store. */
+export const createRelayProjectBlobs = () => ({
+  blobs: new Map<string, Uint8Array>(),
+  manifestChildren: new Map<string, string[]>(),
+});
+
 /** An in-memory relay with the blind relay's document and blob rules. */
-export const createRelay = () => {
+export const createRelay = ({ blobs, manifestChildren } = createRelayProjectBlobs()) => {
   let latest: (StateEnvelope & StateInfo) | null = null;
   let sequence = 0;
   let updates: StoredUpdate[] = [];
   let damagedState: (StateEnvelope & StateInfo) | null = null;
   let failUpdates = false;
-  const blobs = new Map<string, Uint8Array>();
-  const manifestChildren = new Map<string, string[]>();
   const requests = { reads: 0, blobs: 0, updates: 0, states: 0 };
   // The relay accepts an update or latest state only when it holds every blob it lists.
   const requireBlobs = (blobIds: string[]) => {
