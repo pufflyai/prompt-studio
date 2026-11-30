@@ -114,7 +114,6 @@ const SignedInTeamSettings = (props: SignedInTeamSettingsProps) => {
       {content}
       {enrollment && (
         <TeamEnrollment
-          key={key}
           mode={enrollment}
           login={login}
           close={() => setEnrollment(undefined)}

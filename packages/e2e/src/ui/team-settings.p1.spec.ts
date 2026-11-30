@@ -28,6 +28,19 @@ test("Team settings creates a team and opens project creation for its selected a
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 });
 
+test("creating another team replaces the selected team's page", async ({ page, request }) => {
+  // Critical: the previous team's roster and actions must not stay mounted beside the new team.
+  const fixture = await teamSettingsFixture(page, request);
+  const settings = await fixture.open("Team");
+  await expect(settings.getByRole("button", { name: `Choose team: ${fixture.team.name}`, exact: true })).toBeVisible();
+  await settings.getByRole("button", { name: "Create team", exact: true }).click();
+  await settings.getByRole("textbox", { name: "Team name", exact: true }).fill("Second Team");
+  await settings.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(settings.getByRole("button", { name: "Choose team: Second Team", exact: true })).toBeVisible();
+  await expect(settings.getByRole("button", { name: /^Choose team: / })).toHaveCount(1);
+  await expect(settings.getByRole("button", { name: "Invite member", exact: true })).toHaveCount(1);
+});
+
 test("an owner invites with a desktop code and removes a member from the same Team page", async ({
   page,
   request,
