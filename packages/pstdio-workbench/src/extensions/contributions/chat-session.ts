@@ -25,6 +25,7 @@ export interface ChatSessionInput {
   onIdle?(): void;
   captureSaveDraft?(): (draft: ChatDraft) => Promise<unknown>;
   captureWork?(): <T>(run: () => Promise<T>) => Promise<T>;
+  queryUsesDraftValues?: boolean;
   query(signal: AbortSignal, values: ControlValueMap): Promise<unknown>;
   action(action: ChatRendererAction): Promise<unknown>;
   watch?(signal: AbortSignal): AsyncIterable<unknown> & { result?: Promise<unknown> };
@@ -182,8 +183,8 @@ export const createChatSession = (input: ChatSessionInput) => {
     if (delivered?.returned) drafts.change(delivered.returned.previous);
     if (expectedValues && merged.valuesChanged) {
       drafts.changed(capturedSave);
-      // A read that still has the submitted controls can restore a badge the action cleared.
-      finite.query.invalidate();
+      // Only draft-dependent reads can replay outdated controls over the action result.
+      if (input.queryUsesDraftValues) finite.query.invalidate();
     }
   };
   const reader = createChatEventReader({

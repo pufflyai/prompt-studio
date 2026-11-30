@@ -402,6 +402,26 @@ test("provider-only metadata updates do not prevent a successful submission from
   expect(session.getSnapshot().draft).toEqual({ text: "", attachments: [], values: { intent: "" } });
 });
 
+test("a provider-owned draft action keeps its transcript when history does not use draft controls", async () => {
+  const actionMessage = message("Provider document");
+  const session = createChatSession({
+    query: async () => ({ messages: [message("Initial provider history")] }),
+    action: async () => ({
+      snapshot: { messages: [actionMessage], values: { model: "next-model" } },
+    }),
+  });
+  const close = session.retain();
+  try {
+    await session.query.read();
+    await session.run({ type: "operation", id: "show-provider-document", values: {} });
+    await session.query.read();
+    expect(session.getSnapshot().conversation.messages).toEqual([actionMessage]);
+    expect(session.getSnapshot().draft.values).toEqual({ model: "next-model" });
+  } finally {
+    close();
+  }
+});
+
 test("a refresh of the submitted draft cannot restore its command badge or erase its outcome", async () => {
   const draftTag = { label: "Goal", description: "Draft input", clearActionId: "clear-command" };
   const staleReadStarted = deferred<void>();
@@ -409,6 +429,7 @@ test("a refresh of the submitted draft cannot restore its command badge or erase
   const acknowledge = deferred<{ snapshot: { values: { intent: string }; draftTag: null; notice: string } }>();
   let refreshing = false;
   const session = createChatSession({
+    queryUsesDraftValues: true,
     query: async (_signal, values) => {
       if (!refreshing) return { draftTag };
       if (values.intent === "/goal") {
