@@ -11,6 +11,52 @@ const expectScopedDevice = (url: URL, device: ProjectCopyDevice) => {
   expect(url.searchParams.get("deviceId")).toBe(device.deviceId);
 };
 
+test("sign-in-required local projects can be deleted from settings", async ({ page, request }) => {
+  const create = async (name: string) => {
+    const response = await request.post(`${uiOrigin}/v1/projects`, { data: folderProjectInput({ name }) });
+    expect(response.status()).toBe(201);
+    return (await response.json()).id as string;
+  };
+  const local = await create("Local project while signed out");
+  const unknown = await create("Project with unverified membership");
+  await page.route("**/v1/account", (route) =>
+    route.fulfill({
+      json: {
+        login: null,
+        signInRequired: true,
+        cloudProjects: [],
+        cloudProjectsLoaded: true,
+        features: null,
+      },
+    }),
+  );
+  await page.route(routePath("/v1/account/projects"), (route) =>
+    route.fulfill({ json: { membershipKnown: false, localProjectIds: [local], projects: [], deletions: [] } }),
+  );
+  await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
+
+  const openDangerZone = async (id: string) => {
+    await page.goto(`/projects/${id}/`);
+    await page.getByRole("option", { name: "Settings", exact: true }).click();
+    await page.getByText("Danger zone", { exact: true }).click();
+  };
+
+  await openDangerZone(unknown);
+  await expect(page.getByText("Connect to Cloud to check this project's copy before deleting it.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete project", exact: true })).toHaveCount(0);
+
+  await openDangerZone(local);
+  await page.getByRole("button", { name: "Delete project", exact: true }).click();
+  const confirmation = page.getByRole("dialog", { name: "Delete project?" });
+  const deleted = page.waitForResponse(
+    (response) =>
+      response.request().method() === "DELETE" && new URL(response.url()).pathname === `/v1/projects/${local}`,
+  );
+  await confirmation.getByRole("button", { name: "Delete project", exact: true }).click();
+  expect((await deleted).status()).toBe(204);
+  await expect(confirmation).toBeHidden();
+});
+
 for (const loseDownloadResponse of [false, true]) {
   test(
     loseDownloadResponse

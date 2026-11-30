@@ -1,3 +1,4 @@
+import type { AccountStatus } from "pstdio-api-contracts";
 import { matchesManagerLogin, type readManagerAccount } from "./manager-account";
 import type { createNativeStore, DeviceLogin } from "./native-store";
 
@@ -28,3 +29,6 @@ export const readAccountStatus = async (
     features: known?.features ?? null,
   };
 };
+
+export const cloudMembershipUnverified = ({ login, signInRequired, cloudProjectsLoaded }: AccountStatus) =>
+  login ? !cloudProjectsLoaded : Boolean(signInRequired);

@@ -30,6 +30,7 @@ import { createNativeTeamMembership } from "./native-team-membership";
 import { createNativeTeams } from "./native-teams";
 import { createProjectCloudCatalog } from "./project-cloud-catalog";
 import { createProjectCopyStore } from "./project-copy-store";
+import { createProjectMembership } from "./project-membership";
 import { canPublishProjectExtensions } from "./project-publication-access";
 import { initialProjectSyncStatus, recoveringProjectSyncStatus } from "./project-sync-readiness";
 import { createTeamSyncAdmission } from "./team-sync-admission";
@@ -249,9 +250,11 @@ export const createNativeAccount = (input: {
     managed,
   });
   const logout = createNativeLogout({ logins, readLogin, store, refresh });
-
+  const status = () =>
+    readNativeStatus({ environment: input.environment, readLogin, logins, store, cloud, catalog, copies });
   return {
     ...catalog,
+    ...createProjectMembership({ ...input, copies, catalog, current, status, teams }),
     listTeams: teams.list,
     createTeam: teams.create,
     readTeamMembership: membership.read,
@@ -290,8 +293,7 @@ export const createNativeAccount = (input: {
       logins.start(readManagerOrigin(managerOrigin), provider),
     loginStatus: (id: string) => ({ status: logins.status(id), ...logins.failure(id) }),
     cancelLogin: logins.cancel,
-    status: () =>
-      readNativeStatus({ environment: input.environment, readLogin, logins, store, cloud, catalog, copies }),
+    status,
     ...createNativeProjectReaders({
       login: readLogin,
       exists: (id) => input.projects.get(id),
@@ -306,11 +308,6 @@ export const createNativeAccount = (input: {
       retryProjectSync(projectId, input.projects, refresh, retryProject, sourceId),
     logout,
     ...createNativeDeviceActions({ current, call, logout }),
-    async syncProject(projectId: string) {
-      if (!(await input.projects.get(projectId))) throw new AccountRequestError("Unknown project");
-      return teams.changeMembership(projectId);
-    },
-    stopProjectSync: (projectId: string) => teams.changeMembership(projectId, true),
     async close() {
       closed = true;
       shutdown.abort();

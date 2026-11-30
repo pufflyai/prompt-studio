@@ -17,6 +17,7 @@ import {
   requireProjectCopyAccount,
   requireProjectCopyDevice,
 } from "./local-project-removal";
+import { createLocalProjectStore } from "./local-project-store";
 import { readManagerAccount } from "./manager-account";
 import { AccountRequestError } from "./native-account";
 import { matchesDeviceAccount } from "./native-device-read";
@@ -161,6 +162,7 @@ const createCatalogReader =
 
 export const createProjectCloudCatalog = (input: CatalogInput) => {
   const copies = createProjectCopyStore(input.accountFile);
+  const localProjects = createLocalProjectStore(input.accountFile);
   let projectCopies: ProjectCopyHooks | undefined;
   const preparingFolders = new Set<string>();
   const folderErrors = new Map<string, string>();
@@ -243,6 +245,9 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
       const { ids, deletions: discovered, projectDeletion, ...account } = await readManagerAccount(login, signal);
       const deletions = discovered ?? (await knownCloud(login))?.deletions ?? [];
       await requireCurrent(login);
+      await localProjects
+        .remove(login.deviceId, new Set([...ids, ...deletions.map(({ workbenchId }) => workbenchId)]))
+        .catch((error) => apiLogger.warn({ error }, "Could not clear local ownership for Cloud projects"));
       await copies
         .rememberRoster(login, { ids, deletions, projectDeletion })
         .catch((error) =>

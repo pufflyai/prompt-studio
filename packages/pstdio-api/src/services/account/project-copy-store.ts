@@ -66,6 +66,16 @@ export const createProjectCopyStore = (accountFile: string) => {
   const read = () =>
     readPrivateFile(path, copyFileSchema, { copies: [], rosters: [], teamProjects: [], teamAdmissions: [] });
   return {
+    announcedProjectIds: (deviceId: string) =>
+      serializeNativeWrite(path, async () => {
+        const { rosters, copies } = await read();
+        return new Set([
+          ...rosters
+            .filter((roster) => roster.deviceId === deviceId)
+            .flatMap(({ ids, deletions }) => [...ids, ...deletions.map(({ workbenchId }) => workbenchId)]),
+          ...copies.filter((copy) => copy.deviceId === deviceId).map(({ projectId }) => projectId),
+        ]);
+      }),
     teamProjects: () => serializeNativeWrite(path, async () => (await read()).teamProjects),
     teamAdmissions: (login: Pick<ScopedDeviceLogin, "managerOrigin" | "accountId" | "deviceId">) =>
       serializeNativeWrite(path, async () =>

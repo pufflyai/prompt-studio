@@ -55,10 +55,18 @@ export const createHandler =
         (deps.listCloudProjects ?? listCloudProjects)(),
       ]);
       const known = new Set(catalog.projects.map((project) => project.id));
+      const { localProjectIds, teamProjectIds, ...cloud } = catalog;
+      const verifiedLocal = new Set(localProjectIds);
+      const teamOwned = new Set(teamProjectIds);
       const localOnly = locals
         .filter((project) => !known.has(project.id))
-        .map(({ id, name }) => ({ id, name, presence: catalog.membershipKnown === false ? "unknown" : "local" }));
-      deps.log(JSON.stringify({ ...catalog, projects: [...localOnly, ...catalog.projects] }));
+        .map(({ id, name }) => ({
+          id,
+          name,
+          presence:
+            teamOwned.has(id) || (catalog.membershipKnown === false && !verifiedLocal.has(id)) ? "unknown" : "local",
+        }));
+      deps.log(JSON.stringify({ ...cloud, projects: [...localOnly, ...catalog.projects] }));
       return;
     }
     const projects = await deps.listProjects();
