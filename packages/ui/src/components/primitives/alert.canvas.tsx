@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Flex, Link, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -97,6 +97,32 @@ const Statuses: Story = {
       </AlertMessage>
       <AlertMessage status="warning" title="Merge conflicts detected" />
       <AlertMessage status="error" title="Hook failed" />
+    </Stack>
+  ),
+};
+const Links: Story = {
+  render: () => (
+    <Stack width="sm" maxW="full" gap="sm">
+      <AlertMessage status="error" title="Setup failed. See “https://example.com/setup”.">
+        <Stack gap="xs">
+          <Text>
+            Open (http://localhost:3000/status?check=setup#result), or read https://example.com/guide_(setup).
+          </Text>
+          <ul>
+            <li>{"Open <https://example.com/callback?token=alpha!> to finish setup."}</li>
+          </ul>
+          <Text>{"See https://example.com/docs/O'Reilly or 'https://example.com/O'Reilly?token=alpha!'."}</Text>
+          <Text>
+            {"Open 'https://example.com/verify!'—then return here. See https://example.com/status' for details."}
+          </Text>
+          <Text>{"Compare 'https://example.com/one':'https://example.com/two'…then continue."}</Text>
+          <Text>Unsupported link: javascript:alert(1)</Text>
+          <Link href="https://example.com/account">Account settings</Link>
+        </Stack>
+      </AlertMessage>
+      <AlertMessage status="warning" title="Update available">
+        {`Open https://example.com/releases/${"notices-".repeat(24)}details for details.`}
+      </AlertMessage>
     </Stack>
   ),
 };
@@ -283,6 +309,7 @@ const PageScrolling: Story = {
 const Examples = createCanvasExampleNavigator(meta, {
   Actions,
   Statuses,
+  Links,
   NarrowActions,
   WarningActions,
   Recoverable,

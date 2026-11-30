@@ -70,6 +70,29 @@ test("resource previews share a tray and retain pinned tabs", async ({ page }) =
   await expect(beta).toHaveAttribute("aria-selected", "true");
 });
 
+test("floating Side Panel swaps resize handles for snap targets during a drag", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#DetachedSide",
+  );
+  const panel = preview.getByTestId("workbench-side-panel-floating");
+  const header = panel.locator('[data-workbench-panel-header="side"]');
+  const handles = panel.getByRole("button", { name: /^Resize Side Panel/ });
+  await expect(handles.first()).toBeVisible();
+  const start = (await header.boundingBox())!;
+  const x = start.x + start.width / 2;
+  const y = start.y + 1;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 30, y, { steps: 3 });
+  const dropTarget = preview.locator('[data-drop-surface="panel"][data-drop-active]');
+  await expect(dropTarget).toBeVisible();
+  await expect(handles).toHaveCount(0);
+  await page.mouse.up();
+  await expect(dropTarget).toHaveCount(0);
+  await expect(handles.first()).toBeVisible();
+});
+
 // Critical: floating-panel drag handling must not block commands in portaled dropdown menus.
 for (const movement of ["snap", "free"] as const) {
   test(`floating panel dropdowns create sessions in ${movement} mode`, async ({ page }) => {

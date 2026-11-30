@@ -137,6 +137,45 @@ test("retry requires an existing project and attached initial workspace", async 
   expect(response.status).toBe(409);
 });
 
+test("overlapping project setup retries leave the folder ready after the first repair", async () => {
+  const folder = join(root, "project");
+  await mkdir(folder);
+  const created = await handle.app.request("/v1/projects", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ initial_workspace: { provider_id: "pstdio.root", params: { path: folder } } }),
+  });
+  expect(created.status).toBe(201);
+  const project = await created.json();
+  const home = (await handle.deps.workspaceService.getDefault(project.id))!;
+  await handle.deps.workspaceService.setSetupError(home.id, "Previous setup failure");
+
+  const initializing = [false];
+  const unsubscribe = handle.deps.eventBus.subscribe((event) => {
+    if (event.table !== "workspaces") return;
+    const row = event.data as { id?: string; initializing?: boolean };
+    if (row.id === home.id && typeof row.initializing === "boolean" && row.initializing !== initializing.at(-1))
+      initializing.push(row.initializing);
+  });
+  const retry = () => handle.app.request(`/v1/projects/${project.id}/retry-setup`, { method: "POST" });
+  try {
+    const responses = await Promise.all([retry(), retry(), retry()]);
+    responses.push(await retry());
+    for (const response of responses) {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        id: home.id,
+        provider_state: "ready",
+        initializing: false,
+        setup_error: null,
+      });
+    }
+    expect(initializing).toEqual([false, true, false]);
+  } finally {
+    unsubscribe();
+  }
+});
+
 test("project setup retry leaves other pending workspaces untouched", async () => {
   const project = await handle.deps.projectService.create({ name: "Remote recovery" });
   const home = await handle.deps.workspaceService.ensureDefault({

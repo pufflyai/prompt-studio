@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../../commands/command-context.fixture";
 import { putTag } from "../../data/collections";
@@ -58,7 +58,7 @@ test("a deadline moved to the future during initialization is visible in the ret
   expect(result.sections.find(({ deadline: d }) => d?.id === deadline.id)?.deadline?.date).toBe(addDays(today, 1));
 });
 
-test("a deadline edit after the query snapshot rejects the stale visibility filter", async () => {
+test("a deadline edit after the query snapshot refreshes the visibility filter", async () => {
   const { storage, ctx, deadline, today } = await fixture();
   await readPlanCommand.run(ctx, {});
   const query = storage.records.query;
@@ -71,8 +71,11 @@ test("a deadline edit after the query snapshot rejects the stale visibility filt
     }
     return result;
   };
-  await expect(readPlanCommand.run(ctx, { display: { showPassedMilestones: false } })).rejects.toThrow("stale");
+  const result = await readPlanCommand.run(ctx, { display: { showPassedMilestones: false } });
   expect(edited).toBe(true);
+  const section = result.sections.find(({ deadline: current }) => current?.id === deadline.id);
+  expect(section?.deadline?.date).toBe(addDays(today, 1));
+  expect(section?.rows.map(({ id }) => id)).toEqual(["placed"]);
 });
 
 test.each([
@@ -120,7 +123,7 @@ test("track options and the page mapping include a tag edit during placement ini
   expect(result.tags.find(({ id }) => id === track.id)?.options.map(({ id }) => id)).toEqual(["new"]);
 });
 
-test("a tag definition edit after the query snapshot rejects the stale page mapping", async () => {
+test("a tag definition edit after the query snapshot refreshes the page mapping", async () => {
   const { storage, ctx } = await fixture();
   await readPlanCommand.run(ctx, {});
   const [tag] = await readTagDefinitions(storage);
@@ -134,6 +137,36 @@ test("a tag definition edit after the query snapshot rejects the stale page mapp
     }
     return result;
   };
-  await expect(readPlanCommand.run(ctx, {})).rejects.toThrow("stale");
+  const result = await readPlanCommand.run(ctx, {});
   expect(edited).toBe(true);
+  expect(result.tags.find(({ id }) => id === tag.id)?.name).toBe("Changed during the read");
+});
+
+test("a read crossing midnight keeps the attention filter and returned flags on one day", async () => {
+  const start = new Date("2026-01-01T12:00:00Z");
+  setSystemTime(start);
+  try {
+    const { storage, ctx, deadline, today } = await fixture();
+    await writePlanMetadata(storage, { deadlines: [{ ...deadline, date: addDays(today, 8) }] });
+    const query = storage.records.query;
+    let crossed = false;
+    storage.records.query = (request) => {
+      if (!crossed && request.index === "ticket-view" && request.fields?.includes("hasUnfinishedDependent")) {
+        crossed = true;
+        setSystemTime(new Date(start.getTime() + 86_400_000));
+      }
+      return query(request);
+    };
+    const result = await readPlanCommand.run(ctx, {
+      filter: { conjunction: "and", rules: [{ attributeId: "needsAttention", condition: "is-any-of", value: ["no"] }] },
+    });
+    expect(crossed).toBe(true);
+    expect(result.today).toBe(today);
+    expect(result.ticketRows.find(({ id }) => id === "placed")?.attributes.needsAttention).toBe("no");
+    expect(result.sections.flatMap(({ rows }) => rows).find(({ id }) => id === "placed")?.flags).not.toContain(
+      "due-soon",
+    );
+  } finally {
+    setSystemTime();
+  }
 });

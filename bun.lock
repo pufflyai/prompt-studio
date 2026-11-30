@@ -123,7 +123,7 @@
     },
     "clients/desktop": {
       "name": "@pstdio/desktop",
-      "version": "0.49.0",
+      "version": "0.50.0",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "11.14.0",
@@ -210,13 +210,13 @@
     },
     "extensions/canvas": {
       "name": "canvas",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "^11.0.0",
         "@pstdio/canvas": "0.46.0-nightly.20261031030226",
-        "@pstdio/sdk": "0.47.0-nightly.20261112030231",
-        "@pstdio/ui": "0.47.0-nightly.20261112030231",
+        "@pstdio/sdk": "0.50.0-preview.sha-184bc6b430c926433b8ed81307d5d21a0591134f",
+        "@pstdio/ui": "0.50.0-preview.sha-184bc6b430c926433b8ed81307d5d21a0591134f",
         "@tanstack/react-query": "^5.90.21",
         "react": "19.2.4",
         "react-dom": "19.2.4",
@@ -285,7 +285,7 @@
     },
     "extensions/harness-claude-code": {
       "name": "harness-claude-code",
-      "version": "0.48.1",
+      "version": "0.48.2",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "0.3.316",
         "@anthropic-ai/claude-code": "2.1.332",
@@ -298,7 +298,7 @@
     },
     "extensions/harness-codex": {
       "name": "harness-codex",
-      "version": "0.48.1",
+      "version": "0.48.2",
       "dependencies": {
         "@openai/codex": "0.169.0",
         "@pstdio/sdk": "0.47.0-nightly.20261112030231",
@@ -310,7 +310,7 @@
     },
     "extensions/harness-copilot": {
       "name": "harness-copilot",
-      "version": "0.48.1",
+      "version": "0.48.2",
       "dependencies": {
         "@github/copilot-sdk": "1.0.34",
         "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
@@ -322,7 +322,7 @@
     },
     "extensions/harness-open-code": {
       "name": "harness-open-code",
-      "version": "0.48.1",
+      "version": "0.48.2",
       "dependencies": {
         "@opencode/cli": "2.2.5",
         "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
@@ -349,7 +349,7 @@
     },
     "extensions/pstdio-agent-quotas": {
       "name": "agent-quotas",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "^11.0.0",
@@ -426,7 +426,7 @@
     },
     "extensions/pstdio-home": {
       "name": "home",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -445,7 +445,7 @@
     },
     "extensions/pstdio-notes": {
       "name": "notes",
-      "version": "0.47.1",
+      "version": "0.47.2",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
       },
@@ -499,12 +499,12 @@
     },
     "extensions/pstdio-planner": {
       "name": "planner",
-      "version": "0.49.0",
+      "version": "0.49.1",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
-        "@pstdio/sdk": "0.49.0-preview.sha-47960a35e6ac7647e785bbf616154d3c1f91a3f1",
-        "@pstdio/ui": "0.49.0-preview.sha-47960a35e6ac7647e785bbf616154d3c1f91a3f1",
+        "@pstdio/sdk": "0.50.0-preview.sha-2796cc245c57ca1db07534b9cbcc55f9bc98d93c",
+        "@pstdio/ui": "0.50.0-preview.sha-2796cc245c57ca1db07534b9cbcc55f9bc98d93c",
         "@tanstack/react-query": "^5.90.21",
         "lucide-react": "^0.557.0",
         "react": "19.2.4",
@@ -531,7 +531,7 @@
     },
     "extensions/pstdio-session-browser": {
       "name": "session-browser",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -571,7 +571,7 @@
     },
     "extensions/pstdio-skills": {
       "name": "skills",
-      "version": "0.46.1",
+      "version": "0.46.2",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
       },
@@ -695,7 +695,7 @@
     },
     "packages/canvas": {
       "name": "@pstdio/canvas",
-      "version": "0.49.0",
+      "version": "0.50.0",
       "bin": {
         "pstdio-canvas": "./bin/pstdio-canvas.ts",
       },
@@ -788,7 +788,7 @@
     },
     "packages/pstdio": {
       "name": "pstdio",
-      "version": "0.49.0",
+      "version": "0.50.0",
       "bin": {
         "pstdio": "./bin/pstdio.cjs",
         "pst": "./bin/pstdio.cjs",
@@ -815,12 +815,12 @@
         "typescript": "6.0.2",
       },
       "optionalDependencies": {
-        "@pstdio/cli-darwin-arm64": "0.49.0",
-        "@pstdio/cli-darwin-x64": "0.49.0",
-        "@pstdio/cli-linux-arm64": "0.49.0",
-        "@pstdio/cli-linux-x64": "0.49.0",
-        "@pstdio/cli-win-arm64": "0.49.0",
-        "@pstdio/cli-win-x64": "0.49.0",
+        "@pstdio/cli-darwin-arm64": "0.50.0",
+        "@pstdio/cli-darwin-x64": "0.50.0",
+        "@pstdio/cli-linux-arm64": "0.50.0",
+        "@pstdio/cli-linux-x64": "0.50.0",
+        "@pstdio/cli-win-arm64": "0.50.0",
+        "@pstdio/cli-win-x64": "0.50.0",
       },
     },
     "packages/pstdio-api": {
@@ -1089,7 +1089,7 @@
     },
     "packages/pstdio-workbench": {
       "name": "@pstdio/workbench",
-      "version": "0.49.0",
+      "version": "0.50.0",
       "dependencies": {
         "@dnd-kit/core": "^6.3.1",
         "@pstdio/sdk": "workspace:^",
@@ -1146,7 +1146,7 @@
     },
     "packages/sdk": {
       "name": "@pstdio/sdk",
-      "version": "0.49.0",
+      "version": "0.50.0",
       "dependencies": {
         "@noble/hashes": "^2.4.0",
         "@tanstack/query-core": "5.90.20",
@@ -1187,7 +1187,7 @@
     },
     "packages/ui": {
       "name": "@pstdio/ui",
-      "version": "0.49.0",
+      "version": "0.50.0",
       "dependencies": {
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^10.0.0",
@@ -5632,9 +5632,9 @@
 
     "canvas/@pstdio/canvas": ["@pstdio/canvas@0.46.0-nightly.20261031030226", "", { "dependencies": { "typescript": "6.0.2" }, "peerDependencies": { "react": "^19.2.4", "react-dom": "^19.2.4" }, "bin": { "pstdio-canvas": "bin/pstdio-canvas.ts" } }, "sha512-xYD1Al+R7+IPH+RWGvx7wPaG6jkFAgRIK+cIwD8MJ4wxNHOo4T9fks16nyG9r8Jvdpz7XvK+hCBtREDHIJfD3Q=="],
 
-    "canvas/@pstdio/sdk": ["@pstdio/sdk@0.47.0-nightly.20261112030231", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-B8JqGUf6uSrnG26oOal6wgadYzoNky/F3P4l692MfAhadwR/prYMTbSosFBnU+jQyAwiwMBu2r7h/4R0wfDAlw=="],
+    "canvas/@pstdio/sdk": ["@pstdio/sdk@0.50.0-preview.sha-184bc6b430c926433b8ed81307d5d21a0591134f", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-h1yLZOnLniGz3Grtk76u3ast007GcN2IPNPZsJxk8iJaLEvgcpXrqPpmOQBnwdA8O+7A0bjsvIS0ptaT9iGa1A=="],
 
-    "canvas/@pstdio/ui": ["@pstdio/ui@0.47.0-nightly.20261112030231", "", { "dependencies": { "@dnd-kit/core": "^6.3.1", "@dnd-kit/sortable": "^10.0.0", "@dnd-kit/utilities": "^3.2.2", "@fontsource/inter": "^5.2.8", "@fontsource/onest": "^5.2.11", "@fontsource/playfair-display": "^5.2.8", "@git-diff-view/file": "^0.1.3", "@git-diff-view/react": "^0.1.3", "@lexical/code": "^0.40.0", "@lexical/link": "^0.40.0", "@lexical/list": "^0.40.0", "@lexical/mark": "^0.40.0", "@lexical/markdown": "^0.40.0", "@lexical/react": "^0.40.0", "@lexical/rich-text": "^0.40.0", "@lexical/selection": "^0.40.0", "@lexical/utils": "^0.40.0", "@monaco-editor/react": "^4.7.0", "@pstdio/sdk": "0.47.0-nightly.20261112030231", "@tanstack/charts": "1.2.1", "@tanstack/react-table": "^8.21.3", "@tanstack/react-virtual": "^3.13.19", "@types/mdast": "^4.0.4", "@xterm/addon-fit": "^0.10.0", "@xterm/addon-web-links": "^0.11.0", "@xterm/xterm": "^5.5.0", "diff": "^8.0.3", "dompurify": "^3.4.13", "katex": "^0.19.0", "lexical": "^0.40.0", "lucide-react": "^0.564.0", "mdast-util-from-markdown": "^2.0.3", "mdast-util-gfm": "^3.1.0", "mdast-util-math": "^3.0.0", "mdast-util-to-markdown": "^2.1.2", "mermaid": "11.16.1", "micromark-extension-gfm": "^3.0.0", "micromark-extension-math": "^3.1.0", "monaco-editor": "^0.55.1", "prismjs": "^1.30.0", "use-stick-to-bottom": "^1.1.3", "yjs": "^13.6.29", "zustand": "^5.0.8" }, "peerDependencies": { "@chakra-ui/react": "^3.21.0", "@emotion/react": "^11.0.0", "react": "19.2.4", "react-dom": "19.2.4" } }, "sha512-k860Kby3nurNZNqszjWrSpBESArAvQB82WgsM8cf+vOS3XoSn+f+2BRoWdvCP3yv46y22rtDivCZrjcFesIXpA=="],
+    "canvas/@pstdio/ui": ["@pstdio/ui@0.50.0-preview.sha-184bc6b430c926433b8ed81307d5d21a0591134f", "", { "dependencies": { "@dnd-kit/core": "^6.3.1", "@dnd-kit/sortable": "^10.0.0", "@dnd-kit/utilities": "^3.2.2", "@fontsource/inter": "^5.2.8", "@fontsource/onest": "^5.2.11", "@fontsource/playfair-display": "^5.2.8", "@git-diff-view/file": "^0.1.3", "@git-diff-view/react": "^0.1.3", "@lexical/code": "^0.40.0", "@lexical/link": "^0.40.0", "@lexical/list": "^0.40.0", "@lexical/mark": "^0.40.0", "@lexical/markdown": "^0.40.0", "@lexical/react": "^0.40.0", "@lexical/rich-text": "^0.40.0", "@lexical/selection": "^0.40.0", "@lexical/utils": "^0.40.0", "@monaco-editor/react": "4.7.0", "@pstdio/sdk": "0.50.0-preview.sha-184bc6b430c926433b8ed81307d5d21a0591134f", "@tanstack/charts": "1.2.1", "@tanstack/react-table": "^8.21.3", "@tanstack/react-virtual": "^3.13.26", "@types/mdast": "^4.0.4", "@xterm/addon-fit": "^0.10.0", "@xterm/addon-web-links": "^0.11.0", "@xterm/xterm": "^5.5.0", "diff": "^8.0.3", "dompurify": "^3.4.13", "katex": "^0.19.0", "lexical": "^0.40.0", "lucide-react": "^0.564.0", "mdast-util-from-markdown": "^2.0.3", "mdast-util-gfm": "^3.1.0", "mdast-util-math": "^3.0.0", "mdast-util-to-markdown": "^2.1.2", "mermaid": "11.16.1", "micromark-extension-gfm": "^3.0.0", "micromark-extension-math": "^3.1.0", "monaco-editor": "^0.55.1", "prismjs": "^1.30.0", "react-resizable": "^4.0.2", "use-stick-to-bottom": "^1.1.3", "yjs": "^13.6.29", "zustand": "^5.0.8" }, "peerDependencies": { "@chakra-ui/react": "^3.21.0", "@emotion/react": "^11.0.0", "react": "19.2.4", "react-dom": "19.2.4" } }, "sha512-2gzK8b25arH5vxJLutGaQSsNnGyXEON37SSgnSefZY3GzXDdFoHcR1sQIsxXxKRB4VYy8Jps8Xitt4HRwty84g=="],
 
     "canvas/@tanstack/react-query": ["@tanstack/react-query@5.106.1", "", { "dependencies": { "@tanstack/query-core": "5.106.1" }, "peerDependencies": { "@types/react": "^18 || ^19", "react": "^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-ORDvJG/DSfmlFL9lQ8GDkE0VjtQbLeRDY7BL8xjKkQFGLfjFGfNWNuteWgPqA2gPJgLLuWfQ7IX0FlsHCJriyg=="],
 
@@ -5970,9 +5970,9 @@
 
     "pkg-dir/find-up": ["find-up@4.1.0", "", { "dependencies": { "locate-path": "^5.0.0", "path-exists": "^4.0.0" } }, "sha512-PpOwAdQ/YlXQ2vj8a3h8IipDuYRi3wceVQQGYWxNINccq40Anw7BlsEXCMbt1Zt+OLA6Fq9suIpIWD0OsnISlw=="],
 
-    "planner/@pstdio/sdk": ["@pstdio/sdk@0.49.0-preview.sha-47960a35e6ac7647e785bbf616154d3c1f91a3f1", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-iVu2KA8nlw21IbASZq3anPLhkhCuauBCkXPJA/U1DDqxueY2cQQzxMcBo1VmJXqGxEwiPGulAq3+9kOKANP/Ag=="],
+    "planner/@pstdio/sdk": ["@pstdio/sdk@0.50.0-preview.sha-2796cc245c57ca1db07534b9cbcc55f9bc98d93c", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-iHc6rxK8n27iMm9pjQWfc5jbTRqfV3hwaO06V1Qpp58+5MPXCdWo0/DEltiIp8ISSj8n4eFFCD/ynkQvGiKbgA=="],
 
-    "planner/@pstdio/ui": ["@pstdio/ui@0.49.0-preview.sha-47960a35e6ac7647e785bbf616154d3c1f91a3f1", "", { "dependencies": { "@dnd-kit/core": "^6.3.1", "@dnd-kit/sortable": "^10.0.0", "@dnd-kit/utilities": "^3.2.2", "@fontsource/inter": "^5.2.8", "@fontsource/onest": "^5.2.11", "@fontsource/playfair-display": "^5.2.8", "@git-diff-view/file": "^0.1.3", "@git-diff-view/react": "^0.1.3", "@lexical/code": "^0.40.0", "@lexical/link": "^0.40.0", "@lexical/list": "^0.40.0", "@lexical/mark": "^0.40.0", "@lexical/markdown": "^0.40.0", "@lexical/react": "^0.40.0", "@lexical/rich-text": "^0.40.0", "@lexical/selection": "^0.40.0", "@lexical/utils": "^0.40.0", "@monaco-editor/react": "4.7.0", "@pstdio/sdk": "0.49.0-preview.sha-47960a35e6ac7647e785bbf616154d3c1f91a3f1", "@tanstack/charts": "1.2.1", "@tanstack/react-table": "^8.21.3", "@tanstack/react-virtual": "^3.13.19", "@types/mdast": "^4.0.4", "@xterm/addon-fit": "^0.10.0", "@xterm/addon-web-links": "^0.11.0", "@xterm/xterm": "^5.5.0", "diff": "^8.0.3", "dompurify": "^3.4.13", "katex": "^0.19.0", "lexical": "^0.40.0", "lucide-react": "^0.564.0", "mdast-util-from-markdown": "^2.0.3", "mdast-util-gfm": "^3.1.0", "mdast-util-math": "^3.0.0", "mdast-util-to-markdown": "^2.1.2", "mermaid": "11.16.1", "micromark-extension-gfm": "^3.0.0", "micromark-extension-math": "^3.1.0", "monaco-editor": "^0.55.1", "prismjs": "^1.30.0", "react-resizable": "^4.0.2", "use-stick-to-bottom": "^1.1.3", "yjs": "^13.6.29", "zustand": "^5.0.8" }, "peerDependencies": { "@chakra-ui/react": "^3.21.0", "@emotion/react": "^11.0.0", "react": "19.2.4", "react-dom": "19.2.4" } }, "sha512-89VEKQi8yPocl7+c0LfKD1Vbl+6ORgzMB5phO/wxY6yIxQdPkrqr8lBUZJF+4TunJ/LwrnZt8q0Z1uLwG4aECA=="],
+    "planner/@pstdio/ui": ["@pstdio/ui@0.50.0-preview.sha-2796cc245c57ca1db07534b9cbcc55f9bc98d93c", "", { "dependencies": { "@dnd-kit/core": "^6.3.1", "@dnd-kit/sortable": "^10.0.0", "@dnd-kit/utilities": "^3.2.2", "@fontsource/inter": "^5.2.8", "@fontsource/onest": "^5.2.11", "@fontsource/playfair-display": "^5.2.8", "@git-diff-view/file": "^0.1.3", "@git-diff-view/react": "^0.1.3", "@lexical/code": "^0.40.0", "@lexical/link": "^0.40.0", "@lexical/list": "^0.40.0", "@lexical/mark": "^0.40.0", "@lexical/markdown": "^0.40.0", "@lexical/react": "^0.40.0", "@lexical/rich-text": "^0.40.0", "@lexical/selection": "^0.40.0", "@lexical/utils": "^0.40.0", "@monaco-editor/react": "4.7.0", "@pstdio/sdk": "0.50.0-preview.sha-2796cc245c57ca1db07534b9cbcc55f9bc98d93c", "@tanstack/charts": "1.2.1", "@tanstack/react-table": "^8.21.3", "@tanstack/react-virtual": "^3.13.26", "@types/mdast": "^4.0.4", "@xterm/addon-fit": "^0.10.0", "@xterm/addon-web-links": "^0.11.0", "@xterm/xterm": "^5.5.0", "diff": "^8.0.3", "dompurify": "^3.4.13", "katex": "^0.19.0", "lexical": "^0.40.0", "lucide-react": "^0.564.0", "mdast-util-from-markdown": "^2.0.3", "mdast-util-gfm": "^3.1.0", "mdast-util-math": "^3.0.0", "mdast-util-to-markdown": "^2.1.2", "mermaid": "11.16.1", "micromark-extension-gfm": "^3.0.0", "micromark-extension-math": "^3.1.0", "monaco-editor": "^0.55.1", "prismjs": "^1.30.0", "react-resizable": "^4.0.2", "use-stick-to-bottom": "^1.1.3", "yjs": "^13.6.29", "zustand": "^5.0.8" }, "peerDependencies": { "@chakra-ui/react": "^3.21.0", "@emotion/react": "^11.0.0", "react": "19.2.4", "react-dom": "19.2.4" } }, "sha512-MsKg5AbjjZnm4i9sbNNd13bOAQE1jRq3OVcSbmKZrGMSbMQxLgZY44Z9gRtfknvKOECjGX4MjCqPPLb9BJqnfw=="],
 
     "planner/@tanstack/react-query": ["@tanstack/react-query@5.106.1", "", { "dependencies": { "@tanstack/query-core": "5.106.1" }, "peerDependencies": { "@types/react": "^18 || ^19", "react": "^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-ORDvJG/DSfmlFL9lQ8GDkE0VjtQbLeRDY7BL8xjKkQFGLfjFGfNWNuteWgPqA2gPJgLLuWfQ7IX0FlsHCJriyg=="],
 
@@ -6649,6 +6649,8 @@
     "base-themes/@pstdio/ui/lucide-react": ["lucide-react@0.564.0", "", { "peerDependencies": { "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-JJ8GVTQqFwuliifD48U6+h7DXEHdkhJ/E87kksGByII3qHxtPciVb8T8woQONHBQgHVOl7rSMrrip3SeVNy7Fg=="],
 
     "bin-links/write-file-atomic/signal-exit": ["signal-exit@4.1.0", "", {}, "sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw=="],
+
+    "canvas/@pstdio/sdk/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "canvas/@pstdio/ui/diff": ["diff@8.0.4", "", {}, "sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw=="],
 

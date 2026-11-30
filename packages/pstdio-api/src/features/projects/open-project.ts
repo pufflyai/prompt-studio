@@ -2,7 +2,7 @@ import { initialWorkspaceSchema } from "pstdio-api-contracts";
 import { rootProviderId } from "../workspaces/workspace-provider-service";
 import type { ProjectsRouteDeps } from "./deps";
 import { prepareManagedProjectFolder } from "./managed-project-folder";
-import { initializeProjectWorkspace, withFolderCreation } from "./project-folder";
+import { initializeProjectWorkspace, projectWorkspaceNeedsSetup, withFolderCreation } from "./project-folder";
 
 const open = (deps: ProjectsRouteDeps, projectId: string) =>
   withFolderCreation(`project-folder:${projectId}`, async () => {
@@ -18,21 +18,27 @@ const open = (deps: ProjectsRouteDeps, projectId: string) =>
         const owner = await deps.workspaceService.findByPath(canonical);
         if (owner && (owner.project_id !== projectId || !owner.is_default))
           throw new Error("This folder already belongs to another workspace.");
-        workspace = await initializeProjectWorkspace(deps, projectId, {
-          provider_id: rootProviderId,
-          params: { path: canonical },
-        });
+        workspace = await initializeProjectWorkspace(
+          deps,
+          projectId,
+          { provider_id: rootProviderId, params: { path: canonical } },
+          undefined,
+          { onlyWhenNeeded: true },
+        );
         return requireReady(workspace);
       });
     }
-    if (workspace.setup_error || workspace.initializing || workspace.provider_state !== "ready")
-      workspace = await initializeProjectWorkspace(deps, projectId, {
-        provider_id: workspace.provider_id,
-        params: initialWorkspaceSchema.parse({
+    if (projectWorkspaceNeedsSetup(workspace))
+      workspace = await initializeProjectWorkspace(
+        deps,
+        projectId,
+        initialWorkspaceSchema.parse({
           provider_id: workspace.provider_id,
           params: workspace.provider_params_json,
-        }).params,
-      });
+        }),
+        undefined,
+        { onlyWhenNeeded: true },
+      );
     return requireReady(workspace);
   });
 

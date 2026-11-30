@@ -1,5 +1,25 @@
 # @pstdio/ui
 
+## 0.50.0
+
+_2026-11-30_
+
+### Patch Changes
+
+- 76336ba: Keep escaped placeholders and dollar prices editable and recognize adjoining formulas in Markdown notes.
+- 5011c17: Update note checkboxes immediately, use Enter to toggle a focused checkbox, and hide floating Side Panel resize handles during snap drags. Allow a standalone resource page to reuse its viewer when switching resources.
+- 8aeb288: Keep the session composer editable while a message sends so you can draft the next one immediately.
+
+  Make web URLs in alert titles and messages clickable.
+
+- af86656: Avoid forcing layout while mounting overflow tooltips so newly opened views can start loading sooner.
+
+  Avoid reading unused inherited indentation while clearing zero indentation in the host Markdown editor.
+
+  Apply region focus requests before replacing mounted content while preserving keyboard mode, focused child editors and complete focus context.
+
+- 91d0798: Focus newly opened Markdown documents so you can start typing as soon as they are ready.
+
 ## 0.49.0
 
 _2026-11-29_

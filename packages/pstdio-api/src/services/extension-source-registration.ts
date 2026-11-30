@@ -141,16 +141,32 @@ type RegistrarDeps = {
   emitInstalledSource: (source: unknown) => void;
   authorizeChange?: (sourceId: string) => Promise<void>;
 };
+
+// Discovery can pair old metadata with the hash read after a folder swap.
+// Keep the accepted version and let an explicit registration own changes.
+const shouldKeepRegistration = (existing: InstalledSourceRegistrationSnapshot, input: RegisterInstalledSourceInput) =>
+  existing.source_path === input.sourcePath &&
+  existing.source_hash &&
+  input.sourceHash &&
+  (existing.source_hash !== input.sourceHash || (existing.status === "loaded" && existing.version !== null));
+
 const registerRow = async (
   deps: RegistrarDeps,
   input: RegisterInstalledSourceInput,
   existing: Awaited<ReturnType<typeof findInstalledSourceForRegistration>>,
   values: ReturnType<typeof registrationValues>,
+  discovered: boolean,
 ) => {
   if (existing) {
     const installedSource = hasUnchangedInstalledSourceRegistration(existing, values)
       ? existing
-      : await deps.sources.updateRegistration(existing.id, values);
+      : await deps.sources.updateRegistration(existing.id, values, discovered ? existing.updated_at : undefined);
+    if (!installedSource && discovered)
+      return {
+        installedSource: await deps.sources.getBySourcePath(input.sourcePath),
+        created: false,
+        superseded: true,
+      };
     return { installedSource, created: false };
   }
   try {
@@ -159,6 +175,7 @@ const registerRow = async (
   } catch (error) {
     const raced = await deps.sources.getBySourcePath(input.sourcePath);
     if (!raced) throw error;
+    if (discovered) return { installedSource: raced, created: false, superseded: true };
     const installedSource = await deps.sources.updateRegistration(raced.id, values);
     return { installedSource, created: false };
   }
@@ -229,11 +246,33 @@ const primeReplacedBackend = (
   if (input.preparedRevision?.prebuiltRelease && input.installation && previous)
     void primeAcceptedExtensionBackend(input.sourcePath, input.preparedRevision).catch(() => {});
 };
+
+const finalizeRegistration = async (
+  deps: RegistrarDeps,
+  input: RegisterInstalledSourceInput,
+  installedSource: NonNullable<Awaited<ReturnType<typeof findInstalledSourceForRegistration>>>,
+  previousRevision: Awaited<ReturnType<typeof readAcceptedRevision>>,
+  notification: ReturnType<typeof registrationNotification>,
+  notify: (sourcePath?: string) => Promise<void>,
+) => {
+  if (notification.changed) await notify(notification.path);
+  if (input.installation) await settlePreparedInstall(input.installation, true);
+  deps.emitInstalledSource(installedSource);
+  primeReplacedBackend(input, previousRevision);
+};
+
 export const createInstalledSourceRegistrar =
   (deps: RegistrarDeps) =>
-  async (input: RegisterInstalledSourceInput, notify: (sourcePath?: string) => Promise<void>) => {
+  async (
+    input: RegisterInstalledSourceInput,
+    notify: (sourcePath?: string) => Promise<void>,
+    mode: "explicit" | "discovery" = "explicit",
+  ) => {
     if (input.extensionId === publishedExtensionsId) throw new Error("Reserved platform extension identity");
     const existing = await findInstalledSourceForRegistration(deps.sources, input);
+    const discovered = mode === "discovery";
+    if (discovered && existing && shouldKeepRegistration(existing, input))
+      return { installedSource: existing, created: false };
     const values = registrationValues(input, existing);
     const previousRevision = input.preparedRevision ? await readAcceptedRevision(input.sourcePath) : null;
     const state = { existing, values, previousRevision, registered: null as typeof existing, published: false };
@@ -241,15 +280,19 @@ export const createInstalledSourceRegistrar =
       if (existing && (input.installation || !hasUnchangedInstalledSourceRegistration(existing, values)))
         await deps.authorizeChange?.(existing.id);
       if (input.installation) await activatePreparedInstall(input.installation);
-      const { installedSource, created } = await registerRow(deps, input, existing, values);
+      const { installedSource, created, superseded } = await registerRow(deps, input, existing, values, discovered);
       if (!installedSource) throw new Error(`Installed extension not found: ${input.installName}`);
+      if (superseded) return { installedSource, created };
       state.registered = installedSource;
       state.published = await publishPreparedRegistration(input, previousRevision);
-      const notification = registrationNotification(input, existing, values);
-      if (notification.changed) await notify(notification.path);
-      if (input.installation) await settlePreparedInstall(input.installation, true);
-      deps.emitInstalledSource(state.registered);
-      primeReplacedBackend(input, previousRevision);
+      await finalizeRegistration(
+        deps,
+        input,
+        installedSource,
+        previousRevision,
+        registrationNotification(input, existing, values),
+        notify,
+      );
       return { installedSource, created };
     } catch (error) {
       await rollbackRegistration(deps, input, state, notify);

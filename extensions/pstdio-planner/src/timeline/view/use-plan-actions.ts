@@ -3,6 +3,7 @@ import type { GuestHost, NavigationTarget } from "@pstdio/sdk/extensions";
 import { useState } from "react";
 import type { Plan } from "../contracts";
 import type { BackgroundContext } from "./background-menu";
+import type { DropTarget } from "./drag";
 import type { Editor } from "./plan-editor";
 import { relationsFor, useDragAndDrop, type useViewSections } from "./plan-state";
 import type { PlanViewProps } from "./plan-view";
@@ -17,11 +18,13 @@ export function usePlanActions({
   sections,
   tracks,
   toggle,
+  moveTicket,
   onReview,
 }: {
   host: GuestHost;
   client: PlanClient;
   plan: Plan | undefined;
+  moveTicket: (ticketId: string, target: DropTarget) => void;
 } & Pick<ReturnType<typeof useViewSections>, "sections" | "toggle"> &
   Pick<PlanViewProps, "tracks" | "onReview">) {
   // Ordinary previews highlight the graph without also opening inline details.
@@ -30,7 +33,7 @@ export function usePlanActions({
   const setSelectedId = (id?: string) => setSelection(id ? { id, presentation: "details" } : undefined);
   const [editor, setEditor] = useState<Editor>();
   const [context, setContext] = useState<BackgroundContext>();
-  const dnd = useDragAndDrop(client);
+  const dnd = useDragAndDrop(moveTicket);
   const resident = plan?.sections.flatMap(({ rows }) => rows).find(({ id }) => id === selectedId);
   const {
     value: outsidePlan,
@@ -55,7 +58,7 @@ export function usePlanActions({
     onSelect: (id) => setSelection({ id, presentation: "preview" }),
     onDragStart: dnd.setDragId,
     onDragTarget: dnd.setDropTarget,
-    onDrop: () => void dnd.drop(),
+    onDrop: dnd.drop,
     onToggle: toggle,
     onRenameDeadline: (deadline, name) =>
       client.commands["timeline.deadline.update"]({ deadline, name: name || "none" }),

@@ -1,5 +1,5 @@
 import { Box, Flex, Text, useSlotRecipe } from "@chakra-ui/react";
-import { type MouseEvent, type ReactNode, useState } from "react";
+import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { type PromptCommand, PromptEditor } from "../../rich-text";
@@ -65,6 +65,8 @@ export interface ChatInputProps {
   onSelectionChange?: (selection: PromptSelectionSnapshot) => void;
   onEditorStateChange?: (text: string, state: string) => void;
   retainTextUntilAcknowledged?: boolean;
+  /** Use when the host owns attachments and restores failed submissions to its live draft. */
+  keepDraftEditableWhileSubmitting?: boolean;
   commands?: PromptCommand[];
 }
 
@@ -112,6 +114,7 @@ export const ChatInput = (props: ChatInputProps) => {
     onSelectionChange,
     onEditorStateChange,
     retainTextUntilAcknowledged = false,
+    keepDraftEditableWhileSubmitting = false,
     commands = [],
   } = props;
 
@@ -123,11 +126,15 @@ export const ChatInput = (props: ChatInputProps) => {
   const [submitting, setSubmitting] = useState(false);
   const { editorKey, editorState, remountEditor, setEditorState, setText, text } = useChatInputText(defaultState);
   const focus = useComposerFocus(autoFocus, focusSignal);
+  const editorContainer = useRef<HTMLDivElement>(null);
+  const editableWhileSubmitting =
+    keepDraftEditableWhileSubmitting && !retainTextUntilAcknowledged && !onClearAttachments;
+  const editingDisabled = isDisabled || occupied || (submitting && !editableWhileSubmitting);
 
   const history = useChatInputHistory({
     recentUserMessages,
     text,
-    blocked: isDisabled || submitting || occupied,
+    blocked: editingDisabled,
     resetKey: String(editorKey),
     onChange: (value) => {
       setText(value);
@@ -149,6 +156,12 @@ export const ChatInput = (props: ChatInputProps) => {
     history.change(value);
   };
 
+  const recoverDraftFocus = () => {
+    const container = editorContainer.current;
+    const active = container?.ownerDocument.activeElement;
+    if (container && (active === container.ownerDocument.body || container.contains(active ?? null))) focus.request();
+  };
+
   const canSubmit = !isDisabled && !submitting && !submitDisabled && !occupied;
   const actionState = {
     canInterrupt: !occupied && Boolean(onInterrupt),
@@ -167,14 +180,15 @@ export const ChatInput = (props: ChatInputProps) => {
     setSubmitting(true);
     // The conversation owns the message from the moment it is sent.
     if (!retainTextUntilAcknowledged) replaceDraftText("");
+    if (editableWhileSubmitting) focus.request();
     try {
       await submitComposerResponse({ text: text.trim(), attachments: attachedResources, onSubmit, onClearAttachments });
     } catch {
-      // A rejected handoff leaves the draft available for a retry.
-      if (!retainTextUntilAcknowledged) replaceDraftText(sentText);
+      if (!retainTextUntilAcknowledged && !editableWhileSubmitting) replaceDraftText(sentText);
+      recoverDraftFocus();
     } finally {
       setSubmitting(false);
-      focus.request();
+      if (!editableWhileSubmitting) focus.request();
     }
   };
 
@@ -203,7 +217,7 @@ export const ChatInput = (props: ChatInputProps) => {
           decision={decision}
           actions={occupied ? actions : undefined}
           disabled={isDisabled}
-          questionSubmitDisabled={questionSubmitDisabled}
+          questionSubmitDisabled={questionSubmitDisabled || submitting}
           onSubmit={(answer, response) =>
             submitComposerResponse({
               text: answer,
@@ -218,7 +232,7 @@ export const ChatInput = (props: ChatInputProps) => {
         <Box display={occupied ? "none" : undefined} {...(showDraftWithQuestion ? attachmentEventHandlers : {})}>
           {attachmentList ? <Box mb="xs">{attachmentList}</Box> : null}
           <ScrollArea maxH="10rem" showHorizontalScrollbar={false} contentProps={{ pr: "2xs" }}>
-            <Flex minH={COMPOSER_CONTROL_HEIGHT} align="center">
+            <Flex ref={editorContainer} minH={COMPOSER_CONTROL_HEIGHT} align="center">
               <PromptEditor
                 key={editorKey}
                 ref={history.editorRef}
@@ -227,7 +241,7 @@ export const ChatInput = (props: ChatInputProps) => {
                 defaultState={editorState}
                 initialSelection={initialSelection}
                 onSelectionChange={onSelectionChange}
-                isEditable={!isDisabled && !submitting && !occupied}
+                isEditable={!editingDisabled}
                 focusRequested={focus.requested}
                 onFocusRequestComplete={focus.complete}
                 placeholder={<ChatInputPlaceholder placeholder={placeholder} />}

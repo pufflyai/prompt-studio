@@ -27,6 +27,7 @@ const mainSchema = z.discriminatedUnion("kind", [
       view: viewRefSchema,
       cardinality: z.enum(["one", "many"]),
       presentation: z.enum(["page", "tabs"]).optional(),
+      reuseViewForResources: z.boolean().optional(),
       empty: emptySchema.optional(),
     })
     .strict(),

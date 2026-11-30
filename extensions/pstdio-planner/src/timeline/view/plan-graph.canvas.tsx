@@ -6,7 +6,6 @@ import type { DropTarget } from "./drag";
 import { PlanGraph } from "./plan-graph";
 import { useDragAndDrop, useViewSections } from "./plan-state";
 import { TimelinePresentationProvider } from "./timeline-presentation";
-import type { PlanClient } from "./use-plan";
 
 const plan = buildPlan({
   statuses: [],
@@ -45,10 +44,6 @@ const densePlan = buildPlan({
   })),
   plan: { deadlines: [], order: [] },
 });
-// Drops only reset the preview here; the story has no plan to move tickets in.
-const storyClient = {
-  commands: { "timeline.track.assign": async () => {}, "timeline.plan.move": async () => {} },
-} as unknown as PlanClient;
 function TimelineGraphStory(props: {
   dense?: boolean;
   filtered?: boolean;
@@ -61,7 +56,8 @@ function TimelineGraphStory(props: {
   const shown = dense ? densePlan : plan;
   const ids = shown.sections.flatMap(({ rows }) => rows.map(({ id }) => id));
   const { sections, toggle } = useViewSections(shown, new Set(filtered ? ["preview"] : ids));
-  const drag = useDragAndDrop(storyClient);
+  // Drops only reset the preview here; the story has no plan to move tickets in.
+  const drag = useDragAndDrop(() => {});
   const tracks = buildTracks(
     shown.trackProperty,
     shown.sections.flatMap(({ rows }) => rows),
@@ -80,7 +76,7 @@ function TimelineGraphStory(props: {
         onSelect={() => {}}
         onDragStart={drag.setDragId}
         onDragTarget={drag.setDropTarget}
-        onDrop={() => void drag.drop()}
+        onDrop={drag.drop}
         onDelete={() => {}}
         onRenameDeadline={async () => {}}
         onRedate={async () => {}}

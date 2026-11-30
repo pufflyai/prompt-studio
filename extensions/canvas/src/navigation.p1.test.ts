@@ -1,16 +1,21 @@
 import { expect, test } from "bun:test";
 import type { TreeNode } from "@pstdio/sdk/extensions";
 import extension from "../extension";
-import { canvasMain, canvasPage, canvasPanel, homePage } from "./navigation";
+import { canvasPage, canvasPanel, canvasView, homePage } from "./navigation";
 import { resolveCanvasCommand } from "./resource";
 import { testContext, testManifest } from "./test-build";
 
 const leaves = (nodes: TreeNode[]): TreeNode[] =>
   nodes.flatMap((node) => (node.children ? leaves(node.children) : [node]));
 
-test("design links share the Main viewer and retain resource-specific panel placement", () => {
-  expect(canvasPage.main).toMatchObject({ kind: "panels", landing: canvasMain.ref });
-  expect(canvasMain.item).toMatchObject({ kind: "view" });
+test("design links open a standalone page and retain resource-specific panel placement", () => {
+  expect(canvasPage.main).toMatchObject({
+    kind: "view",
+    view: canvasView.ref,
+    presentation: "page",
+    reuseViewForResources: true,
+    cardinality: "one",
+  });
   expect(canvasPage).toMatchObject({ panelView: canvasPanel.ref });
   expect(canvasPanel.item).toMatchObject({ kind: "binding", binding: { cardinality: "many" } });
 });

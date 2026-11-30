@@ -4,7 +4,7 @@ The status widget shows connection loss, download progress, and local project pr
 
 The optional Cloud extension shows account and project sync status in the status bar.
 Install **Prompt Studio Cloud** from **Extensions**.
-Open it for details, then choose **Cloud settings** to sign in, manage your devices,
+Open it for sync progress, project data and devices, then choose the **Cloud settings** button in its header to sign in, manage your devices,
 or make this project local. Making a project local stops syncing on every device;
 each keeps its copy. Syncing again merges those copies.
 

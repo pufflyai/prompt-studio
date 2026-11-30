@@ -59,9 +59,24 @@ const extensionSetupError = async (setup?: () => Promise<ExtensionSetupWarning[]
 
 type ProjectWorkspace = NonNullable<Awaited<ReturnType<ProjectsRouteDeps["workspaceService"]["getDefault"]>>>;
 
+export const projectWorkspaceNeedsSetup = (
+  workspace: Pick<
+    ProjectWorkspace,
+    "initializing" | "setup_error" | "provider_state" | "provider_id" | "provider_params_json"
+  >,
+) =>
+  workspace.initializing ||
+  Boolean(workspace.setup_error) ||
+  workspace.provider_state !== "ready" ||
+  hasPendingRestoredFolderSetup(workspace);
+
+const isPreparedProjectWorkspace = (workspace: ProjectWorkspace) =>
+  Boolean(workspace.root_path || workspace.provider_ref_json) && !projectWorkspaceNeedsSetup(workspace);
+
 interface WorkspaceSetupOptions {
   /** The folder came from a recovered copy: its own `.pstdio/extensions` stay disabled until a person enables them. */
   restored?: boolean;
+  onlyWhenNeeded?: boolean;
 }
 
 const initializeLocalProjectWorkspace = async (
@@ -132,6 +147,10 @@ const initializeWorkspace = async (
   options: WorkspaceSetupOptions = {},
 ) => {
   let existing = await deps.workspaceService.getDefault(projectId);
+  // An earlier request may have finished setup while this request waited for the project queue.
+  if (options.onlyWhenNeeded && existing?.provider_id === initial.provider_id && isPreparedProjectWorkspace(existing))
+    return existing;
+
   const restored =
     initial.provider_id === rootProviderId && (options.restored || hasPendingRestoredFolderSetup(existing));
   const { [restoredFolderSetupPending]: _pending, ...providerParams } = initial.params;
