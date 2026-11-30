@@ -118,7 +118,8 @@ export const provision = async (pair: Pair, secrets: { database: string; access:
     },
   ];
   await kube(pair, ["create", "-f", "-"], JSON.stringify({ apiVersion: "v1", kind: "List", items: documents }));
-  // kubectl wait fails at once when the Job controller has not created the pod yet.
+  // kubectl wait fails at once when the Job controller has not created the pod yet. One budget covers both.
+  const readyBy = Date.now() + 180_000;
   await until(
     "disposable storage pod created",
     async () =>
@@ -131,7 +132,7 @@ export const provision = async (pair: Pair, secrets: { database: string; access:
     "pod",
     "-l",
     `pstdio.cloud-team-run=${pair.id}`,
-    "--timeout=180s",
+    `--timeout=${Math.max(1, Math.ceil((readyBy - Date.now()) / 1000))}s`,
   ]);
 };
 

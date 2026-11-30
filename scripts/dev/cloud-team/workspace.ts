@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { probeManifest, probeSource } from "./probe";
-import { until } from "./process";
+import { setExecutionSignal, until } from "./process";
 import type { WorkspaceConfig } from "./types";
 
 const directory = "/workspace/cloud-team";
@@ -27,21 +27,24 @@ const env = {
 };
 const children: Bun.Subprocess[] = [];
 let lifetime: ReturnType<typeof setTimeout> | undefined;
-let closing = false;
-const close = async () => {
-  if (closing) return;
-  closing = true;
-  for (const child of children) child.kill("SIGTERM");
-  await Promise.all(
-    children.map(async (child) => {
-      const stopped = await Promise.race([child.exited.then(() => true), Bun.sleep(15_000).then(() => false)]);
-      if (!stopped) {
-        child.kill("SIGKILL");
-        await child.exited;
-      }
-    }),
-  );
-};
+// A signal cancels pending startup waits; every caller awaits the same cleanup.
+const shutdown = new AbortController();
+setExecutionSignal(shutdown.signal);
+let closing: Promise<void> | undefined;
+const close = () =>
+  (closing ??= (async () => {
+    shutdown.abort(new Error("Shutdown requested before startup finished"));
+    for (const child of children) child.kill("SIGTERM");
+    await Promise.all(
+      children.map(async (child) => {
+        const stopped = await Promise.race([child.exited.then(() => true), Bun.sleep(15_000).then(() => false)]);
+        if (!stopped) {
+          child.kill("SIGKILL");
+          await child.exited;
+        }
+      }),
+    );
+  })());
 // No owned service may start after shutdown begins; close() would never stop it.
 const start = (args: string[]) => {
   if (closing) throw new Error("Shutdown requested before startup finished");

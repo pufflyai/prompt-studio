@@ -43,24 +43,28 @@ if (mode === "test" || mode === "down") {
   if (!values.directory) throw new Error("--directory is required");
   const saved = JSON.parse(await readFile(resolve(values.directory, "state.json"), "utf8")) as Pair;
   // Never act on a damaged checkpoint: a missing run ID would make label cleanup match nothing yet pass.
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const uuid = (value: unknown) =>
+    typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
+  const text = (value: unknown) => typeof value === "string" && value.trim() !== "";
   const validActor = (actor?: Actor) =>
     actor === undefined ||
-    (uuid.test(actor.workspaceId) &&
-      (actor.runId === undefined || uuid.test(actor.runId)) &&
-      typeof actor.pod === "string");
+    (uuid(actor.workspaceId) && (actor.runId === undefined || uuid(actor.runId)) && typeof actor.pod === "string");
   if (
-    typeof saved?.id !== "string" ||
-    !uuid.test(saved.id) ||
+    !uuid(saved?.id) ||
     saved.name !== `ct-${saved.id.slice(0, 12)}` ||
-    typeof saved.kubectl !== "string" ||
-    typeof saved.namespace !== "string" ||
-    typeof saved.deadline !== "string" ||
+    !text(saved.kubectl) ||
+    !text(saved.namespace) ||
+    !text(saved.deadline) ||
+    !Number.isFinite(Date.parse(saved.deadline)) ||
+    (saved.cluster !== undefined && !uuid(saved.cluster)) ||
     !validActor(saved.owner) ||
     !validActor(saved.member)
   )
     throw new Error("Saved state is incomplete or invalid; refusing to act on it");
   pair = { ...saved, directory: resolve(values.directory) };
+  // The cluster is recorded before anything is created, so unbound state can only describe an empty run.
+  if (!pair.cluster && (pair.owner || pair.member || pair.provisioning))
+    throw new Error("Saved state has workspaces but no cluster binding; refusing to act on it");
   // An empty result from another cluster must never pass as cleanup.
   if (pair.cluster && (await clusterIdentity(pair)) !== pair.cluster)
     throw new Error("kubectl now targets a different cluster or namespace than this run; refusing");
