@@ -120,8 +120,8 @@ describe("extension catalog", () => {
       "workspaces",
       "base-themes",
       "skills",
-      "pstdio-terminal",
       "agent-quotas",
+      "pstdio-terminal",
     ]);
   });
 });
