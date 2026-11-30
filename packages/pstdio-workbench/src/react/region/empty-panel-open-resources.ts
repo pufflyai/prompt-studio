@@ -72,6 +72,8 @@ export const listOpenResourceChoices = (
   const searchable = new Set(
     workbench.commandPaletteResources.listProviders().map((provider) => provider.resourceKind),
   );
+  // A panel card may already be the way to open this kind, such as a terminal panel titled "Open terminal".
+  const titles = new Set(panels.map((panel) => panel.contribution.title.toLowerCase()));
   const choices = new Map<string, OpenResourceChoice>();
   for (const panel of panels) {
     // A panel opened by its own command decides what it shows, so it cannot be bound to a chosen resource.
@@ -81,6 +83,7 @@ export const listOpenResourceChoices = (
       if (choices.has(kind) || !registered || !searchable.has(kind)) continue;
       const name = registered.label.toLowerCase();
       const label = `Open ${name}`;
+      if (titles.has(label.toLowerCase())) continue;
       // Without the panel's own creation action, the widget opens bound to the chosen resource.
       const open = (resource: ResourceRef) =>
         openPanelWidget({ workbench, widget: panel.contribution, region, resource, pinned: panel.pinned });
