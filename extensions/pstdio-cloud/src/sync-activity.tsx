@@ -1,11 +1,15 @@
 import { HStack, Stack, Text } from "@chakra-ui/react";
 import type { ProjectSyncStatus } from "@pstdio/sdk/extensions";
-import { ScrollArea } from "@pstdio/ui";
+import { ScrollArea, SegmentedControl } from "@pstdio/ui";
 import { useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
+import { SyncFileRow, type SyncFileWithSource } from "./sync-file-row";
 import { syncPhaseLabel } from "./sync-phase";
+
+// Unfinished transfers come first so the rows that change stay at the top of the list.
+const fileStatusOrder = { active: 0, failed: 1, queued: 2, completed: 3 } as const;
 
 export const SyncActivity = (props: { sync: ProjectSyncStatus; projectId?: string }) => {
   const { sync, projectId } = props;
@@ -14,7 +18,9 @@ export const SyncActivity = (props: { sync: ProjectSyncStatus; projectId?: strin
   const [retrying, setRetrying] = useState<string>();
   const [error, setError] = useState<string>();
   const sources = sync.sources ?? [];
-  const files = sources.flatMap((source) => source.files.map((file) => ({ ...file, source })));
+  const files: SyncFileWithSource[] = sources
+    .flatMap((source) => source.files.map((file) => ({ ...file, source })))
+    .sort((left, right) => fileStatusOrder[left.status] - fileStatusOrder[right.status]);
   const retry = async (sourceId: string) => {
     setRetrying(sourceId);
     setError(undefined);
@@ -29,61 +35,44 @@ export const SyncActivity = (props: { sync: ProjectSyncStatus; projectId?: strin
   if (!sync.sources) return null;
   return (
     <Stack gap="sm" position="relative">
-      <HStack gap="xs">
-        <Button size="sm" variant="outline" aria-pressed={tab === "files"} onClick={() => setTab("files")}>
-          {t("activity.files", "Files")}
-        </Button>
-        <Button size="sm" variant="outline" aria-pressed={tab === "data"} onClick={() => setTab("data")}>
-          {t("activity.data", "Project data")}
-        </Button>
-      </HStack>
+      <SegmentedControl
+        alignSelf="flex-start"
+        aria-label={t("activity.title", "Sync activity")}
+        value={tab}
+        onValueChange={setTab}
+        options={[
+          { value: "files", label: t("activity.files", "Files") },
+          { value: "data", label: t("activity.data", "Project data") },
+        ]}
+      />
       <ScrollArea maxH="sm">
-        <Stack gap="sm">
-          {tab === "files" ? (
-            <>
-              {!files.some((file) => file.direction === "download" && file.status === "active") && (
-                <Text color="fg.muted">
-                  {t("activity.noDownloads", "No files are downloading. Open Project data to see what is pending.")}
-                </Text>
-              )}
-              {files.map((file) => (
-                <Stack key={`${file.source.id}:${file.id}`} gap="xs">
-                  <HStack justify="space-between">
-                    <Text overflowWrap="anywhere">
-                      {file.name ?? t("activity.unnamedFile", "File (name unavailable)")}
-                    </Text>
-                    <Text>
-                      {t(`activity.file.${file.status}`, file.status[0]!.toUpperCase() + file.status.slice(1))}
-                    </Text>
-                  </HStack>
-                  <Text color="fg.muted">
-                    {file.source.name ?? file.source.id} ·{" "}
-                    {file.direction === "download"
-                      ? t("activity.download", "Cloud → This device")
-                      : t("activity.upload", "This device → Cloud")}
+        {tab === "files" ? (
+          <Stack gap="2xs">
+            {files.length === 0 && (
+              <Text textStyle="paragraph/XS/regular" color="fg.muted">
+                {t("activity.noFiles", "No files are transferring.")}
+              </Text>
+            )}
+            {files.map((file) => (
+              <SyncFileRow key={`${file.source.id}:${file.id}`} file={file} />
+            ))}
+          </Stack>
+        ) : (
+          <Stack gap="sm">
+            {sources.map((source) => (
+              <Stack key={source.id} gap="2xs">
+                <HStack justify="space-between" gap="sm">
+                  <Text textStyle="label/XS/medium" truncate>
+                    {source.name ?? source.id}
                   </Text>
-                  <Text color="fg.muted">
-                    {t("activity.bytes", "{{completed}} of {{total}} encrypted bytes", {
-                      completed: file.completedBytes,
-                      total: file.totalBytes,
-                    })}
-                  </Text>
-                </Stack>
-              ))}
-            </>
-          ) : (
-            sources.map((source) => (
-              <Stack key={source.id} gap="xs">
-                <HStack justify="space-between">
-                  <Text>{source.name ?? source.id}</Text>
-                  <Text title={source.error}>
+                  <Text textStyle="paragraph/XS/regular" color="fg.muted" title={source.error} flexShrink={0}>
                     {!source.connected
                       ? t("activity.offline", "Waiting for connection")
                       : t(`activity.phase.${source.phase}`, syncPhaseLabel(source.phase))}
                   </Text>
                 </HStack>
                 {source.download && (
-                  <Text color="fg.muted">
+                  <Text textStyle="paragraph/XS/regular" color="fg.muted">
                     {t("activity.documents", "{{completed}} internal sync documents ready · Total {{total}}", {
                       completed: source.download.completed,
                       total: source.download.total ?? t("activity.unknown", "not known yet"),
@@ -91,14 +80,14 @@ export const SyncActivity = (props: { sync: ProjectSyncStatus; projectId?: strin
                   </Text>
                 )}
                 {source.lastProgressAt && (
-                  <Text color="fg.muted">
+                  <Text textStyle="paragraph/XS/regular" color="fg.muted">
                     {t("activity.lastProgress", "Last progress: {{time}}", {
                       time: new Date(source.lastProgressAt).toLocaleString(),
                     })}
                   </Text>
                 )}
                 {source.startedAt && source.completedAt && (
-                  <Text color="fg.muted">
+                  <Text textStyle="paragraph/XS/regular" color="fg.muted">
                     {t("activity.elapsed", "Completed in {{seconds}} seconds", {
                       seconds: ((Date.parse(source.completedAt) - Date.parse(source.startedAt)) / 1000).toFixed(1),
                     })}
@@ -106,7 +95,7 @@ export const SyncActivity = (props: { sync: ProjectSyncStatus; projectId?: strin
                 )}
                 {source.canRetry && (source.busy || source.error || !source.downloaded) && (
                   <Button
-                    size="sm"
+                    size="2xs"
                     variant="outline"
                     alignSelf="flex-start"
                     disabled={!!retrying}
@@ -118,9 +107,9 @@ export const SyncActivity = (props: { sync: ProjectSyncStatus; projectId?: strin
                   </Button>
                 )}
               </Stack>
-            ))
-          )}
-        </Stack>
+            ))}
+          </Stack>
+        )}
       </ScrollArea>
       {error && <CloudError message={error} onClose={() => setError(undefined)} />}
     </Stack>

@@ -1,5 +1,6 @@
 // Create a product feature track directly from the timeline.
 import { Button, chakra, Input, Stack, Text } from "@chakra-ui/react";
+import { handleDialogAcceptShortcut } from "@pstdio/ui";
 import { useState } from "react";
 import type { PlanClient } from "./use-plan";
 
@@ -26,6 +27,10 @@ export function TrackForm(props: { client: PlanClient; onDone: () => void }) {
       onSubmit={(event) => {
         event.preventDefault();
         void save();
+      }}
+      onKeyDownCapture={(event) => {
+        const form = event.currentTarget;
+        handleDialogAcceptShortcut(event, () => form.requestSubmit(), Boolean(name.trim()) && !saving);
       }}
     >
       <Stack gap="sm">

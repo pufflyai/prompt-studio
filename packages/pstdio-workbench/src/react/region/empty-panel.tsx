@@ -7,6 +7,7 @@ import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchCompositionRegionPanels } from "../shared/use-workbench-composition-panels";
 import { useWorkbenchLocationResource } from "../shared/use-workbench-location-resource";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { listOpenResourceChoices } from "./empty-panel-open-resources";
 import { openPanelWidget } from "./panel-widget-open";
 
 interface EmptyPanelProps {
@@ -36,6 +37,8 @@ export const EmptyPanel = (props: EmptyPanelProps) => {
   }, [workbench, panelIds]);
   const targets = keyboard.active || keyboard.preview ? workbench.keyboard.listNumberedTargets() : [];
   const { activeModeId, modes } = useWorkbenchStore(workbench.modes.store, (state) => state);
+  useWorkbenchStore(workbench.commandPaletteResources.store, (state) => state.providers);
+  const openChoices = listOpenResourceChoices(workbench, region, panels);
   // A declared mode must resolve before its page and available tabs can render.
   if (!activeModeId && Object.keys(modes).length > 0) return null;
   if (!panels.length) return <EmptyState title="No tabs available" />;
@@ -89,6 +92,20 @@ export const EmptyPanel = (props: EmptyPanelProps) => {
               </SimpleCard>
             );
           })}
+          {openChoices.map((choice) => (
+            <SimpleCard variant="action" asChild key={`open:${choice.kind}`}>
+              <button type="button" aria-label={choice.label} onClick={choice.open}>
+                <SimpleCardBody>
+                  <HStack gap="xs" minW="0">
+                    <WorkbenchIcon name={choice.icon ?? "Search"} size={14} color="fg.muted" />
+                    <Text textStyle="label/M/regular" truncate>
+                      {choice.label}
+                    </Text>
+                  </HStack>
+                </SimpleCardBody>
+              </button>
+            </SimpleCard>
+          ))}
         </SimpleGrid>
       </Stack>
     </Stack>

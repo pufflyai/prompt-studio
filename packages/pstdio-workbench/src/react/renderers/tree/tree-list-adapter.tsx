@@ -20,12 +20,14 @@ import {
   getNavigationTreeNodeSource,
   getNavigationTreeSectionSource,
 } from "../../../core/registries/navigation/navigation-tree-node-source";
+import { runUserAction } from "../../../core/shared/run-user-action";
 import { WorkbenchShortcutHint } from "../../keybindings/shortcut-hint";
 import { createWorkbenchResourceActions } from "../../menus/resource-actions";
 import { ActivityDot } from "../../resource-changes/activity-dot";
 import { resourceChangesFor } from "../../resource-changes/change-store";
 import { WorkbenchIcon } from "../../shared/icon";
 import { createTreeActionItems, createTreeContextMenuItems, type TreeActionParamsRequest } from "./tree-actions";
+import { treeTabTarget } from "./tree-tab-drop";
 import { TreeViewSkeleton } from "./tree-view-skeleton";
 
 interface TreeNodeRenderContext {
@@ -142,6 +144,7 @@ const toTreeListNode = (
   // the visible ones, so the getters below build a menu when the rendered row first reads it. Copying the
   // node with a spread reads both getters immediately.
   let menuItems: TreeListActionMenuItem[] | undefined;
+  let contextMenuItems: TreeListActionMenuItem[] | undefined;
   const resolveMenuItems = () => {
     if (menuItems) return menuItems;
     const sharedActions = resource
@@ -176,6 +179,37 @@ const toTreeListNode = (
       }),
     ];
     return menuItems;
+  };
+  // Right-click also offers the row's inline actions, which the overflow menu leaves beside it, and
+  // opening the row in Side when its target can open there, matching a drop on the Side tab strip.
+  const resolveContextMenuItems = () => {
+    if (contextMenuItems) return contextMenuItems;
+    const items = resolveMenuItems();
+    const listed = new Set(items.map((item) => item.commandId).filter(Boolean));
+    const inlineItems = createTreeContextMenuItems({
+      actions: node.actions?.filter((action) => !action.commandId || !listed.has(action.commandId)),
+      workbench: context.workbench,
+      context: commandContext,
+      onCommandError: context.onCommandError,
+      onRequestParams: context.onRequestParams,
+    });
+    const sideTarget = node.target ? treeTabTarget(context.workbench, node.target, "side") : undefined;
+    const openInSide: TreeListActionMenuItem[] = sideTarget
+      ? [
+          {
+            id: "tree-open-in-side",
+            label: "Open in side panel",
+            icon: <WorkbenchIcon name="PanelRight" />,
+            separatorBefore: inlineItems.length + items.length > 0,
+            onAction: () =>
+              void runUserAction(context.workbench, "Open in side panel", () =>
+                context.workbench.navigation.openTarget(sideTarget),
+              ),
+          },
+        ]
+      : [];
+    contextMenuItems = [...inlineItems, ...items, ...openInSide];
+    return contextMenuItems;
   };
   const treeNode: TreeListNode = {
     pagination: node.pagination,
@@ -230,7 +264,7 @@ const toTreeListNode = (
       return items.length > 0 ? items : undefined;
     },
     get contextMenuItems() {
-      const items = resolveMenuItems();
+      const items = resolveContextMenuItems();
       return items.length > 0 ? items : undefined;
     },
     ...(node.menuPlacement ? { menuPlacement: node.menuPlacement } : {}),

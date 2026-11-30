@@ -4,7 +4,6 @@ import { Box, Flex } from "@chakra-ui/react";
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { HorizontalRulePlugin } from "@lexical/react/LexicalHorizontalRulePlugin";
 import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
@@ -182,7 +181,6 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
               {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
               <MarkdownChecklistPlugin />
               {isEditable ? <MarkdownShortcutPlugin transformers={editorTransformers} /> : null}
-              <HorizontalRulePlugin />
               <CodeHighlightingPlugin />
               <ImportCodeBlocksPlugin />
               <CodeBlockActionsPlugin anchorElem={floatingToolbarAnchorElem} />
