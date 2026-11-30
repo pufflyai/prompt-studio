@@ -144,7 +144,8 @@ export const createPersonalReaders = (
     const request = { format };
     requested.set(id, request);
     const complete = await receiver.read([id], personal, relay, format, stop);
-    if (complete && requested.get(id) === request) requested.delete(id);
+    // A stopped read stays in `unread`, which drops sessions another device deleted meanwhile.
+    if (requested.get(id) === request) requested.delete(id);
     return complete;
   };
   return {
