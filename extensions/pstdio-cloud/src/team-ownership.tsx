@@ -35,7 +35,7 @@ export const TeamOwnership = (props: {
               name: recipient?.name ?? offer.recipientUserId,
             })}
           </Text>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer("cancel")}>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer("cancel").catch(() => {})}>
             {t("ownership.cancel", "Cancel ownership offer")}
           </Button>
         </Stack>
@@ -53,10 +53,10 @@ export const TeamOwnership = (props: {
           </Text>
           <Text color="fg.muted">{t("ownership.projectAccess", "Your project access stays the same.")}</Text>
           <HStack>
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => void answer("accept")}>
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void answer("accept").catch(() => {})}>
               {t("ownership.accept", "Accept ownership")}
             </Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer("decline")}>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer("decline").catch(() => {})}>
               {t("ownership.decline", "Decline")}
             </Button>
           </HStack>
@@ -72,7 +72,14 @@ export const TeamOwnership = (props: {
       <HStack align="flex-end">
         <SearchableMenu
           trigger={
-            <Button size="sm" variant="outline" disabled={busy} aria-label={t("ownership.recipient", "New owner")}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              aria-label={t("ownership.recipientNamed", "New owner: {{name}}", {
+                name: target?.name ?? t("ownership.choose", "Choose a member"),
+              })}
+            >
               {target?.name ?? t("ownership.choose", "Choose a member")}
             </Button>
           }
@@ -91,7 +98,9 @@ export const TeamOwnership = (props: {
           disabled={busy || !target}
           onClick={() => {
             if (target)
-              void mutate({ op: "offerOwnership", accountId: team.accountId, recipientUserId: target.userId });
+              void mutate({ op: "offerOwnership", accountId: team.accountId, recipientUserId: target.userId }).catch(
+                () => {},
+              );
           }}
         >
           {t("ownership.offer", "Offer ownership")}

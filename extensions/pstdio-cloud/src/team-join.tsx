@@ -30,7 +30,6 @@ export const TeamJoin = (props: TeamJoinProps) => {
       if (!accept) {
         const current = await inspect(submitted);
         setInspection({ code: submitted, view: current });
-        if (current.state === "joined") joined();
         return;
       }
       const result = await client.account

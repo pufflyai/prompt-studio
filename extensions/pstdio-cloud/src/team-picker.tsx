@@ -16,13 +16,19 @@ export const TeamPicker = (props: TeamPickerProps) => {
   const { teams, selected, personal, disabled, onSelect } = props;
   const { t } = useCloudContext();
   const current = teams.find(({ accountId }) => accountId === selected);
+  const label = current?.name ?? (personal ? t("teams.personal", "Personal") : t("teams.choose", "Choose team"));
   const choices = teams.map((team) => ({ id: team.accountId, label: team.name }));
   if (personal) choices.unshift({ id: "", label: t("teams.personal", "Personal") });
   return (
     <SearchableMenu
       trigger={
-        <Button size="sm" variant="outline" disabled={disabled} aria-label={t("teams.choose", "Choose team")}>
-          {current?.name ?? (personal ? t("teams.personal", "Personal") : t("teams.choose", "Choose team"))}
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          aria-label={t("teams.chooseNamed", "Choose team: {{name}}", { name: label })}
+        >
+          {label}
           <CloudIcon name="chevron-down" />
         </Button>
       }

@@ -34,6 +34,8 @@ export const TeamMembers = (props: TeamMembersProps) => {
   const ownership = useTeamQuery({ op: "ownershipOffer", accountId: team.accountId }, login);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
+  // Each opened invite dialog is a session; a code returned after its dialog closed is never shown.
+  const inviteSession = useRef(0);
   const lifetime = useRef({ open: true });
   const [error, setError] = useState<string>();
   const [inviting, setInviting] = useState(false);
@@ -57,12 +59,13 @@ export const TeamMembers = (props: TeamMembersProps) => {
     if (working.current) return;
     working.current = true;
     const owner = lifetime.current;
+    const session = inviteSession.current;
     setBusy(true);
     setError(undefined);
     try {
       const result = await client.account.writeTeamMembership(request, expected);
       if (!owner.open) return;
-      if ("code" in result) setInvitation(result);
+      if ("code" in result && session === inviteSession.current) setInvitation(result);
       if (request.op === "cancelInvitation" && request.invitationId === invitation?.id) setInvitation(undefined);
       setConfirm(undefined);
       changed();
@@ -79,6 +82,7 @@ export const TeamMembers = (props: TeamMembersProps) => {
     void mutate({ op: "inviteCode", accountId: team.accountId }).catch(() => {});
   };
   const closeInvite = () => {
+    inviteSession.current += 1;
     setInviting(false);
     setInvitation(undefined);
     setError(undefined);

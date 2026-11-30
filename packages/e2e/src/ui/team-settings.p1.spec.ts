@@ -8,10 +8,10 @@ test("Team settings creates a team and opens project creation for its selected a
   await settings.getByRole("button", { name: "Create team", exact: true }).click();
   await settings.getByRole("textbox", { name: "Team name", exact: true }).fill("New Team");
   await settings.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(settings.getByRole("button", { name: "Choose team", exact: true })).toHaveText(/New Team/);
+  await expect(settings.getByRole("button", { name: /^Choose team: / })).toHaveText(/New Team/);
   await page.getByRole("option", { name: "Cloud", exact: true }).click();
   const cloud = page.frameLocator('iframe[title="Cloud"]');
-  await cloud.getByRole("button", { name: "Choose team", exact: true }).click();
+  await cloud.getByRole("button", { name: /^Choose team: / }).click();
   await cloud.getByRole("menuitem", { name: "New Team", exact: true }).click();
   await expect(cloud.getByText("Coming soon", { exact: true })).toBeVisible();
   await expect(cloud.getByRole("button", { name: "Create project", exact: true })).toHaveCount(0);
@@ -19,8 +19,8 @@ test("Team settings creates a team and opens project creation for its selected a
   fixture.account.teamAccounts?.push(fixture.team);
   await page.reload();
   // Reload restores the open settings destination.
-  await expect(cloud.getByRole("button", { name: "Choose team", exact: true })).toBeVisible();
-  await cloud.getByRole("button", { name: "Choose team", exact: true }).click();
+  await expect(cloud.getByRole("button", { name: /^Choose team: / })).toBeVisible();
+  await cloud.getByRole("button", { name: /^Choose team: / }).click();
   await cloud.getByRole("menuitem", { name: "Studio Team", exact: true }).click();
   await cloud.getByRole("button", { name: "Create project", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Create project", exact: true });
