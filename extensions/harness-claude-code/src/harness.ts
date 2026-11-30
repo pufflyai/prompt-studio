@@ -61,7 +61,13 @@ export const parseTranscript = (content: string): ClaudeCodeTranscriptEntry[] =>
       // Claude saves mid-tool input as a queued-command attachment rather than a user entry.
       const record = parsed as {
         type?: string;
-        attachment?: { type?: string; source_uuid?: string; prompt?: unknown; timestamp?: string };
+        attachment?: {
+          type?: string;
+          source_uuid?: string;
+          prompt?: unknown;
+          timestamp?: string;
+          origin?: { kind?: string };
+        };
       } | null;
       if (
         record?.type === "attachment" &&
@@ -74,6 +80,8 @@ export const parseTranscript = (content: string): ClaudeCodeTranscriptEntry[] =>
           type: "user",
           timestamp: record.attachment.timestamp,
           message: { role: "user", content: record.attachment.prompt },
+          // Keep the origin so task wake-ups queued mid-turn stay out of the conversation.
+          ...(record.attachment.origin ? { origin: record.attachment.origin } : {}),
         };
       }
 

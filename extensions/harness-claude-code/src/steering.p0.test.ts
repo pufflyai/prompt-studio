@@ -150,6 +150,44 @@ test("native queued-command attachments recover as distinct user messages by sou
   expect(messages.map((message) => message.parts)).toEqual(entries.map(() => [{ type: "text", text: "identical" }]));
 });
 
+test("a task wake-up queued mid-turn does not split the turn or repeat its replies", () => {
+  const line = (entry: object) => JSON.stringify(entry);
+  const turn = [
+    line({ type: "user", uuid: "person", message: { role: "user", content: "Fix the popover." } }),
+    line({
+      type: "assistant",
+      uuid: "call",
+      message: { role: "assistant", content: [{ type: "tool_use", id: "toolu_1", name: "Bash", input: {} }] },
+    }),
+  ];
+  const wakeUp = line({
+    type: "attachment",
+    uuid: crypto.randomUUID(),
+    attachment: {
+      type: "queued_command",
+      prompt: "<task-notification>\n<task-id>b1</task-id>\n<status>failed</status>\n</task-notification>",
+      source_uuid: "wake-up",
+      commandMode: "task-notification",
+      origin: { kind: "task-notification", producer: "session-task" },
+    },
+  });
+  const rest = [
+    line({
+      type: "user",
+      uuid: "result",
+      message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "ok" }] },
+    }),
+    line({ type: "assistant", uuid: "reply", message: { role: "assistant", content: "Both states render." } }),
+  ];
+  const knownMessages = normalizeClaudeCodeMessages(parseTranscript([...turn, ...rest].join("\n")));
+  const nativeMessages = normalizeClaudeCodeMessages(parseTranscript([...turn, wakeUp, ...rest].join("\n")));
+
+  expect(nativeMessages).toEqual(knownMessages);
+  const recovered = recoverClaudeMessages({ knownMessages, nativeMessages });
+  expect(recovered.kind).toBe("recovered");
+  if (recovered.kind === "recovered") expect(recovered.messages).toEqual(knownMessages);
+});
+
 test("recovery pairs identical accepted input by native identity before later responses arrive", () => {
   const knownMessages = ["initial", delivery.deliveryId, "9d41353e-1ccc-40fd-a8db-71534e3e0f06"].map((id) => ({
     ...userMessageFor(id === "initial" ? "Initial" : delivery.prompt, [], id),
