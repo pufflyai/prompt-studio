@@ -185,9 +185,8 @@ const toTreeListNode = (
   const resolveContextMenuItems = () => {
     if (contextMenuItems) return contextMenuItems;
     const items = resolveMenuItems();
-    const listed = new Set(items.map((item) => item.commandId).filter(Boolean));
     const inlineItems = createTreeContextMenuItems({
-      actions: node.actions?.filter((action) => !action.commandId || !listed.has(action.commandId)),
+      actions: node.actions,
       workbench: context.workbench,
       context: commandContext,
       onCommandError: context.onCommandError,
@@ -208,7 +207,9 @@ const toTreeListNode = (
           },
         ]
       : [];
-    contextMenuItems = [...inlineItems, ...items, ...openInSide];
+    // An inline action that the row's menu already offers under the same label appears once.
+    const listed = new Set(items.map((item) => item.label));
+    contextMenuItems = [...inlineItems.filter((item) => !listed.has(item.label)), ...items, ...openInSide];
     return contextMenuItems;
   };
   const treeNode: TreeListNode = {

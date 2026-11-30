@@ -102,7 +102,7 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
   }, [activeEntry, virtualizer]);
 
   return createPortal(
-    <Box as="nav" aria-label="Conversation outline" w="full" h="full" maxH="full" display="flex" pointerEvents="auto">
+    <Box as="nav" aria-label="Conversation outline" w="full" h="full" maxH="full" display="flex">
       <ScrollArea
         viewportRef={viewport}
         w="full"

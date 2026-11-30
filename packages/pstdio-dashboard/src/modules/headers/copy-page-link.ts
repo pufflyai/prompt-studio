@@ -6,7 +6,8 @@ const linkCopiedFeedbackMs = 2000;
 
 // The workbench writes every page location, including the selected document, into the browser URL.
 // That URL is the canonical link to where the user is, so the breadcrumb can share it on every page.
-// The menu stays open and the item itself confirms the copy, so no notification is needed.
+// The menu stays open and the item itself confirms the copy, so no notification is needed. Both labels
+// share one item id, so the highlighted row keeps its place while its label changes.
 export const registerCopyPageLink = (ctx: WorkbenchModuleContext) => {
   let resetFeedback: ReturnType<typeof setTimeout> | undefined;
   ctx.commands.registerCommand(
@@ -21,11 +22,13 @@ export const registerCopyPageLink = (ctx: WorkbenchModuleContext) => {
     },
   );
   ctx.layout.registerMenuItem(workbenchBreadcrumbLocationMenuPath, {
+    id: copyPageLinkCommandId,
     commandId: copyPageLinkCommandId,
     closeOnSelect: false,
     when: `!${linkCopiedContextKey}`,
   });
   ctx.layout.registerMenuItem(workbenchBreadcrumbLocationMenuPath, {
+    id: copyPageLinkCommandId,
     commandId: copyPageLinkCommandId,
     label: "Link copied",
     icon: "check",

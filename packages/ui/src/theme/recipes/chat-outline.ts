@@ -12,7 +12,8 @@ export const chatOutlineRecipe = defineRecipe({
     pointerEvents: "none",
     width: "9",
     zIndex: 2,
-    "& button": { display: "flex", alignItems: "center", width: "full", px: "xs" },
+    // Only the entries take pointer input, so the message area beside and between them stays usable.
+    "& button": { display: "flex", alignItems: "center", width: "full", px: "xs", pointerEvents: "auto" },
     "& button > span": {
       width: "2",
       h: "0.5",

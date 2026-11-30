@@ -69,9 +69,13 @@ export const listOpenResourceChoices = (
   region: WorkbenchPanelRegion,
   panels: readonly WorkbenchCompositionAddablePanel[],
 ) => {
-  const searchable = new Set(workbench.commandPaletteResources.listProviders().map((provider) => provider.resourceKind));
+  const searchable = new Set(
+    workbench.commandPaletteResources.listProviders().map((provider) => provider.resourceKind),
+  );
   const choices = new Map<string, OpenResourceChoice>();
   for (const panel of panels) {
+    // A panel opened by its own command decides what it shows, so it cannot be bound to a chosen resource.
+    if (panel.contribution.openCommand) continue;
     for (const kind of panel.contribution.resourceKinds ?? []) {
       const registered = workbench.resources.getKind(kind);
       if (choices.has(kind) || !registered || !searchable.has(kind)) continue;
