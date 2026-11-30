@@ -2,6 +2,7 @@
 export const uiFixtureExtensions = [
   "github",
   "pstdio-session-browser",
+  "pstdio-agent-quotas",
   "pstdio-artifacts",
   "pstdio-cloud",
   "pstdio-home",

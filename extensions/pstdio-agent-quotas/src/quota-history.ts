@@ -1,5 +1,6 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import type { QuotaLimit, QuotaReport } from "./quotas";
+import { forecastLimit } from "./format";
+import type { ProviderQuotas, QuotaLimit } from "./shared";
 
 const hour = 3600000;
 const retention = 8 * 24 * hour;
@@ -36,7 +37,7 @@ const saveSample = async (storage: CommandContext["storage"], sample: SampleReco
 // Each hourly observation is an independent record; concurrent checks never replace a whole history.
 export const saveQuotaHistory = async (
   storage: CommandContext["storage"],
-  reports: QuotaReport[],
+  reports: ProviderQuotas[],
   now = Date.now(),
   signal?: AbortSignal,
   legacy: SavedSample[] = [],
@@ -104,7 +105,7 @@ export const saveQuotaHistory = async (
   }));
 };
 
-export const quotaSeries = (limit: QuotaLimit, checkedAt: string) => {
+export const quotaSeries = (limit: QuotaLimit, checkedAt: string, displayedAt = Date.parse(checkedAt)) => {
   const now = Date.parse(checkedAt);
   const reset = limit.resetsAt ? Date.parse(limit.resetsAt) : NaN;
   const duration = (limit.windowMinutes ?? 0) * 60000;
@@ -122,14 +123,13 @@ export const quotaSeries = (limit: QuotaLimit, checkedAt: string) => {
   // Every series starts at zero visually; the anchor is never saved as an observation.
   if (history[0]?.time !== start || history[0]?.used !== 0) history.unshift({ time: start, used: 0 });
   const end = Number.isFinite(reset) && reset > now ? reset : now;
-  const elapsed = now - start;
+  const prediction = forecastLimit(limit, now, displayedAt);
   const used = 100 - limit.remainingPercent;
-  const forecast =
-    knownPeriod && elapsed > 0
-      ? [
-          { time: now, used },
-          { time: end, used: (used * duration) / elapsed },
-        ]
-      : [];
+  const forecast = prediction
+    ? [
+        { time: now, used },
+        { time: end, used: prediction.projectedPercent },
+      ]
+    : [];
   return { history, forecast, start, end };
 };

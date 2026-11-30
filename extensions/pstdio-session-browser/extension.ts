@@ -7,7 +7,6 @@ import {
   defineNavigationTree,
   definePage,
   definePlacement,
-  defineSchedule,
   defineView,
   defineViewMenu,
   l10n,
@@ -25,6 +24,7 @@ import { changeHeads, readChange } from "./src/changes";
 import { connectionRefresh } from "./src/controls";
 import { copySessionId } from "./src/copy-session-id";
 import { copySessionNickname } from "./src/copy-session-nickname";
+import { quotaHistory, quotas } from "./src/legacy-quotas";
 import { listSessionLinks } from "./src/linked-resources";
 import { nativeSubmissionIndex } from "./src/native-submission";
 import {
@@ -41,7 +41,6 @@ import {
 } from "./src/navigation";
 import { quotaAvailability } from "./src/quota-availability";
 import { quotaRestart, quotaRestartHook } from "./src/quota-restart";
-import { quotas } from "./src/quotas/commands";
 import { pinSession, sessionPinsChanged, sessionPinsIndex } from "./src/session-pins";
 import { composerControls, readSnapshot } from "./src/snapshot";
 import { conversationTab } from "./src/tab";
@@ -101,25 +100,6 @@ const sessions = definePage({
   path: "conversations",
   mode: workbenchModes.project,
   main: { kind: "group", default: compose.ref },
-  slots: [],
-});
-const quotasView = defineView({
-  id: "quotas",
-  title: l10n("quotas.title", "Quotas"),
-  icon: "gauge",
-  body: {
-    kind: "webview",
-    entry: packageAsset("./src/quotas/view.tsx", import.meta.url),
-    capabilities: ["commands.execute"],
-  },
-});
-const quotasPage = definePage({
-  id: "quotas",
-  title: l10n("quotas.title", "Quotas"),
-  icon: "gauge",
-  path: "quotas",
-  mode: workbenchModes.project,
-  main: { kind: "view", view: quotasView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
 const session = definePage({
@@ -183,17 +163,10 @@ export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   storageIndexes: [nativeSubmissionIndex, sessionPinsIndex],
   hooks: [quotaRestartHook],
-  schedules: [
-    defineSchedule({
-      id: "quota-history",
-      title: l10n("quotas.schedule", "Record quota history"),
-      schedule: "0 * * * *",
-      command: quotas.ref,
-    }),
-  ],
   commands: [
     askAgent,
     quotas,
+    quotaHistory,
     changeHeads,
     readChange,
     quotaRestart,
@@ -213,18 +186,11 @@ export default defineExtension({
     resolve,
     watch,
   ],
-  views: [conversation, list, links, quotasView],
-  pages: [sessions, compose, session, draft, quotasPage],
+  views: [conversation, list, links],
+  pages: [sessions, compose, session, draft],
   placements: [viewer],
   viewMenus: [defineViewMenu({ id: "session.resources", owner: conversation.ref, view: links.ref, side: "right" })],
   navigationItems: [
-    defineNavigationItem({
-      id: "quotas",
-      owner: workbenchModes.project,
-      label: l10n("quotas.title", "Quotas"),
-      icon: "gauge",
-      action: { kind: "page", page: quotasPage.ref },
-    }),
     defineNavigationItem({
       id: "sessions",
       owner: workbenchModes.project,
