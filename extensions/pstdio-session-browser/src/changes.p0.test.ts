@@ -155,3 +155,47 @@ test("a historical conversation without tracked positions establishes revision z
     observedChangeQuestionId: null,
   });
 });
+
+test("a receipt the host cannot issue yet leaves the conversation readable", async () => {
+  const session = {
+    createdAt: "created",
+    status: "awaiting_input",
+    changePositions: { input: { id: "question", position: 1 } },
+  };
+  const ctx = makeCommandContext({
+    storage: createMemoryStorage(),
+    params: {},
+    overrides: {
+      resources: {
+        // Cloud knows the session's device before its synced record arrives.
+        observeChange: async () => {
+          throw new Error("Resource device is unavailable.");
+        },
+      },
+    },
+  });
+  expect(await renderedObservation(ctx, "s", session, [], "question")).toMatchObject({
+    observedChange: null,
+    observedChangeQuestionId: "approval:question",
+  });
+});
+
+test("a changed reader still fails the observation so the read reconnects", async () => {
+  const session = {
+    createdAt: "created",
+    status: "awaiting_input",
+    changePositions: { input: { id: "question", position: 1 } },
+  };
+  const ctx = makeCommandContext({
+    storage: createMemoryStorage(),
+    params: {},
+    overrides: {
+      resources: {
+        observeChange: async () => {
+          throw new Error("Reader changed.");
+        },
+      },
+    },
+  });
+  await expect(renderedObservation(ctx, "s", session, [], "question")).rejects.toThrow("Reader changed.");
+});

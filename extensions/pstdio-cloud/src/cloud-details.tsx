@@ -1,13 +1,13 @@
-import { HStack, Stack, Text } from "@chakra-ui/react";
+import { HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { commandRef } from "@pstdio/sdk/extensions";
-import { PopoverHeader } from "@pstdio/ui";
+import { PopoverHeader, ScrollArea, Tooltip } from "@pstdio/ui";
 import { useState } from "react";
-import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
 import { CloudIcon, CloudLabel } from "./cloud-label";
 import { CloudProjectRecovery } from "./cloud-project-recovery";
-import { SyncActivity } from "./sync-activity";
+import { cloudStatus } from "./status";
+import { SyncActivity, SyncProgress } from "./sync-activity";
 import { useCloud } from "./use-cloud";
 
 // The workbench's public settings command opens the registered panel in the shared settings surface.
@@ -15,16 +15,29 @@ const openSettings = commandRef<{ panelId: string }, void>({ extensionId: "pstdi
 
 export const CloudDetails = (props: { projectId?: string }) => {
   const { projectId } = props;
-  const { client, t } = useCloudContext();
-  const { data, online, error, refresh } = useCloud(projectId, true);
+  const { client } = useCloudContext();
+  const cloud = useCloud(projectId, true);
+  const openCloudSettings = () =>
+    client.navigation.open({
+      kind: "command",
+      target: { command: openSettings, params: { panelId: "pstdio.cloud.settings-panel.cloud" } },
+    });
+  return <CloudDetailsView {...cloud} projectId={projectId} openSettings={openCloudSettings} />;
+};
+
+interface CloudDetailsViewProps extends ReturnType<typeof useCloud> {
+  projectId?: string;
+  openSettings(): Promise<unknown>;
+}
+
+export const CloudDetailsView = (props: CloudDetailsViewProps) => {
+  const { projectId, data, online, error, refresh, openSettings } = props;
+  const { t } = useCloudContext();
   const [navigationError, setNavigationError] = useState<string>();
   const navigate = async () => {
     setNavigationError(undefined);
     try {
-      await client.navigation.open({
-        kind: "command",
-        target: { command: openSettings, params: { panelId: "pstdio.cloud.settings-panel.cloud" } },
-      });
+      await openSettings();
     } catch (cause) {
       setNavigationError(String(cause));
     }
@@ -32,51 +45,65 @@ export const CloudDetails = (props: { projectId?: string }) => {
   const earlyAccess = data?.account.features?.relay;
   const connected =
     data && earlyAccess && ["synced", "waiting-to-sync", "first-download-incomplete"].includes(data.sync.state);
+  const status = cloudStatus(data?.account, data?.sync, data?.project, online);
+  const settingsLabel = t("settings.open", "Cloud settings");
   return (
-    <Stack gap="0">
-      <PopoverHeader icon={<CloudIcon name="cloud" />} title={t("popover.title", "Prompt Studio Cloud")} />
-      <Stack gap="md" px="md" pb="sm" position="relative">
-        <CloudLabel data={data} online={online} error={error ?? data?.project?.error} />
-        {data && <SyncActivity sync={data.sync} projectId={projectId} />}
-        {projectId && data && earlyAccess && <CloudProjectRecovery data={data} refresh={refresh} />}
-        {connected && (
+    <Stack gap="0" minH="0" maxH="100dvh" overflow="hidden" position="relative">
+      <PopoverHeader
+        icon={<CloudIcon name="cloud" />}
+        title={t("popover.title", "Prompt Studio Cloud")}
+        flexShrink="0"
+        actions={
+          <Tooltip content={settingsLabel}>
+            <IconButton size="2xs" variant="ghost" aria-label={settingsLabel} onClick={() => void navigate()}>
+              <CloudIcon name="settings" />
+            </IconButton>
+          </Tooltip>
+        }
+      />
+      <ScrollArea minH="0" contentProps={{ paddingX: "md", paddingBottom: "sm" }}>
+        <Stack gap="md">
           <Stack gap="xs">
             <Text textStyle="label/S/medium" color="fg.muted">
-              {t("devices.title", "Devices")}
+              {t("account.title", "Account")}
             </Text>
-            {data.devices
-              .filter((device) => device.online)
-              .map((device) => (
-                <HStack key={device.id} justify="space-between">
-                  <HStack gap="xs">
-                    <CloudIcon name={device.current ? "laptop" : "monitor"} />
-                    <Text>{device.name}</Text>
-                  </HStack>
-                  <Text color="fg.muted">
-                    {device.current ? t("devices.current", "This device") : t("devices.online", "Online")}
-                  </Text>
-                </HStack>
-              ))}
+            <HStack gap="xs">
+              <CloudIcon name="user-round" />
+              <Text textStyle="label/S/regular">
+                {data?.account.login?.email ??
+                  (data?.account.login ? t("status.signedIn", "Signed in") : t("account.signedOut", "Not signed in"))}
+              </Text>
+            </HStack>
           </Stack>
-        )}
-        <Stack gap="xs">
-          <Text textStyle="label/S/medium" color="fg.muted">
-            {t("account.title", "Account")}
-          </Text>
-          <HStack gap="xs">
-            <CloudIcon name="user-round" />
-            <Text>
-              {data?.account.login?.email ??
-                (data?.account.login ? t("status.signedIn", "Signed in") : t("account.signedOut", "Not signed in"))}
-            </Text>
-          </HStack>
+          {connected && (
+            <Stack gap="xs">
+              <Text textStyle="label/S/medium" color="fg.muted">
+                {t("devices.title", "Devices")}
+              </Text>
+              {data.devices
+                .filter((device) => device.online)
+                .map((device) => (
+                  <HStack key={device.id} justify="space-between">
+                    <HStack gap="xs">
+                      <CloudIcon name={device.current ? "laptop" : "monitor"} />
+                      <Text textStyle="label/S/regular">{device.name}</Text>
+                    </HStack>
+                    <Text textStyle="label/S/regular" color="fg.muted">
+                      {device.current ? t("devices.current", "This device") : t("devices.online", "Online")}
+                    </Text>
+                  </HStack>
+                ))}
+            </Stack>
+          )}
+          <Stack gap="xs">
+            <CloudLabel data={data} online={online} error={error ?? data?.project?.error} />
+            {data && earlyAccess && status?.active && <SyncProgress sync={data.sync} />}
+            {projectId && data && earlyAccess && <CloudProjectRecovery data={data} refresh={refresh} />}
+          </Stack>
+          {data && <SyncActivity sync={data.sync} />}
         </Stack>
-        <Button size="sm" variant="outline" alignSelf="flex-start" onClick={() => void navigate()}>
-          <CloudIcon name="settings" />
-          {t("settings.open", "Cloud settings")}
-        </Button>
-        {navigationError && <CloudError message={navigationError} onClose={() => setNavigationError(undefined)} />}
-      </Stack>
+      </ScrollArea>
+      {navigationError && <CloudError message={navigationError} onClose={() => setNavigationError(undefined)} />}
     </Stack>
   );
 };

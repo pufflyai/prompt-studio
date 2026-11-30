@@ -4,9 +4,11 @@ import { useCloudContext } from "./cloud-context";
 import { cloudStatus } from "./status";
 import type { useCloud } from "./use-cloud";
 
-export const CloudIcon = (props: { name: string; compact?: boolean }) => {
-  const { name } = props;
-  return <Icon as={resolveIconComponent(name)} boxSize={props.compact ? "3.5" : "4"} aria-hidden="true" />;
+export const CloudIcon = (props: { name: string; compact?: boolean; color?: string }) => {
+  const { name, color } = props;
+  return (
+    <Icon as={resolveIconComponent(name)} boxSize={props.compact ? "3.5" : "4"} color={color} aria-hidden="true" />
+  );
 };
 
 const CloudStatusIcon = (props: { status?: ReturnType<typeof cloudStatus>; active?: boolean; error?: string }) => {
@@ -82,7 +84,7 @@ export const CloudLabel = (props: { data: ReturnType<typeof useCloud>["data"]; o
   return (
     <HStack gap="xs" color={color} title={error}>
       <CloudStatusIcon status={status} active={data?.signingIn || status?.active} error={error} />
-      <Text textStyle="label/XS/regular" whiteSpace="nowrap">
+      <Text textStyle="label/XS" whiteSpace="nowrap">
         {label}
       </Text>
     </HStack>

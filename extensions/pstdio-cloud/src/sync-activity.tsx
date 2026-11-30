@@ -1,117 +1,140 @@
-import { HStack, Stack, Text } from "@chakra-ui/react";
-import type { ProjectSyncStatus } from "@pstdio/sdk/extensions";
-import { ScrollArea, SegmentedControl } from "@pstdio/ui";
+import { Box, Progress as ProgressBar, Spinner, Stack, Text } from "@chakra-ui/react";
+import type { ProjectSyncFile, ProjectSyncSource, ProjectSyncStatus } from "@pstdio/sdk/extensions";
+import { TreeList, type TreeListNode } from "@pstdio/ui";
 import { useState } from "react";
-import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
-import { CloudError } from "./cloud-error";
-import { SyncFileRow, type SyncFileWithSource } from "./sync-file-row";
+import { CloudIcon } from "./cloud-label";
 import { syncPhaseLabel } from "./sync-phase";
 
-// Unfinished transfers come first so the rows that change stay at the top of the list.
-const fileStatusOrder = { active: 0, failed: 1, queued: 2, completed: 3 } as const;
+const percent = (completed: number, total: number) => Math.min(100, Math.floor((completed / total) * 100));
 
-export const SyncActivity = (props: { sync: ProjectSyncStatus; projectId?: string }) => {
-  const { sync, projectId } = props;
-  const { client, t } = useCloudContext();
-  const [tab, setTab] = useState("files");
-  const [retrying, setRetrying] = useState<string>();
-  const [error, setError] = useState<string>();
-  const sources = sync.sources ?? [];
-  const files: SyncFileWithSource[] = sources
-    .flatMap((source) => source.files.map((file) => ({ ...file, source })))
-    .sort((left, right) => fileStatusOrder[left.status] - fileStatusOrder[right.status]);
-  const retry = async (sourceId: string) => {
-    setRetrying(sourceId);
-    setError(undefined);
-    try {
-      await client.account.retryProjectSyncSource(sourceId, projectId);
-    } catch (cause) {
-      setError(String(cause));
-    } finally {
-      setRetrying(undefined);
-    }
-  };
-  if (!sync.sources) return null;
+/** One bar for the whole project: document download first, then pending file bytes, otherwise indeterminate. */
+export const syncProgress = (sync: ProjectSyncStatus) => {
+  const download = sync.download;
+  if (download?.total && download.completed < download.total) return percent(download.completed, download.total);
+  const files = (sync.sources ?? [])
+    .flatMap((source) => source.files)
+    .filter((file) => file.status === "active" || file.status === "queued");
+  const total = files.reduce((sum, file) => sum + file.totalBytes, 0);
+  if (!total) return null;
+  return percent(
+    files.reduce((sum, file) => sum + file.completedBytes, 0),
+    total,
+  );
+};
+
+// Ark names the bar by its percentage.
+export const SyncProgress = (props: { sync: ProjectSyncStatus }) => {
   return (
-    <Stack gap="sm" position="relative">
-      <SegmentedControl
-        alignSelf="flex-start"
-        aria-label={t("activity.title", "Sync activity")}
-        value={tab}
-        onValueChange={setTab}
-        options={[
-          { value: "files", label: t("activity.files", "Files") },
-          { value: "data", label: t("activity.data", "Project data") },
-        ]}
-      />
-      <ScrollArea maxH="sm">
-        {tab === "files" ? (
-          <Stack gap="2xs">
-            {files.length === 0 && (
-              <Text textStyle="paragraph/XS/regular" color="fg.muted">
-                {t("activity.noFiles", "No files are transferring.")}
-              </Text>
-            )}
-            {files.map((file) => (
-              <SyncFileRow key={`${file.source.id}:${file.id}`} file={file} />
-            ))}
-          </Stack>
-        ) : (
-          <Stack gap="sm">
-            {sources.map((source) => (
-              <Stack key={source.id} gap="2xs">
-                <HStack justify="space-between" gap="sm">
-                  <Text textStyle="label/XS/medium" truncate>
-                    {source.name ?? source.id}
-                  </Text>
-                  <Text textStyle="paragraph/XS/regular" color="fg.muted" title={source.error} flexShrink={0}>
-                    {!source.connected
-                      ? t("activity.offline", "Waiting for connection")
-                      : t(`activity.phase.${source.phase}`, syncPhaseLabel(source.phase))}
-                  </Text>
-                </HStack>
-                {source.download && (
-                  <Text textStyle="paragraph/XS/regular" color="fg.muted">
-                    {t("activity.documents", "{{completed}} internal sync documents ready · Total {{total}}", {
-                      completed: source.download.completed,
-                      total: source.download.total ?? t("activity.unknown", "not known yet"),
-                    })}
-                  </Text>
-                )}
-                {source.lastProgressAt && (
-                  <Text textStyle="paragraph/XS/regular" color="fg.muted">
-                    {t("activity.lastProgress", "Last progress: {{time}}", {
-                      time: new Date(source.lastProgressAt).toLocaleString(),
-                    })}
-                  </Text>
-                )}
-                {source.startedAt && source.completedAt && (
-                  <Text textStyle="paragraph/XS/regular" color="fg.muted">
-                    {t("activity.elapsed", "Completed in {{seconds}} seconds", {
-                      seconds: ((Date.parse(source.completedAt) - Date.parse(source.startedAt)) / 1000).toFixed(1),
-                    })}
-                  </Text>
-                )}
-                {source.canRetry && (source.busy || source.error || !source.downloaded) && (
-                  <Button
-                    size="2xs"
-                    variant="outline"
-                    alignSelf="flex-start"
-                    disabled={!!retrying}
-                    onClick={() => void retry(source.id)}
-                  >
-                    {retrying === source.id
-                      ? t("activity.retrying", "Cancelling previous work before retry…")
-                      : t("activity.retrySource", "Retry {{source}}", { source: source.name ?? source.id })}
-                  </Button>
-                )}
-              </Stack>
-            ))}
-          </Stack>
-        )}
-      </ScrollArea>
-      {error && <CloudError message={error} onClose={() => setError(undefined)} />}
+    <ProgressBar.Root size="xs" value={syncProgress(props.sync)}>
+      <ProgressBar.Track>
+        <ProgressBar.Range />
+      </ProgressBar.Track>
+    </ProgressBar.Root>
+  );
+};
+
+type Translate = ReturnType<typeof useCloudContext>["t"];
+
+const sourceIcon = (source: ProjectSyncSource) => {
+  if (!source.connected) return <CloudIcon name="wifi-off" />;
+  if (source.error) return <CloudIcon name="triangle-alert" color="fg.warning" />;
+  if (source.busy || !source.downloaded) return <Spinner size="xs" />;
+  return <CloudIcon name="circle-check" color="fg.success" />;
+};
+
+const Progress = (props: { value: string }) => (
+  <Text textStyle="label/S/regular" color="fg.muted">
+    {props.value}
+  </Text>
+);
+
+// States show as icons; their words stay in the row's tooltip. Only progress numbers are written out.
+const fileNode = (t: Translate, sourceId: string, file: ProjectSyncFile): TreeListNode => {
+  const name = file.name ?? t("activity.unnamedFile", "File (name unavailable)");
+  const direction =
+    file.direction === "download"
+      ? t("activity.download", "Cloud → This device")
+      : t("activity.upload", "This device → Cloud");
+  const percentLabel = file.totalBytes ? `${percent(file.completedBytes, file.totalBytes)}%` : "";
+  let icon = <CloudIcon name={file.direction === "download" ? "cloud-download" : "cloud-upload"} color="fg.muted" />;
+  let state = percentLabel;
+  if (file.status === "queued") {
+    icon = <CloudIcon name="clock" color="fg.muted" />;
+    state = t("activity.file.queued", "Queued");
+  }
+  if (file.status === "completed") {
+    icon = <CloudIcon name="circle-check" color="fg.success" />;
+    state = t("activity.file.completed", "Completed");
+  }
+  if (file.status === "failed") {
+    icon = <CloudIcon name="triangle-alert" color="fg.warning" />;
+    state = t("activity.file.failed", "Failed");
+  }
+  return {
+    id: `${sourceId}:${file.id}`,
+    label: name,
+    rowVariant: "file",
+    icon,
+    tooltip: [name, direction, state].filter(Boolean).join(" · "),
+    endContent: file.status === "active" && percentLabel ? <Progress value={percentLabel} /> : undefined,
+  };
+};
+
+const sourceNode = (t: Translate, source: ProjectSyncSource): TreeListNode => {
+  const name = source.name ?? source.id;
+  const state = source.connected
+    ? t(`activity.phase.${source.phase}`, syncPhaseLabel(source.phase))
+    : t("activity.offline", "Waiting for connection");
+  const download = source.download;
+  const progress =
+    source.connected && download?.total && download.completed < download.total
+      ? `${download.completed}/${download.total}`
+      : "";
+  return {
+    id: source.id,
+    label: name,
+    rowVariant: "file",
+    icon: sourceIcon(source),
+    tooltip: [name, state, source.error].filter(Boolean).join(" · "),
+    endContent: progress ? <Progress value={progress} /> : undefined,
+    // Newest transfers are reported last.
+    children: [...source.files].reverse().map((file) => fileNode(t, source.id, file)),
+  };
+};
+
+/** Project data owners as file-tree rows; a row with transfers expands to its files, newest first. */
+export const SyncActivity = (props: { sync: ProjectSyncStatus }) => {
+  const { sync } = props;
+  const { t } = useCloudContext();
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const sources = sync.sources;
+  // Only pending sync work belongs here; folder setup and other project problems have their own alert.
+  const pending =
+    sync.state !== "synced" ||
+    sources?.some(
+      (source) =>
+        source.busy ||
+        source.error ||
+        source.files.some((file) => file.status === "active" || file.status === "queued"),
+    );
+  if (!sources?.length || !pending) return null;
+  return (
+    <Stack gap="xs">
+      <Text textStyle="label/S/medium" color="fg.muted">
+        {t("activity.data", "Project data")}
+      </Text>
+      {/* Full-bleed like the sidebar tree: its own inset and row padding line rows up with the heading. */}
+      <Box mx="-md" my="-xs">
+        <TreeList
+          sections={[{ id: "project-data", collapsible: false, nodes: sources.map((source) => sourceNode(t, source)) }]}
+          expandedSectionIds={["project-data"]}
+          expandedNodeIds={expanded}
+          onToggleNode={(id) =>
+            setExpanded(expanded.includes(id) ? expanded.filter((item) => item !== id) : [...expanded, id])
+          }
+        />
+      </Box>
     </Stack>
   );
 };

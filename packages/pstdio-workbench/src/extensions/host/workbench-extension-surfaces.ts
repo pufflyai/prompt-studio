@@ -57,6 +57,7 @@ export const registerWebviewPanels = (
               (settingsPanel) => settingsPanel.id === renderInput.instance.panelId && settingsPanel.parentPanelId,
             );
             let sizing = renderInput.sizing;
+            const statusBar = renderInput.statusBar ?? renderInput.panel.region === "status";
             if (renderInput.panel.region === "status") sizing = "content-width";
             if (embedded) sizing = "content-height";
             const slotKind = input.metadata.settingsPanels.some(
@@ -69,6 +70,7 @@ export const registerWebviewPanels = (
               renderBridgeWebviewFrame({
                 visible: renderInput.visible,
                 sizing,
+                statusBar,
                 context: {
                   workbench: renderInput.workbench,
                   webviewId: panel.id,

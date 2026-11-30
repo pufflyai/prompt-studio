@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Button } from "./button";
 import { CloudContext } from "./cloud-context";
 import type { cloudCommands } from "./project-state";
-import { SyncActivity } from "./sync-activity";
+import { SyncActivity, SyncProgress } from "./sync-activity";
 
-export default { title: "Cloud/Sync activity", description: "Synthetic sources; retry never changes a project." };
+export default { title: "Cloud/Sync activity", description: "Synthetic project data sources and file transfers." };
 
 const modes = ["Waiting", "Downloading", "Uploading", "Offline", "Synced"] as const;
 export const DownloadDetails = () => {
@@ -29,6 +29,15 @@ export const DownloadDetails = () => {
         files: active
           ? [
               {
+                id: "older",
+                name: "older-transcript.json",
+                direction: "download",
+                status: "completed",
+                byteLength: 1200,
+                completedBytes: 1228,
+                totalBytes: 1228,
+              },
+              {
                 id: "draft",
                 name: "draft-draft.json",
                 direction: mode === "Uploading" ? "upload" : "download",
@@ -40,14 +49,20 @@ export const DownloadDetails = () => {
             ]
           : [],
       },
+      {
+        id: "core",
+        name: "Project information",
+        phase: "ready",
+        connected: mode !== "Offline",
+        busy: false,
+        downloaded: true,
+        files: [],
+      },
     ],
   };
   const client = createWebviewClient<typeof cloudCommands>({
     extensionId: "pstdio.pstdio-cloud",
-    call: async <T,>() => {
-      setMode("Downloading");
-      return undefined as T;
-    },
+    call: async <T,>() => undefined as T,
     onEvent: () => () => {},
   });
   return (
@@ -72,7 +87,8 @@ export const DownloadDetails = () => {
             </Button>
           ))}
         </HStack>
-        <SyncActivity sync={sync} projectId="synthetic" />
+        {active && <SyncProgress sync={sync} />}
+        <SyncActivity sync={sync} />
       </Stack>
     </CloudContext>
   );

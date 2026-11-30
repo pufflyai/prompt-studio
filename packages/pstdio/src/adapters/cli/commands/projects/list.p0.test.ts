@@ -83,3 +83,45 @@ test.each([false, true, undefined])("Cloud listing preserves membership certaint
     { id: "local-copy", name: "Downloaded notes", presence: membershipKnown === false ? "unknown" : "local" },
   ]);
 });
+
+test.each([
+  false,
+  true,
+])("Cloud listing identifies local and team projects when membership certainty is %s", async (membershipKnown) => {
+  const log = mock();
+  const project = {
+    id: "unknown-project",
+    name: "Unverified",
+    shorthand: "U",
+    selected_agents: [],
+    default_agent_id: null,
+    default_agent_model: null,
+    startup_script: null,
+    created_at: "2026-01-15T00:00:00.000Z",
+    updated_at: "2026-01-15T00:00:00.000Z",
+    deleted_at: null,
+  };
+  const handler = createHandler({
+    log,
+    listProjects: async () => [
+      project,
+      { ...project, id: "local-project", name: "Local notes" },
+      { ...project, id: "team-project", name: "Team notes" },
+    ],
+    listCloudProjects: async () => ({
+      projects: [],
+      deletions: [],
+      membershipKnown,
+      localProjectIds: ["local-project"],
+      teamProjectIds: ["team-project"],
+    }),
+  });
+
+  await handler({ cloud: true, _: [], $0: "pstdio" });
+
+  expect(JSON.parse(log.mock.calls[0][0]).projects).toEqual([
+    { id: "unknown-project", name: "Unverified", presence: membershipKnown ? "local" : "unknown" },
+    { id: "local-project", name: "Local notes", presence: "local" },
+    { id: "team-project", name: "Team notes", presence: "unknown" },
+  ]);
+});

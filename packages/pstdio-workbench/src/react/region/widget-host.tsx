@@ -29,6 +29,7 @@ interface WorkbenchWidgetHostProps {
   widget?: RegisteredWidgetContribution | RegisteredPlaceholderContribution;
   region?: WorkbenchRegion;
   sizing?: WorkbenchPanelRenderInput["sizing"];
+  statusBar?: boolean;
   visible?: WorkbenchPanelRenderInput["visible"];
   placementOpen?: WorkbenchPanelRenderInput["placementOpen"];
   placementSelected?: WorkbenchPanelRenderInput["placementSelected"];
@@ -157,6 +158,7 @@ export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
               viewId: view?.id,
               refresh,
               sizing: props.sizing,
+              statusBar: props.statusBar ?? props.region === "status",
               visible: props.visible,
               placementOpen: props.placementOpen,
               placementSelected: props.placementSelected,

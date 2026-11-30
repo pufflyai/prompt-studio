@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { ExtensionSetupWarning } from "pstdio-api-contracts";
+import { apiLogger } from "../../../lib/logger";
 import { traceSetupPhase } from "../../../lib/setup-phase";
 import { AccountRequestError } from "../../../services/account/native-account";
 import type { AppRouteHandler } from "../../../types";
@@ -13,7 +14,12 @@ import {
   retryProjectExtensions,
   setupProjectExtensions,
 } from "../project-extension-setup";
-import { initializeProjectWorkspace, resolveInitialWorkspace, withFolderCreation } from "../project-folder";
+import {
+  initializeProjectWorkspace,
+  projectWorkspaceNeedsSetup,
+  resolveInitialWorkspace,
+  withFolderCreation,
+} from "../project-folder";
 
 export const createProjectRoute = createRoute({
   method: "post",
@@ -54,11 +60,17 @@ const openExistingProject = async (
   let extensionWarnings: ExtensionSetupWarning[] = [];
   // Opening a worktree folder opens its project; only the project folder has setup to repair.
   if (owner.is_default) {
-    if (owner.setup_error || owner.initializing || owner.provider_state !== "ready")
-      await initializeProjectWorkspace(deps, project.id, initial.initial, async () => {
-        extensionWarnings = await retryProjectExtensions(deps, project.id);
-        return extensionWarnings;
-      });
+    if (projectWorkspaceNeedsSetup(owner))
+      await initializeProjectWorkspace(
+        deps,
+        project.id,
+        initial.initial,
+        async () => {
+          extensionWarnings = await retryProjectExtensions(deps, project.id);
+          return extensionWarnings;
+        },
+        { onlyWhenNeeded: true },
+      );
     else if (owner.root_path) {
       try {
         await ensureWorkspaceConfig(owner.root_path, owner.root_path, owner.id, project.id, deps);
@@ -96,16 +108,30 @@ const createProjectInFolder = async (
   // projects to discover. Concurrent first requests join the install queue.
   const preparationWarnings = existingProjects.length === 0 ? await prepareDefaultProjectExtensions(deps) : [];
   let extensionWarnings: ExtensionSetupWarning[] = preparationWarnings;
-  const id = team ? crypto.randomUUID() : undefined;
-  if (team && id) await team.reserve(id);
-  const project = await deps.projectService.create({ name: initial.name, ...(id && { id }) }, async (project) => {
-    await initializeProjectWorkspace(deps, project.id, initial.initial, async () => {
-      extensionWarnings = [...preparationWarnings, ...(await setupProjectExtensions(deps, project.id, false))];
-      if (input.agents)
-        await applyProjectHarnessSelection(deps, { projectId: project.id, selectedHarnessIds: input.agents });
-      return extensionWarnings;
+  const id = crypto.randomUUID();
+  if (team) await team.reserve(id);
+  else await deps.accountService.registerLocalProject(id);
+  const project = await deps.projectService
+    .create({ id, name: initial.name }, async (project) => {
+      await initializeProjectWorkspace(deps, project.id, initial.initial, async () => {
+        extensionWarnings = [...preparationWarnings, ...(await setupProjectExtensions(deps, project.id, false))];
+        if (input.agents)
+          await applyProjectHarnessSelection(deps, { projectId: project.id, selectedHarnessIds: input.agents });
+        return extensionWarnings;
+      });
+    })
+    .catch(async (error) => {
+      if (!team)
+        await deps.accountService
+          .forgetLocalProject(id)
+          .catch((cleanupError) =>
+            apiLogger.warn(
+              { error: cleanupError, projectId: id },
+              "Could not clear local ownership after creation failed",
+            ),
+          );
+      throw error;
     });
-  });
   await team?.sync(project.id);
   const response = { ...toProjectResponse(project), created: true };
   return context.json(
