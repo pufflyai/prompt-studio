@@ -12,6 +12,8 @@ export interface Pair {
   sourceArchiveSha256?: string;
   kubectl: string;
   namespace: string;
+  /** UID of the namespace's kube-root-ca.crt ConfigMap; binds test/down to the original cluster. */
+  cluster?: string;
   name: string;
   deadline: string;
   provisioning?: { role: "owner" | "member"; command: string };

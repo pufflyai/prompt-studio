@@ -23,8 +23,8 @@ receives database/object-store credentials and storage access. Cleanup removes t
 - Bun and `pst`, from a project linked to the configured Remote Testing companion.
 - `pst pocketcoder.remote-testing status` reports available. The native runtime descriptor is read from the configured `PSTDIO_HOME` (default `~/.pstdio`); explicit `PSTDIO_API_URL` and `PSTDIO_API_TOKEN` overrides must identify the same operator used by `pst`. These credentials stay on the local machine.
 - A configured `kubectl` executable or wrapper with access to that controller's namespace. The runner
-  needs permission to create/delete its own Job, Services, Secret and NetworkPolicies, and exec into the two workspace
-  pods. It does not change controller deployments or use the shared browser preview bridge.
+  needs permission to create/delete its own Job, Services, Secret and NetworkPolicies, exec into the two workspace
+  pods, and read the namespace's `kube-root-ca.crt` ConfigMap. Its UID binds `test` and `down` to the original cluster; they refuse to run if kubectl now targets another one. It does not change controller deployments or use the shared browser preview bridge.
 - Network access from both workspace pods to the namespace's disposable services and the package
   registry. The runner copies a checksummed Git archive through the configured Kubernetes transport, then bootstraps a detached app process in a separate source directory with a finite workspace Job deadline. The source build installs the frozen monorepo dependencies and builds the dashboard. Its build home, temporary files and package cache use the owned disk-backed workspace rather than the image's small memory-backed `/tmp`.
 

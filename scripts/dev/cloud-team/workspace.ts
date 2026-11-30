@@ -42,6 +42,11 @@ const close = async () => {
     }),
   );
 };
+// No owned service may start after shutdown begins; close() would never stop it.
+const start = (args: string[]) => {
+  if (closing) throw new Error("Shutdown requested before startup finished");
+  children.push(Bun.spawn(args, { env, stdout: "inherit", stderr: "inherit" }));
+};
 process.once("SIGTERM", () => {
   void close();
 });
@@ -59,39 +64,26 @@ try {
           }).catch(() => null)
         )?.ok,
     );
-    children.push(
-      Bun.spawn(["bun", "services/account-manager/scripts/cloud-team.ts"], {
-        env,
-        stdout: "inherit",
-        stderr: "inherit",
-      }),
-    );
+    start(["bun", "services/account-manager/scripts/cloud-team.ts"]);
     await until("real manager", async () => {
       const response = await fetch(`${config.managerOrigin}/health`, { tls: { ca: config.cert } }).catch(() => null);
       return response?.ok;
     });
-    children.push(
-      Bun.spawn(["bun", "services/relay/scripts/cloud-team.ts"], { env, stdout: "inherit", stderr: "inherit" }),
-    );
+    start(["bun", "services/relay/scripts/cloud-team.ts"]);
   }
-  children.push(
-    Bun.spawn(
-      [
-        "bun",
-        "--conditions=source",
-        "packages/pstdio/src/index.ts",
-        "serve",
-        "--foreground",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "3030",
-        "--owner",
-        "persistent",
-      ],
-      { env, stdout: "inherit", stderr: "inherit" },
-    ),
-  );
+  start([
+    "bun",
+    "--conditions=source",
+    "packages/pstdio/src/index.ts",
+    "serve",
+    "--foreground",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "3030",
+    "--owner",
+    "persistent",
+  ]);
   await until("native runtime", async () => {
     const runtime = await Bun.file(`${home}/.pstdio/runtime.json`)
       .json()

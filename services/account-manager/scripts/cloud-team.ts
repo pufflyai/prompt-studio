@@ -61,16 +61,17 @@ const auth = createManagerAuthentication(
 const manager = createAccountManager(databaseUrl);
 const oauth = await createOAuthCodeFixture();
 const handler = createManagerHandler(auth, config.managerOrigin);
+// Write trust before listening: the relay starts once /health answers and reads this file only once.
+await Bun.write(
+  `${directory}/trust.json`,
+  JSON.stringify({ issuer: config.managerOrigin, audience: config.relayOrigin, jwks: await auth.jwks() }),
+);
 const server = Bun.serve({
   hostname: "0.0.0.0",
   port: 8443,
   tls: { cert: Bun.file(`${directory}/ca.pem`), key: Bun.file(`${directory}/key.pem`) },
   fetch: handler,
 });
-await Bun.write(
-  `${directory}/trust.json`,
-  JSON.stringify({ issuer: config.managerOrigin, audience: config.relayOrigin, jwks: await auth.jwks() }),
-);
 const subjects = { owner: crypto.randomUUID(), member: crypto.randomUUID() };
 const signIn = async (url: string, role: "owner" | "member") => {
   const login = new URL(url);

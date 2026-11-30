@@ -13,9 +13,10 @@ export const createActorLauncher =
     await evidence(pair, `provisioning ${role} Cloud Workspace`);
     // Acquire the companion's real claim; its bounded holder never touches the app's private source root.
     const holder = `exec bun -e 'await Bun.sleep(${minutes * 60_000})' # cloud-team:${pair.id}:${role}`;
-    pair.provisioning = { role, command: holder };
-    await save();
-    const reserved = await reserve(pair, holder, minutes);
+    const reserved = await reserve(pair, holder, minutes, async () => {
+      pair.provisioning = { role, command: holder };
+      await save();
+    });
     const created = { id: reserved.environmentId };
     pair[role] = { workspaceId: created.id, runId: reserved.runId, pod: "" };
     delete pair.provisioning;
@@ -110,7 +111,9 @@ export const createActorLauncher =
         .then((path) => evidence(pair, "startup diagnostics saved", { role, path }))
         .catch((diagnosticError) =>
           evidence(pair, "startup diagnostics unavailable", { role, error: String(diagnosticError) }),
-        );
+        )
+        // Evidence is best-effort here; the bootstrap error stays the reported cause.
+        .catch(() => {});
       throw error;
     }
     await evidence(pair, `${role} Cloud workspace ready`, { workspaceId: created.id });

@@ -19,7 +19,8 @@ const projectContext = async () => {
 
 // Same public endpoint/authentication as pst. A cold, queued launch can exceed Bun's default idle timeout.
 // Keep the finite request allowance; never retry a non-idempotent provisioning request after a lost response.
-export const reserve = async (pair: Pair, holder: string, minutes: number) => {
+// beforeDispatch journals the holder only after local preparation succeeds, immediately before the request.
+export const reserve = async (pair: Pair, holder: string, minutes: number, beforeDispatch: () => Promise<void>) => {
   const context = await projectContext();
   const home = process.env.HOME?.trim() || homedir();
   let configured = process.env.PSTDIO_HOME?.trim() || join(home, ".pstdio");
@@ -34,6 +35,7 @@ export const reserve = async (pair: Pair, holder: string, minutes: number) => {
   const token =
     process.env.PSTDIO_API_TOKEN ?? (origin === runtime?.origin.replace(/\/$/, "") ? runtime.token : undefined);
   if (!token) throw new Error("No native credential for the configured operator origin");
+  await beforeDispatch();
   const response = await fetch(
     `${origin}/v1/projects/${encodeURIComponent(context.projectId)}/extensions/commands/pocketcoder.remote-testing.command.run/execute`,
     {

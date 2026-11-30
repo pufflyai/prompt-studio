@@ -3,6 +3,8 @@ import type { Actor, Pair } from "./types";
 
 export const kube = (pair: Pair, args: string[], input?: string | Uint8Array) =>
   command([pair.kubectl, "--namespace", pair.namespace, ...args], input);
+export const clusterIdentity = async (pair: Pair) =>
+  (await kube(pair, ["get", "configmap", "kube-root-ca.crt", "-o", "jsonpath={.metadata.uid}"])).trim();
 export const exec = (pair: Pair, actor: Actor, args: string[], input?: string | Uint8Array) =>
   kube(pair, ["exec", "-i", actor.pod, "--", ...args], input);
 export const request = async <T>(pair: Pair, actor: Actor, path: string, body?: unknown, method?: string) =>
@@ -116,6 +118,13 @@ export const provision = async (pair: Pair, secrets: { database: string; access:
     },
   ];
   await kube(pair, ["create", "-f", "-"], JSON.stringify({ apiVersion: "v1", kind: "List", items: documents }));
+  // kubectl wait fails at once when the Job controller has not created the pod yet.
+  await until(
+    "disposable storage pod created",
+    async () =>
+      JSON.parse(await kube(pair, ["get", "pods", "-l", `pstdio.cloud-team-run=${pair.id}`, "-o", "json"])).items
+        .length > 0,
+  );
   await kube(pair, [
     "wait",
     "--for=condition=Ready",
@@ -194,14 +203,15 @@ export const configureActorNetwork = async (pair: Pair, actor: Actor, role: "own
 };
 
 export const assertActorReservation = async (actor: Actor) => {
+  // Read environments before runs: a run still running afterwards also held the workspace when it was seen busy.
+  const environments = JSON.parse(
+    await command(["pst", "pocketcoder.remote-testing", "environments", "list"]),
+  ) as Array<{ id: string; busy: boolean }>;
   const runs = JSON.parse(await command(["pst", "pocketcoder.remote-testing", "runs", "list"])) as Array<{
     environmentId: string;
     runId: string;
     status: string;
   }>;
-  const environments = JSON.parse(
-    await command(["pst", "pocketcoder.remote-testing", "environments", "list"]),
-  ) as Array<{ id: string; busy: boolean }>;
   const environment = environments.find((item) => item.id === actor.workspaceId);
   const own = runs.find((run) => run.runId === actor.runId && run.environmentId === actor.workspaceId);
   const conflict = runs.some(

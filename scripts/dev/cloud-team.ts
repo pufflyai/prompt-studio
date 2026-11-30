@@ -2,12 +2,12 @@ import { createHash, randomBytes } from "node:crypto";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { assertActorReservation, assertPairReservations, kube, provision } from "./cloud-team/infra";
+import { assertActorReservation, assertPairReservations, clusterIdentity, kube, provision } from "./cloud-team/infra";
 import { createActorLauncher } from "./cloud-team/launch";
 import { recoverProvisioning } from "./cloud-team/operator";
 import { command, setExecutionSignal, until } from "./cloud-team/process";
 import { evidence, setup, verify } from "./cloud-team/scenario";
-import type { Pair } from "./cloud-team/types";
+import type { Actor, Pair } from "./cloud-team/types";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -41,7 +41,29 @@ if (!Number.isInteger(minutes) || minutes < 10 || minutes > 120) throw new Error
 let pair: Pair;
 if (mode === "test" || mode === "down") {
   if (!values.directory) throw new Error("--directory is required");
-  pair = JSON.parse(await readFile(resolve(values.directory, "state.json"), "utf8"));
+  const saved = JSON.parse(await readFile(resolve(values.directory, "state.json"), "utf8")) as Pair;
+  // Never act on a damaged checkpoint: a missing run ID would make label cleanup match nothing yet pass.
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const validActor = (actor?: Actor) =>
+    actor === undefined ||
+    (uuid.test(actor.workspaceId) &&
+      (actor.runId === undefined || uuid.test(actor.runId)) &&
+      typeof actor.pod === "string");
+  if (
+    typeof saved?.id !== "string" ||
+    !uuid.test(saved.id) ||
+    saved.name !== `ct-${saved.id.slice(0, 12)}` ||
+    typeof saved.kubectl !== "string" ||
+    typeof saved.namespace !== "string" ||
+    typeof saved.deadline !== "string" ||
+    !validActor(saved.owner) ||
+    !validActor(saved.member)
+  )
+    throw new Error("Saved state is incomplete or invalid; refusing to act on it");
+  pair = { ...saved, directory: resolve(values.directory) };
+  // An empty result from another cluster must never pass as cleanup.
+  if (pair.cluster && (await clusterIdentity(pair)) !== pair.cluster)
+    throw new Error("kubectl now targets a different cluster or namespace than this run; refusing");
 } else {
   const id = crypto.randomUUID();
   const source = resolve(values.source!);
@@ -69,11 +91,14 @@ if (mode === "test" || mode === "down") {
 }
 let saving = Promise.resolve();
 const save = () => {
-  saving = saving.then(async () => {
-    const temporary = `${pair.directory}/state.pending.json`;
-    await writeFile(temporary, JSON.stringify(pair, null, 2), { mode: 0o600 });
-    await rename(temporary, `${pair.directory}/state.json`);
-  });
+  // A failed checkpoint is reported to its caller but never blocks later ones.
+  saving = saving
+    .catch(() => {})
+    .then(async () => {
+      const temporary = `${pair.directory}/state.pending.json`;
+      await writeFile(temporary, JSON.stringify(pair, null, 2), { mode: 0o600 });
+      await rename(temporary, `${pair.directory}/state.json`);
+    });
   return saving;
 };
 await save();
@@ -179,6 +204,8 @@ try {
         throw new Error("Configure Cloud Workspaces / Remote Testing on the operator device first");
       const secret = () => randomBytes(32).toString("hex");
       const credentials = { database: secret(), access: secret(), secret: secret() };
+      pair.cluster = await clusterIdentity(pair);
+      await save();
       await evidence(pair, "starting disposable PostgreSQL and object storage");
       await provision(pair, credentials);
       const certificate = `${pair.directory}/ca.pem`;
@@ -249,6 +276,9 @@ try {
   if (failure) console.error(`Cleanup also failed: ${String(error)}`);
   else failure = { error };
 } finally {
-  await save();
+  await save().catch((error) => {
+    if (failure) console.error(`Saving final state also failed: ${String(error)}`);
+    else failure = { error };
+  });
 }
 if (failure) throw failure.error;
