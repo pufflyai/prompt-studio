@@ -1,7 +1,7 @@
 import { CloseButton, HStack, Input, Stack } from "@chakra-ui/react";
 import type { DeviceLogin, TeamAccount } from "@pstdio/sdk/extensions";
 import { ScopedDialog as Dialog, Portal } from "@pstdio/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
@@ -21,6 +21,14 @@ export const TeamEnrollment = (props: TeamEnrollmentProps) => {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // A request that finishes after its dialog closed must not close or replace a newer dialog.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   return (
     <Dialog.Root open onOpenChange={({ open }) => !open && close()} size="sm" placement="center">
       <Portal>
@@ -37,7 +45,13 @@ export const TeamEnrollment = (props: TeamEnrollmentProps) => {
             </Dialog.Header>
             <Dialog.Body>
               {mode === "join" ? (
-                <TeamJoin login={login} close={close} joined={joined} />
+                <TeamJoin
+                  login={login}
+                  close={close}
+                  joined={(accountId) => {
+                    if (open.current) joined(accountId);
+                  }}
+                />
               ) : (
                 <Stack
                   gap="sm"
@@ -49,9 +63,15 @@ export const TeamEnrollment = (props: TeamEnrollmentProps) => {
                     setError(undefined);
                     void client.account
                       .createTeam(name.trim(), { accountId: login.accountId, managerOrigin: login.managerOrigin })
-                      .then(created)
-                      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
-                      .finally(() => setBusy(false));
+                      .then((team) => {
+                        if (open.current) created(team);
+                      })
+                      .catch((cause: unknown) => {
+                        if (open.current) setError(cause instanceof Error ? cause.message : String(cause));
+                      })
+                      .finally(() => {
+                        if (open.current) setBusy(false);
+                      });
                   }}
                 >
                   <Input

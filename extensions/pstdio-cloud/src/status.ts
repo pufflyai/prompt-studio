@@ -14,6 +14,29 @@ const sourceStatus = (sync: ProjectSyncStatus) => {
   }
 };
 
+/**
+ * Relay access and management rights for the open project. A team project whose team is missing from the
+ * account (for example while the manager is offline) keeps the account-level relay until the team resolves;
+ * controls that need team data stay limited to explicit project grants.
+ */
+export const cloudProjectAccount = (account: AccountStatus | undefined, projectId: string | undefined) => {
+  const owningTeamId = projectId
+    ? (account?.teamProjectOwners?.[projectId] ?? account?.teamProjects?.[projectId])
+    : undefined;
+  const owningTeam = account?.teamAccounts?.find((team) => team.accountId === owningTeamId);
+  const projectRelay = owningTeam ? Boolean(owningTeam.features.relay) : account?.features?.relay;
+  return {
+    owningTeamId,
+    owningTeamName: owningTeam?.name,
+    projectRelay,
+    canManageProject:
+      projectRelay &&
+      (!owningTeamId ||
+        owningTeam?.role === "owner" ||
+        Boolean(projectId && account?.teamProjects?.[projectId] === owningTeamId)),
+  };
+};
+
 export const cloudStatus = (
   account: AccountStatus | undefined,
   sync: ProjectSyncStatus | undefined,

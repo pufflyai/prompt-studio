@@ -20,7 +20,8 @@ export const TeamAccounts = (props: { account: AccountStatus }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const team = account.teamAccounts?.find(({ accountId }) => accountId === selected);
-  const enabled = selected ? team?.features.relay : account.features?.relay;
+  // A selection that leaves the account falls back to Personal in both the picker and the access label.
+  const enabled = team ? team.features.relay : account.features?.relay;
   let access = t("access.comingSoon", "Coming soon");
   if (account.features === null) access = t("access.loading", "Checking Cloud access…");
   if (enabled) access = t("access.enabled", "Early access enabled");
@@ -32,7 +33,7 @@ export const TeamAccounts = (props: { account: AccountStatus }) => {
             <CloudIcon name="shield-check" />
             <Text textStyle="label/M/medium">{t("access.title", "Cloud access")}</Text>
           </HStack>
-          <TeamPicker teams={account.teamAccounts ?? []} selected={selected} onSelect={select} personal />
+          <TeamPicker teams={account.teamAccounts ?? []} selected={team?.accountId ?? ""} onSelect={select} personal />
           <Text color="fg.muted">{access}</Text>
           {team?.role === "owner" && enabled && (
             <Button

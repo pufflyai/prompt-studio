@@ -34,6 +34,17 @@ test("Cloud status toggles and opens its app-wide settings with keyboard recover
   await expect(providers).toBeHidden();
   await expect(signIn).toBeFocused();
   await expect(settings.getByText("Not signed in", { exact: true })).toBeVisible();
+  // Choosing a provider disables Sign in while the request runs; focus must come back once it is enabled.
+  await page.route("**/v1/account/login", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.fulfill({ status: 503, json: { error: "Sign-in is unavailable" } });
+  });
+  await signIn.press("Enter");
+  await providers.getByRole("button", { name: "Sign in with Google", exact: true }).press("Enter");
+  await expect(providers).toBeHidden();
+  await expect(signIn).toBeEnabled();
+  await expect(signIn).toBeFocused();
+  await page.unroute("**/v1/account/login");
   await page.keyboard.press("Escape");
   await expect(page.locator('iframe[title="Cloud"]')).toBeHidden();
   await expect(status.getByTestId("cloud-status-item")).toBeVisible();

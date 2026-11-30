@@ -1,4 +1,3 @@
-import type { AccountStatus } from "@pstdio/sdk/extensions";
 import {
   useScopedQueries,
   useWebviewCommandQuery,
@@ -9,6 +8,7 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useCloudContext } from "./cloud-context";
 import { createCloudQueries } from "./cloud-queries";
 import type { CloudProjectState } from "./project-state";
+import { cloudProjectAccount } from "./status";
 
 const subscribeConnectivity = (listener: () => void) => {
   window.addEventListener("online", listener);
@@ -19,24 +19,6 @@ const subscribeConnectivity = (listener: () => void) => {
   };
 };
 const isOnline = () => navigator.onLine;
-
-const cloudProjectAccount = (account: AccountStatus | undefined, projectId: string | undefined) => {
-  const owningTeamId = projectId
-    ? (account?.teamProjectOwners?.[projectId] ?? account?.teamProjects?.[projectId])
-    : undefined;
-  const owningTeam = account?.teamAccounts?.find((team) => team.accountId === owningTeamId);
-  const projectRelay = owningTeamId ? Boolean(owningTeam?.features.relay) : account?.features?.relay;
-  return {
-    owningTeamId,
-    owningTeamName: owningTeam?.name,
-    projectRelay,
-    canManageProject:
-      projectRelay &&
-      (!owningTeamId ||
-        owningTeam?.role === "owner" ||
-        Boolean(projectId && account?.teamProjects?.[projectId] === owningTeamId)),
-  };
-};
 
 export const useCloud = (projectId: string | undefined, includeDevices: boolean) => {
   const { client } = useCloudContext();

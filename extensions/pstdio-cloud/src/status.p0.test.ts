@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AccountStatus, ProjectSyncStatus } from "@pstdio/sdk/extensions";
-import { cloudStatus } from "./status";
+import { cloudProjectAccount, cloudStatus } from "./status";
 
 const account: AccountStatus = {
   login: { managerOrigin: "https://account.test", relayOrigin: "https://relay.test", accountId: "a", deviceId: "d" },
@@ -88,5 +88,23 @@ describe("Cloud status", () => {
     expect(
       cloudStatus(account, { ...initial, sources: [{ ...source, files: [{ ...file, direction: "download" }] }] }).key,
     ).toBe("downloading");
+  });
+
+  test("uses the owning team's relay and keeps account relay while that team is unresolved", () => {
+    const team = { accountId: "team", name: "Studio", role: "member" as const, features: { relay: false } };
+    const owned = { ...account, teamProjectOwners: { project: "team" }, teamProjects: { project: "team" } };
+    expect(cloudProjectAccount({ ...owned, teamAccounts: [team] }, "project")).toEqual({
+      owningTeamId: "team",
+      owningTeamName: "Studio",
+      projectRelay: false,
+      canManageProject: false,
+    });
+    // The team list is missing while the manager is offline: progress stays visible and grants still apply.
+    expect(cloudProjectAccount(owned, "project")).toMatchObject({ projectRelay: true, canManageProject: true });
+    expect(cloudProjectAccount({ ...owned, teamProjects: {} }, "project")).toMatchObject({
+      projectRelay: true,
+      canManageProject: false,
+    });
+    expect(cloudProjectAccount(account, "project")).toMatchObject({ projectRelay: true, canManageProject: true });
   });
 });
