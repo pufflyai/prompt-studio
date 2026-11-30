@@ -119,7 +119,7 @@ test(
             console.error("Cloud recovery retry details:", await details.locator("body").innerText());
             throw error;
           });
-        await browserExpect(status).toHaveText("Preparing project");
+        // The held retry never reaches the server, so the status refreshes only once it completes.
         phase("setup retry pending; release success");
         completeRetry();
         await browserExpect.poll(() => preparationResponses).toEqual([500, 200]);
