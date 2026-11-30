@@ -134,7 +134,7 @@ export const createInstalledExtensionSourcesDBService = (
     return updated ?? null;
   };
 
-  const updateRegistration = async (id: string, input: UpdateRegistrationInput) => {
+  const updateRegistration = async (id: string, input: UpdateRegistrationInput, expectedUpdatedAt?: string) => {
     const current = await get(id);
     if (input.extension_id || current?.last_error_json?.code === "extension_identity_conflict")
       await migrateIdentity(input.extension_id ?? current!.extension_id);
@@ -154,10 +154,13 @@ export const createInstalledExtensionSourcesDBService = (
         input.manifest_json = { ...input.manifest_json, name: canonicalInstallName(owner) };
     }
     const timestamp = nowTimestamp();
+    const identity = eq(installed_extension_sources.id, id);
     const [updated] = await db
       .update(installed_extension_sources)
       .set({ ...input, updated_at: timestamp })
-      .where(eq(installed_extension_sources.id, id))
+      .where(
+        expectedUpdatedAt ? and(identity, eq(installed_extension_sources.updated_at, expectedUpdatedAt)) : identity,
+      )
       .returning();
     return updated ?? null;
   };

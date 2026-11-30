@@ -117,6 +117,60 @@ test("keeps an explicit upgrade when discovery reads metadata and hashes across 
   expect(record?.instance.enabled).toBe(true);
 });
 
+test("keeps an explicit upgrade when old discovery is already registering a legacy source", async () => {
+  const project = await projectService.create({ name: "Legacy extension upgrade" });
+  const staleWrite = Promise.withResolvers<void>();
+  const releaseStaleWrite = Promise.withResolvers<void>();
+  const concurrentService = createExtensionService({
+    sourceExists: () => true,
+    extensionInstancesService,
+    installedExtensionSourcesService: {
+      ...installedExtensionSourcesService,
+      updateRegistration: async (...args) => {
+        if (args[1].source_hash === "old-content") {
+          staleWrite.resolve();
+          await releaseStaleWrite.promise;
+        }
+        return installedExtensionSourcesService.updateRegistration(...args);
+      },
+    },
+    extensionUserDataService,
+    recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
+    projectService,
+  });
+  const old = createServiceInput(project.id, {
+    sourceKind: "git",
+    sourceRef: "https://example.test/tools@old#planner",
+    version: "0.0.1",
+    manifest: { enginesPstdio: "^0.0.9" },
+  });
+  const enabled = await concurrentService.enableInstalledSourceForProject(old);
+  const discovery = concurrentService.syncInstalledSourceForProject({ ...old, sourceHash: "old-content" });
+  try {
+    const reachedWrite = await Promise.race([staleWrite.promise.then(() => true), discovery.then(() => false)]);
+    expect(reachedWrite).toBe(true);
+    await concurrentService.registerInstalledSource({
+      ...old,
+      sourceHash: "new-content",
+      sourceRef: "https://example.test/tools@new#planner",
+      version: "2.0.0",
+      manifest: { enginesPstdio: "^0.6.0" },
+    });
+  } finally {
+    releaseStaleWrite.resolve();
+    await discovery;
+  }
+  const current = await concurrentService.getProjectExtensionInstance(project.id, enabled.instance.id);
+  expect(current?.installedSource).toMatchObject({
+    id: enabled.installedSource.id,
+    source_hash: "new-content",
+    source_ref: "https://example.test/tools@new#planner",
+    version: "2.0.0",
+    manifest_json: { enginesPstdio: "^0.6.0" },
+  });
+  expect(current?.instance.enabled).toBe(true);
+});
+
 test("notifies watchers when an enabled extension is reinstalled with identical bytes", async () => {
   const source = await mkdtemp(join(tmpdir(), "extension-reinstall-"));
   try {
