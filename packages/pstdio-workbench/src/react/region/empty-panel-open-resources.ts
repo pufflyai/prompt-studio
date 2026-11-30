@@ -3,10 +3,8 @@ import type {
   ResourceRef,
   WorkbenchCompositionAddablePanel,
   WorkbenchCore,
-  WorkbenchPanelRegion,
   WorkbenchResourceSearchRequest,
 } from "../../core";
-import { openPanelWidget } from "./panel-widget-open";
 
 export interface OpenResourceChoice {
   kind: string;
@@ -66,7 +64,6 @@ const createResourceSearch = (
 // "Open <kind>" beside the panel's own action when a search provider lists that kind.
 export const listOpenResourceChoices = (
   workbench: WorkbenchCore,
-  region: WorkbenchPanelRegion,
   panels: readonly WorkbenchCompositionAddablePanel[],
 ) => {
   const searchable = new Set(
@@ -76,17 +73,14 @@ export const listOpenResourceChoices = (
   const titles = new Set(panels.map((panel) => panel.contribution.title.toLowerCase()));
   const choices = new Map<string, OpenResourceChoice>();
   for (const panel of panels) {
-    // A panel opened by its own command decides what it shows, so it cannot be bound to a chosen resource.
-    if (panel.contribution.openCommand) continue;
+    const open = panel.openResource;
+    if (!open) continue;
     for (const kind of panel.contribution.resourceKinds ?? []) {
       const registered = workbench.resources.getKind(kind);
       if (choices.has(kind) || !registered || !searchable.has(kind)) continue;
       const name = registered.label.toLowerCase();
       const label = `Open ${name}`;
       if (titles.has(label.toLowerCase())) continue;
-      // Without the panel's own creation action, the widget opens bound to the chosen resource.
-      const open = (resource: ResourceRef) =>
-        openPanelWidget({ workbench, widget: panel.contribution, region, resource, pinned: panel.pinned });
       choices.set(kind, {
         kind,
         label,

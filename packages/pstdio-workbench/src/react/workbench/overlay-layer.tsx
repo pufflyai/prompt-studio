@@ -149,6 +149,17 @@ const PageDialogBody = (props: PageDialogBodyProps) => {
   );
 };
 
+const PageDialogHeader = ({ title, closable }: { title: string; closable: boolean }) => (
+  <Dialog.Header>
+    <Dialog.Title>{title}</Dialog.Title>
+    {closable ? (
+      <Dialog.CloseTrigger asChild>
+        <CloseButton size="sm" aria-label={`Close ${title}`} />
+      </Dialog.CloseTrigger>
+    ) : null}
+  </Dialog.Header>
+);
+
 interface WorkbenchOverlayLayerProps {
   workbench: WorkbenchCore;
 }
@@ -189,7 +200,7 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
   const { open, placement } = renderState;
   const widget = widgets[placement.contributionId];
   if (!widget) return null;
-  const overlayConfig = resolveOverlayDialogConfig(placement, widget?.config);
+  const overlayConfig = resolveOverlayDialogConfig(placement, widget.config);
   const {
     contentHeight,
     contentMaxHeight,
@@ -199,7 +210,7 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
     showHeader,
     ...dialogRootConfig
   } = overlayConfig;
-  const renderer = widget ? renderers[widget.rendererId] : undefined;
+  const renderer = renderers[widget.rendererId];
   const canCloseOverlay = open && placement.closable === true;
   const closeLabel = placement.title ?? widget?.title ?? "overlay";
   const pageDialog = Boolean(placement.pageContext);
@@ -267,16 +278,7 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
           >
             {pageDialog ? (
               <>
-                {pageHeader ? (
-                  <Dialog.Header>
-                    <Dialog.Title>{closeLabel}</Dialog.Title>
-                    {canCloseOverlay ? (
-                      <Dialog.CloseTrigger asChild>
-                        <CloseButton size="sm" aria-label={`Close ${closeLabel}`} />
-                      </Dialog.CloseTrigger>
-                    ) : null}
-                  </Dialog.Header>
-                ) : null}
+                {pageHeader ? <PageDialogHeader title={closeLabel} closable={canCloseOverlay} /> : null}
                 <PageDialogBody fill={pageLayout.fill}>{body}</PageDialogBody>
               </>
             ) : (

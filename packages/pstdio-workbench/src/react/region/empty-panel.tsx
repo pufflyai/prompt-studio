@@ -38,7 +38,7 @@ export const EmptyPanel = (props: EmptyPanelProps) => {
   const targets = keyboard.active || keyboard.preview ? workbench.keyboard.listNumberedTargets() : [];
   const { activeModeId, modes } = useWorkbenchStore(workbench.modes.store, (state) => state);
   useWorkbenchStore(workbench.commandPaletteResources.store, (state) => state.providers);
-  const openChoices = listOpenResourceChoices(workbench, region, panels);
+  const openChoices = listOpenResourceChoices(workbench, panels);
   // A declared mode must resolve before its page and available tabs can render.
   if (!activeModeId && Object.keys(modes).length > 0) return null;
   if (!panels.length) return <EmptyState title="No tabs available" />;
