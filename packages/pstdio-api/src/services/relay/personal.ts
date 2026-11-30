@@ -109,7 +109,7 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
     attemptSignal.throwIfAborted();
     publisher.prepare(prepared.personal, liveIn(prepared.personal));
     if (prepared.renewed || prepared.recreated) {
-      liveReceiver.reset();
+      readers.reset();
       readAll = true;
       remoteIndexChanged = true;
       progress.invalidate();
@@ -139,7 +139,7 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
     onStatusChange: () => {
       if (!connection.status().connected) {
         readAll = true;
-        liveReceiver.reset();
+        readers.reset();
       }
       input.statusChanged?.();
     },

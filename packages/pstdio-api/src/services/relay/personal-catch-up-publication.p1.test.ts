@@ -3,7 +3,9 @@ import { createLiveConnection, type LiveConnection } from "pstdio-sync/relay";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { inertSessionChannelHooks } from "../../features/sessions/session-store.test-utils";
 import { createTestApp } from "../../test-utils/create-test-app";
+import { historyNamespace } from "../personal-history/log-files";
 import { startRelayPersonalHistory } from "./personal";
+import { personalReadSliceMs } from "./personal-context";
 
 type App = Awaited<ReturnType<typeof createTestApp>>;
 
@@ -55,7 +57,9 @@ test("a device publishes its new sessions while it is still reading another devi
   try {
     const project = await existing.deps.projectService.create({ name: "Joined project" });
     await joining.deps.projectService.create({ id: project.id, name: project.name });
-    for (let index = 0; index < 4; index++) await savedSession(existing, project.id, `Existing ${index}`);
+    const existingSessions: string[] = [];
+    for (let index = 0; index < 4; index++)
+      existingSessions.push(await savedSession(existing, project.id, `Existing ${index}`));
     const start = async (app: App) => {
       const { environmentId: deviceId } = await app.deps.environmentService.get();
       const status = await app.deps.accountService.status();
@@ -107,14 +111,25 @@ test("a device publishes its new sessions while it is still reading another devi
     // The joining device read one conversation and is waiting for the next.
     await until(() => held.length === 1);
     // Reading had its slice, so the next local change gets a turn after this conversation.
-    await Bun.sleep(1100);
+    await Bun.sleep(personalReadSliceMs + 100);
     const created = await savedSession(joining, project.id, "Created while joining");
     held[0]!();
     await until(async () =>
       (await existing.deps.personalHistoryService.sessions(project.id)).some((row) => row.id === created),
     );
     // The joining device still had conversations to read when its session arrived.
-    expect((await syncs[1]!.status()).downloaded).toBe(false);
+    const joiningSync = syncs[1]!;
+    expect((await joiningSync.status()).downloaded).toBe(false);
+    // Once its reads continue, the joining device finishes the existing device's history.
+    released = true;
+    for (const release of held) release();
+    const namespace = historyNamespace({ projectId: project.id, accountId: "owner", managerOrigin: peer.origin });
+    await until(async () => {
+      const logs = await Promise.all(
+        existingSessions.map((id) => joining.deps.personalHistoryService.logs.read(namespace, id)),
+      );
+      return logs.every((messages) => messages.length === 1) && (await joiningSync.status()).downloaded;
+    });
   } finally {
     released = true;
     for (const release of held) release();

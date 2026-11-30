@@ -54,7 +54,7 @@ export const capturePersonalIndex = async (
 
 // Reading other devices' logs can take hours when a device joins a project with thousands of sessions. Local changes
 // get a turn after each slice of reading, so this device keeps publishing its own sessions meanwhile.
-const personalReadSliceMs = 1000;
+export const personalReadSliceMs = 1000;
 
 export const remotePersonalSessions = async (history: PersonalHistoryStore, deviceId: string) =>
   (await history.readRecords("sessions"))
@@ -132,29 +132,36 @@ export const createPersonalReaders = (
   });
 
   const requested = new Map<string, { format?: "append-log-v1" }>();
-  // Logs a yielding read left unread, and the remote heads they were compared with.
-  let unread: { heads?: string; ids: string[] } = { ids: [] };
+  // Logs a read left for local changes, and the heads it compared them with.
+  let unread: { heads: Map<string, number>; ids: string[] } | undefined;
   const catchUp = async (
     id: string,
     personal: SyncSpace,
     relay: (id: string) => DocumentRelay,
     format?: "append-log-v1",
+    stop?: () => boolean,
   ) => {
     const request = { format };
     requested.set(id, request);
-    await receiver.read([id], personal, relay, format);
-    if (requested.get(id) === request) requested.delete(id);
+    const complete = await receiver.read([id], personal, relay, format, stop);
+    if (complete && requested.get(id) === request) requested.delete(id);
+    return complete;
   };
   return {
     liveReceiver,
     requestLog: (id: string, format?: "append-log-v1") => requested.set(id, { format }),
     catchUp,
     /** A read stopped for local changes left logs unread. */
-    unread: () => unread.ids.length > 0,
+    unread: () => Boolean(unread),
+    /** New keys or a lost connection: compare every remote session again. */
+    reset() {
+      liveReceiver.reset();
+      unread = undefined;
+    },
     /**
-     * Reads other devices' logs that are behind. After a slice of reading, it stops once `localPending` reports work.
-     * While no remote head moved, the next call continues with the logs left unread instead of comparing every remote
-     * session again.
+     * Reads other devices' logs that are behind. After a slice of reading, and at least one page, it stops between
+     * pages once `localPending` reports work. The next call continues with the logs left unread and compares only the
+     * remote sessions whose head moved; once those are read, it compares every remote session again.
      */
     async readLogs(
       personal: SyncSpace,
@@ -163,24 +170,39 @@ export const createPersonalReaders = (
       localPending: () => boolean,
     ) {
       const { history } = context;
-      const started = performance.now();
-      const remote = await remotePersonalSessions(history, deviceId);
-      const heads = await history.readHeads();
-      const remoteHeads = remote.map((id) => `${id}:${heads.get(id) ?? 0}`).join();
-      const behind = unread.heads === remoteHeads ? unread.ids : await receiver.behind(remote, heads);
-      const reading = [...new Set([...requested.keys(), ...behind])];
-      progress.receive(own, remote, new Set(reading));
-      statusChanged?.();
-      for (const [index, id] of reading.entries()) {
-        if (localPending() && performance.now() - started >= personalReadSliceMs) {
-          unread = { heads: remoteHeads, ids: reading.slice(index) };
-          return;
-        }
-        await catchUp(id, personal, relay, requested.get(id)?.format);
-        progress.received(id);
+      let saved = unread;
+      let started: number | undefined;
+      const stop = () => localPending() && performance.now() - started! >= personalReadSliceMs;
+      while (true) {
+        const remote = await remotePersonalSessions(history, deviceId);
+        const heads = await history.readHeads();
+        const present = new Set(remote);
+        const previous = saved;
+        const behind = previous
+          ? [
+              ...previous.ids.filter((id) => present.has(id)),
+              ...(await receiver.behind(
+                remote.filter((id) => previous.heads.get(id) !== heads.get(id)),
+                heads,
+              )),
+            ]
+          : await receiver.behind(remote, heads);
+        const reading = [...new Set([...requested.keys(), ...behind])];
+        progress.receive(own, remote, new Set(reading));
         statusChanged?.();
+        started ??= performance.now();
+        for (const [index, id] of reading.entries()) {
+          if ((index > 0 && stop()) || !(await catchUp(id, personal, relay, requested.get(id)?.format, stop))) {
+            unread = { heads, ids: reading.slice(index) };
+            return;
+          }
+          progress.received(id);
+          statusChanged?.();
+        }
+        unread = undefined;
+        if (!saved) return;
+        saved = undefined;
       }
-      unread = { ids: [] };
     },
   };
 };
