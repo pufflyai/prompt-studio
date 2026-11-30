@@ -37,7 +37,7 @@ export type EnableInstalledSourceInput = {
   version?: string | null;
 };
 
-export type SyncInstalledSourceInput = EnableInstalledSourceInput;
+export type SyncInstalledSourceInput = Omit<EnableInstalledSourceInput, "installation" | "preparedRevision">;
 
 export type RegisterInstalledSourceInput = Omit<EnableInstalledSourceInput, "projectId">;
 

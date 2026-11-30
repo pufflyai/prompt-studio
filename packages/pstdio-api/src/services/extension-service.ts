@@ -42,16 +42,6 @@ import { uninstallProjectExtension as uninstallProjectExtensionImpl } from "./ex
 
 export type { PruneProjectExtensionInstancesInput } from "./extension-prune";
 
-// Discovery reads metadata and hashes separately. A folder swap can pair stale
-// metadata with the new hash. A loaded, versioned source owns its accepted metadata.
-const keepDiscoveredRegistration = (
-  existing: { source_hash: string | null; status: string; version: string | null },
-  input: RegisterInstalledSourceInput,
-) =>
-  existing.source_hash &&
-  input.sourceHash &&
-  (existing.source_hash !== input.sourceHash || (existing.status === "loaded" && existing.version !== null));
-
 export const createExtensionService = (deps: ExtensionServiceDeps) => {
   const { listEnabledSourcesForProject, hasEnabledProjectSource, listProjectInstances, getProjectExtensionInstance } =
     createExtensionSourceReaders(deps);
@@ -104,20 +94,6 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
     installedSource: Awaited<ReturnType<typeof registerInstalledSource>>,
   ) => {
     return deps.extensionInstancesService.findByScopeInstalledSource("project", input.projectId, installedSource.id);
-  };
-
-  // Discovery must never adopt. A folder that changed on disk is an offer the user takes from the
-  // extension panel; until then the project keeps running the source it already accepted.
-  const attachInstalledSource = async (
-    input: RegisterInstalledSourceInput,
-    notify: Parameters<typeof registerSource>[1],
-  ) => {
-    const existing = await deps.installedExtensionSourcesService.getBySourcePath(input.sourcePath);
-    if (existing && keepDiscoveredRegistration(existing, input)) {
-      return { installedSource: existing, created: false };
-    }
-
-    return registerSource(input, notify);
   };
 
   const assertProjectExists = async (projectId: string) => {
@@ -196,7 +172,7 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
     mutateSourceAndRefresh(input.sourcePath, async (notify) => {
       if (!(deps.sourceExists ?? existsSync)(input.sourcePath)) return null;
       await assertProjectExists(input.projectId);
-      const { installedSource, created } = await attachInstalledSource(input, notify);
+      const { installedSource, created } = await registerSource(input, notify, "discovery");
       // The user's existing installation outlives the last project that used it.
       const preserveSource = !created && relative(pstdioExtensionsRoot(), dirname(installedSource.source_path)) === "";
       return attachUnlessRemoved(deps, input.projectId, installedSource, attachProjectInstance, preserveSource);
