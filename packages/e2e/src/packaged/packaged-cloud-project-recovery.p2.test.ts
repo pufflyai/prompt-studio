@@ -46,7 +46,9 @@ test(
         await page.route(
           new RegExp(`/v1/projects/${project.id}/extensions/commands/[^/]*project-state/execute$`),
           async (route) => {
-            const response = await route.fetch();
+            // A late status read can outlive the runtime during cleanup.
+            const response = await route.fetch().catch(() => undefined);
+            if (!response) return route.abort().catch(() => {});
             if (!setupFailed) return route.fulfill({ response });
             const body = await response.json();
             const value = { state: "failed", error: "The project folder could not be created." };
