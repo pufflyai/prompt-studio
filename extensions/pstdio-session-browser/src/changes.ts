@@ -46,7 +46,8 @@ export const observedSessionChange = async (
 
 // An older host can still open the same conversation without the optional receipt capability.
 // The receipt only marks the conversation seen. While Cloud is still syncing another device's
-// session the host cannot issue one yet; the conversation stays readable and a later frame retries.
+// session the host cannot issue one yet; the conversation stays readable and the next frame or
+// reopening retries. Other failures, such as a changed reader, still end the read so it reconnects.
 export const observeRenderedSession = async (
   ctx: { resources: object; projectId: string },
   id: string,
@@ -58,8 +59,9 @@ export const observeRenderedSession = async (
   if (!stamp || !owner?.observeChange) return null;
   try {
     return await owner.observeChange({ type: "session", extensionId: "pstdio", projectId: ctx.projectId, id }, stamp);
-  } catch {
-    return null;
+  } catch (error) {
+    if (/unavailable/i.test(error instanceof Error ? error.message : String(error))) return null;
+    throw error;
   }
 };
 

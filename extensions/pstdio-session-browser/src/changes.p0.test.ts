@@ -179,3 +179,23 @@ test("a receipt the host cannot issue yet leaves the conversation readable", asy
     observedChangeQuestionId: "approval:question",
   });
 });
+
+test("a changed reader still fails the observation so the read reconnects", async () => {
+  const session = {
+    createdAt: "created",
+    status: "awaiting_input",
+    changePositions: { input: { id: "question", position: 1 } },
+  };
+  const ctx = makeCommandContext({
+    storage: createMemoryStorage(),
+    params: {},
+    overrides: {
+      resources: {
+        observeChange: async () => {
+          throw new Error("Reader changed.");
+        },
+      },
+    },
+  });
+  await expect(renderedObservation(ctx, "s", session, [], "question")).rejects.toThrow("Reader changed.");
+});
