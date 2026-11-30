@@ -64,7 +64,10 @@ test("the quota popover expands in place and keeps all harnesses reachable", asy
   await expect(reading).toHaveAttribute("aria-valuenow", "18");
 });
 
-test("the status widget reads the active session after navigation", async ({ page, request }) => {
+test("switching sessions keeps the last quota reading and a stable status widget while loading", async ({
+  page,
+  request,
+}) => {
   const harness = "pstdio.workbench-fixture.harness.fake";
   const created = await request.post("/v1/projects", {
     data: folderProjectInput({ name: "Contextual quotas", agents: [harness] }),
@@ -76,18 +79,58 @@ test("the status widget reads the active session after navigation", async ({ pag
   });
   expect(started.ok()).toBe(true);
   const session = await started.json();
+  const allowResponse = Promise.withResolvers<void>();
+  await page.route("**/extensions/commands/pstdio.agent-quotas.command.status/execute", async (route) => {
+    const isNewSession = route.request().postDataJSON()?.params?.sessionId === session.id;
+    if (isNewSession) {
+      await allowResponse.promise;
+    }
+    const reading = isNewSession
+      ? { id: "harness-open-code", label: "OpenCode", short: "OpenCode", remainingPercent: 4 }
+      : { id: "harness-claude-code", label: "Claude Code", short: "Claude", remainingPercent: 68 };
+    await route.fulfill({
+      json: {
+        outcome: {
+          ok: true,
+          value: {
+            options: [],
+            selected: {
+              id: reading.id,
+              label: reading.label,
+              short: reading.short,
+              status: "available",
+              checkedAt: new Date().toISOString(),
+              limits: [{ id: "five_hour", label: "5-hour window", remainingPercent: reading.remainingPercent }],
+            },
+          },
+        },
+      },
+    });
+  });
+
   await page.goto(`/projects/${projectId}/extensions/pstdio.session-browser/conversations`);
   const meterFrame = page.locator('footer iframe[title="Agent quotas"]');
-  await expect(meterFrame).toBeVisible();
+  const button = meterFrame.contentFrame().getByRole("button");
+  await expect(button).toHaveAttribute("aria-label", /^Claude Code/);
   const initialFrame = await meterFrame.elementHandle();
-  await Promise.all([
-    page.waitForRequest(
-      (request) =>
-        request.url().includes("/extensions/commands/pstdio.agent-quotas.command.status/execute") &&
-        request.postDataJSON()?.params?.sessionId === session.id,
-      { timeout: 15_000 },
-    ),
-    page.getByRole("option", { name: "Quota context session", exact: true }).click(),
-  ]);
+  const width = (await button.boundingBox())!.width;
+  try {
+    await Promise.all([
+      page.waitForRequest(
+        (request) =>
+          request.url().includes("/extensions/commands/pstdio.agent-quotas.command.status/execute") &&
+          request.postDataJSON()?.params?.sessionId === session.id,
+        { timeout: 15_000 },
+      ),
+      page.getByRole("option", { name: "Quota context session", exact: true }).click(),
+    ]);
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    await expect(button).toHaveAttribute("aria-label", /^Claude Code/);
+    expect((await button.boundingBox())?.width).toBe(width);
+  } finally {
+    allowResponse.resolve();
+  }
+  await expect(button).toHaveAttribute("aria-label", /^OpenCode/);
+  expect((await button.boundingBox())?.width).toBe(width);
   expect(await meterFrame.evaluate((frame, initial) => frame === initial, initialFrame)).toBe(true);
 });
