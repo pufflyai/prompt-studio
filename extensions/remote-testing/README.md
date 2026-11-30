@@ -24,7 +24,7 @@ completes cleanup and log intents if the worker is marked non-retryable. The ori
 and duration survive log backfill. Missing logs from unfinalized timeouts get a fixed 30-second
 upload grace period, including a final read after restart.
 
-Setup claims carry a finite recovery window. The next launch, a run listing, or the assigned recovery
+Setup claims carry a finite recovery window. The next launch or the assigned recovery
 schedule fences submission before cleaning interrupted setup. `runs show` and the collector wait
 for setup activation or recover its expiry while preserving the setup's keep policy. The launcher
 records workspace identity before asking PocketCoder to create it. When a launch reply is lost,

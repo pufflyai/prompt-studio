@@ -22,11 +22,16 @@ export function filterDeployedMachines(rows: readonly DeployedMachineRow[], filt
 
 const unique = (values: readonly string[]) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
-export function deployedMachineFilterOptions(rows: readonly DeployedMachineRow[]) {
-  const present = new Set(rows.map(({ state }) => state));
+// A selected value stays listed after its last row changes, so the active filter remains visible and clearable.
+export function deployedMachineFilterOptions(
+  rows: readonly DeployedMachineRow[],
+  filters: DeployedMachineFilters = emptyDeployedMachineFilters,
+) {
+  const present = new Set<string>(rows.map(({ state }) => state));
+  if (filters.state) present.add(filters.state);
   return {
-    states: machineStates.filter(({ value }) => present.has(value as DeployedMachineRow["state"])),
-    reasons: unique(rows.map(({ reason }) => reason)),
-    templates: unique(rows.map(({ template }) => template)),
+    states: machineStates.filter(({ value }) => present.has(value)),
+    reasons: unique([...rows.map(({ reason }) => reason), filters.reason ?? ""]),
+    templates: unique([...rows.map(({ template }) => template), filters.template ?? ""]),
   };
 }

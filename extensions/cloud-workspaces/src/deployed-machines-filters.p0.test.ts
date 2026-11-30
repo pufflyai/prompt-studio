@@ -40,3 +40,14 @@ test("offers only present states, reasons and templates", () => {
   expect(options.reasons).toEqual(["canceled_by_caller"]);
   expect(options.templates).toEqual(["prompt-studio-preview", "remote-tests"]);
 });
+
+test("keeps a selected value listed after its last row changes", () => {
+  const options = deployedMachineFilterOptions([row({ state: "ready", template: "remote-tests" })], {
+    state: "queued",
+    reason: "launch_failed",
+    template: "prompt-studio-preview",
+  });
+  expect(options.states.map(({ value }) => value)).toContain("queued");
+  expect(options.reasons).toEqual(["launch_failed"]);
+  expect(options.templates).toEqual(["prompt-studio-preview", "remote-tests"]);
+});
