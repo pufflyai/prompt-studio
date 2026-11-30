@@ -2,6 +2,7 @@ import type { CloudProjectCatalog, DeviceLogin, ProjectCopyAccount } from "@pstd
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { readNativeCloudProjectCatalog } from "pstdio-api-contracts";
 import { useEffect } from "react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
@@ -65,7 +66,7 @@ export const useCloudProjectCatalog = (
       });
       if (catalog.account?.accountId !== scopeAccountId || catalog.account?.managerOrigin !== login?.managerOrigin)
         throw new Error("The active Cloud account changed");
-      return catalog;
+      return readNativeCloudProjectCatalog(catalog);
     },
     retry: false,
     refetchInterval: ({ state }: { state: { data?: CloudProjectCatalog } }) =>
