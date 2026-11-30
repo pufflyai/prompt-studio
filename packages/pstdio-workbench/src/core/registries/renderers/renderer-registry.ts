@@ -12,6 +12,8 @@ import type {
 import { rendererRefreshScopes } from "./renderer-refresh-key";
 
 export interface WorkbenchPanelRenderInput {
+  /** Supplies the active content context to status widgets and their popovers. */
+  statusBar?: boolean;
   workbench: WorkbenchCore;
   /** Actual rendered view; a companion header retains its owning instance identity. */
   viewId?: string;

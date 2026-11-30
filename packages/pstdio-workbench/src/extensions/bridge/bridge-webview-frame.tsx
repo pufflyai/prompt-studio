@@ -7,19 +7,22 @@ import { useEffect, useState } from "react";
 import type { WorkbenchCore } from "../../core";
 import { useWebviewKeyboardShortcuts } from "../../react/keybindings/use-webview-keyboard-shortcuts";
 import { useWebviewObservation } from "../../react/resource-changes/webview-observation";
+import { useStatusBarContext } from "./use-status-bar-context";
 import { resolveWebviewPageProps } from "./webview-page-props";
 
 type BridgeWebviewFrameProps = Omit<ExtensionFrameProps, "onDiagnostics" | "onError" | "onReady"> & {
   workbench: WorkbenchCore;
+  statusBar?: boolean;
 };
 
 /** A bridged webview that shows one failure message, in theme colors, when it cannot load. */
 export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
-  const { view, workbench, ...frameProps } = props;
+  const { view, workbench, statusBar, ...frameProps } = props;
   const surface = useUiScope();
   const keyboard = useWebviewKeyboardShortcuts(workbench);
   const [pageState, setPageState] = useState(workbench.pages.store.getState);
   useEffect(() => workbench.pages.store.subscribe((state) => setPageState(state)), [workbench]);
+  const statusBarContext = useStatusBarContext(statusBar ? workbench : undefined);
   const host = frameProps.props as Partial<WebviewHostProps> | undefined;
   const pageProps = resolveWebviewPageProps(pageState, { ...host?.viewLocation, resource: host?.resource });
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +66,7 @@ export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
           if (frameProps.onKeyboardEvent) frameProps.onKeyboardEvent(event);
           else document.dispatchEvent(new KeyboardEvent("keydown", { ...event, bubbles: true, cancelable: true }));
         }}
-        props={{ ...frameProps.props, ...pageProps }}
+        props={{ ...frameProps.props, ...pageProps, statusBarContext }}
         onReady={() => {
           diagnostics.onReady();
           setError(null);

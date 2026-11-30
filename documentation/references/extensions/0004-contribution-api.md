@@ -378,6 +378,15 @@ remain available in status widgets without a popover. Keep the indicator's
 background transparent so the host can paint one surface across the widget,
 including its hover and focus states.
 
+Status-bar webviews and their popovers receive optional `WebviewHostProps.statusBarContext` through
+the reactive `propsStore`. It contains the active mode, the routed Main page, and the focused or
+selected content view with its region and instance ID. A widget keeps its own placement and resource
+binding. Context resources contain identity fields for the current project. Use the corresponding
+public resource or command APIs to read their data.
+
+Subscribe to the store to update the widget in place as people switch pages or tabs. On hosts that
+omit the status-bar context, use the widget’s normal fallback.
+
 ## Native action bars
 
 A view can declare `body.kind: "actionBar"`. Use it for tool rails and
