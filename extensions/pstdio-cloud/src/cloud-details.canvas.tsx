@@ -144,3 +144,14 @@ export const SetupFailed = () => (
     project={{ state: "failed", error: "The project folder could not be created." }}
   />
 );
+
+export const SyncStopped = () => (
+  <Popover
+    sync={{
+      state: "needs-attention",
+      offlineReady: false,
+      download: { completed: 52, total: 80 },
+      sources: sources(true),
+    }}
+  />
+);

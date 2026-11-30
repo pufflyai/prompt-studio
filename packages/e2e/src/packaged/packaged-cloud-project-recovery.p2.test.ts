@@ -77,7 +77,7 @@ test(
         const status = page.frameLocator('iframe[title="Prompt Studio Cloud"]').getByTestId("cloud-status-item");
         const details = page.frameLocator('iframe[title="Cloud details"]');
         await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
-        await details.getByRole("button", { name: "Retry", exact: true }).click();
+        await details.getByRole("button", { name: "Retry sync", exact: true }).click();
         await browserExpect(details.getByText("The sync retry failed.", { exact: false })).toBeVisible();
         phase("sync retry failure checked; release download");
         downloaded = true;
@@ -89,7 +89,7 @@ test(
         completeInitialSetup();
         await browserExpect.poll(() => preparationResponses).toEqual([500]);
         await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
-        await details.getByRole("button", { name: "Retry", exact: true }).click();
+        await details.getByRole("button", { name: "Retry setup", exact: true }).click();
         await browserExpect
           .poll(() => preparationRequests)
           .toHaveLength(2)

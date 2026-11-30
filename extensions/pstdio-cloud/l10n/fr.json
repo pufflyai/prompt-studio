@@ -92,5 +92,7 @@
   "activity.phase.record-stream:receipts": "Vérification des modifications sauvegardées",
   "activity.phase.record-stream:checkpoint": "Vérification de la progression",
   "project.setupFailed": "La configuration du projet a échoué",
-  "actions.retrySetup": "Relancer la configuration"
+  "actions.retrySetup": "Relancer la configuration",
+  "project.syncStopped": "La synchronisation Cloud s’est arrêtée avant la fin du téléchargement de ce projet.",
+  "actions.retrySync": "Relancer la synchronisation"
 }

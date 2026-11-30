@@ -33,7 +33,7 @@ export const openCloudProjectInPicker = async (input: {
     await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
     await expect(details.getByText("Project data", { exact: true })).toBeVisible();
     // Sync recovers on its own; the popover offers no Retry while the project is only waiting.
-    await expect(details.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+    await expect(details.getByRole("button", { name: /^Retry/ })).toHaveCount(0);
     await page.screenshot({ path: join(import.meta.dir, "../../test-results/cloud-project-opening.png") });
     return {
       close: () => browser.close(),
