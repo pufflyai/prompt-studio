@@ -223,9 +223,18 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
       phase("terminal checked; session menus start");
       await verifyPackagedSessionMenus(page, started.baseUrl, project.id, runtimeAuthorization(started.descriptor));
       phase("session menus checked; quota popover start");
-      await page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true }).click();
-      const quotas = page.getByRole("dialog", { name: "Agent quotas", exact: true }).frameLocator("iframe");
-      await expect(quotas.getByText("No enabled harnesses report quotas")).toBeVisible();
+      const quotaPopover = page.getByRole("dialog", { name: "Agent quotas", exact: true });
+      // The preceding step navigates to a new session whose composer takes focus as it mounts.
+      // A popover opened during that handoff closes again, so reopen it until it stays open.
+      await expect(async () => {
+        if (!(await quotaPopover.isVisible())) {
+          await page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true }).click();
+        }
+        await expect(quotaPopover).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
+      await expect(quotaPopover.frameLocator("iframe").getByText("No enabled harnesses report quotas")).toBeVisible({
+        timeout: 15_000,
+      });
     }
     if (behavior === "documents, collections and preview") {
       phase("notes start");
