@@ -125,6 +125,7 @@ export const getBridgeWebviewHostEventPublisher = (
 export const renderBridgeWebviewFrame = (input: {
   visible?: boolean;
   sizing?: WebviewSizing;
+  statusBar?: boolean;
   context: BridgeWebviewRenderContext;
   createHostAdapters: CreateBridgeWebviewHostAdapters;
   createProps: CreateBridgeWebviewProps;
@@ -138,6 +139,7 @@ export const renderBridgeWebviewFrame = (input: {
     <BridgeWebviewFrame
       visible={input.visible}
       sizing={input.sizing}
+      statusBar={input.statusBar}
       view={{
         extensionId: ownerId ?? "workbench",
         id: context.webviewId,
@@ -192,6 +194,7 @@ const renderBridgeWebview = (
 
   return renderBridgeWebviewFrame({
     visible: input.visible,
+    statusBar: input.statusBar ?? panel.region === "status",
     sizing: input.sizing ?? (panel.region === "status" ? "content-width" : undefined),
     context: {
       workbench,
