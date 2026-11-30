@@ -72,12 +72,11 @@ export default defineExtensionView({
       const [launching, setLaunching] = useState(false);
       const [submitting, setSubmitting] = useState(false);
       const launchInFlight = useRef(false);
+      const templatesInFlight = useRef(false);
       const [template, setTemplate] = useState("");
       const [name, setName] = useState("");
       const [pendingStop, setPendingStop] = useState<DeployedMachineRow>();
       const [stopError, setStopError] = useState<string>();
-      // The controller reports a queued shutdown only once its worker cancels the workspace.
-      const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set());
       const reload = useRef(() => {});
 
       // A controller list read takes seconds, while project events arrive every few seconds. A retained
@@ -126,13 +125,16 @@ export default defineExtensionView({
       const openLaunch = async () => {
         setLaunching(true);
         setActionError(undefined);
-        if (templates) return;
+        if (templates || templatesInFlight.current) return;
+        templatesInFlight.current = true;
         try {
           const choices = await client.commands["deployed.template-choices"]();
           setTemplates(choices);
           setTemplate(choices[0]?.value ?? "");
         } catch (failure) {
           setActionError(message(failure));
+        } finally {
+          templatesInFlight.current = false;
         }
       };
 
@@ -163,7 +165,6 @@ export default defineExtensionView({
           setStopError(message(failure));
           throw failure;
         }
-        setStopping((current) => new Set(current).add(row.id));
         reload.current();
       };
 
@@ -314,7 +315,7 @@ export default defineExtensionView({
                               <Table.Cell whiteSpace="nowrap">{createdAt.format(new Date(row.createdAt))}</Table.Cell>
                               <Table.Cell>{row.reason || "—"}</Table.Cell>
                               <Table.Cell textAlign="end">
-                                {row.canStop && !stopping.has(row.id) && (
+                                {row.canStop && (
                                   <Button
                                     size="xs"
                                     variant="outline"
