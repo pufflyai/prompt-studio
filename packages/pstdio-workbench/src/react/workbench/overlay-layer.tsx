@@ -25,6 +25,9 @@ export interface WorkbenchOverlayWidgetConfig {
   contentMinHeight?: string;
   contentWidth?: string;
   contentMaxWidth?: string;
+  /** Overlays add a title header (page dialogs) and a close button by default. Turn this off when the view
+   * supplies its own header, including any close control. */
+  showHeader?: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -59,6 +62,7 @@ const resolveOverlayConfig = (config: unknown): WorkbenchOverlayWidgetConfig => 
   const contentMinHeight = stringValue(config, "contentMinHeight");
   const contentWidth = stringValue(config, "contentWidth");
   const contentMaxWidth = stringValue(config, "contentMaxWidth");
+  const showHeader = booleanValue(config, "showHeader");
 
   if (size) overlayConfig.size = size as WorkbenchOverlayWidgetConfig["size"];
   if (placement) overlayConfig.placement = placement as WorkbenchOverlayWidgetConfig["placement"];
@@ -75,6 +79,7 @@ const resolveOverlayConfig = (config: unknown): WorkbenchOverlayWidgetConfig => 
   if (contentMinHeight) overlayConfig.contentMinHeight = contentMinHeight;
   if (contentWidth) overlayConfig.contentWidth = contentWidth;
   if (contentMaxWidth) overlayConfig.contentMaxWidth = contentMaxWidth;
+  if (showHeader !== undefined) overlayConfig.showHeader = showHeader;
   return overlayConfig;
 };
 
@@ -185,12 +190,20 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
   const widget = widgets[placement.contributionId];
   if (!widget) return null;
   const overlayConfig = resolveOverlayDialogConfig(placement, widget?.config);
-  const { contentHeight, contentMaxHeight, contentMinHeight, contentWidth, contentMaxWidth, ...dialogRootConfig } =
-    overlayConfig;
+  const {
+    contentHeight,
+    contentMaxHeight,
+    contentMinHeight,
+    contentWidth,
+    contentMaxWidth,
+    showHeader,
+    ...dialogRootConfig
+  } = overlayConfig;
   const renderer = widget ? renderers[widget.rendererId] : undefined;
   const canCloseOverlay = open && placement.closable === true;
   const closeLabel = placement.title ?? widget?.title ?? "overlay";
   const pageDialog = Boolean(placement.pageContext);
+  const pageHeader = pageDialog && showHeader !== false;
   const pageLayout = resolvePageDialogLayout(pageDialog, workbench.views.getView(placement.viewId ?? "")?.body.kind);
 
   const body = renderer ? (
@@ -254,20 +267,22 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
           >
             {pageDialog ? (
               <>
-                <Dialog.Header>
-                  <Dialog.Title>{closeLabel}</Dialog.Title>
-                  {canCloseOverlay ? (
-                    <Dialog.CloseTrigger asChild>
-                      <CloseButton size="sm" aria-label={`Close ${closeLabel}`} />
-                    </Dialog.CloseTrigger>
-                  ) : null}
-                </Dialog.Header>
+                {pageHeader ? (
+                  <Dialog.Header>
+                    <Dialog.Title>{closeLabel}</Dialog.Title>
+                    {canCloseOverlay ? (
+                      <Dialog.CloseTrigger asChild>
+                        <CloseButton size="sm" aria-label={`Close ${closeLabel}`} />
+                      </Dialog.CloseTrigger>
+                    ) : null}
+                  </Dialog.Header>
+                ) : null}
                 <PageDialogBody fill={pageLayout.fill}>{body}</PageDialogBody>
               </>
             ) : (
               body
             )}
-            {canCloseOverlay && !pageDialog ? (
+            {canCloseOverlay && !pageHeader && showHeader !== false ? (
               <Dialog.CloseTrigger asChild>
                 <CloseButton position="absolute" top="2" right="2" size="sm" aria-label={`Close ${closeLabel}`} />
               </Dialog.CloseTrigger>
