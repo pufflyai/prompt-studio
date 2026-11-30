@@ -77,7 +77,14 @@ test(
         const status = page.frameLocator('iframe[title="Prompt Studio Cloud"]').getByTestId("cloud-status-item");
         const details = page.frameLocator('iframe[title="Cloud details"]');
         await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
-        await details.getByRole("button", { name: "Retry sync", exact: true }).click();
+        await details
+          .getByRole("button", { name: "Retry sync", exact: true })
+          // Fail inside the test allowance so the popover state is printed.
+          .click({ timeout: 10_000 })
+          .catch(async (error: unknown) => {
+            console.error("Cloud recovery sync details:", await details.locator("body").innerText());
+            throw error;
+          });
         await browserExpect(details.getByText("The sync retry failed.", { exact: false })).toBeVisible();
         phase("sync retry failure checked; release download");
         downloaded = true;
