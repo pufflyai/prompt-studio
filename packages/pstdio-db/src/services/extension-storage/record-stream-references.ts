@@ -27,10 +27,35 @@ export const createRecordStreamReferences = (owner: StorageOwner, deps: RecordSt
       const saved = document.getMap("record-blobs");
       for (const reference of references) saved.set(reference.asset.sha256, reference);
     });
+  // For each file, the blob of its saved reference that the relay confirmed it holds. Bounded by
+  // the files like `record-blobs`; an entry leaves when the relay reports that blob missing.
+  const held = (references: AssetReference[]) =>
+    deps.metadata(owner, async ({ document }) => {
+      const confirmed = document.getMap<string>("record-blobs-held");
+      const blobIds = new Set<string>();
+      for (const { asset, blobId } of references) if (confirmed.get(asset.sha256) === blobId) blobIds.add(blobId);
+      return blobIds;
+    });
+  const hold = (references: AssetReference[]) =>
+    deps.metadata(owner, async ({ document }) => {
+      const confirmed = document.getMap<string>("record-blobs-held");
+      // Only real changes are written, so frames read again do not grow the document.
+      for (const { asset, blobId } of references)
+        if (confirmed.get(asset.sha256) !== blobId) confirmed.set(asset.sha256, blobId);
+    });
+  const release = (blobIds: string[]) =>
+    deps.metadata(owner, async ({ document }) => {
+      const confirmed = document.getMap<string>("record-blobs-held");
+      const missing = new Set(blobIds);
+      for (const [sha256, blobId] of confirmed.entries()) if (missing.has(blobId)) confirmed.delete(sha256);
+    });
   return {
     get: async (sha256: string) => (await getMany([sha256])).get(sha256),
     set: (reference: AssetReference) => setMany([reference]),
     getMany,
     setMany,
+    held,
+    hold,
+    release,
   };
 };

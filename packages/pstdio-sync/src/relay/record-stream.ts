@@ -1,7 +1,7 @@
 import type { ReadResult, StateInfo, StoredUpdate } from "pstdio-sync-contracts";
 import { sealBlob, sealState, sealUpdate } from "../encryption";
 import { latestStateLimits } from "./document-sync";
-import { createRecordAssets } from "./record-assets";
+import { type AssetUploadMode, createRecordAssets } from "./record-assets";
 import { encodeRecordFrame, type RecordFrame, recordFrameCost } from "./record-frames";
 import { checkRecordStreamPage, createRecordStreamDownload } from "./record-stream-download";
 import { createRecordStreamReader } from "./record-stream-reader";
@@ -218,16 +218,17 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
   /**
    * Uploads every record as a latest state. A founding state starts or restarts the stream; a
    * compaction state needs every local save on the relay first. Null when it was not replaced.
+   * A first founding resumes after the files an interrupted attempt finished; a lost stream sends all.
    */
-  const publish = async (cursor: RecordStreamCursor, found: boolean) => {
+  const publish = async (cursor: RecordStreamCursor, upload: AssetUploadMode) => {
+    const found = upload !== "reuse";
     const snapshot = await store.snapshot({ found, relayEmpty: found });
     if (!found && snapshot.outbox) return null;
     const chunks = [];
     const assetBlobs = new Set<string>();
     for (const records of splitRecords(snapshot.records, chunkLimit)) {
       const current = records.flatMap((record) => snapshot.assets.get(record.recordId) ?? []);
-      // A compaction only lists files that earlier updates already uploaded.
-      const assets = await files.upload(current, !found, recordAssetNames(records, format));
+      const assets = await files.upload(current, upload, recordAssetNames(records, format));
       for (const reference of assets) assetBlobs.add(reference.blobId);
       const sealed = await sealBlob(space, encodeRecordFrame({ records, assets, format }));
       await relay.blobs!.put(sealed.blobId, sealed.bytes);
@@ -241,7 +242,7 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
       ...payload,
       blobIds: [...new Set([...chunks.map((chunk) => chunk.blobId), ...assetBlobs, ...(snapshot.blobIds ?? [])])],
     });
-    if (!(await relay.replace(state))) return null;
+    if (!(await relay.replace(state).catch(files.missing))) return null;
     const next = {
       joined: true,
       after: through,
@@ -262,7 +263,7 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
     const records = entries.flatMap((entry) => entry.records);
     const assets = await files.upload(
       entries.flatMap((entry) => entry.assets),
-      false,
+      "resume",
       recordAssetNames(records, format),
     );
     let frame = encodeRecordFrame({ records, assets, format });
@@ -276,7 +277,7 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
       frame = encodeRecordFrame({ records: [], assets: [], blob: pointer, format });
       blobIds.push(sealed.blobId);
     }
-    await relay.update(await sealUpdate(space, documentId, frame, blobIds));
+    await relay.update(await sealUpdate(space, documentId, frame, blobIds)).catch(files.missing);
     await store.sent(
       entries.at(-1)!.sequence,
       entries.map((entry) => entry.sequence),
@@ -292,7 +293,7 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
     let first = await relay.read(0);
     if (!first.state && first.lastSequence === 0) {
       if (!writable || !isCompleteCopy(cursor, incomplete) || !(await store.hasRecords())) return null;
-      const founded = await publish(cursor, true);
+      const founded = await publish(cursor, "resume");
       if (founded) return founded;
       // The winning founding state was published after our empty read.
       first = await relay.read(0);
@@ -328,12 +329,12 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
   /** One pass after reading: restart a lost stream, send saved changes, then compact. Null when done. */
   const send = async (cursor: RecordStreamCursor | null, previous: RecordStreamCursor) => {
     // The relay lost this stream. Any device with a full copy uploads it again (R3).
-    if (!cursor) return isCompleteCopy(previous, incomplete) ? ((await publish(previous, true)) ?? previous) : null;
+    if (!cursor) return isCompleteCopy(previous, incomplete) ? ((await publish(previous, "resend")) ?? previous) : null;
     if (await push()) return cursor;
     // A device that set data aside never claims to cover it, even to republish its receipts.
     if (incomplete || cursor.skipped) return null;
     if (!checkpointDue(cursor, limits) && !(await store.checkpointPending?.())) return null;
-    return publish(cursor, false);
+    return publish(cursor, "reuse");
   };
 
   return {

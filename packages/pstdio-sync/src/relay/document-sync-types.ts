@@ -51,3 +51,10 @@ export class DocumentUpdateTooLarge extends Error {}
 
 /** A previously used blob has left relay storage after its grace period. */
 export class DocumentBlobMissing extends Error {}
+
+/** The relay refused an update or latest state because it no longer holds these blobs. */
+export class DocumentBlobsMissing extends Error {
+  constructor(readonly blobIds: string[]) {
+    super(`Relay is missing ${blobIds.length} blob(s)`);
+  }
+}
