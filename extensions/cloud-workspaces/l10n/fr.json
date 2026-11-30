@@ -169,6 +169,7 @@
   "cloud-workspaces.monitoring-workspace": "Espace de travail",
   "cloud-workspaces.monitoring-runtime": "Temps prêt sur la période",
   "cloud-workspaces.monitoring-estimate-short": "Coût estimé sur la période",
+  "cloud-workspaces.machines-loading": "Chargement des machines…",
   "cloud-workspaces.monitoring-loading": "Chargement du suivi des espaces de travail…",
   "cloud-workspaces.monitoring-no-workspaces": "Aucun espace de travail ne correspond à ces filtres.",
   "cloud-workspaces.monitoring-estimate-partial": "Coût de calcul estimé · partiel",

@@ -63,7 +63,6 @@ export default defineExtensionView({
       const [filters, setFilters] = useState(emptyDeployedMachineFilters);
       const [error, setError] = useState<string>();
       const [dismissed, setDismissed] = useState(false);
-      const [refresh, setRefresh] = useState(0);
       const [launching, setLaunching] = useState(false);
       const [submitting, setSubmitting] = useState(false);
       const launchInFlight = useRef(false);
@@ -71,44 +70,59 @@ export default defineExtensionView({
       const [name, setName] = useState("");
       const [pendingStop, setPendingStop] = useState<DeployedMachineRow>();
 
+      const reload = useRef(() => {});
+
+      // A controller list read takes seconds, while project events arrive every few seconds. A retained
+      // query restarts on each of them and never settles, so read directly and coalesce changes into one
+      // more read after the current one finishes.
       useEffect(() => {
-        const invalidate = () => setRefresh((value) => value + 1);
-        const stopChanged = client.events.subscribe(changed, invalidate);
+        let active = true;
+        let reading = false;
+        let stale = false;
+        const readOnce = async () => {
+          try {
+            const value = await client.commands["deployed.machines-list"]();
+            if (!active) return;
+            setRows(value.rows);
+            setError(undefined);
+          } catch (failure) {
+            if (!active) return;
+            setError(failure instanceof Error ? failure.message : String(failure));
+            setDismissed(false);
+          }
+        };
+        const read = async () => {
+          if (reading) {
+            stale = true;
+            return;
+          }
+          reading = true;
+          do {
+            stale = false;
+            await readOnce();
+          } while (stale && active);
+          reading = false;
+        };
+        reload.current = () => void read();
+        void read();
+        const stopChanged = client.events.subscribe(changed, reload.current);
         const stopAutomation = client.events.subscribe(
           "pocketcoder.pocketcoder.event.automation-run-changed",
-          invalidate,
+          reload.current,
         );
         return () => {
+          active = false;
           stopChanged();
           stopAutomation();
         };
       }, []);
-
-      // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
-      useEffect(() => {
-        const abort = new AbortController();
-        setError(undefined);
-        setDismissed(false);
-        void client.commands["deployed.machines-list"]
-          .query()
-          .refresh(abort.signal)
-          .then(
-            (value) => {
-              if (!abort.signal.aborted) setRows(value.rows);
-            },
-            (failure) => {
-              if (!abort.signal.aborted) setError(failure instanceof Error ? failure.message : String(failure));
-            },
-          );
-        return () => abort.abort();
-      }, [client, refresh]);
 
       const openLaunch = async () => {
         setLaunching(true);
         setError(undefined);
         if (templates) return;
         try {
-          const choices = await client.commands["deployed.template-choices"].query().refresh();
+          const choices = await client.commands["deployed.template-choices"]();
           setTemplates(choices);
           setTemplate(choices[0]?.value ?? "");
         } catch (failure) {
@@ -125,7 +139,7 @@ export default defineExtensionView({
           await client.commands["deployed.machine-launch"]({ template, name: name.trim() || undefined });
           setLaunching(false);
           setName("");
-          setRefresh((value) => value + 1);
+          reload.current();
         } catch (failure) {
           setError(failure instanceof Error ? failure.message : String(failure));
         } finally {
@@ -138,7 +152,7 @@ export default defineExtensionView({
         setError(undefined);
         try {
           await client.commands["deployed.machine-stop"]({ machineId: row.id, confirmed: true });
-          setRefresh((value) => value + 1);
+          reload.current();
         } catch (failure) {
           setError(failure instanceof Error ? failure.message : String(failure));
           throw failure;
@@ -169,7 +183,7 @@ export default defineExtensionView({
                 <Button size="xs" onClick={() => void openLaunch()}>
                   {t("cloud-workspaces.launch-workspace", "Launch workspace")}
                 </Button>
-                <Button size="xs" variant="ghost" onClick={() => setRefresh((value) => value + 1)}>
+                <Button size="xs" variant="ghost" onClick={() => reload.current()}>
                   {t("cloud-workspaces.refresh", "Refresh")}
                 </Button>
               </HStack>
@@ -241,13 +255,13 @@ export default defineExtensionView({
                 <MonitoringError
                   message={error}
                   t={t}
-                  retry={() => setRefresh((value) => value + 1)}
+                  retry={() => reload.current()}
                   dismiss={() => setDismissed(true)}
                 />
               )}
               {!error && !rows && (
                 <Text role="status" color="fg.muted">
-                  {t("cloud-workspaces.monitoring-loading", "Loading workspace monitoring…")}
+                  {t("cloud-workspaces.machines-loading", "Loading machines…")}
                 </Text>
               )}
               {rows && visible.length === 0 && (

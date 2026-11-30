@@ -95,6 +95,9 @@ const instanceTab = (label: Localizable<string>) =>
     },
   }) satisfies PlacementTabPresentation;
 
+// The deployment page is resource-backed, so untitled tabs would all show the controller name.
+const deploymentTab = (label: Localizable<string>) => ({ query: () => ({ label }) }) satisfies PlacementTabPresentation;
+
 export const instancesPage = definePage({
   id: "instances",
   title: l10n("cloud-workspaces.title", "Cloud Workspaces"),
@@ -119,18 +122,21 @@ export const deployedPage = definePage({
       id: "monitoring",
       region: "main",
       order: 0,
+      tab: deploymentTab(l10n("cloud-workspaces.monitoring", "Monitoring")),
       item: { kind: "view", view: workspaceMonitoringView.ref, presence: "open" },
     },
     {
       id: "machines",
       region: "main",
       order: 1,
+      tab: deploymentTab(l10n("cloud-workspaces.machines", "Machines")),
       item: { kind: "view", view: deployedMachinesView.ref, presence: "open" },
     },
     {
       id: "templates",
       region: "main",
       order: 2,
+      tab: deploymentTab(l10n("cloud-workspaces.templates", "Templates")),
       item: { kind: "view", view: deployedTemplatesView.ref, presence: "open" },
     },
   ],
