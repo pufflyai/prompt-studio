@@ -17,6 +17,8 @@ export const admitChangeResource = async (
   if (extensionId !== "pstdio") return ref;
   if (ref.device || raw.device) {
     const authorized = await deps.personalHistoryService.getSession(ref.id, projectId);
+    // While Cloud syncs, the reference can arrive before the session it points to. Skip it until then.
+    if (!authorized && !raw.device) return undefined;
     const requested = raw.device ?? ref.device;
     if (!authorized || authorized.device.id !== requested?.id || authorized.device.ownerId !== requested?.ownerId)
       throw new Error("Resource device is unavailable.");

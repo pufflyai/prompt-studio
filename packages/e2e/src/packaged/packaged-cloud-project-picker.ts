@@ -31,27 +31,12 @@ export const openCloudProjectInPicker = async (input: {
     // Reads are rejected before any asset transfer starts: expose the pending source truthfully.
     await expect(status).toHaveText("Waiting to sync");
     await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
-    await expect(details.getByText("No files are downloading.", { exact: false })).toBeVisible();
-    await expect(details.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+    await expect(details.getByText("Project data", { exact: true })).toBeVisible();
+    // Sync recovers on its own; the popover offers no Retry while the project is only waiting.
+    await expect(details.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
     await page.screenshot({ path: join(import.meta.dir, "../../test-results/cloud-project-opening.png") });
     return {
       close: () => browser.close(),
-      retry: async (restorePeer: () => void) => {
-        const retryUrl = new URL(`/v1/account/projects/${input.projectId}/retry`, input.baseUrl).href;
-        await page.route(
-          retryUrl,
-          async (route) => {
-            if (route.request().method() === "POST") restorePeer();
-            await route.continue();
-          },
-          { times: 1 },
-        );
-        const [response] = await Promise.all([
-          page.waitForResponse((reply) => reply.url() === retryUrl && reply.request().method() === "POST"),
-          details.getByRole("button", { name: "Retry", exact: true }).click(),
-        ]);
-        expect(response.ok()).toBe(true);
-      },
       ready: async () => {
         await expect(status).toHaveText("Synced");
         await expect(page).toHaveURL(new RegExp(`/projects/${input.projectId}(?:/|$)`));

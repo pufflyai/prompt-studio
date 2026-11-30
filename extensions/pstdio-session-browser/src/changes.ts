@@ -45,7 +45,9 @@ export const observedSessionChange = async (
 };
 
 // An older host can still open the same conversation without the optional receipt capability.
-export const observeRenderedSession = (
+// The receipt only marks the conversation seen. While Cloud is still syncing another device's
+// session the host cannot issue one yet; the conversation stays readable and a later frame retries.
+export const observeRenderedSession = async (
   ctx: { resources: object; projectId: string },
   id: string,
   stamp: Awaited<ReturnType<typeof observedSessionChange>>,
@@ -53,9 +55,12 @@ export const observeRenderedSession = (
   const owner = ctx.resources as {
     observeChange?: (resource: ResourceRef, position: NonNullable<typeof stamp>) => Promise<string>;
   };
-  return stamp && owner?.observeChange
-    ? owner.observeChange({ type: "session", extensionId: "pstdio", projectId: ctx.projectId, id }, stamp)
-    : null;
+  if (!stamp || !owner?.observeChange) return null;
+  try {
+    return await owner.observeChange({ type: "session", extensionId: "pstdio", projectId: ctx.projectId, id }, stamp);
+  } catch {
+    return null;
+  }
 };
 
 const historicalWitness = (messages: SessionMessage[]) =>

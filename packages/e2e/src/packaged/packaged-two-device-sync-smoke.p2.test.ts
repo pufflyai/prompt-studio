@@ -284,12 +284,10 @@ test(
         offlineReady: false,
       });
 
-      // Automatic sync can finish the download before Retry reads its state.
-      await picker.retry(() => {
-        peer.failReads(false);
-        peer.restart();
-      });
-      phase("retry requested");
+      // Restoring the peer lets automatic sync finish the download without a manual retry.
+      peer.failReads(false);
+      peer.restart();
+      phase("peer restored");
       await Promise.all([first.reach(project.id, "synced"), second.reach(project.id, "synced")]);
       // Relay sync can finish before background folder setup and its replacement owner's download.
       await waitForPreparedProject(second, project.id);

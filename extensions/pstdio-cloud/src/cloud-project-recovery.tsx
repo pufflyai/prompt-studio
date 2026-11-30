@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { workbenchCommands } from "@pstdio/sdk/extensions";
 import { useState } from "react";
 import { Button } from "./button";
@@ -8,11 +7,13 @@ import type { useCloud } from "./use-cloud";
 
 type CloudData = NonNullable<ReturnType<typeof useCloud>["data"]>;
 
+/** Only a failed project setup offers a retry; sync itself recovers without one. */
 export const CloudProjectRecovery = (props: { data: CloudData; refresh(): void }) => {
   const { data, refresh } = props;
   const { client, t } = useCloudContext();
   const [error, setError] = useState<string>();
   const [retrying, setRetrying] = useState(false);
+  if (data.project?.state !== "failed") return null;
   const retry = async () => {
     if (retrying) return;
     setRetrying(true);
@@ -29,17 +30,15 @@ export const CloudProjectRecovery = (props: { data: CloudData; refresh(): void }
       refresh();
     }
   };
-  const needsRetry =
-    data.project?.state !== "ready" ||
-    ["offline", "needs-attention", "first-download-incomplete"].includes(data.sync.state);
   return (
-    <Stack position="relative">
-      {needsRetry && (
-        <Button size="sm" variant="outline" alignSelf="flex-start" loading={retrying} onClick={() => void retry()}>
-          {t("actions.retry", "Retry")}
+    <CloudError
+      inline
+      message={error ?? data.project.error ?? t("project.setupFailed", "Project setup failed")}
+      action={
+        <Button size="xs" variant="outline" loading={retrying} onClick={() => void retry()}>
+          {t("actions.retrySetup", "Retry setup")}
         </Button>
-      )}
-      {needsRetry && error && <CloudError message={error} onClose={() => setError(undefined)} />}
-    </Stack>
+      }
+    />
   );
 };
