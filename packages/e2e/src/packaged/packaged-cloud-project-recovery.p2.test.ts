@@ -23,7 +23,8 @@ test(
         const preparationResponses: number[] = [];
         const preparationRequests: string[] = [];
         let downloaded = false;
-        await page.route(`**/v1/account/projects/${project.id}/sync`, async (route) => {
+        // Cloud details reads the same status with an identity query, so match it too.
+        await page.route(new RegExp(`/v1/account/projects/${project.id}/sync(\\?.*)?$`), async (route) => {
           if (downloaded) return route.continue();
           await route.fulfill({
             contentType: "application/json",
@@ -40,6 +41,18 @@ test(
         // A local provider operation can become attached before it has a usable folder.
         // Keep either supported preparation retry pending, rather than assuming another /open.
         const setupPath = new RegExp(`/v1/projects/${project.id}/(open|retry-setup)$`);
+        // The faked open failure never reaches the server, so report it where a recorded setup error appears.
+        let setupFailed = false;
+        await page.route(
+          new RegExp(`/v1/projects/${project.id}/extensions/commands/[^/]*project-state/execute$`),
+          async (route) => {
+            const response = await route.fetch();
+            if (!setupFailed) return route.fulfill({ response });
+            const body = await response.json();
+            const value = { state: "failed", error: "The project folder could not be created." };
+            await route.fulfill({ response, json: { ...body, outcome: { ...body.outcome, value } } });
+          },
+        );
         await page.route(setupPath, async (route) => {
           const operation = new URL(route.request().url()).pathname.split("/").at(-1)!;
           preparationRequests.push(operation);
@@ -47,6 +60,7 @@ test(
           if (preparationRequests.length === 1) {
             expect(operation).toBe("open");
             await initialSetupHeld;
+            setupFailed = true;
             await route.fulfill({
               status: 500,
               contentType: "application/json",
@@ -54,6 +68,7 @@ test(
             });
             return;
           }
+          setupFailed = false;
           await retryHeld;
           await route.continue();
         });
