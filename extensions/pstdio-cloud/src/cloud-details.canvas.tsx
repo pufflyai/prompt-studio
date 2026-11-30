@@ -114,7 +114,17 @@ const Popover = (props: { sync: ProjectSyncStatus; project?: CloudProjectState }
       <Box w="performance-popover" h="md" display="flex" flexDirection="column" borderWidth="1px">
         <CloudDetailsView
           projectId="synthetic"
-          data={{ account, sync, devices, project, signingIn: false }}
+          data={{
+            account,
+            owningTeamId: undefined,
+            owningTeamName: undefined,
+            projectRelay: true,
+            canManageProject: true,
+            sync,
+            devices,
+            project,
+            signingIn: false,
+          }}
           online
           error={undefined}
           refresh={() => {}}
