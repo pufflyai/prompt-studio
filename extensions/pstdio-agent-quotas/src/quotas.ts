@@ -36,7 +36,11 @@ const isLimit = (limit: unknown): limit is QuotaLimit => {
     typeof value.id === "string" &&
     typeof value.label === "string" &&
     Number.isFinite(value.remainingPercent) &&
-    (value.resetsAt === undefined || Number.isFinite(Date.parse(value.resetsAt)))
+    value.remainingPercent >= 0 &&
+    value.remainingPercent <= 100 &&
+    (value.windowMinutes === undefined || (Number.isFinite(value.windowMinutes) && value.windowMinutes > 0)) &&
+    (value.resetsAt === undefined ||
+      (typeof value.resetsAt === "string" && Number.isFinite(Date.parse(value.resetsAt))))
   );
 };
 
@@ -46,7 +50,10 @@ export const isSnapshot = (value: unknown): value is QuotaSnapshot => {
     !!snapshot &&
     ["available", "unavailable", "unsupported"].includes(snapshot.status) &&
     typeof snapshot.checkedAt === "string" &&
+    Number.isFinite(Date.parse(snapshot.checkedAt)) &&
+    (snapshot.message === undefined || typeof snapshot.message === "string") &&
     Array.isArray(snapshot.limits) &&
+    (snapshot.status !== "available" || snapshot.limits.length > 0) &&
     snapshot.limits.every(isLimit)
   );
 };
@@ -75,11 +82,12 @@ export const sameReading = (a: ProviderQuotas | undefined, b: ProviderQuotas) =>
 export const chooseProvider = <T extends { id: string }>(enabled: readonly T[], saved: string | undefined) =>
   enabled.find((provider) => provider.id === saved) ?? enabled[0];
 
-type Ctx = Pick<CommandContext, "commands" | "storage" | "events" | "signal" | "extensions">;
+type Ctx = Pick<CommandContext, "commands" | "storage" | "events" | "signal" | "extensions" | "projectId" | "sessions">;
 
 interface EnabledRecord {
   ids: string[];
   checkedAt: string;
+  icons?: Record<string, string>;
 }
 
 /** Listing extensions takes seconds on a busy host, so the views' minute refresh reuses the last list. */
@@ -87,7 +95,7 @@ export const ENABLED_STALE_MS = 5 * 60_000;
 const LIST_TIMEOUT_MS = 5_000;
 
 /** Ids of harness extensions that are turned on and loaded, or undefined when the host did not answer in time. */
-const listEnabled = async (ctx: Ctx): Promise<string[] | undefined> => {
+const listEnabled = async (ctx: Ctx): Promise<{ ids: string[]; icons: Record<string, string> } | undefined> => {
   if (!ctx.extensions) return undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -97,9 +105,16 @@ const listEnabled = async (ctx: Ctx): Promise<string[] | undefined> => {
         timer = setTimeout(() => resolve(undefined), LIST_TIMEOUT_MS);
       }),
     ]);
-    return inventory?.extensions
-      .filter((extension) => extension.enabled && extension.status === "loaded")
-      .map((extension) => extension.extensionId);
+    if (!inventory) return undefined;
+    const enabled = inventory.extensions.filter((extension) => extension.enabled && extension.status === "loaded");
+    const ids = enabled.map((extension) => extension.extensionId);
+    const icons = Object.fromEntries(
+      enabled.flatMap(({ extensionId, icon }) => {
+        const image = icon ?? inventory.marketplace?.find((entry) => entry.extensionId === extensionId)?.icon;
+        return image ? [[extensionId, image]] : [];
+      }),
+    );
+    return { ids, icons };
   } catch {
     ctx.signal?.throwIfAborted();
     return undefined;
@@ -109,24 +124,22 @@ const listEnabled = async (ctx: Ctx): Promise<string[] | undefined> => {
 };
 
 /**
- * Which providers to offer: a fresh listing, else the last saved one, else every provider.
- * A slow or failed listing must not suddenly offer harnesses that are turned off.
+ * Use the latest successful inventory while a new listing is pending.
  */
 export const pickEnabled = (listed: string[] | undefined, saved: EnabledRecord | undefined) => {
   const ids = listed ?? saved?.ids;
-  return ids ? providers.filter((provider) => ids.includes(provider.extensionId)) : providers;
+  return ids ? providers.filter((provider) => ids.includes(provider.extensionId)) : [];
 };
 
 /** Providers whose harness extension is turned on and loaded in this project. */
-const enabledProviders = async (ctx: Ctx, refresh: boolean): Promise<Provider[]> => {
+const enabledProviders = async (ctx: Ctx, refresh: boolean) => {
   const settings = ctx.storage.collection<EnabledRecord>(SETTINGS);
   const saved = await settings.get(ENABLED);
-  if (!refresh && saved && Date.now() - Date.parse(saved.checkedAt) < ENABLED_STALE_MS) {
-    return pickEnabled(undefined, saved);
-  }
-  const listed = await listEnabled(ctx);
-  if (listed) await settings.put(ENABLED, { ids: listed, checkedAt: new Date().toISOString() });
-  return pickEnabled(listed, saved);
+  const stale = !saved || Date.now() - Date.parse(saved.checkedAt) >= ENABLED_STALE_MS;
+  const listed = refresh || stale ? await listEnabled(ctx) : undefined;
+  if (listed) await settings.put(ENABLED, { ...listed, checkedAt: new Date().toISOString() });
+  const icons = (listed ?? saved)?.icons;
+  return pickEnabled(listed?.ids, saved).map((provider) => ({ ...provider, icon: icons?.[provider.extensionId] }));
 };
 
 const unavailable = (provider: Provider, message: string): ProviderQuotas => ({
@@ -167,10 +180,11 @@ const inFlight = new Map<string, Promise<ProviderQuotas>>();
 const readProvider = async (ctx: Ctx, provider: Provider, refresh: boolean) => {
   const cached = await ctx.storage.collection<ProviderQuotas>(SNAPSHOTS).get(provider.id);
   if (!refresh && cached && isFresh(cached, Date.now())) return cached;
-  let pending = inFlight.get(provider.id);
+  const key = JSON.stringify([ctx.projectId, provider.id]);
+  let pending = inFlight.get(key);
   if (!pending) {
-    pending = fetchProvider(ctx, provider, cached).finally(() => inFlight.delete(provider.id));
-    inFlight.set(provider.id, pending);
+    pending = fetchProvider(ctx, provider, cached).finally(() => inFlight.delete(key));
+    inFlight.set(key, pending);
   }
   return pending;
 };
@@ -178,14 +192,30 @@ const readProvider = async (ctx: Ctx, provider: Provider, refresh: boolean) => {
 const savedSelection = async (ctx: Ctx) =>
   (await ctx.storage.collection<{ provider: string }>(SETTINGS).get(SELECTION))?.provider;
 
-/** Quotas for the selected provider only; the others are read when someone selects them. */
-export const readQuotaStatus = async (ctx: Ctx, refresh = false): Promise<QuotaStatus> => {
-  const [enabled, saved] = await Promise.all([enabledProviders(ctx, refresh), savedSelection(ctx)]);
-  const provider = chooseProvider(enabled, saved);
+const attachIcon = (report: ProviderQuotas, provider: { icon?: string }) => ({ ...report, icon: provider.icon });
+
+const sessionProvider = async (ctx: Ctx, sessionId?: string) => {
+  if (!sessionId) return undefined;
+  const agent = (await ctx.sessions.get(sessionId))?.agent;
+  return providers.find(({ extensionId }) => agent?.startsWith(`${extensionId}.harness.`))?.id;
+};
+
+export const readQuotaStatus = async (ctx: Ctx, refresh = false, sessionId?: string): Promise<QuotaStatus> => {
+  const [enabled, saved, active] = await Promise.all([
+    enabledProviders(ctx, refresh),
+    savedSelection(ctx),
+    sessionProvider(ctx, sessionId),
+  ]);
+  const provider = chooseProvider(enabled, enabled.some(({ id }) => id === active) ? active : saved);
   return {
     options: enabled.map(({ id, label }) => ({ id, label })),
-    selected: provider ? await readProvider(ctx, provider, refresh) : undefined,
+    selected: provider ? attachIcon(await readProvider(ctx, provider, refresh), provider) : undefined,
   };
+};
+
+export const readQuotaOverview = async (ctx: Ctx, refresh: boolean) => {
+  const enabled = await enabledProviders(ctx, refresh);
+  return Promise.all(enabled.map(async (provider) => attachIcon(await readProvider(ctx, provider, refresh), provider)));
 };
 
 export const selectProvider = async (ctx: Ctx, id: string): Promise<QuotaStatus> => {

@@ -15,6 +15,7 @@ export interface QuotaLimit {
   windowMinutes?: number;
   /** Set by harnesses for windows that apply to one model family, such as Claude's Opus weekly limit. */
   modelFamily?: string;
+  history?: { at: string; usedPercent: number }[];
 }
 
 export interface ProviderQuotas {
@@ -22,6 +23,7 @@ export interface ProviderQuotas {
   label: string;
   /** Short name for the status bar. */
   short: string;
+  icon?: string;
   status: "available" | "unavailable" | "unsupported";
   checkedAt: string;
   message?: string;

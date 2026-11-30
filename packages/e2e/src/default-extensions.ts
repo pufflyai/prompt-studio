@@ -39,6 +39,7 @@ const e2eDefaultExtensions = [
   e2eExtension("pstdio-cloud"),
   e2eExtension("pstdio-home"),
   e2eExtension("pstdio-session-browser"),
+  e2eExtension("pstdio-agent-quotas"),
   e2eExtension("pstdio-workspaces"),
   e2eExtension("pstdio-terminal"),
   e2eExtension("pstdio-base-themes"),

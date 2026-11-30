@@ -1,5 +1,6 @@
 import {
   defineExtension,
+  defineSchedule,
   defineStatusBarItem,
   defineView,
   l10n,
@@ -34,6 +35,14 @@ export default defineExtension({
   defaultLocale: "en",
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   views: [meter, details],
+  schedules: [
+    defineSchedule({
+      id: "quota-history",
+      title: l10n("details.schedule", "Record quota history"),
+      schedule: "0 * * * *",
+      command: commands.quotas.ref,
+    }),
+  ],
   commands: Object.values(commands),
   statusBarItems: [
     defineStatusBarItem({

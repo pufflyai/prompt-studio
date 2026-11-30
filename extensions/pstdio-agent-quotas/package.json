@@ -2,7 +2,7 @@
   "name": "agent-quotas",
   "version": "0.2.0",
   "displayName": "Agent Quotas",
-  "description": "See how much of an agent's 5-hour and weekly allowance is left in the status bar, with a forecast at the current pace.",
+  "description": "Track usage, reset times, and forecasts for enabled agent harnesses.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
@@ -22,11 +22,12 @@
     "@chakra-ui/react": "3.32.0",
     "@emotion/react": "^11.0.0",
     "@pstdio/sdk": "0.48.0",
-    "@pstdio/ui": "0.48.0",
+    "@pstdio/ui": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
     "@tanstack/react-query": "^5.90.21",
     "lucide-react": "^0.557.0",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "@tanstack/charts": "1.2.1"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

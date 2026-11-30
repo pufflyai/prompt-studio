@@ -1,81 +1,34 @@
 import "@pstdio/ui/style.css";
-import { Box, Button, HStack, Text } from "@chakra-ui/react";
-import { createWebviewClient, defineExtensionView, type WebviewClient } from "@pstdio/sdk/extensions";
-import { useWebviewCommandQuery, useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
+import { Button, Text } from "@chakra-ui/react";
+import { createWebviewClient, defineExtensionView, type PropsStore, type WebviewClient } from "@pstdio/sdk/extensions";
+import { useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { Hourglass } from "lucide-react";
 import { Component, type ContextType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./commands";
-import { formatPercent, headlineLimits, remainingColor } from "./format";
-import { type ProviderQuotas, quotasChanged } from "./shared";
-import { QuotaTranslations, useT } from "./translations";
+import { MeterReadout } from "./meter-readout";
+import { QuotaTranslations } from "./translations";
 import { useAutoRefresh } from "./use-auto-refresh";
+import { type StatusProps, useActiveSession, useQuotaStatus } from "./use-quota-status";
 
-const ProviderReadout = (props: { provider: ProviderQuotas }) => {
-  const { provider } = props;
-  const t = useT();
-  const { session, weekly } = headlineLimits(provider);
-  const observedAt = Date.parse(provider.checkedAt);
-  if (provider.status !== "available") {
-    return (
-      <Text textStyle="mono/XS" color="fg.subtle" whiteSpace="nowrap">
-        {`${provider.short} –`}
-      </Text>
-    );
-  }
-  return (
-    <HStack gap="2xs" whiteSpace="nowrap">
-      <Text textStyle="mono/XS">{provider.short}</Text>
-      <Text textStyle="mono/XS" color={remainingColor(session, observedAt)}>
-        {t("meter.session", "5h {{percent}}", { percent: formatPercent(session) })}
-      </Text>
-      <Text textStyle="mono/XS" color="fg.subtle">
-        ·
-      </Text>
-      <Text textStyle="mono/XS" color={remainingColor(weekly, observedAt)}>
-        {t("meter.weekly", "wk {{percent}}", { percent: formatPercent(weekly) })}
-      </Text>
-    </HStack>
-  );
+const Meter = ({
+  client,
+  propsStore,
+}: {
+  client: WebviewClient<typeof commands>;
+  propsStore: PropsStore<StatusProps>;
+}) => {
+  const sessionId = useActiveSession(propsStore);
+  const scope = useWebviewScope(client.queries);
+  return <SessionMeter key={scope} client={client} sessionId={sessionId} />;
 };
 
-const Meter = (props: { client: WebviewClient<typeof commands> }) => {
-  const { client } = props;
-  const t = useT();
-  useWebviewScope(client.queries);
+const SessionMeter = ({ client, sessionId }: { client: WebviewClient<typeof commands>; sessionId?: string }) => {
   const visible = useWebviewVisibility();
-  const query = useWebviewCommandQuery(client.commands.status.query({}, { events: [quotasChanged] }), visible);
+  const query = useQuotaStatus(client, sessionId, visible);
   useAutoRefresh(query.refresh, visible);
-  const provider = query.data?.selected;
-  const limits = provider ? headlineLimits(provider) : undefined;
-  const label =
-    provider && limits
-      ? t(
-          "meter.label",
-          "{{provider}}: {{session}} of the 5-hour window and {{weekly}} of the week left. Show quota details.",
-          {
-            provider: provider.label,
-            session: formatPercent(limits.session),
-            weekly: formatPercent(limits.weekly),
-          },
-        )
-      : t("meter.labelEmpty", "Agent quotas. Show details.");
-  // Always draw something: a status webview with no width is never laid out again.
-  return (
-    <Button variant="ghost" size="2xs" tabIndex={-1} h="100dvh" gap="xs" color="fg.muted" aria-label={label}>
-      <Box as="span" display="inline-flex">
-        <Hourglass size={14} />
-      </Box>
-      {provider ? (
-        <ProviderReadout provider={provider} />
-      ) : (
-        <Text textStyle="mono/XS" whiteSpace="nowrap">
-          {query.error || query.data ? t("meter.none", "Quotas –") : "…"}
-        </Text>
-      )}
-    </Button>
-  );
+  return <MeterReadout provider={query.status?.selected} pending={query.pending} />;
 };
 
 // A status webview that renders nothing has no width and is never laid out again,
@@ -108,7 +61,7 @@ class MeterBoundary extends Component<{ children: ReactNode }, { error?: unknown
   }
 }
 
-export default defineExtensionView({
+export default defineExtensionView<StatusProps>({
   render(context) {
     const client = createWebviewClient<typeof commands>(context.host);
     const root = createRoot(context.mount);
@@ -116,7 +69,7 @@ export default defineExtensionView({
       <ChakraProvider value={psTheme}>
         <QuotaTranslations value={context.t}>
           <MeterBoundary>
-            <Meter client={client} />
+            <Meter client={client} propsStore={context.propsStore} />
           </MeterBoundary>
         </QuotaTranslations>
       </ChakraProvider>,

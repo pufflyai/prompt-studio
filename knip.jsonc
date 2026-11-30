@@ -189,6 +189,7 @@
         "cloud",
         "pstdio-dashboard",
         "home",
+        "agent-quotas",
         "session-browser",
         "notes",
         "performance",
@@ -424,7 +425,7 @@
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
     "extensions/pstdio-session-browser": {
-      "entry": ["package.json", "extension.ts", "src/**/*.test.{ts,tsx}", "src/**/*.canvas.tsx", "src/quotas/view.tsx"],
+      "entry": ["package.json", "extension.ts", "src/**/*.test.{ts,tsx}"],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
     "extensions/pstdio-home": {
@@ -486,7 +487,13 @@
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
     "extensions/pstdio-agent-quotas": {
-      "entry": ["package.json", "extension.ts", "src/**/*.test.ts", "src/{meter,details}-view.tsx"],
+      "entry": [
+        "package.json",
+        "extension.ts",
+        "src/**/*.test.ts",
+        "src/**/*.canvas.tsx",
+        "src/{meter,details}-view.tsx"
+      ],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
     "extensions/pstdio-planner": {
