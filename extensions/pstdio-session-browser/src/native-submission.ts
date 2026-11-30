@@ -37,6 +37,18 @@ interface NativeSubmissionBody {
   operation: HarnessOperation;
   message?: string;
 }
+type NativeSessionObservation = { status: string; lastRequestStarted: string | null };
+const matchesObservation = (current: NativeSessionObservation | null, observed: NativeSessionObservation) =>
+  current?.status === observed.status && current.lastRequestStarted === observed.lastRequestStarted;
+const isActiveRequest = (session: NativeSessionObservation) =>
+  ["in_progress", "awaiting_input", "queued"].includes(session.status);
+const isFailedRequest = (session: NativeSessionObservation) => ["failed", "disconnected"].includes(session.status);
+const ownsStartedRequest = (value: NativeSubmission, draftClientId?: string) =>
+  Boolean(draftClientId) &&
+  value.draftClientId === draftClientId &&
+  typeof value.requestStarted === "string" &&
+  value.requestStarted !== value.previousRequest;
+
 export const saveNativeSubmission = async (
   ctx: ExtensionContextBase,
   id: string,
@@ -119,25 +131,10 @@ export const updateNativeSubmission = async (
 export const isCurrentNativeObservation = async (
   ctx: ExtensionContextBase,
   id: string,
-  session: { status: string; lastRequestStarted: string | null },
-) => {
-  const current = await ctx.sessions.get(id);
-  return current?.status === session.status && current.lastRequestStarted === session.lastRequestStarted;
-};
+  session: NativeSessionObservation,
+) => matchesObservation(await ctx.sessions.get(id), session);
 
-/**
- * Settle accepted native inputs once the session has moved past them, so hidden ones are deleted.
- * A failed input goes back to the composer once; it stays visible with its failure notice until hidden.
- */
-export const confirmNativeInputs = async (
-  ctx: ExtensionContextBase,
-  id: string,
-  session: { status: string; lastRequestStarted: string | null },
-  /** Resolves false when the watch closed before the input was written. */
-  returnInput: (draft: ChatDraft) => Promise<boolean>,
-  draftClientId?: string,
-) => {
-  if (["in_progress", "awaiting_input", "queued"].includes(session.status)) return;
+const readPendingNativeSubmissions = async (ctx: ExtensionContextBase, id: string) => {
   const page = await ctx.storage.records.query({
     index: nativeSubmissionIndex.name,
     where: {
@@ -148,18 +145,51 @@ export const confirmNativeInputs = async (
     },
     limit: 100,
   });
-  // Inputs whose preceding request is still observed cannot settle, so they need no authority read.
-  const records = (await ctx.storage.records.readMany(page.records.map((row) => row.recordId))).filter(
-    (record) =>
-      (record.value as unknown as NativeSubmission | undefined)?.previousRequest !== session.lastRequestStarted,
-  );
-  if (!records.length || !(await isCurrentNativeObservation(ctx, id, session))) return;
-  const failed = ["failed", "disconnected"].includes(session.status);
-  for (const record of records) {
+  return (await ctx.storage.records.readMany(page.records.map((row) => row.recordId))).flatMap((record) => {
     const value = record.value as unknown as NativeSubmission | undefined;
-    if (!record.exists || record.deleted || !value || value.sessionId !== id) continue;
+    return record.exists && !record.deleted && value?.sessionId === id && value.state === "pending"
+      ? [{ recordId: record.recordId, value }]
+      : [];
+  });
+};
+
+/**
+ * Settle accepted native inputs once the session has moved past them, so hidden ones are deleted.
+ * A failed input goes back to the composer once; it stays visible with its failure notice until hidden.
+ */
+export const confirmNativeInputs = async (
+  ctx: ExtensionContextBase,
+  id: string,
+  session: NativeSessionObservation,
+  /** Resolves false when the watch closed before the input was written. */
+  returnInput: (draft: ChatDraft) => Promise<boolean>,
+  draftClientId?: string,
+  refreshSession?: () => void,
+) => {
+  const active = isActiveRequest(session);
+  if (active && !refreshSession) return;
+  // A storage hint may be the first evidence of a new failed run. Only the invoking watch may
+  // refresh from that receipt, and the receipt must identify the run it started.
+  const canSettle = (value: NativeSubmission) => !active && value.previousRequest !== session.lastRequestStarted;
+  const records = (await readPendingNativeSubmissions(ctx, id)).filter(
+    ({ value }) => canSettle(value) || (refreshSession && ownsStartedRequest(value, draftClientId)),
+  );
+  if (!records.length) return;
+  const matchesFailedReceipt = (current: NativeSessionObservation | null) =>
+    current &&
+    isFailedRequest(current) &&
+    records.some(
+      ({ value }) => ownsStartedRequest(value, draftClientId) && value.requestStarted === current.lastRequestStarted,
+    );
+  const current = await ctx.sessions.get(id);
+  if (!matchesObservation(current, session)) {
+    if (refreshSession && matchesFailedReceipt(current)) refreshSession();
+    return;
+  }
+  const failed = isFailedRequest(session);
+  for (const { recordId, value } of records.filter(({ value }) => canSettle(value))) {
     if (!failed || (value.requestStarted !== undefined && value.requestStarted !== session.lastRequestStarted)) {
-      await updateNativeSubmission(ctx, record.recordId, { state: "confirmed" });
+      await updateNativeSubmission(ctx, recordId, { state: "confirmed" });
       continue;
     }
     // Another host may observe this session first. It must neither receive nor consume this input.
@@ -170,6 +200,6 @@ export const confirmNativeInputs = async (
     // A tagged command keeps its command name only in the operation, so return the command as sent.
     const text = operation.kind === "command" ? operation.text : draft.text;
     if (await returnInput({ text, attachments: draft.attachments, values: {} }))
-      await updateNativeSubmission(ctx, record.recordId, { state: "recovered" });
+      await updateNativeSubmission(ctx, recordId, { state: "recovered" });
   }
 };

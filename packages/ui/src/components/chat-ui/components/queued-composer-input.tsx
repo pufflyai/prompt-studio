@@ -23,6 +23,7 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
     composerDecision,
     chatInputCommands,
     inputDisabled,
+    keepDraftEditableWhileSubmitting,
     submitDisabled,
     readOnlyQueue,
     onAttachFiles,
@@ -97,6 +98,7 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
         submitTitle={editing ? actionLabel : undefined}
         submitLabel={editing ? actionLabel : undefined}
         retainTextUntilAcknowledged={editing}
+        keepDraftEditableWhileSubmitting={keepDraftEditableWhileSubmitting}
         commands={chatInputCommands}
       />
       <QueuedComposerNotice queuedComposer={queuedComposer} editing={editing} />

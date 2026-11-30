@@ -1,5 +1,17 @@
 # Prompt Studio Skills
 
+## 0.46.2
+
+_2026-11-30_
+
+### Patch Changes
+
+- eacfba7: Build a custom Home from hosted theme-aware ideas or ask an agent for project-specific suggestions, see quotas in project navigation, open Social radar sections as peer tabs, comment on selected text in tickets, follow resource links in Side, and default supported harnesses to Medium reasoning.
+
+  Project Timeline starts hidden in Planner. You can show it from the sidebar’s **Hide/show items** menu.
+
+  Add tags from the top of Ticket tags and find new tags there. Reset clears unsaved tags and inline edits.
+
 ## 0.46.1
 
 _2026-11-29_

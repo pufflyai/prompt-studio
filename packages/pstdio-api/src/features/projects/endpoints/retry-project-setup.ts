@@ -13,7 +13,7 @@ export const retryProjectSetupRoute = createRoute({
   method: "post",
   path: "/projects/{id}/retry-setup",
   tags: ["Projects"],
-  description: "Retry project initialization using its existing default workspace.",
+  description: "Retry project initialization if its existing default workspace still needs setup.",
   request: { params: z.object({ id: z.string() }) },
   responses: {
     200: {
@@ -42,6 +42,7 @@ export const retryProjectSetupHandler =
         id,
         initialWorkspaceSchema.parse({ provider_id: home.provider_id, params: home.provider_params_json }),
         () => retryProjectExtensions(deps, id),
+        { onlyWhenNeeded: true },
       );
       return c.json({ ...workspace, ...toExtensionWorkspace(workspace) }, 200);
     });

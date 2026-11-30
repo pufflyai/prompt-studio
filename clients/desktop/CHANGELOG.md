@@ -1,5 +1,13 @@
 # @pstdio/desktop
 
+## 0.50.0
+
+_2026-11-30_
+
+### Patch Changes
+
+- d7e7e14: Shorten the desktop shutdown message.
+
 ## 0.49.0
 
 _2026-11-29_

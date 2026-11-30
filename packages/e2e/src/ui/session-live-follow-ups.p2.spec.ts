@@ -91,6 +91,7 @@ test("queues two follow-ups without stopping the active session and keeps a fail
   for (const [index, prompt] of ["First waiting message", "Second waiting message"].entries()) {
     await editor.fill(prompt);
     await expect(send).toHaveAttribute("aria-label", "Queue message");
+    await expect(send).toBeEnabled();
     const accepted = page.waitForResponse((response) => isSubmit(response.request()));
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
@@ -111,7 +112,8 @@ test("queues two follow-ups without stopping the active session and keeps a fail
       await expect(editor).toBeEmpty();
       await expect(page.getByText(prompt, { exact: true })).toHaveCount(1);
       await expect(page.locator("[data-queued-follow-up-id]").filter({ hasText: prompt })).toBeVisible();
-      await expect(editor).toHaveAttribute("contenteditable", "false");
+      await expect(editor).toBeEditable();
+      await expect(editor).toBeFocused();
       await expect(send).toBeDisabled();
     } finally {
       release();

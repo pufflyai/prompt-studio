@@ -113,6 +113,7 @@ export const createChatSessionProvider = (source: {
     onIdle: source.idle,
     captureWork: () => binding().captureRequired(),
     initial: body.initial,
+    queryUsesDraftValues: Boolean(localDraft),
     query: (signal, values) => binding().run(body.queryHandlerId, localDraft ? { values } : {}, signal),
     action: (action) => binding().required(body.actionHandlerId, { action }),
     loadDraft: body.loadDraftHandlerId ? () => binding().run(body.loadDraftHandlerId!, {}) : undefined,

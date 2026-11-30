@@ -1,5 +1,59 @@
 # pstdio
 
+## 0.50.0
+
+_2026-11-30_
+
+### Minor Changes
+
+- eebf28f: Let extension connections use browser sign-in and keep authorized REST and MCP reads available to scheduled commands.
+
+### Patch Changes
+
+- 09ba5b8: Offer Agent Quotas in the extension catalog, off by default: the status bar shows how much of the selected agent's 5-hour and weekly allowance is left, colored by a forecast at the current pace, with every quota window and a harness dropdown in its popover.
+- 76336ba: Keep escaped placeholders and dollar prices editable and recognize adjoining formulas in Markdown notes.
+- 4fc73d1: Show OAuth connections in extension settings so project members can connect, reconnect, and disconnect in their browser.
+
+  Allow extension connection checks to send protocol headers such as an API version.
+
+- ba39448: Keep extension backends from opening console windows in Prompt Studio Desktop on Windows.
+- a8697b6: Keep a late cursor reply from showing a connection error after reopening a Markdown editor.
+- 5011c17: Update note checkboxes immediately, use Enter to toggle a focused checkbox, and hide floating Side Panel resize handles during snap drags. Allow a standalone resource page to reuse its viewer when switching resources.
+- c2dfa08: Keep installed extension commands available after an additive extension API update without reinstalling their dependencies.
+- fbb8d7c: Keep the accepted native command result visible when a conversation refresh overlaps submission.
+- 8aeb288: Keep the session composer editable while a message sends so you can draft the next one immediately.
+
+  Make web URLs in alert titles and messages clickable.
+
+- 4d22147: Keep the upgraded extension active when a background scan finishes with its previous version.
+- af86656: Avoid forcing layout while mounting overflow tooltips so newly opened views can start loading sooner.
+
+  Avoid reading unused inherited indentation while clearing zero indentation in the host Markdown editor.
+
+  Apply region focus requests before replacing mounted content while preserving keyboard mode, focused child editors and complete focus context.
+
+- dbc63ab: Speed up the 0.49 upgrade for local projects with unsent edits.
+- 91d0798: Focus newly opened Markdown documents so you can start typing as soon as they are ready.
+- 3501bae: Reconcile a panel’s first invalidated data read promptly while keeping repeated background reads bounded.
+- 86c7f30: Pin sessions by dragging them to Pinned in the sidebar.
+- 1a031fd: Keep saved conversations readable when an agent CLI is missing or its connection closes.
+- 4f581f3: Open older projects with divergent extension records and preserve local edits when saving after the upgrade.
+- d3ba75f: Keep updates from independent chat tools visible when an action changes composer controls.
+- 2796cc2: Reconnect Markdown editors after a closed text session and show readable errors while preserving unsaved edits.
+- 661c230: Retry an extension folder install after fixing its files without dropping the folder again.
+- 26ad591: Refresh the affected sidebar contribution once after a command announces a change.
+- 6fb6e5e: Start loading an extension panel’s JavaScript while its webview connects.
+
+  Serve published panel assets while dependency fingerprinting and replacement builds run in the background.
+
+  Use Bun’s resolved browser inputs to reduce first-time preparation for source-backed panels.
+
+  Reduce repeated relationship checks and metadata reads when a bundled Planner panel opens.
+
+  Load Planner request and Auto Build dialogs on interaction, and avoid rereading saved-view schemas for ticket windows.
+
+  Reuse declared webview entries across a panel’s chunks while retaining source admission and per-request publication checks.
+
 ## 0.49.0
 
 _2026-11-29_

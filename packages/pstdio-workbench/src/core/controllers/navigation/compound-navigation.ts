@@ -16,6 +16,7 @@ import { reusableNavigationViewer } from "../resource-viewers/reusable-navigatio
 import { requirePanelOpen } from "../shell/panel-open-policy";
 import { prepareMainDeparture } from "./main-page-departure";
 import { preparePageNavigation } from "./page-navigation-preparation";
+import { retainPageViewer } from "./page-viewer-transfer";
 import { auxiliarySlotTarget, requireCorePanelTargets } from "./panel-target";
 import { commitPreparedNavigation } from "./prepared-navigation-commit";
 import { resolveResourceTabTarget } from "./resource-page-tab";
@@ -329,6 +330,8 @@ export const prepareWorkbenchNavigation = (
     },
     owned(),
   );
+  const hosts = finalHostTransfers(transfers, final);
+  const retained = retainPageViewer(original, final, hosts);
   return {
     commit: () =>
       commitPreparedNavigation({
@@ -336,7 +339,7 @@ export const prepareWorkbenchNavigation = (
         onCommit: pageContextChanged(final, original) ? options.onCommit : undefined,
         original,
         pins: outgoingPins.values(),
-        transfers: finalHostTransfers(transfers, final),
+        transfers: retained ? [...hosts, retained] : hosts,
         owners: [
           { owner: mode, previous: originalMode, next: modeState },
           { owner: shell, previous: originalShell, next: shellState },

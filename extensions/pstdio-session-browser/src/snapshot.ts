@@ -84,7 +84,7 @@ export const readSessionSnapshot = async (
   const nativeProjection =
     !nativeRead && options.previous?.native
       ? options.previous.native
-      : await nativePresentation(ctx, id, harness, session.agent ?? "", values, session);
+      : await nativePresentation(ctx, id, harness, session.agent ?? "", values, session, !sessionRead);
   const { notice: nativeNotice, ...native } = nativeProjection;
   Object.assign(snapshot, native);
   // Queue/device feedback has priority; an explicit empty notice retires earlier native failures.

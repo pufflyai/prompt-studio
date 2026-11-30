@@ -5,7 +5,7 @@ import { LazyMarkdownEditor } from "@pstdio/ui/rich-text";
 import { useEffect, useState } from "react";
 import * as Y from "yjs";
 
-const initial = "# Build together\n\nStart with the next step.";
+const initial = "# Build together\n\n- [ ] Review the next step\n- [x] Write the plan";
 const modes = [
   "Editing",
   "Saving",

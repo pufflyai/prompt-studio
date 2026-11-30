@@ -201,6 +201,7 @@ jobs:
             /packages/e2e/src/packaged/packaged-harness-smoke.ts
             /packages/e2e/src/packaged/run-packaged-harness-smoke.ts
             /packages/e2e/src/packaged/packaged-harness-upgrade-quarantine.ts
+            /packages/e2e/src/packaged/remove-test-directory.ts
             /scripts/ci/test-quarantine.json
             /packages/e2e/src/packaged/packaged-helpers.ts
             /packages/e2e/src/packaged/packaged-package-cache.ts

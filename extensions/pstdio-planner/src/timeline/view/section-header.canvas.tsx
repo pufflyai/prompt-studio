@@ -79,6 +79,7 @@ function MilestoneHeaderStory(props: {
     plan,
     sections,
     toggle,
+    moveTicket: () => {},
     tracks: buildTracks(undefined, []),
     onReview: (id) => setAttention({ id, trigger: document.activeElement as HTMLElement | null }),
   });

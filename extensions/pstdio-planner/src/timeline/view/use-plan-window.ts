@@ -4,6 +4,7 @@ import { adjacentPlanWindow, PLAN_WINDOW_SIZE } from "./plan-window";
 import { useTimelinePresentation } from "./timeline-presentation";
 import { type PlanClient, planEvents } from "./use-plan";
 import { usePlannerQuery } from "./use-planner-query";
+import { useTimelineMoves } from "./use-timeline-moves";
 
 const viewer = () => ({
   locale: navigator.language,
@@ -25,6 +26,8 @@ export function usePlanWindow(client: PlanClient, filter: ViewFilterGroup, searc
     {
       filter,
       display,
+      // The schema query owns saved views; a page needs only its ticket window.
+      includeSavedViews: false,
       page: {
         limit: PLAN_WINDOW_SIZE,
         offset: current.offset,
@@ -36,24 +39,35 @@ export function usePlanWindow(client: PlanClient, filter: ViewFilterGroup, searc
     { events: planEvents },
   );
   const { value, error, retry } = usePlannerQuery(client, query, ready);
-  const [displayed, setDisplayed] = useState({ client, scope, value });
+  const [displayed, setDisplayed] = useState({ client, scope, query, value });
   let retained = displayed;
   if (
     displayed.client !== client ||
     displayed.scope !== scope ||
-    (ready && value !== undefined && displayed.value !== value) ||
+    (ready && value !== undefined && (displayed.query !== query || displayed.value !== value)) ||
     (!ready && displayed.value !== undefined)
   ) {
-    retained = { client, scope, value: ready ? value : undefined };
+    retained = { client, scope, query, value: ready ? value : undefined };
     setDisplayed(retained);
   }
   // Keep one bounded window while its neighbour loads, within this exact selection and host only.
-  const plan = ready ? (value ?? retained.value) : undefined;
+  const { value: retainedValue } = usePlannerQuery(client, retained.query, ready && retained.query !== query);
+  const { plan, moveTicket } = useTimelineMoves(
+    client,
+    retained.query,
+    ready ? (value ?? retainedValue ?? retained.value) : undefined,
+  );
   const loading = !ready || !value;
   const move = (direction: "previous" | "next") => {
     if (loading) return;
     const next = adjacentPlanWindow(current.offset, direction, Boolean(plan?.page.cursor));
     if (next !== current.offset) setWindow({ ...current, offset: next });
   };
-  return { plan, error, retry, paging: { offset: current.offset, loading, hasNext: Boolean(plan?.page.cursor), move } };
+  return {
+    plan,
+    error,
+    retry,
+    moveTicket,
+    paging: { offset: current.offset, loading, hasNext: Boolean(plan?.page.cursor), move },
+  };
 }

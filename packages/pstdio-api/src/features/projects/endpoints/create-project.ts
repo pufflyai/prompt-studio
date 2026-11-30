@@ -13,7 +13,12 @@ import {
   retryProjectExtensions,
   setupProjectExtensions,
 } from "../project-extension-setup";
-import { initializeProjectWorkspace, resolveInitialWorkspace, withFolderCreation } from "../project-folder";
+import {
+  initializeProjectWorkspace,
+  projectWorkspaceNeedsSetup,
+  resolveInitialWorkspace,
+  withFolderCreation,
+} from "../project-folder";
 
 export const createProjectRoute = createRoute({
   method: "post",
@@ -54,11 +59,17 @@ const openExistingProject = async (
   let extensionWarnings: ExtensionSetupWarning[] = [];
   // Opening a worktree folder opens its project; only the project folder has setup to repair.
   if (owner.is_default) {
-    if (owner.setup_error || owner.initializing || owner.provider_state !== "ready")
-      await initializeProjectWorkspace(deps, project.id, initial.initial, async () => {
-        extensionWarnings = await retryProjectExtensions(deps, project.id);
-        return extensionWarnings;
-      });
+    if (projectWorkspaceNeedsSetup(owner))
+      await initializeProjectWorkspace(
+        deps,
+        project.id,
+        initial.initial,
+        async () => {
+          extensionWarnings = await retryProjectExtensions(deps, project.id);
+          return extensionWarnings;
+        },
+        { onlyWhenNeeded: true },
+      );
     else if (owner.root_path) {
       try {
         await ensureWorkspaceConfig(owner.root_path, owner.root_path, owner.id, project.id, deps);
