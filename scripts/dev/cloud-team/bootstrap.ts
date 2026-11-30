@@ -1,4 +1,4 @@
-// Temporary app-daemon lifecycle for the local harness; see ADR0169.
+// Temporary app-daemon lifecycle for the local harness; see ADR 0172.
 import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, writeSync } from "node:fs";
 

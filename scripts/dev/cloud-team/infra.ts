@@ -147,7 +147,8 @@ export const exposeServices = (pair: Pair) =>
       kind: "Service",
       metadata: { name: `${pair.name}-apps`, labels: { "pstdio.cloud-team-run": pair.id } },
       spec: {
-        selector: { "pocketcoder.workspace": pair.owner!.workspaceId },
+        // This run's pod label, not the workspace ID: a stale Service never routes to a later pod.
+        selector: { "pstdio.cloud-team-actor": pair.id, "pstdio.cloud-team-role": "owner" },
         ports: [
           { name: "manager", port: 8443 },
           { name: "relay", port: 8444 },
@@ -169,7 +170,8 @@ export const configureActorNetwork = async (pair: Pair, actor: Actor, role: "own
       kind: "NetworkPolicy",
       metadata: { name: `${pair.name}-${role}`, labels: { "pstdio.cloud-team-run": pair.id } },
       spec: {
-        podSelector: { matchLabels: { "pocketcoder.workspace": actor.workspaceId } },
+        // Labels applied to this run's pod above; a retained policy never isolates a later pod of the workspace.
+        podSelector: { matchLabels: { "pstdio.cloud-team-actor": pair.id, "pstdio.cloud-team-role": role } },
         policyTypes: ["Ingress", "Egress"],
         egress: [
           { to: [{ podSelector: { matchLabels: owner } }], ports: podPorts },

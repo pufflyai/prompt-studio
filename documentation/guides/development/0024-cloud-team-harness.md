@@ -13,7 +13,7 @@ qualify real Microsoft consent, tenant policy, MFA or the currently deployed hos
 The privileged fixture controls bind only to owner-pod loopback and are not part of the production
 server build. Credentials stay in private local state or the owned pods, outside uploaded source.
 
-Each run installs narrow network policies for its two pods and storage. This is required on
+Each run installs narrow network policies for its two pods and storage. They select the run's own labelled pods, so a retained policy never applies to a later pod of the same workspace. The owner admits only this run's two pods on the manager and Relay ports, the member admits no pod traffic, and storage admits only the owner. Egress rules add explicit peers on top of the namespace's existing egress policy. This is required on
 [GKE Dataplane V2](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/network-policy#ipblock_behavior_in_gke_dataplane_v2),
 where broad IP rules exclude pod traffic. A bounded companion holder keeps each workspace busy and prevents ordinary reuse while the app runs. The member can reach the manager/Relay; only the owner
 receives database/object-store credentials and storage access. Cleanup removes these policies too.
@@ -51,7 +51,7 @@ The scenario checks:
 8. Owner removes member; after the 30-second access-token lifetime, future edits do not reach the
    removed member. Old downloaded data remains; the owner can still read/write.
 
-A failed assertion exits nonzero. Results and original failures are retained as `results.jsonl`. Before removing a failed startup pod, the runner attempts to save a bounded, redacted `<role>-bootstrap.json` log with disk-space evidence. Failure to collect diagnostics is recorded without hiding the original error. A unique holder marker is saved before each launch. Provisioning uses the normal public native command endpoint with a finite20-minute request allowance, allowing a cold queue to exceed Bun's default client idle timeout. If the response is lost, `down` must recover the exact holder from recent runs; otherwise it reports uncertain cleanup and retains the backend. It never retries provisioning blindly or stops a workspace inferred from creation time.
+A failed assertion exits nonzero. Results and original failures are retained as `results.jsonl`. Before removing a failed startup pod, the runner attempts to save a bounded, redacted `<role>-bootstrap.json` log with disk-space evidence. Failure to collect diagnostics is recorded without hiding the original error. A unique holder marker is saved before each launch. Provisioning uses the normal public native command endpoint with a finite 20-minute request allowance, allowing a cold queue to exceed Bun's default client idle timeout. If the response is lost, `down` must recover the exact holder from recent runs; otherwise it reports uncertain cleanup and retains the backend. It never retries provisioning blindly or stops a workspace inferred from creation time.
 The runner stops its own Cloud Workspaces and deletes its labelled disposable backend. `--keep`
 retains the setup on success or failure for diagnosis. Jobs and workspace runs have finite lifetimes;
 use `down` to remove Services/Secrets too. Nothing touches another run's workspace or project.
@@ -66,7 +66,7 @@ bun scripts/dev/cloud-team.ts down --directory /absolute/printed/private-directo
 
 `up` stops after setup and two-way sync, leaving the owner and member signed in with the extension
 managed. `test` is destructive: it releases policy and removes the member. Start a fresh pair for
-another complete run. `down` can also clean a partially provisioned pair using its saved state.
+another complete run. `down` can also clean a partially provisioned pair using its saved state. `test` and `down` read the kubectl path and namespace from that state and ignore `--kubectl` and `--namespace`. If a lost provisioning response leaves one holder unidentified, `down` still stops the workspace it can identify, retains the backend and exits nonzero.
 Default lifetime is 60 minutes (`--minutes 10..120`). Do not copy real device credentials into it.
 
 [ADR 0172](../../adrs/0172-temporary-cloud-team-bootstrap.md) records why this local app lifecycle currently uses operator bootstrap rather than generic test-command dispatch. No controller deployment or credentials change is required.

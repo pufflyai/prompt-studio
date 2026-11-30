@@ -1,4 +1,5 @@
 // Opt-in disposable harness; this file is never part of the manager server build.
+import { timingSafeEqual } from "node:crypto";
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { SQL } from "bun";
 import { createAccountManager } from "../src/authority";
@@ -16,16 +17,19 @@ if (
   !new URL(config.managerOrigin).hostname.startsWith("ct-")
 )
   throw new Error("Cloud team fixture requires its owned disposable services");
+// Generated hex only; the password is set separately so a failed CREATE never logs it.
+if (!/^[0-9a-f]{64}$/.test(config.databaseRoleSecret)) throw new Error("Invalid disposable database role secret");
 const admin = new SQL(config.databaseUrl);
 for (const name of ["manager", "relay"]) {
-  await admin.unsafe(`CREATE ROLE ${name} LOGIN PASSWORD '${config.controlToken}'`);
+  await admin.unsafe(`CREATE ROLE ${name} LOGIN`);
+  await admin.unsafe(`ALTER ROLE ${name} PASSWORD '${config.databaseRoleSecret}'`);
   await admin.unsafe(`CREATE DATABASE ${name} OWNER ${name}`);
   await admin.unsafe(`REVOKE ALL ON DATABASE ${name} FROM PUBLIC`);
 }
 await admin.close();
 const url = new URL(config.databaseUrl);
 url.username = "manager";
-url.password = config.controlToken;
+url.password = config.databaseRoleSecret;
 url.pathname = "/manager";
 const databaseUrl = url.href;
 await migrateAccountManager(databaseUrl, new URL("../drizzle/", import.meta.url).pathname);
@@ -44,7 +48,7 @@ const auth = createManagerAuthentication(
     databaseUrl,
     origin: config.managerOrigin,
     audience: config.relayOrigin,
-    secret: config.controlToken,
+    secret: config.authSecret,
     googleClientId: "fixture-google-client",
     googleClientSecret: "fixture-google-secret",
     microsoft: fixtureMicrosoftClient,
@@ -95,12 +99,16 @@ const signIn = async (url: string, role: "owner" | "member") => {
   return { callback: native };
 };
 // Privileged fixture operations listen on owner-pod loopback only, never through the manager Service.
+const expectedAuthorization = Buffer.from(`Bearer ${config.controlToken}`);
+const authorized = (request: Request) => {
+  const supplied = Buffer.from(request.headers.get("authorization") ?? "");
+  return supplied.byteLength === expectedAuthorization.byteLength && timingSafeEqual(supplied, expectedAuthorization);
+};
 const control = Bun.serve({
   hostname: "127.0.0.1",
   port: 8445,
   async fetch(request) {
-    if (request.method !== "POST" || request.headers.get("authorization") !== `Bearer ${config.controlToken}`)
-      return new Response(null, { status: 403 });
+    if (request.method !== "POST" || !authorized(request)) return new Response(null, { status: 403 });
     try {
       const body = await request.json();
       if (new URL(request.url).pathname === "/sign-in" && ["owner", "member"].includes(body.role))

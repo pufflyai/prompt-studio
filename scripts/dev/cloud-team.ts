@@ -30,7 +30,7 @@ if (values.help || !["run", "up", "test", "down"].includes(mode)) {
   down --directory PATH: stop only this run's two Cloud Workspaces and disposable backend
   --kubectl PATH   configured operator kubectl executable or wrapper
   --namespace NAME (default pocketcoder)   --source PATH   --minutes 60
-  --directory PATH private local evidence/state folder (required for test/down)
+  --directory PATH private local evidence/state folder (required for test/down; they read kubectl/namespace from its state)
 
 The OAuth provider is simulated; the manager, relay, PostgreSQL, object store and both app runtimes are real.
 No CI wiring. No Microsoft passwords, MFA bypass, copied device logins or production auth changes.`);
@@ -58,7 +58,8 @@ if (mode === "test" || mode === "down") {
   };
   const insideSource = relative(pair.source, pair.directory);
   if (!insideSource.startsWith("../") && insideSource !== "..") {
-    await command(["git", "-C", pair.source, "check-ignore", "--quiet", `${pair.directory}/state.json`]).catch(() => {
+    // The whole folder must be ignored: it holds a TLS key and the source archive, not just state.
+    await command(["git", "-C", pair.source, "check-ignore", "--quiet", `${pair.directory}/`]).catch(() => {
       throw new Error("Evidence inside the source checkout must be Git-ignored; use a private external --directory");
     });
   }
@@ -79,17 +80,14 @@ await save();
 console.log(`Cloud team run: ${pair.id}\nPrivate state: ${pair.directory}`);
 const down = async () => {
   setExecutionSignal();
-  try {
-    await recoverProvisioning(pair, save);
-  } catch (error) {
-    await evidence(pair, "cleanup", { passed: false, errors: [String(error)] });
-    throw error;
-  }
-  await Promise.all([pair.owner, pair.member].filter((actor) => actor !== undefined).map(assertActorReservation));
+  // An unresolved holder never prevents stopping workspaces whose exact runs are known.
+  const ownershipErrors: unknown[] = [];
+  await recoverProvisioning(pair, save).catch((error) => ownershipErrors.push(error));
   const results = await Promise.allSettled(
     [pair.owner, pair.member]
       .filter((actor) => actor !== undefined)
       .map(async (actor) => {
+        await assertActorReservation(actor);
         if (!actor.runId) throw new Error(`No holding run for ${actor.workspaceId}; refusing unguarded stop`);
         await command(["pst", "pocketcoder.remote-testing", "runs", "cancel", "--run-id", actor.runId]);
         // stopAfterRun=true collection stops the environment while retaining the run's exact claim.
@@ -102,7 +100,10 @@ const down = async () => {
         );
       }),
   );
-  const actorErrors = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+  const actorErrors = [
+    ...ownershipErrors,
+    ...results.flatMap((result) => (result.status === "rejected" ? [result.reason] : [])),
+  ];
   if (actorErrors.length) {
     await evidence(pair, "cleanup", { passed: false, errors: actorErrors.map(String) });
     throw new AggregateError(
@@ -147,9 +148,11 @@ const cancellation = new AbortController();
 setExecutionSignal(cancellation.signal);
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, () => {
+    console.error(`Interrupted; cleaning up. If interrupted again, run: down --directory ${pair.directory}`);
     cancellation.abort(new Error("Operator interrupted the Cloud team run"));
   });
 let success = false;
+let failure: { error: unknown } | undefined;
 try {
   if (mode === "down") {
     await down();
@@ -208,6 +211,8 @@ try {
         objectKey: credentials.access,
         objectSecret: credentials.secret,
         controlToken: secret(),
+        databaseRoleSecret: secret(),
+        authSecret: secret(),
         cert: await readFile(certificate, "utf8"),
         deadline: pair.deadline,
       };
@@ -234,9 +239,16 @@ try {
     );
   }
 } catch (error) {
-  await evidence(pair, "failed", { error: String(error) });
-  throw error;
-} finally {
+  failure = { error };
+  await evidence(pair, "failed", { error: String(error) }).catch(() => {});
+}
+try {
   if ((mode === "run" && !values.keep) || (!success && mode === "up" && !values.keep)) await down();
+} catch (error) {
+  // Keep the scenario's original failure as the exit cause; cleanup errors are already in results.jsonl.
+  if (failure) console.error(`Cleanup also failed: ${String(error)}`);
+  else failure = { error };
+} finally {
   await save();
 }
+if (failure) throw failure.error;

@@ -39,6 +39,8 @@ export type WorkspaceConfig = CommonConfig &
         objectKey: string;
         objectSecret: string;
         controlToken: string;
+        databaseRoleSecret: string;
+        authSecret: string;
         key: string;
       }
   );

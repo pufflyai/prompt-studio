@@ -10,6 +10,7 @@ export const evidence = async (pair: Pair, step: string, value: unknown = {}) =>
   await appendFile(
     `${pair.directory}/results.jsonl`,
     `${JSON.stringify({ at: new Date().toISOString(), step, ...Object(value) })}\n`,
+    { mode: 0o600 },
   );
 };
 const membership = <T>(pair: Pair, actor: Actor, body: unknown, read = false) =>

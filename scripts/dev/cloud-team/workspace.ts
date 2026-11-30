@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { probeManifest, probeSource } from "./probe";
 import { until } from "./process";
 import type { WorkspaceConfig } from "./types";
@@ -13,7 +13,7 @@ const config = await until(
   600,
 );
 await Bun.write(`${directory}/ca.pem`, config.cert);
-if (config.role === "owner") await Bun.write(`${directory}/key.pem`, config.key);
+if (config.role === "owner") await writeFile(`${directory}/key.pem`, config.key, { mode: 0o600 });
 const home = `${directory}/home`;
 await mkdir(`${home}/.pstdio`, { recursive: true });
 const env = {

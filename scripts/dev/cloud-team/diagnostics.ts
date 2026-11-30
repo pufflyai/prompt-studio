@@ -12,7 +12,7 @@ export const collectBootstrapFailure = async (pair: Pair, actor: Actor, role: st
     const config=await Bun.file("/workspace/cloud-team/config.json").json();
     const runtimeFile=Bun.file("/workspace/cloud-team/home/.pstdio/runtime.json");
     const runtime=await runtimeFile.exists()?await runtimeFile.json():{};
-    const secrets=[config.key,config.objectKey,config.objectSecret,config.controlToken,config.databaseUrl,runtime.token];
+    const secrets=[config.key,config.objectKey,config.objectSecret,config.controlToken,config.databaseRoleSecret,config.authSecret,config.databaseUrl,runtime.token];
     if(config.databaseUrl)secrets.push(new URL(config.databaseUrl).password);
     const needles=secrets.filter(Boolean).flatMap(secret=>[
       Buffer.from(secret),Buffer.from(JSON.stringify(secret).slice(1,-1))

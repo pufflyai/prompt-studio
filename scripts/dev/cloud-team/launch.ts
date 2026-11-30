@@ -70,14 +70,20 @@ export const createActorLauncher =
     const pod = JSON.parse(await kube(pair, ["get", "pod", actor.pod, "-o", "json"]));
     const job = pod.metadata.ownerReferences?.find((owner: { kind: string }) => owner.kind === "Job");
     if (!job?.name.startsWith(`pocketcoder-ws-${created.id}`)) throw new Error("Expected owned workspace Job");
-    await kube(pair, [
-      "patch",
-      "job",
-      job.name,
-      "--type=merge",
-      "-p",
-      JSON.stringify({ spec: { activeDeadlineSeconds: minutes * 60 } }),
-    ]);
+    // End the Job at this run's deadline; never extend a shorter deadline the controller already set.
+    const owned = JSON.parse(await kube(pair, ["get", "job", job.name, "-o", "json"]));
+    const started = Date.parse(owned.status?.startTime ?? new Date().toISOString());
+    const deadline = Math.max(1, Math.ceil((Date.parse(pair.deadline) - started) / 1000));
+    const current = owned.spec?.activeDeadlineSeconds as number | undefined;
+    if (current === undefined || deadline < current)
+      await kube(pair, [
+        "patch",
+        "job",
+        job.name,
+        "--type=merge",
+        "-p",
+        JSON.stringify({ spec: { activeDeadlineSeconds: deadline } }),
+      ]);
     try {
       await exec(pair, actor, ["bun", "/workspace/cloud-team/repo/scripts/dev/cloud-team/bootstrap.ts"]);
       await until(

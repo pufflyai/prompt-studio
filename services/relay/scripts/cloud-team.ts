@@ -9,7 +9,7 @@ const config = await Bun.file(`${directory}/config.json`).json();
 if (!new URL(config.databaseUrl).hostname.startsWith("ct-")) throw new Error("Expected owned disposable database");
 const url = new URL(config.databaseUrl);
 url.username = "relay";
-url.password = config.controlToken;
+url.password = config.databaseRoleSecret;
 url.pathname = "/relay";
 await migrateRelayStorage(url.href, new URL("../drizzle/", import.meta.url).pathname);
 const runtime = createRelayRuntime({
