@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { startHarnessModelFixture } from "./packaged-harness-model.fixture";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
+import { removeTestDirectory } from "./remove-test-directory";
 
 const harnesses = [
   { extension: "harness-codex", id: "codex", executable: "codex" },
@@ -346,11 +347,12 @@ const binary = resolve(candidate);
 const node = Bun.which("node");
 assert.ok(node, "The release workflow must supply Node for native CLI launchers");
 const root = await mkdtemp(join(tmpdir(), "pstdio-packaged-harness-"));
+const windows = process.platform === "win32";
+const errors: unknown[] = [];
 try {
   const tools = join(root, "bin");
   await mkdir(tools);
   const git = Bun.which("git");
-  const windows = process.platform === "win32";
   if (!windows) await symlink(node, join(tools, "node"));
   const path = (
     windows
@@ -365,6 +367,14 @@ try {
 
   if (previous) await checkUpgrade(resolve(previous), binary, join(root, "upgraded"), path);
   if (!mode) await checkFreshAndPath(binary, root, path, tools);
-} finally {
-  await rm(root, { recursive: true, force: true });
+} catch (error) {
+  errors.push(error);
 }
+try {
+  if (windows) await removeTestDirectory(root);
+  else await rm(root, { recursive: true, force: true });
+} catch (error) {
+  errors.push(error);
+}
+if (errors.length === 1) throw errors[0];
+if (errors.length) throw new AggregateError(errors, "Packaged harness smoke and directory cleanup failed");
