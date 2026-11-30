@@ -3,6 +3,8 @@ import { defineRecipe } from "@chakra-ui/react";
 export const treeRevealRecipe = defineRecipe({
   base: {
     display: "grid",
+    // An implicit column grows to the widest row; long labels must truncate inside the container instead.
+    gridTemplateColumns: "minmax(0, 1fr)",
     gridTemplateRows: "0fr",
     visibility: "hidden",
     transition: "grid-template-rows {durations.tree-collapse} {easings.exit}, visibility 0s {durations.tree-collapse}",
