@@ -604,8 +604,8 @@ See [Named connections](0003-command-and-process-api.md#named-connections).
 
 ## Contextual status-bar widgets on main
 
-Status-bar webviews and their popovers receive the optional `statusBarContext` host prop as part of API
-0.6.1. Existing contributions keep their placement and resource binding. Consumers can use the prop
+Status-bar webviews and their popovers receive the optional `statusBarContext` host prop in the additive
+API 0.6.2 step. Existing contributions keep their placement and resource binding. Consumers can use the prop
 when present and fall back on older hosts. See [status bar widgets](0004-contribution-api.md#status-bar-widgets).
 
 *Updated at: 2026-11-30*
