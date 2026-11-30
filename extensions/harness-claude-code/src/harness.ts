@@ -45,6 +45,37 @@ const isValidEntry = (parsed: unknown): parsed is ClaudeCodeTranscriptEntry => {
   return true;
 };
 
+type QueuedCommandRecord = {
+  type?: string;
+  attachment?: {
+    type?: string;
+    source_uuid?: string;
+    prompt?: unknown;
+    timestamp?: string;
+    origin?: { kind?: string };
+    isMeta?: boolean;
+  };
+} | null;
+
+// Claude saves input that arrives mid-turn as a queued-command attachment rather than a user entry.
+const queuedCommandEntry = (parsed: unknown) => {
+  const record = parsed as QueuedCommandRecord;
+  const queued = record?.type === "attachment" ? record.attachment : undefined;
+  if (queued?.type !== "queued_command" || typeof queued.source_uuid !== "string") return undefined;
+  // A person's input can be saved as text blocks instead of a string.
+  if (typeof queued.prompt !== "string" && !Array.isArray(queued.prompt)) return undefined;
+  return {
+    uuid: queued.source_uuid,
+    type: "user",
+    timestamp: queued.timestamp,
+    message: { role: "user", content: queued.prompt },
+    // Task wake-ups and agent hand-backs queued mid-turn are not submissions. Keeping these
+    // flags lets normalization drop them, so recovery does not split the turn and repeat it.
+    ...(queued.origin ? { origin: queued.origin } : {}),
+    ...(queued.isMeta ? { isMeta: true } : {}),
+  };
+};
+
 export const parseTranscript = (content: string): ClaudeCodeTranscriptEntry[] => {
   if (!content.trim()) return [];
 
@@ -56,34 +87,8 @@ export const parseTranscript = (content: string): ClaudeCodeTranscriptEntry[] =>
     if (!trimmed) continue;
 
     try {
-      let parsed = JSON.parse(trimmed) as unknown;
-
-      // Claude saves mid-tool input as a queued-command attachment rather than a user entry.
-      const record = parsed as {
-        type?: string;
-        attachment?: {
-          type?: string;
-          source_uuid?: string;
-          prompt?: unknown;
-          timestamp?: string;
-          origin?: { kind?: string };
-        };
-      } | null;
-      if (
-        record?.type === "attachment" &&
-        record.attachment?.type === "queued_command" &&
-        typeof record.attachment.source_uuid === "string" &&
-        typeof record.attachment.prompt === "string"
-      ) {
-        parsed = {
-          uuid: record.attachment.source_uuid,
-          type: "user",
-          timestamp: record.attachment.timestamp,
-          message: { role: "user", content: record.attachment.prompt },
-          // Keep the origin so task wake-ups queued mid-turn stay out of the conversation.
-          ...(record.attachment.origin ? { origin: record.attachment.origin } : {}),
-        };
-      }
+      const raw = JSON.parse(trimmed) as unknown;
+      const parsed = queuedCommandEntry(raw) ?? raw;
 
       if (!isValidEntry(parsed)) continue;
       const existingIndex = seen.get(parsed.uuid);

@@ -188,6 +188,34 @@ test("a task wake-up queued mid-turn does not split the turn or repeat its repli
   if (recovered.kind === "recovered") expect(recovered.messages).toEqual(knownMessages);
 });
 
+test("queued agent hand-backs stay out of history and queued text blocks stay in it", () => {
+  const queued = (source_uuid: string, attachment: object) =>
+    JSON.stringify({
+      type: "attachment",
+      uuid: crypto.randomUUID(),
+      attachment: { type: "queued_command", source_uuid, commandMode: "prompt", ...attachment },
+    });
+  const messages = normalizeClaudeCodeMessages(
+    parseTranscript(
+      [
+        queued("hand-back", {
+          prompt: '<agent-message from="a1">\n[Subagent hand-back] Report.\n</agent-message>',
+          origin: { kind: "peer", from: "a1" },
+          isMeta: true,
+        }),
+        queued("blocks", {
+          prompt: [{ type: "text", text: "we should benchmark this" }],
+          origin: { kind: "human" },
+        }),
+      ].join("\n"),
+    ),
+  );
+
+  expect(messages).toEqual([
+    { id: "blocks", role: "user", parts: [{ type: "text", text: "we should benchmark this" }], index: 0 },
+  ]);
+});
+
 test("recovery pairs identical accepted input by native identity before later responses arrive", () => {
   const knownMessages = ["initial", delivery.deliveryId, "9d41353e-1ccc-40fd-a8db-71534e3e0f06"].map((id) => ({
     ...userMessageFor(id === "initial" ? "Initial" : delivery.prompt, [], id),
