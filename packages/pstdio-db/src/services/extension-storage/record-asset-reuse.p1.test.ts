@@ -63,6 +63,8 @@ const device = async (
     records,
     assets,
     puts,
+    /** This owner's saved relay references, which the owner directory document also syncs between devices. */
+    references: service.documents.recordStream(owner).references,
     sync: start(),
     restart: start,
     /** The connection drops after this many more blob uploads. */
@@ -143,9 +145,55 @@ test("a file whose blob the relay retired before an interrupted founding resumed
   await expect(first.restart().synchronize()).rejects.toThrow("missing");
   expect(fixture.latest()).toBeNull();
   await first.restart().synchronize();
-  expect(fixture.latest()!.blobIds).toContain(retired);
+  // The reference to the missing blob was dropped, so the file went up again as a new blob.
+  expect(fixture.latest()!.blobIds).not.toContain(retired);
 
   const second = await device(fixture);
   await second.sync.synchronize();
   for (const { bytes, asset } of files) expect(second.assets.files.get(asset.sha256)).toEqual(bytes);
+});
+
+test("a save whose file blob the relay retired after an abandoned founding uploads the file again", async () => {
+  const fixture = createRelay();
+  const first = await device(fixture);
+  const files = await seedReports(first, 2);
+  first.interruptAfter(1);
+  await expect(first.sync.synchronize()).rejects.toThrow("Network unavailable");
+  first.interruptAfter(undefined);
+  // Another device founds the stream first, so this device's finished upload is never referenced
+  // and the relay retires it after the grace period.
+  const founder = await device(fixture);
+  await founder.records.commit({ operationId: "seed", edits: [{ recordId: "seed", replace: { title: "seed" } }] });
+  await founder.sync.synchronize();
+  const [retired] = first.puts;
+  fixture.retireBlob(retired!);
+
+  // This device adopts the stream, then sends its saves. It recorded the retired blob as held.
+  await expect(first.restart().synchronize()).rejects.toThrow("missing");
+  await first.restart().synchronize();
+  expect(await first.restart().status()).toMatchObject({ pending: false });
+
+  const reader = await device(fixture);
+  await reader.sync.synchronize();
+  for (const { bytes, asset } of files) expect(reader.assets.files.get(asset.sha256)).toEqual(bytes);
+});
+
+test("a compaction that lists a reference the relay never received uploads the file again", async () => {
+  const fixture = createRelay();
+  const first = await device(fixture, { limits: { bytes: 1_048_576, updates: 0 } });
+  const [report] = await seedReports(first, 1);
+  await first.sync.synchronize();
+  // Another device saved its own reference for the same file and then lost its upload. The owner
+  // directory document brought that reference here.
+  const unsent = { ...(await first.references.get(report!.asset.sha256))!, blobId: "unsent-blob-id-0001" };
+  await first.references.set(unsent);
+
+  await first.records.commit({ operationId: "other", edits: [{ recordId: "other", replace: { title: "x" } }] });
+  await expect(first.sync.synchronize()).rejects.toThrow("missing");
+  await first.restart().synchronize();
+  expect(fixture.latest()!.blobIds).not.toContain(unsent.blobId);
+
+  const second = await device(fixture);
+  await second.sync.synchronize();
+  expect(second.assets.files.get(report!.asset.sha256)).toEqual(report!.bytes);
 });

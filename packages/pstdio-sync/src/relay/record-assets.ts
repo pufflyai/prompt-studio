@@ -17,7 +17,7 @@ export interface AssetReferences {
   held?(references: AssetReference[]): Promise<Set<string>>;
   /** Records that the relay holds these references' blobs. */
   hold?(references: AssetReference[]): Promise<void>;
-  /** Forgets blobs the relay reported missing. */
+  /** Forgets blobs the relay reported missing, including references to them, so their files upload again. */
   release?(blobIds: string[]): Promise<void>;
 }
 
@@ -140,6 +140,10 @@ export const createRecordAssets = (input: {
     const held = mode === "resume" ? await input.references.held?.([...known.values()]) : undefined;
     const references: AssetReference[] = [];
     const sent: AssetReference[] = [];
+    // Keep finished uploads even when a later file fails, so the retry continues after them.
+    const confirm = async () => {
+      if (sent.length) await input.references.hold?.(sent);
+    };
     try {
       for (const asset of batch) {
         const previous = known.get(asset.sha256);
@@ -153,10 +157,11 @@ export const createRecordAssets = (input: {
         sent.push(reference);
         references.push(reference);
       }
-    } finally {
-      // Keep finished uploads even when a later file fails, so the retry continues after them.
-      if (sent.length) await input.references.hold?.(sent);
+    } catch (error) {
+      await confirm().catch(() => undefined);
+      throw error;
     }
+    await confirm();
     return references;
   };
   /**
@@ -166,12 +171,18 @@ export const createRecordAssets = (input: {
   const adoptPresent = async (present: AssetReference[], holding: AssetReference[]) => {
     if (!present.length && !holding.length) return;
     const saved = await savedReferences(present.map((reference) => reference.asset.sha256));
-    const adopted = present.filter((reference) => !saved.has(reference.asset.sha256));
+    const held = await input.references.held?.([...saved.values()]);
+    // A saved reference the relay never confirmed, for example a failed upload synced from another
+    // device, gives way to the frame's copy, which the relay holds.
+    const adopted = present.filter((reference) => {
+      const stored = saved.get(reference.asset.sha256);
+      return !stored || (stored.blobId !== reference.blobId && !!held && !held.has(stored.blobId));
+    });
     if (adopted.length && input.references.setMany) await input.references.setMany(adopted);
     else for (const reference of adopted) await input.references.set(reference);
     // Every frame reference came from the relay, so the blob it names is there.
     const current = present.filter((reference) => saved.get(reference.asset.sha256)?.blobId === reference.blobId);
-    const confirmed = [...holding, ...adopted, ...current];
+    const confirmed = [...new Set([...holding, ...adopted, ...current])];
     if (confirmed.length) await input.references.hold?.(confirmed);
   };
   return {
@@ -184,7 +195,7 @@ export const createRecordAssets = (input: {
       return references;
     },
     /** Rethrows `error`. Blobs the relay reported missing are forgotten first, so the next pass sends them again. */
-    async missing(error: unknown): Promise<never> {
+    missing: async (error: unknown) => {
       if (error instanceof DocumentBlobsMissing && error.blobIds.length)
         await input.references.release?.(error.blobIds);
       throw error;
