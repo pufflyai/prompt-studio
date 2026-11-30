@@ -7,7 +7,7 @@ import { ensureDefaultTags } from "../../data/seed";
 import { timelineBoard } from "../../data/ticket-board";
 import { ticketSummaryFields } from "../../data/ticket-query-summary";
 import { activeTicket } from "../../data/ticket-view-state";
-import { readWorkflowStatuses, usableWorkflowStatuses } from "../../data/workflow-statuses";
+import { readCompletedStatusIds } from "../../data/workflow-statuses";
 import { daysBetween } from "../model/days";
 import type { MilestoneDisplay } from "../model/milestone-visibility";
 import { summarizeSection } from "../model/section-summary";
@@ -16,6 +16,7 @@ import { planPlacements } from "./placement-store";
 import { planPageRows } from "./plan-page-rows";
 import { planQuerySummary } from "./plan-query-summary";
 import { planReadWindow } from "./plan-read-window";
+import { planTicketRows } from "./plan-ticket-rows";
 import { readTrack } from "./track-commands";
 
 export interface PlanDisplay extends MilestoneDisplay {
@@ -26,10 +27,11 @@ export interface PlanDisplay extends MilestoneDisplay {
 type PlanReadInput = Pick<Partial<KanbanRendererQueryParams>, "filter" | "page"> & {
   display?: PlanDisplay;
   ticketId?: string;
+  includeSavedViews?: boolean;
 };
 
 const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
-  const workflow = usableWorkflowStatuses(await readWorkflowStatuses(ctx));
+  const [completedStatusIds] = await Promise.all([readCompletedStatusIds(ctx), ensureDefaultTags(ctx.storage)]);
   const display = input.display;
   const hidden = Boolean(
     display?.collapsedMilestones?.length ||
@@ -41,7 +43,7 @@ const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
   const selected = input.ticketId ? await planPlacements(ctx.storage).get(input.ticketId) : undefined;
   const initializedRevision = await initializePlanPlacements(
     ctx,
-    workflow.completedStatusIds,
+    completedStatusIds,
     selected ? 0 : initializationCount,
   );
   // Keep the active-prefix proof and the displayed page on the same snapshot.
@@ -126,7 +128,7 @@ const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
       "milestone",
       "milestoneDate",
       "milestoneState",
-      "needsAttention",
+      "hasUnfinishedDependent",
       "reviewRequests",
       "blockedReason",
       "independentBlockedReason",
@@ -139,9 +141,11 @@ const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
   });
   if (view.tickets.some(({ id }) => typeof view.projections.get(id)?.planPosition !== "string"))
     throw new Error("Timeline execution order is stale; restart the query with a numeric offset");
-  const page = await planPageRows(ctx, view, executionOffset);
-  // Selection outside the visible window needs only its row and section.
-  const summary = input.ticketId ? undefined : await planQuerySummary(ctx.storage, view, executionOffset !== undefined);
+  const [page, summary] = await Promise.all([
+    planPageRows(ctx, view, executionOffset),
+    // Selection outside the visible window needs only its row and section.
+    input.ticketId ? undefined : planQuerySummary(ctx.storage, view, executionOffset !== undefined),
+  ]);
   const deadlines = [...view.metadata.deadlines, null].filter(
     (deadline) => !input.ticketId || page.rows.some((row) => row.deadlineId === (deadline?.id ?? null)),
   );
@@ -168,8 +172,11 @@ const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
         : { ...summarizeSection(section, view.tags, null), globalCounts: undefined };
     }),
     projectId: ctx.projectId,
-    savedViews: input.ticketId ? { views: [], defaultViewId: null } : await ctx.views.list(timelineBoard),
-    ticketRows: view.result.rows,
+    savedViews:
+      input.ticketId || input.includeSavedViews === false
+        ? { views: [], defaultViewId: null }
+        : await ctx.views.list(timelineBoard),
+    ticketRows: planTicketRows(view, page.rows),
     ticketAttributes: view.result.attributes,
     page: view.result.page,
   };
@@ -184,10 +191,10 @@ export const readPlanCommand = defineCommand({
     page: params.json<KanbanRendererQueryParams["page"]>(),
     display: params.json<PlanDisplay>(),
     ticketId: params.text(),
+    includeSavedViews: params.boolean(),
   },
   async run(ctx, input) {
     await ensureTicketStorage(ctx);
-    await ensureDefaultTags(ctx.storage);
     // Restart from placement initialization when a move invalidates an internally pinned read.
     return readStableTicketPage(
       Boolean(input.page?.cursor) || input.page?.revision !== undefined,
