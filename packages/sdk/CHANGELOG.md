@@ -1,5 +1,23 @@
 # @pstdio/sdk
 
+## 0.50.0
+
+_2026-11-30_
+
+### Minor Changes
+
+- eebf28f: Let extension connections use browser sign-in and keep authorized REST and MCP reads available to scheduled commands.
+
+### Patch Changes
+
+- 4fc73d1: Show OAuth connections in extension settings so project members can connect, reconnect, and disconnect in their browser.
+
+  Allow extension connection checks to send protocol headers such as an API version.
+
+- a8697b6: Keep a late cursor reply from showing a connection error after reopening a Markdown editor.
+- 5011c17: Update note checkboxes immediately, use Enter to toggle a focused checkbox, and hide floating Side Panel resize handles during snap drags. Allow a standalone resource page to reuse its viewer when switching resources.
+- 3501bae: Reconcile a panel’s first invalidated data read promptly while keeping repeated background reads bounded.
+
 ## 0.49.0
 
 _2026-11-29_

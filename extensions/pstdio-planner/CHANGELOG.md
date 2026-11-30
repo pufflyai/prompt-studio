@@ -1,5 +1,34 @@
 # pstdio-planner
 
+## 0.49.1
+
+_2026-11-30_
+
+### Patch Changes
+
+- 6ac0cb4: Direct implementation agents to use equipped cloud workspaces as their primary test environment.
+- a96c8eb: Skip blocker relationship checks for tickets without a blocked status or reason when summarizing large Timelines.
+- 8aeb288: Show Timeline moves as soon as tickets are dropped and add track and milestone creation to Project Planner settings.
+- 8aeb288: Refresh the Planner Timeline automatically if a ticket move interrupts a read.
+- 6fb6e5e: Start loading an extension panel’s JavaScript while its webview connects.
+
+  Serve published panel assets while dependency fingerprinting and replacement builds run in the background.
+
+  Use Bun’s resolved browser inputs to reduce first-time preparation for source-backed panels.
+
+  Reduce repeated relationship checks and metadata reads when a bundled Planner panel opens.
+
+  Load Planner request and Auto Build dialogs on interaction, and avoid rereading saved-view schemas for ticket windows.
+
+  Reuse declared webview entries across a panel’s chunks while retaining source admission and per-request publication checks.
+
+- eacfba7: Open ticket Properties ahead of Activity by default while retaining the other menus.
+- eacfba7: Build a custom Home from hosted theme-aware ideas or ask an agent for project-specific suggestions, see quotas in project navigation, open Social radar sections as peer tabs, comment on selected text in tickets, follow resource links in Side, and default supported harnesses to Medium reasoning.
+
+  Project Timeline starts hidden in Planner. You can show it from the sidebar’s **Hide/show items** menu.
+
+  Add tags from the top of Ticket tags and find new tags there. Reset clears unsaved tags and inline edits.
+
 ## 0.49.0
 
 _2026-11-29_
