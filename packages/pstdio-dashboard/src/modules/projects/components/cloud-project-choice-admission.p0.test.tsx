@@ -1015,7 +1015,7 @@ test("a lost download from another device does not block a new device on the sam
   }
 });
 
-test("sign-in-required membership does not expose ordinary project deletion", async () => {
+test.each([true, false])("while sign-in is required, ordinary deletion follows local ownership (%s)", async (local) => {
   const server = Bun.serve({
     port: 0,
     fetch: () =>
@@ -1034,6 +1034,12 @@ test("sign-in-required membership does not expose ordinary project deletion", as
   const client = getDashboardQueryClient(owner);
   try {
     await getDashboardAccountStatusQuery(owner).read();
+    client.setQueryData(cloudCatalogKeyFor(), {
+      membershipKnown: false,
+      localProjectIds: local ? ["local-copy"] : [],
+      projects: [],
+      deletions: [],
+    });
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { WorkbenchThemeProvider } = await import("@pstdio/workbench/react");
     const { ProjectDangerZone } = await import("../../settings/components/project-danger-zone");
@@ -1044,7 +1050,7 @@ test("sign-in-required membership does not expose ordinary project deletion", as
         </WorkbenchThemeProvider>
       </QueryClientProvider>,
     );
-    expect(markup.includes('data-testid="project-danger-zone-card"')).toBe(false);
+    expect(markup.includes('data-testid="project-danger-zone-card"')).toBe(local);
   } finally {
     client.clear();
     await owner.dispose();

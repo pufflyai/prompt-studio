@@ -1,11 +1,11 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import {
-  cloudProjectCatalogSchema,
   cloudProjectDeletionSchema,
   deleteCloudProjectInputSchema,
   downloadCloudProjectResultSchema,
   localRemovalConflictSchema,
   localRemovalPreflightSchema,
+  nativeCloudProjectCatalogSchema,
   removeLocalProjectInputSchema,
   removeLocalProjectResultSchema,
 } from "pstdio-api-contracts";
@@ -47,7 +47,7 @@ export const registerCloudProjectRoutes = (
       tags,
       request: { query: catalogQuery },
       responses: {
-        200: response("Known cloud projects and outstanding deletions.", cloudProjectCatalogSchema),
+        200: response("Known cloud projects and outstanding deletions.", nativeCloudProjectCatalogSchema),
         400: unavailable,
       },
     }),
