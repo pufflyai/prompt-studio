@@ -1,14 +1,15 @@
 import { useState, useSyncExternalStore } from "react";
 import type { WorkbenchCore } from "../../core";
-import { readStatusBarContext } from "./status-bar-context";
+import { createStatusBarContextReader } from "./status-bar-context";
 
 const createSelection = (workbench?: WorkbenchCore) => {
-  let value: ReturnType<typeof readStatusBarContext>;
+  const read = workbench && createStatusBarContextReader(workbench);
+  let value: ReturnType<NonNullable<typeof read>>;
   let key: string | undefined;
   return {
     workbench,
     get() {
-      const next = workbench && readStatusBarContext(workbench);
+      const next = read?.();
       const nextKey = JSON.stringify(next);
       if (nextKey !== key) {
         value = next;

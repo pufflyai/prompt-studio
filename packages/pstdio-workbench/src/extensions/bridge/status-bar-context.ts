@@ -2,8 +2,28 @@ import type { ResourceRef, StatusBarContext } from "@pstdio/sdk/extensions";
 import type { WorkbenchCore } from "../../core";
 
 const regions = ["main", "side", "secondary"] as const;
+type ContentRegion = (typeof regions)[number];
 
-export const readStatusBarContext = (core: WorkbenchCore): StatusBarContext | undefined => {
+const isContentRegion = (region: string | undefined): region is ContentRegion =>
+  regions.some((candidate) => candidate === region);
+
+/**
+ * Reads the status-bar context while remembering the last focused content region.
+ * Focusing the status bar itself (for example to open a widget popover) keeps the view the person was working in.
+ */
+export const createStatusBarContextReader = (core: WorkbenchCore) => {
+  let contentRegion: ContentRegion | undefined;
+  return () => {
+    const focused = core.focus.getActiveRegion();
+    if (isContentRegion(focused)) contentRegion = focused;
+    return readStatusBarContext(core, contentRegion);
+  };
+};
+
+const readStatusBarContext = (
+  core: WorkbenchCore,
+  focusedRegion: ContentRegion | undefined,
+): StatusBarContext | undefined => {
   const { projectId, activeModeId, location } = core.pages.store.getState();
   if (!projectId) return undefined;
 
@@ -29,7 +49,6 @@ export const readStatusBarContext = (core: WorkbenchCore): StatusBarContext | un
       },
     ];
   });
-  const focusedRegion = core.focus.getActiveRegion();
   return {
     modeId: activeModeId,
     page: location ? { page: location.page, resource: identity(location.resource) } : undefined,

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createWorkbench } from "../../core";
-import { readStatusBarContext } from "./status-bar-context";
+import { createStatusBarContextReader } from "./status-bar-context";
 
 test("status context follows the current project page and resource", () => {
   const core = createWorkbench();
@@ -23,6 +23,7 @@ test("status context follows the current project page and resource", () => {
     });
   }
   core.pageLocations.setProject("p1");
+  const readStatusBarContext = createStatusBarContextReader(core);
   const resource = {
     id: "session-1",
     type: "session",
@@ -31,15 +32,15 @@ test("status context follows the current project page and resource", () => {
     metadata: { private: true },
   };
   core.pageLocations.navigate({ kind: "page", page: sessions, resource });
-  expect(readStatusBarContext(core)).toMatchObject({
+  expect(readStatusBarContext()).toMatchObject({
     page: { page: sessions, resource: { id: "session-1", type: "session" } },
     activeView: { viewId: sessions.id, resource: { id: "session-1", type: "session" } },
   });
-  expect(readStatusBarContext(core)?.activeView?.resource).not.toHaveProperty("metadata");
+  expect(readStatusBarContext()?.activeView?.resource).not.toHaveProperty("metadata");
 
   core.pageLocations.navigate({ kind: "page", page: home });
-  expect(readStatusBarContext(core)).toMatchObject({ page: { page: home }, activeView: { viewId: home.id } });
-  expect(readStatusBarContext(core)?.activeView?.resource).toBeUndefined();
+  expect(readStatusBarContext()).toMatchObject({ page: { page: home }, activeView: { viewId: home.id } });
+  expect(readStatusBarContext()?.activeView?.resource).toBeUndefined();
 });
 
 test("status context follows selected tabs in Side while keeping the routed Main page", () => {
@@ -65,6 +66,7 @@ test("status context follows selected tabs in Side while keeping the routed Main
   });
   core.pageLocations.setProject("p1");
   core.pageLocations.navigate({ kind: "page", page });
+  const readStatusBarContext = createStatusBarContextReader(core);
   for (const id of ["one", "two"]) {
     core.shellPlacements.openPlacement({
       placementId: "sessions",
@@ -77,11 +79,23 @@ test("status context follows selected tabs in Side while keeping the routed Main
   const tabs = core.layout.listPanelInstances("side");
   for (const tab of tabs) {
     core.layout.activatePanel(tab.instanceId);
-    expect(readStatusBarContext(core)).toMatchObject({
+    expect(readStatusBarContext()).toMatchObject({
       page: { page },
       activeView: { region: "side", instanceId: tab.instanceId, resource: { id: tab.resource?.id } },
     });
   }
+  core.focus.setActiveRegion("main");
+  expect(readStatusBarContext()?.activeView?.region).toBe("main");
+
+  // Opening a status-bar popover focuses the status region; the widget keeps the view the person was working in.
+  core.focus.setActiveRegion("status");
+  expect(readStatusBarContext()?.activeView).toMatchObject({ region: "main", viewId: view.id });
+
+  core.focus.setActiveRegion("side");
+  expect(readStatusBarContext()?.activeView?.region).toBe("side");
+  core.focus.setActiveRegion("status");
+  expect(readStatusBarContext()?.activeView?.region).toBe("side");
+
   core.shell.setRegionOpen("side", false);
-  expect(readStatusBarContext(core)?.activeView?.region).toBe("main");
+  expect(readStatusBarContext()?.activeView?.region).toBe("main");
 });
