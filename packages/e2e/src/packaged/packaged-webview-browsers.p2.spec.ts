@@ -222,12 +222,10 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
       await verifyPackagedTerminal(page, started.baseUrl, project.id, started.descriptor.token);
       phase("terminal checked; session menus start");
       await verifyPackagedSessionMenus(page, started.baseUrl, project.id, runtimeAuthorization(started.descriptor));
-      phase("session menus checked; quota dashboard start");
-      await page.goto(`${started.baseUrl}/projects/${project.id}/extensions/pstdio.agent-quotas/quotas`);
-      const main = page.locator('[data-workbench-panel="main"]');
-      await expect(
-        main.frameLocator('iframe[title="Agent quotas"]').getByText("No enabled harnesses report quotas"),
-      ).toBeVisible();
+      phase("session menus checked; quota popover start");
+      await page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true }).click();
+      const quotas = page.getByRole("dialog", { name: "Agent quotas", exact: true }).frameLocator("iframe");
+      await expect(quotas.getByText("No enabled harnesses report quotas")).toBeVisible();
     }
     if (behavior === "documents, collections and preview") {
       phase("notes start");

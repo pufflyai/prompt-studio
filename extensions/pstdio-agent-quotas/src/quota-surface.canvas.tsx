@@ -66,14 +66,12 @@ const providers: ProviderQuotas[] = [
 
 interface PreviewProps {
   state: "readings" | "empty" | "loading";
-  dashboard?: boolean;
 }
 
-const Preview = ({ state, dashboard }: PreviewProps) => (
+const Preview = ({ state }: PreviewProps) => (
   <ChakraProvider value={psTheme}>
-    <Box w={dashboard ? "4xl" : "performance-popover"} bg="bg" borderWidth="1px" borderRadius="xs">
+    <Box w="performance-popover" bg="bg" borderWidth="1px" borderRadius="xs">
       <QuotaSurface
-        dashboard={dashboard}
         now={now}
         providers={{ loading: undefined, empty: [], readings: providers }[state]}
         onRefresh={() => {}}
@@ -92,9 +90,4 @@ export const Overview: CanvasFrame<PreviewProps> = {
   controls: {
     state: { type: "select", options: ["readings", "empty", "loading"].map((value) => ({ value, label: value })) },
   },
-};
-
-export const Dashboard: CanvasFrame<PreviewProps> = {
-  name: "Quota dashboard",
-  args: { state: "readings", dashboard: true },
 };

@@ -1,4 +1,4 @@
-import { HStack, Stack, Text } from "@chakra-ui/react";
+import { Stack, Text } from "@chakra-ui/react";
 import { Chart, chartColor } from "@pstdio/ui/charts";
 import { colorLegend, defineChart, dot, lineY, ruleY } from "@tanstack/charts";
 import { focusGroupX } from "@tanstack/charts/focus";
@@ -13,7 +13,6 @@ interface Point {
 interface QuotaHistoryChartProps {
   provider: string;
   label: string;
-  resetsAt?: string;
   history: Point[];
   forecast: Point[];
   start: number;
@@ -21,7 +20,7 @@ interface QuotaHistoryChartProps {
 }
 
 export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
-  const { provider, label, resetsAt, history, forecast, start, end } = props;
+  const { provider, label, history, forecast, start, end } = props;
   const projected = forecast.at(-1)?.used;
   const date = (value: number) => new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const tick = (value: number) =>
@@ -46,26 +45,17 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
           axis: { ticks: { format: (value: number) => `${Math.round(value)}%` } },
         },
       },
-      color: { domain: series, range: colors, legend: colorLegend({ placement: "bottom" }) },
+      color: { domain: series, range: colors, legend: colorLegend({ placement: "bottom", itemWidth: 64 }) },
     },
     { keyboard: true, focus: focusGroupX, tooltip: { use: tooltip } },
   );
   return (
     <Stack gap="sm" minW="0">
-      <HStack gap="md" flexWrap="wrap" color="fg.muted" textStyle="paragraph/S/regular">
-        {resetsAt && (
-          <Text>
-            Resets{" "}
-            {new Date(resetsAt).toLocaleString(undefined, {
-              month: "short",
-              day: "numeric",
-              hour: "numeric",
-              minute: "2-digit",
-            })}
-          </Text>
-        )}
-        {projected !== undefined && <Text>On pace for {Math.round(projected)}%</Text>}
-      </HStack>
+      {projected !== undefined && (
+        <Text color="fg.muted" textStyle="paragraph/XS/regular">
+          On pace for {Math.round(projected)}%
+        </Text>
+      )}
       <Chart
         definition={definition}
         height="3xs"

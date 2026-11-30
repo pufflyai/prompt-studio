@@ -52,11 +52,16 @@ test("the quota popover expands in place and keeps all harnesses reachable", asy
   await toggle.press("Enter");
   await expect.poll(async () => (await popover.boundingBox())!.height).toBeGreaterThan(originalHeight);
   await expect(frame.getByLabel("Codex 5-hour window quota history, percentage used")).toBeVisible();
+  await expect(frame.getByRole("progressbar")).toHaveCount(0);
+  await page.setViewportSize({ width: 1024, height: 420 });
   await frame.getByText("Claude Code", { exact: true }).scrollIntoViewIfNeeded();
   await expect(frame.getByText("Claude Code", { exact: true })).toBeInViewport();
+  const viewport = frame.locator('[data-scope="scroll-area"][data-part="viewport"]');
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await expect(frame.getByRole("button", { name: "Overview" })).toBeInViewport();
   await frame.getByRole("button", { name: "Overview" }).click();
   await expect(frame.getByLabel("Codex 5-hour window quota history, percentage used")).toHaveCount(0);
+  await expect(reading).toHaveAttribute("aria-valuenow", "18");
 });
 
 test("the status widget reads the active session after navigation", async ({ page, request }) => {

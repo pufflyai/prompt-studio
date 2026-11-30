@@ -259,7 +259,7 @@
       "installName": "agent-quotas",
       "extensionId": "pstdio.agent-quotas",
       "displayName": "Agent Quotas",
-      "description": "Usage, reset times, and forecasts for agent harnesses in the dashboard and status bar.",
+      "description": "Usage, reset times, and forecasts for agent harnesses in the status bar.",
       "origin": {
         "kind": "git",
         "url": "https://github.com/pufflyai/prompt-studio",

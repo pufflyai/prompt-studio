@@ -1,7 +1,7 @@
-import { Badge, Grid, HStack, Progress, Stack, Text } from "@chakra-ui/react";
+import { Badge, HStack, Progress, Stack, Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import { AlertTriangle, Gauge } from "lucide-react";
-import { formatPercent, formatResetIn, limitSeverity, providerSeverity } from "../format";
+import { formatPercent, formatResetIn, providerSeverity } from "../format";
 import { quotaSeries } from "../quota-history";
 import type { ProviderQuotas, QuotaLimit } from "../shared";
 import { useT } from "../translations";
@@ -12,7 +12,6 @@ interface QuotaListProps {
   providers: ProviderQuotas[];
   detailed: boolean;
   now: number;
-  dashboard?: boolean;
 }
 
 const Limit = ({
@@ -27,50 +26,46 @@ const Limit = ({
   now: number;
 }) => {
   const t = useT();
-  const severity = limitSeverity(limit, Date.parse(provider.checkedAt), now);
   const reset = formatResetIn(limit.resetsAt, now);
-  const palette = { error: "red", warning: "orange", ok: "blue" }[severity];
   return (
-    <Stack gap="xs" minW="0">
-      <Progress.Root value={limit.remainingPercent} size="sm" colorPalette={palette}>
-        <HStack justify="space-between" gap="xs">
-          <Progress.Label textStyle="paragraph/S/regular">{limit.label}</Progress.Label>
-          <Text textStyle="mono/XS" flexShrink="0">
-            {t("details.left", "{{percent}} left", { percent: formatPercent(limit) })}
+    <Stack gap="sm" minW="0">
+      <HStack justify="space-between" align="baseline" color="fg.muted" textStyle="paragraph/XS/regular" gap="xs">
+        <HStack align="baseline" gap="xs" minW="0">
+          <Text truncate title={limit.label}>
+            {limit.label}
           </Text>
+          <Text flexShrink="0">{t("details.left", "{{percent}} left", { percent: formatPercent(limit) })}</Text>
         </HStack>
-        <Progress.Track aria-label={limit.label}>
-          <Progress.Range />
-        </Progress.Track>
-      </Progress.Root>
-      {!detailed && reset && (
-        <Text textStyle="paragraph/XS/regular" color="fg.muted">
-          {t("details.resetsIn", "Resets in {{time}}", { time: reset })}
-        </Text>
-      )}
-      {detailed && (
+        {reset && <Text flexShrink="0">{t("details.resetsIn", "Resets in {{time}}", { time: reset })}</Text>}
+      </HStack>
+      {detailed ? (
         <QuotaHistoryChart
           provider={provider.label}
           label={limit.label}
-          resetsAt={limit.resetsAt}
           {...quotaSeries(limit, provider.checkedAt, now)}
         />
+      ) : (
+        <Progress.Root value={limit.remainingPercent} size="xs">
+          <Progress.Track aria-label={limit.label}>
+            <Progress.Range />
+          </Progress.Track>
+        </Progress.Root>
       )}
     </Stack>
   );
 };
 
-export const QuotaList = ({ providers, detailed, now, dashboard }: QuotaListProps) => {
+export const QuotaList = ({ providers, detailed, now }: QuotaListProps) => {
   const t = useT();
   if (!providers.length) {
     return <EmptyState icon={<Gauge />} title={t("details.noHarness", "No enabled harnesses report quotas")} />;
   }
   return (
-    <Stack as="ul" gap="md" listStyleType="none" m="0" p="0">
+    <Stack as="ul" role="list" gap="0" listStyleType="none" m="0" p="0" divideY="1px" divideColor="border.subtle">
       {providers.map((provider) => {
         const severity = providerSeverity(provider, now);
         return (
-          <Stack as="li" key={provider.id} gap="sm" p="md" borderWidth="1px" borderColor="border" borderRadius="xs">
+          <Stack as="li" key={provider.id} gap="sm" py="md">
             <HStack gap="xs">
               <QuotaIcon name={provider.icon ?? "terminal"} />
               <Text textStyle="paragraph/M/medium" flex="1">
@@ -84,16 +79,11 @@ export const QuotaList = ({ providers, detailed, now, dashboard }: QuotaListProp
               )}
             </HStack>
             {provider.status === "available" ? (
-              <Grid
-                gap="md"
-                templateColumns={
-                  dashboard ? { base: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } : "minmax(0, 1fr)"
-                }
-              >
+              <Stack gap="md" minW="0">
                 {provider.limits.map((limit) => (
                   <Limit key={limit.id} limit={limit} provider={provider} detailed={detailed} now={now} />
                 ))}
-              </Grid>
+              </Stack>
             ) : (
               <Text textStyle="paragraph/S/regular" color="fg.muted">
                 {provider.message ?? t("details.noData", "No quota data for this sign-in.")}

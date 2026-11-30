@@ -6,4 +6,4 @@
 "pstdio": patch
 ---
 
-Move the quota dashboard and history into Agent Quotas, show all enabled harnesses in the dashboard and expandable popover, and let status-bar widgets follow the active workbench view.
+Move quota readings and history from Sessions into an expandable Agent Quotas status-bar popover and let status-bar widgets follow the active workbench view.
