@@ -402,6 +402,66 @@ test("provider-only metadata updates do not prevent a successful submission from
   expect(session.getSnapshot().draft).toEqual({ text: "", attachments: [], values: { intent: "" } });
 });
 
+test("a provider-owned draft action keeps its transcript when history does not use draft controls", async () => {
+  const actionMessage = message("Provider document");
+  const session = createChatSession({
+    query: async () => ({ messages: [message("Initial provider history")] }),
+    action: async () => ({
+      snapshot: { messages: [actionMessage], values: { model: "next-model" } },
+    }),
+  });
+  const close = session.retain();
+  try {
+    await session.query.read();
+    await session.run({ type: "operation", id: "show-provider-document", values: {} });
+    await session.query.read();
+    expect(session.getSnapshot().conversation.messages).toEqual([actionMessage]);
+    expect(session.getSnapshot().draft.values).toEqual({ model: "next-model" });
+  } finally {
+    close();
+  }
+});
+
+test("a refresh of the submitted draft cannot restore its command badge or erase its outcome", async () => {
+  const draftTag = { label: "Goal", description: "Draft input", clearActionId: "clear-command" };
+  const staleReadStarted = deferred<void>();
+  const staleRead = deferred<{ draftTag: typeof draftTag; notice: string }>();
+  const acknowledge = deferred<{ snapshot: { values: { intent: string }; draftTag: null; notice: string } }>();
+  let refreshing = false;
+  const session = createChatSession({
+    queryUsesDraftValues: true,
+    query: async (_signal, values) => {
+      if (!refreshing) return { draftTag };
+      if (values.intent === "/goal") {
+        staleReadStarted.resolve();
+        return staleRead.promise;
+      }
+      return { draftTag: null, notice: "Native action completed" };
+    },
+    action: () => acknowledge.promise,
+  });
+  session.changeDraft({ text: "Finish the release notes", values: { intent: "/goal" } });
+  const close = session.retain();
+  try {
+    await session.query.read();
+    const sending = session.run({ type: "submit", ...session.getSnapshot().draft });
+    refreshing = true;
+    session.query.invalidate();
+    const refresh = session.query.read();
+    await staleReadStarted.promise;
+    acknowledge.resolve({ snapshot: { values: { intent: "" }, draftTag: null, notice: "Native action completed" } });
+    await sending;
+    staleRead.resolve({ draftTag, notice: "" });
+    await refresh;
+    expect(session.getSnapshot().conversation).toMatchObject({
+      draftTag: null,
+      notice: "Native action completed",
+    });
+  } finally {
+    close();
+  }
+});
+
 test("delayed command values survive unrelated live controls and persist after closing", async () => {
   const response = deferred<unknown>();
   let saved: unknown;
@@ -575,6 +635,20 @@ test("a held submission belongs to its shared owner, shows files once and reconc
   reopen();
 });
 
+test("the next draft keeps its text and files without carrying over the sent attachment", async () => {
+  const held = deferred<unknown>();
+  const sentFile = { id: "old", name: "Old.txt" };
+  const newFile = { id: "new", name: "New.txt" };
+  const session = createChatSession({ query: async () => ({}), action: () => held.promise });
+  session.changeDraft({ attachments: [sentFile] });
+  const submission = session.run({ type: "submit", text: "First message", attachments: [sentFile], values: {} });
+
+  session.changeDraft({ text: "Next draft", attachments: [...session.getSnapshot().draft.attachments, newFile] });
+  held.resolve({ snapshot: { messages: [], streaming: false } });
+  await submission;
+  expect(session.getSnapshot().draft).toMatchObject({ text: "Next draft", attachments: [newFile] });
+});
+
 test("a failed held submission restores its text and files after its presentation closes", async () => {
   let reject!: (error: Error) => void;
   const held = new Promise((_, fail) => {
@@ -590,6 +664,22 @@ test("a failed held submission restores its text and files after its presentatio
   await expect(pending).rejects.toThrow("Unavailable");
   expect(session.getSnapshot().messages).toEqual([]);
   expect(session.getSnapshot().draft).toMatchObject({ text: "Keep this", attachments: [attachment] });
+});
+
+test("a rejected submission preserves the whitespace of a draft that still contains its text", async () => {
+  const attachment = { id: "A", name: "A.txt" };
+  const session = createChatSession({
+    query: async () => ({}),
+    action: async () => {
+      throw new Error("Unavailable");
+    },
+  });
+  const text = "  Keep this \n";
+  session.changeDraft({ text, attachments: [attachment] });
+  await expect(
+    session.run({ type: "submit", text: text.trim(), attachments: [attachment], values: {} }),
+  ).rejects.toThrow("Unavailable");
+  expect(session.getSnapshot().draft).toMatchObject({ text, attachments: [attachment] });
 });
 
 test("rejected pending work returns ahead of a newer draft and never enters canonical patch indexes", async () => {

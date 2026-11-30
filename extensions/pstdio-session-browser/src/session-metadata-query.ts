@@ -72,8 +72,8 @@ export const createSessionMetadataQuery = (
       previous = { ...result.reads, queued };
       for (const [field, mark] of result.marks) if (changes.get(field) === mark) changes.delete(field);
     },
-    refreshQueue() {
-      changes.set("queue", ++revision);
+    refresh(field: "session" | "queue") {
+      changes.set(field, ++revision);
       query.invalidate();
     },
     dispose: root.dispose,

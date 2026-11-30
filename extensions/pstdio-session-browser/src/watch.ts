@@ -82,7 +82,7 @@ const writeFrames = async (ctx: CommandContext, id: string, revision: number, ev
   }
 };
 
-const returnNativeInput =
+const returnInput =
   (signal: AbortSignal, write: (event: ChatWatchUpdate) => Promise<void>) => async (recoverDraft: ChatDraft) => {
     await write({ recoverDraft });
     return !signal.aborted;
@@ -122,7 +122,7 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
     retryStream = true;
     changed();
   });
-  const queueRecovery = createRecoveryBackoff(() => metadata.refreshQueue());
+  const queueRecovery = createRecoveryBackoff(() => metadata.refresh("queue"));
   const recoverQueue = (readOnly: boolean) => {
     if (remote && available && readOnly) queueRecovery.failed();
     else queueRecovery.succeeded();
@@ -137,7 +137,6 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
     return writes;
   };
   const writeEvent = (event: ChatWatchUpdate) => enqueue(() => writeFrames(ctx, id, revision++, event));
-  const returnInput = returnNativeInput(ctx.signal, writeEvent);
   const observe = createStreamObservation(ctx, id, (observation) =>
     writeFrames(ctx, id, revision++, { snapshot: observation }),
   );
@@ -266,9 +265,15 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
       delete snapshot.streaming;
       delete snapshot.streamingStartedAt;
     }
+    // Reused native controls must not overwrite a newer finite read while a harness hint is pending.
+    if (!result.sessionRead && !result.marks.some(([field]) => field === "harness")) {
+      delete snapshot.harness;
+      delete snapshot.decisions;
+    }
     await write(snapshot);
+    const refresh = result.sessionRead ? undefined : () => metadata.refresh("session");
     if (result.sessionRead || result.marks.some(([field]) => field === "storage"))
-      await confirmNativeInputs(ctx, id, session, returnInput, draftClientId);
+      await confirmNativeInputs(ctx, id, session, returnInput(ctx.signal, writeEvent), draftClientId, refresh);
   };
   try {
     stopMetadata = metadata.observe(changed);

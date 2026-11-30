@@ -1,5 +1,13 @@
 # canvas
 
+## 0.1.3
+
+_2026-11-30_
+
+### Patch Changes
+
+- 188fcb5: Open UI Canvas designs as standalone pages and preserve the live viewer while switching designs.
+
 ## 0.1.2
 
 _2026-11-29_

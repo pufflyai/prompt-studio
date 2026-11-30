@@ -218,7 +218,10 @@ export const bindMarkdownCollaboration = (input: MarkdownCollaborationBindingInp
     compositionEnded = true;
     queueMicrotask(releaseComposition);
   };
-  const blur = () => {
+  const leaveEditor = (event: FocusEvent) => {
+    // Lexical focuses the checklist item inside its update. Draining here would
+    // commit that update before Lexical changes the checked state.
+    if (event.relatedTarget instanceof Node && editor.getRootElement()?.contains(event.relatedTarget)) return;
     drain();
     selection = null;
     callbacks.current.onSelectionChange?.(null);
@@ -226,11 +229,11 @@ export const bindMarkdownCollaboration = (input: MarkdownCollaborationBindingInp
   const stopRoot = editor.registerRootListener((root, previous) => {
     previous?.removeEventListener("compositionstart", beginComposition, true);
     previous?.removeEventListener("compositionend", endComposition);
-    previous?.removeEventListener("blur", blur);
+    previous?.removeEventListener("focusout", leaveEditor);
     // Lexical can write a placeholder in its start handler. Open the private draft before it runs.
     root?.addEventListener("compositionstart", beginComposition, true);
     root?.addEventListener("compositionend", endComposition);
-    root?.addEventListener("blur", blur);
+    root?.addEventListener("focusout", leaveEditor);
   });
   editor.getEditorState().read(() => {
     tables = captureMarkdownTables($getRoot(), source.exportFromLexical($getRoot()), binding);
@@ -252,7 +255,7 @@ export const bindMarkdownCollaboration = (input: MarkdownCollaborationBindingInp
     const root = editor.getRootElement();
     root?.removeEventListener("compositionstart", beginComposition, true);
     root?.removeEventListener("compositionend", endComposition);
-    root?.removeEventListener("blur", blur);
+    root?.removeEventListener("focusout", leaveEditor);
     callbacks.current.onSelectionChange?.(null);
     binding.destroy();
     if (bindingRef.current === binding) bindingRef.current = null;

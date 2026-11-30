@@ -20,7 +20,28 @@ import {
 import { ticketPageTarget } from "./ticket-page-target";
 import { ticketQuerySummary } from "./ticket-query-summary";
 import { plannerOwnerFor, readTicketParentLookup } from "./ticket-resource-hierarchy";
+import { ticketViewComputedFields } from "./ticket-view-fields";
 import { prepareTicketViewQuery, type TicketQueryContext, type TicketViewSelection } from "./ticket-view-selection";
+
+const reviewRequestState = (archived: boolean, counts?: { pending: number; answered: number }) => {
+  if (archived) return "";
+  if (counts?.pending) return "requested";
+  if (counts?.answered) return "answered";
+  return "";
+};
+
+type TicketViewScope = Awaited<ReturnType<typeof prepareTicketViewQuery>>["scope"];
+
+// Do not inspect relationships belonging only to unselected attributes.
+const pageComputedFields = (scope: TicketViewScope) =>
+  ticketViewComputedFields(scope.computed ?? {}, [
+    ...(scope.fields ?? Object.keys(scope.computed ?? {})).map((field) => ({ field })),
+    ...(scope.groups ?? []).map(({ indexField }) => ({ field: indexField })),
+    scope.where,
+    scope.search,
+    scope.visible,
+    scope.orderBy,
+  ]);
 
 export const readTicketViewPage = async (
   ctx: TicketQueryContext,
@@ -34,7 +55,12 @@ export const readTicketViewPage = async (
   const requested = (fields: string[]) => !displayFields || fields.some((field) => displayFields.includes(field));
   const showLinkedResources = requested([TICKET_LINKED_RESOURCES_ATTRIBUTE, TICKET_LINKED_RESOURCE_ITEMS_ATTRIBUTE]);
   if (showLinkedResources && scope.fields) scope.fields = [...scope.fields, ...reviewLinkProjectionFields];
-  const selected = await readCollectionPage(ctx.storage, scope);
+  const showReviews = requested(["reviewRequests", REVIEW_REQUEST_ITEMS_ATTRIBUTE]);
+  // The same bounded review counts supply the card badges and the selected attribute.
+  const reuseReviewCounts = showReviews && scope.fields?.includes("reviewRequests");
+  if (reuseReviewCounts) scope.fields = scope.fields?.filter((field) => field !== "reviewRequests");
+  // Filter statistics read the shared scope later and still need every filterable field.
+  const selected = await readCollectionPage(ctx.storage, { ...scope, computed: pageComputedFields(scope) });
   const tickets = selected.records.flatMap(({ fields }) => {
     const ticket = ticketQuerySummary(fields);
     return ticket ? [ticket] : [];
@@ -48,13 +74,15 @@ export const readTicketViewPage = async (
         )
       : undefined,
     readTicketParentLookup(ctx, new Map(tickets.map((ticket) => [ticket.id, ticket]))),
-    readReviewCounts(
-      ctx.storage,
-      requested(["reviewRequests", REVIEW_REQUEST_ITEMS_ATTRIBUTE]) ? tickets.map(({ id }) => id) : [],
-    ),
+    readReviewCounts(ctx.storage, showReviews ? tickets.map(({ id }) => id) : []),
     includeFilterStatistics ? readTicketFilterStatistics(ctx.storage, prepared, selected.page) : undefined,
   ]);
   const projections = new Map(selected.records.map(({ fields }) => [String(fields.id), fields]));
+  if (reuseReviewCounts) {
+    for (const ticket of tickets) {
+      projections.get(ticket.id)!.reviewRequests = reviewRequestState(ticket.archived, reviews.get(ticket.id));
+    }
+  }
   if (links) {
     for (const { id } of tickets)
       links.set(

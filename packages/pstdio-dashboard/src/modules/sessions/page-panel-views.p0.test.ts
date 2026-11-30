@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
 import { createWorkbench } from "@pstdio/workbench";
 import { createHomeModule, dashboardHomePage } from "@/home-page.fixture";
@@ -10,8 +10,16 @@ import { createWorkspacesModule } from "../workspaces/module";
 import { createSessionsModule } from "./module";
 import { registerSessionProvider } from "./session-provider.fixture";
 
+let workbench: ReturnType<typeof createWorkbench> | undefined;
+afterEach(async () => {
+  const current = workbench;
+  workbench = undefined;
+  await current?.dispose();
+});
+
 const fixture = () => {
   const w = createWorkbench({ defaultPage: dashboardHomePage });
+  workbench = w;
   w.registerModule(createWorkspacesModule());
   w.registerModule(createHomeModule());
   w.registerModule(createSessionsModule());

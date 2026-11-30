@@ -71,6 +71,17 @@ export const cloudProjectCatalogSchema = z.strictObject({
   deletions: z.array(cloudProjectDeletionSchema.extend({ name: z.string() })),
 });
 
+// These hints serve the bundled dashboard and CLI. The public SDK reads the Cloud catalog above.
+const cloudProjectMembershipSchema = z.object({
+  localProjectIds: z.array(identitySchema).optional(),
+  teamProjectIds: z.array(identitySchema).optional(),
+});
+export const nativeCloudProjectCatalogSchema = cloudProjectCatalogSchema.extend(cloudProjectMembershipSchema.shape);
+export const readNativeCloudProjectCatalog = (catalog: CloudProjectCatalog) => ({
+  ...catalog,
+  ...cloudProjectMembershipSchema.parse(catalog),
+});
+
 export type LocalRemovalPreflight = z.infer<typeof localRemovalPreflightSchema>;
 export type RemoveLocalProjectInput = z.input<typeof removeLocalProjectInputSchema>;
 export type RemoveLocalProjectResult = z.infer<typeof removeLocalProjectResultSchema>;

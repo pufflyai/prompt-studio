@@ -109,6 +109,8 @@ const spawnWorker = (
       stdio: ["ignore", "inherit", "inherit"],
       // Its own process group, so processes extension code starts stop with it.
       detached: process.platform !== "win32",
+      // A detached Windows runtime has no console to share, so each worker would open its own window.
+      windowsHide: true,
       serialization: "advanced",
       ipc: receive,
       onDisconnect: () => {

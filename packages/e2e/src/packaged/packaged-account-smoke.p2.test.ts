@@ -131,6 +131,12 @@ test(
       host = await startPackagedServe(root);
       client = createClient({ baseUrl: host.baseUrl, token: host.descriptor.token });
       expect(await client.account.status()).toMatchObject({ login: null, signInRequired: true });
+      expect(await client.account.projectsCatalog()).toMatchObject({
+        membershipKnown: false,
+        localProjectIds: [project.id],
+      });
+      await client.projects.delete(project.id);
+      await expect(client.projects.get(project.id)).rejects.toThrow();
       await client.account.logout();
       expect(await client.account.status()).not.toMatchObject({ signInRequired: true });
     } finally {

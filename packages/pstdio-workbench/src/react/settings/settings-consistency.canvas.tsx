@@ -17,7 +17,10 @@ export default {
     ),
   ],
 } satisfies CanvasMeta<typeof SettingsPreview>;
-export const Settings = {};
+export const Settings = {
+  description:
+    "Open Project → Danger zone to preview the Delete project control and confirmation used for local projects, including when Cloud asks you to sign in again.",
+};
 export const ExtensionSettings = { args: { extensionViews: true } };
 export const NavigationLoading = { args: { navigationLoading: true } };
 export const ContentLoading = { args: { contentLoading: true } };

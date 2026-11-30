@@ -50,6 +50,8 @@ export const replaceViewerHost = (
 ) => {
   if (!source?.viewId || source.viewId !== destination?.viewId || source.widgetId === destination.widgetId) return;
   const state = viewerHosts(core);
+  const successor = source.placementIdentity && state.successors.get(placementIdentityKey(source.placementIdentity));
+  if (state.retired.has(source.widgetId) && successor?.widgetId === destination.widgetId) return;
   const key = viewerHostKey(core, source.widgetId);
   state.keys.delete(source.widgetId);
   state.retired.add(source.widgetId);

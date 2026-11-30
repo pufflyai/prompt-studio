@@ -17,8 +17,15 @@ import { flushMicrotasks } from "./modules/extensions/module-test-fixtures";
 import { registerSessionProvider } from "./modules/sessions/session-provider.fixture";
 import { createDashboardWorkbench as createWorkbench, dashboardWorkbenchStorageNamespace } from "./workbench";
 
+const workbenches = new Set<ReturnType<typeof createWorkbench>>();
+const disposeWorkbench = async (workbench: ReturnType<typeof createWorkbench>) => {
+  workbenches.delete(workbench);
+  await workbench.dispose();
+};
+
 const createDashboardWorkbench = (input: Parameters<typeof createWorkbench>[0] = {}) => {
   const workbench = createWorkbench(input);
+  workbenches.add(workbench);
   registerWorkspaceProviderViews(workbench);
   registerHomePage(workbench);
   registerSessionProvider(workbench, {
@@ -111,12 +118,15 @@ const selectProject = async (workbench: ReturnType<typeof createDashboardWorkben
     unsubscribe();
   }
 };
-// Synced rows are process-wide; leave the tables empty so other suites start clean.
-afterEach(() => {
+afterEach(async () => {
+  // Shut down session retention and other listeners before clearing shared rows.
+  const disposals = await Promise.allSettled([...workbenches].map(disposeWorkbench));
   getWriter("projects")?.truncateAndWrite([]);
   getWriter("sessions")?.truncateAndWrite([]);
   getWriter("workspaces")?.truncateAndWrite([]);
   getWriter("workspace_sessions")?.truncateAndWrite([]);
+  const failures = disposals.flatMap((disposal) => (disposal.status === "rejected" ? [disposal.reason] : []));
+  if (failures.length) throw new AggregateError(failures, "Failed to dispose dashboard workbench fixtures");
 });
 describe("createDashboardWorkbench restoration", () => {
   test("restores the chosen status bar order when the dashboard starts again", async () => {
@@ -130,14 +140,14 @@ describe("createDashboardWorkbench restoration", () => {
     const first = createDashboardWorkbench({ storage });
     registerIndicators(first);
     first.statusBar.reorderItem("performance", { beforeItemId: "connection" });
-    await first.dispose();
+    await disposeWorkbench(first);
     const restored = createDashboardWorkbench({ storage });
     registerIndicators(restored);
     expect(restored.statusBar.listVisibleItems("trailing").map((item) => item.id)).toEqual([
       "performance",
       "connection",
     ]);
-    await restored.dispose();
+    await disposeWorkbench(restored);
   });
 
   test.each([
@@ -158,7 +168,7 @@ describe("createDashboardWorkbench restoration", () => {
 
     expect(getDashboardSelectedProjectId(workbench)).toBe("project-2");
     expect(workbench.pages.store.getState().location?.page.id).toBe(pageId);
-    await workbench.dispose();
+    await disposeWorkbench(workbench);
   });
 
   test("keeps each project's Side Panel presentation when switching projects", async () => {
@@ -184,7 +194,7 @@ describe("createDashboardWorkbench restoration", () => {
     await selectProject(first);
     first.sidePanel.setMode("attached");
     first.sidePanel.setMode("closed");
-    await first.dispose();
+    await disposeWorkbench(first);
     const second = createDashboardWorkbench({ storage });
     await flushMicrotasks();
     expect(second.settings.getSection("project")?.ownerId).toBe("dashboard.settings");
@@ -202,7 +212,7 @@ describe("createDashboardWorkbench restoration", () => {
     await selectProject(first);
     await flushMicrotasks();
     first.layout.setRegionSize("sidenav", 333);
-    await first.dispose();
+    await disposeWorkbench(first);
     const second = createDashboardWorkbench({ storage });
     await flushMicrotasks();
     expect(second.layout.getLayout().regions.sidenav.size).toBe(333);
@@ -216,7 +226,7 @@ describe("createDashboardWorkbench restoration", () => {
     await flushMicrotasks();
     await first.commands.executeCommand("dashboard.openSessionPanel", { resource: sessionResource });
     first.sidePanel.setMode("attached");
-    await first.dispose();
+    await disposeWorkbench(first);
     const second = createDashboardWorkbench({ storage });
     await flushMicrotasks();
     expect(second.sidePanel.getMode()).toBe("attached");
@@ -244,7 +254,7 @@ describe("createDashboardWorkbench restoration", () => {
     openWorkspaceFixture(first);
     await flushMicrotasks();
     await first.commands.executeCommand("dashboard.openSessionPanel", { resource: sessionResource });
-    await first.dispose();
+    await disposeWorkbench(first);
     const second = createDashboardWorkbench({ storage });
     await flushMicrotasks();
     expect(second.pages.store.getState().location?.page).toEqual({
@@ -264,7 +274,7 @@ describe("createDashboardWorkbench restoration", () => {
     await first.commands.executeCommand("dashboard.openSessionPanel", { resource: sessionResource });
     expect(sidePanelSessionUris(first)).toEqual([resourceKey(sessionResource)]);
     expect(first.pages.store.getState().location?.resource).toBeUndefined();
-    await first.dispose();
+    await disposeWorkbench(first);
     const second = createDashboardWorkbench({ storage });
     await flushMicrotasks();
     expect(second.pages.store.getState().location?.resource).toBeUndefined();

@@ -1,6 +1,80 @@
 import { describe, expect, test } from "bun:test";
-import type { TreeListNode } from "@pstdio/ui";
-import { addRegionNodeVisibilityContextMenuItems } from "./use-tree-view-customization";
+import { getTreeListOrderStore, type TreeListNode } from "@pstdio/ui";
+import { createElement } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { addRegionNodeVisibilityContextMenuItems, useTreeViewCustomization } from "./use-tree-view-customization";
+
+test("a nested Sidenav follows an extension item's saved placement in a project group", async () => {
+  const root = "mode:pstdio:project";
+  const nested = "page:test:details";
+  const storageKey = "nested-sidenav-placement";
+  const group = { id: "shortcuts", label: "Project shortcuts", moveScope: root };
+  const groupOrder = getTreeListOrderStore(storageKey).getState();
+  groupOrder.addGroup(group, ["navigation.header"]);
+  groupOrder.setNodeOrder("navigation.header", ["home", "search"]);
+  groupOrder.setNodeOrder(group.id, ["home"]);
+
+  let layout: ReturnType<typeof useTreeViewCustomization> | undefined;
+  const Sidenav = ({ active }: { active: string }) => {
+    layout = useTreeViewCustomization(
+      storageKey,
+      {
+        headerSections: [
+          {
+            id: "navigation.header",
+            moveScope: root,
+            nodes: [
+              { id: "home", label: "Home", moveScope: root },
+              { id: "search", label: "Search", moveScope: root },
+            ],
+          },
+        ],
+        sections: [],
+        footerSections: [],
+      },
+      { visibleIcon: "eye", hiddenIcon: "eye-off" },
+      {
+        allowGroups: true,
+        groupScope: { root, active },
+        pinnedOnlyNodeIds: new Set(active === root ? [] : ["home", "search"]),
+      },
+    );
+    return null;
+  };
+  const rowIds = (sections: NonNullable<typeof layout>["visibleHeaderSections"] | undefined) =>
+    sections?.flatMap(({ nodes }) => nodes.map(({ id }) => id));
+  let renderer: ReactTestRenderer | undefined;
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  try {
+    await act(async () => {
+      renderer = create(createElement(Sidenav, { active: root }));
+    });
+    expect(rowIds(layout?.visibleHeaderSections)).toEqual(["search"]);
+    expect(layout?.visibleSections).toContainEqual(
+      expect.objectContaining({ label: group.label, nodes: [expect.objectContaining({ id: "home" })] }),
+    );
+
+    await act(async () => renderer!.update(createElement(Sidenav, { active: nested })));
+    expect(rowIds(layout?.visibleHeaderSections)).toEqual(["search"]);
+    expect(rowIds(layout?.visibleSections)).toEqual([]);
+
+    await act(async () => groupOrder.setSectionSlot(group.id, "footer"));
+    expect(rowIds(layout?.visibleHeaderSections)).toEqual(["search"]);
+    expect(layout?.visibleFooterSections).toMatchObject([
+      { id: group.id, canReorder: false, nodes: [{ id: "home", canReorder: false }] },
+    ]);
+    expect(layout?.visibleFooterSections[0]?.label).toBeUndefined();
+
+    await act(async () => renderer!.update(createElement(Sidenav, { active: root })));
+    expect(layout?.visibleFooterSections).toMatchObject([{ label: group.label, nodes: [{ id: "home" }] }]);
+  } finally {
+    await act(async () => renderer?.unmount());
+    groupOrder.reset();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
 
 describe("addRegionNodeVisibilityContextMenuItems", () => {
   const icons = { visibleIcon: "eye", hiddenIcon: "eye-off" };

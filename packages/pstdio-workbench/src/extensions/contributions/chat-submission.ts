@@ -8,6 +8,21 @@ type Submit = Extract<ChatRendererAction, { type: "submit" }>;
 type Handler = (action: ChatRendererAction) => Promise<unknown>;
 export type TrackChatSubmission = <T>(action: Submit, execute: () => Promise<T>, discard: () => void) => Promise<T>;
 
+const withoutSentAttachments = (draft: ChatDraft, sentAttachments: ChatDraft["attachments"]) => {
+  const sent = new Set(sentAttachments.map((attachment) => attachment.id));
+  return draft.attachments.filter((attachment) => !sent.has(attachment.id));
+};
+
+const transferSentAttachments = (
+  draft: ChatDraft,
+  pending: ChatPendingSubmission | undefined,
+  changeDraft: (draft: Partial<ChatDraft>) => void,
+) => {
+  if (!pending?.attachments.length) return;
+  const attachments = withoutSentAttachments(draft, pending.attachments);
+  if (attachments.length !== draft.attachments.length) changeDraft({ attachments });
+};
+
 /** The resource owner keeps a single in-flight handoff even while its presentation is closed. */
 export const createChatSubmissionRunner = (input: {
   read(): {
@@ -52,6 +67,8 @@ export const createChatSubmissionRunner = (input: {
         )
       : before.pending;
     source.publish({ sending: true, pending: [...(kept ?? []), ...(pending ? [pending] : [])] });
+    transferSentAttachments(source.read().draft, pending, source.changeDraft);
+    const submittedEdits = source.read().edits;
     const execute = () => source.execute(action, handler);
     const discard = () => {
       if (pending && source.read().active !== false) discardPendingChatSubmission(source, pending.message.id);
@@ -74,8 +91,7 @@ export const createChatSubmissionRunner = (input: {
             return terminal ? [] : [{ ...item, accepted: true }];
           }),
         });
-        if (!action.questionResponse && source.read().edits === before.edits)
-          source.changeDraft({ text: "", attachments: [] });
+        if (!action.questionResponse && source.read().edits === submittedEdits) source.changeDraft({ text: "" });
       })
       .catch((error) => {
         const current = source.read();
@@ -89,8 +105,7 @@ export const createChatSubmissionRunner = (input: {
           if (returned === draft) return undefined;
           source.changeDraft(returned);
           // The composer may still hold the sent files; a delivered message owns them.
-          const sent = new Set(failed.attachments.map((attachment) => attachment.id));
-          const attachments = draft.attachments.filter((attachment) => !sent.has(attachment.id));
+          const attachments = withoutSentAttachments(draft, failed.attachments);
           return { draftEdits: source.read().edits, previous: { text: draft.text, attachments } };
         };
         if (error instanceof UnresolvedSubmissionError && pending) {

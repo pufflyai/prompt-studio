@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
 import type { WorkbenchLayout, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { createWorkbench } from "../../workbench-core";
+import { viewerHostKey } from "../resource-viewers/viewer-host-continuity";
 
 const ref = (id: string) => ({ kind: "page" as const, extensionId: "example", id });
 interface FixtureOptions {
   presentation?: "page" | "tabs";
   parentPanels?: boolean;
+  reuseViewForResources?: boolean;
   cardinality?: "one" | "many";
   panelVersion?: boolean;
   viewerCardinality?: "one" | "many";
@@ -71,6 +73,7 @@ const fixture = (options: FixtureOptions = {}) => {
       cardinality: options.cardinality ?? "one",
       presentation: options.presentation ?? "page",
       empty: { kind: "view", id: "landing" },
+      ...(options.reuseViewForResources ? { reuseViewForResources: true } : {}),
     },
     slots: [],
   });
@@ -306,4 +309,44 @@ test("resource navigation replaces the single page view and can show its declare
   expect(w.pages.getContent()).toBeUndefined();
   expect(w.getPrimaryResource()).toBeUndefined();
   expect(w.pages.store.getState().activePageId).toBe("document");
+});
+
+test("a browsing page reuses its Main view as the routed resource changes", () => {
+  const { w, navigate } = fixture({ reuseViewForResources: true });
+  navigate("document", "a");
+  const first = w.pages.getContent()!;
+  expect(first.resource?.id).toBe("a");
+  const hostKey = viewerHostKey(w, first.widgetId);
+
+  navigate("document", "b");
+  const second = w.pages.getContent()!;
+  expect(second.resource?.id).toBe("b");
+  expect(viewerHostKey(w, second.widgetId)).toBe(hostKey);
+  expect(w.layout.getLayout().regions.main.widgets).toEqual([]);
+
+  const lease = w.viewers.captureContext(second.placementIdentity);
+  w.movePanel(second.widgetId, "side");
+  expect(w.layout.getActivePanel("side")?.resource?.id).toBe("b");
+  navigate("document", "c");
+  expect(w.pages.getContent()?.resource?.id).toBe("c");
+  expect(lease.isViewerCurrent?.()).toBe(true);
+  expect(viewerHostKey(w, w.pages.getContent()!.widgetId)).not.toBe(hostKey);
+  expect(w.layout.getActivePanel("side")?.resource?.id).toBe("b");
+});
+
+test("caller-relative replacement preserves the browsing page's viewer host", async () => {
+  const { w, navigate } = fixture({ reuseViewForResources: true });
+  navigate("document", "a");
+  const source = w.pages.getContent()!;
+  const hostKey = viewerHostKey(w, source.widgetId);
+
+  await w.viewers.change(source.placementIdentity!, {
+    operation: "replace",
+    from: source.resource,
+    resource: { type: "document", id: "b" },
+  });
+
+  const destination = w.pages.getContent()!;
+  expect(destination.resource?.id).toBe("b");
+  expect(viewerHostKey(w, destination.widgetId)).toBe(hostKey);
 });
