@@ -1,7 +1,15 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { readOverview } from "./overview";
 import { readQuotaStatus, selectProvider } from "./quotas";
 
 export const commands = {
+  quotas: defineCommand({
+    id: "quotas",
+    title: l10n("commands.quotas", "Read all agent quotas"),
+    cli: true,
+    params: { refresh: params.boolean({ required: false }) },
+    run: (ctx, input) => readOverview(ctx, input.refresh === true),
+  }),
   status: defineCommand({
     id: "status",
     title: l10n("commands.status", "Show agent quotas"),
@@ -10,8 +18,8 @@ export const commands = {
       "Remaining 5-hour and weekly allowance of the selected agent, and the agents to choose from. Reuses a snapshot younger than five minutes.",
     ),
     cli: true,
-    params: { refresh: params.boolean({ required: false }) },
-    run: (ctx, input) => readQuotaStatus(ctx, input.refresh === true),
+    params: { refresh: params.boolean({ required: false }), sessionId: params.text({ required: false }) },
+    run: (ctx, input) => readQuotaStatus(ctx, input.refresh === true, input.sessionId),
   }),
   refresh: defineCommand({
     id: "refresh",

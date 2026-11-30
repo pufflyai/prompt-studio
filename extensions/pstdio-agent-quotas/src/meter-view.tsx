@@ -1,13 +1,20 @@
 import "@pstdio/ui/style.css";
 import { Box, Button, HStack, Text } from "@chakra-ui/react";
-import { createWebviewClient, defineExtensionView, type WebviewClient } from "@pstdio/sdk/extensions";
+import {
+  createWebviewClient,
+  defineExtensionView,
+  type PropsStore,
+  type WebviewClient,
+  type WebviewHostProps,
+} from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
-import { Hourglass } from "lucide-react";
-import { Component, type ContextType, type ReactNode } from "react";
+import { AlertTriangle, Hourglass } from "lucide-react";
+import { Component, type ContextType, type ReactNode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./commands";
-import { formatPercent, headlineLimits, remainingColor } from "./format";
+import { QuotaIcon } from "./components/quota-icon";
+import { formatPercent, headlineLimits, providerSeverity, remainingColor } from "./format";
 import { type ProviderQuotas, quotasChanged } from "./shared";
 import { QuotaTranslations, useT } from "./translations";
 import { useAutoRefresh } from "./use-auto-refresh";
@@ -22,6 +29,17 @@ const ProviderReadout = (props: { provider: ProviderQuotas }) => {
       <Text textStyle="mono/XS" color="fg.subtle" whiteSpace="nowrap">
         {`${provider.short} –`}
       </Text>
+    );
+  }
+  if (!session && !weekly && provider.limits[0]) {
+    const limit = provider.limits[0];
+    return (
+      <HStack gap="2xs" whiteSpace="nowrap">
+        <Text textStyle="mono/XS">{provider.short}</Text>
+        <Text textStyle="mono/XS" color={remainingColor(limit, observedAt)}>
+          {formatPercent(limit)}
+        </Text>
+      </HStack>
     );
   }
   return (
@@ -40,32 +58,46 @@ const ProviderReadout = (props: { provider: ProviderQuotas }) => {
   );
 };
 
-const Meter = (props: { client: WebviewClient<typeof commands> }) => {
-  const { client } = props;
+// Older supported hosts omit this optional prop.
+type StatusProps = WebviewHostProps & {
+  statusBarContext?: { activeView?: { resource?: { type: string; id: string; extensionId?: string } } };
+};
+
+const activeSession = (props: StatusProps) => {
+  const resource = props.statusBarContext?.activeView?.resource;
+  return resource?.type === "session" && resource.extensionId === "pstdio" ? resource.id : undefined;
+};
+
+const Meter = ({
+  client,
+  propsStore,
+}: {
+  client: WebviewClient<typeof commands>;
+  propsStore: PropsStore<StatusProps>;
+}) => {
+  const sessionId = useSyncExternalStore(
+    propsStore.subscribe,
+    () => activeSession(propsStore.get()),
+    () => undefined,
+  );
   const t = useT();
   useWebviewScope(client.queries);
   const visible = useWebviewVisibility();
-  const query = useWebviewCommandQuery(client.commands.status.query({}, { events: [quotasChanged] }), visible);
+  const query = useWebviewCommandQuery(
+    client.commands.status.query({ sessionId }, { events: [quotasChanged] }),
+    visible,
+  );
   useAutoRefresh(query.refresh, visible);
   const provider = query.data?.selected;
-  const limits = provider ? headlineLimits(provider) : undefined;
-  const label =
-    provider && limits
-      ? t(
-          "meter.label",
-          "{{provider}}: {{session}} of the 5-hour window and {{weekly}} of the week left. Show quota details.",
-          {
-            provider: provider.label,
-            session: formatPercent(limits.session),
-            weekly: formatPercent(limits.weekly),
-          },
-        )
-      : t("meter.labelEmpty", "Agent quotas. Show details.");
+  const severity = provider ? providerSeverity(provider) : "ok";
+  const label = provider
+    ? `${provider.label} · ${t("meter.labelEmpty", "Agent quotas. Show details.")}`
+    : t("meter.labelEmpty", "Agent quotas. Show details.");
   // Always draw something: a status webview with no width is never laid out again.
   return (
     <Button variant="ghost" size="2xs" tabIndex={-1} h="100dvh" gap="xs" color="fg.muted" aria-label={label}>
       <Box as="span" display="inline-flex">
-        <Hourglass size={14} />
+        {provider ? <QuotaIcon name={provider.icon ?? "terminal"} size={14} /> : <Hourglass size={14} />}
       </Box>
       {provider ? (
         <ProviderReadout provider={provider} />
@@ -73,6 +105,11 @@ const Meter = (props: { client: WebviewClient<typeof commands> }) => {
         <Text textStyle="mono/XS" whiteSpace="nowrap">
           {query.error || query.data ? t("meter.none", "Quotas –") : "…"}
         </Text>
+      )}
+      {severity !== "ok" && (
+        <Box as="span" color={severity === "error" ? "fg.error" : "fg.warning"} display="inline-flex">
+          <AlertTriangle size={12} aria-label={t("details.warning", "At risk")} />
+        </Box>
       )}
     </Button>
   );
@@ -108,7 +145,7 @@ class MeterBoundary extends Component<{ children: ReactNode }, { error?: unknown
   }
 }
 
-export default defineExtensionView({
+export default defineExtensionView<StatusProps>({
   render(context) {
     const client = createWebviewClient<typeof commands>(context.host);
     const root = createRoot(context.mount);
@@ -116,7 +153,7 @@ export default defineExtensionView({
       <ChakraProvider value={psTheme}>
         <QuotaTranslations value={context.t}>
           <MeterBoundary>
-            <Meter client={client} />
+            <Meter client={client} propsStore={context.propsStore} />
           </MeterBoundary>
         </QuotaTranslations>
       </ChakraProvider>,

@@ -5,7 +5,6 @@ import { focusGroupX } from "@tanstack/charts/focus";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
-import type { ReactNode } from "react";
 
 interface Point {
   time: number;
@@ -14,7 +13,6 @@ interface Point {
 interface QuotaHistoryChartProps {
   provider: string;
   label: string;
-  header?: ReactNode;
   resetsAt?: string;
   history: Point[];
   forecast: Point[];
@@ -23,7 +21,7 @@ interface QuotaHistoryChartProps {
 }
 
 export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
-  const { provider, label, header, resetsAt, history, forecast, start, end } = props;
+  const { provider, label, resetsAt, history, forecast, start, end } = props;
   const projected = forecast.at(-1)?.used;
   const date = (value: number) => new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const tick = (value: number) =>
@@ -54,7 +52,6 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
   );
   return (
     <Stack gap="sm" minW="0">
-      {header}
       <HStack gap="md" flexWrap="wrap" color="fg.muted" textStyle="paragraph/S/regular">
         {resetsAt && (
           <Text>

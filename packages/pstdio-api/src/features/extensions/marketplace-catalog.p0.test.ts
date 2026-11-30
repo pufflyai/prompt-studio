@@ -121,6 +121,7 @@ describe("extension catalog", () => {
       "base-themes",
       "skills",
       "pstdio-terminal",
+      "agent-quotas",
     ]);
   });
 });

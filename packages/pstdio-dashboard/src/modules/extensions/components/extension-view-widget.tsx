@@ -1,4 +1,5 @@
 import { Box, Center, Text } from "@chakra-ui/react";
+import { useStatusBarContext } from "@pstdio/workbench/extensions";
 import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -48,6 +49,8 @@ export const ExtensionViewWidget = (props: { input: WorkbenchPanelRenderInput })
   const { input } = props;
   const placementResource = input.instance.resource;
   const derived = resolveExtensionView(input);
+  const status = input.panel.region === "status";
+  const statusBarContext = useStatusBarContext((input.statusBar ?? status) ? input.workbench : undefined);
 
   if (!derived) {
     return (
@@ -60,7 +63,6 @@ export const ExtensionViewWidget = (props: { input: WorkbenchPanelRenderInput })
   }
 
   const { extensionInstanceId, installName, projectId, view, webview, slotKind } = derived;
-  const status = input.panel.region === "status";
   const embeddedSettings = Boolean(input.workbench.settings.getPanel(input.instance.panelId)?.parentPanelId);
   let sizing = input.sizing;
   if (status) sizing = "content-width";
@@ -78,6 +80,7 @@ export const ExtensionViewWidget = (props: { input: WorkbenchPanelRenderInput })
           key={JSON.stringify([projectId, view.id])}
           visible={input.visible}
           sizing={sizing}
+          statusBarContext={statusBarContext}
           loading={webviewLoadingKind(input.panel.region, contentHeight)}
           extensionId={view.extensionId}
           extensionInstanceId={extensionInstanceId}

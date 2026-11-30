@@ -8,7 +8,25 @@ import type {
   WebviewServiceQuerySeeds,
 } from "./webview-service-query";
 
+type StatusBarResource = Pick<ResourceRef, "id" | "type" | "extensionId" | "projectId">;
+
+export interface StatusBarContext {
+  modeId?: string;
+  /** The routed Main page, even when a different panel has focus. */
+  page?: { page: PageLocation["page"]; resource?: StatusBarResource };
+  /** The active content tab or standalone view. */
+  activeView?: {
+    viewId: string;
+    instanceId: string;
+    region: "main" | "side" | "secondary";
+    page?: PageLocation["page"];
+    resource?: StatusBarResource;
+  };
+}
+
 export interface WebviewHostProps {
+  /** Current workbench location for a status-bar widget and its popover. */
+  statusBarContext?: StatusBarContext;
   projectId?: string;
   /** Cache authorization boundary; no credentials are exposed. */
   queryScope?: { runtimeId: string; accountId?: string; accountOrigin?: string };

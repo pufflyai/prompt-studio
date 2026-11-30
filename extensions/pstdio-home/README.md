@@ -20,6 +20,6 @@ Choose **Release checklist** or **Virtual office** and select **Build this!** to
 
 Choose the question-mark card, **Something different**, and select **Get ideas** to ask an agent to inspect the project and suggest ways to transform Home. The agent proposes useful and imaginative directions and waits for your choice before making changes.
 
-Recently Used appears below the ideas when it has entries. Open a new conversation from **Sessions** or the chat bubble. Open **Quotas** from the main project navigation to check provider usage.
+Recently Used appears below the ideas when it has entries. Open a new conversation from **Sessions** or the chat bubble. Open **Agent quotas** from the main project navigation to check provider usage.
 
 *Updated at: 2026-11-26*

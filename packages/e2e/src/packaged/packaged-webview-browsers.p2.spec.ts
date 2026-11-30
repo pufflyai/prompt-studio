@@ -112,7 +112,7 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
         "pstdio-home",
         "pstdio-session-browser",
         "pstdio-workspaces",
-        ...(behavior === "workspace panels and session tabs" ? ["pstdio-terminal"] : []),
+        ...(behavior === "workspace panels and session tabs" ? ["pstdio-terminal", "pstdio-agent-quotas"] : []),
         ...(behavior === "documents, collections and preview" ? ["pstdio-artifacts", "pstdio-notes"] : []),
       ],
       fixtures,
@@ -222,6 +222,12 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
       await verifyPackagedTerminal(page, started.baseUrl, project.id, started.descriptor.token);
       phase("terminal checked; session menus start");
       await verifyPackagedSessionMenus(page, started.baseUrl, project.id, runtimeAuthorization(started.descriptor));
+      phase("session menus checked; quota dashboard start");
+      await page.goto(`${started.baseUrl}/projects/${project.id}/extensions/pstdio.agent-quotas/quotas`);
+      const main = page.locator('[data-workbench-panel="main"]');
+      await expect(
+        main.frameLocator('iframe[title="Agent quotas"]').getByText("No enabled harnesses report quotas"),
+      ).toBeVisible();
     }
     if (behavior === "documents, collections and preview") {
       phase("notes start");
