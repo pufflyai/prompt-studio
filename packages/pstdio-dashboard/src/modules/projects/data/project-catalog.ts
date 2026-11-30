@@ -21,7 +21,11 @@ export const cloudCatalogKeyFor = (
 export const cloudProjectDeletionKey = (id: string, account?: ProjectCopyAccount, login?: DeviceLogin) =>
   ["project-cloud-deletion", login?.managerOrigin, login?.accountId, login?.deviceId, account?.accountId, id] as const;
 
-export const useCloudProjectCatalog = (selectedAccountId?: string, forProjectId?: string) => {
+export const useCloudProjectCatalog = (
+  selectedAccountId?: string,
+  forProjectId?: string,
+  options?: { includeLocalProject?: boolean },
+) => {
   const runtime = getRuntimeCollections();
   const accountStatus = getDashboardAccountStatusQuery(runtime);
   const { data: status, fetching } = useScopedQuery(accountStatus);
@@ -31,31 +35,35 @@ export const useCloudProjectCatalog = (selectedAccountId?: string, forProjectId?
   const projectAccountId = forProjectId ? projectTeamAccountId(status, forProjectId) : undefined;
   const accountId = selectedAccountId ?? projectAccountId;
   const scopeAccountId = accountId ?? login?.accountId;
-  const available =
+  const localLookup = Boolean(
+    options?.includeLocalProject && forProjectId && !accountId && !login && status?.signInRequired,
+  );
+  const cloudLookup =
     signedIn &&
     (!forProjectId || !selectedAccountId || selectedAccountId === projectAccountId) &&
     (!accountId || Boolean(status?.teamAccounts?.some((team) => team.accountId === accountId)));
+  const available = localLookup || cloudLookup;
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn && !localLookup) return;
     return subscribeToExtensionEventFeed(({ id }) => {
       if (id === accountEvents.changed.id) {
         void queryClient.invalidateQueries({ queryKey: cloudProjectCatalogKey });
       }
     });
-  }, [signedIn, queryClient]);
+  }, [signedIn, localLookup, queryClient]);
 
   const catalog = useQuery({
     queryKey: cloudCatalogKeyFor(login?.managerOrigin, login?.accountId, login?.deviceId, scopeAccountId),
     enabled: available,
     queryFn: async ({ signal }) => {
-      if (!available || !login) throw new Error("The active Cloud account changed");
+      if (!available) throw new Error("The active Cloud account changed");
       const catalog = await getRuntimeApiClient(runtime).account.projectsCatalog({
         signal,
         accountId,
-        expectedDevice: login,
+        expectedDevice: login ?? undefined,
       });
-      if (catalog.account?.accountId !== scopeAccountId || catalog.account?.managerOrigin !== login.managerOrigin)
+      if (catalog.account?.accountId !== scopeAccountId || catalog.account?.managerOrigin !== login?.managerOrigin)
         throw new Error("The active Cloud account changed");
       return catalog;
     },
