@@ -100,6 +100,16 @@ export default defineExtension({
           "Run an adversarial review before finishing ticket implementation.",
         ),
       },
+      "implementation.reviewHarness": {
+        type: "object",
+        scope: "project",
+        default: { harnessId: "" },
+        title: l10n("settings.implementation.reviewHarness.title", "Reviewer model"),
+        description: l10n(
+          "settings.implementation.reviewHarness.description",
+          "Select it in Project Planner → Workflow & automation. Without a selection, reviews use the Runtime default.",
+        ),
+      },
       "implementation.openPr": {
         type: "boolean",
         scope: "project",
