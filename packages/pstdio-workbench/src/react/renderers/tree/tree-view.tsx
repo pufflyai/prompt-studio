@@ -56,7 +56,6 @@ const treeCustomizationOptions = (
   groupScope: TreeGroupScope | undefined,
   openVisibility: () => void,
 ) => ({
-  suppressNodeContextMenus: isSidenav,
   pinnedOnlyNodeIds: pinnedOnlyNodeIds(sections),
   allowGroups: isSidenav,
   groupScope,

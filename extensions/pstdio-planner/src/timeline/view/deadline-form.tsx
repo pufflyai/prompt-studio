@@ -1,5 +1,6 @@
 // Create a milestone with a date and an optional name. Existing milestones are edited in place.
 import { Button, chakra, Flex, Input, Stack, Text } from "@chakra-ui/react";
+import { handleDialogAcceptShortcut } from "@pstdio/ui";
 import { useState } from "react";
 import type { PlanClient } from "./use-plan";
 
@@ -29,7 +30,15 @@ export function DeadlineForm(props: DeadlineFormProps) {
   };
 
   return (
-    <Stack gap="xs" p="sm" borderWidth="1px" borderColor="border.subtle" borderRadius="md" bg="bg.subtle">
+    <Stack
+      gap="xs"
+      p="sm"
+      borderWidth="1px"
+      borderColor="border.subtle"
+      borderRadius="md"
+      bg="bg.subtle"
+      onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void save(), Boolean(date) && !saving)}
+    >
       <Flex gap="sm" align="end" wrap="wrap">
         <Stack gap="xs">
           <chakra.label htmlFor="deadline-date" textStyle="label/S/regular" color="fg.muted">
