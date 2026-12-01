@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 export const verifyPanelInsertionTargets = async (page: Page) => {
   const main = page.locator('[data-workbench-panel="main"]');
-  const mainHeader = page.locator('[data-workbench-panel-header="main"]');
+  const mainHeader = page.locator('[data-workbench-tab-tray="main"]');
   await expect(mainHeader).toBeVisible();
   await mainHeader.getByRole("button", { name: "Add panel", exact: true }).click();
   await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();

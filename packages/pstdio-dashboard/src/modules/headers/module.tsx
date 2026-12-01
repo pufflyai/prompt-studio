@@ -1,16 +1,7 @@
 import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "@pstdio/workbench";
-import { useWorkbenchStore, WorkbenchBreadcrumbView, type WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
+import { WorkbenchBreadcrumbView } from "@pstdio/workbench/react";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { registerCopyPageLink } from "./copy-page-link";
-
-const NavigationHeader = (props: { input: WorkbenchPanelRenderInput }) => {
-  const { input } = props;
-  const showBreadcrumbs = useWorkbenchStore(input.workbench.pages.store, (state) => {
-    const main = state.pages[state.activePageId ?? ""]?.main;
-    return main?.kind === "view" && main.presentation === "page";
-  });
-  return showBreadcrumbs ? <WorkbenchBreadcrumbView workbench={input.workbench} /> : null;
-};
 
 const registerHeaders = (ctx: WorkbenchModuleContext) => {
   ctx.views.registerView({
@@ -18,7 +9,7 @@ const registerHeaders = (ctx: WorkbenchModuleContext) => {
     title: "Project navigation",
     body: {
       kind: "react",
-      render: (input) => <NavigationHeader input={input} />,
+      render: ({ workbench }) => <WorkbenchBreadcrumbView workbench={workbench} />,
     },
   });
   ctx.shellPlacements.registerPlacement({

@@ -34,10 +34,13 @@ const openWorkspace = async (page: import("@playwright/test").Page, workspaceNam
     .first();
   await expect(workspaceRow).toBeVisible({ timeout: 30_000 });
   await workspaceRow.click();
-  // A workspace opens as a tabbed page, which shows its tabs instead of a breadcrumb.
   await expect(page).toHaveURL(/\/workspace\?resource=/);
+  const breadcrumb = page
+    .locator('[data-workbench-panel-header="main"]')
+    .getByRole("navigation", { name: "breadcrumb" });
+  await expect(breadcrumb).toContainText(workspaceName);
   await expect(
-    page.locator('[data-workbench-panel-header="main"]').getByRole("tab", { name: "Files", exact: true }),
+    page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "Files", exact: true }),
   ).toBeVisible();
 };
 

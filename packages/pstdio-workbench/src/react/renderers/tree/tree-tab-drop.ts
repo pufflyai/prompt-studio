@@ -113,11 +113,12 @@ export const createTreeTabDropHandler =
   (workbench: WorkbenchCore) => (node: TreeListNode, point: { x: number; y: number }) => {
     const element = document.elementFromPoint(point.x, point.y);
     if (element?.closest("[inert]")) return false;
-    const header = element?.closest("[data-workbench-panel-header]");
+    const header = element?.closest("[data-workbench-panel-header], [data-workbench-tab-tray]");
     if (!header && element?.closest('[data-workbench-panel="main"]')) {
       return openTreePage(workbench, node);
     }
-    const region = header?.getAttribute("data-workbench-panel-header");
+    const region =
+      header?.getAttribute("data-workbench-tab-tray") ?? header?.getAttribute("data-workbench-panel-header");
     if (region !== "main" && region !== "side" && region !== "secondary") return false;
     if (node.navigationIntent?.id !== "target") return true;
     void runUserAction(workbench, "Open tab", () => {

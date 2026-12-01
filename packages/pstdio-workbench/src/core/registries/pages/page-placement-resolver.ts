@@ -2,7 +2,14 @@ import type { PageLocation, PlacementIdentity, ResourceRef } from "@pstdio/sdk/e
 import { contributionRefId } from "@pstdio/sdk/extensions";
 import type { ResolvedOwnedPlacement } from "../layout/placement-reconciliation";
 import { SINGLE_RESOURCE_INSTANCE_KEY } from "../placements/placement-instance-key";
-import { isPageContent, isSingleViewPage, PAGE_MAIN_SLOT_ID, pageSlots, type ResolvedPageSlot } from "./page-main";
+import {
+  isFixedMainSlot,
+  isPageContent,
+  isSingleViewPage,
+  PAGE_MAIN_SLOT_ID,
+  pageSlots,
+  type ResolvedPageSlot,
+} from "./page-main";
 import type {
   WorkbenchPageContribution,
   WorkbenchPagePlacementInput,
@@ -63,6 +70,15 @@ const validatePageSlots = (page: WorkbenchPageContribution) => {
   }
 };
 
+const validateFixedMainSlots = (page: WorkbenchPageContribution) => {
+  if (page.main.kind !== "panels" || !page.main.fixedTabs) return;
+  if (typeof page.main.landing === "object")
+    throw new Error(`Page "${page.id}" requires a static landing slot with fixed Main tabs`);
+  for (const slot of page.slots)
+    if (slot.region === "main" && !isFixedMainSlot(page, slot))
+      throw new Error(`Page "${page.id}" requires an open static view in fixed Main slot "${slot.id}"`);
+};
+
 export const validateWorkbenchPage = (page: WorkbenchPageContribution) => {
   if (page.ref.kind !== "page" || !page.ref.extensionId || !page.ref.id)
     throw new Error(`Page "${page.id}" must declare a normalized page ref`);
@@ -80,6 +96,7 @@ export const validateWorkbenchPage = (page: WorkbenchPageContribution) => {
     throw new Error(`Page "${page.id}" requires a resource for many cardinality`);
   if (page.main.kind === "view" && page.resource && !page.parentId)
     throw new Error(`Resource page "${page.id}" must declare a parent`);
+  validateFixedMainSlots(page);
   validatePageSlots(page);
 };
 
@@ -114,7 +131,7 @@ const placementFor = <Value>(input: {
       ...(input.position ? { position: input.position } : {}),
       pageContext: input.pageContext,
       ...(input.open ? { open: input.open } : {}),
-      closable: !isPageContent(input.page, identity),
+      closable: !isPageContent(input.page, identity) && !isFixedMainSlot(input.page, input.slot),
     }),
   } satisfies ResolvedOwnedPlacement<Value>;
 };
@@ -131,7 +148,7 @@ export const resolvePagePlacements = <Value>(input: {
   const placements: ResolvedOwnedPlacement<Value>[] = [];
   for (const slot of pageSlots(input.page)) {
     if (slot.isAvailable && !slot.isAvailable(input.resource)) continue;
-    if (staticSlotOpen(slot, input.state))
+    if (isFixedMainSlot(input.page, slot) || staticSlotOpen(slot, input.state))
       placements.push(placementFor({ ...input, slot, instanceKey: input.staticInstanceKey }));
     const instances = input.state.resourceInstances[slot.id] ?? [];
     const visible =

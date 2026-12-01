@@ -22,8 +22,8 @@ export const verifyPackagedTerminal = async (page: Page, origin: string, project
   });
   await terminalInput.pressSequentially("export PSTDIO_PACKAGED_STATE=retained");
   await terminalInput.press("Enter");
-  const mainHeader = page.locator('[data-workbench-panel-header="main"]');
-  await expect(mainHeader).toBeVisible();
+  const mainTray = page.locator('[data-workbench-tab-tray="main"]');
+  await expect(mainTray).toBeVisible();
   const terminalTab = page.locator('[data-workbench-panel-header="secondary"]').getByRole("tab");
   const start = (await terminalTab.boundingBox())!;
   const end = (await iframe.boundingBox())!;
@@ -32,8 +32,7 @@ export const verifyPackagedTerminal = async (page: Page, origin: string, project
   await page.mouse.move(start.x + start.width / 2 + 10, start.y + start.height / 2, { steps: 3 });
   await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 10 });
   await page.mouse.up();
-  await expect(mainHeader).toBeVisible();
-  await expect(mainHeader.getByRole("tab")).toHaveCount(2);
+  await expect(mainTray.getByRole("tab")).toHaveCount(2);
   await expect(
     page.locator('[data-workbench-region="main"]').getByRole("textbox", { name: "Terminal input" }),
   ).toBeVisible();
@@ -59,7 +58,7 @@ export const verifyPackagedTerminal = async (page: Page, origin: string, project
   ).toBeVisible();
   await expect(terminalInput).toHaveCount(0);
   await page.goBack();
-  await expect(mainHeader).toBeVisible();
+  await expect(mainTray).toBeVisible();
   await expect(terminalInput).toBeVisible();
   expect(
     await terminalInput.evaluate(
