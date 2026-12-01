@@ -47,6 +47,8 @@ export interface OrderedEdit {
   observedRevision?: string;
   /** Internal legacy saves merge fields while fencing the observed record lifetime. */
   expectedLifetime?: string;
+  /** Internal lifetime-only condition for a re-authored save. */
+  observedLifetime?: OrderedLifetime;
   /** Refuse the whole group when this observation's written paths or lifetime have changed. */
   expectedRevision?: string;
   /**
@@ -123,7 +125,17 @@ const preparedEdit = async (edit: OrderedEdit, current: OrderedRecord | undefine
   const base = edit.base === undefined ? orderedBase(current, changes, edit.deleted) : (edit.base ?? undefined);
   let condition: OrderedObservation | OrderedLifetime | undefined;
   if (edit.expectedRevision !== undefined) condition = readOrderedObservation(edit.expectedRevision);
-  else if (edit.expectedLifetime !== undefined) condition = lifetimeObservation(edit.expectedLifetime);
+  else if (edit.expectedLifetime !== undefined) {
+    const seen = readOrderedObservation(edit.expectedLifetime);
+    condition = seen.stamps[""]?.startsWith('["pending","move:') ? seen : lifetimeObservation(edit.expectedLifetime);
+  }
+  else if (edit.observedLifetime) condition = edit.observedLifetime;
+  // The pending move's root stamp is an exact dependency even when a newly created record's
+  // lifetime is "initial". Older readers already validate conditions in this format.
+  else if (current?.stamps[""]?.startsWith('["pending","move:') && edit.base === undefined)
+    condition = readOrderedObservation(await observeOrderedRecord(current));
+  else if (current?.lifetime.startsWith('["pending",') && edit.base === undefined)
+    condition = { version: 1, exists: true, deleted: current.deleted, lifetime: current.lifetime };
   return {
     recordId: edit.recordId,
     changes,
@@ -351,8 +363,11 @@ export const projectOrderedOperation = (
   dependencies: ReadonlyMap<string, OrderedDecision> = new Map(),
 ) => {
   if (!operation.edits.every((edit) => acceptsEdit(current.get(edit.recordId), edit, dependencies, true))) return [];
-  return baseOperation(current, operation, baseNormalizer(dependencies, true)).edits.flatMap(({ before, edit }) => {
-    const record = applyRecord(before, edit, pendingStamp(operation));
-    return record ? [record] : [];
-  });
+  const records = baseOperation(current, operation, baseNormalizer(dependencies, true)).edits.flatMap(
+    ({ before, edit }) => {
+      const record = applyRecord(before, edit, pendingStamp(operation));
+      return record ? [record] : [];
+    },
+  );
+  return records;
 };

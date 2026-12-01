@@ -201,3 +201,186 @@ test("deleting an item a device moved itself stays deleted when another device's
     expect((await storage.records.read(storage.records.id("ticket:d"))).deleted).not.toBe(false);
   }
 });
+
+test("two offline edits to a moved item arrive in the order they were written", async () => {
+  const {
+    devices: [mover, offline],
+    merge,
+  } = await createMemoryStorageDevices();
+  await mover.collection("tickets").put("a", { title: "Original" });
+  await merge();
+  await moveTickets(mover);
+  await offline.collection("tickets").update("a", { title: "First" });
+  await offline.collection("tickets").update("a", { title: "Second" });
+  await merge();
+  await merge();
+  expect(await mover.collection("tickets").get("a")).toEqual({ title: "Second" });
+});
+
+test("an offline move never applies its edit to a different item occupying its target", async () => {
+  const {
+    devices: [online, offline],
+    merge,
+  } = await createMemoryStorageDevices();
+  await online.collection("tickets").put("a", { title: "Original" });
+  await merge();
+  const id = online.records.id("ticket:a");
+  await online.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId: id, replace: { independent: true } }],
+  });
+  await moveTickets(offline);
+  await offline.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId: id, set: { "/extra": "Offline" } }],
+  });
+  for (let round = 0; round < 4; round++) await merge();
+  expect((await online.records.read(id)).value).toEqual({ independent: true });
+  expect(await online.collection("tickets").get("a")).toEqual({ title: "Original", extra: "Offline" });
+});
+
+test("a move keeps the in-sync edit the returning device did not see", async () => {
+  const {
+    devices: [online, offline],
+    merge,
+  } = await createMemoryStorageDevices();
+  await online.collection("tickets").put("a", { title: "Original" });
+  await merge();
+  await online.collection("tickets").update("a", { title: "In-sync" });
+  await moveTickets(online);
+  await offline.collection("tickets").update("a", { title: "Offline" });
+  for (let round = 0; round < 3; round++) await merge();
+  expect(await online.collection("tickets").get("a")).toEqual({ title: "In-sync" });
+});
+
+test("a stranded multi-record save moves its companion edit with it", async () => {
+  const {
+    devices: [online, offline],
+    merge,
+  } = await createMemoryStorageDevices();
+  await online.collection("tickets").put("a", { title: "Original" });
+  await merge();
+  await offline.collection("tickets").put("b", { title: "B" });
+  await moveTickets(online);
+  await moveTickets(offline);
+  await offline.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [
+      { recordId: offline.records.id("ticket:b"), set: { "/title": "Changed" } },
+      { recordId: offline.records.id("companion"), replace: { saved: true } },
+    ],
+  });
+  for (let round = 0; round < 4; round++) await merge();
+  expect((await online.records.read(online.records.id("companion"))).value).toEqual({ saved: true });
+  expect(await online.collection("tickets").get("b")).toEqual({ title: "Changed" });
+});
+
+test("the record recreated after a losing move keeps its new lifetime and later edits", async () => {
+  const {
+    devices: [online, offline],
+    merge,
+  } = await createMemoryStorageDevices();
+  await online.collection("tickets").put("a", { title: "A" });
+  await merge();
+  await offline.collection("tickets").put("b", { title: "B" });
+  await moveTickets(online);
+  await moveTickets(offline);
+  const tickets = offline.collection("tickets");
+  await tickets.delete("b");
+  await tickets.put("b", { title: "Recreated" });
+  await tickets.update("b", { title: "Final" });
+  for (let round = 0; round < 6; round++) await merge();
+  expect(await online.collection("tickets").get("b")).toEqual({ title: "Final" });
+});
+
+test.each([
+  false,
+  true,
+])("text follows a refused move to the original collection despite an overlapping prefix (plain edit first %s)", async (plain) => {
+  const workbenchId = crypto.randomUUID();
+  const prefix = JSON.stringify(["project", workbenchId, "kv", "ticket:archive:"]).slice(0, -2);
+  const {
+    devices: [online, offline],
+    merge,
+  } = await createMemoryStorageDevices({ workbenchId, textFields: [{ prefix, fields: ["/title"] }] });
+  await online.collection("tickets").put("a", { title: "A" });
+  await online.collection("archives").put("a", { title: "Archived" });
+  await merge();
+  const migrate = (storage: ExtensionStorageApi) =>
+    storage.migrate(2, async (_, migration) => {
+      await migration.moveCollection("tickets", { keyPrefix: "ticket:" });
+      await migration.moveCollection("archives", { keyPrefix: "ticket:archive:" });
+    });
+  await offline.collection("archives").put("x", { title: "X" });
+  await migrate(online);
+  await migrate(offline);
+  const id = offline.records.id("ticket:archive:x");
+  if (plain)
+    await offline.records.commit({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId: id, set: { "/flag": true } }],
+    });
+  await offline.text(id, "/title").edit([{ kind: "text.insert", index: 1, text: " edited" }]);
+  for (let round = 0; round < 5; round++) await merge();
+  expect(await online.collection("archives").get("x")).toEqual({ title: "X edited", ...(plain && { flag: true }) });
+  expect(await online.collection("tickets").get("archive:x")).not.toEqual({ title: "X" });
+});
+
+test("a transitioning collection index reads both address types and prefers a live legacy item on collision", async () => {
+  const storage = createMemoryStorage();
+  await storage.collection("tickets").put("old", { title: "Old" });
+  await storage.set("ticket:new", { title: "New" });
+  await storage.set("ticket:old", { title: "Unrelated" });
+  await storage.records.defineIndexes([
+    {
+      name: "board",
+      collection: "tickets",
+      movedToKeyPrefix: "ticket:",
+      fields: { title: { path: ["title"], type: "string" } },
+    },
+  ]);
+  const page = await storage.records.query({ index: "board", limit: 10, fields: ["title"] });
+  expect(page.records.map((row) => row.fields.title).sort()).toEqual(["New", "Old"]);
+});
+test("an unseen field cannot leak from an offline item into a replacement record", async () => {
+  const {
+    devices: [online, offline],
+    merge,
+  } = await createMemoryStorageDevices();
+  await online.collection("tickets").put("a", { title: "Original" });
+  await merge();
+  await moveTickets(online);
+  const id = online.records.id("ticket:a");
+  await online.records.commit({ operationId: crypto.randomUUID(), edits: [{ recordId: id, deleted: true }] });
+  await online.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId: id, deleted: false, replace: { independent: true } }],
+  });
+  await offline.collection("tickets").update("a", { title: "Original", field: "Offline" });
+  for (let round = 0; round < 4; round++) await merge();
+  expect((await online.records.read(id)).value).toEqual({ independent: true });
+});
+
+test("collection updates stay with the original item when a concurrent record takes its destination",async()=>{
+  const {devices:[online,offline],merge}=await createMemoryStorageDevices();
+  await online.collection("tickets").put("a",{title:"Original"});
+  await merge();
+  const id=online.records.id("ticket:a");
+  await online.records.commit({operationId:crypto.randomUUID(),edits:[{recordId:id,replace:{independent:true}}]});
+  await moveTickets(offline);
+  await offline.collection("tickets").update("a",{title:"Original",field:"offline"});
+  for(let round=0;round<4;round++) await merge();
+  expect((await online.records.read(id)).value).toEqual({independent:true});
+  expect(await online.collection("tickets").get("a")).toEqual({title:"Original",field:"offline"});
+});
+test("a save naming both sides of a concurrent move cannot interrupt sync",async()=>{
+  const {devices:[online,offline],merge}=await createMemoryStorageDevices();
+  await online.collection("tickets").put("a",{title:"Original"});
+  await merge();
+  const newId=offline.records.id("ticket:a");
+  const oldId=JSON.stringify([...JSON.parse(newId).slice(0,2),"collection","tickets","a"]);
+  await moveTickets(online);
+  await offline.records.commit({operationId:"both-sides",edits:[{recordId:oldId,set:{"/value/title":"A"}},{recordId:newId,replace:{other:"B"}}]});
+  for(let round=0;round<3;round++) await merge();
+  expect((await online.records.read(newId)).value).toEqual({title:"Original"});
+});

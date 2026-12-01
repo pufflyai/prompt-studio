@@ -194,12 +194,12 @@ test("a write to the record a refused move created follows the item to its moved
   await mover.move();
   await mover.records.commit({
     operationId: crypto.randomUUID(),
-    edits: [{ recordId: (await mover.record("x")).recordId, replace: { title: "X new code" } }],
+    edits: [{ recordId: (await mover.record("x")).recordId, replace: { title: "X new code", note: "offline note" } }],
   });
   await syncAll([mover, editor], 3);
 
   for (const device of [editor, mover]) {
-    expect(await device.moved("x")).toEqual({ title: "X new code" });
+    expect(await device.moved("x")).toEqual({ title: "X edited", note: "offline note" });
     expect((await device.old("x")).deleted).toBe(true);
   }
 });
@@ -298,4 +298,42 @@ test("edits a device makes to items it moved itself survive when another device'
     expect((await device.old("e")).deleted).toBe(true);
     expect(await device.tickets.get("e")).toMatchObject({ value: { title: "E edited", status: "open" } });
   }
+});
+
+test.each([
+  false,
+  true,
+])("two displaced writes reach the moved record in order (checkpoint %s)", async (checkpoints) => {
+  const [mover, offline] = await peers(2, { checkpoints });
+  await mover.tickets.set("a", { title: "Original" });
+  await syncAll([mover, offline]);
+  await mover.move();
+  await offline.tickets.update("a", { title: "First" });
+  await offline.tickets.update("a", { title: "Second" });
+  await syncAll([mover, offline], 4);
+  expect(await mover.moved("a")).toEqual({ title: "Second" });
+});
+
+test("adopting an accepted checkpoint receipt recovers its skipped edit and companion", async () => {
+  const devices = await peers(3, { checkpoints: true });
+  const [mover, offline, restored] = devices;
+  await mover.tickets.set("a", { title: "Original" });
+  await syncAll([mover, offline]);
+  const companion = (await offline.record("companion", "other:")).recordId;
+  await offline.records.commit({
+    operationId: "checkpoint-with-skips",
+    edits: [
+      { recordId: offline.itemId("a"), set: { "/value/title": "Recovered" } },
+      { recordId: companion, replace: { saved: true } },
+    ],
+  });
+  await copyStorage(offline.db, restored.db);
+  await mover.move();
+  await mover.sync.synchronize();
+  await offline.sync.synchronize();
+  devices.wire.trim();
+  await restored.sync.synchronize();
+  await syncAll([restored, mover], 4);
+  expect(await mover.moved("a")).toEqual({ title: "Recovered" });
+  expect((await mover.records.read(companion)).value).toEqual({ saved: true });
 });
