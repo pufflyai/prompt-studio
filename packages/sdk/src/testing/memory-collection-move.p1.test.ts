@@ -213,7 +213,6 @@ test("two offline edits to a moved item arrive in the order they were written", 
   await offline.collection("tickets").update("a", { title: "First" });
   await offline.collection("tickets").update("a", { title: "Second" });
   await merge();
-  await merge();
   expect(await mover.collection("tickets").get("a")).toEqual({ title: "Second" });
 });
 
