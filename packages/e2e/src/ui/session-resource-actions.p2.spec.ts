@@ -75,10 +75,13 @@ test("drafts omit management actions and workspace session rows explain guarded 
   await expect(page.getByRole("dialog")).toContainText("will continue");
   await page.getByRole("button", { name: "Archive session", exact: true }).click();
   await expect(row(page, session.title)).toBeHidden();
-  expect(await (await request.get(`/v1/sessions/${session.id}`)).json()).toMatchObject({
-    archived: true,
-    status: "awaiting_input",
-  });
+  // The row is hidden optimistically before the archive command completes.
+  await expect
+    .poll(async () => (await request.get(`/v1/sessions/${session.id}`)).json())
+    .toMatchObject({
+      archived: true,
+      status: "awaiting_input",
+    });
   await expect(page).toHaveURL(new RegExp(workspace.id));
 });
 
