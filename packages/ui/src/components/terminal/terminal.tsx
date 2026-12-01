@@ -253,6 +253,9 @@ export const Terminal = (props: TerminalProps) => {
       xtermRef.current = null;
       fitRef.current = null;
       sinkRef.current = null;
+      // A hidden Activity runs this cleanup but keeps state. Without the reset, the next xterm
+      // would report a readiness that never changed, and the session would stay unbound.
+      setTerminalReady(false);
     };
   }, [motionRootRef]);
 
