@@ -173,7 +173,7 @@ jobs:
             const desktop = plan.runs.some((run) => run.runner === "desktop");
             if (process.env.DIAGNOSTIC_PREBUILT_DESKTOP === "true" && !plan.runs.every((run) => run.runner === "desktop"))
               throw new Error("Cached desktop diagnostics require desktop test files.");
-            const chromium = plan.runs.some((run) => run.runner === "packaged-cli" || (run.runner === "desktop" && process.platform === "linux"));
+            const chromium = plan.runs.some((run) => ["app", "packaged-cli"].includes(run.runner) || (run.runner === "desktop" && process.platform === "linux"));
             await Bun.write(process.env.GITHUB_OUTPUT, `chromium=${chromium}\ndesktop=${desktop}\n`);
           '
       - name: Install Chromium prerequisites for the selected tests
