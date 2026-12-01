@@ -45,14 +45,14 @@ export const ChatInputToolbar = (props: ChatInputToolbarProps) => {
           Skip
         </Button>
       ) : null}
-      {submitLabel ? (
+      {submitLabel && buttonAction !== "interrupt" ? (
         <Button size="xs" variant="primary" disabled={buttonAction === "none"} onClick={() => runAction(buttonAction)}>
           {submitLabel}
         </Button>
       ) : (
         <SendButton
           canInterrupt={buttonAction === "interrupt"}
-          title={buttonAction === "interrupt" ? "Stop Response" : (submitTitle ?? messageTitle)}
+          title={buttonAction === "interrupt" ? "Interrupt response" : (submitTitle ?? messageTitle)}
           shortcut={buttonAction === "submit" ? "Enter" : undefined}
           onClick={() => runAction(buttonAction)}
           disabled={buttonAction === "none"}
