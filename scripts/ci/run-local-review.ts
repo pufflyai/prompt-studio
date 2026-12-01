@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { startLocalReviewBuildCache } from "./local-review-build-cache";
 import { cleanupReviewCompose } from "./local-review-compose";
@@ -25,7 +25,13 @@ export const runLocalReview = async (
   }
   if (process.platform === "win32")
     throw new Error("Local review isolation currently supports macOS and Linux; use isolated CI on Windows.");
-  await mkdir(scratchRoot, { recursive: true });
+  await mkdir(scratchRoot, { mode: 0o700, recursive: true });
+  const owner = await lstat(scratchRoot);
+  if (!owner.isDirectory() || owner.uid !== process.getuid?.() || (owner.mode & 0o022) !== 0) {
+    throw new Error(
+      `Local review needs a directory owned by the current user without shared write access: ${scratchRoot}`,
+    );
+  }
   const directory = await mkdtemp(join(scratchRoot, "run-"));
   const checkout = join(directory, "source");
   const reportPath = join(root, "test-results", "local-review", `${basename(directory)}.json`);
