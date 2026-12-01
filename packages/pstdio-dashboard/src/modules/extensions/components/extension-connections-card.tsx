@@ -21,13 +21,46 @@ interface ExtensionConnectionRowProps {
   savedSignIns: SavedExtensionSignIn[] | undefined;
 }
 
+const ConnectionCredentialInput = (props: {
+  fixedEndpoint: boolean;
+  saved: boolean;
+  value: string;
+  onChange: (value: string) => void;
+}) => {
+  const { fixedEndpoint, saved, value, onChange } = props;
+  const { t } = useTranslation("projects");
+  const credentialLabel = t(
+    fixedEndpoint
+      ? "projectSettings.extensionsPanel.connections.apiToken"
+      : "projectSettings.extensionsPanel.connections.credential",
+  );
+  const savedCredentialPlaceholder = fixedEndpoint
+    ? "****"
+    : t("projectSettings.extensionsPanel.connections.credentialUnchanged");
+  return (
+    <Stack gap="2xs">
+      <Text textStyle="label/XS/medium">{credentialLabel}</Text>
+      <Input
+        aria-label={credentialLabel}
+        value={value}
+        type="password"
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={
+          saved ? savedCredentialPlaceholder : t("projectSettings.extensionsPanel.connections.credentialRequired")
+        }
+      />
+    </Stack>
+  );
+};
+
 const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
   const { projectId, definition, configured, savedSignIns } = props;
   const { showError, errorNotice, clearError } = useActionError();
   const { t } = useTranslation("projects");
   const connection = useExtensionConnectionActions(projectId, definition);
   const [draftUrl, setBaseUrl] = useState<string>();
-  const baseUrl = draftUrl ?? configured?.baseUrl ?? "";
+  const baseUrl = definition.baseUrl ?? draftUrl ?? configured?.baseUrl ?? "";
+  const fixedEndpoint = definition.baseUrl !== undefined;
   const [secret, setSecret] = useState("");
   const savedSignIn = findSavedExtensionSignIn(savedSignIns, definition, configured?.baseUrl);
 
@@ -78,29 +111,24 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
         </Text>
       </Stack>
 
-      <Stack gap="2xs">
-        <Text textStyle="label/XS/medium">{t("projectSettings.extensionsPanel.connections.endpoint")}</Text>
-        <Input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://" />
-      </Stack>
-      <Stack gap="2xs">
-        <Text textStyle="label/XS/medium">{t("projectSettings.extensionsPanel.connections.credential")}</Text>
-        <Input
-          value={secret}
-          type="password"
-          onChange={(event) => setSecret(event.target.value)}
-          placeholder={
-            configured?.configured
-              ? t("projectSettings.extensionsPanel.connections.credentialUnchanged")
-              : t("projectSettings.extensionsPanel.connections.credentialRequired")
-          }
-        />
-      </Stack>
+      {!fixedEndpoint && (
+        <Stack gap="2xs">
+          <Text textStyle="label/XS/medium">{t("projectSettings.extensionsPanel.connections.endpoint")}</Text>
+          <Input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://" />
+        </Stack>
+      )}
+      <ConnectionCredentialInput
+        fixedEndpoint={fixedEndpoint}
+        saved={Boolean(configured?.configured)}
+        value={secret}
+        onChange={setSecret}
+      />
 
       <HStack gap="xs" flexWrap="wrap">
         <Button
           size="2xs"
           onClick={handleConfigure}
-          disabled={connection.busy || !baseUrl || (!configured?.configured && !secret)}
+          disabled={connection.busy || !baseUrl || (!secret && (fixedEndpoint || !configured?.configured))}
           loading={connection.phase === "configure"}
         >
           {configured?.configured
