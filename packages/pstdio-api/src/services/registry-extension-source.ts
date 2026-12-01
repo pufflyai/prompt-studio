@@ -1,3 +1,4 @@
+import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createRegistryClient, parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import type { ExtensionCatalogEntry } from "../features/extensions/extension-catalog";
@@ -55,14 +56,15 @@ export const createRegistryExtensionSource = (
       throw new ExtensionUpgradeUnavailableError("This extension is already up to date.");
     return { url: target.registry, id: target.id, release };
   };
-  // Historical records have no selection flag. Require both the host registry and its exact package identity.
+  // Historical records have no selection flag. Require both the host registry and its canonical extension identity.
   const fromHostRegistry = (source: RegistryUpgradeSource & { extension_id?: string }) => {
     const recorded = registryFor(source);
     return Boolean(
       deps.release?.source === "registry" &&
         source.source_kind === "registry" &&
         recorded &&
-        recorded.id === source.extension_id &&
+        source.extension_id &&
+        canonicalExtensionId(recorded.id) === canonicalExtensionId(source.extension_id) &&
         recorded.registry === deps.release.ref.slice(4).replace(/\/$/, ""),
     );
   };
