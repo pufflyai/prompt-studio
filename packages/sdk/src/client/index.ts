@@ -5,6 +5,7 @@ export type {
   CreatedTeamInviteCode,
   DeleteCloudProjectInput,
   DeleteExtensionConnectionInput,
+  DownloadCloudProjectInput,
   DownloadCloudProjectResult,
   HarnessAuthentication,
   HarnessAuthenticationInput,

@@ -4,6 +4,7 @@ import type { RouteDeps } from "../../features/deps";
 import { fireExtensionEventAsync } from "../../features/extensions/extension-event-runtime";
 import { exportManagedPackage } from "../../features/extensions/publication/managed-package-source";
 import { startManagedProjectUpdates } from "../../features/extensions/publication/managed-reconciliation";
+import { prepareChosenProjectFolder } from "../../features/projects/chosen-project-folder";
 import { evictProjectCopy, summarizeProjectCopyCleanup } from "../../features/projects/cleanup-project";
 import { recoverCloudProject } from "../../features/projects/cloud-project-recovery";
 import { openProject } from "../../features/projects/open-project";
@@ -104,7 +105,8 @@ export const createAppAccount = (
           stopRecovery = recovery.close;
           accountService.connectProjectCopies({
             inspect: (id) => summarizeProjectCopyCleanup(app.deps, id),
-            prepareFolder: (id) => openProject(app.deps, id),
+            prepareFolder: (id, folder) =>
+              folder ? prepareChosenProjectFolder(app.deps, id, folder) : openProject(app.deps, id),
             freeze: projects.work.freeze,
             suspend: projects.work.suspend,
             hide: (id) => {

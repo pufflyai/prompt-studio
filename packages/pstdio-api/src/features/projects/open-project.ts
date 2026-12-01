@@ -1,5 +1,6 @@
 import { initialWorkspaceSchema } from "pstdio-api-contracts";
 import { rootProviderId } from "../workspaces/workspace-provider-service";
+import { preparingChosenProjectFolder } from "./chosen-project-folder";
 import type { ProjectsRouteDeps } from "./deps";
 import { prepareManagedProjectFolder } from "./managed-project-folder";
 import { initializeProjectWorkspace, projectWorkspaceNeedsSetup, withFolderCreation } from "./project-folder";
@@ -13,6 +14,8 @@ const open = (deps: ProjectsRouteDeps, projectId: string) =>
       const sync = await deps.accountService.projectSyncStatus(projectId);
       if (sync.state !== "local" && !sync.offlineReady)
         throw new Error("Project content has not finished downloading. Retry opening the project after download.");
+      if (preparingChosenProjectFolder(projectId))
+        throw new Error("The project folder is still being prepared. Retry opening the project.");
       const canonical = await prepareManagedProjectFolder(projectId);
       return withFolderCreation(canonical, async () => {
         const owner = await deps.workspaceService.findByPath(canonical);

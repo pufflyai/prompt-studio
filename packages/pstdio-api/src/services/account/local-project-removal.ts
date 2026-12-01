@@ -24,7 +24,8 @@ export const requireProjectCopyDevice = (login: DeviceLogin | null, expected?: P
 
 export interface ProjectCopyHooks {
   inspect(id: string): Promise<LocalCleanupSummary>;
-  prepareFolder(id: string): Promise<unknown>;
+  /** Gives a downloaded project its folder: `folder` when the person chose one, otherwise a managed folder. */
+  prepareFolder(id: string, folder?: string): Promise<unknown>;
   freeze?(id: string): void;
   suspend?(id: string): void;
   hide?(id: string): void;

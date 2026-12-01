@@ -14,11 +14,14 @@ export const requestManualCopy = async (
   copies: ReturnType<typeof createProjectCopyStore>,
   folderErrors: Map<string, string>,
   choice?: ProjectCopy,
+  folder?: string,
 ) => {
   if (!choice) return;
   folderErrors.delete(deviceProjectCopyKey(choice, choice.projectId));
-  if (choice.automatic || choice.phase === "cloud-only")
-    await copies.write({ ...choice, phase: "downloading", automatic: undefined });
+  // A retry without a folder keeps the folder chosen for the first attempt.
+  const chosen = folder ?? choice.folder;
+  if (choice.automatic || choice.phase === "cloud-only" || chosen !== choice.folder)
+    await copies.write({ ...choice, phase: "downloading", automatic: undefined, folder: chosen });
 };
 
 export const createCopyRetries = (input: {
