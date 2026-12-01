@@ -14,12 +14,14 @@ for (const mode of [
   "pending question",
   "inline question",
   "several replies",
+  "several replies seen before focus",
   "unfocused reply",
   "missing witness",
 ] as const) {
   test(`a focused ${mode} acknowledges only its actual displayed content`, async () => {
     const descriptors = Object.getOwnPropertyDescriptors(globalThis);
-    let focused = mode !== "unfocused reply";
+    const severalReplies = mode === "several replies" || mode === "several replies seen before focus";
+    let focused = !["unfocused reply", "several replies seen before focus"].includes(mode);
     const globals = {
       document: Object.assign(new EventTarget(), {
         visibilityState: "visible",
@@ -53,7 +55,7 @@ for (const mode of [
     const session = createChatSession({
       initial: {
         messages: [
-          ...(mode === "several replies"
+          ...(severalReplies
             ? [{ id: "older", role: "assistant" as const, parts: [{ type: "text" as const, text: "First reply" }] }]
             : []),
           {
@@ -80,7 +82,7 @@ for (const mode of [
         observedChange: "receipt",
         ...(mode === "missing witness"
           ? {}
-          : { observedChangeMessageIds: mode === "several replies" ? ["older", "reply"] : ["reply"] }),
+          : { observedChangeMessageIds: severalReplies ? ["older", "reply"] : ["reply"] }),
         ...(question ? { observedChangeQuestionId: "new-question" } : {}),
       },
       query: async () => ({}),
@@ -110,6 +112,12 @@ for (const mode of [
       expect(receipts).toEqual([]);
       await act(async () => {
         panel.props.onVisibleMessageIdsChange!(["older"]);
+      });
+      expect(receipts).toEqual([]);
+      // Rows that appeared while unfocused count once the window gains focus.
+      focused = mode !== "unfocused reply";
+      await act(async () => {
+        globals.window.dispatchEvent(new Event("focus"));
       });
       expect(receipts).toEqual([]);
       await act(async () => {

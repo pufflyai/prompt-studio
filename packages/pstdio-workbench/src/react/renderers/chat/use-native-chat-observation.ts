@@ -1,6 +1,6 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { normalizeChatMessagesForDisplay, resolveQuestionPrompt } from "@pstdio/ui/chat-ui";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { WorkbenchModuleContext } from "../../../core";
 import type { ChatSession } from "../../../extensions/contributions/chat-session";
 import { useObservedResource } from "../../resource-changes/activity-dot";
@@ -32,6 +32,24 @@ export const useNativeChatObservation = (
     },
     [canObserve, receipt, targetIds],
   );
+  useEffect(() => {
+    if (!canObserve || !receipt || !targetIds || targetIds.length < 2) return;
+    // Rows already on screen count as seen once the window regains focus.
+    const recordFocusedWitnesses = () => {
+      if (document.visibilityState !== "visible" || !document.hasFocus()) return;
+      setWitness((previous) => {
+        if (previous?.receipt !== receipt) return previous;
+        const newlySeen = previous.visible.filter((id) => !previous.seen.includes(id));
+        return newlySeen.length ? { ...previous, seen: [...previous.seen, ...newlySeen] } : previous;
+      });
+    };
+    window.addEventListener("focus", recordFocusedWitnesses);
+    document.addEventListener("visibilitychange", recordFocusedWitnesses);
+    return () => {
+      window.removeEventListener("focus", recordFocusedWitnesses);
+      document.removeEventListener("visibilitychange", recordFocusedWitnesses);
+    };
+  }, [canObserve, receipt, targetIds]);
   let witnessed = state.messages.length === 0;
   if (targetIds?.length === 0)
     witnessed = normalizeChatMessagesForDisplay(state.messages, { streaming: conversation.streaming }).length === 0;
