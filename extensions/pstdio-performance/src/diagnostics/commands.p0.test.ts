@@ -302,3 +302,41 @@ test("an armed command captures a CPU spike and exports its correlated operation
   expect(exported.data).toHaveProperty("profiles.0.profile.nodes");
   expect(exported.data).toHaveProperty("operations.events.0.kind", "chat.encode");
 });
+
+test("an interrupted armed host capture exports its checkpoint and host PID", async () => {
+  const pid = process.pid + 1;
+  const now = new Date().toISOString();
+  const memory = process.memoryUsage();
+  const cpu = [{ capturedAt: now, intervalMs: 1000, cpuPercent: 12 }];
+  const app = await setup({
+    async capture(input) {
+      if (input.kind !== "armed") throw new Error("Expected an armed capture");
+      await input.checkpoint?.({
+        kind: "cpu",
+        mode: "armed",
+        pid,
+        startedAt: now,
+        finishedAt: now,
+        durationMs: 1000,
+        runtime: { bunVersion: Bun.version, platform: process.platform, architecture: process.arch },
+        complete: false,
+        reason: "recording",
+        thresholdCpuPercent: input.cpuPercent,
+        cpu,
+        profiles: [],
+        discardedProfileWindows: 0,
+        skippedCheckpoints: 0,
+        operations: { channel: "pstdio.diagnostics.operation", events: [], dropped: 0, bytes: 0 },
+        memoryBefore: memory,
+        memoryAfter: memory,
+      });
+      throw new Error("Host interrupted");
+    },
+  });
+  const capture = await app.commands["diagnostics.arm"].run(app.context, { cpuPercent: 75, minutes: 5 });
+  await expect(app.collect()).rejects.toThrow("Host interrupted");
+  const exported = await app.commands["diagnostics.export"].run(app.context, { id: capture.id });
+  expect(exported.capture).toMatchObject({ pid, status: "failed", hasResult: true });
+  expect(exported.capture.summary).toBeUndefined();
+  expect(exported.data).toMatchObject({ pid, mode: "armed", complete: false, cpu });
+});
