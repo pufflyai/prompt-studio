@@ -391,8 +391,8 @@ For a token-based HTTP connection, set `baseUrl` to an HTTPS server origin
 a token. Prompt Studio masks a saved token and applies it only at the declared
 origin. Set `auth.valuePrefix` on custom header authentication when the
 provider expects a prefix such as `token=`. The host accepts previously saved
-credentials that already include that prefix. Both options are part of the
-additive extension API `0.6.2` step on main.
+credentials that already include that prefix. Both options require extension API
+`0.6.3` or later.
 
 Connections use project scope by default. Set `scope: "global"` in `defineConnection`
 to share one connection and credential across local projects on the same device.
