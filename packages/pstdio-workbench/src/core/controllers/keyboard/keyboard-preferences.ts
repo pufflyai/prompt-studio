@@ -19,12 +19,19 @@ export const createKeyboardPreferences = (getCore: () => WorkbenchCore, refresh:
   ) => {
     const core = getCore();
     let changed = false;
+    let validationFailure: { error: unknown } | undefined;
     await core.preferences.updateValue(SHORTCUT_PREFERENCE_KEY, { scope: "user" }, () => {
-      const next = apply(core, readShortcutPreferences(core.preferences));
-      if (!next) return;
-      changed = true;
-      return { ...next };
+      try {
+        const next = apply(core, readShortcutPreferences(core.preferences));
+        if (!next) return;
+        changed = true;
+        return { ...next };
+      } catch (error) {
+        // A rejected edit never reaches persistence or prevents a clean shutdown.
+        validationFailure = { error };
+      }
     });
+    if (validationFailure) throw validationFailure.error;
     if (changed) refresh();
   };
   return {

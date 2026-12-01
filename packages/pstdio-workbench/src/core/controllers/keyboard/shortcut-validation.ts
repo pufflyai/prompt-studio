@@ -2,6 +2,7 @@ import {
   detectPlatform,
   getKeyboardLayoutStore,
   normalizeHotkey,
+  type ParsedHotkeyChord,
   PUNCTUATION_CODE_MAP,
   parseHotkey,
   validateHotkey,
@@ -57,8 +58,7 @@ const conventionalKey = (code: string) => {
   return PUNCTUATION_CODE_MAP[code as keyof typeof PUNCTUATION_CODE_MAP] ?? code;
 };
 
-const comparableChord = (step: string) => {
-  const parsed = parseHotkey(withNamedKeyCase(step));
+const comparableChord = (parsed: ParsedHotkeyChord) => {
   const layout = getKeyboardLayoutStore().state;
   const key = parsed.code ? (layout?.get(parsed.code) ?? conventionalKey(parsed.code)) : parsed.key;
   if (key && isShortcutInputKey(key === "Plus" ? "+" : key)) {
@@ -71,17 +71,27 @@ const comparableChord = (step: string) => {
       shift: parsed.shift || !!unshifted,
     });
   }
-  return normalizeHotkey(step);
+  return normalizeHotkey(parsed);
 };
+
+const chordsOverlap = (first: ParsedHotkeyChord, second: ParsedHotkeyChord) =>
+  first.code && second.code
+    ? normalizeHotkey(first) === normalizeHotkey(second)
+    : comparableChord(first) === comparableChord(second);
+
+const parseStep = (step: string) => parseHotkey(withNamedKeyCase(step));
 
 // A temporarily unavailable command still owns its keys when its view regains focus.
 export const validateDirectShortcutCollision = (core: WorkbenchCore, id: string, steps: string[]) => {
-  const key = steps.map(comparableChord).join(" ");
+  const chords = steps.map(parseStep);
   const { overrides } = readShortcutPreferences(core.preferences);
   const collision = core.keyboard.catalog().find((candidate) => {
     if (candidate.id === id || overrides[candidate.id]?.disabled || candidate.binding.layer) return false;
-    const other = getKeybindingSteps(candidate.binding.keybinding).map(comparableChord).join(" ");
-    return other && (other === key || other.startsWith(`${key} `) || key.startsWith(`${other} `));
+    const other = getKeybindingSteps(candidate.binding.keybinding).map(parseStep);
+    const sharedLength = Math.min(chords.length, other.length);
+    return (
+      sharedLength > 0 && chords.slice(0, sharedLength).every((chord, index) => chordsOverlap(chord, other[index]!))
+    );
   });
   if (collision) throw new Error(`Already assigned to ${collision.label}.`);
 };
@@ -111,7 +121,7 @@ export const validateShortcutAssignment = (core: WorkbenchCore, id: string, assi
   const reserved = listReservedKeybindings().find(
     (entry) =>
       (!entry.platforms || entry.platforms.includes(reservedPlatform)) &&
-      steps.some((step) => comparableChord(step) === comparableChord(entry.chord)),
+      steps.some((step) => chordsOverlap(parseStep(step), parseStep(entry.chord))),
   );
   if (reserved) throw new Error(`Reserved shortcut: ${reserved.description}.`);
   validateDirectShortcutCollision(core, id, steps);

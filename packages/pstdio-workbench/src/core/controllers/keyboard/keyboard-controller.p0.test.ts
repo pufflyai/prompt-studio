@@ -371,6 +371,24 @@ test("personal shortcuts reject a named key already assigned as a physical key",
   );
 });
 
+test("physical presets at distinct key positions can restore their defaults", async () => {
+  const { core } = setup();
+  for (const [id, code] of [
+    ["keypad", "Numpad1"],
+    ["row", "Digit1"],
+  ] as const) {
+    core.commands.registerCommand({ id, label: id }, { execute() {} });
+    core.keybindings.registerKeybinding({
+      id,
+      action: { kind: "command", commandId: id },
+      keybinding: `Alt+[${code}]`,
+    });
+  }
+  await core.keyboard.setAssignment("keypad", { keybinding: "Alt+F9" });
+  await core.keyboard.resetAssignment("keypad");
+  expect(core.keyboard.getAssignment("keypad")).toBeUndefined();
+});
+
 test("personal shortcuts reject browser-owned keys", async () => {
   const { core } = setup();
   await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Mod+W" })).rejects.toThrow(
@@ -396,7 +414,9 @@ test("concurrent saves preserve both shortcut assignments through async persiste
   const second = "workbench.keyboard.tab.2";
   const firstSave = core.keyboard.setAssignment(first, { keybinding: "Alt+F8" });
   const secondSave = core.keyboard.setAssignment(second, { keybinding: "Alt+F9" });
-  await Promise.all([firstSave, secondSave, core.dispose()]);
+  const duplicate = core.keyboard.setAssignment("workbench.keyboard.tab.3", { keybinding: "Alt+F9" });
+  const rejected = expect(duplicate).rejects.toThrow("Already assigned");
+  await Promise.all([firstSave, secondSave, rejected, core.dispose()]);
   const saved = createWorkbench({
     preferencePersistence: { getValue: (key) => values.get(key), setValue() {} },
   });
