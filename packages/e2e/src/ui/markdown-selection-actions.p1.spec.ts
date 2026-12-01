@@ -81,8 +81,9 @@ test("selected text opens an editable comment popover and publishes the authored
     await expect(thread).toBeVisible();
     const commentInput = activity.getByRole("textbox", { name: "Leave a comment…", exact: true });
     await commentInput.fill("Keep my top-level draft.");
-    await thread.getByRole("button", { name: "Leave a reply…", exact: true }).click();
-    const replyInput = thread.getByRole("textbox", { name: "Leave a reply…", exact: true });
+    await thread.getByRole("button", { name: "Reply", exact: true }).click();
+    const replyPopover = page.getByRole("dialog", { name: "Reply", exact: true });
+    const replyInput = replyPopover.getByRole("textbox", { name: "Leave a reply…", exact: true });
     await expect(replyInput).toBeFocused();
     await replyInput.fill("Clarify the timeout budget.");
     const receivedReply = Promise.withResolvers<void>();
@@ -96,7 +97,7 @@ test("selected text opens an editable comment popover and publishes the authored
       },
       { times: 1 },
     );
-    await thread.getByRole("button", { name: "Submit reply", exact: true }).click();
+    await replyPopover.getByRole("button", { name: "Submit reply", exact: true }).click();
     await receivedReply.promise;
     try {
       await expect(commentInput).toBeEditable();
@@ -104,12 +105,13 @@ test("selected text opens an editable comment popover and publishes the authored
     } finally {
       releaseReply.resolve();
     }
-    await expect(thread.getByRole("alert")).toBeVisible();
+    await expect(replyPopover.getByRole("alert")).toBeVisible();
     await expect(replyInput).toHaveText("Clarify the timeout budget.");
     await expect(commentInput).toHaveText("Independent top-level draft.");
-    await thread.getByRole("button", { name: "Submit reply", exact: true }).click();
+    await replyPopover.getByRole("button", { name: "Submit reply", exact: true }).click();
     await expect(thread.getByText("Clarify the timeout budget.", { exact: true })).toBeVisible();
-    await expect(thread.getByRole("button", { name: "Leave a reply…", exact: true })).toBeVisible();
+    await expect(replyPopover).toHaveCount(0);
+    await expect(thread.getByRole("button", { name: "Reply", exact: true })).toBeAttached();
     await expect(commentInput).toHaveText("Independent top-level draft.");
     await activity.getByRole("button", { name: "Submit comment", exact: true }).click();
     await expect(activity.locator("article[data-activity-entry]")).toHaveCount(2);

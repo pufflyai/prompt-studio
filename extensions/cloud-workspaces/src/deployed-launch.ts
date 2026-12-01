@@ -1,4 +1,5 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { diagnosticError } from "./command-diagnostics";
 import { createDeployedWorkspace, listDeployed } from "./deployed-controller";
 import type { LabTemplate } from "./lab-model";
 import { changed } from "./resources";
@@ -35,7 +36,7 @@ export const launchDeployedWorkspace = defineCommand({
   },
   async run(ctx, input) {
     const [name, version] = input.template.split("@");
-    if (!name || !version) throw new Error("Choose a published template version.");
+    if (!name || !version) throw diagnosticError("template_version_missing", "Choose a published template version.");
     const externalId = input.name?.trim() || `lab-${crypto.randomUUID()}`;
     const machine = await createDeployedWorkspace(ctx.connections, { name, version, externalId }, ctx.signal);
     await ctx.events.emit(changed, {});

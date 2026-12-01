@@ -91,7 +91,7 @@ const initializeLocalProjectWorkspace = async (
   const context = { project_id: projectId, workspace_id: workspace.id };
   try {
     await traceSetupPhase("project.config", context, () =>
-      ensureWorkspaceConfig(rootPath, rootPath, workspace.id, projectId, deps),
+      ensureWorkspaceConfig(rootPath, rootPath, workspace.id, projectId, deps, { restored: options.restored }),
     );
     await traceSetupPhase("project.extensions", context, async () => {
       const setupError = await extensionSetupError(setupExtensions);

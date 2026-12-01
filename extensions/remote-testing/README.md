@@ -47,6 +47,8 @@ identity for reconciliation. A finished receipt retains the actual result.
 `pst` records the calling agent's session automatically. Runs started outside a session have no
 recorded session.
 
+The result stores the last 60 lines of output, up to 16 KiB. The full uploaded log stays at the reported log path, including output from a single long line.
+
 ## Commands
 
 ```sh

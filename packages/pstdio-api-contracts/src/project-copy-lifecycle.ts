@@ -40,6 +40,14 @@ export const removeLocalProjectResultSchema = z.strictObject({
   projectId: identitySchema,
   presence: z.literal("cloud-only"),
 });
+export const downloadCloudProjectInputSchema = z.strictObject({
+  /**
+   * New folder for the project's files on this device: absolute or under `~/`, not existing yet. Another device's
+   * folder copy is restored there; otherwise the project's git remote is cloned there, or the folder starts empty.
+   * Without it, the project's files go to a folder Prompt Studio manages.
+   */
+  folder: z.string().min(1).optional(),
+});
 export const downloadCloudProjectResultSchema = z.strictObject({
   projectId: identitySchema,
   presence: z.enum(["downloading", "downloaded"]),
@@ -85,6 +93,7 @@ export const readNativeCloudProjectCatalog = (catalog: CloudProjectCatalog) => (
 export type LocalRemovalPreflight = z.infer<typeof localRemovalPreflightSchema>;
 export type RemoveLocalProjectInput = z.input<typeof removeLocalProjectInputSchema>;
 export type RemoveLocalProjectResult = z.infer<typeof removeLocalProjectResultSchema>;
+export type DownloadCloudProjectInput = z.infer<typeof downloadCloudProjectInputSchema>;
 export type DownloadCloudProjectResult = z.infer<typeof downloadCloudProjectResultSchema>;
 export type DeleteCloudProjectInput = z.input<typeof deleteCloudProjectInputSchema>;
 export type CloudProjectDeletion = z.infer<typeof cloudProjectDeletionSchema>;

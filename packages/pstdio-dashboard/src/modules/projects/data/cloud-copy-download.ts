@@ -160,6 +160,7 @@ export const getCloudCopyDownloads = createRuntimeState((owner) => {
       action: DownloadAction,
       onAdmitted: () => void,
       onDiscard: () => void,
+      folder?: string,
     ) {
       const scope = requireProjectCopyScope(
         owner,
@@ -227,7 +228,7 @@ export const getCloudCopyDownloads = createRuntimeState((owner) => {
         async write(signal) {
           if (scope.retired()) throw retired;
           await scope.waitForCurrent(signal);
-          return api.downloadCloudProject(id, { signal, expected, expectedDevice });
+          return api.downloadCloudProject(id, { signal, expected, expectedDevice, ...(folder && { folder }) });
         },
         async reconcile(receipt, signal) {
           const observation = await observe(signal);

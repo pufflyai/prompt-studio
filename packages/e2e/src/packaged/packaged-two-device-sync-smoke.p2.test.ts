@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { chromium } from "@playwright/test";
@@ -289,6 +289,9 @@ test(
       peer.restart();
       phase("peer restored");
       await Promise.all([first.reach(project.id, "synced"), second.reach(project.id, "synced")]);
+      // With the data downloaded, the new device asks where the project's files go; the remote is cloned there.
+      const chosenFolder = join(root, "second-chosen", "Shared notes");
+      await picker.chooseFolder(chosenFolder);
       // Relay sync can finish before background folder setup and its replacement owner's download.
       await waitForPreparedProject(second, project.id);
       await picker.ready();
@@ -302,7 +305,7 @@ test(
       });
       phase("downloaded records read");
       const folderAfterSelection = await second.client.projects.folder(project.id);
-      expect(folderAfterSelection.path).toBeTruthy();
+      expect(folderAfterSelection.path).toBe(await realpath(chosenFolder));
       const files = join(folderAfterSelection.path!, ".pstdio/extension-storage/example.shared-notes/documents");
       expect(await Bun.file(join(files, "note.md")).text()).toBe("# Shared note");
       expect(await Bun.file(join(files, "artifact.html")).text()).toBe("<h1>Shared artifact</h1>");

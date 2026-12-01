@@ -87,3 +87,9 @@ pst extensions check ./extensions/cloud-workspaces
 ```
 
 Cloud smoke runs verify test collection, automatic shutdown, and runnable previews. Controller-specific Docker conformance tests belong in the PocketCoder repository.
+
+## Diagnose a failed workspace
+
+Run `pst logs --path` to locate the host JSONL log. Filter for the extension IDs `pocketcoder.pocketcoder` and `pocketcoder.remote-testing`. Failed and rejected commands record the command, invocation and project IDs. Controller failures include a numeric HTTP status. Recognized setup and preview failures include a fixed cause such as `shallow_repository` or `preview_helper_failed`, even before a run exists. Failed test collection results also identify the run, workspace, exit status and whether a runner log was available. Use `pst pocketcoder.remote-testing runs show --run-id <id>` for the saved outcome and output.
+
+For a workspace that stays queued or provisioning, inspect the controller timeline and the scheduler and autoscaler events for its Pod. On GKE, search Logs Explorer for the cluster and workspace ID. Check the autoscaling maximum on the node pool selected by the admitted Pod. Test and preview templates may select a dedicated pool. Count simultaneous ready workspaces when verifying capacity.

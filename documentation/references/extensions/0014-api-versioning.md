@@ -612,4 +612,10 @@ when present and fall back on older hosts. See [status bar widgets](0004-contrib
 
 Panel pages can set `main.fixedTabs` to keep their declared static slots open. Extensions that require this behavior should declare `engines.pstdio: "^0.6.3"`. See [Main panel tabs](0009-modes-and-layout.md).
 
+## Cloud project folder choice on main
+
+`client.account.downloadCloudProject(id, { folder })` takes the optional new folder for a Cloud project's files in
+the additive API 0.6.3 step, after the released API 0.6.2 in 0.50.0. Older hosts ignore the folder and give the
+project a managed folder.
+
 *Updated at: 2026-12-01*

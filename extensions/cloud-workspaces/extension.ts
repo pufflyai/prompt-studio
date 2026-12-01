@@ -1,6 +1,15 @@
-import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
+import {
+  commandEvent,
+  defineExtension,
+  defineHook,
+  defineKeybinding,
+  defineSkill,
+  l10n,
+  packageAsset,
+} from "@pstdio/sdk/extensions";
 import { createMachineHarness } from "./src/agent";
 import { catalogView } from "./src/catalog-view";
+import { commandFailureDetails } from "./src/command-diagnostics";
 import { commands } from "./src/commands";
 import { deployedConnection, deployedSettings } from "./src/deployed-controller";
 import { deployedTemplateChoices, launchDeployedWorkspace } from "./src/deployed-launch";
@@ -35,6 +44,33 @@ import { monitoringCommands } from "./src/workspace-monitoring-commands";
 import { workspaceMonitoringDetailView, workspaceMonitoringView } from "./src/workspace-monitoring-view";
 import { openCloudWorkspace } from "./src/workspaces-commands";
 
+const workspaceCommands = [
+  ...commands,
+  openDeployed,
+  readDeployed,
+  ...Object.values(workspaceHistoryCommands),
+  ...Object.values(monitoringCommands),
+  ...Object.values(deployedMachinesCommands),
+  openCloudWorkspace,
+  openDeployedMachine,
+  openDeployedPreview,
+  ...deployedSelectionCommands,
+  deployedTemplateChoices,
+  launchDeployedWorkspace,
+  stopDeployedWorkspace,
+  stopDeployedWorkspaceWorker,
+  deployedMachineLogs,
+  ...tableCommands,
+  ...Object.values(selectionCommands),
+  deleteTemplateRow,
+  viewTemplateRow,
+  openCatalog,
+  relaunchMachine,
+  resumeMachine,
+  ...Object.values(machineLifecycleActions),
+  watchMachine,
+];
+
 export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   skills: [
@@ -59,32 +95,24 @@ export default defineExtension({
   ],
   settings: { properties: deployedSettings },
   connections: [deployedConnection],
-  commands: [
-    ...commands,
-    openDeployed,
-    readDeployed,
-    ...Object.values(workspaceHistoryCommands),
-    ...Object.values(monitoringCommands),
-    ...Object.values(deployedMachinesCommands),
-    openCloudWorkspace,
-    openDeployedMachine,
-    openDeployedPreview,
-    ...deployedSelectionCommands,
-    deployedTemplateChoices,
-    launchDeployedWorkspace,
-    stopDeployedWorkspace,
-    stopDeployedWorkspaceWorker,
-    deployedMachineLogs,
-    ...tableCommands,
-    ...Object.values(selectionCommands),
-    deleteTemplateRow,
-    viewTemplateRow,
-    openCatalog,
-    relaunchMachine,
-    resumeMachine,
-    ...Object.values(machineLifecycleActions),
-    watchMachine,
-  ],
+  commands: workspaceCommands,
+  hooks: workspaceCommands.flatMap(({ id }) =>
+    (["failed", "rejected"] as const).map((phase) =>
+      defineHook({
+        id: `log-${phase}-${id}`,
+        event: commandEvent<typeof phase, Record<string, unknown>>({ kind: "command", id }, phase),
+        run(ctx, event) {
+          ctx.logger.error(`Cloud workspace command ${phase}`, {
+            commandId: event.commandId,
+            invocationId: event.invocationId,
+            projectId: ctx.projectId,
+            code: event.code ?? (phase === "failed" ? "handler_threw" : "command_rejected"),
+            ...commandFailureDetails(event),
+          });
+        },
+      }),
+    ),
+  ),
   workspaceTypes: [createMachineProvider()],
   harnesses: [createMachineHarness()],
   resourceKinds: [instanceKind, deployedInstanceKind, machineKind, templateKind, deployedMachineKind],
