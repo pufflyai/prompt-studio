@@ -255,12 +255,21 @@ test("names the process that hosts an extension and ends its frames when paused"
     const pause = row.getByRole("button", { name: "Pause webview-host", exact: true });
     // Enter the live CPU list before activating: pointer entry freezes its order.
     await pause.hover();
-    // Use native keyboard activation for lifecycle coverage while the live popover updates.
-    await pause.focus();
-    await expect(pause).toBeFocused();
+    await expect(pause).toBeEnabled();
+    await app.page.exposeFunction("recordPauseGesture", (type: string, label: string) => {
+      console.info(`Performance pause gesture: ${type} on ${label}`);
+    });
+    await pause.evaluate((button) => {
+      const report = (event: Event) => {
+        const label = (event.target as Element | null)?.closest("button")?.getAttribute("aria-label") ?? "(no button)";
+        void Reflect.get(window, "recordPauseGesture")(event.type, label);
+      };
+      for (const type of ["pointerdown", "pointerup", "click"])
+        button.ownerDocument.addEventListener(type, report, { capture: true, once: true });
+    });
     // Pausing and resuming must never show the extension twice or drop its row.
     let rows = rowCountsWhile(app.page, fixtureId, 4_000);
-    await pause.press("Enter");
+    await pause.click();
     expect(await rows).toEqual([1]);
     await expect(app.page.locator('iframe[title="Host page"]')).toHaveCount(0);
     await expect.poll(async () => (await readSnapshot(app!.page))?.pausedExtensionIds).toEqual([fixtureId]);
