@@ -12,4 +12,8 @@ export const local049UpgradeLimitMs = 40_000;
 export const projectUpgradeLimitMs = (candidateVersion: string) =>
   candidateVersion.startsWith("0.49.") ? local049UpgradeLimitMs : 20_000;
 
-export { extensionSourceGit, extensionSourceGitEnvironment, extensionSourceRevision } from "../build/extension-source-revision";
+export {
+  extensionSourceGit,
+  extensionSourceGitEnvironment,
+  extensionSourceRevision,
+} from "../build/extension-source-revision";
