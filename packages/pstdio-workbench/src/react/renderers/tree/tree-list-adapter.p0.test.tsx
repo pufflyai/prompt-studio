@@ -57,6 +57,81 @@ test("resource rows retain gesture-dependent actions through menu adaptation", (
   workbench.dispose();
 });
 
+test("Sidenav row menus copy the clicked destination without changing the open page", async () => {
+  const home = { kind: "page", id: "home", extensionId: "example" } as const;
+  const document = { ...home, id: "document" };
+  const workbench = createWorkbench({ defaultPage: home });
+  workbench.modes.registerMode({ id: "project", label: "Project", activate: () => undefined });
+  workbench.views.registerView({
+    id: "content",
+    title: "Content",
+    body: { kind: "react", render: () => null },
+  });
+  for (const page of [home, document]) {
+    workbench.pages.registerPage({
+      id: page.id,
+      ref: page,
+      title: page.id,
+      path: page.id,
+      modeId: "project",
+      main: { kind: "view", view: { kind: "view", id: "content" }, cardinality: "one" },
+      slots: [],
+      ...(page === document
+        ? {
+            parentId: home.id,
+            resource: { kinds: [{ kind: "resource-kind", id: "note" }] },
+            document: { metadataKey: "path" },
+          }
+        : {}),
+    });
+  }
+  workbench.pageLocations.switchProject("project");
+
+  const writeText = mock(async (_text: string) => undefined);
+  const location = Object.getOwnPropertyDescriptor(globalThis, "location");
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: new URL("https://studio.example/projects/project/home"),
+  });
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  try {
+    const destination = { type: "note", id: "draft", metadata: { path: "notes/draft.md" } };
+    const section = toTreeListSection(
+      {
+        id: "navigation",
+        nodes: [
+          { id: "document", label: "Draft", target: { kind: "page", page: document, resource: destination } },
+          { id: "site", label: "Docs", target: { kind: "href", href: "https://docs.example/guide" } },
+          { id: "command", label: "New", target: { kind: "command", commandId: "new" } },
+        ],
+      },
+      {},
+      { workbench, isSidenav: true },
+    );
+    const [documentRow, siteRow, commandRow] = section.nodes;
+    const copyLink = documentRow?.contextMenuItems?.find((item) => item.label === "Copy link");
+    expect(copyLink?.runOnSelect).toBe(true);
+    copyLink?.onAction?.();
+    const copied = new URL(writeText.mock.calls[0]![0]);
+    expect(copied.origin).toBe("https://studio.example");
+    expect(copied.pathname).toBe("/projects/project/extensions/example/document");
+    expect(copied.searchParams.get("document")).toBe("notes/draft.md");
+    expect(copied.searchParams.get("resource")).toContain("draft");
+    expect(workbench.pages.store.getState().location?.page).toEqual(home);
+
+    siteRow?.contextMenuItems?.find((item) => item.label === "Copy link")?.onAction?.();
+    expect(writeText).toHaveBeenLastCalledWith("https://docs.example/guide");
+    expect(commandRow?.contextMenuItems).toBeUndefined();
+  } finally {
+    if (location) Object.defineProperty(globalThis, "location", location);
+    else Reflect.deleteProperty(globalThis, "location");
+    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+    else Reflect.deleteProperty(navigator, "clipboard");
+    await workbench.dispose();
+  }
+});
+
 test("offscreen resource rows defer menu resolution until requested", () => {
   const workbench = createWorkbench();
   let availabilityReads = 0;

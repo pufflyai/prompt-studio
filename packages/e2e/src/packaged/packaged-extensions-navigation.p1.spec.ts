@@ -127,7 +127,11 @@ test("extension pages keep headers reachable and restore nested navigation", asy
       }),
     ).toBe(true);
     const rowIdentity = (await longRow.getByText(longName, { exact: true }).boundingBox())!;
-    expect(rowIdentity.x + rowIdentity.width).toBeLessThanOrEqual((await rowAction.boundingBox())!.x);
+    const actionBounds = (await rowAction.boundingBox())!;
+    // The row may wrap in a narrow pane. The identity still must not cover the action.
+    expect(
+      rowIdentity.x + rowIdentity.width <= actionBounds.x || rowIdentity.y + rowIdentity.height <= actionBounds.y,
+    ).toBe(true);
     await longRow.click();
     const longDetail = availableDetail;
     await expect(longDetail.getByText(longId, { exact: true })).toBeVisible();

@@ -608,4 +608,8 @@ Status-bar webviews and their popovers receive the optional `statusBarContext` h
 API 0.6.2 step. Existing contributions keep their placement and resource binding. Consumers can use the prop
 when present and fall back on older hosts. See [status bar widgets](0004-contribution-api.md#status-bar-widgets).
 
-*Updated at: 2026-11-30*
+## Fixed tabs in Main (API 0.6.3)
+
+Panel pages can set `main.fixedTabs` to keep their declared static slots open. Extensions that require this behavior should declare `engines.pstdio: "^0.6.3"`. See [Main panel tabs](0009-modes-and-layout.md).
+
+*Updated at: 2026-12-01*

@@ -31,7 +31,7 @@ export const verifyClosedSidePreference = async (page: Page, preview: Locator, l
   const workspaceUrl = page.url();
   await page.reload();
   await expect(page).toHaveURL(workspaceUrl);
-  const main = page.locator('[data-workbench-panel-header="main"]');
+  const main = page.locator('[data-workbench-tab-tray="main"]');
   await expect(main.getByRole("tab", { name: "Files", exact: true })).toBeVisible();
   await expect(main.getByRole("tab", { name: "Changes", exact: true })).toBeVisible();
   await expect(side).toHaveCount(0);

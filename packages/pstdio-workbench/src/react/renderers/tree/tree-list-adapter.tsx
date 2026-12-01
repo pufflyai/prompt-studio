@@ -27,6 +27,7 @@ import { ActivityDot } from "../../resource-changes/activity-dot";
 import { resourceChangesFor } from "../../resource-changes/change-store";
 import { WorkbenchIcon } from "../../shared/icon";
 import { createTreeActionItems, createTreeContextMenuItems, type TreeActionParamsRequest } from "./tree-actions";
+import { createTreeCopyLinkAction } from "./tree-copy-link";
 import { treeTabTarget } from "./tree-tab-drop";
 import { TreeViewSkeleton } from "./tree-view-skeleton";
 
@@ -34,6 +35,7 @@ interface TreeNodeRenderContext {
   workbench: WorkbenchCore;
   resource?: ResourceRef;
   sectionSource?: { resource?: ResourceRef };
+  isSidenav?: boolean;
   /** Row and section actions give way to keyboard hints while shortcut mode or its preview shows them. */
   shortcutHints?: boolean;
   onCommandError?: (error: unknown) => void;
@@ -147,6 +149,7 @@ const toTreeListNode = (
   let contextMenuItems: TreeListActionMenuItem[] | undefined;
   const resolveMenuItems = () => {
     if (menuItems) return menuItems;
+    const copyLink = context.isSidenav && !node.disabled && createTreeCopyLinkAction(context.workbench, node.target);
     const sharedActions = resource
       ? createWorkbenchResourceActions(context.workbench, resource, {
           onRequestParams: context.onRequestParams,
@@ -170,7 +173,7 @@ const toTreeListNode = (
     menuItems = [
       ...sharedActions,
       ...createTreeContextMenuItems({
-        actions: node.contextMenuActions,
+        actions: copyLink ? [...(node.contextMenuActions ?? []), copyLink] : node.contextMenuActions,
         menuPath: customPath?.join("/") !== resourcePath?.join("/") ? customPath : undefined,
         workbench: context.workbench,
         context: commandContext,
