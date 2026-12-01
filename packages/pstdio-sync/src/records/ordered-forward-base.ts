@@ -28,6 +28,34 @@ export const matchesForward = async (
   return (await requestIdentity(id)) === (await forwardIdentity(id, observed[2]));
 };
 
+const forwardedStamps = async (
+  seen: Record<string, string>,
+  current: Record<string, string>,
+  requestIdentity: RequestIdentity,
+) => {
+  const translated: Record<string, string> = {};
+  for (const [pointer, stamp] of Object.entries(current))
+    if (await matchesForward(seen[pointer], stamp, requestIdentity)) translated[pointer] = stamp;
+  return translated;
+};
+
+// Preserve every guard except an identity proven to be the original save's own forward.
+const translateCompanionGuard = async (
+  edit: OrderedEdit,
+  condition: OrderedOperation["edits"][number]["condition"],
+  view: OrderedRecord,
+  requestIdentity: RequestIdentity,
+) => {
+  if (!condition || !(edit.expectedRevision || edit.observedLifetime)) return;
+  const lifetime = (await matchesForward(condition.lifetime, view.lifetime, requestIdentity))
+    ? view.lifetime
+    : condition.lifetime;
+  if ("stamps" in condition) {
+    const translated = await forwardedStamps(condition.stamps, view.stamps, requestIdentity);
+    edit.expectedRevision = JSON.stringify({ ...condition, lifetime, stamps: { ...condition.stamps, ...translated } });
+  } else edit.observedLifetime = { ...condition, lifetime };
+};
+
 export const conditionForward = async (
   edit: OrderedEdit,
   original: OrderedOperation["edits"][number],
@@ -36,21 +64,7 @@ export const conditionForward = async (
   collection: boolean,
   requestIdentity: RequestIdentity,
 ) => {
-  // Companion guards keep every original observation except identities proven to be its own forward.
-  const condition = original.condition;
-  if (condition && (edit.expectedRevision || edit.observedLifetime)) {
-    const lifetime = (await matchesForward(condition.lifetime, view.lifetime, requestIdentity))
-      ? view.lifetime
-      : condition.lifetime;
-    if ("stamps" in condition) {
-      const stamps = { ...condition.stamps };
-      for (const [pointer, stamp] of Object.entries(view.stamps))
-        if (await matchesForward(stamps[pointer], stamp, requestIdentity)) stamps[pointer] = stamp;
-      edit.expectedRevision = JSON.stringify({ ...condition, lifetime, stamps });
-    } else {
-      edit.observedLifetime = { ...condition, lifetime };
-    }
-  }
+  await translateCompanionGuard(edit, original.condition, view, requestIdentity);
   if (!edit.base) return;
   const stamps = original.base?.stamps ?? {};
   let seen = stamps;
@@ -70,7 +84,6 @@ export const conditionForward = async (
       deleted: view.deleted,
       ...(view.deleted && edit.deleted === false && { stamps: { ...view.stamps } }),
     };
-  for (const [pointer, stamp] of Object.entries(view.stamps))
-    if (await matchesForward(seen[pointer], stamp, requestIdentity))
-      edit.base = { ...edit.base, stamps: { ...edit.base.stamps, [pointer]: stamp } };
+  const translated = await forwardedStamps(seen, view.stamps, requestIdentity);
+  edit.base = { ...edit.base, stamps: { ...edit.base.stamps, ...translated } };
 };
