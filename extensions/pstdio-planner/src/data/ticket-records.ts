@@ -66,11 +66,16 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
   };
   const collection = () => storage.collection<StoredTicketRecord>("tickets");
   const useCollection = async (id: string) => {
-    if (!(await preparePlannerIndexes(storage))) return false;
-    // An override can have written a native ticket before the owner published its move marker.
-    // Prefer a surviving legacy item on collision and keep a native-only ticket at its address.
-    if (await collection().get(id)) return true;
-    return !live(await storage.records.read(ticketRecordId(storage, id)));
+    await migratePlannerStorage({ storage });
+    const native = await storage.records.read(ticketRecordId(storage, id));
+    if (!live(native)) {
+      // A new ticket on the migration owner belongs in records. An override still uses the
+      // collection, which follows the owner's marker when it arrives. Neither needs a board scan.
+      return !!(await collection().read(id)) || !(await storage.canMigrate());
+    }
+    // A native ticket can predate the owner's move marker. Only a live collection item, or the
+    // marker redirecting the same item, can resolve this ID through the collection API.
+    return (await preparePlannerIndexes(storage)) && !!(await collection().read(id));
   };
   const deleteLegacy = async (id: string, beforeCommit?: () => Promise<void>) => {
     const legacy = collection();
