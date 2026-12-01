@@ -1,7 +1,6 @@
 ---
 "pstdio": patch
 "@pstdio/sdk": patch
-"planner": patch
 ---
 
-Preserve offline edits when another device moves a collection. Planner overrides can read existing tickets while the owning device migrates them.
+Preserve offline edits when another device moves a collection. Collection indexes can include both record addresses during a migration.

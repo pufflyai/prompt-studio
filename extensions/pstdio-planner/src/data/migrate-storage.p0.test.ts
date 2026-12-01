@@ -127,21 +127,3 @@ test("a ticket write queued by another command during an old project's upgrade d
   expect((await ticketRecords(storage).get("c"))?.title).toBe("edited");
   expect((await ticketRecords(storage).get("c"))?.position).toBeString();
 });
-
-test("a local override reads indexed and individual tickets before and after the publication moves them", async () => {
-  const storage = createMemoryStorage();
-  await storage.migrate(4, async () => {});
-  await storage.collection("tickets").put(ticket.id, ticket);
-  const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
-  const { ticketRecordPages } = await import("./ticket-selection");
-  const board = async () => {
-    const rows = [];
-    for await (const page of ticketRecordPages(override)) rows.push(...page);
-    return rows;
-  };
-  expect(await board()).toMatchObject([{ id: ticket.id, title: ticket.title }]);
-  expect(await ticketRecords(override).get(ticket.id)).toMatchObject({ title: ticket.title });
-  await migratePlannerStorage({ storage });
-  expect(await board()).toMatchObject([{ id: ticket.id, title: ticket.title }]);
-  expect(await ticketRecords(override).get(ticket.id)).toMatchObject({ title: ticket.title });
-});

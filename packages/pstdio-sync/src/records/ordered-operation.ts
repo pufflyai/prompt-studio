@@ -128,8 +128,7 @@ const preparedEdit = async (edit: OrderedEdit, current: OrderedRecord | undefine
   else if (edit.expectedLifetime !== undefined) {
     const seen = readOrderedObservation(edit.expectedLifetime);
     condition = seen.stamps[""]?.startsWith('["pending","move:') ? seen : lifetimeObservation(edit.expectedLifetime);
-  }
-  else if (edit.observedLifetime) condition = edit.observedLifetime;
+  } else if (edit.observedLifetime) condition = edit.observedLifetime;
   // The pending move's root stamp is an exact dependency even when a newly created record's
   // lifetime is "initial". Older readers already validate conditions in this format.
   else if (current?.stamps[""]?.startsWith('["pending","move:') && edit.base === undefined)

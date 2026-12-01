@@ -305,7 +305,7 @@ export const forwardDisplacedSave = async (
   );
   // An old and a new address in one atomic save may now denote the same record.
   // Such a group cannot preserve both original writes. Keep the relay's atomic skip.
-  if (new Set(edits.map(edit=>edit.recordId)).size !== edits.length) return undefined;
+  if (new Set(edits.map((edit) => edit.recordId)).size !== edits.length) return undefined;
   const views = await input.views(edits.map((edit) => edit.recordId));
   for (const edit of edits) {
     const view = views.get(edit.recordId);

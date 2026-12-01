@@ -11,12 +11,7 @@ export const ticketRecordId = (storage: ExtensionStorageApi, id: string) =>
 export const liveRecord = (record: StorageRecord) => record.exists && !record.deleted;
 
 /** Read up to 100 tickets by record address, in request order. */
-export const readTicketRows = async (
-  storage: ExtensionStorageApi,
-  rows: { recordId: string; fields: Record<string, unknown> }[],
-) =>
-  (await storage.records.readMany(rows.map((row) => row.recordId))).map((record, index) => {
-    if (!liveRecord(record)) return undefined;
-    const wrapped = record.recordId !== ticketRecordId(storage, String(rows[index]!.fields.id));
-    return (wrapped ? (record.value as { value: unknown }).value : record.value) as StoredTicketRecord;
-  });
+export const readTicketRows = async (storage: ExtensionStorageApi, recordIds: string[]) =>
+  (await storage.records.readMany(recordIds)).map((record) =>
+    liveRecord(record) ? (record.value as unknown as StoredTicketRecord) : undefined,
+  );
