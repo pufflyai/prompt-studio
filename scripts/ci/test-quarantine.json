@@ -83,6 +83,42 @@
   },
   {
     "runner": "bun",
+    "file": "packages/pstdio-extensions/src/runtime/backend-process/backend-process.p1.test.ts",
+    "name": "processes extension code starts stop with its worker",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-525",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627954",
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7297911876"
+    ],
+    "removalCriteria": "Diagnose why the unchanged worker cleanup PID probe still reports a process after its 100 x 20 ms polling window in cloud owning run 647d22aa-12d9-4e46-8df6-2850f836f4e7, after passing release dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a. The test and entire covered backend-process directory are unchanged. Zombie reaping is an unproven hypothesis because the failing run did not retain PID or /proc state. Restore this case after repairing the cause and obtaining first-attempt Linux x64 owning-runner evidence preserving worker shutdown/crash, child termination assertions and every execution allowance. Missing, skipped, retried, incomplete, setup, unhandled non-case or differently failing execution remains blocking.",
+    "failureMessageIncludes": [
+      "Expected: true",
+      "Received: false",
+      "src/runtime/backend-process/backend-process.p1.test.ts:1586:"
+    ]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-extensions/src/runtime/backend-process/backend-process.p1.test.ts",
+    "name": "processes extension code starts stop when its worker crashes",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-525",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627954",
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7297911876"
+    ],
+    "removalCriteria": "Diagnose why the unchanged worker cleanup PID probe still reports a process after its 100 x 20 ms polling window in cloud owning run 647d22aa-12d9-4e46-8df6-2850f836f4e7, after passing release dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a. The test and entire covered backend-process directory are unchanged. Zombie reaping is an unproven hypothesis because the failing run did not retain PID or /proc state. Restore this case after repairing the cause and obtaining first-attempt Linux x64 owning-runner evidence preserving worker shutdown/crash, child termination assertions and every execution allowance. Missing, skipped, retried, incomplete, setup, unhandled non-case or differently failing execution remains blocking.",
+    "failureMessageIncludes": [
+      "Expected: true",
+      "Received: false",
+      "src/runtime/backend-process/backend-process.p1.test.ts:1604:"
+    ]
+  },
+  {
+    "runner": "bun",
     "file": "packages/pstdio-extensions/src/runtime/backend-process/callback-lifecycle.p1.test.ts",
     "name": "forwarded signals preserve the cancellation reason and detach listeners on settlement",
     "platforms": ["linux"],
