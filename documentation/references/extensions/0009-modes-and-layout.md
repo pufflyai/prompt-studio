@@ -180,6 +180,8 @@ These optional booleans default to true. Unavailable panels reject opening and d
 
 Main page headers present breadcrumbs and page actions. When Main contains a tabbed view, its tabs and view-menu controls appear below the page header. There is no Show/Hide header action. Auxiliary defaults still come from mode `regionSettings`; host and extension pages follow the same rules.
 
+Set `main.fixedTabs: true` on a `kind: "panels"` page to keep Main limited to the page’s declared open static slots. Users can switch between those tabs. Adding, moving, and closing tabs is disabled in that tray. This setting ships with API 0.6.2 in the stable host release. Use the matching host and Workspaces sources when testing from a prerelease.
+
 Optional panels still collapse when their final tab closes or moves away. An explicit empty-panel open does not exempt a later final-tab close. Related placement, manual closure and revisit keep the [related-opening rules](0019-related-resource-openings.md). No page Side/Bottom layer or page panel snapshots are added.
 
 Declare `floatingPanels: "hidden"` on the mode to prevent floating side panels. The controller attaches an open floating panel when entering the mode and leaves a closed panel closed. Floating requests and restored state obey the same policy. The default is `"visible"`. Placements and page slots do not control floating.

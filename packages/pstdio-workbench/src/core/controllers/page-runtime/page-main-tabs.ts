@@ -5,7 +5,7 @@ import type {
   WorkbenchWidgetPlacement,
 } from "../../registries/layout/layout-types";
 import { placementIdentityKey, reconcileOwnedPlacements } from "../../registries/layout/placement-reconciliation";
-import { isSingleViewPage, pageSlots } from "../../registries/pages/page-main";
+import { hasFixedMainTabs, isFixedMainTab, isSingleViewPage, pageSlots } from "../../registries/pages/page-main";
 import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
 import { pageResourceContextKey } from "../../registries/pages/page-resource-context";
 import { ownsStaticPageInstance } from "../../registries/pages/page-state-key";
@@ -95,7 +95,8 @@ const restoreMainTabs = (input: PageTabsInput, current: State["placements"], sha
   const activated = new Set(state.reconciliation.activate.map((entry) => placementIdentityKey(entry.identity)));
   let placements = [...current];
   let main = changingPage ? pageLayout?.regions.main.widgets : layout.regions.main.widgets;
-  if (isSingleViewPage(state.pages[state.activePageId ?? ""])) main = [];
+  const page = state.pages[state.activePageId ?? ""];
+  if (isSingleViewPage(page) || hasFixedMainTabs(page)) main = [];
   for (const [order, widget] of (main ?? []).entries()) {
     const identity = widget.placementIdentity;
     if (!identity || !input.getWidget(widget.contributionId) || pagePlacementClosed(widget, state, previous)) continue;
@@ -156,6 +157,7 @@ const canRestoreSharedPageTab = (input: PageTabsInput, widget: WorkbenchWidgetPl
   const identity = widget.placementIdentity;
   return (
     identity?.kind === "page" &&
+    !isFixedMainTab(input.state.pages[identity.pageId], identity) &&
     Boolean(input.getWidget(widget.contributionId)) &&
     input.state.pages[identity.pageId]?.modeId === input.state.activeModeId &&
     !(leavingPage && widget.tabRetention === "preview") &&
@@ -192,7 +194,8 @@ export const scopePageMainTabs = (input: PageTabsInput) => {
   const sameMode = state.projectId === previous.projectId && state.activeModeId === previous.activeModeId;
   const sharedLayout = sameMode ? layout : modeLayout;
   const pages = Object.values(state.pages);
-  const owner = collectionMainOwner(state.pages[state.activePageId ?? ""], pages);
+  const page = state.pages[state.activePageId ?? ""];
+  const owner = collectionMainOwner(page, pages);
   // A collection and its detail routes keep one Main tray, so their tabs never depart it.
   const sameTray =
     sameMode &&
@@ -202,8 +205,17 @@ export const scopePageMainTabs = (input: PageTabsInput) => {
   const departing = previous.activeModeId && !sameTray ? sharedKeys(layout, true) : new Set<string>();
   const shared = sharedKeys(sharedLayout, false);
   const activated = new Set(state.reconciliation.activate.map((entry) => placementIdentityKey(entry.identity)));
+  const fixedTabs = hasFixedMainTabs(page);
+  const destinations = new Map(
+    state.reconciliation.destinations?.map((destination) => [
+      placementIdentityKey(destination.identity),
+      destination.region,
+    ]),
+  );
   const retained = state.placements.filter((entry) => {
     const key = placementIdentityKey(entry.identity);
+    const entersMain = (destinations.get(key) ?? (shared.has(key) ? undefined : entry.region)) === "main";
+    if (fixedTabs && entersMain && !isFixedMainTab(page, entry.identity)) return false;
     return !changingPage || !departing.has(key) || shared.has(key) || activated.has(key);
   });
   const placements = restoreSharedPageTabs(input, restoreMainTabs(input, retained, shared), sharedLayout);
