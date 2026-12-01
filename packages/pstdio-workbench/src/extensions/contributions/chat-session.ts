@@ -121,21 +121,30 @@ const chatReadUpdate = <T extends { error?: string }>(update: T, draftError?: st
   return error ? { ...update, ...refreshFailure(error) } : update;
 };
 
-const captureChatWatchError =
-  (
-    read: () => Pick<ReturnType<typeof initialChatState>, "error" | "canRefreshError">,
-    revision: () => number,
-    publish: (update: Pick<ReturnType<typeof initialChatState>, "error" | "canRefreshError">) => void,
-  ) =>
-  (error: unknown) => {
+const captureChatWatchError = (
+  read: () => Pick<ReturnType<typeof initialChatState>, "error" | "canRefreshError">,
+  revision: () => number,
+  publish: (update: Pick<ReturnType<typeof initialChatState>, "error" | "canRefreshError">) => void,
+) => {
+  // Failures in a row share the state from before the first one, so recovery restores it.
+  let chain:
+    | { base: Pick<ReturnType<typeof initialChatState>, "error" | "canRefreshError">; issued: number }
+    | undefined;
+  return (error: unknown) => {
     const { error: previous, canRefreshError } = read();
+    const base = chain && revision() === chain.issued ? chain.base : { error: previous, canRefreshError };
     publish(refreshFailure(error));
-    const issued = revision();
+    let issued = revision();
+    chain = { base, issued };
     return (cause?: unknown) => {
-      if (revision() === issued)
-        publish(cause === undefined ? { error: previous, canRefreshError } : refreshFailure(cause));
+      if (revision() !== issued) return;
+      publish(cause === undefined ? base : refreshFailure(cause));
+      if (cause === undefined) return;
+      issued = revision();
+      chain = { base, issued };
     };
   };
+};
 
 /** One owner per project/view/resource, shared across page/panel changes. */
 export const createChatSession = (input: ChatSessionInput) => {

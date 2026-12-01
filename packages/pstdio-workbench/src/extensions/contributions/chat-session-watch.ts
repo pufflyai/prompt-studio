@@ -2,6 +2,15 @@ import type { createChatEventReader } from "./chat-event-reader";
 import type { ChatSessionInput } from "./chat-session";
 
 const overflowed = (error: unknown) => (error as { code?: unknown } | null)?.code === "command_stream_overflow";
+// The host rejected the watch itself; asking again cannot succeed until something else changes.
+const PERMANENT = new Set([
+  "chat_stream_unsupported",
+  "command_not_found",
+  "command_not_streamable",
+  "project_not_found",
+  "workspace_not_found",
+]);
+const permanent = (error: unknown) => PERMANENT.has(String((error as { code?: unknown } | null)?.code));
 
 const waitForRecovery = (signal: AbortSignal, delay: number) =>
   new Promise<void>((resolve) => {
@@ -53,7 +62,8 @@ const watchOnce = async (
     reader.reset();
     if (overflowed(error)) return error;
     const replace = fail(error);
-    if (incomplete && !resultFailure && result)
+    const pending = result;
+    if (incomplete && !resultFailure && pending)
       return await new Promise<unknown>((resolve) => {
         const finish = (overflow?: unknown) => {
           signal.removeEventListener("abort", abort);
@@ -66,6 +76,12 @@ const watchOnce = async (
           replace(overflow ? undefined : cause);
           finish(overflow ? cause : undefined);
         };
+        // A command that still succeeds leaves the incomplete error; reconnecting replaces it.
+        // Its rejection is reported through replaceIncomplete.
+        void pending.then(
+          () => finish(),
+          () => {},
+        );
         signal.addEventListener("abort", abort, { once: true });
         if (signal.aborted) abort();
       });
@@ -101,17 +117,18 @@ export const watchChatSession = async (
       return result;
     },
   };
+  let rejected = false;
   const report = (error: unknown) => {
-    const replace = fail(error);
-    // Keep the first restore: it returns to the state before the failure appeared.
-    restore ??= replace;
-    return replace;
+    rejected = permanent(error);
+    // The latest failure owns the visible error; its restore returns to the state before the first.
+    restore = fail(error);
+    return restore;
   };
   while (active()) {
     const opened = performance.now();
     delivered = false;
     const overflow = await watchOnce(watch, signal, active, observed, report);
-    if (!active()) return;
+    if (!active() || rejected) return;
     if (overflow) console.warn("Conversation observation overflowed; reconnecting.", overflow);
     if (delivered && performance.now() - opened >= HEALTHY_MS) delay = 1000;
     await waitForRecovery(signal, delay);

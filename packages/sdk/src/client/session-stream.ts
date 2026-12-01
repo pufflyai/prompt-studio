@@ -163,9 +163,7 @@ export const createSessionStreamTransport = (
     const { signal } = current.controller;
     connection = current;
     // Subscribers recover from an error; a connection that silently stops would strand them.
-    const liveness = watchLiveness(stallMs, () =>
-      fail(current, Object.assign(new Error("Session stream stopped responding"), { code: "session_stream_stalled" })),
-    );
+    const liveness = watchLiveness(stallMs, () => fail(current, new Error("Session stream stopped responding")));
     signal.addEventListener("abort", liveness.stop, { once: true });
     const read = async () => {
       const response = await resolveFetch(clientOptions)(
