@@ -35,6 +35,7 @@ import { type MarkdownCollaboration, MarkdownCollaborationPlugin } from "./plugi
 import { MarkdownFindPlugin } from "./plugins/markdown-find-plugin";
 import { MarkdownFocusOnOpenPlugin } from "./plugins/markdown-focus-on-open-plugin";
 import { MarkdownHistoryPlugin } from "./plugins/markdown-history-plugin";
+import { MarkdownListExitPlugin } from "./plugins/markdown-list-exit";
 import { MarkdownPresencePlugin } from "./plugins/markdown-presence-plugin";
 import type { MarkdownSectionNavigation } from "./plugins/markdown-section-navigation";
 import {
@@ -180,6 +181,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
               <ListMarkerWidthPlugin />
               {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
               <MarkdownChecklistPlugin />
+              {isEditable ? <MarkdownListExitPlugin /> : null}
               {isEditable ? <MarkdownShortcutPlugin transformers={editorTransformers} /> : null}
               <CodeHighlightingPlugin />
               <ImportCodeBlocksPlugin />
