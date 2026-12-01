@@ -6,6 +6,7 @@ import type { TeamExtensionPolicy } from "pstdio-sync-contracts";
 import { AccountRequestError } from "../../services/account/account-errors";
 import { createExtensionUpgradeService } from "../../services/extension-upgrade-service";
 import { createTestApp } from "../../test-utils/create-test-app";
+import { expectRejection } from "../../test-utils/expect-rejection";
 import { namedSourceRef } from "./install-extension-source";
 import { listProjectExtensionInventory } from "./project-extension-inventory";
 import { createTestExtensionSource } from "./test-utils/create-test-extension-source";
@@ -146,7 +147,7 @@ test("each inventory reads one catalog for all upgrade decisions, alternatives a
         listing.extensions.find(({ extensionId }) => extensionId === entry.extensionId)?.hasPublishedAlternative,
       ).toBe(true);
     expect(reads).toBe(1);
-    await expect(listProjectExtensionInventory(app.deps, project.id)).rejects.toThrow("Operator trust changed");
+    await expectRejection(listProjectExtensionInventory(app.deps, project.id)).toThrow("Operator trust changed");
     expect(reads).toBe(2);
   } finally {
     await app.close();
