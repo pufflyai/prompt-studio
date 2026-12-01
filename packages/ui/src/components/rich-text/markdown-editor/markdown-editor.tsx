@@ -32,10 +32,10 @@ import { MarkdownSectionNavigationPlugin } from "./plugins/MarkdownSectionNaviga
 import { MarkdownSlashCommandPlugin } from "./plugins/MarkdownSlashCommandPlugin";
 import { MarkdownChecklistPlugin } from "./plugins/markdown-checklist-plugin";
 import { type MarkdownCollaboration, MarkdownCollaborationPlugin } from "./plugins/markdown-collaboration-plugin";
+import { MarkdownEnterPlugin } from "./plugins/markdown-enter-plugin";
 import { MarkdownFindPlugin } from "./plugins/markdown-find-plugin";
 import { MarkdownFocusOnOpenPlugin } from "./plugins/markdown-focus-on-open-plugin";
 import { MarkdownHistoryPlugin } from "./plugins/markdown-history-plugin";
-import { MarkdownListExitPlugin } from "./plugins/markdown-list-exit";
 import { MarkdownPresencePlugin } from "./plugins/markdown-presence-plugin";
 import type { MarkdownSectionNavigation } from "./plugins/markdown-section-navigation";
 import {
@@ -61,6 +61,8 @@ export interface MarkdownEditorProps {
   resolveMarkdownUrl?: MarkdownUrlResolver;
   onActiveSectionChange?: (sectionId: string | null) => void;
   onChange?: (value: string) => void;
+  /** When set, Enter submits the current Markdown and Shift+Enter starts a new line or list item. */
+  onSubmit?: (markdown: string) => void;
   collaboration?: MarkdownCollaboration;
   /** Additional Lexical plugins, scoped to this editor instance. */
   plugins?: ReactNode;
@@ -84,6 +86,30 @@ const MarkdownIntentPlugins = (props: {
     </>
   );
 };
+
+// Starts where typed text starts: full-width editors do not cap or center it.
+const MarkdownPlaceholder = (props: { text: string; padding?: string; fullWidth: boolean }) => (
+  <Flex
+    position="absolute"
+    layerStyle="markdownEditorInset"
+    padding={props.padding}
+    top="0"
+    left="0"
+    right="0"
+    pointerEvents="none"
+    userSelect="none"
+    justifyContent="center"
+  >
+    <Box
+      width="100%"
+      maxWidth={props.fullWidth ? "100%" : "document-content"}
+      color="fg.muted"
+      textStyle="paragraph/M/regular"
+    >
+      {props.text}
+    </Box>
+  </Flex>
+);
 
 const MarkdownFloatingPlugins = (props: { editable: boolean; anchor: HTMLElement | null; actions?: ReactNode }) => {
   const { editable, anchor, actions } = props;
@@ -112,6 +138,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     resolveMarkdownUrl,
     onActiveSectionChange,
     onChange,
+    onSubmit,
     collaboration,
     plugins,
     selectionToolbar,
@@ -181,7 +208,12 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
               <ListMarkerWidthPlugin />
               {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
               <MarkdownChecklistPlugin />
-              {isEditable ? <MarkdownListExitPlugin /> : null}
+              {isEditable ? (
+                <MarkdownEnterPlugin
+                  onSubmit={onSubmit}
+                  exportMarkdown={() => joinFrontmatter(frontmatter, sourceDocument.exportFromLexical($getRoot()))}
+                />
+              ) : null}
               {isEditable ? <MarkdownShortcutPlugin transformers={editorTransformers} /> : null}
               <CodeHighlightingPlugin />
               <ImportCodeBlocksPlugin />
@@ -205,21 +237,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
                 }
                 placeholder={
                   placeholder ? (
-                    <Flex
-                      position="absolute"
-                      layerStyle="markdownEditorInset"
-                      padding={padding}
-                      top="0"
-                      left="0"
-                      right="0"
-                      pointerEvents="none"
-                      userSelect="none"
-                      justifyContent="center"
-                    >
-                      <Box width="100%" maxWidth="45rem" color="fg.muted" textStyle="paragraph/M/regular">
-                        {placeholder}
-                      </Box>
-                    </Flex>
+                    <MarkdownPlaceholder text={placeholder} padding={padding} fullWidth={fullWidth} />
                   ) : null
                 }
                 ErrorBoundary={LexicalErrorBoundary}

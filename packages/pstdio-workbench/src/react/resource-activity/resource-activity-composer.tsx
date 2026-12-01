@@ -1,46 +1,26 @@
-import { Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import { Activity, AlertMessage } from "@pstdio/ui";
-import { X } from "lucide-react";
+import { HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
+import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { Activity, AlertMessage, ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
+import { Reply, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { WorkbenchCore } from "../../core";
 import type { ResourceActivityBinding } from "../../core/registries/resources/resource-activity";
-import { peekResourceActivityDraft } from "./resource-activity-drafts";
 import { useResourceActivityComposer } from "./use-resource-activity-composer";
 
 export const ResourceActivityComposer = (props: {
   controller: ReturnType<typeof useResourceActivityComposer>;
   reply?: boolean;
   autoFocus?: boolean;
-  onEditorFocus?(): void;
-  onIdle?(): void;
   onPosted?(): void;
 }) => {
-  const { controller, reply = false, autoFocus, onEditorFocus, onIdle, onPosted } = props;
+  const { controller, reply = false, autoFocus, onPosted } = props;
   const { draft, busy } = controller;
   const upload = useRef<HTMLInputElement>(null);
   return (
-    <Stack
-      gap="xs"
-      onFocus={onEditorFocus}
-      onBlur={(event) => {
-        if (
-          !onIdle ||
-          !event.relatedTarget ||
-          event.currentTarget.contains(event.relatedTarget) ||
-          busy ||
-          controller.error ||
-          draft.body ||
-          draft.attachments.length
-        )
-          return;
-        // Markdown publication can trail typing; never collapse an input with unsaved DOM text.
-        if (!event.currentTarget.querySelector('[role="textbox"]')?.textContent?.trim()) onIdle();
-      }}
-    >
+    <Stack gap="xs">
       <Activity.Composer
         autoFocus={autoFocus}
-        variant={reply ? "inline" : "compact"}
+        variant="compact"
         value={draft.body}
         placeholder={reply ? "Leave a reply…" : "Leave a comment…"}
         submitLabel={reply ? "Submit reply" : "Submit comment"}
@@ -113,69 +93,63 @@ export const ResourceActivityComposer = (props: {
   );
 };
 
-interface ResourceActivityReplyComposerProps {
+// Shown on hover or focus of its comment, and kept visible while a reply is unsent.
+const revealWithComment = {
+  opacity: 0,
+  "article:hover &, article:focus-within &, &[data-state=open], &[data-pending]": { opacity: 1 },
+  "@media (hover: none)": { opacity: 1 },
+};
+
+/** Opens the thread's reply composer in a popover; the draft survives closing it. */
+export const ResourceActivityReplyButton = (props: {
   workbench: WorkbenchCore;
   binding: ResourceActivityBinding;
   resource: ResourceRef;
   replyToId: string;
   onPublished(): Promise<unknown>;
-}
-
-const hasReplyDraft = (props: ResourceActivityReplyComposerProps) => {
-  const store = peekResourceActivityDraft(props.workbench, resourceKey(props.resource), props.replyToId);
-  const draft = store?.get();
-  return Boolean(draft?.body || draft?.attachments.length || store?.busy() || store?.error());
-};
-
-const ActiveReplyComposer = (
-  props: ResourceActivityReplyComposerProps & {
-    autoFocus: boolean;
-    onEditorFocus(): void;
-    onIdle(): void;
-    onPosted(): void;
-  },
-) => {
+}) => {
   const { workbench, binding, resource, replyToId, onPublished } = props;
   const composer = useResourceActivityComposer(workbench, binding, resource, { replyToId, onPublished });
+  const [open, setOpen] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
+  const pending = Boolean(composer.draft.body || composer.draft.attachments.length || composer.busy || composer.error);
+  const label = pending ? "Continue reply" : "Reply";
   return (
-    <ResourceActivityComposer
-      controller={composer}
-      reply
-      autoFocus={props.autoFocus}
-      onEditorFocus={props.onEditorFocus}
-      onIdle={props.onIdle}
-      onPosted={props.onPosted}
-    />
-  );
-};
-
-export const ResourceActivityReplyComposer = (props: ResourceActivityReplyComposerProps) => {
-  const [editor, setEditor] = useState(() => ({ active: hasReplyDraft(props), autoFocus: false }));
-  if (!editor.active) {
-    return (
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        w="full"
-        justifyContent="start"
-        borderRadius="0"
-        color="fg.muted"
-        onClick={() => setEditor({ active: true, autoFocus: true })}
-      >
-        {hasReplyDraft(props) ? "Continue reply…" : "Leave a reply…"}
-      </Button>
-    );
-  }
-  return (
-    <ActiveReplyComposer
-      {...props}
-      autoFocus={editor.autoFocus}
-      onEditorFocus={() => {
-        if (editor.autoFocus) setEditor({ active: true, autoFocus: false });
+    <Popover.Root
+      open={open}
+      lazyMount
+      unmountOnExit
+      positioning={{ placement: "bottom-end" }}
+      initialFocusEl={() => content.current?.querySelector<HTMLElement>('[role="textbox"]') ?? null}
+      onOpenChange={(details) => setOpen(details.open)}
+      // A reply that is still sending keeps its popover, so its result stays in view.
+      onInteractOutside={(event) => {
+        if (composer.busy) event.preventDefault();
       }}
-      onIdle={() => setEditor({ active: false, autoFocus: false })}
-      onPosted={() => setEditor({ active: hasReplyDraft(props), autoFocus: false })}
-    />
+      onEscapeKeyDown={(event) => {
+        if (composer.busy) event.preventDefault();
+      }}
+    >
+      <Tooltip content={label}>
+        <Popover.Trigger asChild>
+          <IconButton
+            size="2xs"
+            variant="ghost"
+            aria-label={label}
+            data-pending={pending || undefined}
+            css={revealWithComment}
+          >
+            <Icon as={Reply} />
+          </IconButton>
+        </Popover.Trigger>
+      </Tooltip>
+      <Portal>
+        <Popover.Positioner>
+          <Popover.Content ref={content} aria-label="Reply" w="popover-panel" maxW="full" p="0" borderWidth="0">
+            <ResourceActivityComposer controller={composer} reply autoFocus onPosted={() => setOpen(false)} />
+          </Popover.Content>
+        </Popover.Positioner>
+      </Portal>
+    </Popover.Root>
   );
 };

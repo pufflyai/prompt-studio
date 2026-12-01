@@ -1,16 +1,6 @@
 import { $handleListInsertParagraph, $isListItemNode } from "@lexical/list";
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { $findMatchingParent } from "@lexical/utils";
-import {
-  $createParagraphNode,
-  $getSelection,
-  $isElementNode,
-  $isParagraphNode,
-  $isRangeSelection,
-  COMMAND_PRIORITY_LOW,
-  INSERT_LINE_BREAK_COMMAND,
-} from "lexical";
-import { useEffect } from "react";
+import { $createParagraphNode, $getSelection, $isElementNode, $isParagraphNode, $isRangeSelection } from "lexical";
 
 /**
  * Splits the list item at the caret and moves the rest of the line into a plain
@@ -39,14 +29,4 @@ export const $exitListAtSelection = (): boolean => {
   const block = $isRangeSelection(current) ? current.anchor.getNode() : null;
   if ($isElementNode(block)) block.append(...rest.getChildren()).selectStart();
   return true;
-};
-
-/** Shift+Enter in a list item leaves the list instead of adding a line break inside the item. */
-export const MarkdownListExitPlugin = () => {
-  const [editor] = useLexicalComposerContext();
-  useEffect(
-    () => editor.registerCommand(INSERT_LINE_BREAK_COMMAND, $exitListAtSelection, COMMAND_PRIORITY_LOW),
-    [editor],
-  );
-  return null;
 };
