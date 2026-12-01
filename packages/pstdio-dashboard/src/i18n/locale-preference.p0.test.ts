@@ -37,3 +37,23 @@ test("the dashboard locale choice switches between English and Swedish", async (
     await setDashboardLocalePreference(previous);
   }
 });
+
+test("regional tags written through the shared preference select the supported translation", async () => {
+  const previous = getDashboardLocalePreference();
+  try {
+    for (const [tag, expected] of [
+      ["en-US", "en"],
+      ["zh-HK", "zh-Hant"],
+      ["zh-TW", "zh-Hant"],
+      ["zh-CN", "zh-Hans"],
+      ["zh-Hans-TW", "zh-Hans"],
+    ] as const) {
+      await setDashboardLocalePreference(tag);
+      expect(getDashboardLocalePreference()).toBe(expected);
+      expect(i18n.resolvedLanguage).toBe(expected);
+    }
+    await expect(setDashboardLocalePreference("xx-YY")).rejects.toThrow("Unsupported dashboard locale");
+  } finally {
+    await setDashboardLocalePreference(previous);
+  }
+});

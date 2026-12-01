@@ -1,21 +1,23 @@
 import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
-import { type DashboardLocalePreference, isDashboardLocalePreference, SUPPORTED_I18N_CODES } from "./languages";
+import { type DashboardLocalePreference, normalizeDashboardLocalePreference, SUPPORTED_I18N_CODES } from "./languages";
 import resources from "./resources";
 
 const localeStorageKey = "pstdio.locale";
 let localePreference: DashboardLocalePreference = "system";
 try {
   const saved = globalThis.localStorage?.getItem(localeStorageKey);
-  if (isDashboardLocalePreference(saved)) localePreference = saved;
+  localePreference = normalizeDashboardLocalePreference(saved) ?? "system";
 } catch {
   // Locale selection remains available for the lifetime of the dashboard when storage is disabled.
 }
 
 export const getDashboardLocalePreference = () => localePreference;
 
-export const setDashboardLocalePreference = async (value: DashboardLocalePreference) => {
+export const setDashboardLocalePreference = async (input: unknown) => {
+  const value = normalizeDashboardLocalePreference(input);
+  if (!value) throw new Error("Unsupported dashboard locale");
   localePreference = value;
   try {
     globalThis.localStorage?.setItem(localeStorageKey, value);

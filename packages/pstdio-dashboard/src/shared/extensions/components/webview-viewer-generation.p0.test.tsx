@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { batchWorkbenchChanges, createWorkbench, type WorkbenchCore } from "@pstdio/workbench";
 import { createWorkbenchWebviewHostCapabilities } from "@pstdio/workbench/extensions";
@@ -147,5 +147,37 @@ test("navigating away from a retained page keeps its connected frame mounted", a
     await act(async () => renderer?.unmount());
     await workbench.dispose();
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
+test("transferring a live viewer to a new placement keeps its frame and guest state", async () => {
+  const workbench = createWorkbench();
+  const side = { kind: "mode", modeId: "project", placementId: "reader", instanceKey: "file" } as const;
+  const main = { kind: "page", pageId: "home", slotId: "main", instanceKey: "file" } as const;
+  const generation = spyOn(workbench.viewers, "getOpenGeneration").mockImplementation((identity) =>
+    identity.kind === "mode" ? 1 : 2,
+  );
+  const connect = () => ({ execute: async () => {} });
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const viewer = (identity: PlacementIdentity) => (
+    <RetainedViewer workbench={workbench} identity={identity} createConnection={connect} />
+  );
+  let renderer: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      renderer = create(viewer(side));
+    });
+    const guest = renderer!.root.findByType("button").props.onClick;
+    await act(async () => {
+      renderer!.update(viewer(main));
+    });
+    expect(renderer!.root.findByType("button").props.onClick).toBe(guest);
+  } finally {
+    await act(async () => renderer?.unmount());
+    generation.mockRestore();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+    await workbench.dispose();
   }
 });
