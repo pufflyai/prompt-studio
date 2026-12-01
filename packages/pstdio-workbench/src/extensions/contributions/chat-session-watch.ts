@@ -2,15 +2,12 @@ import type { createChatEventReader } from "./chat-event-reader";
 import type { ChatSessionInput } from "./chat-session";
 
 const overflowed = (error: unknown) => (error as { code?: unknown } | null)?.code === "command_stream_overflow";
-// The host rejected the watch itself; asking again cannot succeed until something else changes.
-const PERMANENT = new Set([
-  "chat_stream_unsupported",
-  "command_not_found",
-  "command_not_streamable",
-  "project_not_found",
-  "workspace_not_found",
-]);
-const permanent = (error: unknown) => PERMANENT.has(String((error as { code?: unknown } | null)?.code));
+const errorCode = (error: unknown) => String((error as { code?: unknown } | null)?.code);
+// The contribution cannot stream at all; asking again cannot succeed.
+const UNSUPPORTED = new Set(["chat_stream_unsupported", "command_not_streamable"]);
+// Missing while an extension reloads or a workspace is created; retry at the slowest pace.
+const MISSING = new Set(["command_not_found", "project_not_found", "workspace_not_found"]);
+const MAX_DELAY = 30_000;
 
 const waitForRecovery = (signal: AbortSignal, delay: number) =>
   new Promise<void>((resolve) => {
@@ -119,7 +116,8 @@ export const watchChatSession = async (
   };
   let rejected = false;
   const report = (error: unknown) => {
-    rejected = permanent(error);
+    rejected = UNSUPPORTED.has(errorCode(error));
+    if (MISSING.has(errorCode(error))) delay = MAX_DELAY;
     // The latest failure owns the visible error; its restore returns to the state before the first.
     restore = fail(error);
     return restore;
@@ -134,6 +132,6 @@ export const watchChatSession = async (
     await waitForRecovery(signal, delay);
     if (!active()) return;
     reader.restart();
-    delay = Math.min(delay * 2, 30_000);
+    delay = Math.min(delay * 2, MAX_DELAY);
   }
 };

@@ -116,21 +116,23 @@ test("an error from several failures in a row clears once events arrive again", 
   }
 });
 
-test("a watch the host rejects outright is not retried", async () => {
+test("a watch the contribution cannot stream is not retried", async () => {
   let watches = 0;
   const session = createChatSession({
     query: async () => ({}),
     action: async () => undefined,
     watch: () => {
       watches++;
-      throw Object.assign(new Error("Command not found: watch"), { code: "command_not_found" });
+      throw Object.assign(new Error("This host cannot stream native conversations."), {
+        code: "chat_stream_unsupported",
+      });
     },
   });
   const release = session.retain();
   try {
     await Bun.sleep(1200);
     expect(watches).toBe(1);
-    expect(session.getSnapshot().error).toBe("Command not found: watch");
+    expect(session.getSnapshot().error).toBe("This host cannot stream native conversations.");
   } finally {
     release();
     await session.dispose();
@@ -165,6 +167,28 @@ test("a watch that ends mid-event and then succeeds still reconnects", async () 
     expect(watches).toBe(2);
     expect(session.getSnapshot().messages?.map((item) => item.id)).toEqual(["live reply"]);
     expect(session.getSnapshot().error).toBeUndefined();
+  } finally {
+    release();
+    await session.dispose();
+  }
+});
+
+test("a watch whose command is briefly missing retries at the slowest pace", async () => {
+  let watches = 0;
+  const session = createChatSession({
+    query: async () => ({}),
+    action: async () => undefined,
+    watch: () => {
+      watches++;
+      throw Object.assign(new Error("Command not found: watch"), { code: "command_not_found" });
+    },
+  });
+  const release = session.retain();
+  try {
+    await Bun.sleep(1200);
+    // A reloading extension gets time to come back instead of a retry every second.
+    expect(watches).toBe(1);
+    expect(session.getSnapshot().error).toBe("Command not found: watch");
   } finally {
     release();
     await session.dispose();
