@@ -17,9 +17,8 @@ test("an invalid drop onto Home preserves the terminal's live view and shell sta
   await expect(homePage(page)).toBeVisible();
   const originalUrl = page.url();
   const main = page.getByRole("region", { name: "Main", exact: true });
-  // Home is tabless; the shared navigation header must not gain Main tabs.
-  const mainTabs = page.locator('[data-workbench-panel-header="main"]').getByRole("tab");
-  await expect(mainTabs).toHaveCount(0);
+  // Home is tabless even while other panels contain tabs.
+  await expect(page.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Show Bottom Panel", exact: true }).click();
   const secondary = page.locator('[data-workbench-panel-header="secondary"]');
   await secondary.getByRole("button", { name: "Add panel", exact: true }).click();

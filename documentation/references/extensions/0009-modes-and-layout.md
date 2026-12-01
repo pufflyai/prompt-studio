@@ -46,7 +46,7 @@ const mode = defineMode({
 
 During a tab drag, only the hovered valid panel shows a faint overlay across its whole container without shifting its content. The overlay covers padding and header controls in attached and floating panels. Tab insertion keeps the shared Sidenav placement indicator.
 
-Main has one header row: history plus page breadcrumbs/resource actions or a single tab strip, followed by view menus. `main.presentation: "page"` selects the page presentation without a tab or close action. `main.tab` supplies its label, icon and actions. Its live content can move by the empty header or Move actions into another panel's tabs; the destination determines presentation. Whole tabbed panels never become tabs. Saved/legacy header choices cannot add a tab strip to a page; deprecated auxiliary header settings remain accepted until their coordinated removal.
+Main shows history, page breadcrumbs and resource actions in its page header. Tabbed pages place the tab tray above the active view and its menu header. `main.presentation: "page"` selects the page presentation without a tab or close action. `main.tab` supplies its label, icon and actions. Its live content can move by the empty header or Move actions into another panel's tabs; the destination determines presentation. Whole tabbed panels never become tabs. Saved/legacy header choices cannot add a tab strip to a page; deprecated auxiliary header settings remain accepted until their coordinated removal.
 
 ## User arrangement
 
@@ -178,7 +178,7 @@ These optional booleans default to true. Unavailable panels reject opening and d
 
 `floatingPanels` is deprecated in favor of `regionSettings.side.floatable`. Panel `collapsible` is deprecated in favor of `canOpen`/`canClose`; it keeps its legacy drag-collapse behavior, including explicit Show/Hide, when new permissions are omitted. Panel menus still support `collapsible`. Publish this additive SDK and host release before adopting the new fields in separately released extensions.
 
-Main headers follow `main.presentation`: one row presents page breadcrumbs/actions or tabs, with view-menu controls in both. There is no Show/Hide header action. Auxiliary defaults still come from mode `regionSettings`; host and extension pages follow the same rules.
+Main page headers present breadcrumbs and page actions. When Main contains a tabbed view, its tabs and view-menu controls appear below the page header. There is no Show/Hide header action. Auxiliary defaults still come from mode `regionSettings`; host and extension pages follow the same rules.
 
 Optional panels still collapse when their final tab closes or moves away. An explicit empty-panel open does not exempt a later final-tab close. Related placement, manual closure and revisit keep the [related-opening rules](0019-related-resource-openings.md). No page Side/Bottom layer or page panel snapshots are added.
 

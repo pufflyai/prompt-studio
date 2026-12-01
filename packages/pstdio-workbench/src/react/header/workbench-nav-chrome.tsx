@@ -78,6 +78,16 @@ const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; 
   );
 };
 
+const MainPageControls = (props: { workbench: WorkbenchCore; tabbed: boolean; fillsHeader: boolean }) => {
+  const { workbench, tabbed, fillsHeader } = props;
+  if (tabbed && fillsHeader) return null;
+  return (
+    <Box flex="1" minW="0" h="full">
+      {!tabbed ? <WorkbenchContentHeader workbench={workbench} panel="main" inlinePage /> : null}
+    </Box>
+  );
+};
+
 export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
   const {
     workbench,
@@ -94,6 +104,7 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
   const border = useWorkbenchStore(workbench.layout.store, () => workbench.layout.getRegionHeaderBorderBottom("nav"));
   const chrome = useModeChrome(workbench, "nav");
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
+  const navFillsHeader = Boolean(chrome && hasNav && !fullscreen);
 
   const hasParticipants = useWorkbenchStore(workbench.presence.store, (state) => state.participants.length > 0);
   const positionActions = usePanelPositionActions(workbench, "main");
@@ -134,9 +145,7 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
         <Box display={chrome !== undefined || fullscreen ? "none" : "contents"}>
           <MainHeaderIdentity workbench={workbench} hasNav={hasNav} hasMainHeader={hasMainHeader} />
         </Box>
-        <Box flex="1" minW="0" h="full">
-          {!tabbed ? <WorkbenchContentHeader workbench={workbench} panel="main" inlinePage /> : null}
-        </Box>
+        <MainPageControls workbench={workbench} tabbed={tabbed} fillsHeader={navFillsHeader} />
         <WorkbenchPresence workbench={workbench} />
         {panelControls && !fullscreen ? <WorkbenchPanelToggles workbench={workbench} /> : null}
         {!fullscreenControlsInTitleBar && (panelControls || fullscreen) ? (

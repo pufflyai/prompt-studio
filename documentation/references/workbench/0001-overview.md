@@ -59,7 +59,7 @@ to an unchanged project or locale reuses its accepted presentation.
 Hover over a tab or focus it with the keyboard to see its full title in a tooltip.
 The tooltip appears below the tab after 300 ms.
 
-Views in tab panels have closable tabs. Main has one header row with history and either tabs or page breadcrumbs with a resource-action dropdown, followed by view menus. A page with `main.presentation: "page"` owns Main directly and has no tab or close action. Its `main.tab` presentation supplies the breadcrumb label, icon and resource actions. Tabbed pages keep their single scrolling tab row even when one tab remains.
+Views in tab panels have closable tabs. The Main header shows history and page breadcrumbs with a resource-action dropdown. Tabbed pages place their tab tray and the selected view’s menu row below it. A page with `main.presentation: "page"` owns Main directly and has no tab or close action. Its `main.tab` presentation supplies the breadcrumb label, icon and resource actions. Tabbed pages keep their single scrolling tab row even when one tab remains.
 
 Drag empty page-header space to transfer that individual live view to an auxiliary panel or its tab strip. It becomes a tab there. The same Move actions are available in its resource dropdown and header context menu. Moving out of a dedicated Main page returns Main to its configured default. Whole tabbed panels retain their existing layout-position gestures and never become tabs or merge groups. When Side is closed, move the Bottom panel to the left or right to open its complete tray in Side. The two trays swap, preserving the former Side tabs in the closed Bottom panel. Header Move actions offer the same destinations, subject to the mode's movement and panel policies.
 
