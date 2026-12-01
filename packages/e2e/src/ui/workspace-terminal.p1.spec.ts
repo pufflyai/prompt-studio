@@ -39,9 +39,9 @@ const openWorkspace = async (page: import("@playwright/test").Page, workspaceNam
     .locator('[data-workbench-panel-header="main"]')
     .getByRole("navigation", { name: "breadcrumb" });
   await expect(breadcrumb).toContainText(workspaceName);
-  await expect(
-    page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "Files", exact: true }),
-  ).toBeVisible();
+  const tray = page.locator('[data-workbench-tab-tray="main"]');
+  await expect(tray.getByRole("tab")).toHaveText(["Files", "Changes"]);
+  await expect(tray.getByRole("button", { name: "Add panel", exact: true })).toHaveCount(0);
 };
 
 const showSecondaryPanel = async (page: import("@playwright/test").Page) => {

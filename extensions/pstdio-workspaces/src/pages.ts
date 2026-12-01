@@ -50,6 +50,9 @@ export const files = definePage({
   main: { kind: "view", view: fileView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
+// The host and Workspaces ship from the same release. The pinned preview SDK predates fixedTabs.
+const fixedWorkspaceMain = { kind: "panels", fixedTabs: true, landing: "files", empty: summaryView.ref } as const;
+const workspaceMain: Parameters<typeof definePage>[0]["main"] = fixedWorkspaceMain;
 export const workspace = definePage({
   id: "workspace",
   title: "Workspace",
@@ -60,7 +63,7 @@ export const workspace = definePage({
   resource,
   document: workspaceFileDocument,
   params: { comparison: { type: "string", default: "provider", values: ["provider", "current", "fork_point"] } },
-  main: { kind: "panels", landing: "files", empty: summaryView.ref },
+  main: workspaceMain,
   slots: [
     {
       id: "files",
