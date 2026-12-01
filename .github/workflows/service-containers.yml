@@ -141,7 +141,7 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     env:
-      TF_CLI_CONFIG_FILE: ${{ runner.temp }}/terraform-validation.tfrc
+      TF_CLI_CONFIG_FILE: ${{ github.workspace }}/__test-tmp__/terraform-validation.tfrc
     steps:
       - uses: actions/checkout@v5
         with:
