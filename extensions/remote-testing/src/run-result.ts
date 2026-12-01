@@ -27,7 +27,21 @@ function readRunnerResult(line: string | undefined) {
   }
   return null;
 }
-const TAIL_LINES = 60;
+// A minified bundle or a single terminal line can be larger than an entire storage record.
+function utf8Suffix(text: string, limit: number) {
+  const bytes = Buffer.from(text.slice(-limit));
+  let start = Math.max(bytes.length - limit, 0);
+  while (start < bytes.length && (bytes[start]! & 0xc0) === 0x80) start++;
+  return bytes.toString("utf8", start);
+}
+
+export const runLogTail = (text: string) =>
+  utf8Suffix(text, 16 * 1024)
+    .split("\n")
+    .slice(-60)
+    .join("\n");
+export const runError = (reason: string) => utf8Suffix(reason, 4 * 1024);
+
 const logs = (runId: string) => `logs/${runId}.log`;
 export function timeoutSummary(record: RunRecord) {
   return {
@@ -58,9 +72,13 @@ export function receiptSummary(record: RunRecord, receipt: Receipt): RunSummary 
   if (!result) {
     const details = [receipt.outcome?.status, receipt.phase, receipt.finalizationBasis].filter(Boolean).join(", ");
     const missing = `The controller finalized the request without a runner result${details ? ` (${details})` : ""}.`;
-    return { ...base, status: "error", error: line ? "The runner returned an invalid result." : response || missing };
+    return {
+      ...base,
+      status: "error",
+      error: line ? "The runner returned an invalid result." : runError(response || missing),
+    };
   }
-  if (result.error) return { ...base, status: "error", error: result.error };
+  if (result.error) return { ...base, status: "error", error: runError(result.error) };
   if (result.timedOut) return { ...base, status: "timed_out" };
   return { ...base, status: result.exitCode === 0 ? "passed" : "failed" };
 }
@@ -86,6 +104,6 @@ export async function collectLog(
   const text = log ? new TextDecoder().decode(log) : "";
   return {
     logPath: log ? await deps.saveLog(runId, text) : null,
-    tail: text.split("\n").slice(-TAIL_LINES).join("\n"),
+    tail: runLogTail(text),
   };
 }

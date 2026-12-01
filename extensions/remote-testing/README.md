@@ -61,6 +61,8 @@ command there, stops the environment when the run finishes, and saves the full l
 `pst` passes the calling agent's session to `run` automatically, so agents do not need to do
 anything for the link. Runs started outside a session show "Not recorded".
 
+The result stores the last 60 lines of output, up to 16 KiB. The full uploaded log stays at the reported log path, including output from a single long line.
+
 ## Commands
 
 ```sh
