@@ -72,7 +72,14 @@ const watchOnce = async (
   }
 };
 
-/** Observation can restart from a canonical snapshot without replaying user actions. */
+/** A watch that stayed open this long was healthy, so the next drop starts over at the shortest delay. */
+const HEALTHY_MS = 30_000;
+
+/**
+ * Observation can restart from a canonical snapshot without replaying user actions. A watch that
+ * ends, fails or stalls while the conversation is open reconnects with backoff, so nobody has to
+ * press Retry. A failure stays visible only until events arrive again.
+ */
 export const watchChatSession = async (
   watch: NonNullable<ChatSessionInput["watch"]>,
   signal: AbortSignal,
@@ -81,10 +88,32 @@ export const watchChatSession = async (
   fail: (error: unknown) => (cause?: unknown) => void,
 ) => {
   let delay = 1000;
+  let restore: ((cause?: unknown) => void) | undefined;
+  let delivered = false;
+  const observed = {
+    ...reader,
+    accept: (...args: Parameters<typeof reader.accept>) => {
+      delivered = true;
+      const result = reader.accept(...args);
+      // Events flow again, so the earlier failure no longer describes the conversation.
+      restore?.();
+      restore = undefined;
+      return result;
+    },
+  };
+  const report = (error: unknown) => {
+    const replace = fail(error);
+    // Keep the first restore: it returns to the state before the failure appeared.
+    restore ??= replace;
+    return replace;
+  };
   while (active()) {
-    const overflow = await watchOnce(watch, signal, active, reader, fail);
-    if (!overflow || !active()) return;
-    console.warn("Conversation observation overflowed; reconnecting.", overflow);
+    const opened = performance.now();
+    delivered = false;
+    const overflow = await watchOnce(watch, signal, active, observed, report);
+    if (!active()) return;
+    if (overflow) console.warn("Conversation observation overflowed; reconnecting.", overflow);
+    if (delivered && performance.now() - opened >= HEALTHY_MS) delay = 1000;
     await waitForRecovery(signal, delay);
     if (!active()) return;
     reader.restart();
