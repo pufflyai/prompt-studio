@@ -1,17 +1,27 @@
+import { DocumentBlobsMissing } from "pstdio-sync/relay";
 import type { Asset, ReadResult, StateEnvelope, StateInfo, StoredUpdate, UpdateEnvelope } from "pstdio-sync-contracts";
 
 const decode = (payload: string) => Uint8Array.from(Buffer.from(payload, "base64"));
 
+/** Documents within one relay project share a blob store. */
+export const createRelayProjectBlobs = () => ({
+  blobs: new Map<string, Uint8Array>(),
+  manifestChildren: new Map<string, string[]>(),
+});
+
 /** An in-memory relay with the blind relay's document and blob rules. */
-export const createRelay = () => {
+export const createRelay = ({ blobs, manifestChildren } = createRelayProjectBlobs()) => {
   let latest: (StateEnvelope & StateInfo) | null = null;
   let sequence = 0;
   let updates: StoredUpdate[] = [];
   let damagedState: (StateEnvelope & StateInfo) | null = null;
   let failUpdates = false;
-  const blobs = new Map<string, Uint8Array>();
-  const manifestChildren = new Map<string, string[]>();
   const requests = { reads: 0, blobs: 0, updates: 0, states: 0 };
+  // The relay accepts an update or latest state only when it holds every blob it lists.
+  const requireBlobs = (blobIds: string[]) => {
+    const missing = blobIds.filter((blobId) => !blobs.has(blobId));
+    if (missing.length) throw new DocumentBlobsMissing(missing);
+  };
   const relay = {
     async manifestBlobs() {
       return {
@@ -45,6 +55,7 @@ export const createRelay = () => {
       if (failUpdates) throw new Error("Network unavailable");
       // The blind relay rejects an update whose payload is larger than 1 MiB.
       if (decode(update.payload).length > 1_048_576) throw new Error("Update is too large");
+      requireBlobs(update.blobIds);
       requests.updates++;
       updates.push({ ...update, sequence: ++sequence, deviceId: "device", createdAt: new Date().toISOString() });
       return { sequence, duplicate: false };
@@ -52,7 +63,7 @@ export const createRelay = () => {
     replace: async (state: StateEnvelope) => {
       if (state.baseStateId !== (latest?.stateId ?? null)) return false;
       requests.states++;
-      for (const blobId of state.blobIds) if (!blobs.has(blobId)) throw new Error("Missing blob");
+      requireBlobs(state.blobIds);
       latest = {
         ...state,
         byteLength: decode(state.payload).length,
@@ -101,6 +112,10 @@ export const createRelay = () => {
       latest = null;
       sequence = 0;
       updates = [];
+    },
+    /** The relay retires one blob, as it does with an orphan after its grace period. */
+    retireBlob: (blobId: string) => {
+      blobs.delete(blobId);
     },
     /** Models actual ciphertext loss as well as lost stream metadata. */
     loseBlobs: () => {
