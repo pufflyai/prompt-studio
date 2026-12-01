@@ -3,6 +3,7 @@ import type { ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions"
 export { TICKET_KEY_PREFIX, TICKETS_COLLECTION, ticketRecordId } from "./ticket-record-address";
 
 import { migratePlannerStorage } from "./migrate-storage";
+import { preparePlannerIndexes } from "./storage-indexes";
 import { liveRecord, ticketRecordId } from "./ticket-record-address";
 import { readTicketTags, type StoredTicketRecord, writeTicketTags } from "./ticket-tag-storage";
 import type { StoredTicket } from "./types";
@@ -46,6 +47,12 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
   // Like the collection writes before, a save keeps the observed lifetime: a ticket another
   // device deleted is not brought back, and a stale read is read again before saving.
   const save = async (id: string, value: StoredTicket, requireLive: boolean) => {
+    if (await useCollection()) {
+      const legacy = collection();
+      const stored = await legacy.get(id);
+      const next = writeTicketTags(value, stored);
+      return requireLive ? legacy.update(id, next) : legacy.put(id, next);
+    }
     let seenLive = false;
     for (let attempt = 0; attempt < 5; attempt++) {
       const { record, stored } = await observe(id);
@@ -57,12 +64,29 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     }
     throw new Error(`Ticket ${id} kept changing while saving`);
   };
+  const collection = () => storage.collection<StoredTicketRecord>("tickets");
+  const useCollection = () => preparePlannerIndexes(storage);
+  const deleteLegacy = async (id: string, beforeCommit?: () => Promise<void>) => {
+    const legacy = collection();
+    const observed = await legacy.get(id);
+    if (!observed) return false;
+    await beforeCommit?.();
+    return legacy.deleteIfValue(id, observed);
+  };
   return {
     get: async (id: string) => {
+      if (await useCollection()) {
+        const row = await collection().get(id);
+        return row && readTicketTags(row);
+      }
       const { stored } = await observe(id);
       return stored && readTicketTags(stored);
     },
     read: async (id: string) => {
+      if (await useCollection()) {
+        const row = await collection().read(id);
+        return row && { revision: row.revision, stored: row.value, value: readTicketTags(row.value) };
+      }
       const { record, stored } = await observe(id);
       return stored && { revision: record.revision, stored, value: readTicketTags(stored) };
     },
@@ -70,6 +94,12 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     update: (id: string, value: StoredTicket) => save(id, value, true),
     /** Saves only while the ticket still has the revision `read` returned; false for changed or deleted tickets. */
     updateIfUnchanged: async (id: string, revision: string, value: StoredTicket, stored?: StoredTicketRecord) => {
+      if (await useCollection())
+        return collection().updateIfUnchanged(
+          id,
+          revision,
+          writeTicketTags(value, stored ?? (await collection().get(id))),
+        );
       const current = stored ?? (await observe(id)).stored;
       const saved = await storage.records.commitIfCurrent({
         operationId: storage.ids.create(),
@@ -85,6 +115,7 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     },
     /** Creates the ticket unless a live one exists; relay order refuses a concurrent create of the same ID. */
     createIfAbsent: async (id: string, value: StoredTicket) => {
+      if (await useCollection()) return collection().createIfAbsent(id, value);
       const { record, stored } = await observe(id);
       if (stored) return false;
       const outcome = await storage.records.commit({
@@ -102,6 +133,7 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     },
     delete: async (id: string, beforeCommit?: () => Promise<void>) => {
       const recordId = ticketRecordId(storage, id);
+      if (await useCollection()) return deleteLegacy(id, beforeCommit);
       let record = await storage.records.read(recordId);
       if (!record.exists) {
         // Older projects may still have this ticket in the legacy collection.
