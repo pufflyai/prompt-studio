@@ -9,15 +9,19 @@ const sources = ["pstdio.session-browser", "pstdio.home"].map((extensionId) =>
 export const readOverview = async (ctx: CommandContext, refresh = false) => {
   const reports = await readQuotaOverview(ctx, refresh);
   const migrations = ctx.storage.collection<boolean>("migrations");
-  const migrated = await migrations.get("quota-history");
-  const results = migrated
-    ? []
-    : await Promise.all(sources.map((source) => ctx.commands.execute(source, { params: {} })));
+  // An older shared marker could have been written while Home was disabled. Reimport
+  // by source; quota samples are deduplicated by window and hour.
+  const results = await Promise.all(
+    sources.map(async (source) => {
+      const key = `quota-history:${source.extensionId}`;
+      if (await migrations.get(key)) return;
+      const result = await ctx.commands.execute(source, { params: {} });
+      if (result.ok) return { key, samples: result.value };
+    }),
+  );
   ctx.signal?.throwIfAborted();
-  const legacy = results.flatMap((result) => (result.ok ? result.value : []));
+  const legacy = results.flatMap((result) => result?.samples ?? []);
   const overview = await saveQuotaHistory(ctx.storage, reports, Date.now(), ctx.signal, legacy);
-  // The Sessions export may arrive after Agent Quotas through an independent extension update.
-  if (results[0]?.ok && results.every((result) => result.ok || result.code === "command_not_found"))
-    await migrations.put("quota-history", true);
+  for (const result of results) if (result) await migrations.put(result.key, true);
   return overview;
 };
