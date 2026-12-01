@@ -1,8 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openSidenavPanelMenu } from "../ui/helpers/sidenav-navigation";
 import { revealTreeEntry } from "./tree-entry";
 
-export const createTreeGroup = async (page: Page, tree: Locator, source: Locator, label: string) => {
-  await source.click({ button: "right" });
+export const createTreeGroup = async (page: Page, tree: Locator, label: string) => {
+  await openSidenavPanelMenu(page);
   await page.getByRole("menuitem", { name: "New group", exact: true }).click();
   const input = tree.getByRole("textbox", { name: "Group name", exact: true });
   await expect(input).toBeFocused();
@@ -14,7 +15,7 @@ export const createTreeGroup = async (page: Page, tree: Locator, source: Locator
 };
 
 export const verifyTreeGroups = async (page: Page, tree: Locator, source: Locator) => {
-  const group = await createTreeGroup(page, tree, source, "Research");
+  const group = await createTreeGroup(page, tree, "Research");
   await group.click();
 
   const from = (await source.boundingBox())!;

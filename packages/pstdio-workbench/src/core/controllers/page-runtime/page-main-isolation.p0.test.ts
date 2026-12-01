@@ -128,3 +128,58 @@ test("Main offers only this collection's page-associated panel views", () => {
   s.navigate("artifact", "artifact-a");
   expect(s.w.composition.panelsFor("main").addable.map((panel) => panel.contribution.title)).toContain("Artifacts");
 });
+
+test("fixed Main tabs replace an older saved tray and stay on their page", () => {
+  const page = {
+    id: "workspace",
+    ref: pageRef("workspace"),
+    path: "workspace",
+    modeId: "alpha",
+    parentId: "alpha",
+    resource: { kinds: [{ kind: "resource-kind", id: "document" }] },
+    main: { kind: "panels", landing: "files" },
+    slots: ["files", "changes"].map(
+      (id) =>
+        ({
+          id,
+          region: "main",
+          item: { kind: "view", view: { kind: "view", id: "document" }, presence: "open" },
+        }) as const,
+    ),
+  } as const;
+  const previous = modePanelFixture(undefined, true, [page], "");
+  expect(previous.navigate("workspace", "one").ok).toBe(true);
+  const tabs = previous.w.layout.listPanelInstances("main");
+  previous.w.movePanel(tabs[0]!.instanceId, "side");
+  previous.w.closePlacement(tabs[1]!.placementIdentity!);
+  previous.open("moved-tool", "main", "pin");
+  previous.w.movePanel(previous.w.layout.getActivePanel("main")!.instanceId, "side");
+  previous.open("old-session", "main", "pin");
+  previous.open("shared", "secondary", "pin");
+  previous.navigate("beta");
+
+  const fixed = { ...page, main: { ...page.main, fixedTabs: true } };
+  const current = modePanelFixture(previous.saved, true, [fixed], "");
+  expect(current.navigate("workspace", "one").ok).toBe(true);
+  expect(current.w.shell.getPanelPolicy("main")).toMatchObject({ acceptsTabs: false, showHeader: true });
+  const panels = current.w.composition.panelsFor("main");
+  expect(panels.addable).toEqual([]);
+  expect(
+    panels.open.map(({ placementIdentity }) => placementIdentity?.kind === "page" && placementIdentity.slotId),
+  ).toEqual(["files", "changes"]);
+  expect(current.ids("secondary")).toEqual(["shared"]);
+  expect(current.w.layout.listPanelInstances("side").map((tab) => tab.resource?.id)).toEqual(["moved-tool"]);
+  for (const tab of panels.open) {
+    expect(current.w.getPanelDestinations(tab.widgetId)).toEqual([]);
+    expect(() => current.w.closePlacement(tab.placementIdentity!)).toThrow("cannot close");
+  }
+  expect(() => current.open("new-session", "main", "pin")).toThrow("cannot accept tabs");
+
+  expect(current.navigate("alpha").ok).toBe(true);
+  expect(current.w.shell.getPanelPolicy("main").acceptsTabs).toBe(true);
+  current.open("live-tool", "main", "pin");
+  current.w.movePanel(current.w.layout.getActivePanel("main")!.instanceId, "secondary");
+  expect(current.navigate("workspace", "one").ok).toBe(true);
+  expect(current.w.composition.panelsFor("main").open).toHaveLength(2);
+  expect(current.ids("secondary")).toEqual(["shared", "live-tool"]);
+});

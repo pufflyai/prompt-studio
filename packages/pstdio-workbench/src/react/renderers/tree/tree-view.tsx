@@ -126,6 +126,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   const adapterContext = {
     workbench,
     resource,
+    isSidenav,
     shortcutHints,
     onCommandError: onOpenResourceError,
     onRequestParams: actionInput.setRequest,

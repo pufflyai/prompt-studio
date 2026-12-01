@@ -10,6 +10,7 @@ import { CloudIcon, CloudLabel } from "./cloud-label";
 import { TeamAccounts } from "./team-accounts";
 import { TeamProjectSharing } from "./team-project-sharing";
 import { useCloud } from "./use-cloud";
+import { useProjectSync } from "./use-project-sync";
 
 const SectionTitle = (props: { icon: string; children: ReactNode }) => {
   const { icon, children } = props;
@@ -25,10 +26,6 @@ interface ActionError {
   section: string;
   message: string;
 }
-const ActionFailure = (props: { section: string; error?: ActionError; onClose: () => void }) => {
-  const { section, error, onClose } = props;
-  return error?.section === section ? <CloudError message={error.message} onClose={onClose} /> : null;
-};
 
 const DeviceRow = (props: { device: AccountDevice; onChange: () => void }) => {
   const { device, onChange } = props;
@@ -110,29 +107,30 @@ const CloudProjectSettings = (props: {
   projectId: string;
   data: NonNullable<ReturnType<typeof useCloud>["data"]>;
   online: boolean;
-  refresh: () => void;
+  refresh: ReturnType<typeof useCloud>["refresh"];
+  busy: boolean;
 }) => {
-  const { projectId, data, online, refresh } = props;
+  const { projectId, data, online, refresh, busy } = props;
   const { client, t } = useCloudContext();
   const [confirmation, setConfirmation] = useState<{ name: string; owner: string; scope: string }>();
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<ActionError>();
-  const local = data.sync.state === "local";
+  const [loadingName, setLoadingName] = useState(false);
+  const [nameError, setNameError] = useState<string>();
+  const { local, shown, syncing, error, clearError, sync, makeLocal } = useProjectSync(projectId, data, refresh);
   const { account, canManageProject, owningTeamId, owningTeamName } = data;
   const projectOwner = owningTeamId
     ? (owningTeamName ?? t("teams.teamProject", "Team project"))
     : t("teams.personal", "Personal");
   const scope = JSON.stringify([projectId, account.login?.managerOrigin, account.login?.accountId, owningTeamId]);
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true);
-    setActionError(undefined);
+  const openConfirmation = async () => {
+    setLoadingName(true);
+    setNameError(undefined);
     try {
-      await action();
-      refresh();
+      const name = await client.commands["project-name"]();
+      setConfirmation({ name, owner: projectOwner, scope });
     } catch (cause) {
-      setActionError({ section: "project", message: String(cause) });
+      setNameError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      setBusy(false);
+      setLoadingName(false);
     }
   };
   return (
@@ -142,7 +140,7 @@ const CloudProjectSettings = (props: {
           <Stack gap="sm" position="relative">
             <HStack justify="space-between">
               <SectionTitle icon="folder">{t("project.title", "This project")}</SectionTitle>
-              <CloudLabel data={data} online={online} />
+              <CloudLabel data={shown} online={online} />
             </HStack>
             <Text color="fg.muted">{t("teams.projectOwner", "Owning account {{name}}", { name: projectOwner })}</Text>
             {local && canManageProject && (
@@ -157,9 +155,9 @@ const CloudProjectSettings = (props: {
                   size="sm"
                   variant="primary"
                   alignSelf="flex-start"
-                  loading={busy}
-                  disabled={busy}
-                  onClick={() => void run(() => client.account.syncProject(projectId))}
+                  loading={syncing}
+                  disabled={busy || syncing}
+                  onClick={() => void sync()}
                 >
                   <CloudIcon name="cloud-upload" />
                   {t("project.sync", "Sync with Cloud")}
@@ -175,7 +173,6 @@ const CloudProjectSettings = (props: {
                 refresh={refresh}
               />
             )}
-            <ActionFailure section="project" error={actionError} onClose={() => setActionError(undefined)} />
           </Stack>
         </SimpleCardBody>
       </SimpleCard>
@@ -187,13 +184,8 @@ const CloudProjectSettings = (props: {
             <Button
               size="2xs"
               variant="ghost"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  const name = await client.commands["project-name"]();
-                  setConfirmation({ name, owner: projectOwner, scope });
-                })
-              }
+              disabled={busy || syncing || loadingName}
+              onClick={() => void openConfirmation()}
             >
               <CloudIcon name="cloud-off" />
               {t("project.makeLocalButton", "Make local")}
@@ -203,6 +195,8 @@ const CloudProjectSettings = (props: {
           {t("project.localEffect", "Syncing stops on all devices. Each device keeps its copy.")}
         </AlertMessage>
       )}
+      {error && <CloudError inline message={error} onClose={clearError} />}
+      {nameError && <CloudError inline message={nameError} onClose={() => setNameError(undefined)} />}
       {!local && canManageProject && confirmation?.scope === scope && (
         <DeleteConfirmationModal
           open
@@ -213,21 +207,12 @@ const CloudProjectSettings = (props: {
             "project.confirmEffect",
             "Syncing stops on all devices. Each device keeps its copy. Syncing again merges the copies; where both copies changed the same thing, one change is kept.",
           )}
-          onDelete={async () => {
-            setActionError(undefined);
-            try {
-              await client.account.stopProjectSync(projectId);
-              refresh();
-            } catch (cause) {
-              setActionError({ section: "confirmation", message: String(cause) });
-              throw cause;
-            }
+          onDelete={() => {
+            setConfirmation(undefined);
+            makeLocal();
           }}
         >
-          <Stack position="relative">
-            <Text>{t("teams.projectOwner", "Owning account {{name}}", { name: confirmation.owner })}</Text>
-            <ActionFailure section="confirmation" error={actionError} onClose={() => setActionError(undefined)} />
-          </Stack>
+          <Text>{t("teams.projectOwner", "Owning account {{name}}", { name: confirmation.owner })}</Text>
         </DeleteConfirmationModal>
       )}
     </>
@@ -344,7 +329,13 @@ export const CloudSettings = (props: { projectId?: string }) => {
                 </SimpleCardBody>
               </SimpleCard>
               {projectId && (
-                <CloudProjectSettings projectId={projectId} data={data} online={online} refresh={refresh} />
+                <CloudProjectSettings
+                  projectId={projectId}
+                  data={data}
+                  online={online}
+                  refresh={refresh}
+                  busy={!!busy}
+                />
               )}
             </>
           )}

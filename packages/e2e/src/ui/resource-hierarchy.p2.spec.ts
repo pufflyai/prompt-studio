@@ -117,7 +117,7 @@ test("navigates ticket ancestry to a linked workspace and back", async ({ page, 
     await expect(breadcrumb).toContainText(root.shorthand);
     await expect(breadcrumb).toContainText(child.shorthand);
     await expect(
-      page.locator('[data-workbench-panel-header="main"]').getByRole("tab", { name: "Workspaces", exact: true }),
+      page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "Workspaces", exact: true }),
     ).toHaveCount(0);
     await sidenav
       .getByRole("option", { name: `${child.shorthand} ${child.title}`, exact: true })
