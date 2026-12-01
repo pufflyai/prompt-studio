@@ -84,29 +84,25 @@ export const runOrderedNativeField = async <T>(input: {
       });
       if (!changed) return { value, changed: false, projected: 0, generation: binding.generation };
       await validateFieldState(opened.document, opened.seed, binding.recordId);
-      const operationId = remembered.keys().next().value ?? crypto.randomUUID();
+      const request = remembered.entries().next().value;
+      const operationId = request?.[0] ?? crypto.randomUUID();
       const update = Buffer.from(Y.encodeStateAsUpdate(opened.document, before)).toString("base64");
       const dependencies = readOrderedTextFrontier(opened.document, saved.pending);
-      const operation = await prepareOrderedOperation(
-        {
-          operationId,
-          edits: [
-            {
-              recordId: binding.recordId,
-              changes: [],
-              // Native frames carry text dependencies and cannot carry a record condition.
-              base: remembered.size ? undefined : null,
-              texts: [{ path, update, seed: opened.seed, dependencies }],
-            },
-          ],
-        },
-        views,
-      );
-      const identity = remembered.get(operationId) ?? (await fingerprint(operation as unknown as Json));
-      if (remembered.size) {
+      const edit = {
+        recordId: binding.recordId,
+        changes: [],
+        texts: [{ path, update, seed: opened.seed, dependencies }],
+      };
+      if (request) {
+        const operation = await prepareOrderedOperation({ operationId, edits: [edit] }, views);
         await rememberOrderedTextGeneration(tx, input.owner, operation);
-        await journal.queue(operation, identity);
-      } else await queueOrderedNativeOperation(journal, tx, input.owner, operation, identity, views);
+        await journal.queue(operation, request[1]);
+      } else {
+        // Native frames carry text dependencies and cannot carry a record condition.
+        const operation = await prepareOrderedOperation({ operationId, edits: [{ ...edit, base: null }] }, views);
+        const identity = await fingerprint(operation as unknown as Json);
+        await queueOrderedNativeOperation(journal, tx, input.owner, operation, identity, views);
+      }
       const result = await rebaseOrderedProjection(journal, tx, input.owner, [binding.recordId]);
       return { ...result, value, changed: true, generation: binding.generation };
     } finally {
