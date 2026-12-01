@@ -49,7 +49,8 @@ test("a resource page moves into tabs and reopening brings the same live editor 
   await expect(side.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
   await expect(side.locator('[data-resource-editor="A"]')).toHaveAttribute("data-editor-mount", mount!);
   await preview.getByRole("button", { name: "Open tabbed page", exact: true }).click();
-  await expect(header.getByRole("tab", { name: /Companion/ })).toBeVisible();
+  const tray = main.locator('[data-workbench-tab-tray="main"]');
+  await expect(tray.getByRole("tab", { name: /Companion/ })).toBeVisible();
   const wholeHeader = side.locator('[data-workbench-panel-header="side"]');
   const point = await wholeHeader.evaluate((element) => {
     const rect = element.getBoundingClientRect();
@@ -63,7 +64,7 @@ test("a resource page moves into tabs and reopening brings the same live editor 
   });
   const bounds = (await wholeHeader.boundingBox())!;
   const grab = { x: bounds.x + bounds.width * point.x, y: bounds.y + bounds.height * point.y };
-  const tabbedHeader = (await header.boundingBox())!;
+  const tabbedHeader = (await tray.boundingBox())!;
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
   await page.mouse.move(grab.x, grab.y + 10, { steps: 3 });
@@ -71,7 +72,7 @@ test("a resource page moves into tabs and reopening brings the same live editor 
     steps: 12,
   });
   await page.mouse.up();
-  await expect(header.getByRole("tab")).toHaveCount(1);
+  await expect(tray.getByRole("tab")).toHaveCount(1);
   await expect(side.getByRole("tab")).toHaveCount(2);
 });
 
@@ -84,6 +85,7 @@ test("ordinary resource opens stay in the current tabbed page and Home has no ta
   const main = preview.locator('[data-workbench-panel="main"]');
   const side = preview.locator('[data-workbench-panel="side"]');
   const header = main.locator('[data-workbench-panel-header="main"]');
+  const tray = main.locator('[data-workbench-tab-tray="main"]');
   const editor = main.locator('[data-resource-editor="A"]');
   await editor.getByRole("textbox").fill("Keep this native draft");
   const mount = await editor.getAttribute("data-editor-mount");
@@ -92,21 +94,23 @@ test("ordinary resource opens stay in the current tabbed page and Home has no ta
   await preview.getByRole("menuitem", { name: "Move to Side", exact: true }).click();
   await expect(side.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
   await preview.getByRole("button", { name: "Open tabbed page", exact: true }).click();
-  await expect(header.getByRole("tab", { name: /Companion/ })).toBeVisible();
+  await expect(header.getByRole("navigation", { name: "breadcrumb" })).toContainText("Collection");
+  await expect(tray.getByRole("tab", { name: /Companion/ })).toBeVisible();
+  expect((await header.boundingBox())!.y).toBeLessThan((await tray.boundingBox())!.y);
   await preview.getByRole("button", { name: "Open A in Main", exact: true }).click();
-  await expect(header.getByRole("tab")).toHaveCount(2);
+  await expect(tray.getByRole("tab")).toHaveCount(2);
   await expect(main.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
   await expect(main.locator('[data-resource-editor="A"]')).toHaveAttribute("data-editor-mount", mount!);
   await expect(side.getByRole("tab", { name: /Resource A/ })).toHaveCount(0);
   await preview.getByRole("button", { name: "Open B in Main", exact: true }).click();
-  await expect(header.getByRole("tab")).toHaveCount(3);
+  await expect(tray.getByRole("tab")).toHaveCount(3);
   await expect(main.getByRole("textbox", { name: "Draft for B" })).toBeVisible();
-  await header.getByRole("tab", { name: /Companion/ }).click();
-  await header.getByRole("tab", { name: /Resource A/ }).click();
+  await tray.getByRole("tab", { name: /Companion/ }).click();
+  await tray.getByRole("tab", { name: /Resource A/ }).click();
   await expect(main.getByRole("textbox", { name: "Draft for A" })).toHaveValue("Keep this native draft");
-  await expect(header.getByRole("tab")).toHaveCount(3);
+  await expect(tray.getByRole("tab")).toHaveCount(3);
   await preview.getByRole("button", { name: "Open Home", exact: true }).click();
-  await expect(header.getByRole("tab")).toHaveCount(0);
+  await expect(tray).toHaveCount(0);
   await expect(header.locator("[data-workbench-page-drag-handle]")).toHaveText("Home");
 });
 
@@ -133,7 +137,8 @@ test("moving Home clears its navigation selection and New record then opens in a
   await expect(home).not.toHaveAttribute("aria-selected", "true");
   await header.focus();
   await page.keyboard.press("Alt+Shift+N");
-  await expect(header.getByRole("tab", { name: "Resource Created 1", exact: true })).toBeVisible();
+  const tray = main.locator('[data-workbench-tab-tray="main"]');
+  await expect(tray.getByRole("tab", { name: "Resource Created 1", exact: true })).toBeVisible();
   await expect(main.getByRole("textbox", { name: "Draft for Created 1" })).toBeVisible();
   await expect(home).not.toHaveAttribute("aria-selected", "true");
 });

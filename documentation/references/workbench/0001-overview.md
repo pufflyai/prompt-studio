@@ -32,6 +32,8 @@ use it for that open, including reuse of an existing tab. Omit it on ordinary op
 to retain the live layout's placement. Extension command navigation
 results inherit the destination from the Add action.
 
+Tabbed Main pages keep the standard page header with breadcrumbs and page actions.
+Their tab tray sits inside Main, above the selected view and its menu header.
 Main tabs and their selection persist separately for each tabbed page. Resource
 routes under a tabbed collection share that collection's Main tray. Side and
 Bottom stay shared within the mode. A static page browser declared in Main
