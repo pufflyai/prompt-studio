@@ -146,25 +146,6 @@
     "failureMessageIncludes": ["providerCancelCount"]
   },
   {
-    "runner": "playwright-ui",
-    "file": "packages/e2e/src/ui/session-resource-actions.p2.spec.ts",
-    "name": "drafts omit management actions and workspace session rows explain guarded deletion",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1430",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46535586458/job/142271424736",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142192957266"
-    ],
-    "removalCriteria": "Diagnose the immediate archive read after the workspace row disappears optimistically: stable run 46535586458 returned archived:false with status:awaiting_input at session-resource-actions.p2.spec.ts:78 after this unchanged case passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 14.7 seconds. The test, resource-actions helper, Session-browser archive command, API session archive service and endpoint, and Workbench mutation, confirmation and resource-preview code are unchanged in source 6a283e33ac5cc4f1be60555ee99306f74ca8b36d. Restore reliable persistence synchronization and obtain first-attempt Linux x64 evidence through the owning UI runner before returning this case to stable. Preserve draft action exclusions, guarded deletion, archive confirmation, persisted archived:true, awaiting_input status and workspace navigation assertions. Missing, skipped, retried, incomplete, setup or differently failing execution remains blocking.",
-    "failureMessageIncludes": [
-      "expect(received).toMatchObject(expected)",
-      "\"archived\": true",
-      "\"archived\": false",
-      "\"status\": \"awaiting_input\""
-    ]
-  },
-  {
     "runner": "packaged-desktop",
     "file": "clients/desktop/src/e2e/upgrade/packaged-upgrade-budget.p1.spec.ts",
     "name": "local-storage > completes the upgrade, opens the project and persists an edit within the upgrade budget",

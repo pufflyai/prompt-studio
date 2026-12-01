@@ -115,7 +115,9 @@ export const createOAuthCodeFixture = async () => {
         tid: tenant,
         ver: "2.0",
         name: "Fixture owner",
-        email: "owner@fixture.test",
+        ...(provider === "google" || query.get("scope")?.split(" ").includes("email")
+          ? { email: "owner@fixture.test" }
+          : {}),
         email_verified: provider === "google",
         nonce: query.get("nonce"),
         iat: Math.floor(Date.now() / 1000),

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
-import { defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
+import { type CommandContext, defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
 import { captureArmedProfile } from "./armed-profile";
 import { diagnosticsChanged } from "./events";
 import { captureFiles, diagnosticDirectory, missingCapture } from "./files";
@@ -14,6 +14,34 @@ const filesOf = (ctx: Pick<Context, "projectId">, directory = diagnosticDirector
   return captureFiles(directory, ctx.projectId);
 };
 const changed = (ctx: Context) => ctx.events.emit(diagnosticsChanged, {});
+
+const collectDiagnostic = (
+  ctx: Pick<CommandContext, "diagnostics" | "signal">,
+  record: DiagnosticRecord,
+  files: ReturnType<typeof captureFiles>,
+) => {
+  const { diagnostics, signal } = ctx;
+  const { id, armed, kind, seconds } = record;
+  if (armed) {
+    const durationMs = armed.minutes * 60_000;
+    let pid: number | undefined;
+    const checkpoint = async (data: { pid: number }) => {
+      await files.writeResult(id, data);
+      if (pid === undefined) {
+        await files.update(id, { pid: data.pid });
+        pid = data.pid;
+      }
+    };
+    if (diagnostics)
+      return diagnostics.capture({ kind: "armed", durationMs, cpuPercent: armed.cpuPercent, signal, checkpoint });
+    return captureArmedProfile({ id, durationMs, thresholdCpuPercent: armed.cpuPercent, signal, checkpoint });
+  }
+  const durationMs = seconds * 1000;
+  // Older compatible hosts ran this extension inside the API and have no capture API.
+  return diagnostics
+    ? diagnostics.capture({ kind, durationMs, signal })
+    : captureProfile({ id, kind, durationMs, signal });
+};
 
 export const readDiagnostic = async (ctx: Context, id: string, directory = diagnosticDirectory()) => {
   const files = filesOf(ctx, directory);
@@ -61,24 +89,17 @@ export const createDiagnosticCommands = (directory = diagnosticDirectory()) => {
       try {
         await files.update(id, {
           startedAt: new Date().toISOString(),
-          pid: process.pid,
+          pid: ctx.diagnostics ? undefined : process.pid,
           hostname: hostname(),
           admissionError: undefined,
         });
         await changed(ctx);
-        const result = record.armed
-          ? await captureArmedProfile({
-              id,
-              durationMs: record.armed.minutes * 60_000,
-              thresholdCpuPercent: record.armed.cpuPercent,
-              signal: ctx.signal,
-              checkpoint: (data) => files.writeResult(id, data),
-            })
-          : await captureProfile({ id, kind: record.kind, durationMs: record.seconds * 1000, signal: ctx.signal });
+        const result = await collectDiagnostic(ctx, record, files);
         ctx.signal?.throwIfAborted();
         await files.writeResult(id, result.data);
-        await files.update(id, { summary: result.summary });
-        return { captureId: id, pid: process.pid, summary: result.summary };
+        const { pid } = result.data;
+        await files.update(id, { pid, summary: result.summary });
+        return { captureId: id, pid, summary: result.summary };
       } finally {
         await files.update(id, { finishedAt: new Date().toISOString() });
         await files.prune();

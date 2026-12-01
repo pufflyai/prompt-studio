@@ -25,7 +25,7 @@ export const verifyPackagedDocumentState = async (page: Page, origin: string, pr
       url(document, route, section),
     );
   await page.goto(url("a"));
-  const main = page.locator('[data-workbench-panel-header="main"]');
+  const main = page.locator('[data-workbench-tab-tray="main"]');
   const optional = main.getByRole("tab", { name: "Optional panel", exact: true });
   await expect(optional).toBeVisible();
   await main.getByRole("tab", { name: "Section", exact: true }).click();

@@ -7,7 +7,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { createHeadersModule } from "./module";
 
-test("navigation shows resource breadcrumbs only for dedicated pages", async () => {
+test("navigation shows breadcrumbs for both tabbed and standalone pages", async () => {
   const w = createWorkbench();
   const ref = (id: string) => ({ kind: "page" as const, extensionId: "test.headers", id });
   w.modes.registerMode({ id: "project", activate() {} });
@@ -61,7 +61,7 @@ test("navigation shows resource breadcrumbs only for dedicated pages", async () 
         </EnvironmentProvider>,
       );
     });
-    expect(breadcrumbs()).toHaveLength(0);
+    expect(breadcrumbs()).toHaveLength(1);
     await act(async () => {
       w.pageLocations.navigate({ kind: "page", page: ref("detail") });
     });
@@ -69,7 +69,7 @@ test("navigation shows resource breadcrumbs only for dedicated pages", async () 
     await act(async () => {
       w.pageLocations.navigate({ kind: "page", page: ref("home") });
     });
-    expect(breadcrumbs()).toHaveLength(0);
+    expect(breadcrumbs()).toHaveLength(1);
   } finally {
     await act(async () => renderer?.unmount());
     await w.dispose();

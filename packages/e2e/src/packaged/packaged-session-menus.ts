@@ -57,9 +57,7 @@ const startNewSessionInViewer = async (page: Page, preview: Locator, workspaceNa
   const workspaceUrl = page.url();
   await preview.focus();
   await page.keyboard.press("ControlOrMeta+Alt+s");
-  const draft = page
-    .locator('[data-workbench-panel-header="main"]')
-    .getByRole("tab", { name: "New session", exact: true });
+  const draft = page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "New session", exact: true });
   await expect(draft).toHaveAttribute("aria-selected", "true");
   await expect(page).toHaveURL(workspaceUrl);
   await expect(

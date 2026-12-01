@@ -8,7 +8,6 @@ import { useFloatingMenu } from "../panel-menu/floating-menu-context";
 import { useModeChrome } from "../region/mode-chrome";
 import { PanelDragHeader, usePanelPositionActions } from "../region/panel-position-controls";
 import { WorkbenchRegion } from "../region/region";
-import { WorkbenchRegionTabs } from "../region/region-tabs";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
@@ -59,31 +58,16 @@ const WorkbenchNavigationControls = (props: { workbench: WorkbenchCore }) => {
   );
 };
 
-const MainHeaderIdentity = (props: {
-  workbench: WorkbenchCore;
-  tabbed: boolean;
-  hasNav: boolean;
-  hasMainHeader: boolean;
-}) => {
-  const { workbench, tabbed, hasNav, hasMainHeader } = props;
+const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; hasMainHeader: boolean }) => {
+  const { workbench, hasNav, hasMainHeader } = props;
   return (
     <>
-      {" "}
-      {tabbed ? <WorkbenchRegionTabs workbench={workbench} region="main" /> : null}
-      {!hasNav && !tabbed ? (
+      {!hasNav ? (
         <Box h="full" minW="0" maxW="60%" overflow="hidden">
           <WorkbenchBreadcrumbView workbench={workbench} />
         </Box>
       ) : null}
-      <HStack
-        display={tabbed ? "none" : "flex"}
-        data-workbench-breadcrumb-action-slot=""
-        flexShrink={0}
-        gap="2xs"
-        h="6"
-        justifyContent="center"
-        minW="6"
-      >
+      <HStack data-workbench-breadcrumb-action-slot="" flexShrink={0} gap="2xs" h="6" justifyContent="center" minW="6">
         <WorkbenchBreadcrumbActions workbench={workbench} />
       </HStack>
       <Box flex={hasMainHeader ? "1" : "0"} h="full" minW="0" overflow="hidden">
@@ -94,12 +78,12 @@ const MainHeaderIdentity = (props: {
   );
 };
 
-const MainPageControls = (props: { workbench: WorkbenchCore; tabbed: boolean; fillTabSpace: boolean }) => {
-  const { workbench, tabbed, fillTabSpace } = props;
-  if (tabbed) return fillTabSpace ? <Box flex="1" minW="0" /> : null;
+const MainPageControls = (props: { workbench: WorkbenchCore; tabbed: boolean; fillsHeader: boolean }) => {
+  const { workbench, tabbed, fillsHeader } = props;
+  if (tabbed && fillsHeader) return null;
   return (
     <Box flex="1" minW="0" h="full">
-      <WorkbenchContentHeader workbench={workbench} panel="main" inlinePage />
+      {!tabbed ? <WorkbenchContentHeader workbench={workbench} panel="main" inlinePage /> : null}
     </Box>
   );
 };
@@ -117,12 +101,10 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
     (state) => !isSingleViewPage(state.pages[state.activePageId ?? ""]),
   );
   const menus = useFloatingMenu();
-  const border = useWorkbenchStore(
-    workbench.layout.store,
-    () => tabbed || workbench.layout.getRegionHeaderBorderBottom("nav"),
-  );
+  const border = useWorkbenchStore(workbench.layout.store, () => workbench.layout.getRegionHeaderBorderBottom("nav"));
   const chrome = useModeChrome(workbench, "nav");
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
+  const navFillsHeader = Boolean(chrome && hasNav && !fullscreen);
 
   const hasParticipants = useWorkbenchStore(workbench.presence.store, (state) => state.participants.length > 0);
   const positionActions = usePanelPositionActions(workbench, "main");
@@ -161,9 +143,9 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
           <WorkbenchRegion workbench={workbench} region="nav" title="Nav Chrome" />
         </Box>
         <Box display={chrome !== undefined || fullscreen ? "none" : "contents"}>
-          <MainHeaderIdentity workbench={workbench} tabbed={tabbed} hasNav={hasNav} hasMainHeader={hasMainHeader} />
+          <MainHeaderIdentity workbench={workbench} hasNav={hasNav} hasMainHeader={hasMainHeader} />
         </Box>
-        <MainPageControls workbench={workbench} tabbed={tabbed} fillTabSpace={fullscreen || chrome === false} />
+        <MainPageControls workbench={workbench} tabbed={tabbed} fillsHeader={navFillsHeader} />
         <WorkbenchPresence workbench={workbench} />
         {panelControls && !fullscreen ? <WorkbenchPanelToggles workbench={workbench} /> : null}
         {!fullscreenControlsInTitleBar && (panelControls || fullscreen) ? (
