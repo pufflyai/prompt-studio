@@ -21,6 +21,7 @@ import {
   validateIndexes,
   validatePredicate,
 } from "./record-query";
+import { indexedRecordMatches } from "./record-query-collection";
 import { loadQueryIndexDependencies } from "./record-query-dependencies";
 import { relatedQueryIndexes, requestedRecordIndex, validateRelatedQueryFields } from "./record-query-options";
 import { compareRecordQueryText } from "./record-query-text-order";
@@ -65,7 +66,7 @@ const memoryPredicate = (
             (record) =>
               !record.deleted &&
               (!index.identity || Boolean(recordQueryIdentity(index, record, identities))) &&
-              (index.prefix === undefined || record.recordId.startsWith(index.prefix)) &&
+              indexedRecordMatches(index, record, saved) &&
               selection.on.every((join) => {
                 const left = fields(join.sourceField);
                 const right = read(index, record, join.relatedField);
@@ -185,7 +186,7 @@ export const createMemoryRecordQueries = (
             (record) =>
               !record.deleted &&
               (!index.identity || Boolean(recordQueryIdentity(index, record, identities))) &&
-              (index.prefix === undefined || record.recordId.startsWith(index.prefix)) &&
+              indexedRecordMatches(index, record, saved) &&
               predicate.matches({ index, record }, query.where),
           )
           .map((record) => ({ record, recordId: record.recordId, values: values(record) }))
@@ -232,7 +233,7 @@ export const createMemoryRecordQueries = (
           (record) =>
             !record.deleted &&
             (!index.identity || Boolean(recordQueryIdentity(index, record, identities))) &&
-            (index.prefix === undefined || record.recordId.startsWith(index.prefix)) &&
+            indexedRecordMatches(index, record, saved) &&
             predicate.matches({ index, record }, query.where),
         );
         return memoryRecordAggregate(
