@@ -1,16 +1,14 @@
 import type {
-  AccountDevice,
   ExtensionContextBase,
   ExtensionSession,
   KanbanRendererAttributeDescriptor,
   ResourceListRendererRow,
 } from "@pstdio/sdk/extensions";
-import { l10n, resourceKey } from "@pstdio/sdk/extensions";
-import { groupDevices, sessionTarget, workspaceKind, workspaceResource, workspaceTarget } from "./model";
-import { workspaceCommands } from "./refs";
+import { resourceKey } from "@pstdio/sdk/extensions";
+import { type Device, deviceGroupAttribute, workspaceDeviceGroups } from "./device-groups";
+import { sessionTarget, workspaceKind, workspaceResource, workspaceTarget } from "./model";
 import { relatedChips } from "./related-chips";
 
-type Device = Pick<AccountDevice, "id" | "name" | "online" | "current" | "lastSeenAt">;
 export const listSessions = async (ctx: ExtensionContextBase, workspaceId?: string) => {
   const items: ExtensionSession[] = [];
   let cursor: string | undefined;
@@ -21,14 +19,10 @@ export const listSessions = async (ctx: ExtensionContextBase, workspaceId?: stri
   } while (cursor);
   return items;
 };
-export const readDevices = async (ctx: ExtensionContextBase) => {
+const readDevices = async (ctx: ExtensionContextBase) => {
   const local = await ctx.workspaces.getCapacity();
-  let devices: Device[] = [];
-  try {
-    devices = await ctx.account.devices();
-  } catch {
-    /* Local work remains usable while Cloud is unavailable. */
-  }
+  const roster = await ctx.account.devices().catch(() => undefined);
+  const devices: Device[] = [...(roster ?? [])];
   if (!devices.some((device) => device.id === local.deviceId))
     devices.push({
       id: local.deviceId,
@@ -37,7 +31,7 @@ export const readDevices = async (ctx: ExtensionContextBase) => {
       current: true,
       lastSeenAt: new Date().toISOString(),
     });
-  return { local, devices };
+  return { local, devices, rosterAvailable: roster !== undefined };
 };
 const sessionIcon = (status: string) => {
   if (status === "running") return "loader-circle";
@@ -55,45 +49,14 @@ export const sessionRows = (sessions: ExtensionSession[], projectId: string): Re
     attributes: { status: session.status, harness: session.agent ?? "", date: session.createdAt },
   }));
 export const queryWorkspaces = async (ctx: ExtensionContextBase) => {
-  const [workspaces, { local, devices }] = await Promise.all([ctx.workspaces.list(), readDevices(ctx)]);
-  for (const workspace of workspaces)
-    if (workspace.device && !devices.some((device) => device.id === workspace.device!.id))
-      devices.push({
-        id: workspace.device.id,
-        name: workspace.device.name,
-        current: false,
-        online: false,
-        lastSeenAt: workspace.updatedAt ?? "",
-      });
-  const ordered = groupDevices(devices);
+  const [workspaces, { local, devices, rosterAvailable }] = await Promise.all([
+    ctx.workspaces.list(),
+    readDevices(ctx),
+  ]);
+  const { deviceOptions, groupOptions, groupIdByDevice } = workspaceDeviceGroups(devices, workspaces, rosterAvailable);
   const attributes: KanbanRendererAttributeDescriptor[] = [
-    {
-      id: "device",
-      label: "Device",
-      groupable: true,
-      filterable: true,
-      type: {
-        kind: "enum",
-        options: ordered.map((device) => {
-          return {
-            value: device.id,
-            label: device.name,
-            icon: "monitor",
-            contextMenuActions: [
-              ...(device.current
-                ? [
-                    {
-                      id: "create",
-                      label: l10n("action.create", "Create workspace"),
-                      action: { kind: "command" as const, target: { command: workspaceCommands.create } },
-                    },
-                  ]
-                : []),
-            ],
-          };
-        }),
-      },
-    },
+    { id: "device", label: "Device", filterable: true, type: { kind: "enum", options: deviceOptions } },
+    { id: deviceGroupAttribute, label: "Device", groupable: true, type: { kind: "enum", options: groupOptions } },
     {
       id: "type",
       label: "Type",
@@ -138,22 +101,26 @@ export const queryWorkspaces = async (ctx: ExtensionContextBase) => {
   const related: Awaited<ReturnType<typeof ctx.resources.resolveOpenings>> = [];
   for (let index = 0; index < refs.length; index += 100)
     related.push(...(await ctx.resources.resolveOpenings(refs.slice(index, index + 100))));
-  const rows: ResourceListRendererRow[] = workspaces.map((workspace) => ({
-    id: workspace.id,
-    title: workspace.name || workspace.shorthand || workspace.id,
-    icon: workspaceResource(workspace, ctx.project.id).icon,
-    target: workspaceTarget(workspace, ctx.project.id),
-    resource: workspaceResource(workspace, ctx.project.id),
-    attributes: {
-      id: workspace.shorthand ?? workspace.id,
-      device: workspace.device?.id ?? local.deviceId,
-      type: workspaceKind(workspace),
-      date: workspace.createdAt ?? "",
-      related: relatedChips(
-        links.filter((link) => link.source.id === workspace.id).map((link) => link.target),
-        related,
-      ),
-    },
-  }));
+  const rows: ResourceListRendererRow[] = workspaces.map((workspace) => {
+    const device = workspace.device?.id ?? local.deviceId;
+    return {
+      id: workspace.id,
+      title: workspace.name || workspace.shorthand || workspace.id,
+      icon: workspaceResource(workspace, ctx.project.id).icon,
+      target: workspaceTarget(workspace, ctx.project.id),
+      resource: workspaceResource(workspace, ctx.project.id),
+      attributes: {
+        id: workspace.shorthand ?? workspace.id,
+        device,
+        [deviceGroupAttribute]: groupIdByDevice.get(device) ?? device,
+        type: workspaceKind(workspace),
+        date: workspace.createdAt ?? "",
+        related: relatedChips(
+          links.filter((link) => link.source.id === workspace.id).map((link) => link.target),
+          related,
+        ),
+      },
+    };
+  });
   return { rows, attributes };
 };
