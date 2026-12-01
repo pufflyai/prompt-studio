@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { registrySourceRef } from "pstdio-extensions/distribution";
 import { createExtensionUpgradeService } from "../../services/extension-upgrade-service";
-import type { InstallExtensionSourceInput } from "./install-extension-source";
 import { loadExtensionCatalog } from "./extension-catalog";
+import type { InstallExtensionSourceInput } from "./install-extension-source";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -115,7 +115,7 @@ test("a verified Git pin replaces only the matching host registry package on an 
   try {
     const source = {
       id: "installed",
-      install_name: entry.installName,
+      install_name: "personal-notes",
       extension_id: entry.extensionId,
       source_kind: "registry",
       source_path: "/fixture/notes",
@@ -141,6 +141,7 @@ test("a verified Git pin replaces only the matching host registry package on an 
     expect(await service.canUpgrade(source)).toBe(true);
     await expect(service.upgrade("project", "instance")).rejects.toThrow("Recorded install");
     expect(observed).toMatchObject({
+      installName: "personal-notes",
       expectedIdentity: entry.extensionId,
       ref: pin,
       originSource: { kind: "release", origin: entry.origin },
@@ -170,6 +171,15 @@ test("a verified Git pin replaces only the matching host registry package on an 
     source.source_kind = "git";
     source.source_ref = "https://other.example.test/notes@" + pin + "#notes";
     expect(await serviceFor(signed).canUpgrade(source)).toBe(false);
+
+    // A name-only Git entry still selects its signed commit, even on a registry-based host.
+    const nameOnly = await load(envelope(2, { extensions: [{ ...entry, extensionId: undefined }] }));
+    source.install_name = entry.installName;
+    source.source_ref = entry.origin.url + "@" + "b".repeat(40) + "#" + entry.origin.path;
+    await expect(serviceFor(nameOnly).upgrade("project", "instance")).rejects.toThrow("Recorded install");
+    expect(observed).toMatchObject({ ref: pin, expectedIdentity: entry.extensionId });
+    source.source_ref = entry.origin.url + "@" + pin + "#" + entry.origin.path;
+    expect(await serviceFor(nameOnly).canUpgrade(source)).toBe(false);
   } finally {
     await registry.stop(true);
   }

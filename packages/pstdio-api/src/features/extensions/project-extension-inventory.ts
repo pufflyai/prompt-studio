@@ -13,6 +13,8 @@ export const listProjectExtensionInventory = async (
   signal?: AbortSignal,
 ) => {
   signal?.throwIfAborted();
+  // Every availability decision and marketplace row belongs to the same verified catalog read.
+  const catalog = await (deps.extensionUpgradeService?.getCatalog?.() ?? getExtensionCatalog());
   const key = (source: { id: string; source_path: string }) => `${source.id}\0${source.source_path}`;
   const hashes = new Map<string, string | null>();
   let records = await deps.extensionService.listProjectExtensionInstances(projectId);
@@ -45,8 +47,6 @@ export const listProjectExtensionInventory = async (
     projectId,
     installedRecords.map(({ installedSource }) => installedSource),
   );
-  // Every availability decision and marketplace row belongs to the same verified catalog read.
-  const catalog = await (deps.extensionUpgradeService?.getCatalog?.() ?? getExtensionCatalog());
   const extensions = await Promise.all(
     installedRecords.map(async ({ instance, installedSource }) => {
       const restriction = restrictions.get(installedSource.id);

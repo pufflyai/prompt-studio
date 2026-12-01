@@ -99,6 +99,7 @@ test("each inventory reads one catalog for all upgrade decisions, alternatives a
   const app = await createTestApp();
   try {
     const project = await app.deps.projectService.create({ name: "Catalog snapshot" });
+    app.deps.accountService.readCachedManagedProjectPolicy = async () => [];
     const entries = ["first", "second"].map((name) => ({
       installName: name,
       extensionId: `test.${name}`,

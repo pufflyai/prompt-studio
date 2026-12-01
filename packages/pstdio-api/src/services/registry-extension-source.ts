@@ -68,6 +68,8 @@ export const createRegistryExtensionSource = (
   };
   return {
     fromHostRegistry,
+    isCustom: (source: RegistryUpgradeSource & { extension_id?: string }) =>
+      Boolean(registryFor(source)) && !fromHostRegistry(source),
     upgradeTarget,
     matches: (source: RegistryUpgradeSource) => registryFor(source) !== null,
     canUpgrade: async (source: RegistryUpgradeSource) => {
