@@ -1,7 +1,13 @@
 import { createPrivateKey, generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
-import { catalogPayload, catalogTrust, signedCatalogBytes, verifySignedCatalog } from "pstdio-extensions/distribution";
+import {
+  catalogPayload,
+  catalogTrust,
+  serializeSignedCatalog,
+  signedCatalogBytes,
+  verifySignedCatalog,
+} from "pstdio-extensions/distribution";
 
 export const catalogCommand = (args: string[]) => {
   const [command, first, second, third, fourth] = args;
@@ -21,10 +27,8 @@ export const catalogCommand = (args: string[]) => {
     catalogPayload(bytes);
     const key = createPrivateKey(readFileSync(second));
     if (key.asymmetricKeyType !== "ed25519") throw new Error("Expected an Ed25519 signing key.");
-    const signature = sign(null, signedCatalogBytes(bytes), key).toString("base64");
-    writeFileSync(fourth, JSON.stringify({ version: 1, keyId: first, payload: bytes.toString("base64"), signature }), {
-      flag: "wx",
-    });
+    const signature = sign(null, signedCatalogBytes(bytes), key);
+    writeFileSync(fourth, serializeSignedCatalog(first, bytes, signature), { flag: "wx" });
     return;
   }
   if (command === "verify" && first && second && third && args.length === 4) {

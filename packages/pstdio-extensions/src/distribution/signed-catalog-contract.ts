@@ -96,9 +96,25 @@ export const catalogPayload = (bytes: Buffer, now = Date.now()) => {
   }
 };
 
+const checkEnvelopeSize = (text: string) => {
+  if (Buffer.byteLength(text) > MAX_RESPONSE_BYTES) throw new Error("Signed catalog exceeds the envelope size limit.");
+};
+
+export const serializeSignedCatalog = (keyId: string, payload: Buffer, signature: Buffer) => {
+  const envelope = envelopeSchema.parse({
+    version: 1,
+    keyId,
+    payload: payload.toString("base64"),
+    signature: signature.toString("base64"),
+  });
+  const text = JSON.stringify(envelope);
+  checkEnvelopeSize(text);
+  return text;
+};
+
 export const verifySignedCatalog = (text: string, trust: ReturnType<typeof catalogTrust>) => {
   try {
-    if (Buffer.byteLength(text) > MAX_RESPONSE_BYTES) throw new Error();
+    checkEnvelopeSize(text);
     const env = envelopeSchema.parse(JSON.parse(text));
     const key = trust.keys.get(env.keyId);
     const bytes = decode(env.payload);

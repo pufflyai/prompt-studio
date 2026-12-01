@@ -12,6 +12,7 @@ export {
   catalogPayload,
   catalogTrust,
   catalogUrl,
+  serializeSignedCatalog,
   signedCatalogBytes,
   verifySignedCatalog,
 } from "./signed-catalog-contract";
