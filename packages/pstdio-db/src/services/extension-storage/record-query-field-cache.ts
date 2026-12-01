@@ -10,7 +10,7 @@ const bindings = new WeakMap<
     fields: Map<string, string>;
     predicates: PredicateCache;
     shared: Set<string>;
-    requiredRelatedFields?: Set<string>;
+    requiredLookups?: Set<string>;
   }
 >();
 
@@ -45,7 +45,7 @@ const sharedPredicates = (index: StorageRecordIndex, unconditional: Set<string>)
 export const createQueryFieldCache = (
   original: StorageRecordIndex,
   selected: readonly string[],
-  options?: { keepRelatedDependenciesLazy: boolean },
+  options?: { keepLookupDependenciesLazy: boolean },
 ) => {
   const index = { ...original };
   const textOrder = recordQueryTextOrders.get(original);
@@ -58,7 +58,7 @@ export const createQueryFieldCache = (
     fields,
     predicates,
     shared: sharedPredicates(original, unconditional),
-    requiredRelatedFields: options?.keepRelatedDependenciesLazy ? unconditional : undefined,
+    requiredLookups: options?.keepLookupDependenciesLazy ? unconditional : undefined,
   });
   return { index, fields, predicates };
 };
@@ -87,12 +87,7 @@ export const cachedQueryFieldSql = (index: StorageRecordIndex, name: string, ali
   // Compile outer conditions against cached leaves.
   if (!field || (!field.format && (field.cases || field.expression))) return;
   // Related dependencies can occur inside an expression branch that never runs.
-  if (
-    binding.requiredRelatedFields &&
-    (field.lookup || name === index.hierarchy?.breadcrumbField) &&
-    !binding.requiredRelatedFields.has(name)
-  )
-    return;
+  if (field.lookup && binding.requiredLookups && !binding.requiredLookups.has(name)) return;
   const { fields } = binding;
   let column = fields.get(name);
   if (!column) {

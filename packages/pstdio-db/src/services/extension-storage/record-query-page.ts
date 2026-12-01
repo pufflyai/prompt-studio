@@ -56,7 +56,7 @@ export const recordPageSql = (
   const cache =
     complex && owner
       ? createQueryFieldCache(index, [...fields, ...(index.orderBy ?? []).map(({ field }) => field)], {
-          keepRelatedDependenciesLazy: true,
+          keepLookupDependenciesLazy: true,
         })
       : undefined;
   if (cache) index = cache.index;
