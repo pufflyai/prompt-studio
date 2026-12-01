@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createSyncSpace, sealUpdate } from "pstdio-sync/encryption";
 import { createLegacyRecordStorage, moveCollection, storageRecordId } from "pstdio-sync/records";
-import { createRecordStreamSync } from "pstdio-sync/relay";
+import { createRecordStreamSync, encodeRecordFrame, recordFrameLimit } from "pstdio-sync/relay";
 import { createDb } from "../../db/connection.pglite";
 import { projects, records, storage_ordered_operations, owners as storageOwners } from "../../db/schemas.pg";
 import { captureDocumentFiles, restoreDocumentBackup } from "./document-history.fixture";
@@ -33,11 +33,12 @@ const peers = async (count = 2, options: { checkpoints?: boolean } = {}) => {
       .values({ id: projectId, name: "Tickets", shorthand: "T", created_at: now, updated_at: now });
     const service = createDocumentStorageDBService(db);
     const records = service.open({ owner }).records;
+    const store = service.documents.recordStream(owner);
     const sync = createRecordStreamSync({
       space,
       documentId,
       relay,
-      store: service.documents.recordStream(owner),
+      store,
       // Compacting after every update makes a returning device adopt a checkpoint instead of the stream.
       ...(options.checkpoints ? { limits: { bytes: Number.MAX_SAFE_INTEGER, updates: 0 } } : {}),
       quarantine: async (failure) => {
@@ -52,9 +53,9 @@ const peers = async (count = 2, options: { checkpoints?: boolean } = {}) => {
     const moved = async (id: string) => (await record(id)).value;
     const itemId = (id: string) => storageRecordId(["project", projectId, "collection", "tickets"], id);
     const old = (id: string) => records.read(itemId(id));
-    return { db, records, sync, tickets, move, record, moved, old, itemId };
+    return { db, records, sync, store, tickets, move, record, moved, old, itemId };
   };
-  return Object.assign(await Promise.all(Array.from({ length: count }, device)), { wire });
+  return Object.assign(await Promise.all(Array.from({ length: count }, device)), { wire, space, documentId });
 };
 type Device = Awaited<ReturnType<typeof peers>>[number];
 const syncAll = async (devices: Device[], rounds = 2) => {
@@ -336,4 +337,39 @@ test("adopting an accepted checkpoint receipt recovers its skipped edit and comp
   await syncAll([restored, mover], 4);
   expect(await mover.moved("a")).toEqual({ title: "Recovered" });
   expect((await mover.records.read(companion)).value).toEqual({ saved: true });
+});
+
+test("a compacted save is forwarded before a later save in the checkpoint tail", async () => {
+  const devices = await peers(2, { checkpoints: true });
+  const [mover, offline] = devices;
+  await mover.tickets.set("a", { title: "Original" });
+  await syncAll(devices);
+  await mover.move();
+  await mover.sync.synchronize();
+  for (const title of ["First", "Second"])
+    await offline.records.commit({
+      operationId: title,
+      edits: [{ recordId: offline.itemId("a"), set: { "/value/title": title } }],
+    });
+
+  // Deliver the author's two pending admissions separately while the author stays disconnected.
+  const entries = await offline.store.outbox(recordFrameLimit);
+  expect(entries).toHaveLength(2);
+  const publish = async (entry: (typeof entries)[number]) =>
+    devices.wire.relay.update(
+      await sealUpdate(
+        devices.space,
+        devices.documentId,
+        encodeRecordFrame({ format: "ordered", records: entry.records, assets: [] }),
+        [],
+      ),
+    );
+  await publish(entries[0]!);
+  await mover.sync.synchronize();
+  devices.wire.trim();
+  const last = await publish(entries[1]!);
+  expect(last.sequence).toBe(devices.wire.latest()!.through + 1);
+
+  await syncAll([offline, mover], 3);
+  for (const device of devices) expect(await device.moved("a")).toEqual({ title: "Second" });
 });

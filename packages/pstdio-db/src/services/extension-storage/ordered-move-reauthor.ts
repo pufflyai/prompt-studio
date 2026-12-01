@@ -133,15 +133,20 @@ export const createDisplacedSaves = (owner: StorageOwner) => {
       // A checkpoint settles pending saves without the stream path, so note its refusals here.
       const pending = await pendingOwnOperations(input.journal);
       const merged = await adoptOrderedCheckpoint(input);
-      const saves = notes.get(input.tx) ?? [];
-      // Saves admitted in the checkpoint's tail were already noted on the stream path.
-      const noted = new Set(saves.map((save) => save.operation.operationId));
+      // Merge tail decisions and compacted receipts in the original journal order.
+      const tail = new Map((notes.get(input.tx) ?? []).map((save) => [save.operation.operationId, save]));
+      const saves: DecidedOwnSave[] = [];
       for (const operation of pending) {
         const outcome = await input.journal.outcome(operation.operationId);
         if (!outcome) continue;
         if (outcome.state === "refused" && operation.operationId.startsWith("move:"))
           await rememberMoveOrigins(input.journal, input.tx, owner, operation, pending);
-        if (noted.has(operation.operationId)) continue;
+        const noted = tail.get(operation.operationId);
+        if (noted) {
+          saves.push(noted);
+          tail.delete(operation.operationId);
+          continue;
+        }
         if (outcome.state === "refused") {
           saves.push({ operation, refused: true, skipped: new Set() });
         } else {
@@ -150,7 +155,7 @@ export const createDisplacedSaves = (owner: StorageOwner) => {
           await noteCheckpointDisplacement(input.journal, operation, saves);
         }
       }
-      notes.set(input.tx, saves);
+      notes.set(input.tx, [...saves, ...tail.values()]);
       const queued = await settle(input.journal, input.tx, merged.recordIds);
       if (!queued.size) return merged;
       const saved = await rebaseOrderedProjection(input.journal, input.tx, owner, [...queued]);
