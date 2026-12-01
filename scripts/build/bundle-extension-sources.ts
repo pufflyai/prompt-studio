@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { BundledExtensionSources } from "pstdio-extensions/distribution";
 import { buildReleaseRuntimeArtifact } from "./release-runtime-artifact";
 
-import { extensionSourceRevision } from "./extension-source-revision";
+import { extensionSourceGit, extensionSourceRevision } from "./extension-source-revision";
 
 // These built-in tools can be needed before existing 0.46–0.48 projects are usable.
 const upgradeTools = new Set([
@@ -38,7 +38,7 @@ export const bundleExtensionSources = async (root: string) => {
   try {
 
     const archive = join(snapshot, "extensions.tar");
-    execFileSync("git", ["archive", "--output", archive, commit, "extensions"], { cwd: root });
+    extensionSourceGit(root, ["archive", "--output", archive, commit, "extensions"]);
     execFileSync("tar", ["-xf", archive, "-C", snapshot]);
 
     for (const entry of catalog.extensions) {
