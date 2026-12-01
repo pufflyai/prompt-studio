@@ -113,7 +113,7 @@ export const playwrightQuarantineSelection = (
   const files = selected.map((entry) => relative(testDirectory, entry.file).replaceAll("\\", "/"));
   const alternatives = selected.map((entry, index) => {
     const file = files[index]!.split("/").map(escapeRegex).join("[\\\\/]");
-    return `(?:^| )${file} (?:.* )?${escapeRegex(entry.name)}(?:\\s+@\\S+)*$`;
+    return `(?:^| )${file} (?:.* )?${escapeRegex(entry.name.replaceAll(" > ", " "))}(?:\\s+@\\S+)*$`;
   });
   const pattern = new RegExp(alternatives.join("|") || "(?!)");
   return {

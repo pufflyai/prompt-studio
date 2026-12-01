@@ -115,6 +115,20 @@
     ]
   },
   {
+    "runner": "packaged-desktop",
+    "file": "clients/desktop/src/e2e/upgrade/packaged-upgrade-budget.p1.spec.ts",
+    "name": "local-storage > completes the upgrade, opens the project and persists an edit within the upgrade budget",
+    "platforms": ["win32"],
+    "arch": "x64",
+    "owner": "PS-1430",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46535586458/job/142271069708",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142192254714"
+    ],
+    "removalCriteria": "Diagnose the intermittent local-storage upgrade timing: stable run 46535586458 completed launch, project opening and the persisted edit in 41423.213 ms against the unchanged 40000 ms budget after the same case passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a. The case, upgrade seed fixture, native launch and project helpers, upgrade budget, API startup and recovery code, and database implementation are unchanged in source 6a283e33ac5cc4f1be60555ee99306f74ca8b36d. Restore this case to stable after a cause repair and first-attempt native Windows x64 evidence preserving the local-storage fixture, launch/open/save/read workload, all assertions, the 40000 ms budget and every execution allowance. Missing, skipped, retried, incomplete, setup or differently failing execution remains blocking. The history variant remains in the stable lane.",
+    "failureMessageIncludes": ["expect(received).toBeLessThanOrEqual(expected)", "Expected: <= 40000", "Received:"]
+  },
+  {
     "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/desktop-upgrade.p1.spec.ts",
     "name": "shows a downloaded update as a movable status widget and asks before restarting",
