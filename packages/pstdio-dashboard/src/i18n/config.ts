@@ -1,14 +1,36 @@
 import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
-import { SUPPORTED_I18N_CODES } from "./languages";
+import { type DashboardLocalePreference, isDashboardLocalePreference, SUPPORTED_I18N_CODES } from "./languages";
 import resources from "./resources";
+
+const localeStorageKey = "pstdio.locale";
+let localePreference: DashboardLocalePreference = "system";
+try {
+  const saved = globalThis.localStorage?.getItem(localeStorageKey);
+  if (isDashboardLocalePreference(saved)) localePreference = saved;
+} catch {
+  // Locale selection remains available for the lifetime of the dashboard when storage is disabled.
+}
+
+export const getDashboardLocalePreference = () => localePreference;
+
+export const setDashboardLocalePreference = async (value: DashboardLocalePreference) => {
+  localePreference = value;
+  try {
+    globalThis.localStorage?.setItem(localeStorageKey, value);
+  } catch {
+    // Use the choice for the current dashboard.
+  }
+  await i18n.changeLanguage(value === "system" ? undefined : value);
+};
 
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
     resources,
+    lng: localePreference === "system" ? undefined : localePreference,
     fallbackLng: {
       "zh-TW": ["zh-Hant"],
       "zh-HK": ["zh-Hant"],

@@ -14,6 +14,7 @@ import jaSettings from "./locales/ja/settings.json";
 import koCommon from "./locales/ko/common.json";
 import koProjects from "./locales/ko/projects.json";
 import koSettings from "./locales/ko/settings.json";
+import svSettings from "./locales/sv/settings.json";
 import zhHansCommon from "./locales/zh-Hans/common.json";
 import zhHansProjects from "./locales/zh-Hans/projects.json";
 import zhHansSettings from "./locales/zh-Hans/settings.json";
@@ -33,6 +34,7 @@ const resources: Resource = {
   fr: createLocaleResources(frCommon, frProjects, frSettings),
   ja: createLocaleResources(jaCommon, jaProjects, jaSettings),
   ko: createLocaleResources(koCommon, koProjects, koSettings),
+  sv: { settings: svSettings },
   "zh-Hans": createLocaleResources(zhHansCommon, zhHansProjects, zhHansSettings),
   "zh-Hant": createLocaleResources(zhHantCommon, zhHantProjects, zhHantSettings),
 };

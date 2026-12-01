@@ -40,6 +40,7 @@ import { getCachedDashboardExtensionMetadata } from "../workbench-extension-cont
 import { createFrameCommandAdapters, webviewCommandSlot } from "./extension-webview-command";
 import { BridgedWebviewSurface, StaticWebviewSurface, type WebviewDescriptor } from "./extension-webview-surfaces";
 import { PausedExtensionView } from "./paused-extension-view";
+import { useWebviewViewerGeneration } from "./use-webview-viewer-generation";
 import type { WebviewLoadingKind } from "./webview-loading";
 
 interface ExtensionWebviewFrameProps {
@@ -84,6 +85,13 @@ const useWebviewLocale = () => {
   return locale;
 };
 export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
+  const identity = props.placement?.placementIdentity;
+  const generation = useWebviewViewerGeneration(props.workbench, identity);
+  if (props.workbench && identity && generation === undefined) return null;
+  return <ActiveExtensionWebviewFrame key={generation} {...props} />;
+};
+
+const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const owner = getRuntimeCollections();
   const queryScope = useDashboardQueryScope();
   const { extensionId, extensionInstanceId, installName, projectId, resource, terminal, title, webview, webviewId } =

@@ -2,6 +2,8 @@ import { useThemePreference } from "@pstdio/ui";
 import type { WorkbenchCore } from "@pstdio/workbench";
 import { useEffect, useRef } from "react";
 import i18n from "@/i18n";
+import { setDashboardLocalePreference } from "@/i18n/config";
+import { isDashboardLocalePreference } from "@/i18n/languages";
 
 export const DashboardHostPreferences = (props: { workbench: WorkbenchCore }) => {
   const { workbench } = props;
@@ -24,7 +26,8 @@ export const DashboardHostPreferences = (props: { workbench: WorkbenchCore }) =>
     const localeAdapter = workbench.preferences.registerValueAdapter("dashboard.locale", {
       get: () => i18n.resolvedLanguage ?? i18n.language,
       set: async (value) => {
-        await i18n.changeLanguage(String(value));
+        if (!isDashboardLocalePreference(value)) throw new Error("Unsupported dashboard locale");
+        await setDashboardLocalePreference(value);
       },
       onDidChange(listener) {
         i18n.on("languageChanged", listener);

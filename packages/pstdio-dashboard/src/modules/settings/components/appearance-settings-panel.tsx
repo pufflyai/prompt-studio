@@ -5,6 +5,7 @@ import type { WorkbenchCore } from "@pstdio/workbench";
 import { openRelatedResourcesPreference } from "@pstdio/workbench/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DashboardLanguageSetting } from "./dashboard-language-setting";
 import { SidePanelBubbleSettings } from "./side-panel-bubble-settings";
 
 // Lists every registered theme, light themes first, like the Change Theme picker.
@@ -37,6 +38,7 @@ export const AppearanceSettingsPanel = (props: { workbench: WorkbenchCore }) => 
 
   return (
     <Stack gap="0">
+      <DashboardLanguageSetting workbench={workbench} />
       <ParamEditorRow
         fullWidth
         param={themeParam}
