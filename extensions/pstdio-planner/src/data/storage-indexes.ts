@@ -55,7 +55,7 @@ export const preparePlannerIndexes = (storage: ExtensionStorageApi): Promise<boo
       await storage.records.defineIndexes(declarations(false));
       prepared.set(storage, false);
     }
-    const legacy = (await storage.records.query({index:probe.name,fields:[],limit:1})).records.length > 0;
+    const legacy = (await storage.records.query({ index: probe.name, fields: [], limit: 1 })).records.length > 0;
     if (prepared.get(storage) !== legacy) {
       await storage.records.defineIndexes(declarations(legacy));
       prepared.set(storage, legacy);
