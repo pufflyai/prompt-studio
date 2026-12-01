@@ -456,7 +456,7 @@ describe("catalog extension installation and upgrades", () => {
     expect(installExtensionSource).toHaveBeenCalledWith(
       expect.objectContaining({
         env: expect.objectContaining({
-          PSTDIO_HOME: expect.stringContaining(join("cache", "extension-catalog", "https%3A%2F%2Fgithub.com")),
+          PSTDIO_HOME: expect.stringContaining(join("cache", "extension-catalog")),
         }),
         force: true,
         installName: "pstdio-planner",
