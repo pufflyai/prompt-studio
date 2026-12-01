@@ -130,6 +130,20 @@ test("a device that already holds a file keeps the relay's copy instead of encry
   expect(compaction.blobIds).toContain(second.puts[0]);
 });
 
+test("a late confirmation cannot replace proof for the current reference", async () => {
+  const first = await device(createRelay());
+  const [report] = await seedReports(first, 1);
+  await first.sync.synchronize();
+  const previous = (await first.references.get(report!.asset.sha256))!;
+  const current = { ...previous, blobId: "replacement-blob-id-0001" };
+  await first.references.set(current);
+  await first.references.hold!([current]);
+  // Frames for the same file can finish out of order.
+  await first.references.hold!([previous]);
+
+  expect(await first.references.held!([previous, current])).toEqual(new Set([current.blobId]));
+});
+
 test("a file whose blob the relay retired before an interrupted founding resumed is uploaded again", async () => {
   const fixture = createRelay();
   const first = await device(fixture);
