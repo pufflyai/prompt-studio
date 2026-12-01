@@ -205,7 +205,7 @@ export const validateSharedOrigin = (value: string) => {
 };
 
 export const fixedConnectionOrigin = (contribution: DeclaredExtensionConnection) => {
-  if ("baseUrl" in contribution && contribution.auth.type !== "oauth" && contribution.baseUrl !== undefined)
+  if ("baseUrl" in contribution && contribution.baseUrl !== undefined)
     return validateSharedOrigin(contribution.baseUrl);
 };
 
