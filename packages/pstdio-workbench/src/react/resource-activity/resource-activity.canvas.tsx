@@ -17,30 +17,33 @@ const createActivity = () => {
       entry: { key: "comment", kind: "comment", body: "Can we keep the retry budget at 30 seconds?" },
       author: teammate,
       createdAt: new Date(Date.now() - 2 * 3600_000).toISOString(),
+      source: resource,
     });
     await api.importEntry(resource, {
       entry: { key: "reply", kind: "comment", body: "Yes, the harness never needs more.", replyToId: comment.id },
       author: localUser,
       createdAt: new Date(Date.now() - 3600_000).toISOString(),
+      source: resource,
     });
     await api.importEntry(resource, {
       entry: { key: "second", kind: "comment", body: "Moved the flaky check into its own job." },
       author: localUser,
       createdAt: new Date(Date.now() - 600_000).toISOString(),
+      source: resource,
     });
   })();
   const binding: ResourceActivityBinding = {
     capabilities: { comments: true },
     api: {
       ...api,
-      list: async (...args) => {
+      query: async (input) => {
         await ready;
-        return api.list(...args);
+        return api.query(input);
       },
       // New comments come from the local user, as they would on this device.
       publish: async (target, input) => {
         const entry = await api.publish(target, input);
-        return api.importEntry(target, { entry: input, author: localUser, createdAt: entry.createdAt });
+        return api.importEntry(target, { entry: input, author: localUser, createdAt: entry.createdAt, source: target });
       },
     },
     watch: async (_resource, input) => {
