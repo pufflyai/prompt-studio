@@ -59,6 +59,15 @@ const writeOAuthFixture = (root: string, providerUrl: URL) => {
   return sourcePath;
 };
 
+const denyConsent = async (call: (path: string, method?: string) => Promise<Response> | Response, oauth: string) => {
+  const { authorizationUrl } = await (await call(oauth, "POST")).json();
+  const consent = await fetch(authorizationUrl, { redirect: "manual" });
+  const callback = new URL(consent.headers.get("location")!);
+  callback.searchParams.delete("code");
+  callback.searchParams.set("error", "access_denied");
+  expect((await call(callback.toString())).status).toBe(400);
+};
+
 test("browser consent enables a named REST connection and a restarted host refreshes it once", async () => {
   const root = mkdtempSync(join(tmpdir(), "pstdio-oauth-"));
   const originalHome = process.env.PSTDIO_HOME;
@@ -177,12 +186,7 @@ test("browser consent enables a named REST connection and a restarted host refre
     const oauth = `/v1/projects/${projectId}/extension-connections/pstdio.oauth-fixture/crm/oauth`;
     expect((await app.app.request(oauth, { method: "POST" })).status).toBe(401);
     expect(await (await call(oauth)).json()).toEqual({ status: "disconnected" });
-    const deniedStart = await (await call(oauth, "POST")).json();
-    const deniedConsent = await fetch(deniedStart.authorizationUrl, { redirect: "manual" });
-    const deniedCallback = new URL(deniedConsent.headers.get("location")!);
-    deniedCallback.searchParams.delete("code");
-    deniedCallback.searchParams.set("error", "access_denied");
-    expect((await app.app.request(deniedCallback)).status).toBe(400);
+    await denyConsent(call, oauth);
     expect(await (await call(oauth)).json()).toEqual({ status: "disconnected", authorizationFailed: true });
     const start = await call(oauth, "POST");
     expect(start.status).toBe(200);
@@ -229,7 +233,9 @@ test("browser consent enables a named REST connection and a restarted host refre
     expect(refreshes).toBe(2);
     await read();
     expect(refreshes).toBe(2);
-    expect(await (await call(oauth)).json()).toMatchObject({ status: "reconnect_required" });
+    expect(await (await call(oauth)).json()).toEqual({ status: "reconnect_required" });
+    await denyConsent(call, oauth);
+    expect(await (await call(oauth)).json()).toEqual({ status: "reconnect_required", authorizationFailed: true });
     expect((await call(oauth, "DELETE")).status).toBe(204);
     expect(await (await call(oauth)).json()).toEqual({ status: "disconnected" });
 

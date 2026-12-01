@@ -74,7 +74,7 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
     <ExtensionOAuthConnectionControls
       label={resolveLocalizableString(definition.label, definition.extensionId, undefined, owner, projectId)}
       status={query.data?.status}
-      authorizationFailed={query.data?.status === "disconnected" && query.data.authorizationFailed}
+      authorizationFailed={query.data && query.data.status !== "connected" && query.data.authorizationFailed}
       busy={busy}
       authorizationUrl={authorizationUrl}
       error={errorNotice}
