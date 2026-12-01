@@ -1,5 +1,5 @@
-import { z } from "@hono/zod-openapi";
 import { canonicalExtensionId, canonicalInstallName } from "pstdio-api-contracts/extension-host";
+import { z } from "zod";
 
 const gitOriginSchema = z.object({
   kind: z.literal("git"),

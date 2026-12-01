@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { type ExtensionCatalog, type ExtensionCatalogEntry, parseExtensionCatalog } from "./extension-catalog-schema";
+import {
+  type ExtensionCatalog,
+  type ExtensionCatalogEntry,
+  parseExtensionCatalog,
+} from "pstdio-extensions/distribution";
 import { loadSignedCatalog } from "./signed-catalog-cache";
 
 export {
@@ -9,7 +13,7 @@ export {
   type ExtensionCatalogEntry,
   type GitExtensionOrigin,
   parseExtensionCatalog,
-} from "./extension-catalog-schema";
+} from "pstdio-extensions/distribution";
 
 import { matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
 import { expandHomePath, resolvePstdioHome } from "pstdio-paths";

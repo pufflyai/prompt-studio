@@ -1,7 +1,8 @@
 import { createHash, createPublicKey, type KeyObject, verify } from "node:crypto";
-import { z } from "@hono/zod-openapi";
+import { z } from "zod";
 import { parseExtensionCatalog } from "./extension-catalog-schema";
-import { MAX_RESPONSE_BYTES } from "./extension-connection-transport";
+
+const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
 const name = z.string().trim().min(1);
 const envelopeSchema = z

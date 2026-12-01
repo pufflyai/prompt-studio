@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import { catalogTrust, catalogUrl, verifySignedCatalog } from "pstdio-extensions/distribution";
 import { withFileMutationLock } from "pstdio-paths";
 import { ResponseBodyLimitError, readBoundedBody } from "./extension-connection-transport";
-import { catalogTrust, catalogUrl, verifySignedCatalog } from "./signed-catalog-contract";
 
 type CatalogFetch = (url: string, init: RequestInit) => Promise<Response>;
 

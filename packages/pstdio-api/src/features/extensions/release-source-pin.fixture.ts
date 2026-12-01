@@ -1,10 +1,7 @@
 // The marker makes this a real packaged runtime even though this fixture omits the large dashboard.
 
-import {
-  loadExtensionCatalog,
-  packagedExtensionCatalog,
-} from "../../../../pstdio-api/src/features/extensions/extension-catalog";
-import { prepareReleaseExtensionSource } from "../../../../pstdio-api/src/features/extensions/extension-source-checkout";
+import { loadExtensionCatalog, packagedExtensionCatalog } from "./extension-catalog";
+import { prepareReleaseExtensionSource } from "./extension-source-checkout";
 
 import marker from "./release-source-pin.txt" with { type: "file" };
 

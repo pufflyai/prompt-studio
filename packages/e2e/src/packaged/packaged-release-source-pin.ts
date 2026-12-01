@@ -3,9 +3,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { extensionSourceRevision } from "../../../../scripts/build/extension-source-revision";
+import { extensionSourceRevision } from "pstdio-scripts/testing";
 
 export const expectPackagedReleaseSourcePin = () => {
   const root = mkdtempSync(join(tmpdir(), "packaged-catalog-pin-"));
@@ -73,7 +73,7 @@ export const expectPackagedReleaseSourcePin = () => {
       ["stable", stable],
       ["nightly", nightly],
     ] as const) {
-      const binary = join(root, style === "stable" ? "stable-cli" : "nightly-cli");
+      const binary = join(root, style + "-cli" + (process.platform === "win32" ? ".exe" : ""));
       execFileSync(process.execPath, [
         "build",
         "--conditions",
@@ -81,7 +81,10 @@ export const expectPackagedReleaseSourcePin = () => {
         "--compile",
         "--define",
         `PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT=${JSON.stringify(revision.commit)}`,
-        join(import.meta.dirname, "fixtures/release-source-pin.ts"),
+        join(
+          dirname(Bun.resolveSync("pstdio-api/app", import.meta.dir)),
+          "features/extensions/release-source-pin.fixture.ts",
+        ),
         "--outfile",
         binary,
       ]);

@@ -1,7 +1,7 @@
 import { createPrivateKey, generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
-import { catalogPayload, catalogTrust, signedCatalogBytes, verifySignedCatalog } from "pstdio-api/signed-catalog";
+import { catalogPayload, catalogTrust, signedCatalogBytes, verifySignedCatalog } from "pstdio-extensions/distribution";
 
 export const catalogCommand = (args: string[]) => {
   const [command, first, second, third, fourth] = args;
