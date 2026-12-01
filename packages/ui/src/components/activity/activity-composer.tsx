@@ -63,15 +63,25 @@ export const ActivityComposer = (props: ActivityComposerProps) => {
     onChange?.(nextValue);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!canSubmit) return;
+  const submit = (text: string) => {
+    if (disabled || !(text.trim() || hasAttachments)) return;
 
-    onSubmit?.(currentValue.trim());
+    onSubmit?.(text.trim());
 
     if (value === undefined) {
       setInternalValue("");
     }
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    submit(currentValue);
+  };
+
+  // Enter submits the editor's own Markdown, so a draft that has not caught up yet is never sent stale.
+  const handleEnter = (markdown: string) => {
+    if (markdown !== currentValue) handleChange(markdown);
+    submit(markdown);
   };
 
   if (variant === "compact")
@@ -87,6 +97,7 @@ export const ActivityComposer = (props: ActivityComposerProps) => {
               disabled={disabled}
               placeholder={placeholder}
               onChange={handleChange}
+              onSubmit={handleEnter}
             />
           </Box>
           <Box css={styles.actions}>
@@ -132,6 +143,7 @@ export const ActivityComposer = (props: ActivityComposerProps) => {
               disabled={disabled}
               placeholder={placeholder}
               onChange={handleChange}
+              onSubmit={handleEnter}
             />
           </Box>
           <HStack gap="2xs" marginTop={isInline ? "0" : "sm"}>
