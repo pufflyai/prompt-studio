@@ -111,6 +111,7 @@
         "oauthDisconnect": "Disconnect",
         "oauthCancel": "Cancel sign-in",
         "oauthStatusFailed": "Could not load connection status.",
+        "oauthAuthorizationFailed": "Sign-in didn’t complete. Try connecting again.",
         "lastCheckOk": "Last check passed ({{status}})",
         "lastCheckFailed": "Last check failed ({{status}})",
         "connect": "Connect",
