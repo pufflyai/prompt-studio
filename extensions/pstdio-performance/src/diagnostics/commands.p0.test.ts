@@ -15,7 +15,7 @@ const directories: string[] = [];
 afterEach(async () => {
   await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
-const setup = async () => {
+const setup = async (diagnostics?: CommandContext["diagnostics"]) => {
   const directory = await mkdtemp(join(tmpdir(), "performance-commands-"));
   directories.push(directory);
   const commands = createDiagnosticCommands(directory);
@@ -33,6 +33,7 @@ const setup = async () => {
       commandId: "diagnostics.test",
       projectId: "project-1",
       signal: controller.signal,
+      diagnostics,
       automation: {
         enqueue: async (request) => {
           if (rejectAdmission) throw new Error("Runtime admission failed");
@@ -80,6 +81,42 @@ const setup = async () => {
     },
   };
 };
+
+test("records the host PID and evidence when a host capture is available", async () => {
+  const hostPid = process.pid + 1;
+  const memory = { rss: 0, heapTotal: 0, heapUsed: 0, external: 0, arrayBuffers: 0 };
+  const summary = {
+    durationMs: 1_000,
+    unit: "samples" as const,
+    total: 0,
+    top: [],
+    memoryBefore: memory,
+    memoryAfter: memory,
+  };
+  const capture = (async (input: { kind: string; durationMs: number; signal?: AbortSignal }) => {
+    expect(input).toMatchObject({ kind: "cpu", durationMs: 1_000, signal: expect.any(AbortSignal) });
+    const now = new Date().toISOString();
+    return {
+      summary,
+      data: {
+        kind: "cpu" as const,
+        pid: hostPid,
+        startedAt: now,
+        finishedAt: now,
+        durationMs: 1_000,
+        memoryBefore: memory,
+        memoryAfter: memory,
+        operations: { channel: "pstdio.diagnostics.operation", events: [], dropped: 0, bytes: 0 },
+      },
+    };
+  }) as NonNullable<CommandContext["diagnostics"]>["capture"];
+  const app = await setup({ capture });
+  const started = await app.commands["diagnostics.start"].run(app.context, { kind: "cpu", seconds: 1 });
+  await app.collect();
+  const exported = await app.commands["diagnostics.export"].run(app.context, { id: started.id });
+  expect(exported.capture).toMatchObject({ pid: hostPid, summary });
+  expect(exported.data).toMatchObject({ pid: hostPid });
+});
 
 test("start, read, list and export share one durable capture and preserve evidence after job expiry", async () => {
   const app = await setup();
