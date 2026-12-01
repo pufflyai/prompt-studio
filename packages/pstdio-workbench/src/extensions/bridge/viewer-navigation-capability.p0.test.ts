@@ -53,6 +53,18 @@ test("webview resource actions can switch their calling viewer", async () => {
   expect(side().resource?.id).toBe("y");
 });
 
+test("switching an open viewer changes its authority without reopening it", async () => {
+  const { w, gate, side } = await setup();
+  const identity = side().placementIdentity!;
+  const generation = w.viewers.getOpenGeneration(identity);
+  const old = w.viewers.captureContext(identity);
+  await gate.call({ method: "navigation.open", params: { target: target("x", "y") } });
+  expect(side().resource?.id).toBe("y");
+  expect(w.viewers.getOpenGeneration(identity)).toBe(generation);
+  expect(old.isViewerCurrent?.()).toBe(false);
+  expect(w.viewers.captureContext(identity).isViewerCurrent?.()).toBe(true);
+});
+
 test("a webview command cannot run in a project different from its captured project", async () => {
   const { w, capabilities } = await setup();
   let ran = false;
