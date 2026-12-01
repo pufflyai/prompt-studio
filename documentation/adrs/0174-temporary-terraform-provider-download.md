@@ -26,7 +26,11 @@ Only the synthetic validation job downloads the pinned provider through a fresh
 release URL, using a unique query per invocation. Verify the archive against the
 exact provider's committed `zh` checksums before placing it in a private Terraform
 filesystem mirror. Terraform then runs its original init, validate and plan with
-the dependency lock read-only. Each download runs once; failures remain blocking.
+the committed provider selection. Init may add its platform's derived `h1`
+checksum to the runner's disposable lock file: validate checks the extracted
+provider with that checksum, while `zh` checksums authenticate the original ZIP.
+These generated runner changes are never committed. Each download runs once;
+failures remain blocking.
 
 ## Limitations
 

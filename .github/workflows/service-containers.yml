@@ -155,7 +155,7 @@ jobs:
       - run: terraform -chdir=infra/terraform fmt -check -recursive
       - name: Prepare the checksum-locked provider with a fresh download address
         run: bun scripts/ci/prepare-terraform-provider.ts "$TF_CLI_CONFIG_FILE"
-      - run: terraform -chdir=infra/terraform/validation init -input=false -lockfile=readonly
+      - run: terraform -chdir=infra/terraform/validation init -input=false
       - run: terraform -chdir=infra/terraform/validation validate
       - name: Plan the module with synthetic inputs and no cloud access
         env:
