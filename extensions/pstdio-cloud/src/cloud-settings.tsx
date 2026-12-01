@@ -142,7 +142,6 @@ const ProjectSync = (props: {
                 </Button>
               </>
             )}
-            {error && <CloudError message={error} onClose={clearError} />}
           </Stack>
         </SimpleCardBody>
       </SimpleCard>
@@ -160,6 +159,7 @@ const ProjectSync = (props: {
           {t("project.localEffect", "Syncing stops on all devices. Each device keeps its copy.")}
         </AlertMessage>
       )}
+      {error && <CloudError inline message={error} onClose={clearError} />}
       <DeleteConfirmationModal
         open={confirming}
         onClose={() => setConfirming(false)}

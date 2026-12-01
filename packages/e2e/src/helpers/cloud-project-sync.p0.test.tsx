@@ -85,3 +85,27 @@ test("a failed request returns to the synced state with its error", async () => 
   expect(view.latest().error).toBe("Cloud is unreachable");
   expect(view.refreshed()).toBe(0);
 });
+
+test("Sync with Cloud supersedes a Make local that has not answered", async () => {
+  const stop = Promise.withResolvers<void>();
+  const view = await mounted(() => stop.promise);
+  await act(async () => view.latest().makeLocal());
+  expect(view.latest().local).toBe(true);
+  await act(async () => view.latest().sync());
+  // The late failure of the superseded request neither reverts nor reports anything.
+  await act(async () => stop.reject(new Error("Cloud is unreachable")));
+  expect(view.latest().local).toBe(false);
+  expect(view.latest().error).toBeUndefined();
+});
+
+test("after Make local settles, the next Cloud status decides even if it is not local", async () => {
+  const stop = Promise.withResolvers<void>();
+  const view = await mounted(() => stop.promise);
+  await act(async () => view.latest().makeLocal());
+  await act(async () => stop.resolve());
+  expect(view.latest().local).toBe(true);
+  // For example another device synced the project again before this one refreshed.
+  await view.update(cloudData({ ...synced }));
+  expect(view.latest().local).toBe(false);
+  expect(view.latest().shown.sync.state).toBe("synced");
+});
