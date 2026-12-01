@@ -6,6 +6,17 @@ export const PAGE_MAIN_SLOT_ID = "$main";
 export const isSingleViewPage = (page: WorkbenchPageContribution | undefined) =>
   page?.main.kind === "view" && page.main.presentation === "page";
 
+export const hasFixedMainTabs = (page: WorkbenchPageContribution | undefined) =>
+  page?.main.kind === "panels" && page.main.fixedTabs === true;
+
+export const isFixedMainSlot = (page: WorkbenchPageContribution | undefined, slot: WorkbenchPageSlot) =>
+  hasFixedMainTabs(page) && slot.region === "main" && slot.item.kind === "view" && slot.item.presence !== "closed";
+
+export const isFixedMainTab = (page: WorkbenchPageContribution | undefined, identity: PlacementIdentity | undefined) =>
+  identity?.kind === "page" &&
+  page?.id === identity.pageId &&
+  page.slots.some((slot) => slot.id === identity.slotId && isFixedMainSlot(page, slot));
+
 export const canOpenPageWithoutResource = (page: WorkbenchPageContribution) =>
   !page.resource || (isSingleViewPage(page) && Boolean(page.main.empty));
 

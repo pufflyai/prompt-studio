@@ -84,6 +84,7 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
     resourceActionsSource.getSnapshot,
   );
   const horizontal = orientation === "horizontal";
+  const inHeader = render.viewId && instance.viewId && render.viewId !== instance.viewId;
   const [focused, setFocused] = useState<string>();
   useWorkbenchStore(workbench.commands.store, (state) => state);
   useWorkbenchStore(workbench.context.store, (state) => state);
@@ -170,6 +171,7 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
           aria-label={title}
           aria-orientation={horizontal ? "horizontal" : "vertical"}
           direction={horizontal ? "row" : "column"}
+          justify={horizontal && inHeader ? "safe flex-end" : undefined}
           align="center"
           gap="xs"
           h={horizontal ? "full" : undefined}

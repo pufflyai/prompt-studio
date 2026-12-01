@@ -2,9 +2,11 @@ import { Box, Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { Header } from "@pstdio/ui";
 import { useState } from "react";
-import { createWorkbench } from "../../core";
+import { createWorkbench, type WorkbenchPanelRenderInput } from "../../core";
 import { openOwnedViewMenu } from "../../core/controllers/panel-menus/open-view-menu";
+import { toActionBarSnapshot } from "../../extensions/contributions/action-bar-snapshot";
 import { Workbench, WorkbenchPanelToggles, WorkbenchThemeProvider } from "..";
+import { WorkbenchActionBar } from "../action-bar/action-bar";
 
 const tool = { kind: "page", extensionId: "preview", id: "tool" } as const;
 const collection = { kind: "page", extensionId: "preview", id: "collection" } as const;
@@ -26,13 +28,13 @@ const Controls = () => {
     </HStack>
   );
 };
-const createHeaderWorkbench = () => {
+const createHeaderWorkbench = (renderHeader = (_input: WorkbenchPanelRenderInput) => <Controls />) => {
   const workbench = createWorkbench({ defaultPage: tool });
   workbench.modes.registerMode({ id: "project", label: "Project", activate: () => undefined });
   workbench.views.registerView({
     id: "toolbar",
     title: "Controls",
-    body: { kind: "react", render: () => <Controls /> },
+    body: { kind: "react", render: renderHeader },
   });
   workbench.views.registerView({
     id: "extensions",
@@ -171,5 +173,44 @@ export const MovableMenuHeader = () => {
         </WorkbenchThemeProvider>
       </Box>
     </Stack>
+  );
+};
+
+export const PageHeaderActions = () => {
+  const [workbench] = useState(() => {
+    const lifetime = new AbortController().signal;
+    return createHeaderWorkbench((render) => (
+      <WorkbenchActionBar
+        render={render}
+        ownerId="preview"
+        lifetime={lifetime}
+        viewId="toolbar"
+        title="Header actions"
+        projectId="header-preview"
+        extensionId="preview"
+        orientation="horizontal"
+        load={async () =>
+          toActionBarSnapshot(
+            {
+              items: [
+                {
+                  id: "open-tools",
+                  icon: "ArrowRight",
+                  label: "Open Tools",
+                  action: { kind: "page", page: collection },
+                },
+              ],
+            },
+            "preview",
+            "header-preview",
+          )
+        }
+      />
+    ));
+  });
+  return (
+    <WorkbenchThemeProvider>
+      <Workbench workbench={workbench} panelControlsPlacement="host" />
+    </WorkbenchThemeProvider>
   );
 };

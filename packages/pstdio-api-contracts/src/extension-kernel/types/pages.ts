@@ -43,6 +43,8 @@ export interface PageMainView extends PlacementPresentation {
 
 export interface PageMainPanels {
   readonly kind: "panels";
+  /** Keep Main limited to its declared, open static tabs. */
+  readonly fixedTabs?: boolean;
   readonly empty?: PagePlaceholder;
   /** Static Main slot, independent static view, or many-resource Main viewer selected on navigation. */
   readonly landing?: string | PlacementRef;
