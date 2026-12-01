@@ -108,6 +108,8 @@ The primary resource watcher owns refreshes for the current page resource. When 
 
 Keep these identities separate when they differ. A file row may open its parent ticket while declaring file-specific `contextMenuActions`. Do not infer its action subject from the destination. Rows with no applicable actions and the navigation background keep the customization menu.
 
+Sidenav rows with a page destination or a web URL offer **Copy link** in their action menu. It copies the row's destination, including any document or source position encoded in the page URL, and leaves the current page open.
+
 ## Document routes and source positions
 
 A routed resource page can declare `document: { metadataKey: "workspaceFilePath" }`. The selected document stays in that ResourceRef metadata field. The shared page URL codec projects only that declared string into the `document` query parameter. Labels, roots, permissions, and other metadata stay out of URLs. Owners hydrate those values and validate document membership before loading content.

@@ -1,3 +1,4 @@
+import { defaultPageResourceCodec } from "@pstdio/sdk/extensions";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import {
   createResourceActionsProject,
@@ -105,6 +106,18 @@ test("copying a failed session reference uses the invoking row and preserves the
   await menuItem(page, "Copy session ID").click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(failed.id);
   await expect(page).toHaveURL(new RegExp(open.id));
+  const openUrl = page.url();
+  await row(page, failed.title).focus();
+  await page.keyboard.press("Shift+F10");
+  await menuItem(page, "Copy link").click();
+  await expect
+    .poll(async () => {
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      const url = URL.parse(copied);
+      return url && defaultPageResourceCodec.fromUri(url.searchParams.get("resource") ?? "")?.id;
+    })
+    .toBe(failed.id);
+  await expect(page).toHaveURL(openUrl);
   await breadcrumbMenu(page);
   await menuItem(page, "Copy session ID").click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(open.id);
