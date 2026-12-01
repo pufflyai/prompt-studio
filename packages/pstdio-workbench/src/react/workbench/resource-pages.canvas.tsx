@@ -7,7 +7,7 @@ import { createResourcePagesWorkbench } from "./resource-pages.fixture";
 export default {
   title: "Product/Workbench/Panels/Movable resource pages",
   description:
-    "Page and tab headers, portable native state, resource reuse and Properties. Uses real workbench controllers with synthetic resources.",
+    "Open Collection to switch views in its tab tray beneath the page breadcrumb. Open a record from Home to compare the standalone page.",
   fullscreen: true,
 } satisfies CanvasMeta;
 

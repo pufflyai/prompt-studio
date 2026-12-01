@@ -14,7 +14,7 @@ const expectOpenNote = async (page: import("@playwright/test").Page, title: stri
   const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
   await expect(breadcrumb.getByRole("link", { name: title, exact: true })).toBeVisible();
   await expect(nativePublicTextEditor(page)).toBeVisible();
-  await expect(page.locator('[data-workbench-panel-header="main"]').getByRole("tab")).toHaveCount(0);
+  await expect(page.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
 };
 
 const executeNoteCommand = async (

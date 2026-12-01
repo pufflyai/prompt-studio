@@ -1,6 +1,7 @@
 import { HStack, IconButton, Tabs } from "@chakra-ui/react";
 import {
   buildTabVisibilityMenuActions,
+  Header,
   ListRow,
   ScopedMenu as Menu,
   PANEL_HEADER_CONTROL_SIZE,
@@ -23,6 +24,7 @@ import { hasCommandParameters } from "../command-palette/command-palette-params"
 import { useKeyboardTabStrip } from "../keybindings/use-keyboard-tab-strip";
 import type { WorkbenchMenuItem } from "../menus/menu-items";
 import { WorkbenchIcon } from "../shared/icon";
+import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { WorkbenchPanelAddMenu } from "./panel-add-menu";
 import { RegionTabList } from "./region-tab-list";
 import { resolveDisplayedActiveWidgetId, resolveTabIconName, toTabKey } from "./region-tabs-visibility";
@@ -279,4 +281,24 @@ export const WorkbenchRegionTabs = (props: WorkbenchRegionTabsProps) => {
   const { region } = props;
   const panel = workbenchPanelRegions.find((panelRegion) => panelRegion === region);
   return panel ? <WorkbenchPanelRegionTabs {...props} region={panel} /> : <WorkbenchOtherRegionTabs {...props} />;
+};
+
+export const WorkbenchMainTabTray = ({ workbench }: { workbench: WorkbenchCore }) => {
+  const state = useWorkbenchRegionTabsState(workbench, "main");
+  if (!state.showTabs && !state.hasActions) return null;
+  return (
+    <Header
+      as="div"
+      data-workbench-tab-tray="main"
+      variant="main"
+      bg={workbenchBackgrounds.main}
+      flexShrink={0}
+      minW="0"
+      overflow="hidden"
+      borderBottomWidth="1px"
+      borderColor="border.subtle"
+    >
+      <WorkbenchRegionTabsContent workbench={workbench} region="main" state={state} />
+    </Header>
+  );
 };

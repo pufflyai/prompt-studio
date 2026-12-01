@@ -39,9 +39,12 @@ export const createRecordStreamReferences = (owner: StorageOwner, deps: RecordSt
   const hold = (references: AssetReference[]) =>
     deps.metadata(owner, async ({ document }) => {
       const confirmed = document.getMap<string>("record-blobs-held");
-      // Only real changes are written, so frames read again do not grow the document.
-      for (const { asset, blobId } of references)
-        if (confirmed.get(asset.sha256) !== blobId) confirmed.set(asset.sha256, blobId);
+      const saved = document.getMap<AssetReference>("record-blobs");
+      for (const { asset, blobId } of references) {
+        const hash = asset.sha256;
+        // A delayed completion must not replace confirmation for a newer saved reference.
+        if (saved.get(hash)?.blobId === blobId && confirmed.get(hash) !== blobId) confirmed.set(hash, blobId);
+      }
     });
   // A reference to a blob the relay lacks would make every later state list it again, so it goes too.
   const release = (blobIds: string[]) =>

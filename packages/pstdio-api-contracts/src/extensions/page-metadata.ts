@@ -34,6 +34,7 @@ const mainSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("panels"),
+      fixedTabs: z.boolean().optional(),
       empty: emptySchema.optional(),
       landing: z.union([z.string(), placementRefSchema]).optional(),
     })

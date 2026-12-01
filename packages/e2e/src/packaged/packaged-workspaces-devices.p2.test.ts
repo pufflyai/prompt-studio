@@ -84,12 +84,14 @@ const connectDevice = async (
     }),
   });
   expect(response.status).toBe(201);
+  progress(`project bound on device ${name}`);
   // Binding chooses a local folder. Select the shared providers separately,
   // as with the fixture harness below; it does not enable optional user tools.
   for (const [installName, sourcePath] of [
     ["pstdio-workspaces", extensionSource],
     ["pstdio-session-browser", sessionsSource],
   ] as const) {
+    progress(`enable ${installName} on device ${name}`);
     const manifest = await Bun.file(join(sourcePath, "package.json")).json();
     await client.extensions.enableInstalled(projectId, installName, {
       displayName: manifest.displayName ?? installName,
@@ -102,6 +104,7 @@ const connectDevice = async (
       sourceRef: null,
       version: manifest.version,
     });
+    progress(`${installName} ready on device ${name}`);
   }
   await client.extensions.enableInstalled(projectId, "workspace-history-fixture", {
     displayName: "Workspace history fixture",
@@ -359,7 +362,5 @@ test(
       progress("cleanup complete");
     }
   },
-  // Two cold hosts install their tools before the online/offline assertions.
-  // Linux CI spent 29 seconds preparing them within the former 30-second limit.
-  Math.max(PACKAGED_TEST_TIMEOUT, 60_000),
+  PACKAGED_TEST_TIMEOUT,
 );
