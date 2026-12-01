@@ -38,16 +38,21 @@ const findFormatSlot = async (
   tx: Pick<DbClient, "select">,
   owner: StorageOwner,
   identity: [string, string, string],
+  legacyRecordPrefix?: string,
 ) => {
   const ownerWhere = and(eq(indexes.owner_id, storageOwnerKey(owner)));
   for (let slot = 0; ; slot++) {
     const name = formatCachePrefix + JSON.stringify(slot ? [...identity, slot] : identity);
     const [row] = await tx
-      .select({ databaseName: indexes.database_name })
+      .select({
+        databaseName: indexes.database_name,
+        hasLegacyPrefix: sql<boolean>`${indexes.definition} ? 'legacyRecordPrefix'`,
+      })
       .from(indexes)
       .where(and(ownerWhere, eq(indexes.name, name)));
     if (!row) return { name, exists: false };
-    if (row.databaseName.startsWith(formatDatabasePrefix)) return { name, exists: true };
+    if (row.databaseName.startsWith(formatDatabasePrefix))
+      return { name, exists: !legacyRecordPrefix || row.hasLegacyPrefix };
   }
 };
 
@@ -64,11 +69,12 @@ export const prepareDateFormatIndexes = async (
   for (const field of Object.values(requested.fields)) {
     if (!field.format) continue;
     const format = field.format;
-    const { name, exists } = await findFormatSlot(tx, owner, [
-      declared.name,
-      signature,
-      await fingerprint(format as unknown as Json),
-    ]);
+    const { name, exists } = await findFormatSlot(
+      tx,
+      owner,
+      [declared.name, signature, await fingerprint(format as unknown as Json)],
+      declared.legacyRecordPrefix,
+    );
     formatCacheFields.set(field, name);
     if (exists) continue;
     // Cache only dates. Markdown bodies and unrelated fields never cross this backfill boundary.
@@ -101,6 +107,7 @@ export const prepareDateFormatIndexes = async (
     const definition: StorageRecordIndex = {
       name,
       prefix: declared.prefix,
+      ...(declared.legacyRecordPrefix && { legacyRecordPrefix: declared.legacyRecordPrefix }),
       fields: {
         value: {
           path: ["source"],
