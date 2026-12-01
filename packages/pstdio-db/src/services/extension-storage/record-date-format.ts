@@ -10,6 +10,9 @@ import { recordFieldSql, recordScopeSql } from "./record-query-sql";
 import type { StorageDiagnostics } from "./storage-diagnostics";
 import { ensureStorageOwner, storageOwnerKey } from "./storage-owner-key";
 
+// Earlier transitional caches skipped native rows hidden by a live legacy row.
+const physicalFormatPrefix = `${formatDatabasePrefix}physical_`;
+
 export const retainDateFormatIndexes = async (installed: StorageRecordIndex[], desired: StorageRecordIndex[]) => {
   const signatures = new Map(
     await Promise.all(desired.map(async (index) => [index.name, await fingerprint(index as unknown as Json)] as const)),
@@ -29,7 +32,7 @@ export const installDateFormatIndex = async (
   await saveRecordIndexRow(tx, {
     owner_id: await ensureStorageOwner(tx, owner),
     name: index.name,
-    database_name: `${formatDatabasePrefix}${digest.slice(0, 32)}`,
+    database_name: `${index.legacyRecordPrefix ? physicalFormatPrefix : formatDatabasePrefix}${digest.slice(0, 32)}`,
     definition: encodeProjectionValue(index as unknown as Json) as unknown as StorageRecordIndex,
   });
 };
@@ -44,15 +47,12 @@ const findFormatSlot = async (
   for (let slot = 0; ; slot++) {
     const name = formatCachePrefix + JSON.stringify(slot ? [...identity, slot] : identity);
     const [row] = await tx
-      .select({
-        databaseName: indexes.database_name,
-        hasLegacyPrefix: sql<boolean>`${indexes.definition} ? 'legacyRecordPrefix'`,
-      })
+      .select({ databaseName: indexes.database_name })
       .from(indexes)
       .where(and(ownerWhere, eq(indexes.name, name)));
     if (!row) return { name, exists: false };
     if (row.databaseName.startsWith(formatDatabasePrefix))
-      return { name, exists: !legacyRecordPrefix || row.hasLegacyPrefix };
+      return { name, exists: !legacyRecordPrefix || row.databaseName.startsWith(physicalFormatPrefix) };
   }
 };
 
@@ -85,7 +85,7 @@ export const prepareDateFormatIndexes = async (
         .from(current)
         .where(
           and(
-            recordScopeSql(owner, { ...declared, identity: undefined }),
+            recordScopeSql(owner, { ...declared, identity: undefined }, undefined, true),
             after === undefined ? undefined : sql`${current.record_id} COLLATE "C" > ${after}`,
           ),
         )

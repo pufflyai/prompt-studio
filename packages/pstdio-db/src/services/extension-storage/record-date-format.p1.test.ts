@@ -78,6 +78,7 @@ test("transitional date formats repair older caches and keep both record shapes 
       edits: [
         { recordId: "old:a", replace: { value: { due: "2026-11-14" } } },
         { recordId: "new:b", replace: { due: "2026-11-14" } },
+        { recordId: "new:a", replace: { due: "2026-12-01" } },
       ],
     });
     const query = { index: index.name, formats: { day: format }, fields: ["day"] };
@@ -116,6 +117,9 @@ test("transitional date formats repair older caches and keep both record shapes 
     await edit("edit-after-repair", "2026-11-16");
     expect(await matching(20261115)).toEqual([]);
     expect(await matching(20261116)).toEqual(["new:b", "old:a"]);
+    expect(await matching(20261201)).toEqual([]);
+    await records.commit({ operationId: "uncover-native", edits: [{ recordId: "old:a", deleted: true }] });
+    expect(await matching(20261201)).toEqual(["new:a"]);
   } finally {
     await fixture.close();
   }
