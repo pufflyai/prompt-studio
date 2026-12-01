@@ -1,5 +1,7 @@
 import {
+  commandEvent,
   defineExtension,
+  defineHook,
   defineKeybinding,
   defineSchedule,
   defineSkill,
@@ -7,6 +9,7 @@ import {
   packageAsset,
 } from "@pstdio/sdk/extensions";
 import { createBranchTemplate, openPromptStudio, runPromptStudio } from "./src/branch-commands";
+import { commandFailureDetails } from "./src/command-diagnostics";
 import { commands } from "./src/commands";
 import { connection, templatePublisher } from "./src/connection";
 import { recoverEnvironmentCleanup } from "./src/environment-cleanup";
@@ -14,12 +17,31 @@ import { runRecoveryIndex } from "./src/run-recovery";
 import { settingsSchema } from "./src/settings";
 import { environmentsView, navigation, remoteTestsPage, runsView } from "./src/workbench";
 
+const workspaceCommands = [...commands, createBranchTemplate, runPromptStudio, openPromptStudio];
+
 export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   settings: { properties: settingsSchema },
   storageIndexes: [runRecoveryIndex],
   connections: [connection, templatePublisher],
-  commands: [...commands, createBranchTemplate, runPromptStudio, openPromptStudio],
+  commands: workspaceCommands,
+  hooks: workspaceCommands.flatMap(({ id }) =>
+    (["failed", "rejected"] as const).map((phase) =>
+      defineHook({
+        id: `log-${phase}-${id}`,
+        event: commandEvent<typeof phase, Record<string, unknown>>({ kind: "command", id }, phase),
+        run(ctx, event) {
+          ctx.logger.error(`Cloud workspace command ${phase}`, {
+            commandId: event.commandId,
+            invocationId: event.invocationId,
+            projectId: ctx.projectId,
+            code: event.code ?? (phase === "failed" ? "handler_threw" : "command_rejected"),
+            ...commandFailureDetails(id, event),
+          });
+        },
+      }),
+    ),
+  ),
   schedules: [
     defineSchedule({
       id: "resume-environment-cleanup",
