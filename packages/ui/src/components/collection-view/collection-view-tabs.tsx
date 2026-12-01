@@ -11,6 +11,7 @@ import {
 } from "@dnd-kit/core";
 import { Copy, LayersPlus, Pencil, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { handleDialogAcceptShortcut } from "@/components/overlays/dialog-accept-shortcut";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
@@ -40,7 +41,13 @@ const RenameViewDialog = (props: RenameViewDialogProps) => {
       <Dialog.Backdrop />
       <Dialog.Positioner>
         <Dialog.Content asChild>
-          <form onSubmit={submit}>
+          <form
+            onSubmit={submit}
+            onKeyDownCapture={(event) => {
+              const form = event.currentTarget;
+              handleDialogAcceptShortcut(event, () => form.requestSubmit(), Boolean(value.trim()));
+            }}
+          >
             <Dialog.Header>
               <Dialog.Title>Rename view</Dialog.Title>
             </Dialog.Header>

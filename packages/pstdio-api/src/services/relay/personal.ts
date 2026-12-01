@@ -93,6 +93,7 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
   let lastRun = 0;
   const index = createPersonalIndex({ deps, config, context });
   const changedSessions = new Set<string>();
+  const localPending = () => localIndexChanged || changedSessions.size > 0;
 
   const previews = createPersonalPreviews({
     owned: () => index.owned,
@@ -108,7 +109,7 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
     attemptSignal.throwIfAborted();
     publisher.prepare(prepared.personal, liveIn(prepared.personal));
     if (prepared.renewed || prepared.recreated) {
-      liveReceiver.reset();
+      readers.reset();
       readAll = true;
       remoteIndexChanged = true;
       progress.invalidate();
@@ -138,7 +139,7 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
     onStatusChange: () => {
       if (!connection.status().connected) {
         readAll = true;
-        liveReceiver.reset();
+        readers.reset();
       }
       input.statusChanged?.();
     },
@@ -180,10 +181,11 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
         );
         attemptSignal.throwIfAborted();
         if (indexSynced) await channel.prepare(personal, index.streaming);
-        if (publishing.read || indexSynced || captured)
+        // Reading stops for local changes, which wake the next pass: it publishes them, then reads on.
+        if (publishing.read || indexSynced || captured || readers.unread())
           await activity.run(
             "receiving-history",
-            () => readLogs(personal, documents.relayFor(personal), history, index.owned, progress, input.statusChanged),
+            () => readLogs(personal, documents.relayFor(personal), index.owned, localPending),
             attemptSignal,
           );
         if (indexSynced) await announcements.announce();

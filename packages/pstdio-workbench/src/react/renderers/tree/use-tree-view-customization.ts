@@ -55,7 +55,6 @@ interface NodeVisibilityActions {
 }
 
 interface TreeViewCustomizationOptions {
-  suppressNodeContextMenus?: boolean;
   pinnedOnlyNodeIds?: ReadonlySet<string>;
   allowGroups?: boolean;
   groupScope?: TreeGroupScope;
@@ -96,9 +95,7 @@ export const addRegionNodeVisibilityContextMenuItems = (
   nodeOverrides: Record<string, VisibilityOverride>,
   actions: NodeVisibilityActions,
   icons: VisibilityToggleIcons,
-  enabled = true,
 ) => {
-  if (!enabled) return nodes;
   let changed = false;
   const next = nodes.map((node) => {
     const item = buildNodeVisibilityContextMenuItem(node, nodeOverrides, actions, icons);
@@ -116,11 +113,10 @@ const addSectionNodeVisibilityContextMenuItems = (
   nodeOverrides: Record<string, VisibilityOverride>,
   actions: NodeVisibilityActions,
   icons: VisibilityToggleIcons,
-  enabled: boolean,
 ) => {
   let changed = false;
   const next = sections.map((section) => {
-    const nodes = addRegionNodeVisibilityContextMenuItems(section.nodes, nodeOverrides, actions, icons, enabled);
+    const nodes = addRegionNodeVisibilityContextMenuItems(section.nodes, nodeOverrides, actions, icons);
     if (nodes === section.nodes) return section;
     changed = true;
     return { ...section, nodes };
@@ -206,28 +202,24 @@ export const useTreeViewCustomization = (
   const orderedHeaderSections = orderedSectionsBySlot.header;
   const orderedSections = withoutPinnedOnlyRows(orderedSectionsBySlot.content, options?.pinnedOnlyNodeIds ?? new Set());
   const orderedFooterSections = orderedSectionsBySlot.footer;
-  const includeNodeContextMenus = options?.suppressNodeContextMenus !== true;
 
   const headerSections = addSectionNodeVisibilityContextMenuItems(
     orderedHeaderSections,
     nodeOverrides,
     visibilityActions,
     icons,
-    includeNodeContextMenus,
   );
   const contentSections = addSectionNodeVisibilityContextMenuItems(
     orderedSections,
     nodeOverrides,
     visibilityActions,
     icons,
-    includeNodeContextMenus,
   );
   const footerSections = addSectionNodeVisibilityContextMenuItems(
     orderedFooterSections,
     nodeOverrides,
     visibilityActions,
     icons,
-    includeNodeContextMenus,
   );
   const visibleIn = (sections: TreeListSection[]) =>
     keepSectionsEmptiedByMoves(

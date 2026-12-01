@@ -35,7 +35,7 @@ The runtime writes `.pstdio/config.json` in the folder, sets up the default exte
 
 Commands find the project from the nearest `.pstdio/config.json` in the current folder or a parent folder. They do not move up to a containing Git root. The project's default workspace decides where its files are, even when an old config file exists elsewhere. A folder with this file is a linked project. Commands that act on a project, such as `pst extensions add` and `pst workspaces`, need one.
 
-`delete` removes the project from Prompt Studio. The folder and its contents stay on disk. Resources that a workspace provider created follow that provider's deletion rules.
+`delete` removes the project from Prompt Studio. The folder and its contents stay on disk. Resources that a workspace provider created follow that provider's deletion rules. Projects created locally with no Cloud enrollment can be deleted while offline or signed out. An existing project with unverified membership may require a Cloud connection. For a syncing project, use Make local first to stop account-wide sync, then delete the copy on this device.
 
 Use `list --cloud` to see this device's project presence and outstanding deletion receipts as JSON. A Cloud only entry takes an explicit `download` to restore. Catalog and status commands only read existing state.
 
@@ -65,7 +65,7 @@ Run `pst projects <command> --help` for current options.
 The device must have connected to Cloud once since Prompt Studio started, so it can unlock its private copies.
 
 
-Cloud JSON listing retains `account` and `membershipKnown`. When `membershipKnown` is false, `presence: "unknown"` on a locally listed copy means its Cloud membership has not been established; empty Cloud/deletion arrays are incomplete. `delete-cloud --confirm` requires a signed-in catalog account and pins the deletion to it.
+Cloud JSON listing retains `account` and `membershipKnown`. When `membershipKnown` is false, `presence: "unknown"` on a locally listed copy means its Cloud membership has not been established. Projects recorded as local on this device still show `presence: "local"`. When membership is unknown, empty Cloud and deletion arrays are incomplete. Use `list --team <team-account-id>` to verify a team project’s presence. `delete-cloud --confirm` requires a signed-in catalog account and pins the deletion to it.
 
 ## Team projects
 

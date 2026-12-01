@@ -88,7 +88,7 @@ const LocalProjectDangerZone = (props: ProjectDangerZoneProps) => {
 };
 
 export const ProjectDangerZone = (props: ProjectDangerZoneProps) => {
-  const cloud = useCloudProjectCatalog(undefined, props.projectId);
+  const cloud = useCloudProjectCatalog(undefined, props.projectId, { includeLocalProject: true });
   const entry = cloud.data?.projects.find((project) => project.id === props.projectId);
   const deletion = cloud.data?.deletions.find((receipt) => receipt.projectId === props.projectId);
   const account = cloud.data?.account;
@@ -101,11 +101,13 @@ export const ProjectDangerZone = (props: ProjectDangerZoneProps) => {
   }, [id, account, deletion, scope]);
   const retained = account && observed?.scope === scope ? observed : undefined;
   const project = entry ?? deletion ?? retained;
+  const knownLocal = id && !project && !cloud.accountId && cloud.data?.localProjectIds?.includes(id);
   if (
-    !cloud.accountKnown ||
-    cloud.signInRequired ||
-    (cloud.accountId && !cloud.signedIn) ||
-    (cloud.signedIn && !project && (!cloud.data || !cloud.membershipKnown))
+    !knownLocal &&
+    (!cloud.accountKnown ||
+      cloud.signInRequired ||
+      (cloud.accountId && !cloud.signedIn) ||
+      (cloud.signedIn && !project && (!cloud.data || !cloud.membershipKnown)))
   )
     return (
       <AlertMessage status="warning" role="status">

@@ -16,6 +16,7 @@ import { allowedPanelAddRegions } from "./panel-destinations";
 export interface WorkbenchCompositionAddablePanel extends WorkbenchModeAddablePanel {
   contribution: RegisteredWidgetContribution;
   open?(resource?: ResourceRef): void | Promise<void>;
+  openResource?(resource: ResourceRef): Promise<void>;
 }
 export interface WorkbenchCompositionRegionPanels {
   open: readonly WorkbenchWidgetPlacement[];

@@ -48,6 +48,7 @@
     "pstdio-api": "workspace:*",
     "pstdio-api-contracts": "workspace:*",
     "artifacts": "workspace:*",
+    "agent-quotas": "workspace:*",
     "base-themes": "workspace:*",
     "pstdio-benchmarks": "workspace:*",
     "pstdio-dashboard": "workspace:*",

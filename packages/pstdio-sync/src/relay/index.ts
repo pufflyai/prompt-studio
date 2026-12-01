@@ -3,7 +3,12 @@ export { createDeviceCommandChannel, DeviceCommandInputError } from "./device-co
 export { createDocumentRelayConnection } from "./document-connection";
 export { createDocumentRelay } from "./document-http";
 export { createDocumentSync, latestStateLimits } from "./document-sync";
-export type { DocumentRelay, DocumentSyncInput, SyncFailure } from "./document-sync-types";
+export {
+  DocumentBlobsMissing,
+  type DocumentRelay,
+  type DocumentSyncInput,
+  type SyncFailure,
+} from "./document-sync-types";
 export { serviceAddress, serviceUrl } from "./http";
 export { fetchSyncSpaces } from "./keys";
 export * from "./live";

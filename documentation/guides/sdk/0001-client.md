@@ -93,7 +93,7 @@ const workspace = await client.projects.retrySetup(projectId);
 await client.projects.delete(projectId);
 ```
 
-`retrySetup` returns the existing default workspace after retrying initialization. Check its `setupError` and `providerState` for failures that remain. It preserves local folders and existing remote provider resources.
+`retrySetup` reruns initialization when the default workspace needs it and returns the current workspace in either case. Check its `setupError` and `providerState` for failures that remain. It preserves local folders and existing remote provider resources.
 
 ## Sessions
 

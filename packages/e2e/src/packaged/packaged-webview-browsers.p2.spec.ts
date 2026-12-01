@@ -112,7 +112,7 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
         "pstdio-home",
         "pstdio-session-browser",
         "pstdio-workspaces",
-        ...(behavior === "workspace panels and session tabs" ? ["pstdio-terminal"] : []),
+        ...(behavior === "workspace panels and session tabs" ? ["pstdio-terminal", "pstdio-agent-quotas"] : []),
         ...(behavior === "documents, collections and preview" ? ["pstdio-artifacts", "pstdio-notes"] : []),
       ],
       fixtures,
@@ -222,6 +222,17 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
       await verifyPackagedTerminal(page, started.baseUrl, project.id, started.descriptor.token);
       phase("terminal checked; session menus start");
       await verifyPackagedSessionMenus(page, started.baseUrl, project.id, runtimeAuthorization(started.descriptor));
+      phase("session menus checked; quota popover start");
+      const quotaButton = page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true });
+      const quotaPopover = page.getByRole("dialog", { name: "Agent quotas", exact: true });
+      // Wait for the status widget itself to load so the project has finished registering its extensions.
+      await expect(quotaButton.frameLocator("iframe").getByText(/Quotas/)).toBeVisible({ timeout: 30_000 });
+      await expect(async () => {
+        if (!(await quotaPopover.isVisible())) await quotaButton.click();
+        await expect(quotaPopover.frameLocator("iframe").getByText("No enabled harnesses report quotas")).toBeVisible({
+          timeout: 10_000,
+        });
+      }).toPass({ timeout: 45_000 });
     }
     if (behavior === "documents, collections and preview") {
       phase("notes start");

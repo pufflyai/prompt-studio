@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
 import { apiLogger } from "../../../lib/logger";
+import { cloudMembershipUnverified } from "../../../services/account/account-status";
 import type { AppRouteHandler } from "../../../types";
 import { resolvePstdioHome } from "../../extensions/install-extension-source";
 import { removeProjectAfterProvisioning } from "../../workspaces/provision-coordinator";
@@ -37,6 +38,69 @@ export const removeProjectRoute = createRoute({
   },
 });
 
+const refreshCloudBeforeDeletion = async (refresh: () => Promise<void>) => {
+  const timeout = Promise.withResolvers<boolean>();
+  // A stalled manager must not outlive the host's HTTP response window.
+  const timer = setTimeout(() => timeout.resolve(false), 3_000);
+  try {
+    return await Promise.race([refresh().then(() => true), timeout.promise]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const projectDeletionConflict = async (service: ProjectsRouteDeps["accountService"], id: string) => {
+  const refreshed = await refreshCloudBeforeDeletion(service.refresh);
+  const account = await service.status();
+  if (account.cloudProjects.includes(id) || account.teamProjects?.[id])
+    return "This project syncs with your Cloud account. Make it local in Cloud settings before deleting it.";
+
+  const teamAccountId = account.teamProjectOwners?.[id];
+  if (teamAccountId && !(await service.catalogProjects(teamAccountId)).membershipKnown)
+    return "Connect to the owning Cloud team to check this project's copy before deleting it.";
+
+  if ((!refreshed || cloudMembershipUnverified(account)) && !(await service.localProjectIds()).includes(id))
+    return "Connect to Cloud so this device can check whether this project syncs.";
+};
+
+const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: string | null) => {
+  const removeConnectionSecrets = await removeProjectAfterProvisioning(deps, id, async () => {
+    await cleanupProjectArtifacts(deps, id, {
+      removeProjectStorage: deps.fileService.removeProjectStorage,
+    });
+    const removeSecrets = await deps.extensionConnectionService.prepareProjectRemoval(id);
+    await deps.projectService.delete(id);
+    return removeSecrets;
+  });
+  await deps.accountService
+    .forgetLocalProject(id)
+    .catch((error) =>
+      apiLogger.warn({ error, projectId: id }, "Could not clear local project ownership after deletion"),
+    );
+  // The project's own extensions were installed from its folder. Without an instance they would
+  // stay installed, watched and rebuilt for every later project in this runtime. A project in the
+  // home folder shares that folder with the user's installed extensions, which it does not own.
+  const folderExtensions = folder ? join(folder, ".pstdio", "extensions") : null;
+  if (folderExtensions && folderExtensions !== join(resolvePstdioHome({ env: process.env }), "extensions")) {
+    try {
+      await deps.extensionService.removeUnusedFolderSources(folderExtensions);
+    } catch (error) {
+      apiLogger.error(
+        { err: error, event: "extension.project_source_cleanup.failed", projectId: id },
+        "Extensions from the deleted project's folder stay installed",
+      );
+    }
+  }
+  try {
+    await removeConnectionSecrets();
+  } catch (error) {
+    apiLogger.error(
+      { err: error, event: "extension.project_secret_cleanup.deferred", projectId: id },
+      "Project connection secret cleanup will retry at startup",
+    );
+  }
+};
+
 export const removeProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<typeof removeProjectRoute> => {
   return async (c) => {
     const { id } = c.req.valid("param");
@@ -46,57 +110,17 @@ export const removeProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<t
       return c.json({ error: "Project not found" }, 404);
     }
 
-    // Every device of the account gets every cloud project, so the next account refresh would bring it back.
-    await deps.accountService.refresh();
-    const account = await deps.accountService.status();
-    const teamAccountId = account.teamProjectOwners?.[id];
-    if ((account.login === null && account.signInRequired) || (account.login && !account.cloudProjectsLoaded))
-      return c.json({ error: "Connect to Cloud so this device can check which projects it syncs." }, 409);
-    if (account.cloudProjects.includes(id) || account.teamProjects?.[id])
-      return c.json(
-        { error: "This project syncs with your Cloud account. Make it local in Cloud settings before deleting it." },
-        409,
-      );
-
-    if (teamAccountId && !(await deps.accountService.catalogProjects(teamAccountId)).membershipKnown)
-      return c.json(
-        { error: "Connect to the owning Cloud team to check this project's copy before deleting it." },
-        409,
-      );
-
     const home = await deps.workspaceService.getDefault(id);
-    return withFolderCreation(home?.root_path ?? null, async () => {
-      const removeConnectionSecrets = await removeProjectAfterProvisioning(deps, id, async () => {
-        await cleanupProjectArtifacts(deps, id, {
-          removeProjectStorage: deps.fileService.removeProjectStorage,
-        });
-        const removeSecrets = await deps.extensionConnectionService.prepareProjectRemoval(id);
-        await deps.projectService.delete(id);
-        return removeSecrets;
-      });
-      // The project's own extensions were installed from its folder. Without an instance they would
-      // stay installed, watched and rebuilt for every later project in this runtime. A project in the
-      // home folder shares that folder with the user's installed extensions, which it does not own.
-      const folderExtensions = home?.root_path ? join(home.root_path, ".pstdio", "extensions") : null;
-      if (folderExtensions && folderExtensions !== join(resolvePstdioHome({ env: process.env }), "extensions")) {
-        try {
-          await deps.extensionService.removeUnusedFolderSources(folderExtensions);
-        } catch (error) {
-          apiLogger.error(
-            { err: error, event: "extension.project_source_cleanup.failed", projectId: id },
-            "Extensions from the deleted project's folder stay installed",
-          );
-        }
-      }
-      try {
-        await removeConnectionSecrets();
-      } catch (error) {
-        apiLogger.error(
-          { err: error, event: "extension.project_secret_cleanup.deferred", projectId: id },
-          "Project connection secret cleanup will retry at startup",
-        );
-      }
-      return c.body(null, 204);
-    });
+    return withFolderCreation(home?.root_path ?? null, () =>
+      deps.accountService.withProjectMembership(id, async () => {
+        if (!(await deps.projectService.get(id))) return c.json({ error: "Project not found" }, 404);
+
+        const conflict = await projectDeletionConflict(deps.accountService, id);
+        if (conflict) return c.json({ error: conflict }, 409);
+
+        await deleteProjectData(deps, id, home?.root_path);
+        return c.body(null, 204);
+      }),
+    );
   };
 };

@@ -22,10 +22,9 @@ test("the production Sessions provider normalizes native chat, shared Side and p
     region: "side",
     item: { kind: "binding", binding: { view: sessionBrowser.views.conversation } },
   });
-  expect(runtime.navigationItems.map((item) => item.localId).sort()).toEqual(["quotas", "sessions"]);
-  expect(runtime.pages.find((page) => page.localId === "quotas")?.contribution.main).toMatchObject({
-    kind: "view",
-    view: { extensionId: sessionBrowserId, id: "quotas" },
+  expect(runtime.navigationItems.find((item) => item.localId === "sessions")?.contribution.action).toMatchObject({
+    kind: "page",
+    page: sessionBrowser.pages.sessions,
   });
   expect(runtime.commandPaletteResources).toHaveLength(1);
 });

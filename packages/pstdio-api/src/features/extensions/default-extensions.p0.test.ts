@@ -266,6 +266,7 @@ describe("installDefaultExtensions sources", () => {
       "workspaces",
       "base-themes",
       "skills",
+      "agent-quotas",
       "pstdio-terminal",
     ]);
     expect(

@@ -125,9 +125,6 @@ test("Home shows project ideas and reopens recently used resources", async ({ pa
   await page.getByRole("button", { name: "Back to project", exact: true }).click();
   await page.getByRole("option", { name: "Home", exact: true }).click();
   await expect(homeFrame(page).getByText("Recently Used", { exact: true })).toBeVisible();
-  await page.getByRole("option", { name: "Quotas", exact: true }).click();
-  await expect(page).toHaveURL(/\/quotas$/);
-  await expect(page.locator('iframe[title="Quotas"]')).toBeVisible();
 });
 
 // Critical risk: a failed primary action must explain recovery without shifting the Home content.

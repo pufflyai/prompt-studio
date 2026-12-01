@@ -65,7 +65,12 @@ export const bindEnvironmentHandler =
         const folderOwner = await deps.workspaceService.findByPath(initial.path!);
         const conflict = bindingConflict(id, initial.path!, home, folderOwner);
         if (conflict) return c.json({ error: conflict }, 409);
-        if (!project) await deps.projectService.create({ id, name: input.name });
+        if (!project)
+          await deps.accountService.withProjectMembership(id, async () => {
+            if (await deps.projectService.get(id)) return;
+            await deps.accountService.forgetLocalProject(id);
+            await deps.projectService.create({ id, name: input.name });
+          });
         // Workspace provisioning owns paths and config. Shared workbench identity never
         // carries a default folder or another environment's workspace ID.
         const workspace = await initializeProjectWorkspace(deps, id, initial.initial);

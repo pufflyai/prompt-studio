@@ -9,7 +9,7 @@ import { createStorageMigration } from "pstdio-api-contracts";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createExtensionProcessEnvironment } from "../process-environment";
 import { extensionContextSurface } from "./context-surface";
-import { HANDLER_MARKER } from "./protocol";
+import { BackendUnavailableError, HANDLER_MARKER } from "./protocol";
 import { startBackendWorker } from "./supervisor";
 import type { BackendSurface } from "./surface";
 
@@ -140,7 +140,7 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-const withWorker = async (run: (invoke: Invoke) => Promise<void>) => {
+const withWorker = async (run: (invoke: Invoke) => Promise<void>, boundQuarantine = false) => {
   const worker = await startBackendWorker({
     command: [
       process.execPath,
@@ -150,16 +150,55 @@ const withWorker = async (run: (invoke: Invoke) => Promise<void>) => {
     env: createExtensionProcessEnvironment(),
     entryPath,
   });
+  let outcome: Promise<{ ok: true } | { ok: false; error: unknown }> | undefined;
+  const waitError = new Error("Host work did not settle");
+  let failure: { error: unknown } | undefined;
+  let fixtureTimedOut = false;
+  let cleanupMs = 0;
   try {
     const commands = (worker.definition as { commands: { id: string; run: { [HANDLER_MARKER]: string } }[] }).commands;
-    await run((id, input) => {
+    const body = run((id, input) => {
       const handlerId = commands.find((entry) => entry.id === id)?.run[HANDLER_MARKER];
       if (!handlerId) throw new Error(`Unknown command: ${id}`);
       return worker.invoke({ ...input, handlerId, args: input.args ?? [] });
     });
+    if (boundQuarantine)
+      outcome = body.then(
+        () => ({ ok: true as const }),
+        (error) => ({ ok: false as const, error }),
+      );
+    await (boundQuarantine ? deadline(body, waitError) : body);
+  } catch (error) {
+    failure = { error };
+    fixtureTimedOut = error === waitError;
   } finally {
+    const started = performance.now();
     await worker.stop();
+    cleanupMs = performance.now() - started;
   }
+  if (outcome) {
+    const settled = await outcome;
+    // Only our deliberate stop may reject a body whose fixture wait expired.
+    // A disconnect or a late assertion error must still fail the quarantine lane.
+    if (
+      !settled.ok &&
+      !(
+        fixtureTimedOut &&
+        settled.error instanceof BackendUnavailableError &&
+        settled.error.message === "The extension backend was stopped."
+      )
+    )
+      throw settled.error;
+    console.log(
+      JSON.stringify({
+        phase: "quarantine-worker-cleanup",
+        elapsedMs: cleanupMs,
+        exitCode: await worker.exited,
+        fixtureTimedOut,
+      }),
+    );
+  }
+  if (failure) throw failure.error;
 };
 
 type Invoke = (
@@ -180,11 +219,11 @@ const fixture = (live: Record<string, unknown>, kinds: Record<string, BackendSur
   } satisfies BackendSurface,
 });
 
-const deadline = <T>(promise: Promise<T>) =>
+const deadline = <T>(promise: Promise<T>, reason = new Error("Host work did not settle")) =>
   Promise.race([
     promise,
     Bun.sleep(2_000).then(() => {
-      throw new Error("Host work did not settle");
+      throw reason;
     }),
   ]);
 
@@ -552,7 +591,7 @@ test("forwarded signals preserve the cancellation reason and detach listeners on
       ),
     ).toBe(false);
     expect(getEventListeners(signal, "abort")).toHaveLength(0);
-  });
+  }, process.env.E2E_TEST_LANE === "quarantine");
 });
 
 test("both sides preserve JSON keys as own data properties", async () => {

@@ -51,6 +51,11 @@ describe("resolveOverlayDialogConfig", () => {
     });
   });
 
+  test("lets a page dialog leave its header to the view", () => {
+    expect(resolveOverlayDialogConfig({ closable: true }, { showHeader: false })).toMatchObject({ showHeader: false });
+    expect(resolveOverlayDialogConfig({ closable: true }, {})).not.toHaveProperty("showHeader");
+  });
+
   test("keeps current close defaults explicit for closeable overlays", () => {
     expect(resolveOverlayDialogConfig({ closable: true }, undefined)).toMatchObject({
       closeOnEscape: true,
