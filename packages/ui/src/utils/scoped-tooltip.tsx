@@ -31,12 +31,25 @@ const TooltipHoverReset = (props: { disabled: boolean }) => {
   return null;
 };
 
-const TooltipRoot = (props: Tooltip.RootProps) => (
-  <TooltipPresence value={true}>
-    <Tooltip.Root {...useScopedOpen(props)} positioning={usePortalPositioning(props.positioning)}>
-      <TooltipHoverReset disabled={props.disabled ?? false} />
-      {props.children}
-    </Tooltip.Root>
-  </TooltipPresence>
-);
+const TooltipRoot = (props: Tooltip.RootProps) => {
+  const embedded = typeof window !== "undefined" && window.parent !== window;
+  // Absolute tooltips can enlarge a guest document. A short frame may only have room beside the trigger.
+  const positioning = usePortalPositioning(
+    embedded
+      ? {
+          strategy: "fixed",
+          ...(!props.positioning?.placement && { flip: ["top", "left", "right"] }),
+          ...props.positioning,
+        }
+      : props.positioning,
+  );
+  return (
+    <TooltipPresence value={true}>
+      <Tooltip.Root {...useScopedOpen(props)} positioning={positioning}>
+        <TooltipHoverReset disabled={props.disabled ?? false} />
+        {props.children}
+      </Tooltip.Root>
+    </TooltipPresence>
+  );
+};
 export const ScopedTooltip: typeof Tooltip = { ...Tooltip, Root: TooltipRoot };

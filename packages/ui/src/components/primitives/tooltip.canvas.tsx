@@ -1,4 +1,4 @@
-import { Box, Button, Text, VStack } from "@chakra-ui/react";
+import { Box, Button, HStack, IconButton, Text, VStack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useRef, useState } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -91,4 +91,18 @@ const Interactive: Story = {
 const Examples = createCanvasExampleNavigator(meta, { Default, TruncatedLabel, PointerThrough, Interactive });
 const ExamplePage = { name: "Explore", render: () => <Examples /> };
 
-export { ExamplePage as Default };
+const CompactHeader: Story = {
+  name: "Compact header",
+  fullscreen: false,
+  render: () => (
+    <HStack h="10" justify="end" px="2">
+      <Tooltip content="Refresh">
+        <IconButton aria-label="Refresh" size="2xs" variant="ghost">
+          <span aria-hidden="true">↻</span>
+        </IconButton>
+      </Tooltip>
+    </HStack>
+  ),
+};
+
+export { CompactHeader, ExamplePage as Default };
