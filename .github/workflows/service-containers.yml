@@ -140,15 +140,22 @@ jobs:
       - run: bun test infra/container-entrypoint.p0.test.ts
   plan:
     runs-on: ubuntu-latest
+    env:
+      TF_CLI_CONFIG_FILE: ${{ runner.temp }}/terraform-validation.tfrc
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref || github.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.15.7"
       - run: terraform -chdir=infra/terraform fmt -check -recursive
-      - run: terraform -chdir=infra/terraform/validation init -input=false
+      - name: Prepare the checksum-locked provider with a fresh download address
+        run: bun scripts/ci/prepare-terraform-provider.ts "$TF_CLI_CONFIG_FILE"
+      - run: terraform -chdir=infra/terraform/validation init -input=false -lockfile=readonly
       - run: terraform -chdir=infra/terraform/validation validate
       - name: Plan the module with synthetic inputs and no cloud access
         env:

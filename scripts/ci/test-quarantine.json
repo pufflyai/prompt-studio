@@ -674,5 +674,22 @@
     ],
     "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 35820.32 ms; cloud review ef464f8b of the same product code failed after 60022.28 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 60000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors. The quarantine fixture drains the original body before closing databases, with a separate finite 120000 ms functional cleanup-hook allowance under 0004.3.4; the original case allowance, stable hook default, assertions and workload are unchanged. Late body errors still fail teardown.",
     "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "packaged-harness-upgrade",
+    "file": "packages/e2e/src/packaged/packaged-harness-smoke.ts",
+    "name": "Codex and Claude Code are available on the first launch after upgrade",
+    "platforms": ["darwin"],
+    "arch": "x64",
+    "owner": "PS-1371",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46613152711/job/142523904666",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142379211111",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46617565186"
+    ],
+    "removalCriteria": "Diagnose why the unchanged first availability probe for Claude Code exceeded its 3000 ms deadline on hosted Intel macOS after passing candidate 84de163ca912756a95ff4f8bec6532671f7029a5 against pstdio@0.49.0; the failing run used the newly published pstdio@0.50.0 baseline. The smoke, harness packages and CLI versions, detection and extension host code are unchanged in candidate ba720d4c4230a7e0da929abdcc1950af48fe9276. Restore the original assertion after a cause repair and first-attempt native Intel macOS proof, preserving the probe deadline, upgrade profile, model discovery, first reply and same-session follow-up. Every other availability signature, missing observation, setup failure, skipped case, retry or incomplete execution remains blocking. The original immutable candidate and pstdio@0.50.0 baseline also passed all four native targets in diagnostic 46617565186.",
+    "failureMessageIncludes": [
+      "pstdio.harness-claude-code.harness.claude-code: The availability check failed or took longer than 3 seconds. Run pst logs for details."
+    ]
   }
 ]
