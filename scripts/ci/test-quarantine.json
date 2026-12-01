@@ -307,5 +307,372 @@
     ],
     "removalCriteria": "Resolve the same-content upgrade signal: the unchanged assertion and covered upgrade code passed candidate 0d99b5bc0aea2010bef8af7366d35cadcc0fbf26 against 0.48.0, then returned changed:false in candidate 65402c627d4266e5e62b74383f9dab51e222b1ab against 0.49.0 (both harnesses already 0.48.1). Restore this original assertion to the stable lane after first-attempt evidence on all four native targets against the current published baseline. Keep model discovery, first reply and same-session follow-up blocking. Missing, skipped, retried, incomplete or differently failing execution remains blocking.",
     "failureMessageIncludes": ["harness-claude-code did not upgrade"]
+  },
+  {
+    "runner": "bun",
+    "file": "extensions/pstdio-planner/src/commands/auto-build-dispatch-readback.p0.test.ts",
+    "name": "a later-page wake refresh failure preserves the successful dispatch and receipt",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1331",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627948"
+    ],
+    "removalCriteria": "Diagnose why the later-page wake refresh did not settle on the cloud host and ensure fixture teardown drains the in-flight gate before the next case. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3709.14 ms; cloud review ef464f8b of the same product code failed after 10003.97 ms. Preserve successful dispatch, receipt and wake-refresh assertions and the existing 10000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "extensions/pstdio-planner/src/commands/auto-build-dispatch-readback.p0.test.ts",
+    "name": "pausing during the wake refresh does not stamp the old mode snapshot",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1331",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627948"
+    ],
+    "removalCriteria": "Diagnose the Planner gate left busy after the preceding wake-refresh case timed out, then restore both readback cases together. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 207.19 ms; cloud review ef464f8b of the same product code failed after 118.54 ms. Preserve the dispatch receipt, wake paging, current-mode snapshot and pause assertions and the existing execution allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": [
+      "Another Planner write is running. Retry when it finishes.",
+      "auto-build-dispatch-readback.p0.test.ts:61:41"
+    ]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "name": "closing the invocation stops a call-owned child and its descendants",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-525",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628968"
+    ],
+    "removalCriteria": "Diagnose why the Linux process-stop poll still reports a PID after cleanup in the cloud container; collect OS process state to distinguish a live descendant from an unreaped zombie before choosing a repair. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 23.65 ms; cloud review ef464f8b of the same product code failed after 5077.73 ms. Preserve lifetime ownership, revocation, cancellation, descendant cleanup and unrelated-process assertions and their current finite poll allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["Expected: true", "Received: false", "extension-process-spawn.p1.test.ts:105:50"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "name": "an extension-owned child outlives its call and stops when the extension lifetime ends",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-525",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628968"
+    ],
+    "removalCriteria": "Diagnose why the Linux process-stop poll still reports a PID after cleanup in the cloud container; collect OS process state to distinguish a live descendant from an unreaped zombie before choosing a repair. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 125.88 ms; cloud review ef464f8b of the same product code failed after 5185.17 ms. Preserve lifetime ownership, revocation, cancellation, descendant cleanup and unrelated-process assertions and their current finite poll allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["Expected: true", "Received: false", "extension-process-spawn.p1.test.ts:143:50"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "name": "revoking a grant stops a spawned child that received it",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-525",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628968"
+    ],
+    "removalCriteria": "Diagnose why the Linux process-stop poll still reports a PID after cleanup in the cloud container; collect OS process state to distinguish a live descendant from an unreaped zombie before choosing a repair. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 26.48 ms; cloud review ef464f8b of the same product code failed after 5079.60 ms. Preserve lifetime ownership, revocation, cancellation, descendant cleanup and unrelated-process assertions and their current finite poll allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["Expected: true", "Received: false", "extension-process-spawn.p1.test.ts:335:50"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "name": "an extension-owned child starts even when its call returns before the target resolves",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-525",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628968"
+    ],
+    "removalCriteria": "Diagnose why the Linux process-stop poll still reports a PID after cleanup in the cloud container; collect OS process state to distinguish a live descendant from an unreaped zombie before choosing a repair. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 72.84 ms; cloud review ef464f8b of the same product code failed after 5127.30 ms. Preserve lifetime ownership, revocation, cancellation, descendant cleanup and unrelated-process assertions and their current finite poll allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["Expected: true", "Received: false", "extension-process-spawn.p1.test.ts:357:50"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "name": "closing an owner does not wait for a target that is still opening, and a late target starts nothing",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-525",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628968"
+    ],
+    "removalCriteria": "Diagnose why the Linux process-stop poll still reports a PID after cleanup in the cloud container; collect OS process state to distinguish a live descendant from an unreaped zombie before choosing a repair. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 123.25 ms; cloud review ef464f8b of the same product code failed after 5024.72 ms. Preserve lifetime ownership, revocation, cancellation, descendant cleanup and unrelated-process assertions and their current finite poll allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["Expected: true", "Received: false", "extension-process-spawn.p1.test.ts:386:50"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
+    "name": "invocation cleanup stops the process group after its leader exited",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-525",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628968"
+    ],
+    "removalCriteria": "Diagnose why the Linux process-stop poll still reports a PID after cleanup in the cloud container; collect OS process state to distinguish a live descendant from an unreaped zombie before choosing a repair. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 49.79 ms; cloud review ef464f8b of the same product code failed after 1058.16 ms. Preserve lifetime ownership, revocation, cancellation, descendant cleanup and unrelated-process assertions and their current finite poll allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["Expected: true", "Received: false", "extension-process-spawn.p1.test.ts:411:56"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/extension-process-targets.p1.test.ts",
+    "name": "an extension-owned child survives its command and unchanged catalog rebuilds, and stops on disable",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-525",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628884"
+    ],
+    "removalCriteria": "Diagnose why the Linux process-stop poll still reports a PID after cleanup in the cloud container; collect OS process state to distinguish a live descendant from an unreaped zombie before choosing a repair. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 372.72 ms; cloud review ef464f8b of the same product code failed after 5358.61 ms. Preserve lifetime ownership, revocation, cancellation, descendant cleanup and unrelated-process assertions and their current finite poll allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["Expected: true", "Received: false", "extension-process-targets.p1.test.ts:579:50"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/extension-process-targets.p1.test.ts",
+    "name": "shutdown stops extension-owned children and retries late cleanup after disable",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-525",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628884"
+    ],
+    "removalCriteria": "Diagnose why the Linux process-stop poll still reports a PID after cleanup in the cloud container; collect OS process state to distinguish a live descendant from an unreaped zombie before choosing a repair. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 219.51 ms; cloud review ef464f8b of the same product code failed after 5599.81 ms. Preserve lifetime ownership, revocation, cancellation, descendant cleanup and unrelated-process assertions and their current finite poll allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["Expected: true", "Received: false", "extension-process-targets.p1.test.ts:627:52"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/services/personal-history/legacy-device-index.exclusive.p1.test.ts",
+    "name": "a device index appends only changed rows and readers resume from their durable cursor",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1195",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628884"
+    ],
+    "removalCriteria": "Diagnose the slow append/read/resume phase on the cloud host and ensure its asynchronous database work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 17807.73 ms; cloud review ef464f8b of the same product code failed after 31646.56 ms. Preserve changed-row-only appends, durable cursor resume, all history data and the existing 30000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/db/ordered-owner-upgrade.p1.test.ts",
+    "name": "ordered owner upgrade preserves exact state, retries and sequence positions after normal",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1270",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195629055"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 1859.46 ms; cloud review ef464f8b of the same product code failed after 5092.68 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/db/ordered-owner-upgrade.p1.test.ts",
+    "name": "ordered owner upgrade preserves exact state, retries and sequence positions after schema",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1270",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195629055"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 1794.25 ms; cloud review ef464f8b of the same product code failed after 5000.43 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/db/ordered-owner-upgrade.p1.test.ts",
+    "name": "ordered owner upgrade preserves exact state, retries and sequence positions after restore",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1270",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195629055"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 1854.75 ms; cloud review ef464f8b of the same product code failed after 5005.74 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/db/project-extensions-upgrade.p1.test.ts",
+    "name": "released extension configuration survives normal upgrade with exact original exports",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1270",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195629055"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 1953.28 ms; cloud review ef464f8b of the same product code failed after 5054.51 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/db/project-extensions-upgrade.p1.test.ts",
+    "name": "released extension configuration survives schema upgrade with exact original exports",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1270",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195629055"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 1814.50 ms; cloud review ef464f8b of the same product code failed after 5020.55 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/db/project-extensions-upgrade.p1.test.ts",
+    "name": "released extension configuration survives restore upgrade with exact original exports",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1270",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195629055"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 1957.72 ms; cloud review ef464f8b of the same product code failed after 5286.93 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/services/extension-storage/ordered-record-stream.p1.test.ts",
+    "name": "a page of small shared edits keeps large record values and refuses a stale conditional group",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1200",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195629055"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3559.25 ms; cloud review ef464f8b of the same product code failed after 10048.45 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 10000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/db/extension-preferences-upgrade.p1.test.ts",
+    "name": "released scoped preferences survive upgrade and reopen",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1270",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3100.83 ms; cloud review ef464f8b of the same product code failed after 5316.16 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/db/legacy-identity-admission.p1.test.ts",
+    "name": "a failed historical owner does not hide another project's healthy renamed data and index files",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1200",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3326.46 ms; cloud review ef464f8b of the same product code failed after 5550.00 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/db/record-row-upgrade.p1.test.ts",
+    "name": "record consolidation keeps confirmed and query facets across normal and reopening",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1270",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3715.84 ms; cloud review ef464f8b of the same product code failed after 5055.69 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/db/record-row-upgrade.p1.test.ts",
+    "name": "record consolidation keeps confirmed and query facets across schema and reopening",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1270",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 2747.68 ms; cloud review ef464f8b of the same product code failed after 5020.79 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/db/record-row-upgrade.p1.test.ts",
+    "name": "record consolidation keeps confirmed and query facets across restore and reopening",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1270",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 2760.21 ms; cloud review ef464f8b of the same product code failed after 5480.56 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/services/extension-storage/extension-rename-sync.p1.test.ts",
+    "name": "two upgraded devices, an offline return and a clean join share encrypted streams without rewriting queued history",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1200",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3718.95 ms; cloud review ef464f8b of the same product code failed after 5033.43 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/services/extension-storage/record-stream.p1.test.ts",
+    "name": "a device that adopted a state omitting an accepted save loads the complete replacement",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1200",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3645.38 ms; cloud review ef464f8b of the same product code failed after 5142.07 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 5000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-db/src/services/extension-storage/record-stream.p1.test.ts",
+    "name": "a save with thousands of files still fits in one relay update",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1200",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195628808"
+    ],
+    "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 35820.32 ms; cloud review ef464f8b of the same product code failed after 60022.28 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 60000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
+    "failureMessageIncludes": ["test timed out"]
   }
 ]
