@@ -33,6 +33,24 @@ export const extensionSourceGitConfig = [
 
 export const isExtensionSourceUrl = (url: string) => url.startsWith("https://") || url.startsWith("file://");
 
+// A hook or IDE can select its own repository through the environment. Keep transport and
+// credential settings, but make all object, ref and worktree access local to the checkout.
+const checkoutGitVariables = new Set([
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_COMMON_DIR",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_QUARANTINE_PATH",
+  "GIT_NAMESPACE",
+  "GIT_GRAFT_FILE",
+  "GIT_SHALLOW_FILE",
+  "GIT_REPLACE_REF_BASE",
+  "GIT_IMPLICIT_WORK_TREE",
+  "GIT_PREFIX",
+]);
+
 // Fetching a ref instead of `clone --branch` lets the ref be a branch, a tag, or a full commit SHA.
 const cloneRepoSparse = async (
   checkoutPath: string,
@@ -44,10 +62,13 @@ const cloneRepoSparse = async (
   expectedCommit?: string,
 ) => {
   const executable = requireGitExecutable();
+  const redirected = Object.keys(process.env).filter((name) => checkoutGitVariables.has(name.toUpperCase()));
+  const env = redirected.length ? { ...process.env } : undefined;
+  if (env) for (const name of redirected) delete env[name];
   const target = `${repositoryUrl}${ref ? ` at ${ref}` : ""}`;
   const git = async (args: string[], failure: string) => {
     signal?.throwIfAborted();
-    const result = await run(executable, args, { cwd: checkoutPath, ...(signal ? { signal } : {}) });
+    const result = await run(executable, args, { cwd: checkoutPath, env, ...(signal ? { signal } : {}) });
     signal?.throwIfAborted();
     if (result.exitCode !== 0) throw new Error(`${failure}: ${result.stderr.trim() || result.stdout.trim()}`);
     return result.stdout.trim();
