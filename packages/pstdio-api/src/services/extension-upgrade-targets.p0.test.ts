@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { BundledExtensionSources } from "pstdio-extensions/distribution";
+import { packagedExtensionCatalog } from "../features/extensions/extension-catalog";
 import { namedSourceRef } from "../features/extensions/install-extension-source";
 import { createExtensionUpgradeService, type ExtensionUpgradeServiceDeps } from "./extension-upgrade-service";
 
@@ -71,21 +72,37 @@ const createService = (overrides: Partial<ExtensionUpgradeServiceDeps> = {}) =>
     ...overrides,
   });
 
+// These fixtures model separate catalog pins for the bundled and optional releases.
+const pinnedCatalog = {
+  ...packagedExtensionCatalog,
+  extensions: packagedExtensionCatalog.extensions
+    .filter((entry) => entry.extensionId === "pstdio.planner" || entry.extensionId === "pstdio.canvas")
+    .map((entry) => ({
+      ...entry,
+      origin: { ...entry.origin, ref: entry.extensionId === "pstdio.planner" ? bundledCommit : ref },
+    })),
+};
+
+test("a packaged release cannot derive its trusted commit from the bundle manifest", () =>
+  withBundledPlanner(async () => {
+    await expect(createService().canUpgrade(planner)).rejects.toThrow("missing its extension source commit");
+  }));
+
 test("an optional extension uses its Git release rather than another extension's bundled commit", () =>
   withBundledPlanner(async () => {
-    const service = createService();
+    const service = createService({ catalog: pinnedCatalog });
     expect(await service.canUpgrade(planner)).toBe(false);
     expect(await service.canUpgrade(canvas)).toBe(false);
   }));
 
 test("updating an optional extension leaves current bundled extensions up to date", () =>
   withBundledPlanner(async () => {
-    const service = createService();
+    const service = createService({ catalog: pinnedCatalog });
     expect(await service.canUpgrade(planner)).toBe(false);
     await service.upgrade("project", "instance");
     expect(await service.canUpgrade(canvas)).toBe(false);
     expect(await service.canUpgrade(planner)).toBe(false);
-    const restarted = createService();
+    const restarted = createService({ catalog: pinnedCatalog });
     expect(await restarted.canUpgrade(canvas)).toBe(false);
     expect(await restarted.canUpgrade(planner)).toBe(false);
   }));
