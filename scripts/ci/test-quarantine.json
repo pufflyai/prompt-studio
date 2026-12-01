@@ -83,6 +83,20 @@
   },
   {
     "runner": "bun",
+    "file": "packages/pstdio-extensions/src/runtime/backend-process/callback-lifecycle.p1.test.ts",
+    "name": "forwarded signals preserve the cancellation reason and detach listeners on settlement",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-525",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46540727461/job/142278406864",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627954"
+    ],
+    "removalCriteria": "Diagnose why forwarded AbortSignal cancellation sometimes never settles: the unchanged case and covered backend-process, process-environment and test-runner code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 137.86 ms, then timed out at 5001.01 ms in isolated review of bd92c105c4. Restore the case after a cause repair and first-attempt Linux x64 evidence through the owning Extensions runner, preserving the cancellation reason, detached-listener assertions and 5000 ms execution allowance. Missing, skipped, retried, incomplete, setup or differently failing execution remains blocking. The original timeout also killed a dangling worker and logged an unhandled BackendUnavailableError between tests; quarantine does not waive that non-case error, and cleanup must be verified separately.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
     "file": "packages/pstdio-api/src/features/automation/automation-runs.p1.test.ts",
     "name": "automation run cancellation and credentials > cancels remote provisioning before a session is created and cleans up an accepted workspace",
     "platforms": ["linux"],
