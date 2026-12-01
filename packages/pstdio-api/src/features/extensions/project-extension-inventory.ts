@@ -45,17 +45,20 @@ export const listProjectExtensionInventory = async (
     projectId,
     installedRecords.map(({ installedSource }) => installedSource),
   );
+  // Every availability decision and marketplace row belongs to the same verified catalog read.
+  const catalog = await (deps.extensionUpgradeService?.getCatalog?.() ?? getExtensionCatalog());
   const extensions = await Promise.all(
     installedRecords.map(async ({ instance, installedSource }) => {
       const restriction = restrictions.get(installedSource.id);
       return {
         ...toProjectExtensionInstance(instance, installedSource, hashes.get(key(installedSource)), {
           canUpgrade:
-            !restriction?.sourceRestriction && (await deps.extensionUpgradeService?.canUpgrade(installedSource)),
+            !restriction?.sourceRestriction &&
+            (await deps.extensionUpgradeService?.canUpgrade(installedSource, catalog)),
           hasPublishedAlternative:
             !restriction?.sourceRestriction &&
             instance.enabled &&
-            (await deps.extensionUpgradeService?.hasPublishedAlternative?.(installedSource)),
+            (await deps.extensionUpgradeService?.hasPublishedAlternative?.(installedSource, catalog)),
         }),
         ...restriction,
       };
@@ -63,7 +66,6 @@ export const listProjectExtensionInventory = async (
   );
   const installedNames = new Set(installedRecords.map(({ installedSource }) => installedSource.install_name));
   const installedIds = new Set(installedRecords.map(({ installedSource }) => installedSource.extension_id));
-  const catalog = await getExtensionCatalog();
   const releaseRef = deps.extensionUpgradeService?.registry ? undefined : deps.extensionUpgradeService?.releaseRef;
   const marketplace = await Promise.all(
     catalog.extensions
@@ -88,7 +90,7 @@ export const listProjectExtensionInventory = async (
             : undefined,
         visibility: publicExtensionVisibility(extension.extensionId),
         registry:
-          deps.extensionUpgradeService?.registry && extension.extensionId
+          deps.extensionUpgradeService?.registry && extension.extensionId && extension.origin.ref === "{hostRelease}"
             ? { url: deps.extensionUpgradeService.registry, extensionId: extension.extensionId }
             : undefined,
         installed:

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TeamExtensionPolicy } from "pstdio-sync-contracts";
@@ -88,6 +88,65 @@ test("inventory separates required project choices from a source shared with a t
     expect(released).not.toHaveProperty("choiceRestriction");
     expect(released).not.toHaveProperty("sourceRestriction");
     expect(released.canUpgrade).toBe(true);
+  } finally {
+    await app.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("each inventory reads one catalog for all upgrade decisions, alternatives and marketplace entries", async () => {
+  const root = await mkdtemp(join(tmpdir(), "catalog-inventory-"));
+  const app = await createTestApp();
+  try {
+    const project = await app.deps.projectService.create({ name: "Catalog snapshot" });
+    const entries = ["first", "second"].map((name) => ({
+      installName: name,
+      extensionId: `test.${name}`,
+      displayName: name,
+      description: name,
+      default: false,
+      origin: { kind: "git" as const, url: "https://example.test/source", path: `tools/${name}`, ref: "b".repeat(40) },
+    }));
+    for (const entry of entries) {
+      const sourcePath = createTestExtensionSource({
+        root,
+        name: entry.installName,
+        installName: entry.installName,
+        displayName: entry.displayName,
+      });
+      await mkdir(join(sourcePath, ".git"));
+      await app.deps.extensionService.enableInstalledSourceForProject({
+        projectId: project.id,
+        extensionId: entry.extensionId,
+        sourcePath,
+        installName: entry.installName,
+        name: entry.installName,
+        displayName: entry.displayName,
+        manifest: {},
+        sourceHash: "original",
+        sourceKind: "local_path",
+        sourceRef: null,
+      });
+    }
+    let reads = 0;
+    app.deps.extensionUpgradeService = createExtensionUpgradeService({
+      extensionService: app.deps.extensionService,
+      workspaceService: app.deps.workspaceService,
+      release: { source: "workspace", ref: "b".repeat(40), root },
+      catalog: async () => {
+        if (++reads > 1) throw new Error("Operator trust changed");
+        return { version: 1, extensions: entries };
+      },
+    });
+    const listing = await listProjectExtensionInventory(app.deps, project.id);
+    expect(listing.marketplace.map(({ extensionId }) => extensionId)).toEqual(["test.first", "test.second"]);
+    for (const entry of entries)
+      expect(
+        listing.extensions.find(({ extensionId }) => extensionId === entry.extensionId)?.hasPublishedAlternative,
+      ).toBe(true);
+    expect(reads).toBe(1);
+    await expect(listProjectExtensionInventory(app.deps, project.id)).rejects.toThrow("Operator trust changed");
+    expect(reads).toBe(2);
   } finally {
     await app.close();
     await rm(root, { recursive: true, force: true });

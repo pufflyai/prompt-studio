@@ -55,7 +55,19 @@ export const createRegistryExtensionSource = (
       throw new ExtensionUpgradeUnavailableError("This extension is already up to date.");
     return { url: target.registry, id: target.id, release };
   };
+  // Historical records have no selection flag. Require both the host registry and its exact package identity.
+  const fromHostRegistry = (source: RegistryUpgradeSource & { extension_id?: string }) => {
+    const recorded = registryFor(source);
+    return Boolean(
+      deps.release?.source === "registry" &&
+        source.source_kind === "registry" &&
+        recorded &&
+        recorded.id === source.extension_id &&
+        recorded.registry === deps.release.ref.slice(4).replace(/\/$/, ""),
+    );
+  };
   return {
+    fromHostRegistry,
     upgradeTarget,
     matches: (source: RegistryUpgradeSource) => registryFor(source) !== null,
     canUpgrade: async (source: RegistryUpgradeSource) => {

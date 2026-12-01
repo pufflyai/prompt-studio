@@ -5,6 +5,10 @@ import { catalogTrust, catalogUrl, verifySignedCatalog } from "pstdio-extensions
 import { withFileMutationLock } from "pstdio-paths";
 import { ResponseBodyLimitError, readBoundedBody } from "./extension-connection-transport";
 
+// Only verified fresh or cached envelopes carry this in-process provenance.
+const verified = Symbol("verified signed extension catalog");
+export const isVerifiedSignedCatalog = (catalog: object) => verified in catalog;
+
 type CatalogFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 const readCache = (path: string) => {
@@ -84,6 +88,6 @@ export const loadSignedCatalog = async (
         rmSync(temp, { force: true });
       }
     }
-    return catalog;
+    return Object.assign(catalog, { [verified]: true });
   });
 };

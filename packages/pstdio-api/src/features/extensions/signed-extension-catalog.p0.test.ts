@@ -3,6 +3,10 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { registrySourceRef } from "pstdio-extensions/distribution";
+import { createExtensionUpgradeService } from "../../services/extension-upgrade-service";
+import type { InstallExtensionSourceInput } from "./install-extension-source";
 import { loadExtensionCatalog } from "./extension-catalog";
 
 const roots: string[] = [];
@@ -75,4 +79,98 @@ test("signed catalogs authenticate fresh and offline content against current ope
   await expect(load(envelope(3, { catalogId: "other" }))).rejects.toThrow();
   trust(false);
   await expect(load(null, 503)).rejects.toThrow();
+});
+
+test("a verified Git pin replaces only the matching host registry package on an explicit upgrade", async () => {
+  const { envelope, load } = fixture();
+  const pin = "a".repeat(40);
+  const entry = {
+    extensionId: "acme.notes",
+    installName: "notes",
+    displayName: "Notes",
+    description: "",
+    default: false,
+    origin: { kind: "git" as const, url: "https://example.test/notes", path: "extensions/notes", ref: pin },
+  };
+  const signed = await load(envelope(1, { extensions: [entry] }));
+  const requests: string[] = [];
+  const registry = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      requests.push(new URL(request.url).pathname);
+      return Response.json({
+        versions: [
+          {
+            id: entry.extensionId,
+            version: "1.1.0",
+            enginesPstdio: "^" + EXTENSION_API_VERSION,
+            sha256: pin.padEnd(64, "0"),
+            withdrawn: false,
+          },
+        ],
+      });
+    },
+  });
+  try {
+    const source = {
+      id: "installed",
+      install_name: entry.installName,
+      extension_id: entry.extensionId,
+      source_kind: "registry",
+      source_path: "/fixture/notes",
+      version: "1.0.0",
+      source_ref: registrySourceRef({ registry: registry.url.origin, id: entry.extensionId, version: "1.0.0" }),
+    };
+    let observed: InstallExtensionSourceInput | undefined;
+    const serviceFor = (catalog: typeof signed) =>
+      createExtensionUpgradeService({
+        catalog,
+        release: { source: "registry", ref: "psx:" + registry.url.origin },
+        workspaceService: { getDefault: async () => null },
+        extensionService: {
+          getProjectExtensionInstance: async () => ({ instance: { enabled: true }, installedSource: source }),
+          assertInstalledSourceChoice: async () => {},
+        } as never,
+        installExtensionSource: async (input) => {
+          observed = input;
+          throw new Error("Recorded install");
+        },
+      });
+    let service = serviceFor(signed);
+    expect(await service.canUpgrade(source)).toBe(true);
+    await expect(service.upgrade("project", "instance")).rejects.toThrow("Recorded install");
+    expect(observed).toMatchObject({
+      expectedIdentity: entry.extensionId,
+      ref: pin,
+      originSource: { kind: "release", origin: entry.origin },
+      upgradeBase: { path: source.source_path, ref: source.source_ref },
+    });
+    expect(observed).not.toHaveProperty("registrySource");
+    expect(requests).toEqual([]);
+
+    // A different registry remains authoritative even if it serves the same package ID.
+    source.source_ref = registrySourceRef({
+      registry: registry.url.origin + "/independent",
+      id: entry.extensionId,
+      version: "1.0.0",
+    });
+    expect(await service.canUpgrade(source)).toBe(true);
+    await expect(service.upgrade("project", "instance")).rejects.toThrow("Recorded install");
+    expect(observed?.registrySource).toMatchObject({
+      url: registry.url.origin + "/independent",
+      id: entry.extensionId,
+    });
+
+    source.source_ref = registrySourceRef({ registry: registry.url.origin, id: entry.extensionId, version: "1.0.0" });
+    service = serviceFor({ version: 1, extensions: [entry] });
+    await expect(service.upgrade("project", "instance")).rejects.toThrow("Recorded install");
+    expect(observed?.registrySource).toMatchObject({ url: registry.url.origin, id: entry.extensionId });
+
+    source.source_kind = "git";
+    source.source_ref = "https://other.example.test/notes@" + pin + "#notes";
+    expect(await serviceFor(signed).canUpgrade(source)).toBe(false);
+  } finally {
+    await registry.stop(true);
+  }
 });
