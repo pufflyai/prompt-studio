@@ -91,7 +91,13 @@ export const runOrderedNativeField = async <T>(input: {
         {
           operationId,
           edits: [
-            { recordId: binding.recordId, changes: [], texts: [{ path, update, seed: opened.seed, dependencies }] },
+            {
+              recordId: binding.recordId,
+              changes: [],
+              // Native frames carry text dependencies and cannot carry a record condition.
+              base: remembered.size ? undefined : null,
+              texts: [{ path, update, seed: opened.seed, dependencies }],
+            },
           ],
         },
         views,
