@@ -154,10 +154,16 @@ test("a ticket opened from a mixed board before its move marker is saved at its 
   await storage.set("ticket:native", native);
   const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
   const { ticketRecordPages } = await import("./ticket-selection");
-  const listed = [];
-  for await (const page of ticketRecordPages(override)) listed.push(...page.map((row) => row.id));
-  expect(listed.sort()).toEqual(["native", "old"]);
-  const tickets = ticketRecords(override);
+  const boardIds = async () => {
+    const listed = [];
+    for await (const page of ticketRecordPages(override)) listed.push(...page.map((row) => row.id));
+    return listed.sort();
+  };
+  expect(await boardIds()).toEqual(["native", "old"]);
+  // A separate command for the same owner must not change the first command's board declaration.
+  const tickets = ticketRecords({ ...override });
+  expect((await tickets.get("old"))?.id).toBe("old");
+  expect(await boardIds()).toEqual(["native", "old"]);
   expect((await tickets.get("native"))?.title).toBe("Native");
   expect(await tickets.createIfAbsent("native", native)).toBe(false);
   await tickets.update("native", { ...native, title: "Edited" });

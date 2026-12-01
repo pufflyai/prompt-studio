@@ -18,10 +18,11 @@ import { ticketViewIndex } from "./ticket-view-index";
 const probe: StorageRecordIndex = {
   name: "unmigrated-planner-tickets",
   collection: TICKETS_COLLECTION,
+  equality: ["id"],
   fields: { id: { path: ["id"], type: "string" } },
 };
 // defineIndexes replaces the owner's declaration. Every entry point must install the same set.
-export const plannerStorageIndexes = () => [
+const indexes = () => [
   ...plannerNavigationIndexes,
   ...ticketSelectionIndexes,
   ...attemptQueryIndexes,
@@ -36,32 +37,39 @@ export const plannerStorageIndexes = () => [
   reviewThreadIndex,
   probe,
 ];
-const declarations = (legacy: boolean) => [
-  ...plannerStorageIndexes().map((index): StorageRecordIndex => {
-    if (!legacy || index.keyPrefix !== TICKET_KEY_PREFIX) return index;
+// Keep declarations identical for all handles for this owner. Native rows retain the
+// count index used by large boards; mixed views favor a live legacy ticket on collision.
+export const nativeTicketViewIndex = "ticket-view-native";
+export const plannerStorageIndexes = (): StorageRecordIndex[] => [
+  ...indexes().map((index): StorageRecordIndex => {
+    if (index.keyPrefix !== TICKET_KEY_PREFIX) return index;
     const { keyPrefix, countBy: _counts, ...rest } = index;
-    const moving = { collection: TICKETS_COLLECTION, movedToKeyPrefix: keyPrefix };
-    return { ...rest, ...moving };
+    return { ...rest, collection: TICKETS_COLLECTION, movedToKeyPrefix: keyPrefix };
   }),
+  { ...ticketViewIndex, name: nativeTicketViewIndex },
 ];
-const prepared = new WeakMap<ExtensionStorageApi, boolean>();
-const preparing = new WeakMap<ExtensionStorageApi, Promise<boolean>>();
-export const preparePlannerIndexes = (storage: ExtensionStorageApi): Promise<boolean> => {
-  const running = preparing.get(storage);
-  if (running) return running;
-  const run = (async () => {
-    await migratePlannerStorage({ storage });
-    if (!prepared.has(storage)) {
-      await storage.records.defineIndexes(declarations(false));
-      prepared.set(storage, false);
-    }
-    const legacy = (await storage.records.query({ index: probe.name, fields: [], limit: 1 })).records.length > 0;
-    if (prepared.get(storage) !== legacy) {
-      await storage.records.defineIndexes(declarations(legacy));
-      prepared.set(storage, legacy);
-    }
-    return legacy;
-  })().finally(() => preparing.delete(storage));
+
+const preparing = new WeakMap<ExtensionStorageApi, Promise<void>>();
+export const preparePlannerIndexes = async (storage: ExtensionStorageApi) => {
+  await migratePlannerStorage({ storage });
+  const existing = preparing.get(storage);
+  if (existing) return existing;
+  const run = storage.records.defineIndexes(plannerStorageIndexes()).catch((error: unknown) => {
+    preparing.delete(storage);
+    throw error;
+  });
   preparing.set(storage, run);
   return run;
 };
+
+export const hasLegacyTicket = async (storage: ExtensionStorageApi, id: string) => {
+  await preparePlannerIndexes(storage);
+  return (
+    (await storage.records.aggregate({ index: probe.name, where: { field: "id", op: "eq", value: id } })).count > 0
+  );
+};
+
+export const boardTicketIndex = async (storage: ExtensionStorageApi) =>
+  (await storage.records.query({ index: probe.name, fields: [], limit: 1 })).records.length
+    ? ticketViewIndex.name
+    : nativeTicketViewIndex;

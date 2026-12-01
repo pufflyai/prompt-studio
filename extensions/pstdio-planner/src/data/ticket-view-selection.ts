@@ -13,6 +13,7 @@ import { readTagDefinitions } from "./definition-query";
 import { buildTicketAttributes } from "./mappers";
 import { ensureTicketStorage } from "./read-migrated-tickets";
 import { ensureDefaultTags, seedDefaultStatuses } from "./seed";
+import { boardTicketIndex } from "./storage-indexes";
 import { ticketSummaryFields } from "./ticket-query-summary";
 import { ticketViewFields } from "./ticket-view-fields";
 import { activeMilestoneValue, ticketViewState } from "./ticket-view-state";
@@ -99,7 +100,7 @@ export const prepareTicketViewQuery = async (
   // Translate these locally after it emits the format, using Planner's milestone metadata.
   const { milestoneDate: _milestoneDate, ...viewComputed } = computed;
   const scope = collectionViewSelection({
-    index: "ticket-view",
+    index: await boardTicketIndex(ctx.storage),
     computed: viewComputed,
     fields,
     groups,

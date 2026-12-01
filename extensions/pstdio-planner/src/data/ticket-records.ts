@@ -3,7 +3,7 @@ import type { ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions"
 export { TICKET_KEY_PREFIX, TICKETS_COLLECTION, ticketRecordId } from "./ticket-record-address";
 
 import { migratePlannerStorage } from "./migrate-storage";
-import { preparePlannerIndexes } from "./storage-indexes";
+import { hasLegacyTicket } from "./storage-indexes";
 import { liveRecord, ticketRecordId } from "./ticket-record-address";
 import { readTicketTags, type StoredTicketRecord, writeTicketTags } from "./ticket-tag-storage";
 import type { StoredTicket } from "./types";
@@ -67,15 +67,13 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
   const collection = () => storage.collection<StoredTicketRecord>("tickets");
   const useCollection = async (id: string) => {
     await migratePlannerStorage({ storage });
-    const native = await storage.records.read(ticketRecordId(storage, id));
-    if (!live(native)) {
-      // A new ticket on the migration owner belongs in records. An override still uses the
-      // collection, which follows the owner's marker when it arrives. Neither needs a board scan.
-      return !!(await collection().read(id)) || !(await storage.canMigrate());
-    }
-    // A native ticket can predate the owner's move marker. Only a live collection item, or the
-    // marker redirecting the same item, can resolve this ID through the collection API.
-    return (await preparePlannerIndexes(storage)) && !!(await collection().read(id));
+    // A surviving collection item wins collisions. Once the collection is empty, the same
+    // API redirects through the move marker and normal record operations can handle the ticket.
+    if (await collection().read(id)) return hasLegacyTicket(storage, id);
+    if (await storage.canMigrate()) return false;
+    // Before the marker, an override keeps an existing native ticket at its address and
+    // creates a new ticket through the legacy collection so it follows the eventual move.
+    return !live(await storage.records.read(ticketRecordId(storage, id)));
   };
   const deleteLegacy = async (id: string, beforeCommit?: () => Promise<void>) => {
     const legacy = collection();

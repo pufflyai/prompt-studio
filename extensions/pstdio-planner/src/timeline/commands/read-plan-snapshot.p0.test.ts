@@ -3,6 +3,7 @@ import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../../commands/command-context.fixture";
 import { putTag } from "../../data/collections";
 import { readTagDefinitions } from "../../data/definition-query";
+import { nativeTicketViewIndex } from "../../data/storage-indexes";
 import { putTicket } from "../../data/ticket-context.fixture";
 import { ticketRecords } from "../../data/ticket-records";
 import { addDays } from "../model/days";
@@ -151,7 +152,7 @@ test("a read crossing midnight keeps the attention filter and returned flags on 
     const query = storage.records.query;
     let crossed = false;
     storage.records.query = (request) => {
-      if (!crossed && request.index === "ticket-view" && request.fields?.includes("hasUnfinishedDependent")) {
+      if (!crossed && request.index === nativeTicketViewIndex && request.fields?.includes("hasUnfinishedDependent")) {
         crossed = true;
         setSystemTime(new Date(start.getTime() + 86_400_000));
       }
