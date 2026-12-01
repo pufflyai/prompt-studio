@@ -420,7 +420,7 @@ test.each(["exact", "restore"] as const)("a forwarded companion retains its own 
   const seen = await offline.records.read(companion);
   const second = { recordId: item, set: { "/value/title": "Second" } };
   if (kind === "exact")
-    await offline.records.commitIfCurrent({
+    await offline.records.commit({
       operationId: "second-save",
       edits: [
         { ...second, expectedRevision: (await offline.records.read(item)).revision },
@@ -458,7 +458,7 @@ test("a forwarded companion still refuses an unrelated intervening edit", async 
       { recordId: companion, set: { "/flag": true } },
     ],
   });
-  await offline.records.commitIfCurrent({
+  await offline.records.commit({
     operationId: "second",
     edits: [
       {
