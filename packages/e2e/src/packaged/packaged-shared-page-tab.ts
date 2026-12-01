@@ -33,7 +33,7 @@ export const verifySharedPageTab = async (page: Page, session: Locator, leaveWor
   // Explicitly reopening this page reclaims its singleton into tabless Main.
   await leaveWorkspace();
   await expect(shared).toHaveCount(0);
-  await expect(main.getByRole("tab")).toHaveCount(0);
+  await expect(page.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Workspaces");
   await navigatePackagedPage(page, workspaceUrl);
   await expect(session).toBeVisible();

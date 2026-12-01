@@ -55,7 +55,9 @@ export const recordPageSql = (
   });
   const cache =
     complex && owner
-      ? createQueryFieldCache(index, [...fields, ...(index.orderBy ?? []).map(({ field }) => field)])
+      ? createQueryFieldCache(index, [...fields, ...(index.orderBy ?? []).map(({ field }) => field)], {
+          keepLookupDependenciesLazy: true,
+        })
       : undefined;
   if (cache) index = cache.index;
   const selected = fields.flatMap((name) => [

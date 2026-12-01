@@ -12,11 +12,17 @@ import type {
 } from "../../registries/layout/layout-types";
 import { workbenchPanelRegions } from "../../registries/layout/layout-types";
 import { planTrayDrop } from "../../registries/layout/tray-tabs";
+import { isFixedMainTab } from "../../registries/pages/page-main";
 import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";
 import { revealPanelRegion } from "../../workbench-core-navigation";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { movePageContent, pageContentDestinations } from "./page-content-move";
 import { panelDestinations } from "./panel-destinations";
+
+const isFixedTab = (core: WorkbenchCore, instance: NonNullable<ReturnType<typeof findPlacementByWidgetId>>) => {
+  const identity = instance.placement.placementIdentity;
+  return identity?.kind === "page" && isFixedMainTab(core.pages.getPage(identity.pageId), identity);
+};
 
 const keepSourceVisible = (source: WorkbenchRegionState, region: WorkbenchRegion, tabCount: number) =>
   source.visible && (tabCount > 0 || region === "main");
@@ -34,7 +40,7 @@ export const createPanelArrangement = (resolve: () => WorkbenchCore) => ({
     const pageDestinations = pageContentDestinations(core, instanceId);
     if (pageDestinations) return pageDestinations;
     const found = findPlacementByWidgetId(core.layout.getLayout(), instanceId);
-    return found ? panelDestinations(core, found.placement.contributionId) : [];
+    return found && !isFixedTab(core, found) ? panelDestinations(core, found.placement.contributionId) : [];
   },
   movePanel(instanceId: string, destination: WorkbenchPanelRegion, position: WorkbenchTabPosition = "end") {
     const core = resolve();
@@ -48,6 +54,7 @@ export const createPanelArrangement = (resolve: () => WorkbenchCore) => ({
     const initial = findPlacementByWidgetId(core.layout.getLayout(), instanceId);
     if (!initial) throw new Error(`Panel instance not found: ${instanceId}`);
     if (
+      isFixedTab(core, initial) ||
       !workbenchPanelRegions.some((region) => region === initial.regionId) ||
       !panelDestinations(core, initial.placement.contributionId).includes(destination)
     )

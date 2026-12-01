@@ -14,7 +14,7 @@ import type { WorkbenchModeRegistry } from "../../registries/modes/mode-registry
 import { activateWorkbenchPageMode } from "../../registries/modes/mode-registry-internals";
 import type { WorkbenchOverlayRegistry } from "../../registries/overlays/overlay-registry";
 import { resolvePageContent } from "../../registries/pages/page-content";
-import { isSingleViewPage, pageSlots } from "../../registries/pages/page-main";
+import { hasFixedMainTabs, isFixedMainSlot, isSingleViewPage, pageSlots } from "../../registries/pages/page-main";
 import {
   type CreateWorkbenchPageRegistryInput,
   createWorkbenchPageRegistry,
@@ -32,7 +32,7 @@ import type { WorkbenchViewRegistry } from "../../registries/views/view-registry
 import { createDisposable } from "../../shared/disposable";
 import { registerPageDialog } from "../navigation/page-dialog";
 import { restoreModePanelLayout } from "./mode-panel-layout";
-import { preparePageContentTrays } from "./page-content-layout";
+import { prepareFixedPageTabs, preparePageContentTrays, pruneFixedPageTabs } from "./page-content-layout";
 import { validatePageLandingDeclaration } from "./page-landing-declaration";
 import { belongsToActivePageContext, pageContextChanged } from "./page-main-tabs";
 import { preparePageLanding, validatePagePanelView } from "./page-panel-view";
@@ -84,12 +84,19 @@ const reconcilePageLayout = (
   state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
   restoredScope: boolean,
 ) => {
+  const page = state.pages[state.activePageId ?? ""];
+  const fixedTabs = hasFixedMainTabs(page);
+  let prepared = input;
+  if (isSingleViewPage(page)) prepared = preparePageContentTrays(input);
+  if (fixedTabs) prepared = prepareFixedPageTabs(input, page);
   // A restored cache needs the complete owned set; a delta belongs to the previous scope.
-  if (restoredScope) return reconcileOwnedWidgetLayout(input);
-  return applyOwnedWidgetLayoutReconciliation({
-    ...input,
-    remove: state.reconciliation.remove.map((placement) => placement.identity),
-  });
+  const layout = restoredScope
+    ? reconcileOwnedWidgetLayout(prepared)
+    : applyOwnedWidgetLayoutReconciliation({
+        ...prepared,
+        remove: state.reconciliation.remove.map((placement) => placement.identity),
+      });
+  return fixedTabs ? pruneFixedPageTabs(layout, page) : layout;
 };
 const pageActivations = (
   state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
@@ -151,19 +158,17 @@ const applyPageState = (
     const restoredScope = source === "scope-restore" || input.layout.getPersistenceScope() !== previousScope;
     const restoresLayout = modeChanged || restoredScope || pageContextChanged(state, previous);
     const activation = pageActivations(state, latest, restoresMode);
-    const pageContent = isSingleViewPage(latest.pages[latest.activePageId ?? ""]);
     const restored = restoresLayout
       ? restoreModePanelLayout(input.layout.getLayout(), modeLayout, defaultLayout, pageLayout)
       : input.layout.getLayout();
-    const layoutInput = {
-      layout: restored,
-      modeLayout,
-      placements: bindPlacementsToActivePageLocation(latest),
-      activate: activation.map((placement) => placement.identity),
-      destinations: source !== "scope-restore" ? latest.reconciliation.destinations : undefined,
-    };
     const layout = reconcilePageLayout(
-      pageContent ? preparePageContentTrays(layoutInput) : layoutInput,
+      {
+        layout: restored,
+        modeLayout,
+        placements: bindPlacementsToActivePageLocation(latest),
+        activate: activation.map((placement) => placement.identity),
+        destinations: source !== "scope-restore" ? latest.reconciliation.destinations : undefined,
+      },
       latest,
       restoresLayout,
     );
@@ -264,7 +269,7 @@ export const createLiveWorkbenchPageRegistry = (input: CreateLiveWorkbenchPageRe
                 viewId,
                 role: slot.role === "primary" ? "location" : "sub-panel",
                 singleton: slot.item.kind === "view" || slot.item.binding.cardinality !== "many",
-                closable: !(slot.role === "primary" && page.main.kind === "view" && page.main.presentation === "page"),
+                closable: !(slot.role === "primary" && isSingleViewPage(page)) && !isFixedMainSlot(page, slot),
               },
               input.viewMenus,
             ),

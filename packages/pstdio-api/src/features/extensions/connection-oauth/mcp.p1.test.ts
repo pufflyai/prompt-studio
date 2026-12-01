@@ -56,6 +56,9 @@ test("MCP OAuth discovers the issuer, registers a client, and scopes named tools
           registrations++;
           const registration = await request.json();
           expect(registration).toMatchObject({
+            client_name: "Prompt Studio",
+            client_uri: "https://prompt.studio/",
+            logo_uri: "https://prompt.studio/images/apple-touch-icon.png",
             redirect_uris: [redirectUri],
             grant_types: ["authorization_code", "refresh_token"],
             token_endpoint_auth_method: "client_secret_post",

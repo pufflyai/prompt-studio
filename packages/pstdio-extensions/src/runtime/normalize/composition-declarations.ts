@@ -103,6 +103,7 @@ export const pageDeclarationSchema = z
       z
         .object({
           kind: z.literal("panels"),
+          fixedTabs: z.boolean().optional(),
           empty: empty.optional(),
           landing: z.union([z.string(), localRefSchema("placement")]).optional(),
         })

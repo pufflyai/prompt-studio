@@ -18,7 +18,7 @@ export const verifyRetainedTerminalDrop = async (page: Page, terminal: Locator, 
   const previous = page.url();
   await navigatePackagedPage(page, tabbedUrl);
   await expect(
-    page.locator('[data-workbench-panel-header="main"]').getByRole("tab", { name: "Files", exact: true }),
+    page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "Files", exact: true }),
   ).toBeVisible();
   await dragTab(page, terminal, page.locator('[data-workbench-panel="main"]'), "main");
   await expect(
