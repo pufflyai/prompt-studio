@@ -9,6 +9,7 @@ import type {
   TeamOwnershipOffer,
 } from "@pstdio/sdk/extensions";
 import { folderProjectInput } from "../../helpers/folder-project";
+import { revealTreeEntry } from "../../helpers/tree-entry";
 
 interface TeamSettingsFixtureOptions {
   role?: "owner" | "member";
@@ -167,7 +168,11 @@ export const teamSettingsFixture = async (
   await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
   await page.frameLocator('iframe[title="Cloud details"]').getByRole("button", { name: "Cloud settings" }).click();
   const open = async (name: "Team" | "Managed extensions") => {
-    await page.getByRole("option", { name, exact: true }).click();
+    const navigation = page.getByRole("region", { name: "Settings navigation" });
+    const entry = navigation.getByRole("option", { name, exact: true });
+    await expect(navigation).toBeVisible();
+    await expect.poll(() => revealTreeEntry(page, navigation, entry)).toBe(true);
+    await entry.click();
     return page.frameLocator(`iframe[title="${name}"]`);
   };
   return { projectId, expected, team, account, members, writes, open };
