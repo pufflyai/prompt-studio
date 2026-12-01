@@ -29,7 +29,7 @@ export interface CommandParamsRequest {
   record: { command: Pick<Command, "id" | "label" | "description" | "params" | "resourceMutation"> };
   action?: RegisteredMenuItem;
   label: string;
-  // Confirm-button label for the dialog (defaults to "Run").
+  // Confirm-button label for the dialog (defaults to "Rename" for rename commands, otherwise "Run").
   submitLabel?: string;
   args?: unknown;
   context?: WorkbenchCommandExecutionContext;
@@ -258,7 +258,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
                 Cancel
               </Button>
               <Button size="sm" variant="primary" disabled={!isValid} loading={submitting} onClick={() => void run()}>
-                {request?.submitLabel ?? "Run"}
+                {request?.submitLabel ?? (titleParam ? "Rename" : "Run")}
               </Button>
             </HStack>
           </Dialog.Footer>

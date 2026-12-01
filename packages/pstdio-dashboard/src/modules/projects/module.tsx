@@ -52,6 +52,8 @@ const registerProjectWidgets = (ctx: WorkbenchModuleContext, input: CreateProjec
     placement: "center",
     scrollBehavior: "inside",
     closeOnInteractOutside: false,
+    // The picker's own search header (with its close button) heads the dialog, so no "Projects" title sits above it.
+    showHeader: false,
   };
   ctx.overlays.registerOverlay({
     id: dashboardWidgetIds.projectPicker,

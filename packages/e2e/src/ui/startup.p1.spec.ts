@@ -124,7 +124,6 @@ test("switching projects never reopens the picker while restoring the landing vi
 
   const picker = page.getByRole("dialog", { name: "Projects", exact: true });
   await expect(picker).toBeVisible();
-  await expect(picker.getByRole("heading", { name: "Projects", exact: true })).toHaveCount(1);
   await page.evaluate(() => {
     const dashboardWindow = window as unknown as {
       __projectPickerOpenedAfterSelection?: boolean;

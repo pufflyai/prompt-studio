@@ -6,7 +6,9 @@ import type { useCloud } from "./use-cloud";
 
 export const CloudIcon = (props: { name: string; compact?: boolean; color?: string }) => {
   const { name, color } = props;
-  return <Icon as={resolveIconComponent(name)} boxSize={props.compact ? "3" : "4"} color={color} aria-hidden="true" />;
+  return (
+    <Icon as={resolveIconComponent(name)} boxSize={props.compact ? "3.5" : "4"} color={color} aria-hidden="true" />
+  );
 };
 
 const CloudStatusIcon = (props: { status?: ReturnType<typeof cloudStatus>; active?: boolean; error?: string }) => {

@@ -8,6 +8,8 @@ export const documentPeer = (
   options: {
     beforeSubscribe?: (deviceId: string, topic: string) => Promise<void>;
     onRead?: (id: string) => void;
+    /** Runs before a document read is answered; the reader's access token names its device. */
+    beforeRead?: (deviceId: string, id: string) => Promise<void>;
   } = {},
 ) => {
   const live = createDocumentPeerLive(options.beforeSubscribe);
@@ -119,6 +121,7 @@ export const documentPeer = (
     if (path.endsWith("/state")) return stateRequest(request, id, spaceOwner);
     if (path.endsWith("/read")) {
       options.onRead?.(id.slice(1));
+      await options.beforeRead?.(request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "", id);
       const { after } = (await request.json()) as { after: number };
       return Response.json({
         status: "updates",

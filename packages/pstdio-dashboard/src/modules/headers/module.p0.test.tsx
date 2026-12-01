@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
+import { createWorkbench, matchesContextExpression, workbenchBreadcrumbLocationMenuPath } from "@pstdio/workbench";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { registerCopyPageLink } from "./copy-page-link";
 import { createHeadersModule } from "./module";
@@ -22,7 +22,7 @@ describe("createHeadersModule", () => {
   });
 });
 
-test("Copy link starts in the selection gesture and shows progress until the clipboard replies", async () => {
+test("Copy link starts in the selection gesture and confirms the copy in its own menu item", async () => {
   const workbench = createWorkbench();
   const url = "http://localhost/projects/project/files";
   const release = Promise.withResolvers<void>();
@@ -44,11 +44,17 @@ test("Copy link starts in the selection gesture and shows progress until the cli
   try {
     registerCopyPageLink(workbench);
     const action = workbench.commands.executeCommand("dashboard.page.copyLink");
+    const visibleLabels = () =>
+      workbench.layout
+        .listMenuItems(workbenchBreadcrumbLocationMenuPath)
+        .filter((item) => matchesContextExpression(workbench.context.snapshot(), item.when))
+        .map((item) => item.label ?? workbench.commands.getCommand(item.commandId)?.command.label);
     expect(writes).toEqual([url]);
-    expect(workbench.notifications.listNotifications().map(({ title }) => title)).toEqual(["Copying link…"]);
+    expect(visibleLabels()).toEqual(["Copy link"]);
     release.resolve();
     await action;
-    expect(workbench.notifications.listNotifications().map(({ title }) => title)).toEqual(["Link copied"]);
+    expect(visibleLabels()).toEqual(["Link copied"]);
+    expect(workbench.notifications.listNotifications()).toEqual([]);
   } finally {
     release.resolve();
     if (windowDescriptor) Object.defineProperty(globalThis, "window", windowDescriptor);
