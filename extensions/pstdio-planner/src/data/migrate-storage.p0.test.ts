@@ -145,3 +145,26 @@ test("a local override reads indexed and individual tickets before and after the
   expect(await board()).toMatchObject([{ id: ticket.id, title: ticket.title }]);
   expect(await ticketRecords(override).get(ticket.id)).toMatchObject({ title: ticket.title });
 });
+
+test("a ticket opened from a mixed board before its move marker is saved at its native address", async () => {
+  const storage = createMemoryStorage();
+  await storage.migrate(4, async () => {});
+  await storage.collection("tickets").put("old", { ...ticket, id: "old" });
+  const native = { ...ticket, id: "native", title: "Native" };
+  await storage.set("ticket:native", native);
+  const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
+  const { ticketRecordPages } = await import("./ticket-selection");
+  const listed = [];
+  for await (const page of ticketRecordPages(override)) listed.push(...page.map((row) => row.id));
+  expect(listed.sort()).toEqual(["native", "old"]);
+  const tickets = ticketRecords(override);
+  expect((await tickets.get("native"))?.title).toBe("Native");
+  expect(await tickets.createIfAbsent("native", native)).toBe(false);
+  await tickets.update("native", { ...native, title: "Edited" });
+  expect(await storage.get("ticket:native")).toMatchObject({ title: "Edited" });
+  const observed = await tickets.read("native");
+  expect(await tickets.updateIfUnchanged("native", observed!.revision, { ...native, title: "Final" })).toBe(true);
+  expect(await tickets.delete("native")).toBe(true);
+  expect(await tickets.get("native")).toBeUndefined();
+  expect((await tickets.get("old"))?.id).toBe("old");
+});
