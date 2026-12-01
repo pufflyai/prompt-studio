@@ -117,7 +117,7 @@ const Popover = (props: { sync: ProjectSyncStatus; project?: CloudProjectState }
           data={{ account, sync, devices, project, signingIn: false }}
           online
           error={undefined}
-          refresh={() => {}}
+          refresh={async () => {}}
           openSettings={async () => {}}
         />
       </Box>

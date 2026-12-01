@@ -8,6 +8,7 @@ import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
 import { CloudIcon, CloudLabel } from "./cloud-label";
 import { useCloud } from "./use-cloud";
+import { useProjectSync } from "./use-project-sync";
 
 const SectionTitle = (props: { icon: string; children: ReactNode }) => {
   const { icon, children } = props;
@@ -23,10 +24,6 @@ interface ActionError {
   section: string;
   message: string;
 }
-const ActionFailure = (props: { section: string; error?: ActionError; onClose: () => void }) => {
-  const { section, error, onClose } = props;
-  return error?.section === section ? <CloudError message={error.message} onClose={onClose} /> : null;
-};
 
 const DeviceRow = (props: { device: AccountDevice; onChange: () => void }) => {
   const { device, onChange } = props;
@@ -104,11 +101,84 @@ const DeviceRow = (props: { device: AccountDevice; onChange: () => void }) => {
   );
 };
 
+const ProjectSync = (props: {
+  projectId: string;
+  data: NonNullable<ReturnType<typeof useCloud>["data"]>;
+  online: boolean;
+  refresh: ReturnType<typeof useCloud>["refresh"];
+  busy: boolean;
+}) => {
+  const { projectId, data, online, refresh, busy } = props;
+  const { t } = useCloudContext();
+  const [confirming, setConfirming] = useState(false);
+  const { local, shown, syncing, error, clearError, sync, makeLocal } = useProjectSync(projectId, data, refresh);
+  return (
+    <>
+      <SimpleCard>
+        <SimpleCardBody>
+          <Stack gap="sm" position="relative">
+            <HStack justify="space-between">
+              <SectionTitle icon="folder">{t("project.title", "This project")}</SectionTitle>
+              <CloudLabel data={shown} online={online} />
+            </HStack>
+            {local && (
+              <>
+                <Text textStyle="paragraph/S/regular" color="fg.muted">
+                  {t(
+                    "project.merge",
+                    "Syncing again merges the copies. Where both copies changed the same thing, one change is kept.",
+                  )}
+                </Text>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  alignSelf="flex-start"
+                  loading={syncing}
+                  disabled={busy || syncing}
+                  onClick={() => void sync()}
+                >
+                  <CloudIcon name="cloud-upload" />
+                  {t("project.sync", "Sync with Cloud")}
+                </Button>
+              </>
+            )}
+          </Stack>
+        </SimpleCardBody>
+      </SimpleCard>
+      {!local && (
+        <AlertMessage
+          status="warning"
+          title={t("project.makeLocal", "Make this project local")}
+          endElement={
+            <Button size="2xs" variant="ghost" disabled={busy || syncing} onClick={() => setConfirming(true)}>
+              <CloudIcon name="cloud-off" />
+              {t("project.makeLocalButton", "Make local")}
+            </Button>
+          }
+        >
+          {t("project.localEffect", "Syncing stops on all devices. Each device keeps its copy.")}
+        </AlertMessage>
+      )}
+      {error && <CloudError inline message={error} onClose={clearError} />}
+      <DeleteConfirmationModal
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        headline={t("project.confirmLocal", "Make this project local?")}
+        buttonText={t("project.makeLocalButton", "Make local")}
+        notificationText={t(
+          "project.confirmEffect",
+          "Syncing stops on all devices. Each device keeps its copy. Syncing again merges the copies; where both copies changed the same thing, one change is kept.",
+        )}
+        onDelete={makeLocal}
+      />
+    </>
+  );
+};
+
 export const CloudSettings = (props: { projectId?: string }) => {
   const { projectId } = props;
   const { client, t } = useCloudContext();
   const { data, online, error, refresh } = useCloud(projectId, true);
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<string>();
   const [actionError, setActionError] = useState<ActionError>();
   const run = async (section: string, action: () => Promise<unknown>) => {
@@ -137,7 +207,6 @@ export const CloudSettings = (props: { projectId?: string }) => {
     if (id) await client.account.cancelLogin(id);
   };
   const account = data?.account;
-  const local = data?.sync.state === "local";
   const earlyAccess = account?.features?.relay;
   const signingOut = account?.login && !account.signInRequired;
   let accessLabel = t("access.comingSoon", "Coming soon");
@@ -227,88 +296,12 @@ export const CloudSettings = (props: { projectId?: string }) => {
                 </SimpleCardBody>
               </SimpleCard>
               {earlyAccess && projectId && (
-                <>
-                  <SimpleCard>
-                    <SimpleCardBody>
-                      <Stack gap="sm" position="relative">
-                        <HStack justify="space-between">
-                          <SectionTitle icon="folder">{t("project.title", "This project")}</SectionTitle>
-                          <CloudLabel data={data} online={online} />
-                        </HStack>
-                        {local && (
-                          <>
-                            <Text textStyle="paragraph/S/regular" color="fg.muted">
-                              {t(
-                                "project.merge",
-                                "Syncing again merges the copies. Where both copies changed the same thing, one change is kept.",
-                              )}
-                            </Text>
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              alignSelf="flex-start"
-                              loading={busy === "project"}
-                              disabled={!!busy}
-                              onClick={() => void run("project", () => client.account.syncProject(projectId))}
-                            >
-                              <CloudIcon name="cloud-upload" />
-                              {t("project.sync", "Sync with Cloud")}
-                            </Button>
-                          </>
-                        )}
-                        <ActionFailure
-                          section="project"
-                          error={actionError}
-                          onClose={() => setActionError(undefined)}
-                        />
-                      </Stack>
-                    </SimpleCardBody>
-                  </SimpleCard>
-                  {!local && (
-                    <AlertMessage
-                      status="warning"
-                      title={t("project.makeLocal", "Make this project local")}
-                      endElement={
-                        <Button size="2xs" variant="ghost" disabled={!!busy} onClick={() => setConfirming(true)}>
-                          <CloudIcon name="cloud-off" />
-                          {t("project.makeLocalButton", "Make local")}
-                        </Button>
-                      }
-                    >
-                      {t("project.localEffect", "Syncing stops on all devices. Each device keeps its copy.")}
-                    </AlertMessage>
-                  )}
-                </>
+                <ProjectSync projectId={projectId} data={data} online={online} refresh={refresh} busy={!!busy} />
               )}
             </>
           )}
         </Stack>
       </ScrollArea>
-      <DeleteConfirmationModal
-        open={confirming}
-        onClose={() => setConfirming(false)}
-        headline={t("project.confirmLocal", "Make this project local?")}
-        buttonText={t("project.makeLocalButton", "Make local")}
-        notificationText={t(
-          "project.confirmEffect",
-          "Syncing stops on all devices. Each device keeps its copy. Syncing again merges the copies; where both copies changed the same thing, one change is kept.",
-        )}
-        onDelete={async () => {
-          if (!projectId) return;
-          setActionError(undefined);
-          try {
-            await client.account.stopProjectSync(projectId);
-            refresh();
-          } catch (cause) {
-            setActionError({ section: "confirmation", message: String(cause) });
-            throw cause;
-          }
-        }}
-      >
-        <Stack position="relative">
-          <ActionFailure section="confirmation" error={actionError} onClose={() => setActionError(undefined)} />
-        </Stack>
-      </DeleteConfirmationModal>
     </Stack>
   );
 };
