@@ -21,7 +21,13 @@ import { createExtensionMarketplacePreview } from "./extension-marketplace-previ
 import type { createExtensionService } from "./extension-service";
 import { createExtensionSourceInstaller } from "./extension-source-installer";
 import { parseExtensionSourceRef, resolveExtensionReleaseCommit } from "./extension-source-ref";
-import { catalogUpgradeInput, releaseRefFor, type UpgradeDestination, upgradeRef } from "./extension-upgrade-input";
+import {
+  catalogUpgradeInput,
+  installedCatalogEntry,
+  releaseRefFor,
+  type UpgradeDestination,
+  upgradeRef,
+} from "./extension-upgrade-input";
 import { findLocalProvider, localUpgradeFingerprint, type UpgradeInstance } from "./extension-upgrade-local-provider";
 import { createExtensionUpgradeReviewService } from "./extension-upgrade-review-service";
 import { ExtensionUpgradeUnavailableError } from "./extension-upgrade-unavailable-error";
@@ -123,16 +129,6 @@ const isRetiredHostSource = (catalog: ExtensionCatalog, parsed: ReturnType<typeo
   return Boolean(entry && repositoryKey(entry.origin.url) === repositoryKey(parsed.url));
 };
 
-const installedEntry = (selected: ExtensionCatalog, source: UpgradeSource) => {
-  if (isVerifiedSignedCatalog(selected) && source.extension_id) {
-    const identified = selected.extensions.find((entry) => entry.extensionId === source.extension_id);
-    if (identified) return identified;
-  }
-  // Git entries may have only an install name. Availability checks their recorded origin;
-  // registry migration separately requires the exact package identity.
-  return selectExtensionCatalogEntry(selected, source.install_name);
-};
-
 const upgradableOrigin = (
   catalog: ExtensionCatalog,
   entry: ExtensionCatalogEntry | undefined,
@@ -217,14 +213,15 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
   const canUpgrade = async (source: UpgradeSource, snapshot?: ExtensionCatalog) => {
     if (registry.isCustom(source)) return registry.canUpgrade(source);
     const selected = snapshot ?? (await catalog());
-    const entry = installedEntry(selected, source);
+    const entry = installedCatalogEntry(selected, source);
+    if (entry === null) return false;
     if (registry.matches(source)) {
       if (entry && usesSignedPin(source, selected, entry))
         return canUpgradeGitSource(source, null, entry.origin, entry.origin.ref, entry.origin.ref);
       return registry.canUpgrade(source);
     }
     const parsed = parseExtensionSourceRef(source.source_ref);
-    if (deps.release?.source === "registry" && entry?.origin.ref === "{hostRelease}")
+    if (deps.release?.source === "registry" && (!entry || entry.origin.ref === "{hostRelease}"))
       return canMoveToRegistry(entry, parsed, source.version);
     const origin = parsed ?? entry?.origin;
     const releaseRef = upgradeRef(entry, deps.release);
@@ -265,7 +262,9 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     const { installedSource } = existing;
     await deps.extensionService.assertInstalledSourceChoice(installedSource.id);
     const selected = registry.isCustom(installedSource) ? undefined : await catalog();
-    const entry = selected && installedEntry(selected, installedSource);
+    const entry = selected && installedCatalogEntry(selected, installedSource);
+    if (entry === null)
+      throw new ExtensionUpgradeUnavailableError("Multiple catalog entries match the installed Git origin.");
     const parsed = parseExtensionSourceRef(installedSource.source_ref);
     const pinned = selected && usesSignedPin(installedSource, selected, entry);
     const registrySource = pinned

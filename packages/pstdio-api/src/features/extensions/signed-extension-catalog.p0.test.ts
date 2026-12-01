@@ -174,13 +174,41 @@ test("a verified Git pin replaces only the matching host registry package on an 
 
     // A name-only Git entry still selects its signed commit, even on a registry-based host.
     const nameOnly = await load(envelope(2, { extensions: [{ ...entry, extensionId: undefined }] }));
-    source.install_name = entry.installName;
+    // A user-selected alias keeps the recorded Git origin across upgrades.
     source.source_ref = entry.origin.url + "@" + "b".repeat(40) + "#" + entry.origin.path;
     await expect(serviceFor(nameOnly).upgrade("project", "instance")).rejects.toThrow("Recorded install");
-    expect(observed).toMatchObject({ ref: pin, expectedIdentity: entry.extensionId });
+    expect(observed).toMatchObject({ installName: "personal-notes", ref: pin, expectedIdentity: entry.extensionId });
     source.source_ref = entry.origin.url + "@" + pin + "#" + entry.origin.path;
     expect(await serviceFor(nameOnly).canUpgrade(source)).toBe(false);
   } finally {
     await registry.stop(true);
   }
+});
+
+test("ambiguous signed Git origins and uncatalogued Git sources on registry hosts cannot upgrade", async () => {
+  const { envelope, load } = fixture();
+  const origin = { kind: "git", url: "https://example.test/notes", path: "extensions/notes", ref: "a".repeat(40) };
+  const entry = { installName: "notes", displayName: "Notes", description: "", default: false, origin };
+  const catalog = await load(envelope(1, { extensions: [entry, { ...entry, installName: "other-notes" }] }));
+  const source = {
+    install_name: "my-notes",
+    extension_id: "acme.notes",
+    source_kind: "git",
+    source_ref: origin.url + "@" + "b".repeat(40) + "#" + origin.path,
+  };
+  const service = (release: Parameters<typeof createExtensionUpgradeService>[0]["release"]) =>
+    createExtensionUpgradeService({
+      catalog,
+      release,
+      extensionService: {} as never,
+      workspaceService: { getDefault: async () => null },
+      resolveReleaseCommit: async () => {
+        throw new Error("Cannot resolve host ref");
+      },
+    });
+  expect(await service({ source: "git", ref: "stable" }).canUpgrade(source)).toBe(false);
+  source.source_ref = "https://independent.example.test/custom@" + "b".repeat(40) + "#custom";
+  expect(await service({ source: "registry", ref: "psx:https://registry.example.test" }).canUpgrade(source)).toBe(
+    false,
+  );
 });

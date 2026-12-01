@@ -1,7 +1,13 @@
 import { join } from "node:path";
 import type { ExtensionRelease } from "../app-config";
-import type { ExtensionCatalogEntry } from "../features/extensions/extension-catalog";
+import {
+  type ExtensionCatalog,
+  type ExtensionCatalogEntry,
+  selectExtensionCatalogEntry,
+} from "../features/extensions/extension-catalog";
 import type { InstallExtensionSourceInput } from "../features/extensions/install-extension-source";
+import { isVerifiedSignedCatalog } from "../features/extensions/signed-catalog-cache";
+import { parseExtensionSourceRef } from "./extension-source-ref";
 import { ExtensionUpgradeUnavailableError } from "./extension-upgrade-unavailable-error";
 
 export type UpgradeDestination = {
@@ -9,6 +15,25 @@ export type UpgradeDestination = {
   upgradeFromVersion: string | null;
   upgradeBase: NonNullable<InstallExtensionSourceInput["upgradeBase"]>;
   repoPath?: string;
+};
+
+/** A null result blocks an ambiguous signed origin from falling back to the host release. */
+export const installedCatalogEntry = (
+  catalog: ExtensionCatalog,
+  source: { install_name: string; extension_id?: string; source_ref: string | null },
+) => {
+  if (!isVerifiedSignedCatalog(catalog)) return selectExtensionCatalogEntry(catalog, source.install_name);
+  const known = catalog.extensions.find(
+    (entry) => entry.extensionId !== undefined && entry.extensionId === source.extension_id,
+  );
+  const named = known ?? selectExtensionCatalogEntry(catalog, source.install_name);
+  if (named) return named;
+  const recorded = parseExtensionSourceRef(source.source_ref);
+  if (!recorded) return undefined;
+  const matches = catalog.extensions.filter(
+    (entry) => !entry.extensionId && entry.origin.url === recorded.url && entry.origin.path === recorded.path,
+  );
+  return matches.length > 1 ? null : matches[0];
 };
 
 export const upgradeRef = (entry: ExtensionCatalogEntry | undefined, release: ExtensionRelease | null) =>
