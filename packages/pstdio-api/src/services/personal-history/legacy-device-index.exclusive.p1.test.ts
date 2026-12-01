@@ -17,9 +17,32 @@ const space = await createSyncSpace({
   keys: [{ generation: 1, secret: "A".repeat(43) }],
 });
 const cleanup: (() => Promise<unknown>)[] = [];
-afterEach(async () => {
-  for (const close of cleanup.splice(0)) await close();
-});
+let quarantinedBody: Promise<void> | undefined;
+const retainQuarantinedBody = (run: () => Promise<void>) => () => {
+  const body = run();
+  if (process.env.E2E_TEST_LANE === "quarantine") {
+    quarantinedBody = body;
+    // afterEach rethrows a late rejection after Bun has reported the case timeout.
+    void body.catch(() => {});
+  }
+  return body;
+};
+afterEach(
+  async () => {
+    const body = quarantinedBody;
+    quarantinedBody = undefined;
+    const started = performance.now();
+    try {
+      // A Bun timeout does not stop the body from making further database calls.
+      await body;
+    } finally {
+      for (const close of cleanup.splice(0)) await close();
+      if (body)
+        console.log(JSON.stringify({ phase: "quarantine-fixture-drain", elapsedMs: performance.now() - started }));
+    }
+  },
+  process.env.E2E_TEST_LANE === "quarantine" ? 120_000 : undefined,
+);
 const store = async (folder: string) => {
   const path = join(root, folder);
   await mkdir(path, { recursive: true });
@@ -53,33 +76,36 @@ const store = async (folder: string) => {
   });
 };
 
-test("a device index appends only changed rows and readers resume from their durable cursor", async () => {
-  const source = await store("source");
-  const device = source.device;
-  const peer = logRelayFixture();
-  const rows = Array.from({ length: 2000 }, (_, index) => ({ id: String(index), title: "Saved" }));
-  await source.writeRecords("sessions", device, rows);
-  await source.synchronizeIndex(device.id, true, space, peer.relay);
-  const initial = [...peer.updates.values()].flat().length;
-  rows[1000] = { id: "1000", title: "Changed" };
-  await source.writeRecords("sessions", device, rows);
-  await source.synchronizeIndex(device.id, true, space, peer.relay);
-  expect([...peer.updates.values()].flat()).toHaveLength(initial + 1);
-  const destination = await store("reader");
-  await destination.synchronizeIndex(device.id, false, space, peer.relay);
-  expect(await destination.readRecords("sessions")).toHaveLength(2000);
-  expect((await destination.readRecords("sessions")).find((row) => row.id === "1000")?.title).toBe("Changed");
-  await destination.close();
-  const restarted = await store("reader");
-  await restarted.synchronizeIndex(device.id, false, space, peer.relay);
-  expect(peer.reads.at(-1)).toBe(initial + 1);
-  await source.writeRecords("sessions", device, rows.slice(1));
-  await source.writeHeads(new Map([["1000", 7]]));
-  await source.synchronizeIndex(device.id, true, space, peer.relay);
-  await restarted.synchronizeIndex(device.id, false, space, peer.relay);
-  expect(await restarted.readRecords("sessions")).toHaveLength(1999);
-  expect(await restarted.readHeads()).toEqual(new Map([["1000", 7]]));
-});
+test(
+  "a device index appends only changed rows and readers resume from their durable cursor",
+  retainQuarantinedBody(async () => {
+    const source = await store("source");
+    const device = source.device;
+    const peer = logRelayFixture();
+    const rows = Array.from({ length: 2000 }, (_, index) => ({ id: String(index), title: "Saved" }));
+    await source.writeRecords("sessions", device, rows);
+    await source.synchronizeIndex(device.id, true, space, peer.relay);
+    const initial = [...peer.updates.values()].flat().length;
+    rows[1000] = { id: "1000", title: "Changed" };
+    await source.writeRecords("sessions", device, rows);
+    await source.synchronizeIndex(device.id, true, space, peer.relay);
+    expect([...peer.updates.values()].flat()).toHaveLength(initial + 1);
+    const destination = await store("reader");
+    await destination.synchronizeIndex(device.id, false, space, peer.relay);
+    expect(await destination.readRecords("sessions")).toHaveLength(2000);
+    expect((await destination.readRecords("sessions")).find((row) => row.id === "1000")?.title).toBe("Changed");
+    await destination.close();
+    const restarted = await store("reader");
+    await restarted.synchronizeIndex(device.id, false, space, peer.relay);
+    expect(peer.reads.at(-1)).toBe(initial + 1);
+    await source.writeRecords("sessions", device, rows.slice(1));
+    await source.writeHeads(new Map([["1000", 7]]));
+    await source.synchronizeIndex(device.id, true, space, peer.relay);
+    await restarted.synchronizeIndex(device.id, false, space, peer.relay);
+    expect(await restarted.readRecords("sessions")).toHaveLength(1999);
+    expect(await restarted.readHeads()).toEqual(new Map([["1000", 7]]));
+  }),
+);
 
 test("publishing one device keeps another device's pending rows in its own log", async () => {
   const source = await store("partitioned-source");
