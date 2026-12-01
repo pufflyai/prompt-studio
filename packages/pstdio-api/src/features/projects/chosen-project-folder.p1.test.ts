@@ -115,9 +115,9 @@ test("a copy list that never arrives fails with a retryable message instead of c
     >;
     app.deps.accountService.folderRecovery = async () => owner;
     const chosen = join(root, "project");
-    await expectRejection(
-      prepareChosenProjectFolder(app.deps, project.id, chosen, { copyListTimeoutMs: 50 }),
-    ).toThrow("Cloud has not listed this project's folder copies yet.");
+    await expectRejection(prepareChosenProjectFolder(app.deps, project.id, chosen, { copyListTimeoutMs: 50 })).toThrow(
+      "Cloud has not listed this project's folder copies yet.",
+    );
     expect(await Bun.file(chosen).exists()).toBe(false);
   } finally {
     await app.close();

@@ -6,6 +6,7 @@ import { FolderPicker } from "@/shared/filesystem/folder-picker";
 import { CloudProjectDeletionAction } from "./cloud-project-deletion";
 import { LocalProjectRemoval } from "./local-project-removal";
 import { useCloudProjectChoice } from "./use-cloud-project-choice";
+import { projectFolderName } from "./use-cloud-project-folder";
 
 export const CloudProjectChoice = ({ input }: { input: WorkbenchPanelRenderInput }) => {
   const {
@@ -160,7 +161,13 @@ export const CloudProjectFolderField = (props: {
               onSelect={async (path) => {
                 setBrowsing(false);
                 // Browsing picks where the new folder goes; the folder keeps its name.
-                onChange(`${path.replace(/[/\\]+$/, "")}/${folder.split(/[/\\]/).pop() || name}`);
+                const kept = folder
+                  .trim()
+                  .replace(/[/\\]+$/, "")
+                  .split(/[/\\]/)
+                  .pop();
+                const separator = path.includes("\\") && !path.includes("/") ? "\\" : "/";
+                onChange(`${path.replace(/[/\\]+$/, "")}${separator}${kept || projectFolderName(name)}`);
               }}
             />
           </Dialog.Content>

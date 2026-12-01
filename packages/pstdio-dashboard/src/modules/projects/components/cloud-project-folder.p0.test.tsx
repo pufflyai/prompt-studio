@@ -21,7 +21,11 @@ const id = "notes";
 const account = { managerOrigin: "https://accounts.example.test", accountId: "alice" };
 
 /** Mounts the Cloud project dialog's state against a fake host and records download request bodies. */
-const mountChoice = async (presence: "cloud-only" | "downloaded", params?: Record<string, unknown>) => {
+const mountChoice = async (
+  presence: "cloud-only" | "downloaded" | "downloading",
+  params?: Record<string, unknown>,
+  downloadError?: string,
+) => {
   const bodies: unknown[] = [];
   const server = Bun.serve({
     port: 0,
@@ -50,7 +54,8 @@ const mountChoice = async (presence: "cloud-only" | "downloaded", params?: Recor
               name: "Team notes",
               online: true,
               presence,
-              actions: { download: presence === "cloud-only", removeLocal: false, deleteCloud: false },
+              downloadError,
+              actions: { download: presence !== "downloaded", removeLocal: false, deleteCloud: false },
             },
           ],
         });
@@ -165,6 +170,21 @@ test("a downloaded project opened for another reason still opens without asking"
     await act(async () => until(() => view.opened() === 1));
     expect(view.choice().needsFolder).toBe(false);
     expect(view.bodies).toEqual([]);
+  } finally {
+    await view.close();
+  }
+});
+
+test("Retry after a folder failure can choose another folder", async () => {
+  const view = await mountChoice("downloading", undefined, "Prompt Studio could not prepare the project folder.");
+  try {
+    await act(async () => until(() => view.choice().canDownload && view.choice().showFolder));
+    await act(async () => view.choice().setFolder(" /work/other "));
+    await act(async () => {
+      view.choice().requestDownload();
+      await until(() => view.bodies.length === 1);
+    });
+    expect(view.bodies).toEqual([{ folder: "/work/other" }]);
   } finally {
     await view.close();
   }

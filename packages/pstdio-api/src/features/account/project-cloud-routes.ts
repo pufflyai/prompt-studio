@@ -14,10 +14,10 @@ import {
 import { expandHomePath } from "pstdio-paths";
 import { identitySchema } from "pstdio-sync-contracts";
 import { apiLogger } from "../../lib/logger";
-import { chosenFolderExists } from "../projects/chosen-project-folder";
 import { LocalRemovalPending } from "../../services/account/local-project-removal";
 import type { createNativeAccount } from "../../services/account/native-account";
 import type { AppBindings } from "../../types";
+import { chosenFolderExists } from "../projects/chosen-project-folder";
 import {
   expectedAccountQuery,
   expectedCopyDeviceQuery,

@@ -6,9 +6,9 @@ import { getRuntimeCollections } from "@/lib/sync/collections";
 import { isProjectWorkspaceAttached } from "@/shared/workspaces/workspace-state";
 import { cloudProjectCatalogKey } from "../data/project-catalog";
 
-// `~/Projects/<name>`, without characters that would make a nested or invalid folder name.
-export const defaultProjectFolder = (name: string) =>
-  `~/Projects/${name.replace(/[/\\:*?"<>|]+/g, "-").trim() || "project"}`;
+/** The project name without characters that would make a nested or invalid folder name. */
+export const projectFolderName = (name: string) => name.replace(/[/\\:*?"<>|]+/g, "-").trim() || "project";
+export const defaultProjectFolder = (name: string) => `~/Projects/${projectFolderName(name)}`;
 
 /** The folder a Cloud project's files go to on this device, and opening a downloaded project in it. */
 export const useCloudProjectFolder = (input: {
@@ -34,7 +34,7 @@ export const useCloudProjectFolder = (input: {
       getRuntimeApiClient(getRuntimeCollections()).account.downloadCloudProject(id, {
         expected: account,
         expectedDevice: login,
-        folder,
+        folder: folder.trim(),
       }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: cloudProjectCatalogKey }),
   });
@@ -47,15 +47,22 @@ export const useCloudProjectFolder = (input: {
     return () => clearInterval(timer);
   }, [preparingFolder, invalidated, refetch]);
   const folderReady = folder.trim() !== "";
+  // A new download chooses its folder; after a failed preparation, Retry can choose another one.
+  const downloadChoosesFolder = entry?.presence === "cloud-only" || Boolean(entry?.downloadError);
   return {
     folder,
-    setFolder,
+    setFolder: (next: string) => {
+      openInFolder.reset();
+      setFolder(next);
+    },
     needsFolder,
     preparingFolder,
-    showFolder: !blocked && !preparingFolder && (entry?.presence === "cloud-only" || needsFolder),
+    showFolder: !blocked && !preparingFolder && (downloadChoosesFolder || needsFolder),
+    /** The folder Download or Retry sends; a retry without one keeps the first attempt's folder. */
+    downloadFolder: downloadChoosesFolder ? folder.trim() : undefined,
     folderReady,
     /** A new download needs a folder name first. */
-    folderMissing: entry?.presence === "cloud-only" && !folderReady,
+    folderMissing: downloadChoosesFolder && !folderReady,
     openInFolder: () => openInFolder.mutate(),
     openingInFolder: openInFolder.isPending,
     canOpenInFolder:

@@ -62,15 +62,25 @@ const restore = async (
     } catch (error) {
       if (!(error instanceof RecoveryRestoreError && error.code === "busy") || attempt >= 600) throw error;
       await sleep(1000);
+      // The running operation may have been a restore that gave the project its folder.
+      if (await attached(deps, projectId)) return;
     }
   }
   for (;;) {
     const { restore: progress } = await owner.folder();
     if (progress.state === "complete") return;
-    if (progress.state !== "running")
-      throw new Error(progress.error?.message ?? "Restoring the project folder did not finish.");
+    if (progress.state !== "running") throw restoreFailure(progress.error);
     await sleep(500);
   }
+};
+
+// Shown in the Cloud project dialog, so it names what happened without API or CLI instructions.
+const restoreFailure = (error: { code: string; message: string } | null) => {
+  if (error?.code === "destination_exists" || error?.code === "destination_created") return new Error(existingFolder);
+  const restored = error?.message.match(/^The folder was restored at (.+?), but it could not become/);
+  if (restored)
+    return new Error(`The folder copy was restored at ${restored[1]}, but it could not become the project's folder.`);
+  return new Error(`The folder copy could not be restored: ${error?.message ?? "it did not finish."}`);
 };
 
 const attach = (deps: ProjectsRouteDeps, projectId: string, path: string, gitRemote: string | undefined) =>
@@ -79,7 +89,10 @@ const attach = (deps: ProjectsRouteDeps, projectId: string, path: string, gitRem
       if (await attached(deps, projectId)) return;
       if (await chosenFolderExists(path)) throw new Error(existingFolder);
       await mkdir(dirname(path), { recursive: true });
-      if (gitRemote) await cloneGitRemote(gitRemote, path);
+      if (gitRemote)
+        await cloneGitRemote(gitRemote, path).catch((error: unknown) => {
+          throw new Error(`Cloning ${gitRemote} failed. Check your access to it and retry.`, { cause: error });
+        });
       else await mkdir(path);
       const initial = await resolveInitialWorkspace({
         initial_workspace: { provider_id: rootProviderId, params: { path } },

@@ -34,7 +34,7 @@ const useCloudCopyDownload = (
     discardIntent: (admitted: DownloadOwner) => void;
     retireIntent: (scope: string) => void;
     scope: string;
-    folder: string;
+    folder?: string;
     needsFolder: boolean;
   },
 ) => {
@@ -141,8 +141,7 @@ const useCloudCopyDownload = (
   const requestDownload = () => {
     const current = operations.state(id, account, login);
     if (action && account && login && !current.active && !current.failure)
-      // A retry keeps the folder chosen for the first attempt.
-      download.mutate({ id, account, login, owner, action, ...(entry?.presence === "cloud-only" && { folder }) });
+      download.mutate({ id, account, login, owner, action, ...(folder && { folder }) });
   };
   const checkDownload = async () => {
     if (
@@ -238,7 +237,7 @@ export const useCloudProjectChoice = (input: WorkbenchPanelRenderInput) => {
     asked: input.instance.pageContext?.params?.chooseFolder === true,
     refetch: cloud.refetch,
   });
-  const { folder, needsFolder } = folderChoice;
+  const { needsFolder } = folderChoice;
   const downloading = requested || entry?.presence === "downloading";
   const { sync, download, refresh, requestDownload, checkDownload, discardDownload, action, active, unresolved } =
     useCloudCopyDownload(input, {
@@ -257,7 +256,7 @@ export const useCloudProjectChoice = (input: WorkbenchPanelRenderInput) => {
       discardIntent,
       retireIntent,
       scope,
-      folder,
+      folder: folderChoice.downloadFolder,
       needsFolder,
     });
   const { refetch: refetchCatalog, isRefetchError } = cloud;
