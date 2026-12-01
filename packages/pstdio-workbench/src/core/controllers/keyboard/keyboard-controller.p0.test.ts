@@ -347,6 +347,47 @@ test("rebinding rejects direct collisions and prefix aliases without changing sa
   await expect(core.keyboard.setAlias("two", "PL")).rejects.toThrow("prefix");
 });
 
+test("personal shortcuts reject a named key already assigned as a physical key", async () => {
+  const { core } = setup();
+  core.commands.registerCommand({ id: "physical-action", label: "Physical action" }, { execute() {} });
+  core.keybindings.registerKeybinding({
+    id: "physical",
+    action: { kind: "command", commandId: "physical-action" },
+    keybinding: "Alt+[F9]",
+  });
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Alt+F9" })).rejects.toThrow(
+    "Physical action",
+  );
+});
+
+test("personal shortcuts reject browser-owned keys", async () => {
+  const { core } = setup();
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Mod+W" })).rejects.toThrow(
+    "Close browser tab",
+  );
+});
+
+test("concurrent saves preserve both shortcut assignments through async persistence", async () => {
+  const values = new Map<string, import("../../registries/preferences/preference-registry").PreferenceValue>();
+  const core = createWorkbench({
+    preferencePersistence: {
+      getValue: (key) => values.get(key),
+      setValue: async (key, value) => {
+        await Promise.resolve();
+        values.set(key, value);
+      },
+    },
+  });
+  const first = "workbench.keyboard.tab.1";
+  const second = "workbench.keyboard.tab.2";
+  await Promise.all([
+    core.keyboard.setAssignment(first, { keybinding: "Alt+F8" }),
+    core.keyboard.setAssignment(second, { keybinding: "Alt+F9" }),
+  ]);
+  expect(core.keyboard.getAssignment(first)).toEqual({ keybinding: "Alt+F8" });
+  expect(core.keyboard.getAssignment(second)).toEqual({ keybinding: "Alt+F9" });
+});
+
 test("personal shortcuts cannot claim keys used in another view or restore an occupied default", async () => {
   const { core } = setup();
   const tab = "workbench.keyboard.tab.1";

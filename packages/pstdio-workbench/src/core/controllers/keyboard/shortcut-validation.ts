@@ -1,5 +1,5 @@
-import { normalizeHotkey, validateHotkey } from "@tanstack/hotkeys";
-import { withNamedKeyCase } from "pstdio-api-contracts";
+import { detectPlatform, normalizeHotkey, parseHotkey, validateHotkey } from "@tanstack/hotkeys";
+import { isShortcutInputKey, listReservedKeybindings, withNamedKeyCase } from "pstdio-api-contracts";
 import { getKeybindingSteps, isTypingKeybinding } from "../../registries/keybindings/keybinding-registry";
 import {
   readShortcutPreferences,
@@ -18,15 +18,21 @@ export const validateShortcutAlias = (aliases: Record<string, string>, id: strin
   )
     throw new Error("An alias cannot share a prefix with another extension.");
 };
+const comparableChord = (step: string) => {
+  const parsed = parseHotkey(withNamedKeyCase(step));
+  // Named keys such as F9 and ArrowLeft have the same key and code on each keyboard layout.
+  const code = parsed.code;
+  if (code && isShortcutInputKey(code)) return normalizeHotkey({ ...parsed, code: undefined, key: code });
+  return normalizeHotkey(step);
+};
+
 // A temporarily unavailable command still owns its keys when its view regains focus.
 export const validateDirectShortcutCollision = (core: WorkbenchCore, id: string, steps: string[]) => {
-  const key = steps.map((step) => normalizeHotkey(step)).join(" ");
+  const key = steps.map(comparableChord).join(" ");
   const { overrides } = readShortcutPreferences(core.preferences);
   const collision = core.keyboard.catalog().find((candidate) => {
     if (candidate.id === id || overrides[candidate.id]?.disabled || candidate.binding.layer) return false;
-    const other = getKeybindingSteps(candidate.binding.keybinding)
-      .map((step) => normalizeHotkey(step))
-      .join(" ");
+    const other = getKeybindingSteps(candidate.binding.keybinding).map(comparableChord).join(" ");
     return other && (other === key || other.startsWith(`${key} `) || key.startsWith(`${other} `));
   });
   if (collision) throw new Error(`Already assigned to ${collision.label}.`);
@@ -52,6 +58,14 @@ export const validateShortcutAssignment = (core: WorkbenchCore, id: string, assi
   }
   for (const step of steps) if (!validateHotkey(step).valid) throw new Error(`Invalid shortcut: ${step}`);
   if (isTypingKeybinding(steps)) throw new Error("Add Ctrl, Cmd or Alt. A key alone or with Shift types text.");
+  const platform = detectPlatform();
+  const reservedPlatform = platform === "windows" ? "win" : platform;
+  const reserved = listReservedKeybindings().find(
+    (entry) =>
+      (!entry.platforms || entry.platforms.includes(reservedPlatform)) &&
+      steps.some((step) => comparableChord(step) === comparableChord(entry.chord)),
+  );
+  if (reserved) throw new Error(`Reserved shortcut: ${reserved.description}.`);
   validateDirectShortcutCollision(core, id, steps);
   if (steps.some((step) => /^(Escape|Enter|ArrowLeft|ArrowRight)$/i.test(step)))
     throw new Error("Use a modifier for a direct navigation shortcut.");

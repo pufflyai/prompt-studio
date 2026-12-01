@@ -45,6 +45,12 @@ export * from "./project-folder-recovery";
 export * from "./project-recovery";
 export * from "./projects";
 export * from "./queued-follow-ups";
+export {
+  listReservedKeybindings,
+  type ReservedKeybindingEntry,
+  type ReservedKeybindingPlatform,
+  type ReservedKeybindingReason,
+} from "./reserved-keybindings";
 export * from "./resource-activity";
 export * from "./resource-anchors";
 export * from "./resource-changes";
