@@ -10,6 +10,7 @@ const bindings = new WeakMap<
     fields: Map<string, string>;
     predicates: PredicateCache;
     shared: Set<string>;
+    requiredRelatedFields?: Set<string>;
   }
 >();
 
@@ -41,7 +42,11 @@ const sharedPredicates = (index: StorageRecordIndex, unconditional: Set<string>)
 };
 
 /** A statement-local index copy prevents repeated metrics from repeating correlated lookups. */
-export const createQueryFieldCache = (original: StorageRecordIndex, selected: readonly string[]) => {
+export const createQueryFieldCache = (
+  original: StorageRecordIndex,
+  selected: readonly string[],
+  options?: { keepRelatedDependenciesLazy: boolean },
+) => {
   const index = { ...original };
   const textOrder = recordQueryTextOrders.get(original);
   if (textOrder) recordQueryTextOrders.set(index, textOrder);
@@ -53,6 +58,7 @@ export const createQueryFieldCache = (original: StorageRecordIndex, selected: re
     fields,
     predicates,
     shared: sharedPredicates(original, unconditional),
+    requiredRelatedFields: options?.keepRelatedDependenciesLazy ? unconditional : undefined,
   });
   return { index, fields, predicates };
 };
@@ -80,6 +86,13 @@ export const cachedQueryFieldSql = (index: StorageRecordIndex, name: string, ali
   const field = index.fields[name];
   // Compile outer conditions against cached leaves.
   if (!field || (!field.format && (field.cases || field.expression))) return;
+  // Related dependencies can occur inside an expression branch that never runs.
+  if (
+    binding.requiredRelatedFields &&
+    (field.lookup || name === index.hierarchy?.breadcrumbField) &&
+    !binding.requiredRelatedFields.has(name)
+  )
+    return;
   const { fields } = binding;
   let column = fields.get(name);
   if (!column) {
