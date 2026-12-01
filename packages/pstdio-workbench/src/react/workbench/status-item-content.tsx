@@ -49,7 +49,13 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
             <Popover.Body minH="0" display="flex" flexDirection="column" css={{ "& iframe": { maxHeight: "70dvh" } }}>
               <ViewActivityContext value={open}>
                 <UiScopeActivity active={open}>
-                  <WorkbenchWidgetHost workbench={workbench} region="main" placement={detail} sizing="bounded-height" />
+                  <WorkbenchWidgetHost
+                    workbench={workbench}
+                    region="main"
+                    statusBar
+                    placement={detail}
+                    sizing="bounded-height"
+                  />
                 </UiScopeActivity>
               </ViewActivityContext>
             </Popover.Body>

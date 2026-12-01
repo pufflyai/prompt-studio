@@ -138,7 +138,8 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
 
   return (
     <SearchModalContent
-      title={input.instance.pageContext ? undefined : t("title")}
+      showCloseButton={input.instance.closable}
+      closeButtonLabel="Close Projects"
       showSearch={showSearch}
       searchValue={searchTerm}
       searchPlaceholder={t("list.searchPlaceholder")}

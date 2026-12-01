@@ -26,7 +26,7 @@ export const FORECAST_WARNING = 100;
 export const FORECAST_ERROR = 125;
 
 export interface QuotaForecast {
-  /** Percent of the allowance used by the reset at the current pace. Same projection as Home. */
+  /** Percent of the allowance used by the reset at the current pace. */
   projectedPercent: number;
   /** When it runs out at the current pace, only when that is before the reset. */
   runsOutAt?: number;
@@ -82,4 +82,12 @@ export const formatResetIn = (resetsAt: string | undefined, now = Date.now()) =>
   if (days > 0) return `${days}d ${hours}h`;
   if (hours > 0) return `${hours}h ${mins}m`;
   return `${mins}m`;
+};
+
+export const providerSeverity = (provider: ProviderQuotas, now = Date.now()): Severity => {
+  if (provider.status !== "available") return "ok";
+  const severities = provider.limits.map((limit) => limitSeverity(limit, Date.parse(provider.checkedAt), now));
+  if (severities.includes("error")) return "error";
+  if (severities.includes("warning")) return "warning";
+  return "ok";
 };

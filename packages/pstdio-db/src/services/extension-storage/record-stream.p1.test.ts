@@ -31,9 +31,32 @@ import { createDocumentStorageDBService } from "./document-storage";
 import { createAssets, createRelay } from "./record-stream-relay.fixture";
 
 const cleanup: (() => Promise<unknown>)[] = [];
-afterEach(async () => {
-  for (const close of cleanup.splice(0).reverse()) await close();
-});
+let quarantinedBody: Promise<void> | undefined;
+const retainQuarantinedBody = (run: () => Promise<void>) => () => {
+  const body = run();
+  if (process.env.E2E_TEST_LANE === "quarantine") {
+    quarantinedBody = body;
+    // afterEach rethrows a late rejection after Bun has reported the case timeout.
+    void body.catch(() => {});
+  }
+  return body;
+};
+afterEach(
+  async () => {
+    const body = quarantinedBody;
+    quarantinedBody = undefined;
+    const started = performance.now();
+    try {
+      // A Bun timeout does not stop the body from making further database calls.
+      await body;
+    } finally {
+      for (const close of cleanup.splice(0).reverse()) await close();
+      if (body)
+        console.log(JSON.stringify({ phase: "quarantine-fixture-drain", elapsedMs: performance.now() - started }));
+    }
+  },
+  process.env.E2E_TEST_LANE === "quarantine" ? 120_000 : undefined,
+);
 
 const projectId = crypto.randomUUID();
 const owner = { workbenchId: projectId, extensionId: "ext.notes" };
@@ -132,30 +155,36 @@ const replaceWithEarlierManifest = async (fixture: ReturnType<typeof createRelay
   return incomplete;
 };
 
-test("a device that adopted a state omitting an accepted save loads the complete replacement", async () => {
-  const fixture = createRelay();
-  const first = await device(fixture.relay);
-  const second = await device(fixture.relay);
-  await first.records.commit({ operationId: "seed", edits: [{ recordId: "note", replace: { title: "Seeded" } }] });
-  for (const peer of [first, second]) await peer.sync.synchronize();
-  const earlier = fixture.latest()!;
-  await first.records.commit({ operationId: "later", edits: [{ recordId: "later", replace: { title: "Retained" } }] });
-  for (const peer of [first, second]) await peer.sync.synchronize();
-  await replaceWithEarlierManifest(fixture, earlier);
-  // The holders are offline while a reset device joins from the incomplete state.
-  const reset = await device(fixture.relay, { bytes: 1_000_000, updates: 0 });
-  await reset.sync.synchronize();
-  expect((await reset.records.read("later")).exists).toBe(false);
-  for (const holder of [first, second]) await holder.sync.synchronize();
-  await reset.sync.synchronize();
-  expect(await reset.value("later")).toEqual({ title: "Retained" });
-  await reset.records.commit({ operationId: "x", edits: [{ recordId: "x", replace: 1 }] });
-  await reset.sync.synchronize();
-  const late = await device(fixture.relay);
-  await late.sync.synchronize();
-  expect(await late.value("later")).toEqual({ title: "Retained" });
-  expect(await late.value("x")).toBe(1);
-});
+test(
+  "a device that adopted a state omitting an accepted save loads the complete replacement",
+  retainQuarantinedBody(async () => {
+    const fixture = createRelay();
+    const first = await device(fixture.relay);
+    const second = await device(fixture.relay);
+    await first.records.commit({ operationId: "seed", edits: [{ recordId: "note", replace: { title: "Seeded" } }] });
+    for (const peer of [first, second]) await peer.sync.synchronize();
+    const earlier = fixture.latest()!;
+    await first.records.commit({
+      operationId: "later",
+      edits: [{ recordId: "later", replace: { title: "Retained" } }],
+    });
+    for (const peer of [first, second]) await peer.sync.synchronize();
+    await replaceWithEarlierManifest(fixture, earlier);
+    // The holders are offline while a reset device joins from the incomplete state.
+    const reset = await device(fixture.relay, { bytes: 1_000_000, updates: 0 });
+    await reset.sync.synchronize();
+    expect((await reset.records.read("later")).exists).toBe(false);
+    for (const holder of [first, second]) await holder.sync.synchronize();
+    await reset.sync.synchronize();
+    expect(await reset.value("later")).toEqual({ title: "Retained" });
+    await reset.records.commit({ operationId: "x", edits: [{ recordId: "x", replace: 1 }] });
+    await reset.sync.synchronize();
+    const late = await device(fixture.relay);
+    await late.sync.synchronize();
+    expect(await late.value("later")).toEqual({ title: "Retained" });
+    expect(await late.value("x")).toBe(1);
+  }),
+);
 
 test("a device behind the relay keeps an accepted save that a replacing state omits", async () => {
   const fixture = createRelay();
@@ -812,22 +841,26 @@ test("a latest state lists the files its records point to, even when a file chan
   expect(second.assets.files.get(cover.asset.sha256)).toEqual(cover.bytes);
 });
 
-test("a save with thousands of files still fits in one relay update", async () => {
-  const fixture = createRelay();
-  const first = await device(fixture.relay);
-  const second = await device(fixture.relay);
-  await first.records.commit({ operationId: "seed", edits: [{ recordId: "seed", replace: 1 }] });
-  for (const peer of [first, second]) await peer.sync.synchronize();
-  const edits = Array.from({ length: 4_500 }, (_, index) => {
-    const { bytes, asset } = file(`image ${index}`);
-    first.assets.files.set(asset.sha256, bytes);
-    return { recordId: `image-${index}`, replace: index, asset };
-  });
-  await first.records.commit({ operationId: "import", edits });
-  await first.sync.synchronize();
-  await second.sync.synchronize();
-  expect((await second.records.read("image-4499")).asset).toEqual(edits[4_499]!.asset);
-}, 60_000);
+test(
+  "a save with thousands of files still fits in one relay update",
+  retainQuarantinedBody(async () => {
+    const fixture = createRelay();
+    const first = await device(fixture.relay);
+    const second = await device(fixture.relay);
+    await first.records.commit({ operationId: "seed", edits: [{ recordId: "seed", replace: 1 }] });
+    for (const peer of [first, second]) await peer.sync.synchronize();
+    const edits = Array.from({ length: 4_500 }, (_, index) => {
+      const { bytes, asset } = file(`image ${index}`);
+      first.assets.files.set(asset.sha256, bytes);
+      return { recordId: `image-${index}`, replace: index, asset };
+    });
+    await first.records.commit({ operationId: "import", edits });
+    await first.sync.synchronize();
+    await second.sync.synchronize();
+    expect((await second.records.read("image-4499")).asset).toEqual(edits[4_499]!.asset);
+  }),
+  60_000,
+);
 
 test("devices that ran the same data migration on unrelated histories adopt instead of duplicating text", async () => {
   const { relay } = createRelay();

@@ -6,6 +6,7 @@ import {
   isSnapshot,
   pickEnabled,
   providers,
+  readQuotaOverview,
   readQuotaStatus,
   STALE_MS,
   sameReading,
@@ -133,7 +134,7 @@ test("a slow or failed extension listing keeps the last known harnesses", () => 
   const ids = (list: { id: string }[]) => list.map((provider) => provider.id);
   expect(ids(pickEnabled(undefined, saved))).toEqual(["harness-claude-code", "harness-codex"]);
   expect(ids(pickEnabled(["pstdio.harness-pi"], saved))).toEqual(["harness-pi"]);
-  expect(pickEnabled(undefined, undefined)).toHaveLength(providers.length);
+  expect(pickEnabled(undefined, undefined)).toEqual([]);
 });
 
 test("the forecast keeps the pace of the reading as the clock moves on", () => {
@@ -203,4 +204,37 @@ test("a harness without data is asked once per minute, and repeating it emits no
   // An explicit refresh asks again, but the same answer is not announced as a change.
   await readQuotaStatus(ctx, true);
   expect(calls).toEqual({ harness: 2, events: 1 });
+});
+
+test("a session's harness takes precedence without changing the saved status-bar selection", async () => {
+  const { ctx } = fakeHost(() => ({ status: "unavailable", checkedAt: new Date().toISOString(), limits: [] }));
+  ctx.extensions!.list = (async () => ({
+    extensions: [
+      { extensionId: "pstdio.harness-claude-code", enabled: true, status: "loaded" },
+      { extensionId: "pstdio.harness-codex", enabled: true, status: "loaded" },
+    ],
+  })) as NonNullable<typeof ctx.extensions>["list"];
+  ctx.sessions = {
+    get: async () => ({ agent: "pstdio.harness-codex.harness.codex" }),
+  } as unknown as typeof ctx.sessions;
+  expect((await readQuotaStatus(ctx, false, "session-1")).selected?.id).toBe("harness-codex");
+  expect((await readQuotaStatus(ctx)).selected?.id).toBe("harness-claude-code");
+});
+
+test("the quota overview includes every enabled harness with its installed icon, even without a quota reading", async () => {
+  const { ctx, calls } = fakeHost(() => ({ status: "unsupported", checkedAt: new Date().toISOString(), limits: [] }));
+  ctx.extensions!.list = (async () => ({
+    extensions: [
+      { extensionId: "pstdio.harness-claude-code", enabled: true, status: "loaded", icon: "sparkles" },
+      { extensionId: "pstdio.harness-codex", enabled: true, status: "loaded", icon: "terminal" },
+      { extensionId: "pstdio.harness-pi", enabled: false, status: "loaded", icon: "pi" },
+    ],
+  })) as NonNullable<typeof ctx.extensions>["list"];
+  const reports = await readQuotaOverview(ctx, false);
+  expect(reports.map(({ id, icon, status }) => [id, icon, status])).toEqual([
+    ["harness-claude-code", "sparkles", "unsupported"],
+    ["harness-codex", "terminal", "unsupported"],
+  ]);
+  await readQuotaOverview(ctx, false);
+  expect(calls.harness).toBe(2);
 });

@@ -87,7 +87,7 @@ test("offscreen resource rows defer menu resolution until requested", () => {
   expect(availabilityReads).toBe(0);
   const items = section.nodes[0]?.contextMenuItems;
   expect(items?.map((item) => item.label)).toEqual(["Rename"]);
-  expect(section.nodes[0]?.menuItems).toBe(items);
+  expect(section.nodes[0]?.menuItems).toEqual(items);
   expect(availabilityReads).toBe(1);
 });
 
@@ -438,4 +438,47 @@ test("resource rows display the owner's state icon and accessible label", () => 
     role: "img",
   });
   workbench.dispose();
+});
+
+test("a row's right-click menu offers its inline actions without adding them to its overflow menu", () => {
+  const workbench = createWorkbench();
+  const section = toTreeListSection(
+    {
+      id: "notes",
+      nodes: [
+        {
+          id: "notes",
+          label: "Notes",
+          menuPath: ["custom"],
+          actions: [
+            { id: "create", label: "New note", run: () => {} },
+            { id: "create-folder", label: "New folder", run: () => {} },
+          ],
+        },
+      ],
+    },
+    {},
+    { workbench },
+  );
+  expect(section.nodes[0]?.contextMenuItems?.map((item) => item.label)).toEqual(["New note", "New folder"]);
+  expect(section.nodes[0]?.menuItems).toBeUndefined();
+});
+
+test("a row whose target can open in Side offers Open in side panel", async () => {
+  const workbench = createWorkbench();
+  const opened: unknown[] = [];
+  workbench.navigation.openTarget = async (target) => {
+    opened.push(target);
+    return [];
+  };
+  const panel = { kind: "shell-placement" as const, id: "conversation" };
+  const section = toTreeListSection(
+    { id: "pages", nodes: [{ id: "page", label: "Page", target: { kind: "panel", panel } }] },
+    {},
+    { workbench },
+  );
+  const item = section.nodes[0]?.contextMenuItems?.find((entry) => entry.label === "Open in side panel");
+  item?.onAction?.();
+  await Promise.resolve();
+  expect(opened).toEqual([{ kind: "panel", panel, region: "side" }]);
 });

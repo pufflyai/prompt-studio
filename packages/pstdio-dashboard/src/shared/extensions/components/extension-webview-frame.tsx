@@ -1,5 +1,5 @@
 import { Center, Text } from "@chakra-ui/react";
-import type { ResourceRef } from "@pstdio/sdk/extensions";
+import type { ResourceRef, StatusBarContext } from "@pstdio/sdk/extensions";
 import { getThemePreferenceMode, useThemePreference } from "@pstdio/ui";
 import type { WorkbenchCore, WorkbenchPanelInstance, WorkbenchTerminalController } from "@pstdio/workbench";
 import {
@@ -45,6 +45,7 @@ import type { WebviewLoadingKind } from "./webview-loading";
 interface ExtensionWebviewFrameProps {
   visible?: boolean;
   sizing?: WebviewSizing;
+  statusBarContext?: StatusBarContext;
   loading: WebviewLoadingKind;
   extensionId: string;
   extensionInstanceId?: string;
@@ -272,6 +273,7 @@ export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
           lastCommand,
           resource,
           pageLocation,
+          statusBarContext: props.statusBarContext,
           viewLocation: {
             section: props.placement?.section,
             position: props.placement?.position,

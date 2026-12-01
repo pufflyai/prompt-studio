@@ -14,9 +14,32 @@ import { createRelay } from "./record-stream-relay.fixture";
 import { storageOwnerKey } from "./storage-owner-key";
 
 const cleanup: (() => Promise<unknown>)[] = [];
-afterEach(async () => {
-  for (const close of cleanup.splice(0).reverse()) await close();
-});
+let quarantinedBody: Promise<void> | undefined;
+const retainQuarantinedBody = (run: () => Promise<void>) => () => {
+  const body = run();
+  if (process.env.E2E_TEST_LANE === "quarantine") {
+    quarantinedBody = body;
+    // afterEach rethrows a late rejection after Bun has reported the case timeout.
+    void body.catch(() => {});
+  }
+  return body;
+};
+afterEach(
+  async () => {
+    const body = quarantinedBody;
+    quarantinedBody = undefined;
+    const started = performance.now();
+    try {
+      // Timed-out database creation may still register connections for this fixture.
+      await body;
+    } finally {
+      for (const close of cleanup.splice(0).reverse()) await close();
+      if (body)
+        console.log(JSON.stringify({ phase: "quarantine-fixture-drain", elapsedMs: performance.now() - started }));
+    }
+  },
+  process.env.E2E_TEST_LANE === "quarantine" ? 120_000 : undefined,
+);
 const current = "pstdio.notes";
 const historical = "pstdio.pstdio-notes";
 // Capture real authored state before migration, in FK order, rather than fabricating wire envelopes.
@@ -31,7 +54,12 @@ const phaseLogger = () => {
   return (name: string) => console.info(`Extension rename sync: ${name} +${Math.round(performance.now() - started)}ms`);
 };
 
-test("two upgraded devices, an offline return and a clean join share encrypted streams without rewriting queued history", async () => {
+test(
+  "two upgraded devices, an offline return and a clean join share encrypted streams without rewriting queued history",
+  retainQuarantinedBody(assertRenamedDevicesConverge),
+);
+
+async function assertRenamedDevicesConverge() {
   const phase = phaseLogger();
   const projectId = crypto.randomUUID();
   const owner = { workbenchId: projectId, extensionId: current };
@@ -238,4 +266,4 @@ test("two upgraded devices, an offline return and a clean join share encrypted s
   expect([...relays.keys()]).toContain(JSON.stringify([historical, "owner"]));
   expect([...relays.keys()]).toContain(JSON.stringify([historical, "record-stream-v2"]));
   expect([...relays.keys()].some((key) => JSON.parse(key)[1] === "append-log-v1")).toBe(true);
-});
+}

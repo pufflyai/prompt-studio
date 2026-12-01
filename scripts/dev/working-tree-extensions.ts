@@ -4,6 +4,7 @@ const WORKING_TREE_EXTENSIONS = [
   ["cloud", "extensions/pstdio-cloud"],
   ["home", "extensions/pstdio-home"],
   ["session-browser", "extensions/pstdio-session-browser"],
+  ["agent-quotas", "extensions/pstdio-agent-quotas"],
   ["workspaces", "extensions/pstdio-workspaces"],
   ["harness-claude-code", "extensions/harness-claude-code"],
   ["harness-codex", "extensions/harness-codex"],

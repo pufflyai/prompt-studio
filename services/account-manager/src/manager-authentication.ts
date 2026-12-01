@@ -81,7 +81,7 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
             ...config.microsoft,
             tenantId: "common",
             disableDefaultScope: true,
-            scope: ["openid", "profile"],
+            scope: ["openid", "profile", "email"],
             disableProfilePhoto: true,
           }
         : undefined,

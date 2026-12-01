@@ -1,17 +1,18 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { quotaSeries, saveQuotaHistory } from "./quota-history";
-import type { QuotaReport } from "./quotas";
+import type { ProviderQuotas } from "./shared";
 
 const resetsAt = "2026-11-16T00:00:00Z";
-const report = (checkedAt: string, remainingPercent: number, reset = resetsAt): QuotaReport => ({
+const report = (checkedAt: string, remainingPercent: number, reset = resetsAt): ProviderQuotas => ({
   id: "codex",
   label: "Codex",
+  short: "Codex",
   status: "available",
   checkedAt,
   limits: [{ id: "weekly", label: "Weekly", remainingPercent, resetsAt: reset, windowMinutes: 10080 }],
 });
-const save = (storage: ReturnType<typeof createMemoryStorage>, reports: QuotaReport[]) =>
+const save = (storage: ReturnType<typeof createMemoryStorage>, reports: ProviderQuotas[]) =>
   saveQuotaHistory(storage, reports, Date.parse(reports[0]!.checkedAt));
 
 test("quota history survives later reads, keeps the latest hourly reading, and separates reset weeks", async () => {
@@ -83,4 +84,26 @@ test("usage starts at zero at the period start even after multiple readings accu
     { time: Date.parse("2026-11-10T12:00:00Z"), used: 30 },
     { time: Date.parse(current.checkedAt), used: 50 },
   ]);
+});
+
+test("recent Sessions observations join the current reset window without duplicating samples", async () => {
+  const storage = createMemoryStorage();
+  const checkedAt = "2026-11-10T01:00:00Z";
+  const legacy = [
+    {
+      kind: "quota-sample" as const,
+      providerId: "codex",
+      limitId: "weekly",
+      resetsAt,
+      at: "2026-11-10T00:30:00Z",
+      usedPercent: 15,
+    },
+  ];
+  const [current] = await saveQuotaHistory(storage, [report(checkedAt, 75)], Date.parse(checkedAt), undefined, legacy);
+  expect(current?.limits[0]?.history).toEqual([
+    { at: legacy[0]!.at, usedPercent: 15 },
+    { at: checkedAt, usedPercent: 25 },
+  ]);
+  await saveQuotaHistory(storage, [report(checkedAt, 75)], Date.parse(checkedAt), undefined, legacy);
+  expect(await storage.records.list()).toHaveLength(2);
 });

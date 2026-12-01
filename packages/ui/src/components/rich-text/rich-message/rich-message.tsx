@@ -4,7 +4,6 @@ import { Flex, useRecipe } from "@chakra-ui/react";
 import { ClickableLinkPlugin } from "@lexical/react/LexicalClickableLinkPlugin";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { HorizontalRulePlugin } from "@lexical/react/LexicalHorizontalRulePlugin";
 import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
 import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
@@ -123,7 +122,6 @@ function RichMessageContent(props: RichMessageProps) {
             {isEditable ? <ListPlugin /> : null}
             <ListMarkerWidthPlugin />
             {isEditable ? <TabIndentationPlugin maxIndent={7} /> : null}
-            {isEditable ? <HorizontalRulePlugin /> : null}
             {!streaming ? <CodeHighlightingPlugin /> : null}
             {isEditable ? <ImportCodeBlocksPlugin /> : null}
             <EquationPlugin />

@@ -74,7 +74,7 @@ const SystemNoticeIndicator = ({ workbench }: { workbench: WorkbenchCore }) => {
   if (summary && "showPending" in summary) return <OperationProgressIndicator title={summary.title} />;
   return (
     <HStack gap="xs" minW="0" color={error ? "fg.error" : undefined}>
-      <Icon as={error ? TriangleAlert : Bell} boxSize="4" />
+      <Icon as={error ? TriangleAlert : Bell} boxSize="3.5" />
       <Text as="span" textStyle="label/XS/medium" maxW="2xs" truncate>
         {summary?.title}
       </Text>

@@ -58,8 +58,9 @@ test("a webview connects when its frame is reattached while the runtime loads", 
   const project = (await response.json()) as { id: string };
   const runtimeRequested = Promise.withResolvers<void>();
   const reattached = Promise.withResolvers<void>();
+  const isRuntime = (url: URL) => url.pathname.endsWith("/test.webview-host.view.page/runtime");
   let runtimeRequests = 0;
-  await page.route("**/test.webview-host.view.page/runtime", async (route) => {
+  await page.route(isRuntime, async (route) => {
     runtimeRequests += 1;
     if (runtimeRequests > 1) return route.continue();
     runtimeRequested.resolve();
@@ -89,6 +90,7 @@ test("a webview connects when its frame is reattached while the runtime loads", 
       page.locator('iframe[title="Host page"]').contentFrame().getByRole("heading", { name: "Host contract" }),
     ).toBeVisible();
   } finally {
+    reattached.resolve();
     await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
   }
 });

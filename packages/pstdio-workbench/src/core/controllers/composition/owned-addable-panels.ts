@@ -6,6 +6,7 @@ import type {
   WorkbenchWidgetPlacement,
 } from "../../registries/layout/layout-model";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
+import type { NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
 import { pageSlots, type ResolvedPageSlot } from "../../registries/pages/page-main";
 import type { WorkbenchOwnedPlacementItem } from "../../registries/placements/owned-placement-lifecycle";
 import { shellPlacementContributionId } from "../../registries/placements/shell-placement-registry";
@@ -46,6 +47,7 @@ type AddPanel = (
   panelId: string,
   open: WorkbenchCompositionAddablePanel["open"],
   item: WorkbenchOwnedPlacementItem,
+  target: NavigationTargetPanel,
 ) => void;
 
 const offersPageMain = (core: WorkbenchCore, ref: PlacementRef) => {
@@ -123,6 +125,7 @@ const addShellPanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddP
         activateModePlacementInstance(core, identity);
       },
       placement.item,
+      { kind: "panel", panel: { kind: "shell-placement", id: placement.id } },
     );
   }
 };
@@ -153,6 +156,7 @@ const addModePanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPa
         activateModePlacementInstance(core, identity);
       },
       placement.item,
+      { kind: "panel", panel: placement.ref },
     );
   }
 };
@@ -206,17 +210,25 @@ const addPagePanels = (core: WorkbenchCore, input: AddablePanelInput, add: AddPa
         if (opened?.placementIdentity) activateModePlacementInstance(core, opened.placementIdentity);
       },
       slot.item,
+      { kind: "panel", panel: { kind: "page-slot", page: page.ref, id: slot.id } },
     );
   }
 };
 export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePanelInput) => {
   const addable: WorkbenchCompositionAddablePanel[] = [];
-  const add: AddPanel = (panelId, open, item) => {
+  const add: AddPanel = (panelId, open, item, target) => {
     const contribution = core.layout.getWidget(panelId);
-    const target = item.kind === "binding" ? item.binding.add : undefined;
+    const addTarget = item.kind === "binding" ? item.binding.add : undefined;
     const command =
-      target?.kind === "command"
-        ? core.commands.getCommand(contributionRefId(target.target.command))?.command
+      addTarget?.kind === "command"
+        ? core.commands.getCommand(contributionRefId(addTarget.target.command))?.command
+        : undefined;
+    const openResource =
+      item.kind === "binding" && item.binding.cardinality === "many"
+        ? (resource: ResourceRef) =>
+            runUserAction(core, "Open resource", () =>
+              core.navigation.openTarget({ ...target, region: input.region, resource, open: "pin" }),
+            )
         : undefined;
     if (contribution)
       addable.push({
@@ -226,6 +238,7 @@ export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePane
           ? { ...contribution, title: command.label, icon: command.icon ?? contribution.icon }
           : contribution,
         open: (resource) => runUserAction(core, "Add panel", () => open?.(resource)),
+        openResource,
       });
   };
   addShellPanels(core, input, add);
