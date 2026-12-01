@@ -31,7 +31,17 @@ test("a project downloaded on a new device restores another device's folder copy
     await writeFile(join(folder, "src/notes.md"), "saved without a commit");
     await writeFile(join(folder, ".pstignore"), "");
     const project = await source.deps.projectService.create({ name: "Chosen folder" });
-    await source.deps.workspaceService.ensureDefault({ project_id: project.id, root_path: folder, name: "Folder" });
+    const laptopFolder = await source.deps.workspaceService.ensureDefault({
+      project_id: project.id,
+      root_path: folder,
+      name: "Folder",
+    });
+    // Every set-up folder names its device's workspace; the copy carries the source device's config.
+    await mkdir(join(folder, ".pstdio"), { recursive: true });
+    await writeFile(
+      join(folder, ".pstdio/config.json"),
+      JSON.stringify({ project_id: project.id, workspace_id: laptopFolder.id }),
+    );
     await destination.deps.projectService.create({ id: project.id, name: project.name });
     await destination.deps.workspaceService.ensureDefault({ project_id: project.id, name: "Project folder" });
     const start = (app: typeof source, environmentId: string) => {
@@ -62,7 +72,10 @@ test("a project downloaded on a new device restores another device's folder copy
     await prepareChosenProjectFolder(destination.deps, project.id, chosen);
 
     expect(await readFile(join(chosen, "src/notes.md"), "utf8")).toBe("saved without a commit");
-    expect((await destination.deps.workspaceService.getDefault(project.id))?.root_path).toBe(chosen);
+    const home = await destination.deps.workspaceService.getDefault(project.id);
+    expect({ root: home?.root_path, error: home?.setup_error ?? null }).toEqual({ root: chosen, error: null });
+    // The restored folder now names this device's workspace instead of the source device's.
+    expect(JSON.parse(await readFile(join(chosen, ".pstdio/config.json"), "utf8")).workspace_id).toBe(home?.id);
     // Opening keeps the chosen folder instead of creating a managed one.
     expect((await openProject(destination.deps, project.id)).root_path).toBe(chosen);
   } finally {
