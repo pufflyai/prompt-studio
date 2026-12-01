@@ -5,15 +5,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { extensionSourceRevision } from "pstdio-scripts/testing";
+import { extensionSourceGit, extensionSourceGitEnvironment, extensionSourceRevision } from "pstdio-scripts/testing";
 
 export const expectPackagedReleaseSourcePin = () => {
   const root = mkdtempSync(join(tmpdir(), "packaged-catalog-pin-"));
   const git = (...args: string[]) =>
-    execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
-      cwd: root,
-      encoding: "utf8",
-    }).trim();
+    extensionSourceGit(root, ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args]);
   try {
     git("init", "--quiet");
     mkdirSync(join(root, "extensions", "canvas"), { recursive: true });
@@ -93,7 +90,7 @@ export const expectPackagedReleaseSourcePin = () => {
           cwd: root,
           encoding: "utf8",
           env: {
-            ...process.env,
+            ...extensionSourceGitEnvironment(),
             GIT_CONFIG_COUNT: "1",
             GIT_CONFIG_KEY_0: "url." + pathToFileURL(root).href + ".insteadOf",
             GIT_CONFIG_VALUE_0: "https://github.com/pufflyai/prompt-studio",

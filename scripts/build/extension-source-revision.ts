@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
 
 // Release metadata and archived files must come from the requested checkout, even inside a Git hook.
-export const extensionSourceGit = (root: string, args: string[], environment = process.env) => {
-  const env = Object.fromEntries(Object.entries(environment).filter(([name]) => !name.toUpperCase().startsWith("GIT_")));
-  return execFileSync("git", args, { cwd: root, env, encoding: "utf8" }).trim();
-};
+export const extensionSourceGitEnvironment = (environment = process.env) =>
+  Object.fromEntries(Object.entries(environment).filter(([name]) => !name.toUpperCase().startsWith("GIT_")));
+
+export const extensionSourceGit = (root: string, args: string[], environment = process.env) =>
+  execFileSync("git", args, { cwd: root, env: extensionSourceGitEnvironment(environment), encoding: "utf8" }).trim();
 
 export const extensionSourceRevision = (root: string, configuredRef: string | undefined, environment = process.env) => {
   const resolve = (ref: string) =>
