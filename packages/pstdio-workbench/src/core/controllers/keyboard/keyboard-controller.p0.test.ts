@@ -371,6 +371,19 @@ test("personal shortcuts reject a named key already assigned as a physical key",
   );
 });
 
+test("logical punctuation cannot replace an occupied keypad operator", async () => {
+  const { core } = setup();
+  core.commands.registerCommand({ id: "keypad-add", label: "Keypad add" }, { execute() {} });
+  core.keybindings.registerKeybinding({
+    id: "keypad-add",
+    action: { kind: "command", commandId: "keypad-add" },
+    keybinding: "Alt+[NumpadAdd]",
+  });
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Alt++" })).rejects.toThrow(
+    "Keypad add",
+  );
+});
+
 test("physical presets at distinct key positions can restore their defaults", async () => {
   const { core } = setup();
   for (const [id, code] of [

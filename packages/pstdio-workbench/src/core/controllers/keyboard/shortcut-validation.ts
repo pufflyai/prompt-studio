@@ -51,6 +51,16 @@ const shiftedKeys = new Map([
   ["?", "/"],
 ]);
 
+const keypadOperators = new Map([
+  ["NumpadAdd", "+"],
+  ["NumpadSubtract", "-"],
+  ["NumpadMultiply", "*"],
+  ["NumpadDivide", "/"],
+  ["NumpadDecimal", "."],
+  ["NumpadComma", ","],
+  ["NumpadEqual", "="],
+]);
+
 const conventionalKey = (code: string) => {
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
   if (/^(Digit|Numpad)[0-9]$/.test(code)) return code.at(-1);
@@ -74,10 +84,23 @@ const comparableChord = (parsed: ParsedHotkeyChord) => {
   return normalizeHotkey(parsed);
 };
 
-const chordsOverlap = (first: ParsedHotkeyChord, second: ParsedHotkeyChord) =>
-  first.code && second.code
-    ? normalizeHotkey(first) === normalizeHotkey(second)
-    : comparableChord(first) === comparableChord(second);
+const chordsOverlap = (first: ParsedHotkeyChord, second: ParsedHotkeyChord) => {
+  if (first.code && second.code) return normalizeHotkey(first) === normalizeHotkey(second);
+  const [physical, logical] = first.code ? [first, second] : [second, first];
+  const keypad = physical.code && keypadOperators.get(physical.code);
+  if (keypad && logical.key) {
+    // Keypad operators can type the symbol without the Shift required on the main keyboard.
+    return (
+      normalizeHotkey({
+        ...physical,
+        code: undefined,
+        key: getKeyboardLayoutStore().state?.get(physical.code!) ?? keypad,
+        shift: physical.shift && logical.shift,
+      }) === normalizeHotkey({ ...logical, key: logical.key === "Plus" ? "+" : logical.key })
+    );
+  }
+  return comparableChord(first) === comparableChord(second);
+};
 
 const parseStep = (step: string) => parseHotkey(withNamedKeyCase(step));
 
