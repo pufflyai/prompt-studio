@@ -7,7 +7,7 @@ import { preparationHostIdentity } from "../prepared-revision";
 import { createExtensionProcessEnvironment } from "../process-environment";
 import { closeBackendWorkers, loadBackendDefinition, restartBackendWorker } from "./backend-workers";
 import { createBackendWorkerPool } from "./pool";
-import { HANDLER_MARKER } from "./protocol";
+import { HANDLER_MARKER, waitForBackendStop } from "./protocol";
 import type { BackendWorker } from "./supervisor";
 
 const roots: string[] = [];
@@ -55,6 +55,8 @@ test("an unused candidate leaves the active worker running until a new generatio
   await oldWorker.exited;
   const stale = await active.acquire().catch((error) => error);
   expect(stale).toMatchObject({ code: "backend_unavailable" });
+  // Cleanup that arrives after the upgrade can tell that the replaced worker is gone.
+  expect(await waitForBackendStop(stale)).toBe(true);
 });
 
 test("a different folder keeps its shared worker when the first folder adopts a new generation", async () => {
@@ -69,6 +71,8 @@ test("a different folder keeps its shared worker when the first folder adopts a 
   expect(await next(second)).toBe(3);
   const stale = await first.acquire().catch((error) => error);
   expect(stale).toMatchObject({ code: "backend_unavailable" });
+  // The other folder still runs that worker, so this folder's cleanup is not proven.
+  expect(await waitForBackendStop(stale)).toBe(false);
 });
 
 test("reloading unchanged source starts it fresh without restarting a worker another folder uses", async () => {

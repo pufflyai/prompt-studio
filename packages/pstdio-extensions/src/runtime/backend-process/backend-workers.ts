@@ -11,11 +11,18 @@ import {
   writeCachedDefinition,
 } from "./definition-cache";
 import { backendWorkerCommand, createBackendWorkerPool } from "./pool";
-import { BackendUnavailableError } from "./protocol";
+import { BackendUnavailableError, recordBackendStop } from "./protocol";
 import { type BackendWorker, startBackendWorker } from "./supervisor";
 
 type Revision = DefinitionRevision & { manifest: { id: string } };
-type Generation = { key: string; digest: string; order: number; workerKey: string };
+type Generation = {
+  key: string;
+  digest: string;
+  order: number;
+  workerKey: string;
+  /** Settles when this generation's own worker has stopped after another generation replaced it. */
+  retirement?: Promise<void>;
+};
 type Source = { active?: Generation; candidate?: Generation; updating?: Promise<void> };
 
 const keyOf = (revision: DefinitionRevision) => `${revision.entryPath}#${revision.id}`;
@@ -36,7 +43,10 @@ let definitionReads = 0;
 export const readBackendDefinitionReadCount = () => definitionReads;
 
 const shutDown = () => new BackendUnavailableError("Extension backends were shut down.");
-const retired = () => new BackendUnavailableError("This extension backend generation was retired.");
+const retired = ({ retirement }: Generation) => {
+  const error = new BackendUnavailableError("This extension backend generation was retired.");
+  return retirement ? recordBackendStop(error, () => retirement) : error;
+};
 
 const assertOpen = (loadedIn: number) => {
   if (loadedIn !== epoch || closing) throw shutDown();
@@ -70,14 +80,16 @@ const adoptGeneration = async (
     if (sameDefinition(previous, generation)) return;
     // A candidate cannot replace the active worker until the host uses its handler.
     if (previous && previous.order > generation.order) {
-      if (previous.key === generation.key || !(await isRestored())) throw retired();
+      if (previous.key === generation.key || !(await isRestored())) throw retired(generation);
       assertOpen(loadedIn);
       generation.order = ++generationOrder;
     }
     if (previous && previous.workerKey !== generation.workerKey && !workerIsShared(source, previous.workerKey)) {
-      await pool.retire(previous.workerKey);
+      previous.retirement = pool.retire(previous.workerKey);
+      await previous.retirement;
       assertOpen(loadedIn);
     }
+    generation.retirement = undefined;
     source.active = generation;
   });
 };
@@ -122,7 +134,7 @@ const acquireMatching = async (source: Source, generation: Generation, revision:
   const { workerKey, digest } = generation;
   const assertActive = () => {
     assertOpen(loadedIn);
-    if (!sameDefinition(source.active, generation) || source.active?.workerKey !== workerKey) throw retired();
+    if (!sameDefinition(source.active, generation) || source.active?.workerKey !== workerKey) throw retired(generation);
   };
   assertActive();
   const worker = await pool.acquire(workerKey);
