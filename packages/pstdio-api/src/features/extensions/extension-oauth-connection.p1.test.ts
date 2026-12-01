@@ -177,6 +177,13 @@ test("browser consent enables a named REST connection and a restarted host refre
     const oauth = `/v1/projects/${projectId}/extension-connections/pstdio.oauth-fixture/crm/oauth`;
     expect((await app.app.request(oauth, { method: "POST" })).status).toBe(401);
     expect(await (await call(oauth)).json()).toEqual({ status: "disconnected" });
+    const deniedStart = await (await call(oauth, "POST")).json();
+    const deniedConsent = await fetch(deniedStart.authorizationUrl, { redirect: "manual" });
+    const deniedCallback = new URL(deniedConsent.headers.get("location")!);
+    deniedCallback.searchParams.delete("code");
+    deniedCallback.searchParams.set("error", "access_denied");
+    expect((await app.app.request(deniedCallback)).status).toBe(400);
+    expect(await (await call(oauth)).json()).toEqual({ status: "disconnected", authorizationFailed: true });
     const start = await call(oauth, "POST");
     expect(start.status).toBe(200);
     const { authorizationUrl } = await start.json();

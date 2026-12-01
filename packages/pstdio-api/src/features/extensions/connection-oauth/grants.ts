@@ -133,9 +133,10 @@ export const createOAuthGrants = (deps: ExtensionConnectionServiceDeps, mutate: 
   const status = async (input: ConnectionKey, resolveOwner?: Owner): Promise<ExtensionOAuthStatus> => {
     const scope = await owned(input, resolveOwner);
     await assertOwner(scope.principal);
-    if (consent.isAuthorizing(scope.slot)) return { status: "authorizing" };
+    const authorization = consent.status(scope.slot);
+    if (authorization === "authorizing") return { status: "authorizing" };
     const saved = await mutate(() => load(scope.key));
-    if (!saved) return { status: "disconnected" };
+    if (!saved) return { status: "disconnected", ...(authorization === "failed" && { authorizationFailed: true }) };
     const tokens = saved.grant?.tokens;
     if (
       saved.grant?.binding !== scope.target.binding ||

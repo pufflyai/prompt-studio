@@ -71,7 +71,8 @@ export type SavedExtensionSignIn = z.infer<typeof savedExtensionSignInSchema>;
 export type ListExtensionConnectionsResponse = z.infer<typeof listExtensionConnectionsResponseSchema>;
 
 export const extensionOAuthStatusSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.enum(["disconnected", "authorizing", "reconnect_required"]) }),
+  z.object({ status: z.literal("disconnected"), authorizationFailed: z.literal(true).optional() }),
+  z.object({ status: z.enum(["authorizing", "reconnect_required"]) }),
   z.object({
     status: z.literal("connected"),
     grantId: z.string(),
