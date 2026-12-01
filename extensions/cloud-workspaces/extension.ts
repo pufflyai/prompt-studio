@@ -9,6 +9,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { createMachineHarness } from "./src/agent";
 import { catalogView } from "./src/catalog-view";
+import { commandFailureDetails } from "./src/command-diagnostics";
 import { commands } from "./src/commands";
 import { deployedConnection, deployedSettings } from "./src/deployed-controller";
 import { deployedTemplateChoices, launchDeployedWorkspace } from "./src/deployed-launch";
@@ -50,10 +51,6 @@ import {
   workspaceMonitoringDetailView,
   workspaceMonitoringView,
 } from "./src/workspace-monitoring-view";
-
-// Only log canonical IDs from command input. Parameters can contain shell commands and signed URLs.
-const uuid = (value: unknown) =>
-  typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value : null;
 
 const workspaceCommands = [
   ...commands,
@@ -116,11 +113,7 @@ export default defineExtension({
             invocationId: event.invocationId,
             projectId: ctx.projectId,
             code: event.code ?? (phase === "failed" ? "handler_threw" : "command_rejected"),
-            runId: uuid(event.params.runId),
-            workspaceId: uuid(
-              event.params.environmentId ?? event.params.environment ?? event.params.machineId ?? event.resource?.id,
-            ),
-            httpStatus: /\bHTTP (\d{3})\b/.exec(event.reason)?.[1] ?? null,
+            ...commandFailureDetails(event),
           });
         },
       }),
