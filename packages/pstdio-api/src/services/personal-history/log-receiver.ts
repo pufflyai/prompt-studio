@@ -69,7 +69,14 @@ export const createLogReceiver = (input: {
     emitLines(sessionId, lines);
   };
 
-  const readLegacy = async (sessionId: string, space: SyncSpace, relay: (documentId: string) => DocumentRelay) => {
+  // `stop` ends a read between saved pages; the next read continues from the saved position. Returns whether it
+  // reached the end of the log.
+  const readLegacy = async (
+    sessionId: string,
+    space: SyncSpace,
+    relay: (documentId: string) => DocumentRelay,
+    stop?: () => boolean,
+  ) => {
     const id = await documentId(space, sessionId);
     const source = relay(id);
     let after = await position(sessionId);
@@ -82,7 +89,8 @@ export const createLogReceiver = (input: {
         await savePage(sessionId, lines, update.sequence);
         after = update.sequence;
       }
-      if (!result.more) return;
+      if (!result.more) return true;
+      if (stop?.()) return false;
     }
   };
   const readOne = async (
@@ -90,14 +98,16 @@ export const createLogReceiver = (input: {
     space: SyncSpace,
     relay: (id: string) => DocumentRelay,
     format?: "append-log-v1",
+    stop?: () => boolean,
   ) => {
     const known = await input.source?.(sessionId);
     const source = { ...known, format: format ?? known?.format };
-    if (!source?.format) return readLegacy(sessionId, space, relay);
+    if (!source?.format) return readLegacy(sessionId, space, relay, stop);
     if (!source.writerId || !input.streams) throw new Error("Personal generic log source unavailable");
     const stream = await input.streams.open(sessionId, source.writerId, space, relay);
     let saved = await files.readGenericPosition(namespace, sessionId);
-    while (true) {
+    let more = true;
+    while (more) {
       const page = await stream.sync.read({ after: saved.cursor || 0, limit: 1 });
       const lines = personalLogLines(page.entries);
       const head = page.more ? saved.head : (await stream.store.status()).head;
@@ -106,14 +116,22 @@ export const createLogReceiver = (input: {
       saved = { ...saved, head, cursor: page.cursor };
       positions.set(`${sessionId}:append-log-v1`, head);
       emitLines(sessionId, lines);
-      if (!page.more) return;
+      more = page.more;
+      if (more && stop?.()) return false;
     }
+    return true;
   };
 
-  const reading = new Map<string, Promise<void>>();
-  const read = (id: string, space: SyncSpace, relay: (id: string) => DocumentRelay, format?: "append-log-v1") => {
-    const previous = reading.get(id) ?? Promise.resolve();
-    const work = previous.catch(() => {}).then(() => readOne(id, space, relay, format));
+  const reading = new Map<string, Promise<boolean>>();
+  const read = (
+    id: string,
+    space: SyncSpace,
+    relay: (id: string) => DocumentRelay,
+    format?: "append-log-v1",
+    stop?: () => boolean,
+  ) => {
+    const previous = reading.get(id) ?? Promise.resolve(true);
+    const work = previous.catch(() => {}).then(() => readOne(id, space, relay, format, stop));
     reading.set(id, work);
     void work
       .finally(() => {
@@ -143,13 +161,16 @@ export const createLogReceiver = (input: {
         if (documentIds.has(await documentId(space, sessionId))) found.push(sessionId);
       return found;
     },
+    /** Returns false when `stop` ended a read before the end of its log. */
     async read(
       sessionIds: Iterable<string>,
       space: SyncSpace,
       relay: (documentId: string) => DocumentRelay,
       format?: "append-log-v1",
+      stop?: () => boolean,
     ) {
-      for (const sessionId of sessionIds) await read(sessionId, space, relay, format);
+      for (const sessionId of sessionIds) if (!(await read(sessionId, space, relay, format, stop))) return false;
+      return true;
     },
   };
 };
