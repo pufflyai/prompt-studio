@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ExtensionOAuthStatus } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionOAuthStatusResponse } from "pstdio-api-contracts";
 import { deleteSecret } from "../extension-connection-cleanup";
 import {
   type ConnectionKey,
@@ -130,7 +130,7 @@ export const createOAuthGrants = (deps: ExtensionConnectionServiceDeps, mutate: 
       }),
   });
 
-  const status = async (input: ConnectionKey, resolveOwner?: Owner): Promise<ExtensionOAuthStatus> => {
+  const status = async (input: ConnectionKey, resolveOwner?: Owner): Promise<ExtensionOAuthStatusResponse> => {
     const scope = await owned(input, resolveOwner);
     await assertOwner(scope.principal);
     const authorization = consent.status(scope.slot);

@@ -23,8 +23,7 @@ export type ExtensionConnectionStreamEvent =
   | { type: "end" };
 
 export type ExtensionOAuthStatus =
-  | { status: "disconnected"; authorizationFailed?: true }
-  | { status: "authorizing" | "reconnect_required" }
+  | { status: "disconnected" | "authorizing" | "reconnect_required" }
   | { status: "connected"; grantId: string; scopes: string[]; expiresAt: string | null };
 
 export interface ExtensionMcpToolCall {

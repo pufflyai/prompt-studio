@@ -137,7 +137,8 @@ test("MCP OAuth discovers the issuer, registers a client, and scopes named tools
     await expect(service.oauth.accept({ ...expired, code: "expired" })).rejects.toThrow("expired");
     const denied = await start();
     await expect(service.oauth.accept({ ...denied, error: "access_denied" })).rejects.toThrow("did not grant access");
-    expect(await api.oauthStatus("crm")).toEqual({ status: "disconnected", authorizationFailed: true });
+    expect(await service.oauth.status(named)).toEqual({ status: "disconnected", authorizationFailed: true });
+    expect(await api.oauthStatus("crm")).toEqual({ status: "disconnected" });
     owner = "account-bob";
     expect(await api.oauthStatus("crm")).toEqual({ status: "disconnected" });
     owner = "account-alice";
