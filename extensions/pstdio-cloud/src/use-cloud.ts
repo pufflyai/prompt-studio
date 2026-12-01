@@ -8,6 +8,7 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useCloudContext } from "./cloud-context";
 import { createCloudQueries } from "./cloud-queries";
 import type { CloudProjectState } from "./project-state";
+import { cloudProjectAccount } from "./status";
 
 const subscribeConnectivity = (listener: () => void) => {
   window.addEventListener("online", listener);
@@ -58,6 +59,7 @@ export const useCloud = (projectId: string | undefined, includeDevices: boolean)
       account.data && sync.data
         ? {
             account: account.data,
+            ...cloudProjectAccount(account.data, projectId),
             sync: online ? sync.data : { ...sync.data, state: "offline" as const },
             signingIn: account.data.loginAttempt?.status === "pending",
             devices: devices?.data ?? [],
