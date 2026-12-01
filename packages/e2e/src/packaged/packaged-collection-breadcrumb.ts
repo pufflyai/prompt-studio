@@ -32,11 +32,10 @@ export const verifyPackagedCollectionBreadcrumb = async (
   await expect(breadcrumbs.getByText("Artifacts", { exact: true })).toBeVisible();
   await expect(breadcrumbs.getByText(title, { exact: true })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(`${new URL(libraryUrl).pathname}/view`);
-  const header = page.locator('[data-workbench-panel-header="main"]');
   const moved = page
     .locator('[data-workbench-panel-header="secondary"]')
     .getByRole("tab", { name: title, exact: true });
-  await expect(header.getByRole("tab")).toHaveCount(0);
+  await expect(page.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
   const detailUrl = page.url();
   const move = async () => {
     await header.focus();

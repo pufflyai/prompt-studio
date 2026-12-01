@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 export const verifyNotesPageIsolation = async (page: Page, tabbedUrl: string) => {
   const main = page.locator('[data-workbench-panel="main"]');
   const header = page.locator('[data-workbench-panel-header="main"]');
+  const tray = main.locator('[data-workbench-tab-tray="main"]');
   const breadcrumbs = page.getByRole("navigation", { name: "breadcrumb" });
   const nav = page.locator('[data-workbench-region="sidenav"]');
   const notes = nav.getByRole("option", { name: "Notes", exact: true });
@@ -26,11 +27,11 @@ export const verifyNotesPageIsolation = async (page: Page, tabbedUrl: string) =>
     await expect(breadcrumbs).toContainText(title);
     await expect(editor).toBeVisible();
     if (body) await expect(editor).toContainText(body);
-    await expect(header.getByRole("tab")).toHaveCount(0);
+    await expect(tray).toHaveCount(0);
   };
   const expectNoteTab = async (title: string, body: string) => {
     await expect(page).toHaveURL(tabbedUrl);
-    await expect(header.getByRole("tab", { name: title, exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(tray.getByRole("tab", { name: title, exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(editor).toContainText(body);
   };
   const renameSelected = async (title: string) => {
@@ -86,13 +87,13 @@ export const verifyNotesPageIsolation = async (page: Page, tabbedUrl: string) =>
   await expect(notes).toHaveAttribute("aria-expanded", "true");
   await expectNote("Isolation second", bodies.second);
   await page.goto(tabbedUrl);
-  await expect(header.getByRole("tab", { name: "Files", exact: true })).toBeVisible();
-  await expect(header.getByRole("tab", { name: "Changes", exact: true })).toBeVisible();
+  await expect(tray.getByRole("tab", { name: "Files", exact: true })).toBeVisible();
+  await expect(tray.getByRole("tab", { name: "Changes", exact: true })).toBeVisible();
   await expect(sideFirst).toBeVisible();
   const containerTabs = await main.getByRole("tab").allTextContents();
   await openNote("Isolation first");
   await expectNoteTab("Isolation first", bodies.first);
-  await expect(header.getByRole("tab")).toHaveText([...containerTabs, "Isolation first"]);
+  await expect(tray.getByRole("tab")).toHaveText([...containerTabs, "Isolation first"]);
   await expect(sideFirst).toHaveCount(0);
   await page.reload();
   await expectNoteTab("Isolation first", bodies.first);
