@@ -14,6 +14,7 @@ import {
   toExtensionEnableInput,
 } from "../features/extensions/install-extension-source";
 import { compatibilityError } from "../features/extensions/project-extension-instance";
+import { expectedSourceCommit } from "../features/extensions/release-source-commit";
 import type { BundledReleaseTarget, RegistryReleaseTarget } from "../features/extensions/warm-extension-release";
 import { createExtensionMarketplacePreview } from "./extension-marketplace-preview";
 import type { createExtensionService } from "./extension-service";
@@ -82,7 +83,7 @@ const recordedOriginInput = (input: {
     ref: input.hostReleaseRef,
     hostReleaseRef: input.hostReleaseRef,
     ...(input.origin.url.startsWith("https:") ? { expectedIdentity: input.identity } : {}),
-    originSource: { kind: "release", origin: { kind: "git", ...input.origin, ref: input.hostReleaseRef } },
+    originSource: { kind: "release", origin: { kind: "git", ...input.origin, ref: "{hostRelease}" } },
     reuseInstalledDependencies: true,
   }) satisfies InstallExtensionSourceInput;
 
@@ -167,12 +168,12 @@ const createReleaseCommitCache = (resolveCommit: typeof resolveExtensionReleaseC
 export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps) => {
   const install = deps.installExtensionSource ?? installExtensionSourceDefault;
   const registry = createRegistryExtensionSource(deps, install);
-  const catalog = deps.catalog ? Promise.resolve(deps.catalog) : getExtensionCatalog();
+  const catalog = () => (deps.catalog ? Promise.resolve(deps.catalog) : getExtensionCatalog());
   const separateLocalProvider = (projectId: string, current: UpgradeInstance) =>
-    findLocalProvider(catalog, deps.extensionService, projectId, current);
+    findLocalProvider(catalog(), deps.extensionService, projectId, current);
   const publishedAlternative = createPublishedExtensionAlternative(catalog, deps.release);
   const releaseCommits = createReleaseCommitCache(deps.resolveReleaseCommit ?? resolveExtensionReleaseCommit);
-  const catalogEntry = async (installName: string) => selectExtensionCatalogEntry(await catalog, installName);
+  const catalogEntry = async (installName: string) => selectExtensionCatalogEntry(await catalog(), installName);
   const catalogReleaseRef = (entry: ExtensionCatalogEntry) => releaseRefFor(entry, deps.release);
   // A Git install from the catalog's own repository and folder is host-managed, so it moves
   // to the registry. Any other Git or local source stays under its owner's control.
@@ -189,16 +190,17 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     parsed: ReturnType<typeof parseExtensionSourceRef>,
     origin: { url: string; path: string },
     releaseRef: string,
+    expected?: string,
   ) => {
     const bundled = await findBundledExtensionSource(origin, releaseRef);
     if (bundled && source.version && Bun.semver.order(bundled.version, source.version) < 0) return false;
-    if (parsed?.commit === (bundled?.commit ?? releaseRef.toLowerCase())) return false;
+    if (parsed?.commit === (expected ?? bundled?.commit ?? releaseRef.toLowerCase())) return false;
     if (bundled?.descriptor && parsed)
       deps.prefetchBundledRelease?.({ origin, ref: releaseRef, sha256: bundled.descriptor.sha256 });
     if (!bundled && deps.release?.source !== "workspace" && !(await isGitAvailable())) return false;
     if (!parsed) return compatibilityError(source) !== null;
     try {
-      return parsed.commit !== (await releaseCommits.get(parsed, releaseRef));
+      return parsed.commit !== (expected ?? (await releaseCommits.get(parsed, releaseRef)));
     } catch (error) {
       // Keep the recovery action available when the release ref cannot be checked yet.
       return !(error instanceof GitUnavailableError);
@@ -208,13 +210,14 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     if (registry.matches(source)) return registry.canUpgrade(source);
     const entry = await catalogEntry(source.install_name);
     const parsed = parseExtensionSourceRef(source.source_ref);
-    if (deps.release?.source === "registry") return canMoveToRegistry(entry, parsed, source.version);
+    if (deps.release?.source === "registry" && entry?.origin.ref === "{hostRelease}")
+      return canMoveToRegistry(entry, parsed, source.version);
     const origin = parsed ?? entry?.origin;
     const releaseRef = upgradeRef(entry, deps.release);
-    if (!origin || !releaseRef || !upgradableOrigin(await catalog, entry, parsed)) return false;
+    if (!origin || !releaseRef || !upgradableOrigin(await catalog(), entry, parsed)) return false;
     if (deps.release?.source === "workspace" && entry?.origin.ref === "{hostRelease}" && compatibilityError(source))
       return true;
-    return canUpgradeGitSource(source, parsed, origin, releaseRef);
+    return canUpgradeGitSource(source, parsed, origin, releaseRef, entry && expectedSourceCommit(entry.origin));
   };
   const requireCatalogEntry = async (installName: string) => {
     const entry = await catalogEntry(installName);
@@ -235,7 +238,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
       force: true,
       retainBackup: true,
     };
-    if (deps.release?.source === "registry" && entry.extensionId) {
+    if (deps.release?.source === "registry" && entry.origin.ref === "{hostRelease}" && entry.extensionId) {
       return {
         ...options,
         source: entry.extensionId,
@@ -342,7 +345,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     if (!existing) return null;
     await deps.extensionService.assertInstalledSourceChoice(existing.installedSource.id);
     const local = await separateLocalProvider(projectId, existing);
-    const fingerprint = await localUpgradeFingerprint(existing, local, catalog, deps.home);
+    const fingerprint = await localUpgradeFingerprint(existing, local, catalog(), deps.home);
     const input = await resolveUpgradeInput(projectId, existing);
     if (fingerprint && input.upgradeBase) input.upgradeBase.rememberedFingerprint = fingerprint;
     return registerUpgrade(existing, await install(input));

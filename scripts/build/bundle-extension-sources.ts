@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BundledExtensionSources } from "pstdio-extensions/distribution";
 import { buildReleaseRuntimeArtifact } from "./release-runtime-artifact";
+
+import { extensionSourceRevision } from "./extension-source-revision";
 
 // These built-in tools can be needed before existing 0.46–0.48 projects are usable.
 const upgradeTools = new Set([
@@ -24,34 +27,46 @@ export const bundleExtensionSources = async (root: string) => {
   const destination = join(root, "packages/pstdio/files/extension-sources");
   await rm(destination, { recursive: true, force: true });
   await mkdir(destination, { recursive: true });
+  const { commit } = extensionSourceRevision(root, process.env.PSTDIO_EXTENSION_RELEASE_REF?.trim());
   const manifest: BundledExtensionSources = {
-    commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
+    commit,
     ref: process.env.PSTDIO_EXTENSION_RELEASE_REF?.trim() || `pstdio@${packageData.version}`,
     sources: [],
   };
-  for (const entry of catalog.extensions) {
-    if (entry.origin.ref !== "{hostRelease}" || normalizeUrl(entry.origin.url) !== normalizeUrl(repository)) continue;
-    if (entry.icon?.startsWith("./")) {
-      const encoded = readExtensionIcon(join(root, entry.origin.path), entry.icon)!;
-      await mkdir(join(destination, "icons"), { recursive: true });
-      await writeFile(join(destination, "icons", extensionIconAssetName(entry)), Buffer.from(encoded.split(",")[1], "base64"));
+  // Both release trains pack the committed tree. Local build artifacts cannot enter the archive.
+  const snapshot = await mkdtemp(join(tmpdir(), "pstdio-extension-sources-"));
+  try {
+
+    const archive = join(snapshot, "extensions.tar");
+    execFileSync("git", ["archive", "--output", archive, commit, "extensions"], { cwd: root });
+    execFileSync("tar", ["-xf", archive, "-C", snapshot]);
+
+    for (const entry of catalog.extensions) {
+      if (entry.origin.ref !== "{hostRelease}" || normalizeUrl(entry.origin.url) !== normalizeUrl(repository)) continue;
+      if (entry.icon?.startsWith("./")) {
+        const encoded = readExtensionIcon(join(snapshot, entry.origin.path), entry.icon)!;
+        await mkdir(join(destination, "icons"), { recursive: true });
+        await writeFile(join(destination, "icons", extensionIconAssetName(entry)), Buffer.from(encoded.split(",")[1], "base64"));
+      }
+      if (entry.bundleSource === false) continue;
+      const packed = await packExtensionSource(join(snapshot, entry.origin.path));
+      await writeFile(join(destination, `${encodeURIComponent(entry.installName)}.tgz`), packed.bytes);
+      const prebuild = packed.manifest.id === "pstdio.planner" ||
+        (process.env.PSTDIO_PREBUILD_UPGRADE_TOOLS === "1" && upgradeTools.has(packed.manifest.id));
+      const runtime = prebuild && await buildReleaseRuntimeArtifact(root, { ...packed.manifest, bytes: packed.bytes, sha256: packed.sha256 });
+      if (runtime) {
+        const dir = join(destination, "runtime");
+        await mkdir(dir, { recursive: true });
+        await writeFile(join(dir, `${runtime.descriptor.sha256}.tgz`), runtime.bytes);
+      }
+      manifest.sources.push({
+        installName: entry.installName, url: entry.origin.url, path: entry.origin.path,
+        id: packed.manifest.id, version: packed.manifest.version, sha256: packed.sha256,
+        ...(runtime ? { bundles: [runtime.descriptor] } : {}),
+      });
     }
-    if (entry.bundleSource === false) continue;
-    const packed = await packExtensionSource(join(root, entry.origin.path));
-    await writeFile(join(destination, `${encodeURIComponent(entry.installName)}.tgz`), packed.bytes);
-    const prebuild = packed.manifest.id === "pstdio.planner" ||
-      (process.env.PSTDIO_PREBUILD_UPGRADE_TOOLS === "1" && upgradeTools.has(packed.manifest.id));
-    const runtime = prebuild && await buildReleaseRuntimeArtifact(root, { ...packed.manifest, bytes: packed.bytes, sha256: packed.sha256 });
-    if (runtime) {
-      const dir = join(destination, "runtime");
-      await mkdir(dir, { recursive: true });
-      await writeFile(join(dir, `${runtime.descriptor.sha256}.tgz`), runtime.bytes);
-    }
-    manifest.sources.push({
-      installName: entry.installName, url: entry.origin.url, path: entry.origin.path,
-      id: packed.manifest.id, version: packed.manifest.version, sha256: packed.sha256,
-      ...(runtime ? { bundles: [runtime.descriptor] } : {}),
-    });
+  } finally {
+    await rm(snapshot, { recursive: true, force: true });
   }
   await writeFile(join(destination, "manifest.json"), JSON.stringify(manifest));
   return manifest;

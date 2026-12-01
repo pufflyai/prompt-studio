@@ -56,6 +56,14 @@ describe("prepareGitExtensionSource", () => {
     return { ...source, version: readFileSync(join(source.path, "version.txt"), "utf8") };
   };
 
+  test("a release tag that moved after build cannot provide extension source", async () => {
+    git(repo, "tag", "-f", "v1", secondCommit);
+    const origin = { kind: "git" as const, url: pathToFileURL(repo).href, path: "extensions/demo", ref: "v1" };
+    await expect(prepareGitExtensionSource(origin, join(root, "stage"), "v1", undefined, firstCommit)).rejects.toThrow(
+      "commit",
+    );
+  });
+
   test("checks out a commit by its full SHA", async () => {
     const source = await checkout(firstCommit, "by-sha");
 

@@ -214,8 +214,9 @@ describe("extension upgrade service", () => {
     expect(resolveReleaseCommit).not.toHaveBeenCalled();
   });
 
-  test("offers the bundled source update when a full host ref maps to another commit", async () => {
-    const ref = "a".repeat(40);
+  test("offers the pinned bundled source and preserves the newer extension version", async () => {
+    const ref = "b".repeat(40);
+    const previous = "a".repeat(40);
     const origin = packagedExtensionCatalog.extensions.find((entry) => entry.installName === "planner")!.origin;
     const manifest: BundledExtensionSources = {
       ref,
@@ -233,23 +234,28 @@ describe("extension upgrade service", () => {
     const file = new File([JSON.stringify(manifest)], "extension-sources/manifest.json");
     const files = Bun.embeddedFiles as Blob[];
     files.unshift(file);
+    const binding = "PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT";
+    const prior = Object.getOwnPropertyDescriptor(globalThis, binding);
+    Object.defineProperty(globalThis, binding, { configurable: true, value: ref });
     try {
       const service = createExtensionUpgradeService({
         extensionService: idleExtensionService,
         release: { source: "git", ref },
         workspaceService: emptyWorkspaceService,
       });
-      expect(await service.canUpgrade({ ...installedSource, source_ref: namedSourceRef(ref, "pstdio-planner") })).toBe(
-        true,
-      );
+      expect(
+        await service.canUpgrade({ ...installedSource, source_ref: namedSourceRef(previous, "pstdio-planner") }),
+      ).toBe(true);
       expect(
         await service.canUpgrade({
           ...installedSource,
           version: "1.1.0-nightly.20261119040652",
-          source_ref: namedSourceRef(ref, "pstdio-planner"),
+          source_ref: namedSourceRef(previous, "pstdio-planner"),
         }),
       ).toBe(false);
     } finally {
+      if (prior) Object.defineProperty(globalThis, binding, prior);
+      else Reflect.deleteProperty(globalThis, binding);
       files.splice(files.indexOf(file), 1);
     }
   });

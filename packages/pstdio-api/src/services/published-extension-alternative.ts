@@ -12,11 +12,11 @@ import { ExtensionUpgradeUnavailableError } from "./extension-upgrade-unavailabl
 export const keepsLocalCheckout = (path: string) => existsSync(join(path, ".git"));
 
 export const createPublishedExtensionAlternative = (
-  catalog: Promise<ExtensionCatalog>,
+  catalog: () => Promise<ExtensionCatalog>,
   release: ExtensionRelease | null,
 ) => {
   const lookup = async (id: string) =>
-    (await catalog).extensions.find(
+    (await catalog()).extensions.find(
       (entry) =>
         entry.listed !== false &&
         entry.extensionId &&
@@ -35,7 +35,7 @@ export const createPublishedExtensionAlternative = (
     const entry = await lookup(id);
     if (!release || !entry?.extensionId)
       throw new ExtensionUpgradeUnavailableError("This local copy has no published alternative.");
-    if (release.source === "registry") {
+    if (release.source === "registry" && entry.origin.ref === "{hostRelease}") {
       return {
         source: entry.installName,
         registrySource: { url: release.ref.slice(4), id: entry.extensionId },

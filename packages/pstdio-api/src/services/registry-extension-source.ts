@@ -43,7 +43,10 @@ export const createRegistryExtensionSource = (
     const recorded = registryFor(source);
     const target =
       recorded ??
-      (deps.release?.source === "registry" && catalogEntry?.extensionId && source.version
+      (deps.release?.source === "registry" &&
+      catalogEntry?.origin.ref === "{hostRelease}" &&
+      catalogEntry.extensionId &&
+      source.version
         ? { registry: deps.release.ref.slice(4), id: catalogEntry.extensionId, version: source.version }
         : undefined);
     if (!target) return;
@@ -61,11 +64,13 @@ export const createRegistryExtensionSource = (
       return hasNewerRelease(recorded.registry, recorded.id, source.version ?? recorded.version);
     },
     canUpgradeCatalog: async (entry: ExtensionCatalogEntry, installedVersion: string) => {
-      if (deps.release?.source !== "registry" || !entry.extensionId) return false;
+      if (deps.release?.source !== "registry" || entry.origin.ref !== "{hostRelease}" || !entry.extensionId)
+        return false;
       return hasNewerRelease(deps.release.ref.slice(4), entry.extensionId, installedVersion);
     },
     installCatalog: (entry: ExtensionCatalogEntry, options: Omit<InstallExtensionSourceInput, "source">) => {
-      if (deps.release?.source !== "registry" || !entry.extensionId) throw new Error("No registry catalog source");
+      if (deps.release?.source !== "registry" || entry.origin.ref !== "{hostRelease}" || !entry.extensionId)
+        throw new Error("No registry catalog source");
       return installRelease(entry.extensionId, deps.release.ref.slice(4), options);
     },
   };

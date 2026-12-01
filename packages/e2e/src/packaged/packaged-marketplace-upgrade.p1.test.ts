@@ -13,11 +13,14 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { logTestPhase } from "../scripts/log-test-phase";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
 import { buildBinary, runPackagedAsync } from "./packaged-helpers";
+import { expectPackagedReleaseSourcePin } from "./packaged-release-source-pin";
 import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 
 beforeAll(() => {
   if (!process.env.E2E_PACKAGED_BINARY_PATH) buildBinary();
 });
+
+test("compiled stable and nightly hosts reject moved tags and invalid signed caches", expectPackagedReleaseSourcePin);
 
 const REQUIRE_BROWSER = process.env.E2E_REQUIRE_WEBVIEW_BROWSERS === "1";
 const browserAvailable = existsSync(chromium.executablePath());

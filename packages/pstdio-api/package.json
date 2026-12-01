@@ -2,6 +2,7 @@
   "name": "pstdio-api",
   "private": true,
   "exports": {
+    "./signed-catalog": "./src/features/extensions/signed-catalog-contract.ts",
     "./extension-input-inspector": "./src/features/extensions/webview-input-inspector.ts",
     "./extension-watch-worker": "./src/features/extensions/extension-watch-worker.entry.ts",
     "./app": "./src/app.ts",

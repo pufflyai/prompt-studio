@@ -19,7 +19,7 @@ export const createExtensionMarketplacePreview = (input: {
   const previewSources = new Map<string, ReturnType<typeof install>>();
   return async (installName: string) => {
     const entry = await requireCatalogEntry(installName);
-    if (deps.release?.source === "registry" && entry.extensionId) {
+    if (deps.release?.source === "registry" && entry.origin.ref === "{hostRelease}" && entry.extensionId) {
       return registry.installCatalog(entry, {
         env: {
           ...process.env,
@@ -29,7 +29,8 @@ export const createExtensionMarketplacePreview = (input: {
         force: true,
       });
     }
-    const existing = previewSources.get(installName);
+    const key = JSON.stringify([installName, entry.origin.url, entry.origin.path, entry.origin.ref]);
+    const existing = previewSources.get(key);
     if (existing) return existing;
 
     const releaseRef = releaseRefFor(entry);
@@ -53,10 +54,10 @@ export const createExtensionMarketplacePreview = (input: {
       repoPath: join(previewHome, "repo"),
       reuseInstalledDependencies: true,
     }).catch((error) => {
-      if (previewSources.get(installName) === preview) previewSources.delete(installName);
+      if (previewSources.get(key) === preview) previewSources.delete(key);
       throw error;
     });
-    previewSources.set(installName, preview);
+    previewSources.set(key, preview);
     return preview;
   };
 };

@@ -48,6 +48,7 @@ export const sourceModeDefaultEntry = async (
   const catalogEntry =
     (catalog && selectExtensionCatalogEntry(catalog, entry)) ?? (await findExtensionCatalogEntry(entry));
   if (!catalogEntry) throw new Error(`No catalog entry for extension: ${entry}`);
+  if (catalogEntry.origin.ref !== "{hostRelease}") return entry;
   const localSource = hostCheckoutPath(catalogEntry);
   if (existsSync(localSource)) return { source: localSource, installName: entry, force, skipInstall: true };
   return entry;
