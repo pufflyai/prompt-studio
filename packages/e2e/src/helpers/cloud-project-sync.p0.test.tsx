@@ -3,6 +3,8 @@ import type { AccountStatus, ProjectSyncStatus } from "@pstdio/sdk/extensions";
 import { CloudContext, type useCloud, useProjectSync } from "cloud/testing";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
+import { cloudQueryFixture } from "./cloud-retained-query.fixture";
+
 type CloudData = NonNullable<ReturnType<typeof useCloud>["data"]>;
 type ContextValue = NonNullable<Parameters<typeof CloudContext.Provider>[0]["value"]>;
 
@@ -30,12 +32,17 @@ const cloudData = (sync: ProjectSyncStatus): CloudData => ({
   project: undefined,
 });
 
-const mounted = async (stopProjectSync: () => Promise<void>) => {
+const mounted = async (stopProjectSync: () => Promise<void>, refresh = async () => {}) => {
   const values: ReturnType<typeof useProjectSync>[] = [];
   let refreshed = 0;
   const client = { account: { stopProjectSync, syncProject: async () => {} } } as unknown as ContextValue["client"];
   const Probe = (props: { data: CloudData }) => {
-    values.push(useProjectSync("project", props.data, () => refreshed++));
+    values.push(
+      useProjectSync("project", props.data, async () => {
+        refreshed++;
+        await refresh();
+      }),
+    );
     return null;
   };
   const tree = (data: CloudData) => (
@@ -99,13 +106,33 @@ test("Sync with Cloud supersedes a Make local that has not answered", async () =
 });
 
 test("after Make local settles, the next Cloud status decides even if it is not local", async () => {
-  const stop = Promise.withResolvers<void>();
-  const view = await mounted(() => stop.promise);
-  await act(async () => view.latest().makeLocal());
-  await act(async () => stop.resolve());
-  expect(view.latest().local).toBe(true);
-  // For example another device synced the project again before this one refreshed.
-  await view.update(cloudData({ ...synced }));
-  expect(view.latest().local).toBe(false);
-  expect(view.latest().shown.sync.state).toBe("synced");
+  const f = cloudQueryFixture();
+  try {
+    await f.open();
+    const query = f.queries.projectSync;
+    const before = query.getSnapshot().data!;
+    const stop = Promise.withResolvers<void>();
+    const refreshed = Promise.withResolvers<void>();
+    const view = await mounted(
+      () => stop.promise,
+      async () => {
+        await query.refresh();
+        refreshed.resolve();
+      },
+    );
+    await view.update(cloudData(before));
+    await act(async () => view.latest().makeLocal());
+    const read = f.holdSync();
+    await act(async () => stop.resolve());
+    await read.entered;
+    expect(view.latest().local).toBe(true);
+    await act(async () => {
+      read.resolve({ ...before });
+      await refreshed.promise;
+    });
+    expect(query.getSnapshot().data).toBe(before);
+    expect(view.latest().shown.sync.state).toBe("synced");
+  } finally {
+    await f.dispose();
+  }
 });

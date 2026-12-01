@@ -3,8 +3,6 @@ import { useCloudContext } from "./cloud-context";
 import type { useCloud } from "./use-cloud";
 
 type CloudData = NonNullable<ReturnType<typeof useCloud>["data"]>;
-/** A Make local request shown before Cloud confirms it; `seen` is the sync status read after it settled. */
-type PendingLocal = { attempt: number; settled: boolean; seen?: CloudData["sync"] };
 const message = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 /**
@@ -12,18 +10,16 @@ const message = (cause: unknown) => (cause instanceof Error ? cause.message : St
  * background (RB 4.A.7); a failure returns to the synced state with its error. The settings view is keyed by
  * project, so this state always belongs to `projectId`.
  */
-export const useProjectSync = (projectId: string, data: CloudData, refresh: () => void) => {
+export const useProjectSync = (projectId: string, data: CloudData, refresh: () => Promise<void>) => {
   const { client } = useCloudContext();
   const [syncing, setSyncing] = useState(false);
-  const [pending, setPending] = useState<PendingLocal>();
+  const [pending, setPending] = useState<number>();
   const [error, setError] = useState<string>();
   // The latest request wins: Sync with Cloud supersedes a Make local that has not answered yet.
   const latest = useRef(0);
   const confirmedLocal = data.sync.state === "local";
-  // Once the request settled, the next status read from Cloud decides, even if it never reports local.
-  if (pending && (confirmedLocal || (pending.seen && pending.seen !== data.sync))) setPending(undefined);
-  else if (pending?.settled && !pending.seen) setPending({ ...pending, seen: data.sync });
-  const pendingLocal = Boolean(pending) && !confirmedLocal;
+  if (pending !== undefined && confirmedLocal) setPending(undefined);
+  const pendingLocal = pending !== undefined && !confirmedLocal;
   return {
     local: confirmedLocal || pendingLocal,
     shown:
@@ -49,20 +45,19 @@ export const useProjectSync = (projectId: string, data: CloudData, refresh: () =
     },
     makeLocal() {
       const attempt = ++latest.current;
-      const current = (state: PendingLocal | undefined) => state?.attempt === attempt;
       setError(undefined);
-      setPending({ attempt, settled: false });
+      setPending(attempt);
       client.account
         .stopProjectSync(projectId)
         .then(
-          () => {
+          async () => {
             if (latest.current !== attempt) return;
-            setPending((state) => (current(state) ? { ...state!, settled: true } : state));
-            refresh();
+            await refresh();
+            if (latest.current === attempt) setPending(undefined);
           },
           (cause: unknown) => {
             if (latest.current !== attempt) return;
-            setPending((state) => (current(state) ? undefined : state));
+            setPending(undefined);
             setError(message(cause));
           },
         )

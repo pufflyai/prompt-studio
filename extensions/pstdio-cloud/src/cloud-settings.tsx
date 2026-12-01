@@ -105,7 +105,7 @@ const ProjectSync = (props: {
   projectId: string;
   data: NonNullable<ReturnType<typeof useCloud>["data"]>;
   online: boolean;
-  refresh: () => void;
+  refresh: ReturnType<typeof useCloud>["refresh"];
   busy: boolean;
 }) => {
   const { projectId, data, online, refresh, busy } = props;
