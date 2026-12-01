@@ -361,26 +361,41 @@ test("an unseen field cannot leak from an offline item into a replacement record
   expect((await online.records.read(id)).value).toEqual({ independent: true });
 });
 
-test("collection updates stay with the original item when a concurrent record takes its destination",async()=>{
-  const {devices:[online,offline],merge}=await createMemoryStorageDevices();
-  await online.collection("tickets").put("a",{title:"Original"});
+test("collection updates stay with the original item when a concurrent record takes its destination", async () => {
+  const {
+    devices: [online, offline],
+    merge,
+  } = await createMemoryStorageDevices();
+  await online.collection("tickets").put("a", { title: "Original" });
   await merge();
-  const id=online.records.id("ticket:a");
-  await online.records.commit({operationId:crypto.randomUUID(),edits:[{recordId:id,replace:{independent:true}}]});
+  const id = online.records.id("ticket:a");
+  await online.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId: id, replace: { independent: true } }],
+  });
   await moveTickets(offline);
-  await offline.collection("tickets").update("a",{title:"Original",field:"offline"});
-  for(let round=0;round<4;round++) await merge();
-  expect((await online.records.read(id)).value).toEqual({independent:true});
-  expect(await online.collection("tickets").get("a")).toEqual({title:"Original",field:"offline"});
+  await offline.collection("tickets").update("a", { title: "Original", field: "offline" });
+  for (let round = 0; round < 4; round++) await merge();
+  expect((await online.records.read(id)).value).toEqual({ independent: true });
+  expect(await online.collection("tickets").get("a")).toEqual({ title: "Original", field: "offline" });
 });
-test("a save naming both sides of a concurrent move cannot interrupt sync",async()=>{
-  const {devices:[online,offline],merge}=await createMemoryStorageDevices();
-  await online.collection("tickets").put("a",{title:"Original"});
+test("a save naming both sides of a concurrent move cannot interrupt sync", async () => {
+  const {
+    devices: [online, offline],
+    merge,
+  } = await createMemoryStorageDevices();
+  await online.collection("tickets").put("a", { title: "Original" });
   await merge();
-  const newId=offline.records.id("ticket:a");
-  const oldId=JSON.stringify([...JSON.parse(newId).slice(0,2),"collection","tickets","a"]);
+  const newId = offline.records.id("ticket:a");
+  const oldId = JSON.stringify([...JSON.parse(newId).slice(0, 2), "collection", "tickets", "a"]);
   await moveTickets(online);
-  await offline.records.commit({operationId:"both-sides",edits:[{recordId:oldId,set:{"/value/title":"A"}},{recordId:newId,replace:{other:"B"}}]});
-  for(let round=0;round<3;round++) await merge();
-  expect((await online.records.read(newId)).value).toEqual({title:"Original"});
+  await offline.records.commit({
+    operationId: "both-sides",
+    edits: [
+      { recordId: oldId, set: { "/value/title": "A" } },
+      { recordId: newId, replace: { other: "B" } },
+    ],
+  });
+  for (let round = 0; round < 3; round++) await merge();
+  expect((await online.records.read(newId)).value).toEqual({ title: "Original" });
 });
