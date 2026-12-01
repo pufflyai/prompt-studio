@@ -19,9 +19,12 @@ export const registerCloudProjectChoice = (ctx: WorkbenchModuleContext) => {
     config: { placement: "center", size: "md", closeOnInteractOutside: false },
   });
 
-  return async (id: string, cloudCopyChoice?: boolean, name?: string) => {
-    // A Cloud project that downloaded without a folder on this device asks where its files go before opening.
-    const chooseFolder = Boolean(findDashboardProject(id)) && !isProjectWorkspaceAttached(id);
+  /**
+   * `chooseFolder` asks where an open, downloaded Cloud project's files go on this device. Selecting a project never
+   * waits for its folder, so only project preparation asks.
+   */
+  return async (id: string, cloudCopyChoice?: boolean, name?: string, options: { chooseFolder?: boolean } = {}) => {
+    const chooseFolder = Boolean(options.chooseFolder && findDashboardProject(id) && !isProjectWorkspaceAttached(id));
     if (!cloudCopyChoice && findDashboardProject(id) && !chooseFolder) return false;
     const client = getApiClient();
     const status = await client.account.status().catch(() => undefined);
