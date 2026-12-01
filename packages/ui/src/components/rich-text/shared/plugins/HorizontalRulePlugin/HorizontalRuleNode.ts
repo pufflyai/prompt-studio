@@ -1,15 +1,15 @@
 import {
+  DecoratorNode,
   type EditorConfig,
-  ElementNode,
   type LexicalEditor,
   type LexicalNode,
-  type SerializedElementNode,
-  type Spread,
+  type SerializedLexicalNode,
 } from "lexical";
 
-export type SerializedHRNode = Spread<SerializedElementNode, SerializedElementNode>;
+export type SerializedHRNode = SerializedLexicalNode;
 
-export class HRNode extends ElementNode {
+// A divider is an atomic block: text cannot enter it, and Backspace beside it selects or removes it.
+export class HRNode extends DecoratorNode<null> {
   static getType() {
     return "hr";
   }
@@ -23,9 +23,7 @@ export class HRNode extends ElementNode {
   }
 
   exportJSON(): SerializedHRNode {
-    return {
-      ...super.exportJSON(),
-    };
+    return { type: "hr", version: 1 };
   }
 
   createDOM(_config: EditorConfig, _editor: LexicalEditor): HTMLElement {
@@ -34,11 +32,19 @@ export class HRNode extends ElementNode {
     return element;
   }
 
-  updateDOM(_prevNode: unknown, _dom: HTMLElement, _config: EditorConfig): boolean {
+  updateDOM() {
     return false;
   }
 
-  decorate(_editor: LexicalEditor) {
+  isInline() {
+    return false;
+  }
+
+  getTextContent() {
+    return "\n";
+  }
+
+  decorate() {
     return null;
   }
 }

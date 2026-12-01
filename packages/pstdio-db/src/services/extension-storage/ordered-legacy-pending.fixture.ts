@@ -9,7 +9,7 @@ import { createUnadmittedLegacyFixture } from "../../db/legacy-records/unadmitte
 import { projects } from "../../db/schemas.pg";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createProjectionStatistics } from "./projection-statistics";
-import { createAssets, createRelay } from "./record-stream-relay.fixture";
+import { createAssets, createRelay, createRelayProjectBlobs } from "./record-stream-relay.fixture";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -23,8 +23,9 @@ export const peers = async () => {
     spaceOwner: null,
     keys: [{ generation: 1, secret: "A".repeat(43) }],
   });
-  const legacyRelay = createRelay().relay;
-  const relay = createRelay().relay;
+  const projectBlobs = createRelayProjectBlobs();
+  const legacyRelay = createRelay(projectBlobs).relay;
+  const relay = createRelay(projectBlobs).relay;
   const nativeRelays = new Map<string, ReturnType<typeof createRelay>>();
   const oldId = await space.documentId("legacy");
   const documentId = await space.documentId("ordered");
@@ -78,7 +79,7 @@ export const peers = async () => {
         ? service.openNativeTextDocument({ owner, fileId: key })
         : openReleasedNativeText(connection.db, owner, key);
     const oldNativeSync = async (key: string) => {
-      const remote = nativeRelays.get(key) ?? createRelay();
+      const remote = nativeRelays.get(key) ?? createRelay(projectBlobs);
       nativeRelays.set(key, remote);
       return createDocumentSync({
         owner,

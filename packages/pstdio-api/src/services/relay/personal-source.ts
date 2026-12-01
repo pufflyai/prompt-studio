@@ -53,12 +53,15 @@ export const createPersonalSource = (
     documents,
     admit: input.admit,
   });
+  const progress = createLogProgress();
   const readers = createPersonalReaders(
     deps,
     deps.personalHistoryService.logs,
     namespace,
     config.environmentId,
     context,
+    progress,
+    input.statusChanged,
   );
-  return { context, documents, publishingSessions, publisher, readers, progress: createLogProgress() };
+  return { context, documents, publishingSessions, publisher, readers, progress };
 };

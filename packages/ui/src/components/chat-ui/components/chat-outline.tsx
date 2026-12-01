@@ -38,17 +38,35 @@ interface ChatOutlineProps {
   onJump: (index: number) => void;
 }
 
+// Turns sit 16px apart and close up to 4px as a conversation grows, so the outline fits the panel's height.
+const outlineEntryPitch = { max: 16, min: 4 };
+
 export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) => {
   const entries = getOutlineEntries(rows);
   const [selectedEntryId, setSelectedEntryId] = useState<string>();
+  const [height, setHeight] = useState(host.clientHeight);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => setHeight(host.clientHeight));
+    observer.observe(host);
+    setHeight(host.clientHeight);
+    return () => observer.disconnect();
+  }, [host]);
+  const pitch = Math.max(
+    outlineEntryPitch.min,
+    Math.min(outlineEntryPitch.max, Math.floor(height / Math.max(1, entries.length))),
+  );
   const viewport = useRef<HTMLDivElement>(null);
   const { virtualizer, virtualItems, totalSize } = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: entries.length,
     getScrollElement: () => viewport.current,
     getItemKey: (index) => entries[index].id,
-    estimateSize: () => 16,
+    estimateSize: () => pitch,
     overscan: 4,
   });
+  useLayoutEffect(() => {
+    void pitch;
+    virtualizer.measure();
+  }, [pitch, virtualizer]);
   const pendingFocus = useRef<number | null>(null);
   const focusEntry = (index: number) => {
     const button = viewport.current?.querySelector<HTMLButtonElement>(`[data-outline-entry="${index}"]`);
@@ -84,21 +102,23 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
   }, [activeEntry, virtualizer]);
 
   return createPortal(
-    <Box as="nav" aria-label="Conversation outline" w="full" h="full" maxH="full" display="flex" pointerEvents="auto">
-      <ScrollArea viewportRef={viewport} w="full" h="full" minH="0" showHorizontalScrollbar={false}>
-        <Box position="relative" style={{ height: totalSize }}>
+    <Box as="nav" aria-label="Conversation outline" w="full" h="full" maxH="full" display="flex">
+      <ScrollArea
+        viewportRef={viewport}
+        w="full"
+        h="full"
+        minH="0"
+        showVerticalScrollbar={false}
+        showHorizontalScrollbar={false}
+      >
+        <Box position="relative" style={{ height: totalSize, marginTop: Math.max(0, (height - totalSize) / 2) }}>
           {virtualItems.map((item) => {
             const entry = entries[item.index];
             return (
-              <Box
-                key={item.key}
-                ref={virtualizer.measureElement}
-                data-index={item.index}
-                position="absolute"
-                w="full"
-                style={{ top: item.start }}
-              >
+              <Box key={item.key} data-index={item.index} position="absolute" w="full" style={{ top: item.start }}>
                 <Tooltip
+                  openDelay={0}
+                  closeDelay={0}
                   positioning={{ placement: "right" }}
                   content={
                     <Stack gap="2xs" maxW="xs">
@@ -113,6 +133,7 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
                     onKeyDown={(event) => moveFocus(event, item.index)}
                     aria-label={entry.prompt}
                     aria-current={activeEntry === item.index ? "location" : undefined}
+                    style={{ height: pitch }}
                     onClick={() => {
                       setSelectedEntryId(entry.id);
                       onJump(entry.index);

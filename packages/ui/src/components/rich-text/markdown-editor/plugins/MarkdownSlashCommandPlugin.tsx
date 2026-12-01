@@ -1,7 +1,5 @@
 import { Box, Button, Field, Flex, Icon, Input, Text } from "@chakra-ui/react";
-import { $createCodeNode } from "@lexical/code";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { $createHorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { LexicalTypeaheadMenuPlugin, type MenuTextMatch } from "@lexical/react/LexicalTypeaheadMenuPlugin";
 import {
   $addUpdateTag,
@@ -11,17 +9,15 @@ import {
   $isParagraphNode,
   $isRangeSelection,
   HISTORY_MERGE_TAG,
-  type LexicalNode,
-  type TextNode,
 } from "lexical";
 import { Code2, Image as ImageIcon, Minus, Table2 } from "lucide-react";
 import { type ElementType, type FormEvent, type RefObject, useEffect, useId, useState } from "react";
 import * as ReactDOM from "react-dom";
+import { handleDialogAcceptShortcut } from "@/components/overlays/dialog-accept-shortcut";
 import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
-import { createEmptyMarkdownTable } from "../../shared/markdown-table";
-import { $createDataTableNode } from "../../shared/nodes/DataTableNode";
 import { $createMarkdownImageNode } from "../../shared/nodes/MarkdownImageNode";
 import { useTypeaheadScope } from "../../shared/use-typeahead-scope";
+import { $replaceSlashWithBlock } from "./slash-command-blocks";
 
 interface SlashCommandOption {
   id: "table" | "image" | "code" | "divider";
@@ -52,21 +48,6 @@ const slashTrigger = (text: string): MenuTextMatch | null => {
     matchingString: match[1] ?? "",
     replaceableString: match[0],
   };
-};
-
-const createTableId = () => {
-  const unique = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-  return `table-${unique}`;
-};
-
-const replaceSlashWithBlock = (queryNode: TextNode | null, block: LexicalNode) => {
-  const parent = queryNode?.getParent();
-  if (!$isParagraphNode(parent)) return;
-
-  parent.replace(block);
-  const nextParagraph = $createParagraphNode();
-  block.insertAfter(nextParagraph);
-  nextParagraph.select();
 };
 
 interface SlashCommandMenuProps {
@@ -206,11 +187,7 @@ export const MarkdownSlashCommandPlugin = () => {
           }
 
           $addUpdateTag(HISTORY_MERGE_TAG);
-          if (option.id === "table") {
-            replaceSlashWithBlock(queryNode, $createDataTableNode(createEmptyMarkdownTable(createTableId())));
-          }
-          if (option.id === "code") replaceSlashWithBlock(queryNode, $createCodeNode());
-          if (option.id === "divider") replaceSlashWithBlock(queryNode, $createHorizontalRuleNode());
+          $replaceSlashWithBlock(queryNode, option.id);
           closeMenu();
         }}
         menuRenderFn={(anchorElementRef, menu) => {
@@ -240,7 +217,13 @@ export const MarkdownSlashCommandPlugin = () => {
         <Dialog.Backdrop />
         <Dialog.Positioner>
           <Dialog.Content asChild>
-            <form onSubmit={insertImage}>
+            <form
+              onSubmit={insertImage}
+              onKeyDownCapture={(event) => {
+                const form = event.currentTarget;
+                handleDialogAcceptShortcut(event, () => form.requestSubmit(), Boolean(imageUrl.trim()));
+              }}
+            >
               <Dialog.Header>
                 <Dialog.Title>Insert image</Dialog.Title>
               </Dialog.Header>

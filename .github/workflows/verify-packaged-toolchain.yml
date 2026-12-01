@@ -98,6 +98,8 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
+          # A restored Windows binary cache can omit its expected executable (ADR 0173).
+          no-cache: ${{ runner.os == 'Windows' }}
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:

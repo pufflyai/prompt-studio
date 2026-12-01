@@ -1,7 +1,7 @@
 import type { Asset, AssetReference } from "pstdio-sync-contracts";
 import { openBlob, type SyncSpace, sealBlob, UnreadableSyncData } from "../encryption";
 import type { AssetStore } from "../shared";
-import type { DocumentRelay } from "./document-sync-types";
+import { DocumentBlobsMissing, type DocumentRelay } from "./document-sync-types";
 import type { FileProgress, SyncFileTransfer } from "./transfer-progress";
 
 /** Local memory of which relay blob holds each asset's ciphertext, so retries reuse the same bytes. */
@@ -10,7 +10,24 @@ export interface AssetReferences {
   set(reference: AssetReference): Promise<void>;
   getMany?(hashes: string[]): Promise<Map<string, AssetReference>>;
   setMany?(references: AssetReference[]): Promise<void>;
+  /**
+   * Blob IDs of these references that the relay confirmed it holds. A reference is saved before its
+   * upload, so only this confirmation lets a resumed upload skip a file without asking the relay.
+   */
+  held?(references: AssetReference[]): Promise<Set<string>>;
+  /** Records that the relay holds these references' blobs. */
+  hold?(references: AssetReference[]): Promise<void>;
+  /** Forgets blobs the relay reported missing, including references to them, so their files upload again. */
+  release?(blobIds: string[]): Promise<void>;
 }
+
+/**
+ * How an upload treats a file that already has a reference:
+ * - `reuse`: a compaction lists files earlier updates uploaded, so a reference is enough.
+ * - `resume`: skip files the relay confirmed; upload the rest. Founding and new saves use this.
+ * - `resend`: the relay lost the stream, so every file is sent again.
+ */
+export type AssetUploadMode = "reuse" | "resume" | "resend";
 
 const referenceBatchSize = 64;
 
@@ -109,29 +126,79 @@ export const createRecordAssets = (input: {
       throw error;
     }
   };
+  const savedReferences = async (hashes: string[]) => {
+    if (input.references.getMany) return input.references.getMany(hashes);
+    const saved = new Map<string, AssetReference>();
+    for (const hash of hashes) {
+      const reference = await input.references.get(hash);
+      if (reference) saved.set(hash, reference);
+    }
+    return saved;
+  };
+  const uploadBatch = async (batch: Asset[], mode: AssetUploadMode, names: Map<string, string>) => {
+    const known = await savedReferences(batch.map((asset) => asset.sha256));
+    const held = mode === "resume" ? await input.references.held?.([...known.values()]) : undefined;
+    const references: AssetReference[] = [];
+    const sent: AssetReference[] = [];
+    // Keep finished uploads even when a later file fails, so the retry continues after them.
+    const confirm = async () => {
+      if (sent.length) await input.references.hold?.(sent);
+    };
+    try {
+      for (const asset of batch) {
+        const previous = known.get(asset.sha256);
+        if (previous && (mode === "reuse" || held?.has(previous.blobId))) {
+          references.push(previous);
+          continue;
+        }
+        // A missing local ciphertext copy cannot be resent as the same blob, so it gets a new one.
+        const reference = previous && (await complete(previous.encrypted)) ? previous : await encrypt(asset);
+        await uploadReference(asset, reference, names.get(asset.sha256));
+        sent.push(reference);
+        references.push(reference);
+      }
+    } catch (error) {
+      await confirm().catch(() => undefined);
+      throw error;
+    }
+    await confirm();
+    return references;
+  };
+  /**
+   * A file this device already holds keeps the relay's copy. Without its reference, the next upload
+   * would encrypt the file under a new blob ID and orphan the one the relay holds.
+   */
+  const adoptPresent = async (present: AssetReference[], holding: AssetReference[]) => {
+    if (!present.length && !holding.length) return;
+    const saved = await savedReferences(present.map((reference) => reference.asset.sha256));
+    const held = await input.references.held?.([...saved.values()]);
+    // A saved reference the relay never confirmed, for example a failed upload synced from another
+    // device, gives way to the frame's copy, which the relay holds.
+    const adopted = present.filter((reference) => {
+      const stored = saved.get(reference.asset.sha256);
+      return !stored || (stored.blobId !== reference.blobId && !!held && !held.has(stored.blobId));
+    });
+    if (adopted.length && input.references.setMany) await input.references.setMany(adopted);
+    else for (const reference of adopted) await input.references.set(reference);
+    // Every frame reference came from the relay, so the blob it names is there.
+    const current = present.filter((reference) => saved.get(reference.asset.sha256)?.blobId === reference.blobId);
+    const confirmed = [...new Set([...holding, ...adopted, ...current])];
+    if (confirmed.length) await input.references.hold?.(confirmed);
+  };
   return {
-    /**
-     * Uploads each asset's ciphertext and returns where other devices find it. With `reuse`, a file
-     * already known to be on the relay is not read or uploaded again.
-     */
-    async upload(assets: Asset[], reuse = false, names = new Map<string, string>()) {
+    /** Uploads each asset's ciphertext as `mode` allows and returns where other devices find it. */
+    async upload(assets: Asset[], mode: AssetUploadMode, names = new Map<string, string>()) {
       const references: AssetReference[] = [];
       const unique = [...new Map(assets.map((asset) => [asset.sha256, asset])).values()];
-      for (let offset = 0; offset < unique.length; offset += referenceBatchSize) {
-        const batch = unique.slice(offset, offset + referenceBatchSize);
-        const saved = await input.references.getMany?.(batch.map((asset) => asset.sha256));
-        for (const asset of batch) {
-          const known = saved ? saved.get(asset.sha256) : await input.references.get(asset.sha256);
-          if (known && reuse) {
-            references.push(known);
-            continue;
-          }
-          const reference = known && (await complete(known.encrypted)) ? known : await encrypt(asset);
-          await uploadReference(asset, reference, names.get(asset.sha256));
-          references.push(reference);
-        }
-      }
+      for (let offset = 0; offset < unique.length; offset += referenceBatchSize)
+        references.push(...(await uploadBatch(unique.slice(offset, offset + referenceBatchSize), mode, names)));
       return references;
+    },
+    /** Rethrows `error`. Blobs the relay reported missing are forgotten first, so the next pass sends them again. */
+    missing: async (error: unknown) => {
+      if (error instanceof DocumentBlobsMissing && error.blobIds.length)
+        await input.references.release?.(error.blobIds);
+      throw error;
     },
     /**
      * Downloads and decrypts every referenced asset this device does not have yet. Bytes that do not
@@ -139,8 +206,12 @@ export const createRecordAssets = (input: {
      */
     async download(references: AssetReference[], names = new Map<string, string>()) {
       const pending = [];
+      const present: AssetReference[] = [];
       for (const reference of references) {
-        if (await complete(reference.asset)) continue;
+        if (await complete(reference.asset)) {
+          present.push(reference);
+          continue;
+        }
         const transfer: SyncFileTransfer = {
           id: reference.asset.sha256,
           name: names.get(reference.asset.sha256),
@@ -154,6 +225,7 @@ export const createRecordAssets = (input: {
         pending.push({ reference, transfer });
       }
       const received: typeof pending = [];
+      const holding: AssetReference[] = [];
       const batchSize = input.references.setMany ? referenceBatchSize : 1;
       const publish = async () => {
         if (!received.length) return;
@@ -178,6 +250,7 @@ export const createRecordAssets = (input: {
             if ((await sha256(plain)) !== reference.asset.sha256) throw new UnreadableSyncData();
             await save(reference.asset, plain);
             received.push({ reference, transfer });
+            holding.push(reference);
           } catch (error) {
             input.progress?.({ ...transfer, status: "failed" });
             throw error;
@@ -187,6 +260,7 @@ export const createRecordAssets = (input: {
       } finally {
         await publish();
       }
+      await adoptPresent(present, holding);
     },
   };
 };

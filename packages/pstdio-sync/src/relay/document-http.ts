@@ -12,7 +12,12 @@ import {
   updateResultSchema,
 } from "pstdio-sync-contracts";
 import type { SyncSpace } from "../encryption";
-import { DocumentBlobMissing, type DocumentRelay, DocumentUpdateTooLarge } from "./document-sync-types";
+import {
+  DocumentBlobMissing,
+  DocumentBlobsMissing,
+  type DocumentRelay,
+  DocumentUpdateTooLarge,
+} from "./document-sync-types";
 import { readExactResponse } from "./exact-response";
 import { fetchWithBackoff, serviceAddress, serviceUrl } from "./http";
 import { fetchWithInactivity } from "./inactivity-response";
@@ -156,6 +161,11 @@ export const createDocumentRelay = (input: {
         if (error.error === "too-large") throw new DocumentUpdateTooLarge();
         throw new Error("Document relay rejected update");
       }
+      if (response.status === 409) {
+        const error = syncErrorSchema.parse(await response.json());
+        if (error.error === "missing-blobs") throw new DocumentBlobsMissing(error.blobIds);
+        throw new Error("Document relay rejected update");
+      }
       return updateResultSchema.parse(await (await checked(response)).json());
     },
     replace: async (state) => {
@@ -163,6 +173,7 @@ export const createDocumentRelay = (input: {
       if (response.status === 409) {
         const error = syncErrorSchema.parse(await response.json());
         if (error.error === "stale-state") return false;
+        if (error.error === "missing-blobs") throw new DocumentBlobsMissing(error.blobIds);
         throw new Error("Document relay rejected latest state");
       }
       stateResultSchema.parse(await (await checked(response)).json());

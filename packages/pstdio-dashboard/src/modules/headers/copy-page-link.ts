@@ -1,23 +1,38 @@
 import { type WorkbenchModuleContext, workbenchBreadcrumbLocationMenuPath } from "@pstdio/workbench";
 
 const copyPageLinkCommandId = "dashboard.page.copyLink";
+const linkCopiedContextKey = "dashboard.page.linkCopied";
+const linkCopiedFeedbackMs = 2000;
 
 // The workbench writes every page location, including the selected document, into the browser URL.
 // That URL is the canonical link to where the user is, so the breadcrumb can share it on every page.
+// The menu stays open and the item itself confirms the copy, so no notification is needed. Both labels
+// share one item id, so the highlighted row keeps its place while its label changes.
 export const registerCopyPageLink = (ctx: WorkbenchModuleContext) => {
+  let resetFeedback: ReturnType<typeof setTimeout> | undefined;
   ctx.commands.registerCommand(
     { id: copyPageLinkCommandId, label: "Copy link", icon: "link" },
     {
       execute: async () => {
-        const pending = ctx.notifications.show({ level: "info", title: "Copying link…" });
-        try {
-          await navigator.clipboard.writeText(window.location.href);
-        } finally {
-          ctx.notifications.dismiss(pending.id);
-        }
-        ctx.notifications.show({ level: "success", title: "Link copied" });
+        await navigator.clipboard.writeText(window.location.href);
+        clearTimeout(resetFeedback);
+        ctx.context.set(linkCopiedContextKey, true);
+        resetFeedback = setTimeout(() => ctx.context.set(linkCopiedContextKey, false), linkCopiedFeedbackMs);
       },
     },
   );
-  ctx.layout.registerMenuItem(workbenchBreadcrumbLocationMenuPath, { commandId: copyPageLinkCommandId });
+  ctx.layout.registerMenuItem(workbenchBreadcrumbLocationMenuPath, {
+    id: copyPageLinkCommandId,
+    commandId: copyPageLinkCommandId,
+    closeOnSelect: false,
+    when: `!${linkCopiedContextKey}`,
+  });
+  ctx.layout.registerMenuItem(workbenchBreadcrumbLocationMenuPath, {
+    id: copyPageLinkCommandId,
+    commandId: copyPageLinkCommandId,
+    label: "Link copied",
+    icon: "check",
+    closeOnSelect: false,
+    when: linkCopiedContextKey,
+  });
 };

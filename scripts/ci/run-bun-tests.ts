@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { bunRunIdentity, junitCases, registeredUnselectedScope } from "./bun-test-evidence";
 import { assertStableQuarantineExclusions, verifyQuarantineReport } from "./quarantine-reports";
 import { priorityIgnorePatterns, readTestPriorities } from "./test-discovery";
@@ -134,9 +135,24 @@ if (quarantine && !selection.files.length) {
   const child = Bun.spawn([process.execPath, ...command], {
     cwd,
     stdin: "inherit",
-    stdout: "inherit",
-    stderr: "inherit",
+    stdout: quarantine ? "pipe" : "inherit",
+    stderr: quarantine ? "pipe" : "inherit",
   });
+  // Bun omits errors between cases from JUnit. Preserve those diagnostics and
+  // keep them blocking even when a registered case also failed.
+  const tee = async (stream: ReadableStream<Uint8Array>, target: NodeJS.WriteStream) => {
+    const decoder = new TextDecoder();
+    let output = "";
+    for await (const chunk of stream) {
+      target.write(chunk);
+      output += decoder.decode(chunk, { stream: true });
+    }
+    const text = stripVTControlCharacters(output + decoder.decode());
+    return /^# Unhandled error between tests\s*$/m.test(text) || /^\s*[1-9]\d* errors?\s*$/m.test(text);
+  };
+  const output = quarantine
+    ? Promise.all([tee(child.stdout!, process.stdout), tee(child.stderr!, process.stderr)])
+    : Promise.resolve([false, false]);
   // The caller owns fixture files until this wrapper exits. Forward cancellation
   // and await the actual test process before allowing that owner to clean up.
   const forward = (signal: NodeJS.Signals) => child.kill(signal);
@@ -144,6 +160,7 @@ if (quarantine && !selection.files.length) {
   const exitCode = await child.exited.finally(() => {
     for (const signal of ["SIGINT", "SIGTERM"] as const) process.off(signal, forward);
   });
+  const unhandledErrors = (await output).some(Boolean);
   let reported: ReturnType<typeof junitCases> = [];
   let reportError: string | null = null;
   try {
@@ -165,6 +182,7 @@ if (quarantine && !selection.files.length) {
       writeFileSync(coverageFile, content);
     }
     if (quarantine) {
+      if (unhandledErrors) throw new Error("Quarantine failed outside its registered cases: unhandled Bun error");
       const summary = verifyQuarantineReport(xml, selection.cases, root, cwd);
       if (exitCode !== 0 && summary.failures === 0) throw new Error("Quarantine failed outside its registered cases");
     } else {
@@ -221,6 +239,7 @@ if (quarantine && !selection.files.length) {
         exitCode,
         signal: child.signalCode,
         reportError,
+        ...(quarantine ? { unhandledErrors } : {}),
         report,
       },
       null,
