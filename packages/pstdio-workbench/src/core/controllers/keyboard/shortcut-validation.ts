@@ -7,7 +7,7 @@ import {
   parseHotkey,
   validateHotkey,
 } from "@tanstack/hotkeys";
-import { isShortcutInputKey, listReservedKeybindings, withNamedKeyCase } from "pstdio-api-contracts";
+import { listReservedKeybindings, withNamedKeyCase } from "pstdio-api-contracts";
 import { getKeybindingSteps, isTypingKeybinding } from "../../registries/keybindings/keybinding-registry";
 import {
   readShortcutPreferences,
@@ -68,38 +68,43 @@ const conventionalKey = (code: string) => {
   return PUNCTUATION_CODE_MAP[code as keyof typeof PUNCTUATION_CODE_MAP] ?? code;
 };
 
-const comparableChord = (parsed: ParsedHotkeyChord) => {
+const symbol = (key: string) => /^[^\p{L}\p{N}\s]$/u.test(key);
+const logicalKey = (key?: string) => (key === "Plus" ? "+" : key);
+
+// The layout API supplies unshifted legends only. These number-row legends cover the US and
+// German shifted events supported by the dispatcher, even when the browser omits its layout map.
+const shiftedUS = ")!@#$%^&*(";
+const shiftedGerman = '=!"§$%&/()';
+const digitOverlaps = (digit: string, shifted: boolean, typed: string, explicitlyShifted: boolean) => {
   const layout = getKeyboardLayoutStore().state;
-  const key = parsed.code ? (layout?.get(parsed.code) ?? conventionalKey(parsed.code)) : parsed.key;
-  if (key && isShortcutInputKey(key === "Plus" ? "+" : key)) {
-    const logical = key === "Plus" ? "+" : key;
-    const unshifted = layout && [...layout.values()].includes(logical) ? undefined : shiftedKeys.get(logical);
-    return normalizeHotkey({
-      ...parsed,
-      code: undefined,
-      key: unshifted ?? logical,
-      shift: parsed.shift || !!unshifted,
-    });
-  }
-  return normalizeHotkey(parsed);
+  if (!shifted) return !explicitlyShifted && layout?.get(`Digit${digit}`) === typed;
+  const row = Number(digit);
+  // Distinguish QWERTZ and US QWERTY when the layout reports their identifying legends.
+  if (layout?.get("Minus") === "ß") return typed === shiftedGerman[row];
+  if (layout?.get("BracketLeft") === "[" && layout.get("Minus") === "-") return typed === shiftedUS[row];
+  return typed === shiftedUS[row] || typed === shiftedGerman[row];
 };
 
 const chordsOverlap = (first: ParsedHotkeyChord, second: ParsedHotkeyChord) => {
+  if (first.ctrl !== second.ctrl || first.meta !== second.meta || first.alt !== second.alt) return false;
   if (first.code && second.code) return normalizeHotkey(first) === normalizeHotkey(second);
   const [physical, logical] = first.code ? [first, second] : [second, first];
-  const keypad = physical.code && keypadOperators.get(physical.code);
-  if (keypad && logical.key) {
-    // Keypad operators can type the symbol without the Shift required on the main keyboard.
-    return (
-      normalizeHotkey({
-        ...physical,
-        code: undefined,
-        key: getKeyboardLayoutStore().state?.get(physical.code!) ?? keypad,
-        shift: physical.shift && logical.shift,
-      }) === normalizeHotkey({ ...logical, key: logical.key === "Plus" ? "+" : logical.key })
-    );
-  }
-  return comparableChord(first) === comparableChord(second);
+  const layout = getKeyboardLayoutStore().state;
+  const key = logicalKey(logical.key);
+  if (!key) return false;
+  const other = physical.code
+    ? (layout?.get(physical.code) ?? keypadOperators.get(physical.code) ?? conventionalKey(physical.code))
+    : logicalKey(physical.key);
+  if (!other) return false;
+  if (key.toUpperCase() === other.toUpperCase())
+    return physical.shift === logical.shift || (symbol(key) && (!physical.code || physical.shift));
+
+  // Only digits have an independent logical-key match by event.code. Distinct logical
+  // punctuation always needs distinct event.key values, even when the US legends share a key.
+  const digit = physical.code ? physical.code.match(/^Digit([0-9])$/)?.[1] : other;
+  if (digit && /^[0-9]$/.test(digit)) return digitOverlaps(digit, physical.shift, key, logical.shift);
+  if (!physical.code && /^[0-9]$/.test(key)) return digitOverlaps(key, logical.shift, other, physical.shift);
+  return Boolean(physical.code && physical.shift && shiftedKeys.get(key) === other);
 };
 
 const parseStep = (step: string) => parseHotkey(withNamedKeyCase(step));

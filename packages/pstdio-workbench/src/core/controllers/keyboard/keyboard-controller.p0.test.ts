@@ -371,6 +371,22 @@ test("personal shortcuts reject a named key already assigned as a physical key",
   );
 });
 
+test("German Shift+7 shares the Help event, while question mark and shifted slash remain distinct", async () => {
+  const { core } = setup();
+  for (const [id, keybinding] of [
+    ["help-symbol", "Mod+/"],
+    ["question-mark", "Alt+?"],
+  ] as const) {
+    core.commands.registerCommand({ id, label: id }, { execute() {} });
+    core.keybindings.registerKeybinding({ id, action: { kind: "command", commandId: id }, keybinding });
+  }
+  await expect(core.keyboard.setAssignment("custom-digit", { keybinding: "Mod+Shift+7" })).rejects.toThrow("assigned");
+  // The number-seven tab binding also legitimately owns shifted slash on German keyboards.
+  await core.keyboard.setAssignment("workbench.keyboard.tab.7", { disabled: true });
+  await core.keyboard.setAssignment("custom-slash", { keybinding: "Alt+Shift+/" });
+  expect(core.keyboard.getAssignment("custom-slash")?.keybinding).toBe("Alt+Shift+/");
+});
+
 test("logical punctuation cannot replace an occupied keypad operator", async () => {
   const { core } = setup();
   core.commands.registerCommand({ id: "keypad-add", label: "Keypad add" }, { execute() {} });
