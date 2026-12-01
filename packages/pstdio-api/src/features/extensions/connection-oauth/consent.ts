@@ -39,13 +39,16 @@ export const createOAuthConsent = (deps: {
   const { now, fetchFn, resolve, assertCurrent, save } = deps;
   const pending = new Map<string, Pending>();
   const states = new Map<string, Pending>();
+  const failed = new Map<string, { key: Pending["key"]; expiresAt: number }>();
   const removePending = (flow: Pending) => {
     pending.delete(flow.slot);
     states.delete(flow.state);
   };
 
   const expire = () => {
-    for (const flow of pending.values()) if (flow.expiresAt <= now()) removePending(flow);
+    const timestamp = now();
+    for (const flow of pending.values()) if (flow.expiresAt <= timestamp) removePending(flow);
+    for (const [slot, failure] of failed) if (failure.expiresAt <= timestamp) failed.delete(slot);
   };
 
   const assertFlow = async (flow: Pending) => {
@@ -60,6 +63,7 @@ export const createOAuthConsent = (deps: {
     expire();
     const previous = pending.get(slot);
     if (previous) removePending(previous);
+    failed.delete(slot);
     if (pending.size >= MAX_PENDING_FLOWS) throw new ConnectionInputError("Too many pending OAuth requests.");
     const flow = {
       key,
@@ -96,6 +100,18 @@ export const createOAuthConsent = (deps: {
       if (pending.get(slot) === flow) removePending(flow);
       throw error;
     }
+  };
+
+  const finish = (flow: Pending, outcome: "connected" | "failed") => {
+    if (pending.get(flow.slot) !== flow) return;
+    removePending(flow);
+    if (outcome === "connected") return;
+
+    // The settings tab polls the host independently of the provider's browser tab.
+    // Keep only the redacted outcome, and do not overwrite a newer or cancelled attempt.
+    const oldest = failed.keys().next();
+    if (failed.size >= MAX_PENDING_FLOWS && !oldest.done) failed.delete(oldest.value);
+    failed.set(flow.slot, { key: flow.key, expiresAt: now() + FLOW_TTL_MS });
   };
 
   const accept = async (callback: {
@@ -137,25 +153,30 @@ export const createOAuthConsent = (deps: {
         await revokeTokens(fetchFn, provider, tokens).catch(() => undefined);
         throw error;
       }
-    } finally {
-      if (pending.get(flow.slot) === flow) removePending(flow);
+    } catch (error) {
+      finish(flow, "failed");
+      throw error;
     }
+    finish(flow, "connected");
   };
 
   const cancelForProject = (projectId: string, extensionId?: string) => {
-    for (const flow of pending.values())
-      if (flow.key.projectId === projectId && (!extensionId || flow.key.extensionId === extensionId))
-        removePending(flow);
+    const belongsToProject = (key: Pending["key"]) =>
+      key.projectId === projectId && (!extensionId || key.extensionId === extensionId);
+    for (const flow of pending.values()) if (belongsToProject(flow.key)) removePending(flow);
+    for (const [slot, failure] of failed) if (belongsToProject(failure.key)) failed.delete(slot);
   };
 
   const cancel = (slot: string) => {
     const flow = pending.get(slot);
     if (flow) removePending(flow);
+    failed.delete(slot);
   };
-  const isAuthorizing = (slot: string) => {
+  const status = (slot: string) => {
     expire();
-    return pending.has(slot);
+    if (pending.has(slot)) return "authorizing";
+    if (failed.has(slot)) return "failed";
   };
 
-  return { start, accept, cancel, cancelForProject, isAuthorizing };
+  return { start, accept, cancel, cancelForProject, status };
 };

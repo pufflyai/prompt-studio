@@ -114,6 +114,54 @@ const visits = (nodes: Record<string, unknown>[]) =>
     0,
   );
 
+test("a projected conditional reads its related field only for rows that need it", async () => {
+  const index: StorageRecordIndex = {
+    ...indexes[0],
+    fields: {
+      ...indexes[0].fields,
+      relatedGroup: {
+        type: "string",
+        lookup: {
+          index: "placements",
+          on: [
+            { sourceField: "id", relatedField: "resourceId" },
+            { sourceField: "expectedGroup", relatedField: "group" },
+          ],
+          field: "group",
+        },
+      },
+      expectedGroup: { type: "string", expression: { literal: "release" } },
+      displayGroup: {
+        type: "string",
+        expression: {
+          op: "if",
+          args: [
+            { op: "eq", args: [{ field: "id" }, { literal: "299" }] },
+            { field: "relatedGroup" },
+            { literal: "Skipped" },
+          ],
+        },
+      },
+    },
+  };
+  const queryOwner = await readQueryOwner(f.db, owner);
+  const statement = recordPageSql(
+    index,
+    ["displayGroup"],
+    recordScopeSql(queryOwner, index),
+    300,
+    0,
+    resolve,
+    queryOwner,
+  );
+  const rows = (await f.db.execute<{ record_id: string; fields: { displayGroup: string } }>(statement)).rows;
+  expect(rows.filter((row) => row.fields.displayGroup === "Skipped")).toHaveLength(299);
+  expect(rows.find((row) => row.record_id === "resource/299")?.fields.displayGroup).toBe("release");
+  const plan = planNodes((await f.db.execute(sql`EXPLAIN (ANALYZE, FORMAT JSON) ${statement}`)).rows);
+  const lookups = plan.filter((node) => node.Alias === "records_lookup");
+  expect(lookups.map((node) => node["Actual Loops"])).toEqual([1]);
+});
+
 test("lookup probes prepared string keys and the shared record primary key", async () => {
   const plan = await explain((owner) => recordFieldSql(indexes[0], "group", undefined, resolve, owner));
   const targets = plan.filter((node) => node.Alias === "records_lookup");

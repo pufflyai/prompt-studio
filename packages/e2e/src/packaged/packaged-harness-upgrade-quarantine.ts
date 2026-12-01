@@ -10,6 +10,18 @@ interface QuarantineCase {
   failureMessageIncludes?: string[];
 }
 
+interface HarnessAvailability {
+  id: string;
+  result: { type: string; reason?: string };
+}
+
+export const assertHarnessAvailability = (states: HarnessAvailability[]) => {
+  const unavailable = states.flatMap(({ id, result }) =>
+    result.type === "INSTALLED" ? [] : [`${id}: ${result.reason ?? result.type}`],
+  );
+  assert.ok(unavailable.length === 0, unavailable.join("\n"));
+};
+
 export const verifyHarnessUpgradeSignals = async (input: string, output: string) => {
   const file = "packages/e2e/src/packaged/packaged-harness-smoke.ts";
   const runner = "packaged-harness-upgrade";
@@ -25,9 +37,14 @@ export const verifyHarnessUpgradeSignals = async (input: string, output: string)
   );
   const results: { name: string; status: string; error?: string }[] = [];
   const errors: string[] = [];
+  let availability: HarnessAvailability[] | undefined;
   try {
-    const signals: { installName: string; canUpgrade: boolean; changed: boolean | null }[] =
-      await Bun.file(input).json();
+    const observations: {
+      upgrades: { installName: string; canUpgrade: boolean; changed: boolean | null }[];
+      availability: HarnessAvailability[];
+    } = await Bun.file(input).json();
+    const signals = observations.upgrades;
+    availability = observations.availability;
     assert.deepEqual(signals.map(({ installName }) => installName).sort(), ["harness-claude-code", "harness-codex"]);
     for (const signal of signals) {
       const { installName, canUpgrade, changed } = signal;
@@ -49,6 +66,25 @@ export const verifyHarnessUpgradeSignals = async (input: string, output: string)
         results.push({ name, status: "quarantined-failure", error: error.message });
       }
     }
+    assert.deepEqual(availability.map(({ id }) => id).sort(), [
+      "pstdio.harness-claude-code.harness.claude-code",
+      "pstdio.harness-codex.harness.codex",
+    ]);
+    assert.ok(availability.every(({ result }) => typeof result.type === "string" && result.type.length > 0));
+    const name = "Codex and Claude Code are available on the first launch after upgrade";
+    const entry = selected.find((entry) => entry.name === name);
+    try {
+      assertHarnessAvailability(availability);
+      results.push({ name, status: "passed" });
+    } catch (error) {
+      if (
+        !(error instanceof assert.AssertionError) ||
+        !entry?.failureMessageIncludes?.length ||
+        !entry.failureMessageIncludes.every((part) => error.message === part)
+      )
+        throw error;
+      results.push({ name, status: "quarantined-failure", error: error.message });
+    }
     assert.ok(
       selected.every((entry) => results.some(({ name }) => name === entry.name)),
       "Missing quarantine case",
@@ -62,10 +98,11 @@ export const verifyHarnessUpgradeSignals = async (input: string, output: string)
     arch: process.arch,
     retries: 0,
     executed: results.length,
+    availability,
     quarantineIds: selected.map((entry) => `${entry.file}:${entry.name}`),
     results,
     errors,
-    complete: results.length === 2 && errors.length === 0,
+    complete: results.length === 3 && errors.length === 0,
   };
   await Bun.write(output, JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report));

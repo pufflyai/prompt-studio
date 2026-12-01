@@ -21,6 +21,14 @@ const waitFor = async (check: () => boolean | Promise<boolean>) => {
   }
 };
 
+const watchRecoveryPhase = (mode: string) => {
+  const started = performance.now();
+  return (name: string) => {
+    if (mode === "recover")
+      console.info(`Relay watch recovery: ${name} after ${Math.round(performance.now() - started)} ms`);
+  };
+};
+
 type TestApp = Awaited<ReturnType<typeof createTestApp>>;
 type RelayOwner = Awaited<ReturnType<typeof startRelayExtension>>;
 type Records = Awaited<ReturnType<TestApp["deps"]["extensionStorageService"]["open"]>>["records"];
@@ -83,9 +91,11 @@ test.each([
   "write access returns",
   "initially read-only",
 ])("documents sync while an artifact watch is unavailable (%s)", async (mode) => {
+  const phase = watchRecoveryPhase(mode);
   const checkoutMissing = mode === "checkout missing";
   const root = await mkdtemp(join(tmpdir(), "relay-watch-failure-"));
   const app = await createTestApp({ storageRoot: join(root, "home") });
+  phase("app ready");
   let peerReads = 0;
   const peer = documentPeer([], { onRead: () => peerReads++ });
   const controller = new AbortController();
@@ -143,6 +153,7 @@ test.each([
       version: "0.0.0",
     });
     const snapshot = await app.deps.extensionRuntimeCatalog.get(project.id);
+    phase("workspace and extension ready");
     const owner = { workbenchId: project.id, extensionId: source.metadata.id };
     const { records } = await app.deps.extensionStorageService.open({ owner });
     await records.commit({
@@ -197,6 +208,7 @@ test.each([
       access: async () => ({ token: "fixture", expiresAt: new Date(Date.now() + 60_000).toISOString() }),
     });
     await waitFor(async () => (await records.outcome("initial"))?.state === "synced");
+    phase("initial record synced");
     if (["read-only checkout", "write access returns", "initially read-only"].includes(mode)) {
       await checkWriteAccessRecovery({
         mode,
@@ -237,6 +249,7 @@ test.each([
         await waitFor(() => handles.size === 4);
       } else {
         await waitFor(() => attempts >= 2);
+        phase("failed watch retried");
         expect(failing).toBe(true);
         await waitFor(() => handles.size === 2);
       }
@@ -245,15 +258,18 @@ test.each([
     await records.commit({ operationId: "while-failing", edits: [{ recordId: "note", replace: "Still syncing" }] });
     relay.wake();
     await waitFor(async () => (await records.outcome("while-failing"))?.state === "synced");
+    phase("record synced while watch was down");
     if (mode !== "cancel") {
       const documentsRoot = join(folder, ".pstdio/extension-storage/test.notes/documents");
       await writeFile(join(documentsRoot, "gap.txt"), "Saved before recovery");
       failing = false;
       await waitFor(() => handles.size === 4);
+      phase("watch handles recovered");
       await waitFor(async () => (await records.read('["artifact-file","documents/gap.txt"]')).exists);
       await Bun.sleep(100);
       await writeFile(join(documentsRoot, "outside.txt"), "External save");
       await waitFor(async () => (await records.read('["artifact-file","documents/outside.txt"]')).exists);
+      phase("gap file and external write recorded");
       if (mode === "recover") {
         await Bun.sleep(1_100);
         await waitFor(async () => !(await relay!.status()).busy);
@@ -264,12 +280,14 @@ test.each([
         rootRetryError?.(new Error("Still waiting for native root registration"));
         await Bun.sleep(100);
         expect(peerReads).toBe(beforeErrors);
+        phase("repeated watch errors stayed local");
       }
     }
     // Parent cancellation owns timers and handles even without an explicit close call.
     controller.abort();
     await relay.done;
     await waitFor(() => handles.size === 0);
+    phase("parent cancellation released handles");
     const stoppedAttempts = attempts;
     // The second failed open schedules a two-second retry.
     await Bun.sleep(mode === "cancel" ? 2_100 : 100);
@@ -284,5 +302,6 @@ test.each([
     await app.close();
     await peer.close();
     await rm(root, { recursive: true, force: true });
+    phase("fixture cleaned up");
   }
 }, 10_000);

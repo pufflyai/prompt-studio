@@ -119,7 +119,7 @@ test("shows the same ticket and workspace actions on rows and open page headers"
     await workspaceRow.click();
     // A workspace page keeps its Files and Changes tabs, so its open tab carries the workspace actions.
     const workspaceTab = page
-      .locator('[data-workbench-panel-header="main"]')
+      .locator('[data-workbench-tab-tray="main"]')
       .getByRole("tab", { name: "Files", exact: true });
     await expect(workspaceTab).toHaveAttribute("aria-selected", "true");
     await expect(page).toHaveURL(

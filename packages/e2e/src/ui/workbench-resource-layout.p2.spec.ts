@@ -95,7 +95,6 @@ test("keeps the mode's secondary panel preference across resources and reload", 
     await page.reload();
     await expect(separator).toBeVisible();
     await expect(separator).toHaveAttribute("aria-valuenow", workspaceASize!);
-    // A tabbed workspace page has no breadcrumb; its route still names workspace A.
     await expect(page).toHaveURL(
       (url) => defaultPageResourceCodec.fromUri(url.searchParams.get("resource") ?? "")?.id === attemptA.workspace.id,
     );
