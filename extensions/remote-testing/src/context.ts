@@ -2,6 +2,7 @@ import { join } from "node:path";
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { publishBranchTemplate } from "./branch-templates";
 import { collectRun } from "./collection";
+import { diagnosticError } from "./command-diagnostics";
 import { connectionApi } from "./connection";
 import { enqueueEnvironmentCleanup, resumeEnvironmentCleanups } from "./environment-cleanup";
 import { changed } from "./events";
@@ -21,7 +22,10 @@ async function googleToken(ctx: ExtensionContextBase) {
     timeoutMs: 30_000,
   });
   if (result.exitCode !== 0)
-    throw new Error(`Google login is missing. Run: gcloud auth application-default login\n${result.stderr.trim()}`);
+    throw diagnosticError(
+      "google_login_missing",
+      `Google login is missing. Run: gcloud auth application-default login\n${result.stderr.trim()}`,
+    );
   cachedToken = { value: result.stdout.trim(), until: Date.now() + 30 * 60_000 };
   return cachedToken.value;
 }
@@ -29,12 +33,12 @@ async function googleToken(ctx: ExtensionContextBase) {
 export async function projectRoot(ctx: ExtensionContextBase) {
   const workspace = ctx.workspaceId ? await ctx.workspaces.get(ctx.workspaceId) : await ctx.workspaces.getDefault();
   const root = workspace?.rootPath ?? (await ctx.workspaces.getDefault())?.rootPath;
-  if (!root) throw new Error("Pass --path with the repository folder to test.");
+  if (!root) throw diagnosticError("repository_folder_missing", "Pass --path with the repository folder to test.");
   return root;
 }
 
 export async function readSavedLog(ctx: ExtensionContextBase, runId: string) {
-  if (!ctx.extensionFiles) throw new Error("This project has no folder for run logs.");
+  if (!ctx.extensionFiles) throw diagnosticError("run_log_folder_missing", "This project has no folder for run logs.");
   return ctx.extensionFiles.readText(`runs/${runId}.log`);
 }
 
@@ -45,7 +49,8 @@ export async function checkAccess(ctx: ExtensionContextBase, kitoWorkflow: boole
 
 export async function runDeps(ctx: ExtensionContextBase, options: { recover?: boolean } = {}): Promise<RunDeps> {
   const { settings, problems, kitoWorkflow } = readSettings(await ctx.settings.all());
-  if (problems.length) throw new Error(`Remote testing is not configured. ${problems.join(" ")}`);
+  if (problems.length)
+    throw diagnosticError("controller_setup", `Remote testing is not configured. ${problems.join(" ")}`);
   if (options.recover !== false) await resumeEnvironmentCleanups(ctx);
   return {
     projectId: ctx.projectId,
@@ -77,7 +82,8 @@ export async function runDeps(ctx: ExtensionContextBase, options: { recover?: bo
     settings,
     async saveLog(runId, text) {
       const path = `runs/${runId}.log`;
-      if (!ctx.extensionFiles) throw new Error("This project has no folder for run logs.");
+      if (!ctx.extensionFiles)
+        throw diagnosticError("run_log_folder_missing", "This project has no folder for run logs.");
       await ctx.extensionFiles.writeText(path, text);
       const root = (await ctx.workspaces.getDefault())?.rootPath;
       // The host keeps extension files under the extension ID.

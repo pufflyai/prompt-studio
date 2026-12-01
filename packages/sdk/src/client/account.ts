@@ -9,6 +9,7 @@ import {
   type CloudProjectDeletion,
   type DeleteCloudProjectInput,
   type DeviceCommand,
+  type DownloadCloudProjectInput,
   type DownloadCloudProjectResult,
   type LocalRemovalPreflight,
   localRemovalConflictSchema,
@@ -139,11 +140,15 @@ export const createAccountClient = (request: RequestFn) => {
       }).catch((error: unknown) => {
         throw localRemovalError(error);
       }),
-    /** Explicitly requests a device copy and returns its current download state. */
-    downloadCloudProject: (projectId: string, options?: ProjectOwnerOptions) =>
+    /**
+     * Explicitly requests a device copy and returns its current download state. `folder` chooses where the
+     * project's files go on this device.
+     */
+    downloadCloudProject: (projectId: string, options?: ProjectOwnerOptions & DownloadCloudProjectInput) =>
       request<DownloadCloudProjectResult>(`${project(projectId)}/download${projectCopyQuery(options)}`, {
         signal: options?.signal,
         method: "POST",
+        ...(options?.folder ? { body: { folder: options.folder } } : {}),
       }),
     /** Starts or resumes permanent Cloud deletion. The receipt reports whether cleanup has completed. */
     deleteCloudProject: (projectId: string, input: DeleteCloudProjectInput, options?: AccountReadOptions) =>

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -259,6 +259,16 @@ test.skipIf(process.platform === "win32")(
       // Exact bytes, permissions and link text; `.pstignore` and Git-ignored files apply as captured.
       const expected = await snapshotTree(folder, isDependency);
       const actual = await snapshotTree(restored);
+      // Attachment preserves the source config and substitutes this desktop's workspace ID.
+      const configPath = ".pstdio/config.json";
+      const sourceConfig = JSON.parse(await readFile(join(folder, configPath), "utf8"));
+      const workspaces = await desktop.client.workspaces.query(project.id);
+      const workspace = workspaces.items.find((row) => row.isDefault && !row.device && row.rootPath === restored);
+      expect(workspace).toBeDefined();
+      const config = `${JSON.stringify({ ...sourceConfig, workspace_id: workspace!.id }, null, 2)}\n`;
+      const mode = (await lstat(join(folder, configPath))).mode & 0o777;
+      expected[configPath] =
+        `file ${mode.toString(8)} ${Buffer.byteLength(config)} ${createHash("sha256").update(config).digest("hex")}`;
       expect(actual).toEqual(expected);
       expect(await readFile(join(restored, ".pstignore"), "utf8")).toBe("node_modules/\n");
       expect(await readFile(join(restored, ".env"), "utf8")).toBe(`${secret}\n`);

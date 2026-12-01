@@ -1,6 +1,7 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { publishBranchTemplate } from "./branch-templates";
 import { startCollection } from "./collection";
+import { diagnosticError } from "./command-diagnostics";
 import { connectionApi } from "./connection";
 import { projectRoot, runDeps } from "./context";
 import { openKitoPreview } from "./kito-workflow";
@@ -41,7 +42,8 @@ export const createBranchTemplate = defineCommand({
     }),
   },
   async run(ctx, input) {
-    if (input.kind !== "tests" && input.kind !== "preview") throw new Error("Choose tests or preview.");
+    if (input.kind !== "tests" && input.kind !== "preview")
+      throw diagnosticError("preview_kind_invalid", "Choose tests or preview.");
     const kind = input.kind;
     return await withSourceArchive(
       ctx.process,
@@ -71,7 +73,8 @@ export const runPromptStudio = defineCommand({
   },
   async run(ctx, input) {
     const timeoutMinutes = input.timeoutMinutes ?? 60;
-    if (timeoutMinutes < 1 || timeoutMinutes > 90) throw new Error("Choose a preview duration from 1 to 90 minutes.");
+    if (timeoutMinutes < 1 || timeoutMinutes > 90)
+      throw diagnosticError("preview_duration_invalid", "Choose a preview duration from 1 to 90 minutes.");
     if ((await ctx.settings.all()).kitoWorkflow !== true) await requirePreviewBridge(ctx);
     const { record } = await startRun(
       await runDeps(ctx),
@@ -112,7 +115,8 @@ export const openPromptStudio = defineCommand({
       command: ["bun", bridge, workspaceId],
       timeoutMs: 10 * 60_000,
     });
-    if (result.exitCode !== 0) throw new Error(result.stderr.trim() || "Could not open the preview.");
+    if (result.exitCode !== 0)
+      throw diagnosticError("preview_helper_failed", result.stderr.trim() || "Could not open the preview.");
     return { ...(JSON.parse(result.stdout) as { url: string; expiresAt: string }), workspaceId };
   },
 });

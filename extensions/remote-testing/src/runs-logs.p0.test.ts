@@ -160,3 +160,19 @@ test("local log persistence errors surface without re-downloading the log", asyn
   expect(fetchSpy).toHaveBeenCalledTimes(1);
   expect(saves).toBe(1);
 });
+
+test.each([
+  [null, "The controller finalized the request without a runner result (lost, runtime_fenced)."],
+  [{ finalResponse: "REMOTE_TEST_RESULT {" }, "The runner returned an invalid result."],
+  [{ finalResponse: "REMOTE_TEST_RESULT {}" }, "The runner returned an invalid result."],
+] as const)("a finalized receipt without usable runner output saves its failure", async (outcome, error) => {
+  const { deps, record } = await fixture();
+  deps.api = async <T>(input: Parameters<typeof deps.api>[0]) =>
+    (input.method === "GET"
+      ? { finalizedAt: record.startedAt, phase: "lost", finalizationBasis: "runtime_fenced", outcome }
+      : {}) as T;
+  fetchSpy.mockImplementation(async () => new Response(null, { status: 404 }));
+  expect(await awaitRun(deps, record)).toMatchObject({ status: "error", error, logPath: null });
+  expect(await deps.store.get("run:run")).toMatchObject({ summary: { status: "error", error } });
+  expect(await activeRun(deps.store, "env")).toBeNull();
+});

@@ -84,6 +84,8 @@ export const ensureWorkspaceConfig = async (
   workspaceId: string,
   projectId: string,
   deps: ConfigDeps,
+  /** The folder was just restored from another device's copy, so its config names that device's workspace. */
+  options: { restored?: boolean } = {},
 ) => {
   const dst = configPath(workspaceDir);
   await rejectSymlinks(dirname(dst), dst, join(workspaceDir, ".pstdio", ".gitignore"));
@@ -99,7 +101,8 @@ export const ensureWorkspaceConfig = async (
     const base = await readConfig(dst);
     const matches = base?.project_id === projectId && base.workspace_id === workspaceId;
     if (!matches) {
-      if (!base || !(await canReplaceConfig(deps, base, workspaceDir, workspaceId)))
+      const copied = options.restored && base?.project_id === projectId;
+      if (!base || !(copied || (await canReplaceConfig(deps, base, workspaceDir, workspaceId))))
         throw new Error(ownershipError(dst, base, projectId));
       await writeFile(dst, `${JSON.stringify({ ...base, ...identity }, null, 2)}\n`);
     }

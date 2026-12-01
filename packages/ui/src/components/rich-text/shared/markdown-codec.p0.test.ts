@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { $getRoot } from "lexical";
+import { $createListItemNode, $createListNode, type ListItemNode, type ListNode, registerList } from "@lexical/list";
+import { $createTextNode, $getRoot } from "lexical";
 import {
   exportLexicalToMarkdown,
   importMarkdownToLexical,
@@ -329,4 +330,26 @@ Visible after.`;
       expect(exportLexicalToMarkdown($getRoot())).toContain("<!-- fds:source-only:end -->");
     });
   });
+});
+
+test("an item indented in the editor saves nested under the item above it", () => {
+  const editor = createHeadlessEditor();
+  registerList(editor);
+  editor.update(
+    () => {
+      const parent = $createListItemNode(false).append($createTextNode("Parent"));
+      const child = $createListItemNode(false).append($createTextNode("Child"));
+      $getRoot().append($createListNode("check").append(parent, child));
+    },
+    { discrete: true },
+  );
+  // Lexical indents by wrapping the item's new list in an item of its own.
+  editor.update(() => $getRoot().getFirstChildOrThrow<ListNode>().getLastChildOrThrow<ListItemNode>().setIndent(1), {
+    discrete: true,
+  });
+  let markdown = "";
+  editor.read(() => {
+    markdown = exportLexicalToMarkdown($getRoot()).trim();
+  });
+  expect(markdown).toBe(roundTrip("- [ ] Parent\n  - [ ] Child").trim());
 });

@@ -37,6 +37,17 @@ export const openCloudProjectInPicker = async (input: {
     await page.screenshot({ path: join(import.meta.dir, "../../test-results/cloud-project-opening.png") });
     return {
       close: () => browser.close(),
+      /** Once the project's data is here, the Cloud dialog asks where its files go on this device. */
+      chooseFolder: async (folder: string) => {
+        const field = page.getByRole("textbox", { name: "Project folder", exact: true });
+        await expect(field).toBeVisible();
+        await field.fill(folder);
+        await page
+          .getByRole("dialog")
+          .filter({ has: field })
+          .getByRole("button", { name: "Open", exact: true })
+          .click();
+      },
       ready: async () => {
         await expect(status).toHaveText("Synced");
         await expect(page).toHaveURL(new RegExp(`/projects/${input.projectId}(?:/|$)`));

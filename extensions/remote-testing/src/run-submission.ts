@@ -1,6 +1,7 @@
 import { PocketCoderError } from "./connection";
 import type { EnvironmentCleanupInput } from "./environment-cleanup";
 import { persistResult } from "./result-persistence";
+import { runError } from "./run-result";
 import type { RunDeps, RunRecord, RunSummary } from "./runs";
 
 // The controller validates this registration before executions.accept. Other
@@ -24,7 +25,7 @@ export async function saveSubmissionFailure(
     durationMs: Math.max(0, Date.now() - Date.parse(record.startedAt)),
     logPath: null,
     tail: "",
-    error: error instanceof Error ? error.message : String(error),
+    error: runError(error instanceof Error ? error.message : String(error)),
   };
   if (preparation) {
     const { cleanup, signal } = preparation;

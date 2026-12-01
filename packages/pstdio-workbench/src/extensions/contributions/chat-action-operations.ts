@@ -19,7 +19,7 @@ type ChatActionIntent = { resource: string; action: TrackedChatAction; runStarte
 export type ChatActionPreview = Omit<OperationPreview, "intent"> & { intent: ChatActionIntent };
 
 const domain = "chat.action";
-const titles = { queue: "Update queue", approve: "Respond to approval", stop: "Stop session" } as const;
+const titles = { queue: "Update queue", approve: "Respond to approval", stop: "Interrupt response" } as const;
 const keyFor = (intent: ChatActionIntent) => {
   const { action, resource, runStartedAt } = intent;
   const target = action.type === "approve" ? action.id : runStartedAt?.toString();
