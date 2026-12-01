@@ -121,8 +121,11 @@ export const ResourceActivityReplyButton = (props: {
       unmountOnExit
       positioning={{ placement: "bottom-end" }}
       initialFocusEl={() => content.current?.querySelector<HTMLElement>('[role="textbox"]') ?? null}
-      onOpenChange={(details) => setOpen(details.open)}
       // A reply that is still sending keeps its popover, so its result stays in view.
+      // Trigger clicks reach only onOpenChange, so it refuses to close as well.
+      onOpenChange={(details) => {
+        if (details.open || !composer.busy) setOpen(details.open);
+      }}
       onInteractOutside={(event) => {
         if (composer.busy) event.preventDefault();
       }}

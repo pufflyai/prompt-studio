@@ -18,14 +18,16 @@ export const ActivityRichInput = ({
   onChange,
   onSubmit,
 }: ActivityRichInputProps) => {
-  const [editor, setEditor] = useState({ value, key: 0 });
+  const [editor, setEditor] = useState({ value, key: 0, submitted: false, refocus: false });
   // Preserve selection while the parent echoes edits; remount only for external
   // draft replacement (for example, clearing a successfully submitted comment).
-  if (value !== editor.value) setEditor({ value, key: editor.key + 1 });
+  // A draft cleared after an Enter submission keeps focus for the next comment.
+  if (value !== editor.value)
+    setEditor({ value, key: editor.key + 1, submitted: editor.submitted && value !== "", refocus: editor.submitted });
   return (
     <LazyMarkdownEditor
       ariaLabel={placeholder}
-      autoFocus={autoFocus}
+      autoFocus={autoFocus || editor.refocus}
       key={editor.key}
       defaultState={value}
       isEditable={!disabled}
@@ -33,9 +35,15 @@ export const ActivityRichInput = ({
       scrollable={false}
       padding="0"
       placeholder={placeholder}
-      onSubmit={onSubmit}
+      onSubmit={
+        onSubmit &&
+        ((markdown) => {
+          setEditor((current) => ({ ...current, submitted: true }));
+          onSubmit(markdown);
+        })
+      }
       onChange={(next) => {
-        setEditor({ ...editor, value: next });
+        setEditor({ ...editor, value: next, submitted: false });
         onChange(next);
       }}
     />
