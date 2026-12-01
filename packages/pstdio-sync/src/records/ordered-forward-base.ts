@@ -36,6 +36,21 @@ export const conditionForward = async (
   collection: boolean,
   requestIdentity: RequestIdentity,
 ) => {
+  // Companion guards keep every original observation except identities proven to be its own forward.
+  const condition = original.condition;
+  if (condition && (edit.expectedRevision || edit.observedLifetime)) {
+    const lifetime = (await matchesForward(condition.lifetime, view.lifetime, requestIdentity))
+      ? view.lifetime
+      : condition.lifetime;
+    if ("stamps" in condition) {
+      const stamps = { ...condition.stamps };
+      for (const [pointer, stamp] of Object.entries(view.stamps))
+        if (await matchesForward(stamps[pointer], stamp, requestIdentity)) stamps[pointer] = stamp;
+      edit.expectedRevision = JSON.stringify({ ...condition, lifetime, stamps });
+    } else {
+      edit.observedLifetime = { ...condition, lifetime };
+    }
+  }
   if (!edit.base) return;
   const stamps = original.base?.stamps ?? {};
   let seen = stamps;

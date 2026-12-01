@@ -309,7 +309,7 @@ export const forwardDisplacedSave = async (
   const views = await input.views(edits.map((edit) => edit.recordId));
   for (const edit of edits) {
     const view = views.get(edit.recordId);
-    if (!view || !edit.base) continue;
+    if (!view) continue;
     // A previous forward may already be canonical, or still pending in this transaction.
     // Accept its stamp only when this save actually observed the original operation.
     const original = decided.edits.find(
@@ -329,6 +329,7 @@ export const forwardDisplacedSave = async (
       );
     if (
       original &&
+      edit.base &&
       (targets.has(original.recordId) || stranded.some((item) => item.originalId === original.recordId))
     ) {
       const { version, exists, deleted, lifetime } = edit.base;

@@ -398,3 +398,84 @@ test("a save naming both sides of a concurrent move cannot interrupt sync", asyn
   for (let round = 0; round < 3; round++) await merge();
   expect((await online.records.read(newId)).value).toEqual({ title: "Original" });
 });
+
+test.each(["exact", "restore"] as const)("a forwarded companion retains its own earlier %s condition", async (kind) => {
+  const {
+    devices: [online, offline],
+    merge,
+  } = await createMemoryStorageDevices();
+  await online.collection("tickets").put("a", { title: "Original" });
+  await online.set("companion", { title: "Original" });
+  await merge();
+  await moveTickets(online);
+  const companion = offline.records.id("companion");
+  const item = JSON.stringify([...JSON.parse(companion).slice(0, 2), "collection", "tickets", "a"]);
+  await offline.records.commit({
+    operationId: "first-save",
+    edits: [
+      { recordId: item, set: { "/value/title": "First" } },
+      kind === "restore" ? { recordId: companion, deleted: true } : { recordId: companion, set: { "/title": "First" } },
+    ],
+  });
+  const seen = await offline.records.read(companion);
+  const second = { recordId: item, set: { "/value/title": "Second" } };
+  if (kind === "exact")
+    await offline.records.commitIfCurrent({
+      operationId: "second-save",
+      edits: [
+        { ...second, expectedRevision: (await offline.records.read(item)).revision },
+        { recordId: companion, expectedRevision: seen.revision, set: { "/title": "Second" } },
+      ],
+    });
+  else
+    await offline.records.commit({
+      operationId: "second-save",
+      edits: [second, { recordId: companion, deleted: false, replace: { title: "Second" } }],
+    });
+  await merge();
+  for (const storage of [online, offline]) {
+    expect(await storage.collection("tickets").get("a")).toEqual({ title: "Second" });
+    expect((await storage.records.read(companion)).value).toEqual({ title: "Second" });
+  }
+});
+
+test("a forwarded companion still refuses an unrelated intervening edit", async () => {
+  const {
+    devices: [online, offline],
+    merge,
+  } = await createMemoryStorageDevices();
+  await online.collection("tickets").put("a", { title: "Original" });
+  await online.set("companion", { flag: false, title: "Original" });
+  await merge();
+  await moveTickets(online);
+  const companion = offline.records.id("companion");
+  const item = JSON.stringify([...JSON.parse(companion).slice(0, 2), "collection", "tickets", "a"]);
+  await online.records.commit({ operationId: "online", edits: [{ recordId: companion, set: { "/title": "Online" } }] });
+  await offline.records.commit({
+    operationId: "first",
+    edits: [
+      { recordId: item, set: { "/value/title": "First" } },
+      { recordId: companion, set: { "/flag": true } },
+    ],
+  });
+  await offline.records.commitIfCurrent({
+    operationId: "second",
+    edits: [
+      {
+        recordId: item,
+        expectedRevision: (await offline.records.read(item)).revision,
+        set: { "/value/title": "Second" },
+      },
+      {
+        recordId: companion,
+        expectedRevision: (await offline.records.read(companion)).revision,
+        set: { "/flag": false, "/title": "Second" },
+      },
+    ],
+  });
+  await merge();
+  for (const storage of [online, offline]) {
+    expect(await storage.collection("tickets").get("a")).toEqual({ title: "First" });
+    expect((await storage.records.read(companion)).value).toEqual({ flag: true, title: "Online" });
+  }
+});
