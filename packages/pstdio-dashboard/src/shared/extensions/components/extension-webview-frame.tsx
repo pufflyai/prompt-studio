@@ -40,7 +40,7 @@ import { getCachedDashboardExtensionMetadata } from "../workbench-extension-cont
 import { createFrameCommandAdapters, webviewCommandSlot } from "./extension-webview-command";
 import { BridgedWebviewSurface, StaticWebviewSurface, type WebviewDescriptor } from "./extension-webview-surfaces";
 import { PausedExtensionView } from "./paused-extension-view";
-import { useWebviewViewerGeneration } from "./use-webview-viewer-generation";
+import { useWebviewConnection } from "./use-webview-connection";
 import type { WebviewLoadingKind } from "./webview-loading";
 
 interface ExtensionWebviewFrameProps {
@@ -86,12 +86,12 @@ const useWebviewLocale = () => {
 };
 export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const identity = props.placement?.placementIdentity;
-  const generation = useWebviewViewerGeneration(props.workbench, identity);
-  if (props.workbench && identity && generation === undefined) return null;
-  return <ActiveExtensionWebviewFrame key={generation} {...props} />;
+  const connection = useWebviewConnection(props.workbench, identity, props.visible);
+  // The mounted surface stays warm while its adapters follow the current viewer generation.
+  return <ActiveExtensionWebviewFrame key={connection.key} {...props} viewerGeneration={connection.generation} />;
 };
 
-const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
+const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewerGeneration?: number }) => {
   const owner = getRuntimeCollections();
   const queryScope = useDashboardQueryScope();
   const { extensionId, extensionInstanceId, installName, projectId, resource, terminal, title, webview, webviewId } =

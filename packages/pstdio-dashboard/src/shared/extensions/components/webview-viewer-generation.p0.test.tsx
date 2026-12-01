@@ -4,7 +4,7 @@ import { batchWorkbenchChanges, createWorkbench, type WorkbenchCore } from "@pst
 import { createWorkbenchWebviewHostCapabilities } from "@pstdio/workbench/extensions";
 import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { useWebviewViewerGeneration } from "./use-webview-viewer-generation";
+import { useWebviewConnection } from "./use-webview-connection";
 
 interface HarnessProps {
   workbench: WorkbenchCore;
@@ -22,8 +22,8 @@ function Connection({ createConnection }: Pick<HarnessProps, "createConnection">
 }
 
 function RetainedViewer({ workbench, identity, createConnection }: HarnessProps) {
-  const generation = useWebviewViewerGeneration(workbench, identity);
-  return generation !== undefined && <Connection key={generation} createConnection={createConnection} />;
+  const { key } = useWebviewConnection(workbench, identity);
+  return <Connection key={key} createConnection={createConnection} />;
 }
 
 test("a visible webview reconnects after its placement is closed and reopened in one layout update", async () => {
@@ -85,6 +85,64 @@ test("a visible webview reconnects after its placement is closed and reopened in
     await expect(runOldFrame()).rejects.toThrow("The calling viewer is no longer open");
     await run()();
     expect(calls).toBe(2);
+  } finally {
+    await act(async () => renderer?.unmount());
+    await workbench.dispose();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
+test("navigating away from a retained page keeps its connected frame mounted", async () => {
+  const page = { kind: "page", extensionId: "example.viewer", id: "reader" } as const;
+  const away = { ...page, id: "away" };
+  const workbench = createWorkbench({ defaultPage: page });
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  workbench.views.registerView({ id: "reader", title: "Reader", body: { kind: "react", render: () => null } });
+  workbench.pages.registerPage({
+    id: page.id,
+    ref: page,
+    title: "Reader",
+    path: page.id,
+    modeId: "project",
+    main: { kind: "view", view: { kind: "view", id: "reader" }, cardinality: "one", presentation: "page" },
+    slots: [],
+  });
+  workbench.pages.registerPage({
+    id: away.id,
+    ref: away,
+    title: "Away",
+    path: away.id,
+    modeId: "project",
+    main: { kind: "panels" },
+    slots: [],
+  });
+  workbench.pageLocations.setProject("project");
+  expect(workbench.pageLocations.navigate({ kind: "page", page }).ok).toBe(true);
+  const identity = workbench.pages.getContent()!.placementIdentity!;
+  let connections = 0;
+  const createConnection = () => {
+    connections++;
+    return { execute: async () => {} };
+  };
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  let renderer: ReactTestRenderer | undefined;
+  try {
+    await act(async () => {
+      renderer = create(
+        <RetainedViewer workbench={workbench} identity={identity} createConnection={createConnection} />,
+      );
+    });
+    await act(async () => {
+      expect(workbench.pageLocations.navigate({ kind: "page", page: away }).ok).toBe(true);
+    });
+    expect(workbench.viewers.getOpenGeneration(identity)).toBeUndefined();
+    expect(renderer!.root.findByType("button")).toBeDefined();
+    await act(async () => {
+      expect(workbench.pageLocations.navigate({ kind: "page", page }).ok).toBe(true);
+    });
+    expect(connections).toBe(1);
   } finally {
     await act(async () => renderer?.unmount());
     await workbench.dispose();
