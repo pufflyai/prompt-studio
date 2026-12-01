@@ -1,4 +1,12 @@
-import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
+import {
+  commandEvent,
+  defineExtension,
+  defineHook,
+  defineKeybinding,
+  defineSkill,
+  l10n,
+  packageAsset,
+} from "@pstdio/sdk/extensions";
 import { createMachineHarness } from "./src/agent";
 import { catalogView } from "./src/catalog-view";
 import { commands } from "./src/commands";
@@ -43,6 +51,35 @@ import {
   workspaceMonitoringView,
 } from "./src/workspace-monitoring-view";
 
+// Only log canonical IDs from command input. Parameters can contain shell commands and signed URLs.
+const uuid = (value: unknown) =>
+  typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value : null;
+
+const workspaceCommands = [
+  ...commands,
+  openDeployed,
+  readDeployed,
+  ...Object.values(workspaceHistoryCommands),
+  ...Object.values(monitoringCommands),
+  openDeployedMachine,
+  openDeployedPreview,
+  ...deployedSelectionCommands,
+  deployedTemplateChoices,
+  launchDeployedWorkspace,
+  stopDeployedWorkspace,
+  stopDeployedWorkspaceWorker,
+  deployedMachineLogs,
+  ...tableCommands,
+  ...Object.values(selectionCommands),
+  deleteTemplateRow,
+  viewTemplateRow,
+  openCatalog,
+  relaunchMachine,
+  resumeMachine,
+  ...Object.values(machineLifecycleActions),
+  watchMachine,
+];
+
 export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   skills: [
@@ -67,30 +104,28 @@ export default defineExtension({
   ],
   settings: { properties: deployedSettings },
   connections: [deployedConnection],
-  commands: [
-    ...commands,
-    openDeployed,
-    readDeployed,
-    ...Object.values(workspaceHistoryCommands),
-    ...Object.values(monitoringCommands),
-    openDeployedMachine,
-    openDeployedPreview,
-    ...deployedSelectionCommands,
-    deployedTemplateChoices,
-    launchDeployedWorkspace,
-    stopDeployedWorkspace,
-    stopDeployedWorkspaceWorker,
-    deployedMachineLogs,
-    ...tableCommands,
-    ...Object.values(selectionCommands),
-    deleteTemplateRow,
-    viewTemplateRow,
-    openCatalog,
-    relaunchMachine,
-    resumeMachine,
-    ...Object.values(machineLifecycleActions),
-    watchMachine,
-  ],
+  commands: workspaceCommands,
+  hooks: workspaceCommands.flatMap(({ id }) =>
+    (["failed", "rejected"] as const).map((phase) =>
+      defineHook({
+        id: `log-${phase}-${id}`,
+        event: commandEvent<typeof phase, Record<string, unknown>>({ kind: "command", id }, phase),
+        run(ctx, event) {
+          ctx.logger.error(`Cloud workspace command ${phase}`, {
+            commandId: event.commandId,
+            invocationId: event.invocationId,
+            projectId: ctx.projectId,
+            code: event.code ?? (phase === "failed" ? "handler_threw" : "command_rejected"),
+            runId: uuid(event.params.runId),
+            workspaceId: uuid(
+              event.params.environmentId ?? event.params.environment ?? event.params.machineId ?? event.resource?.id,
+            ),
+            httpStatus: /\bHTTP (\d{3})\b/.exec(event.reason)?.[1] ?? null,
+          });
+        },
+      }),
+    ),
+  ),
   workspaceTypes: [createMachineProvider()],
   harnesses: [createMachineHarness()],
   resourceKinds: [instanceKind, machineKind, templateKind, deployedMachineKind],

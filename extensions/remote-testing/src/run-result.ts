@@ -1,13 +1,32 @@
+import { RESULT_MARKER, type RunResult } from "../runtime/protocol";
 import type { RunCollectionDeps, RunRecord, RunSummary } from "./runs";
 
 export interface Receipt {
+  phase?: string;
+  finalizationBasis?: string;
   finalizedAt?: string | null;
   cancel?: { cancelId: string } | null;
   acceptance: { execution: Record<string, unknown> };
   outcome?: { status?: string; finalResponse?: string } | null;
 }
 
-const MARKER = "REMOTE_TEST_RESULT ";
+function readRunnerResult(line: string | undefined) {
+  if (!line) return null;
+  try {
+    const result = JSON.parse(line.slice(RESULT_MARKER.length)) as RunResult | null;
+    if (
+      result &&
+      (result.exitCode === null || Number.isInteger(result.exitCode)) &&
+      Number.isFinite(result.durationMs) &&
+      typeof result.timedOut === "boolean" &&
+      (result.error === undefined || typeof result.error === "string")
+    )
+      return result;
+  } catch {
+    // The receipt is final even when the runner supplied an incomplete result.
+  }
+  return null;
+}
 const TAIL_LINES = 60;
 const logs = (runId: string) => `logs/${runId}.log`;
 export function timeoutSummary(record: RunRecord) {
@@ -25,15 +44,8 @@ export function timeoutSummary(record: RunRecord) {
 
 export function receiptSummary(record: RunRecord, receipt: Receipt): RunSummary {
   const response = receipt.outcome?.finalResponse ?? "";
-  const line = response.split("\n").find((text) => text.startsWith(MARKER));
-  const result = line
-    ? (JSON.parse(line.slice(MARKER.length)) as {
-        exitCode: number | null;
-        durationMs: number;
-        timedOut: boolean;
-        error?: string;
-      })
-    : null;
+  const line = response.split("\n").find((text) => text.startsWith(RESULT_MARKER));
+  const result = readRunnerResult(line);
   const base = {
     runId: record.runId,
     environmentId: record.environmentId,
@@ -43,7 +55,11 @@ export function receiptSummary(record: RunRecord, receipt: Receipt): RunSummary 
     tail: "",
   };
   if (receipt.outcome?.status === "canceled") return { ...base, status: "canceled" };
-  if (!result) return { ...base, status: "error", error: response || JSON.stringify(receipt.outcome) };
+  if (!result) {
+    const details = [receipt.outcome?.status, receipt.phase, receipt.finalizationBasis].filter(Boolean).join(", ");
+    const missing = `The controller finalized the request without a runner result${details ? ` (${details})` : ""}.`;
+    return { ...base, status: "error", error: line ? "The runner returned an invalid result." : response || missing };
+  }
   if (result.error) return { ...base, status: "error", error: result.error };
   if (result.timedOut) return { ...base, status: "timed_out" };
   return { ...base, status: result.exitCode === 0 ? "passed" : "failed" };

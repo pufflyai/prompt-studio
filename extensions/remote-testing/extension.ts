@@ -1,5 +1,7 @@
 import {
+  commandEvent,
   defineExtension,
+  defineHook,
   defineKeybinding,
   defineSchedule,
   defineSkill,
@@ -14,12 +16,39 @@ import { runRecoveryIndex } from "./src/run-recovery";
 import { settingsSchema } from "./src/settings";
 import { environmentsView, navigation, remoteTestsPage, runsView } from "./src/workbench";
 
+// Only log canonical IDs from command input. Parameters can contain shell commands and signed URLs.
+const uuid = (value: unknown) =>
+  typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value : null;
+
+const workspaceCommands = [...commands, createBranchTemplate, runPromptStudio, openPromptStudio];
+
 export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   settings: { properties: settingsSchema },
   storageIndexes: [runRecoveryIndex],
   connections: [connection, templatePublisher],
-  commands: [...commands, createBranchTemplate, runPromptStudio, openPromptStudio],
+  commands: workspaceCommands,
+  hooks: workspaceCommands.flatMap(({ id }) =>
+    (["failed", "rejected"] as const).map((phase) =>
+      defineHook({
+        id: `log-${phase}-${id}`,
+        event: commandEvent<typeof phase, Record<string, unknown>>({ kind: "command", id }, phase),
+        run(ctx, event) {
+          ctx.logger.error(`Cloud workspace command ${phase}`, {
+            commandId: event.commandId,
+            invocationId: event.invocationId,
+            projectId: ctx.projectId,
+            code: event.code ?? (phase === "failed" ? "handler_threw" : "command_rejected"),
+            runId: uuid(event.params.runId),
+            workspaceId: uuid(
+              event.params.environmentId ?? event.params.environment ?? event.params.machineId ?? event.resource?.id,
+            ),
+            httpStatus: /\bHTTP (\d{3})\b/.exec(event.reason)?.[1] ?? null,
+          });
+        },
+      }),
+    ),
+  ),
   schedules: [
     defineSchedule({
       id: "resume-environment-cleanup",
