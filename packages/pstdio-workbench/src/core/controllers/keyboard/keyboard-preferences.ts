@@ -14,18 +14,18 @@ import {
 type ShortcutPreferences = ReturnType<typeof readShortcutPreferences>;
 
 export const createKeyboardPreferences = (getCore: () => WorkbenchCore, refresh: () => void) => {
-  let pending = Promise.resolve();
-  const update = (apply: (core: WorkbenchCore, config: ShortcutPreferences) => ShortcutPreferences | undefined) => {
-    // Aliases and assignments share one preference. Each write needs the outcome of the previous write.
-    const operation = pending.then(async () => {
-      const core = getCore();
+  const update = async (
+    apply: (core: WorkbenchCore, config: ShortcutPreferences) => ShortcutPreferences | undefined,
+  ) => {
+    const core = getCore();
+    let changed = false;
+    await core.preferences.updateValue(SHORTCUT_PREFERENCE_KEY, { scope: "user" }, () => {
       const next = apply(core, readShortcutPreferences(core.preferences));
       if (!next) return;
-      await core.preferences.setValue(SHORTCUT_PREFERENCE_KEY, { ...next }, { scope: "user" });
-      refresh();
+      changed = true;
+      return { ...next };
     });
-    pending = operation.catch(() => {});
-    return operation;
+    if (changed) refresh();
   };
   return {
     getAssignment(id: string) {

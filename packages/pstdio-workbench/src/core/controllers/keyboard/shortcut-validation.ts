@@ -1,4 +1,11 @@
-import { detectPlatform, normalizeHotkey, parseHotkey, validateHotkey } from "@tanstack/hotkeys";
+import {
+  detectPlatform,
+  getKeyboardLayoutStore,
+  normalizeHotkey,
+  PUNCTUATION_CODE_MAP,
+  parseHotkey,
+  validateHotkey,
+} from "@tanstack/hotkeys";
 import { isShortcutInputKey, listReservedKeybindings, withNamedKeyCase } from "pstdio-api-contracts";
 import { getKeybindingSteps, isTypingKeybinding } from "../../registries/keybindings/keybinding-registry";
 import {
@@ -18,11 +25,52 @@ export const validateShortcutAlias = (aliases: Record<string, string>, id: strin
   )
     throw new Error("An alias cannot share a prefix with another extension.");
 };
+// Standard shifted forms can match both a punctuation shortcut and a key-position shortcut.
+const shiftedKeys = new Map([
+  ["~", "`"],
+  ["!", "1"],
+  ["@", "2"],
+  ["#", "3"],
+  ["$", "4"],
+  ["%", "5"],
+  ["^", "6"],
+  ["&", "7"],
+  ["*", "8"],
+  ["(", "9"],
+  [")", "0"],
+  ["_", "-"],
+  ["+", "="],
+  ["{", "["],
+  ["}", "]"],
+  ["|", "\\"],
+  [":", ";"],
+  ['"', "'"],
+  ["<", ","],
+  [">", "."],
+  ["?", "/"],
+]);
+
+const conventionalKey = (code: string) => {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^(Digit|Numpad)[0-9]$/.test(code)) return code.at(-1);
+  if (code === "NumpadEnter") return "Enter";
+  return PUNCTUATION_CODE_MAP[code as keyof typeof PUNCTUATION_CODE_MAP] ?? code;
+};
+
 const comparableChord = (step: string) => {
   const parsed = parseHotkey(withNamedKeyCase(step));
-  // Named keys such as F9 and ArrowLeft have the same key and code on each keyboard layout.
-  const code = parsed.code;
-  if (code && isShortcutInputKey(code)) return normalizeHotkey({ ...parsed, code: undefined, key: code });
+  const layout = getKeyboardLayoutStore().state;
+  const key = parsed.code ? (layout?.get(parsed.code) ?? conventionalKey(parsed.code)) : parsed.key;
+  if (key && isShortcutInputKey(key === "Plus" ? "+" : key)) {
+    const logical = key === "Plus" ? "+" : key;
+    const unshifted = layout && [...layout.values()].includes(logical) ? undefined : shiftedKeys.get(logical);
+    return normalizeHotkey({
+      ...parsed,
+      code: undefined,
+      key: unshifted ?? logical,
+      shift: parsed.shift || !!unshifted,
+    });
+  }
   return normalizeHotkey(step);
 };
 

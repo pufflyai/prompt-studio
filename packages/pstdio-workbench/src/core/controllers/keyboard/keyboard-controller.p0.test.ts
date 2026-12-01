@@ -358,12 +358,26 @@ test("personal shortcuts reject a named key already assigned as a physical key",
   await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Alt+F9" })).rejects.toThrow(
     "Physical action",
   );
+  core.keybindings.registerKeybinding({
+    id: "physical-letter",
+    action: { kind: "command", commandId: "physical-action" },
+    keybinding: "Alt+[KeyB]",
+  });
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Alt+B" })).rejects.toThrow(
+    "Physical action",
+  );
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.2", { keybinding: "Alt+!" })).rejects.toThrow(
+    "assigned",
+  );
 });
 
 test("personal shortcuts reject browser-owned keys", async () => {
   const { core } = setup();
   await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Mod+W" })).rejects.toThrow(
     "Close browser tab",
+  );
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Mod++" })).rejects.toThrow(
+    "Zoom in",
   );
 });
 
@@ -380,12 +394,15 @@ test("concurrent saves preserve both shortcut assignments through async persiste
   });
   const first = "workbench.keyboard.tab.1";
   const second = "workbench.keyboard.tab.2";
-  await Promise.all([
-    core.keyboard.setAssignment(first, { keybinding: "Alt+F8" }),
-    core.keyboard.setAssignment(second, { keybinding: "Alt+F9" }),
-  ]);
-  expect(core.keyboard.getAssignment(first)).toEqual({ keybinding: "Alt+F8" });
-  expect(core.keyboard.getAssignment(second)).toEqual({ keybinding: "Alt+F9" });
+  const firstSave = core.keyboard.setAssignment(first, { keybinding: "Alt+F8" });
+  const secondSave = core.keyboard.setAssignment(second, { keybinding: "Alt+F9" });
+  await Promise.all([firstSave, secondSave, core.dispose()]);
+  const saved = createWorkbench({
+    preferencePersistence: { getValue: (key) => values.get(key), setValue() {} },
+  });
+  expect(saved.keyboard.getAssignment(first)).toEqual({ keybinding: "Alt+F8" });
+  expect(saved.keyboard.getAssignment(second)).toEqual({ keybinding: "Alt+F9" });
+  await saved.dispose();
 });
 
 test("personal shortcuts cannot claim keys used in another view or restore an occupied default", async () => {
