@@ -60,7 +60,7 @@ const withOwner = async <T>(
 
 /** A restored folder becomes the project's folder through the normal attach flow, unless the
  * project already has one here: that folder stays attached and the restored copy stays beside it. */
-const attachRestored =
+export const attachRestored =
   (deps: ProjectsRouteDeps, projectId: string): RecoveryAttach =>
   (path) =>
     withFolderCreation(`project-folder:${projectId}`, () =>

@@ -13,6 +13,8 @@ const copySchema = z.strictObject({
   name: z.string(),
   phase: z.enum(["removing", "cloud-only", "downloading"]),
   automatic: z.literal(true).optional(),
+  /** The new folder a person chose for the project's files when downloading it. */
+  folder: z.string().optional(),
 });
 const rosterSchema = z.strictObject({
   managerOrigin: z.string().transform(serviceAddress),

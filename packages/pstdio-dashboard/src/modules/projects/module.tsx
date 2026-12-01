@@ -283,7 +283,9 @@ export const createProjectsModule = (input: CreateProjectsModuleInput = {}) =>
         input.projectTabs,
         openCloudChoice,
       );
-      const projectOpening = registerProjectOpening(ctx, setupRequests);
+      const projectOpening = registerProjectOpening(ctx, setupRequests, (id) =>
+        openCloudChoice(id, undefined, undefined, { chooseFolder: true }),
+      );
       const initialProjectSelection = registerInitialProjectSelection(
         ctx,
         selectedProjectContext,

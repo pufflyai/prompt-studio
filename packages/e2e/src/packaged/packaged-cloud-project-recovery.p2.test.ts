@@ -105,7 +105,9 @@ test(
         await browserExpect(details.getByText("The sync retry failed.", { exact: false })).toBeVisible();
         phase("sync retry failure checked; release download");
         downloaded = true;
-        // Remount against the released status without starting another native synchronization.
+        // The downloaded project can prepare its managed folder when the Cloud catalog is offline.
+        // The online folder picker is covered by the two-device onboarding test.
+        await page.route(/\/v1\/account\/projects(?:\?.*)?$/, (route) => route.abort("internetdisconnected"));
         await page.reload();
         await browserExpect.poll(() => preparationRequests).toEqual(["open"]);
         await browserExpect(status).toHaveText("Preparing project");
