@@ -44,8 +44,8 @@ type Envelope = { connection_id?: string; subscription_id?: string; data?: unkno
 // this is dead even if the socket never closed, for example after sleep or a stalled proxy.
 const STALL_MS = 30_000;
 
-const watchLiveness = (stallMs: number, stalled: () => void) => {
-  const interval = Math.min(5_000, stallMs / 2);
+const watchLiveness = (stalled: () => void) => {
+  const interval = 5_000;
   let lastEvent = performance.now();
   let lastTick = lastEvent;
   const timer = setInterval(() => {
@@ -53,7 +53,7 @@ const watchLiveness = (stallMs: number, stalled: () => void) => {
     // A late tick means this client was suspended or blocked, so events may be waiting unread.
     if (now - lastTick > 2 * interval) lastEvent = now;
     lastTick = now;
-    if (now - lastEvent < stallMs) return;
+    if (now - lastEvent < STALL_MS) return;
     clearInterval(timer);
     stalled();
   }, interval);
@@ -68,11 +68,7 @@ const watchLiveness = (stallMs: number, stalled: () => void) => {
 
 // Browsers allow six HTTP/1.1 connections per origin. Every open session shares
 // one connection, so a client holds at most the sync stream and this stream.
-export const createSessionStreamTransport = (
-  request: RequestFn,
-  clientOptions: ClientOptions,
-  { stallMs = STALL_MS }: { stallMs?: number } = {},
-) => {
+export const createSessionStreamTransport = (request: RequestFn, clientOptions: ClientOptions) => {
   const subscriptions = new Map<string, Subscription>();
   let connection: Connection | undefined;
   let retiring: Promise<void> | undefined;
@@ -163,7 +159,7 @@ export const createSessionStreamTransport = (
     const { signal } = current.controller;
     connection = current;
     // Subscribers recover from an error; a connection that silently stops would strand them.
-    const liveness = watchLiveness(stallMs, () => fail(current, new Error("Session stream stopped responding")));
+    const liveness = watchLiveness(() => fail(current, new Error("Session stream stopped responding")));
     signal.addEventListener("abort", liveness.stop, { once: true });
     const read = async () => {
       const response = await resolveFetch(clientOptions)(
