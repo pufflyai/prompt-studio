@@ -58,7 +58,7 @@ export const verifyPackagedTerminal = async (page: Page, origin: string, project
   ).toBeVisible();
   await expect(terminalInput).toHaveCount(0);
   await page.goBack();
-  await expect(mainHeader).toBeVisible();
+  await expect(mainTray).toBeVisible();
   await expect(terminalInput).toBeVisible();
   expect(
     await terminalInput.evaluate(

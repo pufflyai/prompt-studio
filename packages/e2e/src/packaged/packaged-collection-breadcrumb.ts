@@ -37,9 +37,9 @@ export const verifyPackagedCollectionBreadcrumb = async (
     .getByRole("tab", { name: title, exact: true });
   await expect(page.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
   const detailUrl = page.url();
+  const pageHeader = page.locator('[data-workbench-panel-header="main"]');
   const move = async () => {
-    await header.focus();
-    await page.keyboard.press("Shift+F10");
+    await pageHeader.press("Shift+F10");
     await page.getByRole("menuitem", { name: "Move to Bottom", exact: true }).click();
     await expect(moved).toBeVisible();
   };

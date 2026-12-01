@@ -18,7 +18,8 @@ test("an invalid drop onto Home preserves the terminal's live view and shell sta
   const originalUrl = page.url();
   const main = page.getByRole("region", { name: "Main", exact: true });
   // Home is tabless even while other panels contain tabs.
-  await expect(page.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
+  const mainTray = page.locator('[data-workbench-tab-tray="main"]');
+  await expect(mainTray).toHaveCount(0);
   await page.getByRole("button", { name: "Show Bottom Panel", exact: true }).click();
   const secondary = page.locator('[data-workbench-panel-header="secondary"]');
   await secondary.getByRole("button", { name: "Add panel", exact: true }).click();
@@ -45,7 +46,7 @@ test("an invalid drop onto Home preserves the terminal's live view and shell sta
   await page.mouse.up();
   const retained = secondary.locator(`[data-workbench-tab="${instanceId}"]`).getByRole("tab");
   await expect(retained).toHaveAttribute("aria-selected", "true");
-  await expect(mainTabs).toHaveCount(0);
+  await expect(mainTray).toHaveCount(0);
   expect(
     await terminal.evaluate(
       (element) => element === (window as Window & { retainedTerminal?: Element }).retainedTerminal,
@@ -59,6 +60,6 @@ test("an invalid drop onto Home preserves the terminal's live view and shell sta
   await expect(secondary.getByRole("tab")).toHaveCount(1);
   await retained.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Reset layout", exact: true }).click();
-  await expect(mainTabs).toHaveCount(0);
+  await expect(mainTray).toHaveCount(0);
   await expect(homePage(page)).toBeVisible();
 });
