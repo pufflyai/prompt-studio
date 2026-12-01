@@ -6,6 +6,7 @@ import { WorkbenchStory } from "../../../examples/workbench-story";
 
 export const createTreeResourceActionsWorkbench = (region: "sidenav" | "main") => {
   const page: PageRef = { extensionId: "preview", kind: "page", id: `tree-actions-${region}` };
+  const ticketPage = { ...page, id: "ticket" };
   const workbench = createWorkbench({ defaultPage: page });
   const ticket: ResourceRef = { type: "ticket", id: "ticket", label: "Write notes" };
   const session: ResourceRef = { type: "session", id: "inactive-session", label: "Inactive session" };
@@ -56,7 +57,13 @@ export const createTreeResourceActionsWorkbench = (region: "sidenav" | "main") =
       canHide: true,
       nodes: [
         { id: "session", label: session.label!, icon: "MessageCircle", resource: session },
-        { id: "ticket", label: ticket.label!, icon: "Component", resource: ticket },
+        {
+          id: "ticket",
+          label: ticket.label!,
+          icon: "Component",
+          resource: ticket,
+          target: { kind: "page", page: ticketPage, resource: ticket },
+        },
         {
           id: "file",
           label: "notes.md",
@@ -96,8 +103,8 @@ export const createTreeResourceActionsWorkbench = (region: "sidenav" | "main") =
       render: () => (
         <Box p="md">
           <Text>
-            Hover the file to see its path. Right-click a ticket, file, or workspace. Right-click the Sidenav background
-            to customize the tree.
+            Right-click a ticket, file, or workspace to see its actions. In the Sidenav, use Copy link on the ticket row
+            to share its destination. Right-click the Sidenav background to customize the tree.
           </Text>
         </Box>
       ),
@@ -114,6 +121,17 @@ export const createTreeResourceActionsWorkbench = (region: "sidenav" | "main") =
       view: { kind: "view", id: region === "main" ? "tree-resource-actions" : "tree-actions-guide" },
       cardinality: "one",
     },
+    slots: [],
+  });
+  workbench.pages.registerPage({
+    id: ticketPage.id,
+    ref: ticketPage,
+    title: "Ticket",
+    modeId: "tree-actions",
+    path: "ticket",
+    parentId: "tree-actions",
+    resource: { kinds: [{ kind: "resource-kind", id: "ticket" }] },
+    main: { kind: "view", view: { kind: "view", id: "tree-actions-guide" }, cardinality: "one" },
     slots: [],
   });
   if (region === "sidenav") {
