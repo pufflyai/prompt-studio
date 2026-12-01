@@ -34,14 +34,14 @@ test("shows custom groups only at the navigation level where they were created",
   };
   const sidenav = page.locator('[data-workbench-region="sidenav"]');
   const search = sidenav.getByRole("option", { name: "Search", exact: true });
-  const rootGroup = await createTreeGroup(page, sidenav, "Project shortcuts");
+  const rootGroup = await createTreeGroup(page, sidenav, search, "Project shortcuts");
 
   await openTicket();
   const back = sidenav.getByRole("button", { name: "Back to project", exact: true });
   await expect(back).toBeVisible();
   await expect(search).toBeVisible();
   await expect(rootGroup).toHaveCount(0);
-  const subnavGroup = await createTreeGroup(page, sidenav, "Ticket shortcuts");
+  const subnavGroup = await createTreeGroup(page, sidenav, search, "Ticket shortcuts");
 
   await back.click();
   await expect(rootGroup).toBeVisible();

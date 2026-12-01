@@ -18,17 +18,13 @@ export const leaveSidenavLevel = (page: Page) =>
     .getByRole("button", { name: "Back to project", exact: true })
     .click();
 
-export const openSidenavPanelMenu = (page: Page) =>
-  page.locator('[data-workbench-panel-drag="sidenav"]').press("Shift+F10");
-
 export const showSidenavEntry = async (page: Page, label: string) => {
   const sidenav = page.locator('[data-workbench-region="sidenav"]');
   await expect(option(sidenav, "Search")).toBeVisible();
   if (await revealTreeEntry(page, sidenav, option(sidenav, label))) return getSidenavEntry(page, label);
-  await openSidenavPanelMenu(page);
-  const visibility = page.getByRole("menuitem", { name: "Hide/show items", exact: true });
-  await expect(visibility).toBeVisible();
-  await visibility.click();
+  await option(sidenav, "Search").click({ button: "right" });
+  await expect(page.getByRole("menu").last()).toBeVisible();
+  await page.getByRole("menuitem", { name: "Hide/show items", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Hide/show items" });
   const show = dialog.getByRole("button", { name: `Show ${label}`, exact: true });
   const hide = dialog.getByRole("button", { name: `Hide ${label}`, exact: true });

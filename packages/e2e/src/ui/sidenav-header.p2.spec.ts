@@ -3,7 +3,7 @@ import { revealTreeEntry } from "../helpers/tree-entry";
 import { expect, type Locator, mergeTests, type Page, test as sessionTest } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { test as notificationTest } from "./helpers/notification-settings";
-import { openSidenavPanelMenu, showSidenavEntry } from "./helpers/sidenav-navigation";
+import { showSidenavEntry } from "./helpers/sidenav-navigation";
 
 const test = mergeTests(notificationTest, sessionTest);
 test.use({ notificationsEnabled: true });
@@ -153,7 +153,7 @@ test("removes and restores owner-scoped collections across project and session p
   await expectSidenavSections(sidenav, allSectionRowNames);
 });
 
-test("customizes the Sidenav and persists section visibility", async ({ page, request }) => {
+test("customizes the Sidenav from any point and persists section visibility", async ({ page, request }) => {
   const project = await createProject(request);
   await waitForTicketsExtension(request, project.id);
   await prepareDashboard(page, project.id);
@@ -163,7 +163,7 @@ test("customizes the Sidenav and persists section visibility", async ({ page, re
   await expect(projectControl(page)).toBeVisible({ timeout: 30_000 });
   await expectSidenavSections(sidenav);
 
-  await openSidenavPanelMenu(page);
+  await row(sidenav, "Search").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Hide/show items" }).click();
   const visibilityDialog = page.getByRole("dialog", { name: "Hide/show items" });
   const hide = (name: string) => visibilityDialog.getByRole("button", { name: `Hide ${name}`, exact: true });
@@ -192,7 +192,7 @@ test("customizes the Sidenav and persists section visibility", async ({ page, re
   await page.keyboard.press("Escape");
   await expect(visibilityDialog).toBeHidden();
 
-  await openSidenavPanelMenu(page);
+  await row(sidenav, "Tickets").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Hide/show items" }).click();
   await hide("Tickets").click();
   await expect(underlyingRow("Tickets")).toHaveCount(0);
@@ -204,7 +204,7 @@ test("customizes the Sidenav and persists section visibility", async ({ page, re
   await expectSidenavSections(sidenav, withoutWorkspaces);
   await expect(row(sidenav, "Workspaces")).toHaveCount(0);
 
-  await openSidenavPanelMenu(page);
+  await row(sidenav, "Search").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Hide/show items" }).click();
   const query = page.getByRole("textbox", { name: "Search navigation items" });
   await query.fill("unmatched label");
