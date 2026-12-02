@@ -30,7 +30,7 @@ export function DeadlineForm(props: DeadlineFormProps) {
         await client.commands["timeline.deadline.update"]({
           deadline: deadline.id,
           ...(dateChanged ? { date } : {}),
-          ...(nameChanged ? { name: label } : {}),
+          ...(nameChanged ? { name: label, literalName: true } : {}),
         });
       onDone();
     } catch (reason) {

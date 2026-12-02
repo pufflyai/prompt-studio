@@ -61,7 +61,7 @@ export function usePlanActions({
     onDrop: dnd.drop,
     onToggle: toggle,
     onRenameDeadline: (deadline, name) =>
-      client.commands["timeline.deadline.update"]({ deadline, name: name || "none" }),
+      client.commands["timeline.deadline.update"]({ deadline, name, literalName: true }),
     onRedate: (deadline, date) => client.commands["timeline.deadline.update"]({ deadline, date }),
     onRenameTrack: (track, name) => client.commands["timeline.track.rename"]({ track, name }),
     onReview,

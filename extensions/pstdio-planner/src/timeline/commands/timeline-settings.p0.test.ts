@@ -31,3 +31,13 @@ test("Timeline settings still show milestones when the Track tag needs repair", 
     deadlines: [milestone!],
   });
 });
+
+test("milestone edits can save a literal name that the CLI uses to clear the field", async () => {
+  const [ctx] = makeCommandArgs({ storage: createMemoryStorage(), params: {} });
+  const milestone = await createDeadlineCommand.run(ctx, { name: "Preview", date: "2026-12-11" });
+  const deadline = milestone!.id;
+  expect(await updateDeadlineCommand.run(ctx, { deadline, name: "none", literalName: true })).toMatchObject({
+    name: "none",
+  });
+  expect(await updateDeadlineCommand.run(ctx, { deadline, name: "none" })).not.toHaveProperty("name");
+});

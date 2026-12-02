@@ -9,11 +9,30 @@ import { createPlanClient } from "../timeline/view/use-plan";
 import { usePlannerQuery } from "../timeline/view/use-planner-query";
 import { renderTicketRoot } from "./view-root";
 
+interface SettingsReadErrorProps {
+  message: string;
+  onRetry: () => void;
+}
+
+function SettingsReadError(props: SettingsReadErrorProps) {
+  const { message, onRetry } = props;
+  return (
+    <Stack gap="sm" align="start">
+      <Text role="alert" color="fg.error">
+        {message}
+      </Text>
+      <Button size="sm" variant="outline" onClick={onRetry}>
+        Retry
+      </Button>
+    </Stack>
+  );
+}
+
 interface SettingsGroupProps {
   title: string;
   addLabel: string;
   emptyLabel: string;
-  error?: string;
+  error?: SettingsReadErrorProps;
   rows: ReactNode[];
   onAdd: () => void;
 }
@@ -27,9 +46,9 @@ function SettingsGroup(props: SettingsGroupProps) {
       </HStack>
       <SimpleCard overflow="hidden">
         {error ? (
-          <Text role="alert" color="fg.error" p="sm">
-            {error}
-          </Text>
+          <Stack p="sm">
+            <SettingsReadError {...error} />
+          </Stack>
         ) : (
           <>
             {rows.length ? rows : <EmptyState title={emptyLabel} size="sm" py="sm" />}
@@ -55,26 +74,18 @@ export function TimelineSettings({ host }: { host: GuestHost }) {
     client,
     client.commands["timeline.settings.read"].query(undefined, { events: [plannerSchemaChanged] }),
   );
+  const trackError = value && "trackError" in value ? value.trackError : undefined;
   return (
     <ScrollArea h="full" minH="0">
       <Stack maxW="3xl" w="full" mx="auto" px="lg" pb="lg" gap="lg">
-        {error ? (
-          <Stack gap="sm" align="start">
-            <Text role="alert" color="fg.error">
-              {String(error)}
-            </Text>
-            <Button size="sm" variant="outline" onClick={() => void retry()}>
-              Retry
-            </Button>
-          </Stack>
-        ) : null}
+        {error ? <SettingsReadError message={String(error)} onRetry={retry} /> : null}
         {value ? (
           <>
             <SettingsGroup
               title="Tracks"
               addLabel="Add track"
               emptyLabel="No tracks"
-              error={"trackError" in value ? value.trackError : undefined}
+              error={trackError ? { message: trackError, onRetry: retry } : undefined}
               onAdd={() => setEditor({ kind: "track" })}
               rows={value.tracks.map((track) => (
                 <ListRow

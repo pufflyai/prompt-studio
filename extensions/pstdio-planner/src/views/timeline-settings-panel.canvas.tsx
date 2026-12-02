@@ -6,7 +6,8 @@ import { useState } from "react";
 import type { Deadline } from "../timeline/contracts";
 import { TimelineSettings } from "./timeline-settings-panel";
 
-const createHost = () => {
+const createHost = (initialTrackError?: string) => {
+  let trackError = initialTrackError;
   let tracks = [
     { id: "track-product", name: "Product" },
     { id: "track-platform", name: "Platform" },
@@ -18,7 +19,13 @@ const createHost = () => {
   let version = 0;
   let requestId: string | undefined;
   let notify: ((payload: unknown) => void) | undefined;
-  const snapshot = () => ({ generation: 1, version, data: { tracks, deadlines }, stale: false, fetching: false });
+  const snapshot = () => ({
+    generation: 1,
+    version,
+    data: { tracks: trackError ? [] : tracks, trackError, deadlines },
+    stale: false,
+    fetching: false,
+  });
   return {
     extensionId: "pstdio.planner",
     propsStore: {
@@ -38,6 +45,10 @@ const createHost = () => {
       if (method === "commands.query") {
         if (input.operation === "close") return;
         if (input.operation === "observe") requestId = input.requestId;
+        if (input.operation === "refresh" && trackError) {
+          trackError = undefined;
+          version++;
+        }
         return snapshot();
       }
       const { track, deadline, date, name } = input.params ?? {};
@@ -66,8 +77,9 @@ const createHost = () => {
   } as unknown as GuestHost;
 };
 
-const TimelineSettingsPreview = () => {
-  const [host] = useState(createHost);
+const TimelineSettingsPreview = (props: { trackError?: string }) => {
+  const { trackError } = props;
+  const [host] = useState(() => createHost(trackError));
   return (
     <ChakraProvider value={psTheme}>
       <Box h="600px">
@@ -83,3 +95,5 @@ export default {
 } satisfies CanvasMeta<typeof TimelineSettingsPreview>;
 
 export const Default = {};
+
+export const TracksUnavailable = { args: { trackError: "Could not load tracks." } };
