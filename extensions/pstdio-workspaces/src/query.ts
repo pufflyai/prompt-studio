@@ -4,7 +4,7 @@ import type {
   KanbanRendererAttributeDescriptor,
   ResourceListRendererRow,
 } from "@pstdio/sdk/extensions";
-import { resourceKey } from "@pstdio/sdk/extensions";
+import { l10n, resourceKey } from "@pstdio/sdk/extensions";
 import { type Device, deviceGroupAttribute, workspaceDeviceGroups } from "./device-groups";
 import { sessionTarget, workspaceKind, workspaceResource, workspaceTarget } from "./model";
 import { relatedChips } from "./related-chips";
@@ -54,9 +54,10 @@ export const queryWorkspaces = async (ctx: ExtensionContextBase) => {
     readDevices(ctx),
   ]);
   const { deviceOptions, groupOptions, groupIdByDevice } = workspaceDeviceGroups(devices, workspaces, rosterAvailable);
+  const deviceLabel = l10n("device.label", "Device");
   const attributes: KanbanRendererAttributeDescriptor[] = [
-    { id: "device", label: "Device", filterable: true, type: { kind: "enum", options: deviceOptions } },
-    { id: deviceGroupAttribute, label: "Device", groupable: true, type: { kind: "enum", options: groupOptions } },
+    { id: "device", label: deviceLabel, filterable: true, type: { kind: "enum", options: deviceOptions } },
+    { id: deviceGroupAttribute, label: deviceLabel, groupable: true, type: { kind: "enum", options: groupOptions } },
     {
       id: "type",
       label: "Type",
