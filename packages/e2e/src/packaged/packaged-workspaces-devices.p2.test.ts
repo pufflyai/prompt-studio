@@ -280,10 +280,10 @@ test(
         });
         progress("query device groups and workspace history");
         const data = await second.query();
-        const device = data.attributes!.find((field) => field.id === "device")!;
-        if (device.type.kind !== "enum") throw new Error("Device groups are unavailable");
-        expect(device.type.options[0]!.value).toBe(second.id);
-        expect(device.type.options[0]!.contextMenuActions).toContainEqual(
+        const deviceGroup = data.attributes!.find((field) => field.id === "deviceGroup")!;
+        if (deviceGroup.type.kind !== "enum") throw new Error("Device groups are unavailable");
+        expect(deviceGroup.type.options[0]!.value).toBe(second.id);
+        expect(deviceGroup.type.options[0]!.contextMenuActions).toContainEqual(
           expect.objectContaining({
             id: "create",
             action: {
