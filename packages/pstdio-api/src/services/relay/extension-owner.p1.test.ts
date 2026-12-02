@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defaultLocalWorkspaceCapabilities } from "pstdio-db";
+import { createLiveConnection, type LiveConnection } from "pstdio-sync/relay";
 import * as mountWatcher from "../../features/extensions/artifact-mount-watch/mount-watcher";
 import { loadExtensionSource } from "../../features/extensions/extension-runtime";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
@@ -313,6 +314,7 @@ const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
   const peer = documentPeer();
   const controller = new AbortController();
   let relay: RelayOwner | undefined;
+  let live: LiveConnection | undefined;
   let refreshes = 0;
   let cappedWatch: ReturnType<typeof spyOn<typeof mountWatcher, "watchArtifactMount">> | undefined;
   let folderLimitFlushed = false;
@@ -382,9 +384,22 @@ const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
         }),
       );
     }
-    const firstExpiry = Date.now() + 1_500;
-    let grants = 0;
+    let keepRenewing = true;
+    let readyCount = 0;
+    live = createLiveConnection({
+      origin: peer.origin,
+      projectId: project.id,
+      signal: controller.signal,
+      access: async () => ({
+        token: "fixture",
+        expiresAt: new Date(Date.now() + (keepRenewing ? 1_500 : 60_000)).toISOString(),
+      }),
+    });
+    live.listen((event) => {
+      if (event.type === "ready") readyCount++;
+    });
     relay = await startRelayExtension({
+      live,
       config: {
         accountId: "owner",
         workbenchId: project.id,
@@ -399,10 +414,7 @@ const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
       signal: controller.signal,
       contextKey: "fixture",
       statusChanged: () => {},
-      access: async () => ({
-        token: `grant-${++grants}`,
-        expiresAt: new Date(Date.now() < firstExpiry ? firstExpiry : Date.now() + 60_000).toISOString(),
-      }),
+      access: async () => ({ token: "fixture", expiresAt: new Date(Date.now() + 60_000).toISOString() }),
     });
     await waitFor(async () => (await records.read('["artifact-file","documents/saved.txt"]')).exists);
     await waitFor(async () => !(await relay!.status()).busy);
@@ -411,23 +423,27 @@ const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
       await waitFor(() => folderLimitFlushed);
       await waitFor(async () => !(await relay!.status()).busy);
       await writeFile(join(unwatchedFolder, "changed.txt"), "Written outside watch coverage");
-      await waitFor(async () => (await records.read('["artifact-file","documents/unwatched/changed.txt"]')).exists);
-      expect(grants).toBeGreaterThan(1);
-      return;
     }
-    const settled = refreshes;
-    await Bun.sleep(Math.max(0, firstExpiry - Date.now()) + 500);
-    await waitFor(async () => !(await relay!.status()).busy && (await relay!.status()).connected);
-    await Bun.sleep(200);
-    expect(refreshes).toBe(settled);
-    await writeFile(join(documentsRoot, "after-renewal.txt"), "Written after the renewal");
-    await waitFor(async () => (await records.read('["artifact-file","documents/after-renewal.txt"]')).exists);
+    const settledRefreshes = refreshes;
+    const settledConnections = readyCount;
+    keepRenewing = false;
+    await waitFor(async () => {
+      const status = await relay!.status();
+      return readyCount > settledConnections && status.connected && !status.busy;
+    });
+    if (incompleteWatch) {
+      expect((await records.read('["artifact-file","documents/unwatched/changed.txt"]')).exists).toBe(true);
+    } else {
+      expect(refreshes).toBe(settledRefreshes);
+      await writeFile(join(documentsRoot, "after-renewal.txt"), "Written after the renewal");
+      await waitFor(async () => (await records.read('["artifact-file","documents/after-renewal.txt"]')).exists);
+    }
   } finally {
     cappedWatch?.mockRestore();
     mounts.mockRestore();
     relay?.close();
     controller.abort();
-    await relay?.done;
+    await Promise.all([relay?.done, live?.done]);
     await app.close();
     await peer.close();
     await rm(root, { recursive: true, force: true });
