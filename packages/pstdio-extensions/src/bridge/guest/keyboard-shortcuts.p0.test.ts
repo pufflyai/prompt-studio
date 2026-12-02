@@ -182,4 +182,19 @@ test("a symbol chord fires when the layout needs Shift to type the symbol", () =
   target.dispatchEvent(keydown("/", { code: "Digit7", metaKey: true, shiftKey: true }));
   target.dispatchEvent(keydown("?", { code: "Slash", metaKey: true, shiftKey: true }));
   expect(requests).toEqual([{ id: "help", repeat: false }]);
+  const rebound = new EventTarget();
+  const fired: string[] = [];
+  installKeyboardShortcuts(
+    rebound,
+    () => [
+      { id: "number", key: "7", metaKey: true, shiftKey: true },
+      { id: "slash", key: "/", altKey: true, shiftKey: true },
+      { id: "question", key: "?", altKey: true },
+    ],
+    (request) => fired.push(request.id),
+  );
+  rebound.dispatchEvent(keydown("/", { code: "Digit7", metaKey: true, shiftKey: true }));
+  rebound.dispatchEvent(keydown("?", { code: "Slash", altKey: true, shiftKey: true }));
+  rebound.dispatchEvent(keydown("/", { code: "Digit7", altKey: true, shiftKey: true }));
+  expect(fired).toEqual(["number", "question", "slash"]);
 });

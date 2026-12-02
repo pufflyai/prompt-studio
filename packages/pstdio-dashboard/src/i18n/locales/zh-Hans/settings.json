@@ -70,5 +70,16 @@
     "switchBackNote": "切换回稳定版后，会保留当前版本，直到有更新的稳定版发布。",
     "currentVersion": "当前版本",
     "saveError": "无法更改更新渠道。"
+  },
+  "keyboardShortcuts": {
+    "action": "操作",
+    "search": "搜索操作…",
+    "select": "选择操作",
+    "keys": "快捷键",
+    "example": "输入快捷键，例如 Alt+F9。",
+    "restore": "恢复默认值",
+    "unavailable": "此快捷键已不可用。",
+    "invalidChord": "请输入一个组合键，例如 Alt+F9。",
+    "reserved": "此快捷键用于打开设置。"
   }
 }

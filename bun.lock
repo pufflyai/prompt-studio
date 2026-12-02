@@ -893,6 +893,7 @@
         "@pstdio/sdk": "workspace:*",
         "@pstdio/ui": "workspace:*",
         "@pstdio/workbench": "workspace:*",
+        "@tanstack/hotkeys": "0.30.0",
         "@tanstack/react-db": "^0.1.74",
         "@tanstack/react-query": "^5.90.21",
         "bippy": "0.6.1",

@@ -35,6 +35,9 @@ const NAMED_KEYS = new Map<string, string>([
   ["pgdn", "PageDown"],
 ]);
 
+/** Keys accepted by the personal shortcut text field. Provider declarations can use additional device keys. */
+export const isShortcutInputKey = (key: string) => Array.from(key).length === 1 || NAMED_KEYS.has(key.toLowerCase());
+
 /** Spells every named key in a chord or space-separated sequence the way the matcher expects. */
 export const withNamedKeyCase = (chord: string) =>
   chord

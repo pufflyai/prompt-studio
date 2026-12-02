@@ -70,5 +70,16 @@
     "switchBackNote": "안정 버전으로 되돌려도 더 새로운 안정 버전이 나올 때까지 이 버전을 유지합니다.",
     "currentVersion": "현재 버전",
     "saveError": "업데이트 채널을 변경하지 못했습니다."
+  },
+  "keyboardShortcuts": {
+    "action": "작업",
+    "search": "작업 검색…",
+    "select": "작업 선택",
+    "keys": "단축키",
+    "example": "단축키를 입력하세요. 예: Alt+F9",
+    "restore": "기본값 복원",
+    "unavailable": "이 단축키는 더 이상 사용할 수 없습니다.",
+    "invalidChord": "Alt+F9처럼 키 조합 하나를 입력하세요.",
+    "reserved": "이 단축키는 설정을 엽니다."
   }
 }
