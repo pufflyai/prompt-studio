@@ -298,6 +298,10 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
 };
 
 test.describe("packaged extension webviews", () => {
+  // Each case starts a packaged runtime and installs its extensions before long UI journeys.
+  // The session-tabs journey makes ~300 browser actions and took 125 s on the 8-CPU Linux
+  // cloud host (75 s on GitHub Actions); the documents journey took 119 s there.
+  test.describe.configure({ timeout: 240_000 });
   for (const browserCase of webviewBrowsers) {
     const browserAvailable = existsSync(browserCase.type.executablePath());
     const browserTest = browserAvailable || REQUIRE_WEBVIEW_BROWSERS ? test : test.skip;
