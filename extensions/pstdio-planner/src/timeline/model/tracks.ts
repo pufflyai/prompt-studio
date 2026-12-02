@@ -20,7 +20,14 @@ export function trackLayout(list: Track[], grouped = true) {
   return { list, indexOf, grouped };
 }
 
-export function buildTracks(property: PlanTag | undefined, _rows: PlanRow[]) {
-  // Empty lanes must stay available after collapsing or paging away their tickets.
-  return trackLayout([...(property ? trackOptions(property) : []), unassignedTrack], Boolean(property));
+export function buildTracks(property: PlanTag | undefined, rows: PlanRow[], collapsed: readonly string[] = []) {
+  const list = property ? trackOptions(property) : [];
+  // Retain a collapsed Unassigned lane so its hidden tickets can be expanded again.
+  if (
+    !list.length ||
+    collapsed.includes(unassignedTrack.id) ||
+    rows.some(({ trackId }) => !list.some(({ id }) => id === trackId))
+  )
+    list.push(unassignedTrack);
+  return trackLayout(list, Boolean(property));
 }

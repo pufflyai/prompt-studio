@@ -52,11 +52,11 @@ describe("visibleTracks", () => {
       "docs",
       "unassigned",
     ]);
-    expect(ids([plan(["api"]), all(), fields])).toEqual(["api", "ui", "docs", "unassigned"]);
+    expect(ids([plan(["api"]), all(), fields])).toEqual(["api", "ui", "docs"]);
   });
 
   test("keeps an empty unassigned lane available so collapsed work can be expanded", () => {
-    expect(ids([plan(["api"]), all(), fields])).toContain("unassigned");
+    expect(ids([plan(["api"]), all(), fields, ["unassigned"]])).toContain("unassigned");
   });
 
   test("ungrouped work has no collapsible group header", () => {

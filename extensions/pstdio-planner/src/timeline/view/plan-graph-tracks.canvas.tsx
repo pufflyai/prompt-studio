@@ -10,7 +10,7 @@ import { buildPlan } from "../model/build-plan";
 import { PlanGraph } from "./plan-graph";
 import { relationsFor, useViewSections } from "./plan-state";
 import { TimelineDisplayMenu } from "./timeline-display-menu";
-import { TimelinePresentationProvider } from "./timeline-presentation";
+import { TimelinePresentationProvider, useTimelinePresentation } from "./timeline-presentation";
 import { visibleTracks } from "./visible-tracks";
 
 const track: PlanTag = {
@@ -87,7 +87,8 @@ const fields: AttributeDescriptor[] = [
 ];
 function TrackGraphStory(props: { filter: ViewFilterGroup; selectedId?: string; height?: number }) {
   const { filter, selectedId, height = 640 } = props;
-  const tracks = visibleTracks(plan, filter, fields);
+  const presentation = useTimelinePresentation();
+  const tracks = visibleTracks(plan, filter, fields, presentation.value.collapsedTracks);
   const visibleIds = rows.filter((row) => tracks.list.some(({ id }) => id === (row.trackId ?? "unassigned")));
   const { sections, toggle } = useViewSections(plan, new Set(visibleIds.map(({ id }) => id)));
   return (

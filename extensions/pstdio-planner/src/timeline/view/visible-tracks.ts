@@ -47,9 +47,14 @@ const groupTruth = (
 };
 
 // A column stays visible unless the filter rejects every ticket that could be in it.
-export function visibleTracks(plan: Plan | undefined, filter: ViewFilterGroup, fields: AttributeDescriptor[]) {
+export function visibleTracks(
+  plan: Plan | undefined,
+  filter: ViewFilterGroup,
+  fields: AttributeDescriptor[],
+  collapsed: readonly string[] = [],
+) {
   const property = plan?.trackProperty;
-  const tracks = buildTracks(property, plan?.sections.flatMap(({ rows }) => rows) ?? []);
+  const tracks = buildTracks(property, plan?.sections.flatMap(({ rows }) => rows) ?? [], collapsed);
   // A multi-select lane can contain rows with additional tag values, so one value cannot rule it out.
   if (!property || property.type === "multi_select") return tracks;
   const attributeId = ticketTagAttributeId(property);

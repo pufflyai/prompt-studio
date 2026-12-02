@@ -269,7 +269,7 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
     await valid.execute("auto-build.configure", { enabled: false, prompt: "Check equation \\( x^2 + y^2 \\)." });
     expect(await moduleStatus(host, valid.id, "ticket-tags-settings")).toEqual({ status: 200, body: "" });
 
-    // A valid Track cannot hide a missing module behind a schema error.
+    // A populated project must serve its complete Timeline module.
     expect(await moduleStatus(host, valid.id, "timeline")).toEqual({ status: 200, body: "" });
     browser = await chromium.launch(PROVISIONED_CHROMIUM);
     const context = await browser.newContext();
@@ -280,6 +280,12 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
     await signInBrowser(page, started.descriptor);
     await expectImmediateTicketProperty(page, valid.execute, host.baseUrl, valid.id);
     let timeline = await openTimeline(page, host, valid.id);
+    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
+    await timeline
+      .getByRole("group", { name: "Group by tag" })
+      .getByRole("button", { name: "Track", exact: true })
+      .click();
+    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
     await expect(timeline.getByText("Product", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await expect(timeline.getByText("Seeded ticket 0", { exact: true })).toBeVisible();
     await expectTimelineStyles(timeline);
@@ -305,7 +311,9 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
     await expect(focusedTab).toHaveAttribute("aria-selected", "true");
     const preferenceResponse = await selectionSaved;
     const preference = (await preferenceResponse.json()) as { value: Record<string, string> };
-    const stateKey = Object.keys(preference.value).find((key) => key.includes(valid.id))!;
+    const stateKey = Object.keys(preference.value).find((key) =>
+      key.includes(`pstdio.planner.timeline-views:${valid.id}`),
+    )!;
     const restored = JSON.parse(preference.value[stateKey]!);
     restored.state.settings.displayProperties.push("reviewRequests", "default-human-requested");
     await saveTimelinePreference(host, preferenceResponse.url(), {
