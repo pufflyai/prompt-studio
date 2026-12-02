@@ -155,8 +155,9 @@ export const createHarnessRegistryService = (input: {
     createHarnessSessionResources({
       onError: (err) => apiLogger.error({ err, event: "harness.session_cleanup.error" }, "Idle session cleanup failed"),
     });
-  const lifecycle = createHarnessRegistryLifecycle((records, sourceForRecord) =>
-    createHarnessRegistry(records, buildContext(sourceForRecord), resources),
+  const lifecycle = createHarnessRegistryLifecycle(
+    (records, sourceForRecord) => createHarnessRegistry(records, buildContext(sourceForRecord), resources),
+    (err) => apiLogger.warn({ err, event: "harness.worker_cleanup.error" }, "Retired harness worker cleanup failed"),
   );
   let closed = false;
   let resolutionGeneration = 0;
