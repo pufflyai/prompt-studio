@@ -120,7 +120,7 @@ export async function* ticketRecordPages(
     if (!page.records.length) return;
     // The record API accepts at most 100 full records per read.
     for (let offset = 0; offset < page.records.length; offset += 100) {
-      const ids = page.records.slice(offset, offset + 100).map(({ recordId }) => recordId);
+      const ids = page.records.slice(offset, offset + 100);
       const rows = await readTicketRows(storage, ids);
       yield rows.flatMap((row) => (row ? [readTicketTags(row)] : []));
     }
