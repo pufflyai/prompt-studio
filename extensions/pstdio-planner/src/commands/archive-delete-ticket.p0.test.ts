@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { createTicketFile, updateTicketFile } from "../data/file-operations";
 import { runTicketsQuery } from "../data/query.fixture";
-import { ticketContext, ticketsCollection } from "../data/ticket-context.fixture";
+import { seedTicketIdentity, ticketContext, ticketsCollection } from "../data/ticket-context.fixture";
 import { plannerTicketsChanged } from "../events";
 import { reviewRequestCleanupHook } from "../hooks/review-request-cleanup";
 import { gateCleanup } from "../timeline/commands/gate-cleanup";
@@ -213,6 +213,59 @@ describe("deleteTicketCommand", () => {
       ...makeCommandArgs({ storage, params: {}, overrides: { resource: { type: "ticket", id: created.id } } }),
     );
 
+    expect(await blobs.list()).toEqual([]);
+  });
+});
+
+describe("direct legacy ticket deletion", () => {
+  test.each(["legacy", "T-1"])("retries stored file cleanup for %s", async (ref) => {
+    const storage = createMemoryStorage();
+    await storage.migrate(4, async () => {});
+    const ticketId = "legacy";
+    await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Legacy" });
+    const gates = storage.collection("timeline.agent-gates");
+    const requests = storage.collection("planner-review-requests");
+    await gates.put(ticketId, { ticketId });
+    await requests.put("request", { id: "request", ticketId });
+    const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: ticketId } }).files;
+    await blobs.put({ name: "notes.md", data: new TextEncoder().encode("Ticket notes") });
+    let fail = true;
+    const override = {
+      ...storage,
+      canMigrate: async () => false,
+      migrate: async () => {},
+      scope: (scope: Parameters<typeof storage.scope>[0]) => {
+        const scoped = storage.scope(scope);
+        if (scope.type !== "resource") return scoped;
+        return {
+          ...scoped,
+          files: {
+            ...scoped.files,
+            delete: async (id: string) => {
+              if (fail) throw new Error("Temporary file deletion failure");
+              return scoped.files.delete(id);
+            },
+          },
+        };
+      },
+    };
+    seedTicketIdentity(override, { id: ticketId, shorthand: "T-1" });
+    const [ctx] = makeCommandArgs({ storage: override, params: {}, overrides: { source: "cli" } });
+    const params = { id: ref } as never;
+    ctx.events.emit = async (_event, payload) => {
+      const change = payload as Parameters<typeof reviewRequestCleanupHook.run>[1];
+      await reviewRequestCleanupHook.run(ctx as never, change);
+      await gateCleanup.run(ctx as never, change);
+      return { delivered: 2 };
+    };
+
+    await expect(deleteTicketCommand.run(ctx, params)).rejects.toThrow("Temporary file deletion failure");
+    expect(await storage.collection("tickets").get(ticketId)).toBeUndefined();
+    fail = false;
+    await expect(deleteTicketCommand.run(ctx, params)).resolves.toEqual({ id: ticketId });
+
+    expect(await gates.get(ticketId)).toBeUndefined();
+    expect(await requests.get("request")).toBeUndefined();
     expect(await blobs.list()).toEqual([]);
   });
 });
