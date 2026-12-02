@@ -3,7 +3,7 @@ import type { ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions"
 export { TICKET_KEY_PREFIX, TICKETS_COLLECTION, ticketRecordId } from "./ticket-record-address";
 
 import { migratePlannerStorage } from "./migrate-storage";
-import { legacyTicketAddress } from "./storage-indexes";
+import { hasLegacyTicket, legacyTicketAddress } from "./storage-indexes";
 import { liveRecord, ticketRecordId } from "./ticket-record-address";
 import { readTicketTags, type StoredTicketRecord, writeTicketTags } from "./ticket-tag-storage";
 import type { StoredTicket } from "./types";
@@ -80,7 +80,7 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     await migratePlannerStorage({ storage });
     // A surviving collection item wins collisions. Once the collection is empty, the same
     // API redirects through the move marker and normal record operations can handle the ticket.
-    if (await collection().read(id)) return !!(await legacyTicketAddress(storage, id));
+    if (await collection().read(id)) return hasLegacyTicket(storage, id);
     if (await storage.canMigrate()) return false;
     // Before the marker, an override keeps an existing native ticket at its address and
     // creates a new ticket through the legacy collection so it follows the eventual move.
@@ -98,7 +98,7 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     read: async (id: string) => {
       await migratePlannerStorage({ storage });
       const legacy = await collection().read(id);
-      if (legacy && (await legacyTicketAddress(storage, id))) {
+      if (legacy && (await hasLegacyTicket(storage, id))) {
         return { revision: legacy.revision, stored: legacy.value, value: readTicketTags(legacy.value), legacy: true };
       }
       const { record, stored } = await observe(id);

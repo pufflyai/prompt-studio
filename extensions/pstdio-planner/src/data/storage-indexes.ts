@@ -62,11 +62,20 @@ export const preparePlannerIndexes = async (storage: ExtensionStorageApi) => {
   return run;
 };
 
-export const legacyTicketAddress = async (storage: ExtensionStorageApi, id: string) => {
+const legacyTicketFilter = (id: string) => ({
+  index: probe.name,
+  where: { field: "id", op: "eq" as const, value: id },
+});
+
+export const hasLegacyTicket = async (storage: ExtensionStorageApi, id: string) => {
   await preparePlannerIndexes(storage);
+  return (await storage.records.aggregate(legacyTicketFilter(id))).count > 0;
+};
+
+export const legacyTicketAddress = async (storage: ExtensionStorageApi, id: string) => {
+  if (!(await hasLegacyTicket(storage, id))) return undefined;
   const { records } = await storage.records.query({
-    index: probe.name,
-    where: { field: "id", op: "eq", value: id },
+    ...legacyTicketFilter(id),
     fields: [],
     limit: 1,
   });
