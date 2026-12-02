@@ -62,11 +62,15 @@ export const preparePlannerIndexes = async (storage: ExtensionStorageApi) => {
   return run;
 };
 
-export const hasLegacyTicket = async (storage: ExtensionStorageApi, id: string) => {
+export const legacyTicketAddress = async (storage: ExtensionStorageApi, id: string) => {
   await preparePlannerIndexes(storage);
-  return (
-    (await storage.records.aggregate({ index: probe.name, where: { field: "id", op: "eq", value: id } })).count > 0
-  );
+  const { records } = await storage.records.query({
+    index: probe.name,
+    where: { field: "id", op: "eq", value: id },
+    fields: [],
+    limit: 1,
+  });
+  return records[0]?.recordId;
 };
 
 export const boardTicketIndex = async (storage: ExtensionStorageApi) =>

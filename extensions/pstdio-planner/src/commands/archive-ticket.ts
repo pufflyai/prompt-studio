@@ -8,6 +8,7 @@ import {
 import { linkedWorkspacePage } from "../data/linked-workspaces";
 import { findStoredTicket } from "../data/resolve";
 import { ticketWithCurrentTitle, withTicketIdentity } from "../data/ticket-identity";
+import { isLegacyTicketAddress } from "../data/ticket-record-address";
 import { changeTicketRecord } from "../data/ticket-records";
 import { ticketSelectionPage } from "../data/ticket-selection";
 import { withTicketTagIds } from "../data/ticket-tags";
@@ -66,14 +67,17 @@ const archiveSelectedTickets = (
       let current = selected;
       for (;;) {
         if (!current.length) return [];
-        // Tickets are records since storage version 5, so the archive fields sit at the record root.
+        const updatedAt = new Date().toISOString();
         const outcome = await ctx.storage.records.commitIfCurrent({
           operationId: ctx.storage.ids.create(),
-          edits: current.map(({ recordId, revision }) => ({
-            recordId,
-            expectedRevision: revision,
-            set: { "/archived": true, "/updatedAt": new Date().toISOString() },
-          })),
+          edits: current.map(({ recordId, revision, fields }) => {
+            const prefix = isLegacyTicketAddress(ctx.storage, String(fields.id), recordId) ? "/value" : "";
+            return {
+              recordId,
+              expectedRevision: revision,
+              set: { [`${prefix}/archived`]: true, [`${prefix}/updatedAt`]: updatedAt },
+            };
+          }),
         });
         if (outcome) {
           if (outcome.state === "refused" || outcome.state === "needs-attention")

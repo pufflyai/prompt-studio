@@ -4,6 +4,8 @@ import { createTicketFile, updateTicketFile } from "../data/file-operations";
 import { runTicketsQuery } from "../data/query.fixture";
 import { ticketContext, ticketsCollection } from "../data/ticket-context.fixture";
 import { plannerTicketsChanged } from "../events";
+import { reviewRequestCleanupHook } from "../hooks/review-request-cleanup";
+import { gateCleanup } from "../timeline/commands/gate-cleanup";
 import { queuedRun } from "./archive-context.fixture";
 import { archiveTicketCommand } from "./archive-ticket";
 import { makeCommandArgs } from "./command-context.fixture";
@@ -104,6 +106,46 @@ describe("deleteTicketCommand", () => {
     expect(await blobs.list()).toEqual([]);
     await expect(deleteTicketCommand.run(ctx, {})).resolves.toEqual({ id: ticket.id });
     expect(jobs).toEqual([ticket.id]);
+  });
+
+  test("dashboard deletion cleans up a legacy ticket while its publication move is pending", async () => {
+    const storage = createMemoryStorage();
+    await storage.migrate(4, async () => {});
+    const ticketId = "legacy";
+    await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Legacy" });
+    const gateRecords = storage.collection("timeline.agent-gates");
+    const requests = storage.collection("planner-review-requests");
+    await gateRecords.put(ticketId, { ticketId });
+    await requests.put("request", { id: "request", ticketId });
+    const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: ticketId } }).files;
+    await blobs.put({ name: "notes.md", data: new TextEncoder().encode("Legacy ticket notes") });
+    const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
+    const [ctx] = makeCommandArgs({
+      storage: override,
+      params: {},
+      overrides: { source: "dashboard", resource: { type: "ticket", id: ticketId } },
+    });
+    let cleanup: Promise<unknown> | undefined;
+    ctx.automation.enqueue = async ({ input }) => {
+      cleanup = Promise.resolve(
+        cleanupDeletedTicketCommand.run(ctx, input.params as Parameters<typeof cleanupDeletedTicketCommand.run>[1]),
+      );
+      return queuedRun();
+    };
+    ctx.events.emit = async (_event, payload) => {
+      const change = payload as Parameters<typeof reviewRequestCleanupHook.run>[1];
+      await reviewRequestCleanupHook.run(ctx as never, change);
+      await gateCleanup.run(ctx as never, change);
+      return { delivered: 2 };
+    };
+
+    await expect(deleteTicketCommand.run(ctx, {})).resolves.toEqual({ id: ticketId });
+    await cleanup;
+
+    expect(await storage.collection("tickets").get(ticketId)).toBeUndefined();
+    expect(await gateRecords.get(ticketId)).toBeUndefined();
+    expect(await requests.get("request")).toBeUndefined();
+    expect(await blobs.list()).toEqual([]);
   });
 
   test("dashboard deletion leaves the ticket live if cleanup cannot be queued", async () => {

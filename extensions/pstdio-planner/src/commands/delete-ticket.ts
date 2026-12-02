@@ -2,7 +2,8 @@ import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { ticketsCollection } from "../data/collections";
 import { findStoredTicket } from "../data/resolve";
 import { deleteTicketBlobs } from "../data/ticket-file-content";
-import { ticketRecordId, ticketRecords } from "../data/ticket-records";
+import { isLegacyTicketAddress } from "../data/ticket-record-address";
+import { isDeletedTicket, ticketRecords } from "../data/ticket-records";
 import { queueTicketWrite } from "../data/ticket-write-queue";
 import { emitPlannerTicketsChanged } from "../events";
 import { ticketMenuSlots } from "../resource-kinds";
@@ -15,12 +16,11 @@ export const cleanupDeletedTicketCommand = defineCommand({
   title: "Clean up deleted ticket",
   mutating: true,
   automation: true,
-  params: { ticketId: params.text({ required: true }) },
-  async run(ctx, { ticketId }) {
+  params: { ticketId: params.text({ required: true }), legacyRecordId: params.text() },
+  async run(ctx, { ticketId, legacyRecordId }) {
     await queueTicketWrite(ticketId, async () => {
-      const record = await ctx.storage.records.read(ticketRecordId(ctx.storage, ticketId));
-      if (!record.deleted) return;
-      await emitPlannerTicketsChanged(ctx, { ticketId, deleted: true });
+      if (!(await isDeletedTicket(ctx.storage, ticketId, legacyRecordId))) return;
+      await emitPlannerTicketsChanged(ctx, { ticketId, deleted: true, ...(legacyRecordId ? { legacyRecordId } : {}) });
       // The linked workspaces are discovered before removing the ticket's anchor links.
       await deleteUnusedLinkedWorkspaces(ctx, [{ id: ticketId }]);
       await ctx.resources.removed({ type: "ticket", id: ticketId });
@@ -48,12 +48,17 @@ export const deleteTicketCommand = defineCommand({
     if (ctx.source === "dashboard") {
       if (!ref) throw new Error("A ticket ID is required to delete a ticket.");
       const found = await queueTicketWrite(ref, () =>
-        ticketRecords(ctx.storage).delete(ref, async () => {
+        ticketRecords(ctx.storage).delete(ref, async (recordId) => {
           // Admit the durable job before committing. The job waits on this ticket's queue
           // and checks the tombstone, so a failed commit never removes a live ticket's data.
           await ctx.automation.enqueue({
             command: cleanupDeletedTicketCommand.ref,
-            input: { params: { ticketId: ref } },
+            input: {
+              params: {
+                ticketId: ref,
+                ...(isLegacyTicketAddress(ctx.storage, ref, recordId) ? { legacyRecordId: recordId } : {}),
+              },
+            },
             key: `delete-cleanup:${ctx.storage.ids.create()}`,
           });
         }),
@@ -63,10 +68,14 @@ export const deleteTicketCommand = defineCommand({
     }
     const ticket = await findStoredTicket(ctx, ref);
     const id = ticket?.id ?? ref;
-    await ticketsCollection(ctx).delete(id);
+    const recordId = await ticketsCollection(ctx).delete(id);
     if (ticket) await deleteUnusedLinkedWorkspaces(ctx, [ticket]);
     await ctx.resources.removed({ type: "ticket", id });
-    await emitPlannerTicketsChanged(ctx, { ticketId: id, deleted: true });
+    await emitPlannerTicketsChanged(ctx, {
+      ticketId: id,
+      deleted: true,
+      ...(recordId && isLegacyTicketAddress(ctx.storage, id, recordId) ? { legacyRecordId: recordId } : {}),
+    });
     return { id };
   },
 });

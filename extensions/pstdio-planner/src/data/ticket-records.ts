@@ -3,7 +3,7 @@ import type { ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions"
 export { TICKET_KEY_PREFIX, TICKETS_COLLECTION, ticketRecordId } from "./ticket-record-address";
 
 import { migratePlannerStorage } from "./migrate-storage";
-import { hasLegacyTicket } from "./storage-indexes";
+import { legacyTicketAddress } from "./storage-indexes";
 import { liveRecord, ticketRecordId } from "./ticket-record-address";
 import { readTicketTags, type StoredTicketRecord, writeTicketTags } from "./ticket-tag-storage";
 import type { StoredTicket } from "./types";
@@ -69,18 +69,11 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     await migratePlannerStorage({ storage });
     // A surviving collection item wins collisions. Once the collection is empty, the same
     // API redirects through the move marker and normal record operations can handle the ticket.
-    if (await collection().read(id)) return hasLegacyTicket(storage, id);
+    if (await collection().read(id)) return !!(await legacyTicketAddress(storage, id));
     if (await storage.canMigrate()) return false;
     // Before the marker, an override keeps an existing native ticket at its address and
     // creates a new ticket through the legacy collection so it follows the eventual move.
     return !live(await storage.records.read(ticketRecordId(storage, id)));
-  };
-  const deleteLegacy = async (id: string, beforeCommit?: () => Promise<void>) => {
-    const legacy = collection();
-    const observed = await legacy.get(id);
-    if (!observed) return false;
-    await beforeCommit?.();
-    return legacy.deleteIfValue(id, observed);
   };
   return {
     get: async (id: string) => {
@@ -92,12 +85,13 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
       return stored && readTicketTags(stored);
     },
     read: async (id: string) => {
-      if (await useCollection(id)) {
-        const row = await collection().read(id);
-        return row && { revision: row.revision, stored: row.value, value: readTicketTags(row.value) };
+      await migratePlannerStorage({ storage });
+      const legacy = await collection().read(id);
+      if (legacy && (await legacyTicketAddress(storage, id))) {
+        return { revision: legacy.revision, stored: legacy.value, value: readTicketTags(legacy.value), legacy: true };
       }
       const { record, stored } = await observe(id);
-      return stored && { revision: record.revision, stored, value: readTicketTags(stored) };
+      return stored && { revision: record.revision, stored, value: readTicketTags(stored), legacy: false };
     },
     put: (id: string, value: StoredTicket) => save(id, value, false),
     update: (id: string, value: StoredTicket) => save(id, value, true),
@@ -140,17 +134,19 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
       });
       return outcome.state !== "refused";
     },
-    delete: async (id: string, beforeCommit?: () => Promise<void>) => {
-      const recordId = ticketRecordId(storage, id);
-      if (await useCollection(id)) return deleteLegacy(id, beforeCommit);
-      let record = await storage.records.read(recordId);
-      if (!record.exists) {
-        // Older projects may still have this ticket in the legacy collection.
-        await migratePlannerStorage({ storage });
-        record = await storage.records.read(recordId);
+    delete: async (id: string, beforeCommit?: (recordId: string) => Promise<void>) => {
+      await migratePlannerStorage({ storage });
+      const legacy = collection();
+      const observedLegacy = await legacy.get(id);
+      const legacyRecordId = observedLegacy && (await legacyTicketAddress(storage, id));
+      if (legacyRecordId) {
+        await beforeCommit?.(legacyRecordId);
+        return legacy.deleteIfValue(id, observedLegacy);
       }
+      const recordId = ticketRecordId(storage, id);
+      let record = await storage.records.read(recordId);
       if (!live(record)) return record.deleted;
-      await beforeCommit?.();
+      await beforeCommit?.(recordId);
       for (let attempt = 0; attempt < 5; attempt++) {
         const outcome = await storage.records.commitIfCurrent({
           operationId: storage.ids.create(),
@@ -167,6 +163,13 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
       throw new Error(`Ticket ${id} kept changing while deleting`);
     },
   };
+};
+
+export const isDeletedTicket = async (storage: ExtensionStorageApi, id: string, legacyRecordId?: string) => {
+  const recordId = legacyRecordId ?? ticketRecordId(storage, id);
+  if (!(await storage.records.read(recordId)).deleted) return false;
+  // A move may retire a legacy address while the ticket is still live at its native address.
+  return !legacyRecordId || !(await ticketRecords(storage).get(id));
 };
 
 // Reads add the number fields from core, so saves drop them. Commands return flat `tagIds`;

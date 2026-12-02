@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { archiveTicketColumnAction } from "../commands/archive-ticket";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { queryTicketProperties } from "../commands/ticket-properties/query";
 import { readTicketTagsCommand } from "../commands/ticket-tags";
@@ -173,4 +174,49 @@ test("a ticket opened from a mixed board before its move marker is saved at its 
   expect(await tickets.delete("native")).toBe(true);
   expect(await tickets.get("native")).toBeUndefined();
   expect((await tickets.get("old"))?.id).toBe("old");
+});
+
+test("archive all updates both legacy and native tickets while a publication move is pending", async () => {
+  const storage = createMemoryStorage();
+  await storage.migrate(4, async () => {});
+  const legacy = { ...ticket, id: "legacy", statusId: "done" };
+  const native = { ...ticket, id: "native", statusId: "done" };
+  await storage.collection("tickets").put(legacy.id, legacy);
+  await storage.set("ticket:native", native);
+  const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
+  const ctx = makeCommandContext({ storage: override, params: {} });
+
+  expect(await archiveTicketColumnAction(ctx, { columnId: "done", actionId: "archive_all" })).toEqual({
+    archivedCount: 2,
+  });
+  expect(await storage.collection("tickets").get(legacy.id)).toMatchObject({ archived: true });
+  expect(await storage.get("ticket:native")).toMatchObject({ archived: true });
+});
+
+test("indexed traversal retains a ticket moved before the selected batch is read", async () => {
+  const storage = createMemoryStorage();
+  await storage.migrate(4, async () => {});
+  await storage.collection("tickets").put(ticket.id, ticket);
+  let moved = false;
+  const override = {
+    ...storage,
+    canMigrate: async () => false,
+    migrate: async () => {},
+    records: {
+      ...storage.records,
+      readMany: async (ids: string[]) => {
+        if (!moved) {
+          moved = true;
+          await migratePlannerStorage({ storage });
+        }
+        return storage.records.readMany(ids);
+      },
+    },
+  };
+  const { ticketRecordPages } = await import("./ticket-selection");
+  const ids = [];
+  for await (const page of ticketRecordPages(override)) ids.push(...page.map((row) => row.id));
+
+  expect(moved).toBe(true);
+  expect(ids).toEqual([ticket.id]);
 });

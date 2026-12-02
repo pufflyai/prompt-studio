@@ -5,7 +5,8 @@ import { makeCommandArgs, makeCommandContext } from "./commands/command-context.
 import { createTicketCommand } from "./commands/create-ticket";
 import { createTicketFileCommand } from "./commands/ticket-files";
 import { deleteTicketFile, updateTicketFile } from "./data/file-operations";
-import { ticketContext, ticketsCollection } from "./data/ticket-context.fixture";
+import { migratePlannerStorage } from "./data/migrate-storage";
+import { seedTicketIdentity, ticketContext, ticketsCollection } from "./data/ticket-context.fixture";
 import { ticketRecordId } from "./data/ticket-record-address";
 
 const provider = () => {
@@ -89,5 +90,33 @@ test("ticket code files keep their existing ordinary editor save path", async ()
   await editor.body.save!(ctx, { renderer, content: '{"enabled":true}' });
   expect(await provider().resolve(ctx, { params: { ticketId: ticket.id, documentId: file.id } })).toMatchObject({
     content: '{"enabled":true}',
+  });
+});
+
+test("a legacy ticket body can be opened and edited before the publication moves it", async () => {
+  const storage = createMemoryStorage();
+  await storage.migrate(4, async () => {});
+  const ticketId = "legacy";
+  await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Legacy", title: "Legacy" });
+  const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
+  seedTicketIdentity(override, { id: ticketId, shorthand: "T-1" });
+  const ctx = makeCommandContext({ storage: override, params: {} });
+  ctx.resources = ticketContext(override).resources;
+  const source = provider();
+  const params = { ticketId, documentId: "__ticket__" };
+
+  expect(await source.resolve(ctx, { params })).toMatchObject({
+    source: { kind: "collection", collection: "tickets", id: ticketId, field: "/content" },
+    content: "# Legacy",
+    editable: true,
+  });
+  await source.project(ctx, { params, content: "# Edited" });
+  expect(await storage.collection("tickets").get(ticketId)).toMatchObject({ content: "# Edited" });
+
+  await migratePlannerStorage({ storage });
+  expect(await source.resolve(ctx, { params })).toMatchObject({
+    source: { kind: "record", recordId: ticketRecordId(storage, ticketId), field: "/content" },
+    content: "# Edited",
+    editable: true,
   });
 });

@@ -85,8 +85,12 @@ export const ticketsCollection = (ctx: TicketContext) => {
     // The ticket's blobs, file bodies and images alike, have no other owner.
     delete: (id: string) =>
       queueTicketWrite(id, async () => {
-        await records.delete(id);
+        let recordId: string | undefined;
+        const deleted = await records.delete(id, async (address) => {
+          recordId = address;
+        });
         await deleteTicketBlobs(ctx.storage, id);
+        return deleted ? recordId : undefined;
       }),
   };
 };
