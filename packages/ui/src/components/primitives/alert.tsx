@@ -11,6 +11,8 @@ export interface AlertProps extends Omit<ChakraAlert.RootProps, "title"> {
   endElement?: React.ReactNode;
   title?: React.ReactNode;
   icon?: React.ReactElement;
+  /** Conversation records can disable dismissal while retaining copy and recovery controls. */
+  dismissible?: boolean;
   // Shows a close button that dismisses the alert.
   onClose?: () => void;
   closeLabel?: string;
@@ -27,18 +29,39 @@ const alertText = (content: React.ReactNode): string => {
   return text;
 };
 
+const AlertCloseButton = (props: { onClose?: () => void; label: string }) => {
+  const { onClose, label } = props;
+  return onClose ? (
+    <IconButton aria-label={label} position="absolute" top="0" insetInlineEnd="0" onClick={onClose}>
+      <X />
+    </IconButton>
+  ) : null;
+};
+
 export const AlertMessage = React.forwardRef<HTMLDivElement, AlertProps>(function Alert(props, ref) {
-  const { title, children, icon, startElement, endElement, onClose, closeLabel = "Dismiss", compact, ...rest } = props;
+  const {
+    title,
+    children,
+    icon,
+    startElement,
+    endElement,
+    onClose,
+    closeLabel = "Dismiss",
+    dismissible = true,
+    compact,
+    ...rest
+  } = props;
   const contentRef = React.useRef<HTMLDivElement>(null);
   const isError = rest.status === "error";
-  const defaultDismissal = isError && !onClose;
+  const defaultDismissal = dismissible && isError && !onClose;
   const heading = defaultDismissal ? alertText(title) : "";
   const message = defaultDismissal ? alertText(children) : "";
   const [dismissed, setDismissed] = React.useState<{ heading: string; message: string }>();
   const sameError = defaultDismissal && dismissed?.heading === heading && dismissed.message === message;
   if (dismissed && !sameError) setDismissed(undefined);
   if (sameError) return null;
-  const close = onClose ?? (isError ? () => setDismissed({ heading, message }) : undefined);
+  const dismiss = defaultDismissal ? () => setDismissed({ heading, message }) : undefined;
+  const close = dismissible ? (onClose ?? dismiss) : undefined;
   const copyable = isError && !compact;
   return (
     <ChakraAlert.Root ref={ref} size={compact ? "sm" : undefined} role={isError ? "alert" : undefined} {...rest}>
@@ -52,11 +75,7 @@ export const AlertMessage = React.forwardRef<HTMLDivElement, AlertProps>(functio
                 {children ? <ChakraAlert.Description>{linkifyAlertContent(children)}</ChakraAlert.Description> : null}
               </Box>
             </ScrollArea>
-            {close ? (
-              <IconButton aria-label={closeLabel} position="absolute" top="0" insetInlineEnd="0" onClick={close}>
-                <X />
-              </IconButton>
-            ) : null}
+            <AlertCloseButton onClose={close} label={closeLabel} />
           </Box>
           {endElement || copyable ? (
             <HStack
