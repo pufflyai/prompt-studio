@@ -58,7 +58,7 @@ const createTimelineSettingsView = (baseUrl: string) =>
     body: {
       kind: "webview",
       entry: packageAsset("./src/views/timeline-settings-panel.tsx", baseUrl),
-      capabilities: ["commands.execute"],
+      capabilities: ["commands.execute", "commands.query"],
     },
   });
 const createTicketFilesView = () =>

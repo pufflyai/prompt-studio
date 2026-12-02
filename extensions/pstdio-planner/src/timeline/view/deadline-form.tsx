@@ -2,25 +2,36 @@
 import { Button, chakra, Flex, Input, Stack, Text } from "@chakra-ui/react";
 import { handleDialogAcceptShortcut } from "@pstdio/ui";
 import { useState } from "react";
+import type { Deadline } from "../contracts";
 import type { PlanClient } from "./use-plan";
 
 interface DeadlineFormProps {
   client: PlanClient;
   initialDate?: string;
+  deadline?: Deadline;
   onDone: () => void;
 }
 
 export function DeadlineForm(props: DeadlineFormProps) {
-  const { client, initialDate, onDone } = props;
-  const [date, setDate] = useState(initialDate ?? "");
-  const [name, setName] = useState("");
+  const { client, initialDate, deadline, onDone } = props;
+  const [date, setDate] = useState(deadline?.date ?? initialDate ?? "");
+  const [name, setName] = useState(deadline?.name ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
+  const label = name.trim();
+  const nameChanged = label !== (deadline?.name ?? "");
+  const dateChanged = date !== deadline?.date;
   const save = async () => {
     setSaving(true);
     setError(undefined);
     try {
-      await client.commands["timeline.deadline.create"]({ date, ...(name.trim() ? { name } : {}) });
+      if (!deadline) await client.commands["timeline.deadline.create"]({ date, ...(label ? { name: label } : {}) });
+      else if (nameChanged || dateChanged)
+        await client.commands["timeline.deadline.update"]({
+          deadline: deadline.id,
+          ...(dateChanged ? { date } : {}),
+          ...(nameChanged ? { name: label } : {}),
+        });
       onDone();
     } catch (reason) {
       setError(String(reason));
@@ -66,7 +77,7 @@ export function DeadlineForm(props: DeadlineFormProps) {
           />
         </Stack>
         <Button size="sm" onClick={save} disabled={!date || saving} loading={saving}>
-          Add milestone
+          {deadline ? "Save milestone" : "Add milestone"}
         </Button>
         <Button size="sm" variant="ghost" onClick={onDone}>
           Cancel

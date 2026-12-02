@@ -9,6 +9,7 @@ import { planSchemaCommand } from "./plan-schema";
 import { readPlanCommand } from "./read-plan";
 import { relationPageCommand } from "./relation-page";
 import { requestPageCommand } from "./request-page";
+import { timelineSettingsCommand } from "./timeline-settings";
 import { assignTrackCommand, createTrackCommand, renameTrackCommand } from "./track-commands";
 import {
   createViewCommand,
@@ -26,6 +27,7 @@ export const commands = {
   "timeline.views.default": defaultViewCommand,
   "timeline.plan.read": readPlanCommand,
   "timeline.plan.schema": planSchemaCommand,
+  "timeline.settings.read": timelineSettingsCommand,
   "timeline.requests.read": requestPageCommand,
   "timeline.relations.read": relationPageCommand,
   "timeline.plan.move": moveTicketCommand,

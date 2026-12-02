@@ -4,6 +4,7 @@ import { resolveIconComponent } from "@pstdio/ui";
 export type CloudIconName =
   | "cloud"
   | "cloud-off"
+  | "cloud-download"
   | "cloud-upload"
   | "circle-check"
   | "laptop"
@@ -17,6 +18,7 @@ export type CloudIconName =
   | "check"
   | "trash-2"
   | "settings"
+  | "refresh-cw"
   | "shield-check"
   | "wifi-off"
   | "triangle-alert";
