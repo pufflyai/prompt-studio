@@ -87,7 +87,7 @@ export const watchArtifactMount = (input: ArtifactMountWatcherInput) => {
   let lastReportAt = Number.NEGATIVE_INFINITY;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let directRoot: DirectoryTreeWatcher | undefined;
-  // Folders past the limit are not watched, so their changes go unseen.
+  // The watcher may be missing folders after a limit or a watch failure.
   let incomplete = false;
 
   const report = () => {
@@ -139,6 +139,7 @@ export const watchArtifactMount = (input: ArtifactMountWatcherInput) => {
   const onWatchError = (error: unknown) => {
     // Paired watches have to acquire both handles before the service can keep the mount.
     if (watchRoot && starting) throw error;
+    incomplete = true;
     input.onError(error);
   };
 
@@ -189,5 +190,5 @@ export const watchArtifactMount = (input: ArtifactMountWatcherInput) => {
     throw error;
   }
   starting = false;
-  return { close };
+  return { close, hasFullCoverage: () => !incomplete };
 };
