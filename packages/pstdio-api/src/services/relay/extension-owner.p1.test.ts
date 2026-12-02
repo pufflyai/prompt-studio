@@ -11,6 +11,7 @@ import { createTestExtensionSource } from "../../features/extensions/test-utils/
 import { initializeProjectWorkspace } from "../../features/projects/project-folder";
 import { apiLogger } from "../../lib/logger";
 import { createTestApp } from "../../test-utils/create-test-app";
+import * as artifactMount from "../shared-files/artifact-mount";
 import { startRelayExtension } from "./extension-owner";
 
 const waitFor = async (check: () => boolean | Promise<boolean>) => {
@@ -305,3 +306,98 @@ test.each([
     phase("fixture cleaned up");
   }
 }, 10_000);
+
+test("an access renewal does not rescan unchanged artifact files, and watched edits still sync", async () => {
+  const root = await mkdtemp(join(tmpdir(), "relay-renewal-files-"));
+  const app = await createTestApp({ storageRoot: join(root, "home") });
+  const peer = documentPeer();
+  const controller = new AbortController();
+  let relay: RelayOwner | undefined;
+  let refreshes = 0;
+  const createMount = artifactMount.createSharedArtifactMount;
+  const mounts = spyOn(artifactMount, "createSharedArtifactMount").mockImplementation((...args) => {
+    const mount = createMount(...args);
+    return {
+      ...mount,
+      refresh: () => {
+        refreshes++;
+        return mount.refresh();
+      },
+    };
+  });
+  try {
+    const project = await app.deps.projectService.create({ name: "Renewal without file changes" });
+    const folder = join(root, "checkout");
+    await mkdir(folder);
+    await initializeProjectWorkspace(
+      app.deps,
+      project.id,
+      { provider_id: "pstdio.root", params: { path: folder } },
+      async () => [],
+    );
+    const path = createTestExtensionSource({ root, installName: "notes", name: "notes", displayName: "Notes" });
+    await writeFile(
+      join(path, "extension.ts"),
+      `export default { artifactMounts: [
+      { id: "documents", ref: { kind: "artifact-mount", id: "documents" }, path: "documents", label: "Documents" }
+    ] };`,
+    );
+    const source = await loadExtensionSource(path);
+    await app.deps.extensionService.enableInstalledSourceForProject({
+      projectId: project.id,
+      sourcePath: path,
+      extensionId: source.metadata.id,
+      installName: "notes",
+      name: "notes",
+      displayName: "Notes",
+      manifest: source.manifest,
+      version: "0.0.0",
+    });
+    const documentsRoot = join(folder, ".pstdio/extension-storage/test.notes/documents");
+    await mkdir(documentsRoot, { recursive: true });
+    await writeFile(join(documentsRoot, "saved.txt"), "Saved before the renewal");
+    const snapshot = await app.deps.extensionRuntimeCatalog.get(project.id);
+    const { records } = await app.deps.extensionStorageService.open({
+      owner: { workbenchId: project.id, extensionId: source.metadata.id },
+    });
+    const firstExpiry = Date.now() + 1_500;
+    let grants = 0;
+    relay = await startRelayExtension({
+      config: {
+        accountId: "owner",
+        workbenchId: project.id,
+        environmentId: "device",
+        managerOrigin: peer.origin,
+        relayOrigin: peer.origin,
+        renewalGrant: "fixture",
+      },
+      source: snapshot.enabledSources[0]!,
+      snapshot,
+      deps: app.deps,
+      signal: controller.signal,
+      contextKey: "fixture",
+      statusChanged: () => {},
+      access: async () => ({
+        token: `grant-${++grants}`,
+        expiresAt: new Date(Date.now() < firstExpiry ? firstExpiry : Date.now() + 60_000).toISOString(),
+      }),
+    });
+    await waitFor(async () => (await records.read('["artifact-file","documents/saved.txt"]')).exists);
+    await waitFor(async () => !(await relay!.status()).busy);
+    const settled = refreshes;
+    await Bun.sleep(Math.max(0, firstExpiry - Date.now()) + 500);
+    await waitFor(async () => !(await relay!.status()).busy && (await relay!.status()).connected);
+    await Bun.sleep(200);
+    expect(refreshes).toBe(settled);
+    await writeFile(join(documentsRoot, "after-renewal.txt"), "Written after the renewal");
+    await waitFor(async () => (await records.read('["artifact-file","documents/after-renewal.txt"]')).exists);
+  } finally {
+    mounts.mockRestore();
+    relay?.close();
+    controller.abort();
+    await relay?.done;
+    await app.close();
+    await peer.close();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 15_000);
