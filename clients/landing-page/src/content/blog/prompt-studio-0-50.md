@@ -52,13 +52,16 @@ import {
   defineConnection,
 } from "@pstdio/sdk/extensions";
 
+const endpoint =
+  "https://crm.example.com/mcp";
+
 const crm = defineConnection({
   id: "crm",
   label: "CRM",
   transport: "mcp",
   auth: {
     type: "oauth",
-    resourceUrl: "https://crm.example.com/mcp",
+    resourceUrl: endpoint,
   },
   allowedTools: ["read_accounts"],
 });
