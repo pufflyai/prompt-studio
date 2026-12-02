@@ -1,0 +1,25 @@
+{
+  "seed": "prompt-studio-release-050",
+  "width": 1600,
+  "height": 400,
+  "layout": "scatter",
+  "kinds": [
+    "page",
+    "command",
+    "editor",
+    "skill",
+    "hook",
+    "automation"
+  ],
+  "count": 8,
+  "scale": 0.9368538407608867,
+  "offsetX": 0.03552629104815423,
+  "offsetY": -0.028567761457525195,
+  "backgroundTop": "#F7F2E8",
+  "backgroundBottom": "#EAE1D1",
+  "bleed": 0.6605399926658719,
+  "layers": 41,
+  "texture": 0.5266005010926165,
+  "gradient": 0.443383255507797,
+  "grain": 0.39366021957248454
+}
