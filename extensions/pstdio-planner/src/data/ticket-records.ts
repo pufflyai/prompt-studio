@@ -65,6 +65,17 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     throw new Error(`Ticket ${id} kept changing while saving`);
   };
   const collection = () => storage.collection<StoredTicketRecord>("tickets");
+  const deleteLegacy = async (id: string, recordId: string, initialValue: StoredTicketRecord) => {
+    const legacy = collection();
+    let value = initialValue;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (await legacy.deleteIfValue(id, value)) return true;
+      const current = await legacy.get(id);
+      if (!current) return isDeletedTicket(storage, id, recordId);
+      value = current;
+    }
+    throw new Error(`Ticket ${id} kept changing while deleting`);
+  };
   const useCollection = async (id: string) => {
     await migratePlannerStorage({ storage });
     // A surviving collection item wins collisions. Once the collection is empty, the same
@@ -136,12 +147,11 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     },
     delete: async (id: string, beforeCommit?: (recordId: string) => Promise<void>) => {
       await migratePlannerStorage({ storage });
-      const legacy = collection();
-      const observedLegacy = await legacy.get(id);
-      const legacyRecordId = observedLegacy && (await legacyTicketAddress(storage, id));
-      if (legacyRecordId) {
+      const legacyValue = await collection().get(id);
+      const legacyRecordId = legacyValue && (await legacyTicketAddress(storage, id));
+      if (legacyRecordId && legacyValue) {
         await beforeCommit?.(legacyRecordId);
-        return legacy.deleteIfValue(id, observedLegacy);
+        return deleteLegacy(id, legacyRecordId, legacyValue);
       }
       const recordId = ticketRecordId(storage, id);
       let record = await storage.records.read(recordId);

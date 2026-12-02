@@ -108,7 +108,10 @@ describe("deleteTicketCommand", () => {
     expect(jobs).toEqual([ticket.id]);
   });
 
-  test("dashboard deletion cleans up a legacy ticket while its publication move is pending", async () => {
+  test.each([
+    false,
+    true,
+  ])("dashboard deletion cleans up a pending legacy ticket (concurrent edit: %s)", async (edit) => {
     const storage = createMemoryStorage();
     await storage.migrate(4, async () => {});
     const ticketId = "legacy";
@@ -126,7 +129,10 @@ describe("deleteTicketCommand", () => {
       overrides: { source: "dashboard", resource: { type: "ticket", id: ticketId } },
     });
     let cleanup: Promise<unknown> | undefined;
+    let jobs = 0;
     ctx.automation.enqueue = async ({ input }) => {
+      jobs += 1;
+      if (edit) await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Concurrent edit" });
       cleanup = Promise.resolve(
         cleanupDeletedTicketCommand.run(ctx, input.params as Parameters<typeof cleanupDeletedTicketCommand.run>[1]),
       );
@@ -142,6 +148,7 @@ describe("deleteTicketCommand", () => {
     await expect(deleteTicketCommand.run(ctx, {})).resolves.toEqual({ id: ticketId });
     await cleanup;
 
+    expect(jobs).toBe(1);
     expect(await storage.collection("tickets").get(ticketId)).toBeUndefined();
     expect(await gateRecords.get(ticketId)).toBeUndefined();
     expect(await requests.get("request")).toBeUndefined();
