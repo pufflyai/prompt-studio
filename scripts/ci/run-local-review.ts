@@ -1,4 +1,5 @@
 import { lstat, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { startLocalReviewBuildCache } from "./local-review-build-cache";
 import { cleanupReviewCompose } from "./local-review-compose";
@@ -6,8 +7,9 @@ import { localReviewEnvironment, readReviewSource } from "./local-review-source"
 import { runCiChecks } from "./run-ci-checks";
 
 const localReviewTargetMs = 15 * 60 * 1000;
-// Agents may remove their own run here; the per-user macOS temp folder is outside their reach.
-const scratchRoot = "/tmp/pstdio-local-review";
+// Agents may remove their own run under /tmp; the per-user macOS temp folder is outside their reach.
+// Elsewhere honor TMPDIR: cloud test runners and CI point it at their large disk, as /tmp may be a small memory volume.
+const scratchRoot = join(process.platform === "darwin" ? "/tmp" : tmpdir(), "pstdio-local-review");
 
 export const runLocalReview = async (
   root: string,
