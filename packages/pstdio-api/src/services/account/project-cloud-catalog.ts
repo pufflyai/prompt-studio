@@ -1,6 +1,5 @@
 import type {
   CloudProjectCatalog,
-  CloudProjectCatalogEntry,
   DownloadCloudProjectResult,
   LocalRemovalPreflight,
   ProjectCopyAccount,
@@ -10,6 +9,7 @@ import type {
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import type { RelayWorkbench } from "../relay/runtime";
+import { createCatalogEntry } from "./cloud-catalog-entry";
 import { createCloudDeletionActions, deletionReceipt } from "./cloud-deletion-actions";
 import {
   createLocalProjectRemoval,
@@ -27,6 +27,9 @@ import {
   createCopyRetries,
   deviceProjectCopyKey,
   fenceCopySyncStatus,
+  folderErrorMessage,
+  keepChosenFolder,
+  recordChosenFolder,
   requestManualCopy,
   syncNeedsRetry,
 } from "./project-copy-retry";
@@ -56,35 +59,6 @@ const readCopyStatus = async (
   if (choice?.phase === "cloud-only" || !(await input.projects.get(id))) return;
   return input.syncStatus(id).catch(() => undefined);
 };
-
-const createCatalogEntry =
-  (input: Pick<CatalogInput, "projects" | "syncStatus">, folderErrors: Map<string, string>) =>
-  async (
-    id: string,
-    choice: ProjectCopy | undefined,
-    online: boolean,
-    member: boolean,
-    cloudDeletion: boolean,
-    retrying: () => boolean,
-  ): Promise<CloudProjectCatalogEntry | undefined> => {
-    const project = await input.projects.get(id);
-    if (!project && !choice && !member) return;
-    const name = choice?.name ?? project?.name ?? id;
-    const sync = project && !choice ? await input.syncStatus(id).catch(() => undefined) : undefined;
-    const presence = choice?.phase ?? (sync?.offlineReady ? "downloaded" : "downloading");
-    return {
-      id,
-      name,
-      presence,
-      online,
-      downloadError: choice?.phase === "downloading" ? folderErrors.get(deviceProjectCopyKey(choice, id)) : undefined,
-      actions: {
-        removeLocal: presence === "removing" || Boolean(member && project && !choice),
-        download: online && member && !retrying() && (presence === "cloud-only" || presence === "downloading"),
-        deleteCloud: online && member && cloudDeletion,
-      },
-    };
-  };
 
 const catalogProjectsForCopies = async (
   memberIds: string[] | undefined,
@@ -229,6 +203,36 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
     withdraw: input.withdraw ?? (async () => {}),
     changed: input.changed ?? (() => {}),
   });
+  const prepareDownloadedProject = async (id: string) => {
+    if (!projectCopies || preparingFolders.has(id)) return;
+    preparingFolders.add(id);
+    try {
+      await removal.serialize(id, async () => {
+        const login = await projectLogin(id);
+        if (!login || !input.cloud(login)?.ids.includes(id)) return;
+        const choice = (await copies.forAccount(login)).find((row) => row.projectId === id);
+        if (choice?.phase !== "downloading" || !(await input.syncStatus(id)).offlineReady) return;
+        await requireCurrent(login);
+        if (!choice.automatic) {
+          const key = deviceProjectCopyKey(choice, id);
+          if (folderErrors.has(key)) return;
+          try {
+            await projectCopies!.prepareFolder(id, choice.folder);
+          } catch (error) {
+            folderErrors.set(key, folderErrorMessage(choice, error));
+            input.changed?.();
+            throw error;
+          }
+        }
+        await requireCurrent(login);
+        await copies.forget(choice);
+        void input.refresh();
+      });
+    } finally {
+      preparingFolders.delete(id);
+    }
+  };
+
   return {
     async acceptsRelayWorkbench(connection: RelayWorkbench) {
       const choices = await copies.forAccount({
@@ -293,6 +297,7 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
       id: string,
       expected?: ProjectCopyAccount,
       expectedDevice?: ProjectCopyDevice,
+      folder?: string,
     ): Promise<DownloadCloudProjectResult> =>
       removal.serialize(id, async () => {
         const login = await requireDevice(id, expectedDevice);
@@ -301,44 +306,22 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
         const choice = (await copies.forAccount(login)).find((row) => row.projectId === id);
         if (choice?.phase === "removing") throw new AccountRequestError("Finish removing the local copy first");
         const downloading = { projectId: id, presence: "downloading" } as const;
-        if (retries.active(login, id)) return downloading;
+        if (retries.active(login, id)) return keepChosenFolder(copies, folderErrors, choice, folder, downloading);
         const status = await readCopyStatus(input, id, choice);
         await requireCurrentProject(login, id);
-        if (!choice && status?.offlineReady) return { projectId: id, presence: "downloaded" };
-        await requestManualCopy(copies, folderErrors, choice);
+        if (!choice && status?.offlineReady && !folder) return { projectId: id, presence: "downloaded" };
+        if (!choice && status?.offlineReady) {
+          // A project that downloaded on its own gets the folder chosen when it is first opened.
+          await recordChosenFolder(copies, login, id, (await input.projects.get(id))?.name ?? id, folder!);
+          void prepareDownloadedProject(id).catch(() => {});
+          return downloading;
+        }
+        await requestManualCopy(copies, folderErrors, choice, folder);
         if (syncNeedsRetry(status)) retries.start(login, id);
         else void input.refresh();
         return downloading;
       }),
-    async prepareDownloadedProject(id: string) {
-      if (!projectCopies || preparingFolders.has(id)) return;
-      preparingFolders.add(id);
-      try {
-        await removal.serialize(id, async () => {
-          const login = await projectLogin(id);
-          if (!login || !input.cloud(login)?.ids.includes(id)) return;
-          const choice = (await copies.forAccount(login)).find((row) => row.projectId === id);
-          if (choice?.phase !== "downloading" || !(await input.syncStatus(id)).offlineReady) return;
-          await requireCurrent(login);
-          if (!choice.automatic) {
-            const key = deviceProjectCopyKey(choice, id);
-            if (folderErrors.has(key)) return;
-            try {
-              await projectCopies!.prepareFolder(id);
-            } catch (error) {
-              folderErrors.set(key, "Prompt Studio could not prepare the project folder. Retry to finish opening it.");
-              input.changed?.();
-              throw error;
-            }
-          }
-          await requireCurrent(login);
-          await copies.forget(choice);
-          void input.refresh();
-        });
-      } finally {
-        preparingFolders.delete(id);
-      }
-    },
+    prepareDownloadedProject,
     async withdrawnProjectIds(login: DeviceLogin) {
       const known = await copies.forAccount(login);
       return new Set(known.filter((copy) => copy.phase !== "downloading").map((copy) => copy.projectId));

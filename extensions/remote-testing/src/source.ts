@@ -2,6 +2,7 @@ import { lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionProcessApi } from "@pstdio/sdk/extensions";
+import { diagnosticError } from "./command-diagnostics";
 
 type SourceArchive = {
   archive: ReturnType<typeof Bun.file>;
@@ -83,7 +84,7 @@ async function archiveTree(process: ExtensionProcessApi, root: string, directory
     const stat = await lstat(join(root, file)).catch(() => null);
     if (stat && !stat.isDirectory()) files.push(file);
   }
-  if (!files.length) throw new Error(`No files to test in ${root}.`);
+  if (!files.length) throw diagnosticError("empty_source", `No files to test in ${root}.`);
   const list = join(directory, "files");
   await writeFile(list, `${files.join("\0")}\0`);
   await process.runOrThrow({
@@ -109,7 +110,10 @@ async function prepareHistory(
     timeoutMs: 10_000,
   });
   if (shallow.stdout.trim() === "true")
-    throw new Error("Cloud tests require full Git history. Unshallow the source repository before uploading.");
+    throw diagnosticError(
+      "shallow_repository",
+      "Cloud tests require full Git history. Unshallow the source repository before uploading.",
+    );
   const history = join(directory, "history");
   const git = (...args: string[]) =>
     process.runOrThrow({ command: ["git", "-C", history, ...args], timeoutMs: 300_000 });
@@ -121,7 +125,10 @@ async function prepareHistory(
   let comparisonRef = "";
   if (comparison) {
     if (comparison.includes("@{"))
-      throw new Error("Resolve reflog and upstream expressions to a commit SHA on the host before uploading.");
+      throw diagnosticError(
+        "invalid_comparison_ref",
+        "Resolve reflog and upstream expressions to a commit SHA on the host before uploading.",
+      );
     const named = await process.runOrThrow({
       command: ["git", "-C", root, "rev-parse", "--symbolic-full-name", "--verify", "--end-of-options", comparison],
       timeoutMs: 10_000,
@@ -132,7 +139,8 @@ async function prepareHistory(
       comparison === "@" ||
       (!comparisonRef.startsWith("refs/") && !/^[a-f0-9]{7,40}$/i.test(comparison))
     )
-      throw new Error(
+      throw diagnosticError(
+        "invalid_comparison_ref",
         "Choose a named comparison ref or commit SHA. Resolve relative expressions on the host before uploading.",
       );
     const result = await process.runOrThrow({

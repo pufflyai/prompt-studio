@@ -66,16 +66,17 @@ type Page<T> = { items: T[]; next_cursor: string | null };
 
 async function requestDeployed<T>(connections: Connections, request: ExtensionConnectionRequest) {
   const { body, status } = await connections.request<T>(deployedConnection.id, { timeoutMs: 5_000, ...request });
-  if (status === 401) throw new Error("Update the deployed controller credential in Cloud Workspaces settings.");
+  const failure = (message: string) => Object.assign(new Error(message), { status });
+  if (status === 401) throw failure("Update the deployed controller credential in Cloud Workspaces settings.");
   if (status === 403) {
-    if (request.method === "GET") throw new Error("The deployed controller credential lacks permission for this view.");
+    if (request.method === "GET") throw failure("The deployed controller credential lacks permission for this view.");
     if (request.path.endsWith("/cancel"))
-      throw new Error("Stopping a deployed workspace requires a controller key with workspaces:cancel permission.");
-    throw new Error("Launching a deployed workspace requires workspaces:create and access to its template.");
+      throw failure("Stopping a deployed workspace requires a controller key with workspaces:cancel permission.");
+    throw failure("Launching a deployed workspace requires workspaces:create and access to its template.");
   }
   if (status < 200 || status >= 300) {
     const message = typeof body === "object" && body !== null && "message" in body ? body.message : undefined;
-    throw new Error(typeof message === "string" ? message : `The deployed controller returned HTTP ${status}.`);
+    throw failure(typeof message === "string" ? message : `The deployed controller returned HTTP ${status}.`);
   }
   return body;
 }

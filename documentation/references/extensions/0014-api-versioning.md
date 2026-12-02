@@ -608,4 +608,18 @@ Status-bar webviews and their popovers receive the optional `statusBarContext` h
 API 0.6.2 step. Existing contributions keep their placement and resource binding. Consumers can use the prop
 when present and fall back on older hosts. See [status bar widgets](0004-contribution-api.md#status-bar-widgets).
 
-*Updated at: 2026-11-30*
+## Indexed reads during collection moves on main
+
+A collection index may set `movedToKeyPrefix` to page remaining collection items and already moved records together. This additive option shares the unreleased API step on main. Older hosts index the original collection. See [storage indexes](../sdk/0004-storage.md).
+
+## Fixed tabs in Main (API 0.6.3)
+
+Panel pages can set `main.fixedTabs` to keep their declared static slots open. Extensions that require this behavior should declare `engines.pstdio: "^0.6.3"`. See [Main panel tabs](0009-modes-and-layout.md).
+
+## Cloud project folder choice on main
+
+`client.account.downloadCloudProject(id, { folder })` takes the optional new folder for a Cloud project's files in
+the additive API 0.6.3 step, after the released API 0.6.2 in 0.50.0. Older hosts ignore the folder and give the
+project a managed folder.
+
+*Updated at: 2026-12-01*

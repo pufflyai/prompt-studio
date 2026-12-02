@@ -147,12 +147,14 @@ headers("omits empty tab subheaders and keeps the tab separator", async ({ page,
   try {
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${id}/extensions/test.panel-views/collection`);
-    await expect(panel(page, "main").getByRole("tab", { name: "Letter browser", exact: true })).toBeVisible();
-    await expect(panel(page, "main").locator('[data-workbench-content-header="main"]:visible')).toHaveCount(0);
-    await expect(panel(page, "main").locator('[data-workbench-panel-header="main"]')).toHaveCSS(
-      "border-bottom-width",
-      "1px",
-    );
+    const main = panel(page, "main");
+    const header = main.locator('[data-workbench-panel-header="main"]');
+    const tabTray = main.locator('[data-workbench-tab-tray="main"]');
+    await expect(header.getByRole("navigation", { name: "breadcrumb" })).toBeVisible();
+    await expect(header.getByRole("tab")).toHaveCount(0);
+    await expect(tabTray.getByRole("tab", { name: "Letter browser", exact: true })).toBeVisible();
+    await expect(main.locator('[data-workbench-content-header="main"]:visible')).toHaveCount(0);
+    await expect(tabTray).toHaveCSS("border-bottom-width", "1px");
   } finally {
     await request.delete(`${uiOrigin}/v1/projects/${id}`);
   }

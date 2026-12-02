@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ExtensionOAuthStatus } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionOAuthStatusResponse } from "pstdio-api-contracts";
 import { deleteSecret } from "../extension-connection-cleanup";
 import {
   type ConnectionKey,
@@ -130,19 +130,21 @@ export const createOAuthGrants = (deps: ExtensionConnectionServiceDeps, mutate: 
       }),
   });
 
-  const status = async (input: ConnectionKey, resolveOwner?: Owner): Promise<ExtensionOAuthStatus> => {
+  const status = async (input: ConnectionKey, resolveOwner?: Owner): Promise<ExtensionOAuthStatusResponse> => {
     const scope = await owned(input, resolveOwner);
     await assertOwner(scope.principal);
-    if (consent.isAuthorizing(scope.slot)) return { status: "authorizing" };
+    const authorization = consent.status(scope.slot);
+    if (authorization === "authorizing") return { status: "authorizing" };
     const saved = await mutate(() => load(scope.key));
-    if (!saved) return { status: "disconnected" };
+    const outcome = authorization === "failed" ? { authorizationFailed: true as const } : {};
+    if (!saved) return { status: "disconnected", ...outcome };
     const tokens = saved.grant?.tokens;
     if (
       saved.grant?.binding !== scope.target.binding ||
       !tokens ||
       (tokens.expiresAt && Date.parse(tokens.expiresAt) <= now() && !tokens.refreshToken)
     )
-      return { status: "reconnect_required" };
+      return { status: "reconnect_required", ...outcome };
     return {
       status: "connected",
       grantId: saved.grant.grantId,

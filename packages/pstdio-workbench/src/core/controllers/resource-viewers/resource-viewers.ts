@@ -32,6 +32,8 @@ import { viewerTargetBinding } from "./viewer-target-binding";
 
 export interface WorkbenchViewerController {
   captureContext(identity?: PlacementIdentity): NavigationInvocationContext;
+  /** A bridge must reconnect when a visible placement is reopened with the same identity. */
+  getOpenGeneration(identity: PlacementIdentity): number | undefined;
   capture(
     identity: PlacementIdentity,
   ): ((request: Omit<NavigationTargetViewer, "kind" | "from">) => "changed" | "focused" | "stale") | undefined;
@@ -231,8 +233,11 @@ export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore
         viewer: identity,
         projectId: core.pages.store.getState().projectId,
         removalVersion: core.resources.getRemovalVersion(),
-        ...(identity ? { isViewerCurrent: captures.capture(identity) } : {}),
+        ...(identity ? { isViewerCurrent: captures.capture(identity)?.isCurrent ?? (() => false) } : {}),
       };
+    },
+    getOpenGeneration(identity) {
+      return captures.capture(identity)?.generation;
     },
     capture(identity) {
       const core = resolveCore();

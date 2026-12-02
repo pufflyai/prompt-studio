@@ -40,6 +40,32 @@ interface Connection {
 
 type Envelope = { connection_id?: string; subscription_id?: string; data?: unknown };
 
+// The server sends a heartbeat every 8 s. A connection that stays silent for longer than
+// this is dead even if the socket never closed, for example after sleep or a stalled proxy.
+const STALL_MS = 30_000;
+
+const watchLiveness = (stalled: () => void) => {
+  const interval = 5_000;
+  let lastEvent = performance.now();
+  let lastTick = lastEvent;
+  const timer = setInterval(() => {
+    const now = performance.now();
+    // A late tick means this client was suspended or blocked, so events may be waiting unread.
+    if (now - lastTick > 2 * interval) lastEvent = now;
+    lastTick = now;
+    if (now - lastEvent < STALL_MS) return;
+    clearInterval(timer);
+    stalled();
+  }, interval);
+  (timer as { unref?: () => void }).unref?.();
+  return {
+    received: () => {
+      lastEvent = performance.now();
+    },
+    stop: () => clearInterval(timer),
+  };
+};
+
 // Browsers allow six HTTP/1.1 connections per origin. Every open session shares
 // one connection, so a client holds at most the sync stream and this stream.
 export const createSessionStreamTransport = (request: RequestFn, clientOptions: ClientOptions) => {
@@ -132,6 +158,9 @@ export const createSessionStreamTransport = (request: RequestFn, clientOptions: 
     const current: Connection = { controller: new AbortController(), settled: settled.promise };
     const { signal } = current.controller;
     connection = current;
+    // Subscribers recover from an error; a connection that silently stops would strand them.
+    const liveness = watchLiveness(() => fail(current, new Error("Session stream stopped responding")));
+    signal.addEventListener("abort", liveness.stop, { once: true });
     const read = async () => {
       const response = await resolveFetch(clientOptions)(
         resolveClientUrl(resolveBaseUrl(clientOptions), "/v1/session-stream"),
@@ -139,14 +168,24 @@ export const createSessionStreamTransport = (request: RequestFn, clientOptions: 
       );
       if (!response.ok) throw await responseError(response);
       if (!response.body) throw new Error("Session stream response has no body");
-      await readSseStream(response.body, ({ event, data }) => dispatch(current, event, JSON.parse(data)), { signal });
+      await readSseStream(
+        response.body,
+        ({ event, data }) => {
+          liveness.received();
+          dispatch(current, event, JSON.parse(data));
+        },
+        { signal },
+      );
       throw new Error("Session stream closed");
     };
     void read()
       .catch((error: unknown) => {
         if (!signal.aborted) fail(current, error);
       })
-      .finally(settled.resolve);
+      .finally(() => {
+        liveness.stop();
+        settled.resolve();
+      });
     return current;
   };
 

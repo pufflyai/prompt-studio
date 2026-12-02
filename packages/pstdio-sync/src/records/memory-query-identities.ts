@@ -1,11 +1,16 @@
 import type { Json, StorageRecord, StorageRecordIndex } from "pstdio-sync-contracts";
+import { indexedRecordMatches, indexedRecordValue } from "./record-query-collection";
 import { queryField, typedFieldValue } from "./record-query-field";
 
 export type QueryIdentities = ReadonlyMap<string, { shorthand: string; aliases?: string[] }>;
 export const queryIdentityKey = (kind: string, id: string) => JSON.stringify([kind, id]);
 export const recordQueryIdentity = (index: StorageRecordIndex, record: StorageRecord, identities?: QueryIdentities) => {
   if (!index.identity) return undefined;
-  const id = typedFieldValue(record.value, queryField(index, index.identity.idField), record.recordId);
+  const id = typedFieldValue(
+    indexedRecordValue(index, record),
+    queryField(index, index.identity.idField),
+    record.recordId,
+  );
   return typeof id === "string" ? identities?.get(queryIdentityKey(index.identity.kind, id)) : undefined;
 };
 
@@ -21,9 +26,9 @@ export const memoryQueryIdentities = async (
   for (const index of indexes) {
     if (!index.identity) continue;
     for (const record of records) {
-      if (record.deleted || (index.prefix !== undefined && !record.recordId.startsWith(index.prefix))) continue;
+      if (record.deleted || !indexedRecordMatches(index, record, records)) continue;
       const id: Json | undefined = typedFieldValue(
-        record.value,
+        indexedRecordValue(index, record),
         queryField(index, index.identity.idField),
         record.recordId,
       );

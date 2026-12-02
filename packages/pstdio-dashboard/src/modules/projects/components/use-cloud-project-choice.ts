@@ -13,6 +13,7 @@ import { cloudProjectCatalogKey, useCloudProjectCatalog } from "../data/project-
 import { cloudCopySyncKey, projectCopyScopeKey } from "../data/project-copy-scope";
 import { findDashboardProject } from "../data/project-data";
 import { type DownloadOwner, useCloudCopyIntent } from "./use-cloud-copy-intent";
+import { useCloudProjectFolder } from "./use-cloud-project-folder";
 import { useRecoveredProjectOpening } from "./use-recovered-project-opening";
 
 const useCloudCopyDownload = (
@@ -33,6 +34,8 @@ const useCloudCopyDownload = (
     discardIntent: (admitted: DownloadOwner) => void;
     retireIntent: (scope: string) => void;
     scope: string;
+    folder?: string;
+    needsFolder: boolean;
   },
 ) => {
   const {
@@ -51,6 +54,8 @@ const useCloudCopyDownload = (
     discardIntent,
     retireIntent,
     scope,
+    folder,
+    needsFolder,
   } = options;
   const runtime = getRuntimeCollections();
   const client = getRuntimeApiClient(runtime);
@@ -80,6 +85,7 @@ const useCloudCopyDownload = (
       login: DeviceLogin;
       owner: DownloadOwner;
       action: NonNullable<ReturnType<typeof cloudCopyDownloadAction>>;
+      folder?: string;
     }) => {
       const admitted = { scope: admission.owner.scope, requested: true };
       return operations.start(
@@ -89,6 +95,7 @@ const useCloudCopyDownload = (
         admission.action,
         () => rememberIntent(admission.owner, admitted),
         () => discardIntent(admitted),
+        admission.folder,
       );
     },
     onSettled(result, error) {
@@ -117,7 +124,8 @@ const useCloudCopyDownload = (
     !deleting &&
     !localRemoval.isRemoving(id, account, login) &&
     (!copyBusy || Boolean(active)) &&
-    entry?.presence === "downloaded";
+    entry?.presence === "downloaded" &&
+    !needsFolder;
   useRecoveredProjectOpening(input, scope, { id, name: localName, ready, account, login, localRemoval });
 
   const checkedDownload = useRef<symbol>(undefined);
@@ -133,7 +141,7 @@ const useCloudCopyDownload = (
   const requestDownload = () => {
     const current = operations.state(id, account, login);
     if (action && account && login && !current.active && !current.failure)
-      download.mutate({ id, account, login, owner, action });
+      download.mutate({ id, account, login, owner, action, ...(folder && { folder }) });
   };
   const checkDownload = async () => {
     if (
@@ -218,6 +226,18 @@ export const useCloudProjectChoice = (input: WorkbenchPanelRenderInput) => {
   useEffect(() => {
     backButton.current?.focus();
   }, []);
+  const folderChoice = useCloudProjectFolder({
+    id,
+    name,
+    entry,
+    account,
+    login,
+    invalidated,
+    blocked: Boolean(receipt) || deleting,
+    asked: input.instance.pageContext?.params?.chooseFolder === true,
+    refetch: cloud.refetch,
+  });
+  const { needsFolder } = folderChoice;
   const downloading = requested || entry?.presence === "downloading";
   const { sync, download, refresh, requestDownload, checkDownload, discardDownload, action, active, unresolved } =
     useCloudCopyDownload(input, {
@@ -236,6 +256,8 @@ export const useCloudProjectChoice = (input: WorkbenchPanelRenderInput) => {
       discardIntent,
       retireIntent,
       scope,
+      folder: folderChoice.downloadFolder,
+      needsFolder,
     });
   const { refetch: refetchCatalog, isRefetchError } = cloud;
   const checkingAvailability = isRefetchError && entry?.actions.download === false;
@@ -253,12 +275,17 @@ export const useCloudProjectChoice = (input: WorkbenchPanelRenderInput) => {
 
   const sharedError = unresolved?.error instanceof Error ? unresolved.error : undefined;
   const requestError = entry?.presence === "downloading" ? null : (download.error ?? sharedError ?? null);
-  const failure = downloadMessage(requestError ?? cloud.error ?? sync.error, entry, sync.data);
+  const failure = downloadMessage(
+    requestError ?? folderChoice.openError ?? cloud.error ?? sync.error,
+    entry,
+    sync.data,
+  );
   const pending = Boolean(active && !unresolved);
   const downloadInProgress = downloading || pending;
   const showProgress = downloadInProgress && !deleting && !failure && entry?.presence !== "downloaded";
   const canDownload = Boolean(
     action &&
+      !folderChoice.folderMissing &&
       !cloud.accountUnconfirmed &&
       !invalidated &&
       !unresolved &&
@@ -266,7 +293,7 @@ export const useCloudProjectChoice = (input: WorkbenchPanelRenderInput) => {
       !deleting &&
       (!downloading || failure),
   );
-  const showDownload = !receipt && !deleting && entry?.presence !== "removing";
+  const showDownload = !receipt && !deleting && entry?.presence !== "removing" && !needsFolder;
 
   return {
     id,
@@ -287,6 +314,7 @@ export const useCloudProjectChoice = (input: WorkbenchPanelRenderInput) => {
     back,
     backButton,
     failure,
+    ...folderChoice,
     showProgress,
     showDownload,
     invalidated,

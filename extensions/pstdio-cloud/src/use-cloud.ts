@@ -66,7 +66,7 @@ export const useCloud = (projectId: string | undefined, includeDevices: boolean)
         : undefined,
     online,
     error: account.error?.message ?? sync.error?.message ?? project?.error?.message ?? devices?.error?.message,
-    refresh: () => {
+    refresh: async () => {
       const signal = refreshOwner?.abort.signal;
       if (
         !visible ||
@@ -78,8 +78,9 @@ export const useCloud = (projectId: string | undefined, includeDevices: boolean)
         refreshOwner?.project !== projectQuery
       )
         return;
-      for (const query of [queries.account, queries.projectSync, deviceQuery, projectQuery])
+      for (const query of [queries.account, deviceQuery, projectQuery])
         if (query) void query.refresh(signal).catch(() => {});
+      await queries.projectSync.refresh(signal).catch(() => {});
     },
   };
 };

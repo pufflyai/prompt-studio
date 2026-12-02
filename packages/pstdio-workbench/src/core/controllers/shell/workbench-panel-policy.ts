@@ -1,7 +1,7 @@
 import type { WorkbenchLayout, WorkbenchRegion } from "../../registries/layout/layout-types";
 import { clampPanelSizes } from "../../registries/layout/panel-size-policy";
 import { applyModePanelPolicy } from "../../registries/modes/mode-layout";
-import { isSingleViewPage } from "../../registries/pages/page-main";
+import { hasFixedMainTabs, isSingleViewPage } from "../../registries/pages/page-main";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { getWorkbenchPanelLayout } from "../page-runtime/workbench-layout-context";
 import { resolvePanelPolicy } from "./panel-policy";
@@ -29,7 +29,9 @@ export const workbenchPanelPolicy = (
     state: getWorkbenchPanelLayout(core, modeId, proposed).regions[region],
     legacyFloatable: core.sidePanel.canFloat(),
   });
-  const acceptsTabs = policy.acceptsTabs && !(region === "main" && page?.modeId === modeId && isSingleViewPage(page));
+  const acceptsTabs =
+    policy.acceptsTabs &&
+    !(region === "main" && page?.modeId === modeId && (isSingleViewPage(page) || hasFixedMainTabs(page)));
   return {
     ...policy,
     acceptsTabs,

@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { lstat, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { startLocalReviewBuildCache } from "./local-review-build-cache";
 import { cleanupReviewCompose } from "./local-review-compose";
@@ -7,6 +6,8 @@ import { localReviewEnvironment, readReviewSource } from "./local-review-source"
 import { runCiChecks } from "./run-ci-checks";
 
 const localReviewTargetMs = 15 * 60 * 1000;
+// Agents may remove their own run here; the per-user macOS temp folder is outside their reach.
+const scratchRoot = "/tmp/pstdio-local-review";
 
 export const runLocalReview = async (
   root: string,
@@ -24,7 +25,14 @@ export const runLocalReview = async (
   }
   if (process.platform === "win32")
     throw new Error("Local review isolation currently supports macOS and Linux; use isolated CI on Windows.");
-  const directory = await mkdtemp(join(tmpdir(), "pstdio-local-review-"));
+  await mkdir(scratchRoot, { mode: 0o700, recursive: true });
+  const owner = await lstat(scratchRoot);
+  if (!owner.isDirectory() || owner.uid !== process.getuid?.() || (owner.mode & 0o022) !== 0) {
+    throw new Error(
+      `Local review needs a directory owned by the current user without shared write access: ${scratchRoot}`,
+    );
+  }
+  const directory = await mkdtemp(join(scratchRoot, "run-"));
   const checkout = join(directory, "source");
   const reportPath = join(root, "test-results", "local-review", `${basename(directory)}.json`);
   await mkdir(resolve(reportPath, ".."), { recursive: true });

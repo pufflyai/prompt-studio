@@ -56,6 +56,9 @@ test("MCP OAuth discovers the issuer, registers a client, and scopes named tools
           registrations++;
           const registration = await request.json();
           expect(registration).toMatchObject({
+            client_name: "Prompt Studio",
+            client_uri: "https://prompt.studio/",
+            logo_uri: "https://prompt.studio/images/apple-touch-icon.png",
             redirect_uris: [redirectUri],
             grant_types: ["authorization_code", "refresh_token"],
             token_endpoint_auth_method: "client_secret_post",
@@ -137,9 +140,15 @@ test("MCP OAuth discovers the issuer, registers a client, and scopes named tools
     await expect(service.oauth.accept({ ...expired, code: "expired" })).rejects.toThrow("expired");
     const denied = await start();
     await expect(service.oauth.accept({ ...denied, error: "access_denied" })).rejects.toThrow("did not grant access");
+    expect(await service.oauth.status(named)).toEqual({ status: "disconnected", authorizationFailed: true });
     expect(await api.oauthStatus("crm")).toEqual({ status: "disconnected" });
+    owner = "account-bob";
+    expect(await api.oauthStatus("crm")).toEqual({ status: "disconnected" });
+    owner = "account-alice";
     const cancelled = await start();
+    expect(await api.oauthStatus("crm")).toEqual({ status: "authorizing" });
     await service.oauth.disconnect(named);
+    expect(await api.oauthStatus("crm")).toEqual({ status: "disconnected" });
     await expect(service.oauth.accept({ ...cancelled, code: "cancelled" })).rejects.toThrow("expired");
 
     const callback = await start();

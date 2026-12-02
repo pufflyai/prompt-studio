@@ -24,26 +24,25 @@ import {
   encodeProjectionValue,
   projectionKey,
   projectionStringBytes,
-  projectionStringTag,
   projectionSubstringBytes,
 } from "./record-projection-codec";
 import { cachedPredicateSql } from "./record-query-cached-predicate";
 import { cachedQueryFieldSql } from "./record-query-field-cache";
 import { recordHierarchySql } from "./record-query-hierarchy";
 import { recordLookupSql } from "./record-query-lookup";
+import { column, recordPrefixSql, sqlLiteral, storedFieldSql } from "./record-query-source-sql";
 import { relatedRecordPredicateSql } from "./record-related-query";
 import { identityQueryKey } from "./resource-query-values";
 
-export const sqlLiteral = (value: string) => sql.raw(`'${value.replaceAll("'", "''")}'`);
+export { sqlLiteral } from "./record-query-source-sql";
+
 const json = (value: Json) => sql`${JSON.stringify(encodeProjectionValue(value))}::jsonb`;
 export const projectionStringSortSql = (value: SQL) => stringBytesSql(value);
 export const sortValueSql = (value: Json) =>
   typeof value === "string" ? sql`decode(${projectionStringBytes(value)}, 'hex')` : json(value);
-const column = (name: string, alias?: string) =>
-  alias ? sql`${sql.identifier(alias)}.${sql.identifier(name)}` : sql`${sql.identifier(name)}`;
-export const recordScopeSql = (owner: QuerySqlOwner, index: StorageRecordIndex, alias?: string) =>
+export const recordScopeSql = (owner: QuerySqlOwner, index: StorageRecordIndex, alias?: string, physical = false) =>
   sql`${column("owner_id", alias)} = ${queryOwnerKey(owner)}
-    AND ${column("revision", alias)} IS NOT NULL AND NOT ${column("deleted", alias)} ${index.prefix === undefined ? sql`` : sql`AND starts_with(${column("record_id", alias)}, ${sqlLiteral(index.prefix)})`}
+    AND ${column("revision", alias)} IS NOT NULL AND NOT ${column("deleted", alias)} ${recordPrefixSql(index, alias, physical)}
     ${index.identity ? sql`AND ${recordIdentitySql(index, alias)} IS NOT NULL` : sql``}`;
 const recordIdentitySql = (index: StorageRecordIndex, alias = "records", field = "shorthand") => {
   if (!index.identity) throw new Error("Identity index declaration required");
@@ -55,14 +54,6 @@ const recordIdentitySql = (index: StorageRecordIndex, alias = "records", field =
     WHERE identity.current AND identity.project_id = target_owner.project_id AND identity.extension_id = target_owner.extension_id
       AND identity.kind = ${sqlLiteral(index.identity.kind)} AND identity.resource_id = ${identityQueryText(id)})`;
 };
-const recordAncestorsSql = (source: SQL, path: SQL[]) => {
-  const parents = path.map(
-    (_, position) =>
-      sql`jsonb_typeof(${source} #> ARRAY[${sql.join(path.slice(0, position), sql`, `)}]::text[]) = 'object'`,
-  );
-  return parents.length ? sql.join(parents, sql` AND `) : sql`true`;
-};
-
 export const recordFieldSql = (
   index: StorageRecordIndex,
   name: string,
@@ -132,21 +123,7 @@ export const recordFieldSql = (
   }
   if (field.derive)
     return sql`(${column("query_values", alias)} #> ARRAY[${sqlLiteral(projectionKey(index.name))}, ${sqlLiteral(projectionKey(name))}]::text[])`;
-  const path = (field.path ?? []).map((part) => sqlLiteral(projectionKey(part)));
-  const source = column("value", alias);
-  const value = sql`(${source} #> ARRAY[${sql.join(path, sql`, `)}]::text[])`;
-  const ancestors = recordAncestorsSql(source, path);
-  const type = field.type === "array" ? "array" : field.type;
-  const validArray =
-    field.type === "array"
-      ? sql`AND NOT jsonb_path_exists(${value}, ${sqlLiteral(`$[*] ? (@.type() != "string" && !exists(@.${JSON.stringify(projectionStringTag)}))`)})`
-      : sql``;
-  const encodedString =
-    field.type === "string"
-      ? sql`OR (jsonb_typeof(${value}) = 'object' AND ${value} ? ${sqlLiteral(projectionStringTag)})`
-      : sql``;
-  const validObject = field.type === "object" ? sql`AND NOT (${value} ? ${sqlLiteral(projectionStringTag)})` : sql``;
-  return sql`(CASE WHEN (${ancestors}) AND (${value} = 'null'::jsonb OR (jsonb_typeof(${value}) = ${sqlLiteral(type)} ${validArray} ${validObject}) ${encodedString}) THEN ${value} ELSE NULL END)`;
+  return storedFieldSql(index, field, alias);
 };
 export const sortFieldSql = (
   index: StorageRecordIndex,

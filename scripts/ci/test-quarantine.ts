@@ -70,7 +70,7 @@ export const bunTestSelection = (
   return {
     cases: selected.filter((entry) => matchesPlatform(entry, platform, process.arch)),
     count: selected.filter((entry) => matchesPlatform(entry, platform, process.arch)).length,
-    pattern: quarantine ? pattern : pattern && `^(?!.*${pattern}).*$`,
+    pattern: quarantine ? pattern : pattern && `^(?![\\s\\S]*${pattern})[\\s\\S]*$`,
     files: [
       ...new Set(
         selected
@@ -83,7 +83,7 @@ export const bunTestSelection = (
 
 // The stable lane keeps excluding registered cases while a caller selects a subset by name.
 export const narrowStablePattern = (stable: string | undefined, filter: string) =>
-  stable ? `(?=.*(?:${filter}))${stable}` : filter;
+  stable ? `(?=[\\s\\S]*(?:${filter}))${stable}` : filter;
 
 export const quarantineDirectory = (root: string, runner: string, owner: string) =>
   resolve(root, "test-results/quarantine", runner, owner);
