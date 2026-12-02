@@ -89,6 +89,7 @@ export const ticketsCollection = (ctx: TicketContext) => {
         const deleted = await records.delete(id, async (address) => {
           recordId = address;
         });
+        if (await records.get(id)) throw new Error(`Ticket ${id} is still present after deletion`);
         await deleteTicketBlobs(ctx.storage, id);
         return deleted ? recordId : undefined;
       }),

@@ -109,13 +109,21 @@ describe("deleteTicketCommand", () => {
   });
 
   test.each([
-    false,
-    true,
-  ])("dashboard deletion cleans up a pending legacy ticket (concurrent edit: %s)", async (edit) => {
+    ["a legacy ticket", false, false],
+    ["a legacy ticket with a concurrent edit", true, false],
+    ["colliding ticket records with a concurrent edit", true, true],
+  ])("dashboard deletion cleans up %s", async (_case, edit, collision) => {
     const storage = createMemoryStorage();
     await storage.migrate(4, async () => {});
     const ticketId = "legacy";
     await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Legacy" });
+    const nativeId = storage.records.id(`ticket:${ticketId}`);
+    if (collision) {
+      await storage.records.commit({
+        operationId: storage.ids.create(),
+        edits: [{ recordId: nativeId, replace: { id: ticketId, content: "# Native shadow" } }],
+      });
+    }
     const gateRecords = storage.collection("timeline.agent-gates");
     const requests = storage.collection("planner-review-requests");
     await gateRecords.put(ticketId, { ticketId });
@@ -150,8 +158,31 @@ describe("deleteTicketCommand", () => {
 
     expect(jobs).toBe(1);
     expect(await storage.collection("tickets").get(ticketId)).toBeUndefined();
+    if (collision) expect((await storage.records.read(nativeId)).deleted).toBe(true);
     expect(await gateRecords.get(ticketId)).toBeUndefined();
     expect(await requests.get("request")).toBeUndefined();
+    expect(await blobs.list()).toEqual([]);
+  });
+
+  test("direct deletion retires a colliding native record before removing the ticket's blobs", async () => {
+    const storage = createMemoryStorage();
+    await storage.migrate(4, async () => {});
+    const ticketId = "legacy";
+    await storage.collection("tickets").put(ticketId, { id: ticketId, content: "# Legacy" });
+    const nativeId = storage.records.id(`ticket:${ticketId}`);
+    await storage.records.commit({
+      operationId: storage.ids.create(),
+      edits: [{ recordId: nativeId, replace: { id: ticketId, content: "# Native shadow" } }],
+    });
+    const blobs = storage.scope({ type: "resource", resource: { type: "ticket", id: ticketId } }).files;
+    await blobs.put({ name: "notes.md", data: new TextEncoder().encode("Ticket notes") });
+    const override = { ...storage, canMigrate: async () => false, migrate: async () => {} };
+    await deleteTicketCommand.run(
+      ...makeCommandArgs({ storage: override, params: {}, overrides: { resource: { type: "ticket", id: ticketId } } }),
+    );
+
+    expect(await storage.collection("tickets").get(ticketId)).toBeUndefined();
+    expect((await storage.records.read(nativeId)).deleted).toBe(true);
     expect(await blobs.list()).toEqual([]);
   });
 

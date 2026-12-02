@@ -37,6 +37,38 @@ const saveOnce = async (
   return created.state !== "refused";
 };
 
+const deleteAtAddresses = async (
+  storage: ExtensionStorageApi,
+  id: string,
+  legacyRecordId: string | undefined,
+  beforeCommit?: (recordId: string) => Promise<void>,
+) => {
+  const nativeRecordId = ticketRecordId(storage, id);
+  const read = async () =>
+    legacyRecordId
+      ? storage.records.readMany([legacyRecordId, nativeRecordId])
+      : [await storage.records.read(nativeRecordId)];
+  let records = await read();
+  if (records.some(live)) await beforeCommit?.(legacyRecordId ?? nativeRecordId);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const active = records.filter(live);
+    if (!active.length) break;
+    // Both representations share a logical ticket and its blobs. Delete them as one write.
+    const outcome = await storage.records.commitIfCurrent({
+      operationId: storage.ids.create(),
+      edits: active.map(({ recordId, revision }) => ({ recordId, expectedRevision: revision, deleted: true })),
+    });
+    if (outcome) {
+      if (outcome.state === "refused" || outcome.state === "needs-attention")
+        throw new Error(outcome.reason ?? "Ticket deletion was refused");
+      return true;
+    }
+    records = await read();
+  }
+  if (!records.some(live)) return records.some(({ deleted }) => deleted);
+  throw new Error(`Ticket ${id} kept changing while deleting`);
+};
+
 export const ticketRecords = (storage: ExtensionStorageApi) => {
   // Reads must not see the records before an older project's tickets have moved into them.
   const observe = async (id: string) => {
@@ -65,17 +97,6 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
     throw new Error(`Ticket ${id} kept changing while saving`);
   };
   const collection = () => storage.collection<StoredTicketRecord>("tickets");
-  const deleteLegacy = async (id: string, recordId: string, initialValue: StoredTicketRecord) => {
-    const legacy = collection();
-    let value = initialValue;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      if (await legacy.deleteIfValue(id, value)) return true;
-      const current = await legacy.get(id);
-      if (!current) return isDeletedTicket(storage, id, recordId);
-      value = current;
-    }
-    throw new Error(`Ticket ${id} kept changing while deleting`);
-  };
   const useCollection = async (id: string) => {
     await migratePlannerStorage({ storage });
     // A surviving collection item wins collisions. Once the collection is empty, the same
@@ -149,28 +170,7 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
       await migratePlannerStorage({ storage });
       const legacyValue = await collection().get(id);
       const legacyRecordId = legacyValue && (await legacyTicketAddress(storage, id));
-      if (legacyRecordId && legacyValue) {
-        await beforeCommit?.(legacyRecordId);
-        return deleteLegacy(id, legacyRecordId, legacyValue);
-      }
-      const recordId = ticketRecordId(storage, id);
-      let record = await storage.records.read(recordId);
-      if (!live(record)) return record.deleted;
-      await beforeCommit?.(recordId);
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const outcome = await storage.records.commitIfCurrent({
-          operationId: storage.ids.create(),
-          edits: [{ recordId, expectedRevision: record.revision, deleted: true }],
-        });
-        if (outcome) {
-          if (outcome.state === "refused" || outcome.state === "needs-attention")
-            throw new Error(outcome.reason ?? "Ticket deletion was refused");
-          return true;
-        }
-        record = await storage.records.read(recordId);
-        if (!live(record)) return record.deleted;
-      }
-      throw new Error(`Ticket ${id} kept changing while deleting`);
+      return deleteAtAddresses(storage, id, legacyRecordId, beforeCommit);
     },
   };
 };
@@ -178,8 +178,8 @@ export const ticketRecords = (storage: ExtensionStorageApi) => {
 export const isDeletedTicket = async (storage: ExtensionStorageApi, id: string, legacyRecordId?: string) => {
   const recordId = legacyRecordId ?? ticketRecordId(storage, id);
   if (!(await storage.records.read(recordId)).deleted) return false;
-  // A move may retire a legacy address while the ticket is still live at its native address.
-  return !legacyRecordId || !(await ticketRecords(storage).get(id));
+  // A tombstone can coexist with a live copy while migration is in progress.
+  return !(await ticketRecords(storage).get(id));
 };
 
 // Reads add the number fields from core, so saves drop them. Commands return flat `tagIds`;
