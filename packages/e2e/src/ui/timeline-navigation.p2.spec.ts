@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, executePlannerCommand } from "../helpers/planner-api";
 import { uiOrigin } from "../ui-server";
+import { openSidenavPanelMenu } from "./helpers/sidenav-navigation";
 
 test("returning to the timeline after creating a ticket refreshes without a closed-viewer error", async ({
   page,
@@ -28,9 +29,9 @@ test("returning to the timeline after creating a ticket refreshes without a clos
     const timelinePath = `/projects/${id}/extensions/pstdio.planner/ticket-timeline`;
     await page.goto(`/projects/${id}`);
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
-    const ticketsEntry = sidenav.getByRole("option", { name: "Tickets", exact: true });
+    await expect(sidenav.getByRole("option", { name: "Tickets", exact: true })).toBeVisible();
     const timelineEntry = sidenav.getByRole("option", { name: "Project Timeline", exact: true });
-    await ticketsEntry.click({ button: "right" });
+    await openSidenavPanelMenu(page);
     await page.getByRole("menuitem", { name: "Hide/show items", exact: true }).click();
     const planning = page.getByRole("dialog", { name: "Hide/show items" }).getByRole("list", {
       name: "Project Planning",

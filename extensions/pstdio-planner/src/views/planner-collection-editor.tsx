@@ -1,7 +1,8 @@
-import { Button, Editable, HStack, Icon, IconButton, Skeleton, Stack, Text } from "@chakra-ui/react";
+import { Button, Editable, HStack, Icon, IconButton, Skeleton, Stack, Text, useRecipe } from "@chakra-ui/react";
 import { createWebviewClient, type GuestHost, type WebviewEditingSession } from "@pstdio/sdk/extensions";
 import {
   DeleteConfirmationModal,
+  psTheme,
   ScrollArea,
   SegmentedControl,
   SimpleCard,
@@ -131,6 +132,7 @@ const CollectionFields = (props: {
   value: PlannerSettingsState;
 }) => {
   const { session, kind, value } = props;
+  const deleteButton = useRecipe({ recipe: psTheme.getRecipe("button") });
   const groups = plannerSettingsGroups(value);
   const [deleting, setDeleting] = useState<string>();
   const [error, setError] = useState<string>();
@@ -208,7 +210,7 @@ const CollectionFields = (props: {
                   />
                   <IconButton
                     size="xs"
-                    variant="destructive-ghost"
+                    css={deleteButton({ variant: "destructive-ghost", size: "xs" })}
                     aria-label={`Delete ${group.name}`}
                     onClick={() => setDeleting(group.id)}
                   >
