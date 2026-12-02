@@ -1,8 +1,8 @@
 import { Button, HStack, Icon, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { defineExtensionView, type GuestHost } from "@pstdio/sdk/extensions";
 import { EmptyState, ListRow, ScrollArea, SimpleCard, TagEditorHeading } from "@pstdio/ui";
-import { CalendarDays, Pencil, Plus, Tag } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { CalendarDays, Pencil, Plus } from "lucide-react";
+import { useState } from "react";
 import { plannerSchemaChanged } from "../events";
 import { PlanCreationDialog, type PlanEditor } from "../timeline/view/plan-creation-dialog";
 import { createPlanClient } from "../timeline/view/use-plan";
@@ -28,45 +28,6 @@ function SettingsReadError(props: SettingsReadErrorProps) {
   );
 }
 
-interface SettingsGroupProps {
-  title: string;
-  addLabel: string;
-  emptyLabel: string;
-  error?: SettingsReadErrorProps;
-  rows: ReactNode[];
-  onAdd: () => void;
-}
-
-function SettingsGroup(props: SettingsGroupProps) {
-  const { title, addLabel, emptyLabel, error, rows, onAdd } = props;
-  return (
-    <Stack gap="2xs">
-      <HStack minH="tag-editor-row">
-        <TagEditorHeading>{title}</TagEditorHeading>
-      </HStack>
-      <SimpleCard overflow="hidden">
-        {error ? (
-          <Stack p="sm">
-            <SettingsReadError {...error} />
-          </Stack>
-        ) : (
-          <>
-            {rows.length ? rows : <EmptyState title={emptyLabel} size="sm" py="sm" />}
-            <ListRow
-              variant="full-width"
-              role="button"
-              minH="tag-editor-row"
-              label={addLabel}
-              icon={<Icon as={Plus} boxSize="icon-xs" />}
-              onActivate={onAdd}
-            />
-          </>
-        )}
-      </SimpleCard>
-    </Stack>
-  );
-}
-
 export function TimelineSettings({ host }: { host: GuestHost }) {
   const [client] = useState(() => createPlanClient(host));
   const [editor, setEditor] = useState<PlanEditor>();
@@ -74,40 +35,17 @@ export function TimelineSettings({ host }: { host: GuestHost }) {
     client,
     client.commands["timeline.settings.read"].query(undefined, { events: [plannerSchemaChanged] }),
   );
-  const trackError = value && "trackError" in value ? value.trackError : undefined;
   return (
     <ScrollArea h="full" minH="0">
       <Stack maxW="3xl" w="full" mx="auto" px="lg" pb="lg" gap="lg">
         {error ? <SettingsReadError message={String(error)} onRetry={retry} /> : null}
         {value ? (
-          <>
-            <SettingsGroup
-              title="Tracks"
-              addLabel="Add track"
-              emptyLabel="No tracks"
-              error={trackError ? { message: trackError, onRetry: retry } : undefined}
-              onAdd={() => setEditor({ kind: "track" })}
-              rows={value.tracks.map((track) => (
-                <ListRow
-                  key={track.id}
-                  variant="full-width"
-                  role="button"
-                  minH="tag-editor-row"
-                  borderBottomWidth="1px"
-                  borderColor="border.subtle"
-                  label={track.name}
-                  icon={<Icon as={Tag} boxSize="icon-xs" />}
-                  endContent={<Icon as={Pencil} boxSize="icon-xs" color="fg.muted" />}
-                  onActivate={() => setEditor({ kind: "track", track })}
-                />
-              ))}
-            />
-            <SettingsGroup
-              title="Milestones"
-              addLabel="Add milestone"
-              emptyLabel="No milestones"
-              onAdd={() => setEditor({ kind: "deadline" })}
-              rows={value.deadlines.map((deadline) => (
+          <Stack gap="2xs">
+            <HStack minH="tag-editor-row">
+              <TagEditorHeading>Milestones</TagEditorHeading>
+            </HStack>
+            <SimpleCard overflow="hidden">
+              {value.deadlines.map((deadline) => (
                 <ListRow
                   key={deadline.id}
                   variant="full-width"
@@ -122,8 +60,17 @@ export function TimelineSettings({ host }: { host: GuestHost }) {
                   onActivate={() => setEditor({ kind: "deadline", deadline })}
                 />
               ))}
-            />
-          </>
+              {value.deadlines.length ? null : <EmptyState title="No milestones" size="sm" py="sm" />}
+              <ListRow
+                variant="full-width"
+                role="button"
+                minH="tag-editor-row"
+                label="Add milestone"
+                icon={<Icon as={Plus} boxSize="icon-xs" />}
+                onActivate={() => setEditor({ kind: "deadline" })}
+              />
+            </SimpleCard>
+          </Stack>
         ) : null}
         {!value && !error ? (
           <Stack role="status" aria-label="Loading settings" gap="md">

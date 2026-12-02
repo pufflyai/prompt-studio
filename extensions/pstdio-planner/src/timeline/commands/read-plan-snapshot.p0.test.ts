@@ -101,7 +101,6 @@ test("track options and the page mapping include a tag edit during placement ini
   const option = (id: string) => ({ id, name: id, color: "gray", sortOrder: 0, icon: null, description: null });
   const track = { id: "track", name: "Track", type: "single_select" as const, sortOrder: 0, options: [option("old")] };
   await putTag(storage, track);
-  await storage.set("timeline.track-property-id", track.id);
   const placed = (await ticketRecords(storage).get("placed"))!;
   await ticketRecords(storage).put("placed", { ...placed, tags: { track: ["old"] } });
   const commit = storage.records.commit;
@@ -115,7 +114,7 @@ test("track options and the page mapping include a tag edit during placement ini
     }
     return result;
   };
-  const result = await readPlanCommand.run(ctx, { display: { collapsedTracks: ["unassigned"] } });
+  const result = await readPlanCommand.run(ctx, { display: { groupTagId: track.id, collapsedTracks: ["unassigned"] } });
   expect(edited).toBe(true);
   expect(result.sections.flatMap(({ rows }) => rows).map(({ id, trackId }) => ({ id, trackId }))).toEqual([
     { id: "placed", trackId: "new" },

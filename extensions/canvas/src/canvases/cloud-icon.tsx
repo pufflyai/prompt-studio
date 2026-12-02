@@ -18,7 +18,6 @@ export type CloudIconName =
   | "check"
   | "trash-2"
   | "settings"
-  | "refresh-cw"
   | "shield-check"
   | "wifi-off"
   | "triangle-alert";

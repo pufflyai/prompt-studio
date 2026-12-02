@@ -6,4 +6,4 @@
 "planner": patch
 ---
 
-Show a static Cloud sync indicator, reopen closed tabs from their panel, and organize Planner tracks and milestones into settings lists.
+Show a static Cloud sync indicator, reopen closed tabs from their panel, and group the Planner timeline by ordinary ticket tags while keeping milestone settings.

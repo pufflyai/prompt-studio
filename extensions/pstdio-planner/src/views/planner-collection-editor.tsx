@@ -1,4 +1,4 @@
-import { Button, Editable, HStack, Icon, Skeleton, Stack, Text } from "@chakra-ui/react";
+import { Button, Editable, HStack, Icon, IconButton, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { createWebviewClient, type GuestHost, type WebviewEditingSession } from "@pstdio/sdk/extensions";
 import {
   DeleteConfirmationModal,
@@ -206,14 +206,14 @@ const CollectionFields = (props: {
                       )
                     }
                   />
-                  <Button
+                  <IconButton
                     size="xs"
-                    variant="ghost"
+                    variant="destructive-ghost"
                     aria-label={`Delete ${group.name}`}
                     onClick={() => setDeleting(group.id)}
                   >
-                    <Icon as={Trash2} boxSize="icon-xs" />
-                  </Button>
+                    <Icon as={Trash2} />
+                  </IconButton>
                 </HStack>
               ) : null}
             </HStack>

@@ -152,7 +152,7 @@ test("a Timeline drop moves immediately and restores the saved position on rejec
   }
 });
 
-test("Planner settings creates a track and milestone that appear in the Timeline", async ({ page, request }) => {
+test("Planner settings creates a milestone and Timeline groups by a ticket tag", async ({ page, request }) => {
   const created = await request.post(`${uiOrigin}/v1/projects`, {
     data: folderProjectInput({ name: "Timeline settings" }),
   });
@@ -168,38 +168,24 @@ test("Planner settings creates a track and milestone that appear in the Timeline
     await expect(timeline.getByText("Unscheduled", { exact: true })).toBeVisible();
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     const settings = page.getByRole("dialog").last();
-    await settings.getByRole("option", { name: "Tracks and milestones", exact: true }).click();
-    const panel = settings.frameLocator('iframe[title="Tracks and milestones"]');
-    await panel.getByRole("button", { name: "Add track", exact: true }).click();
-    await panel.getByRole("textbox", { name: "Feature track name" }).fill("Release work");
-    const trackRoute = "**/extensions/commands/pstdio.planner.command.timeline.track.create/execute";
-    let releaseTrack!: () => void;
-    const trackPending = new Promise<void>((resolve) => {
-      releaseTrack = resolve;
-    });
-    await page.route(trackRoute, async (route) => {
-      await trackPending;
-      await route.continue();
-    });
-    const trackSent = page.waitForRequest(trackRoute);
-    const trackReply = page.waitForResponse(trackRoute);
-    try {
-      await panel.getByRole("button", { name: "Create track", exact: true }).click();
-      await trackSent;
-      await panel.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
-      await panel.getByRole("button", { name: "Add milestone", exact: true }).click();
-      await panel.getByLabel("Date", { exact: true }).fill("2030-02-10");
-      await panel.getByRole("textbox", { name: "Name (optional)", exact: true }).fill("Release");
-    } finally {
-      releaseTrack();
-    }
-    expect((await (await trackReply).json()).outcome.ok).toBe(true);
+    await settings.getByRole("option", { name: "Milestones", exact: true }).click();
+    const panel = settings.frameLocator('iframe[title="Milestones"]');
+    await panel.getByRole("button", { name: "Add milestone", exact: true }).click();
     const milestone = panel.getByRole("dialog", { name: "New milestone", exact: true });
-    await expect(milestone.getByRole("textbox", { name: "Name (optional)", exact: true })).toHaveValue("Release");
+    await milestone.getByLabel("Date", { exact: true }).fill("2030-02-10");
+    await milestone.getByRole("textbox", { name: "Name (optional)", exact: true }).fill("Release");
     await milestone.getByRole("button", { name: "Add milestone", exact: true }).click();
     await expect(panel.getByRole("dialog")).toBeHidden();
     await settings.getByRole("button", { name: /^Close / }).click();
-    await expect(timeline.getByText("Release work", { exact: true })).toBeVisible();
+    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
+    await timeline
+      .getByRole("group", { name: "Group by tag" })
+      .getByRole("button", { name: "Priority", exact: true })
+      .click();
+    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
+    await expect(timeline.getByText("High", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(timeline.getByText("High", { exact: true })).toBeVisible();
     await expect(timeline.getByText("Release", { exact: true })).toBeVisible();
   } finally {
     await request.delete(`${uiOrigin}/v1/projects/${id}`);

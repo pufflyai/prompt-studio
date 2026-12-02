@@ -110,9 +110,7 @@ function TrackGraphStory(props: { filter: ViewFilterGroup; selectedId?: string; 
         onDelete={() => {}}
         onRenameDeadline={async () => {}}
         onRedate={async () => {}}
-        onRenameTrack={async () => {}}
         onReview={() => {}}
-        onNewTrack={() => {}}
         onCreateDeadline={() => {}}
       />
     </Box>

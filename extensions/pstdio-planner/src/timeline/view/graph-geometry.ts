@@ -21,7 +21,6 @@ export const padding = 16;
 export const trackHeaderHeight = 32;
 
 // Room after the last track for the new-track button.
-export const newTrackWidth = 120;
 
 // The timeline gutter on the left holds milestone dates and the line that joins their headers.
 export const gutterWidth = 72;

@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useContext, useState } from "react";
 import type { MilestoneDisplay } from "../model/milestone-visibility";
 
 interface TimelinePresentation extends MilestoneDisplay {
+  groupTagId?: string | null;
   collapsedTracks: string[];
   collapsedMilestones: string[];
 }
@@ -22,7 +23,10 @@ const PresentationContext = createContext({
 export function TimelinePresentationProvider(props: { projectId: string; storage?: HostStorage; children: ReactNode }) {
   const { projectId, storage, children } = props;
   const key = `pstdio.planner.timeline-presentation:${projectId}`;
-  const [value, setValue] = useState(() => read(storage, key));
+  const [value, setValue] = useState(() => {
+    const saved = read(storage, key);
+    return { ...saved, groupTagId: saved.groupTagId === undefined ? null : saved.groupTagId };
+  });
   const update = (changes: Partial<TimelinePresentation>) => {
     const next = { ...value, ...changes };
     setValue(next);

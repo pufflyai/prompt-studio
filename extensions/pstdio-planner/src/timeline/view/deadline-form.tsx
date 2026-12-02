@@ -1,5 +1,5 @@
 // Create a milestone with a date and an optional name. Existing milestones are edited in place.
-import { Button, chakra, Flex, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, chakra, Dialog, Flex, Input, Stack, Text } from "@chakra-ui/react";
 import { handleDialogAcceptShortcut } from "@pstdio/ui";
 import { useState } from "react";
 import type { Deadline } from "../contracts";
@@ -42,52 +42,53 @@ export function DeadlineForm(props: DeadlineFormProps) {
 
   return (
     <Stack
-      gap="xs"
-      p="sm"
-      borderWidth="1px"
-      borderColor="border.subtle"
-      borderRadius="md"
-      bg="bg.subtle"
+      gap="0"
       onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void save(), Boolean(date) && !saving)}
     >
-      <Flex gap="sm" align="end" wrap="wrap">
-        <Stack gap="xs">
-          <chakra.label htmlFor="deadline-date" textStyle="label/S/regular" color="fg.muted">
-            Date
-          </chakra.label>
-          <Input
-            id="deadline-date"
-            type="date"
-            size="sm"
-            w="160px"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
+      <Dialog.Body>
+        <Stack gap="sm">
+          <Flex gap="sm" align="end" wrap="wrap">
+            <Stack gap="xs">
+              <chakra.label htmlFor="deadline-date" textStyle="label/S/regular" color="fg.muted">
+                Date
+              </chakra.label>
+              <Input
+                id="deadline-date"
+                type="date"
+                size="sm"
+                w="160px"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              />
+            </Stack>
+            <Stack gap="xs" flex="1" minW="200px">
+              <chakra.label htmlFor="deadline-name" textStyle="label/S/regular" color="fg.muted">
+                Name (optional)
+              </chakra.label>
+              <Input
+                id="deadline-name"
+                size="sm"
+                placeholder="Staging acceptance"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </Stack>
+          </Flex>
+          {error ? (
+            <Text role="alert" color="fg.error" textStyle="label/S/regular">
+              {error}
+            </Text>
+          ) : null}
         </Stack>
-        <Stack gap="xs" flex="1" minW="200px">
-          <chakra.label htmlFor="deadline-name" textStyle="label/S/regular" color="fg.muted">
-            Name (optional)
-          </chakra.label>
-          <Input
-            id="deadline-name"
-            size="sm"
-            placeholder="Staging acceptance"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </Stack>
-        <Button size="sm" onClick={save} disabled={!date || saving} loading={saving}>
-          {deadline ? "Save milestone" : "Add milestone"}
-        </Button>
+      </Dialog.Body>
+      <Dialog.Footer>
         <Button size="sm" variant="ghost" onClick={onDone}>
           Cancel
         </Button>
-      </Flex>
-      {error ? (
-        <Text role="alert" color="fg.error" textStyle="label/S/regular">
-          {error}
-        </Text>
-      ) : null}
+        <Button size="sm" onClick={save} disabled={!date || saving} loading={saving}>
+          {deadline ? "Save milestone" : "Add milestone"}
+        </Button>
+      </Dialog.Footer>
     </Stack>
   );
 }

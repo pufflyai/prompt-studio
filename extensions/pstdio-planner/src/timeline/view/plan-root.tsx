@@ -184,6 +184,7 @@ function PlanContent(props: PlanContentProps) {
         views={views}
         search={search}
         onSearchChange={setSearch}
+        groupTags={schema.groupTags}
         resultLabel={plan ? `${plan.page.filteredTotal} of ${plan.page.total}` : ""}
       />
       {plan ? (

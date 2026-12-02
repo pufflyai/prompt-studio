@@ -1,6 +1,7 @@
 // Own ticket selection, review navigation, editing, and canvas actions independently of the panel header.
 import type { GuestHost, NavigationTarget } from "@pstdio/sdk/extensions";
 import { useState } from "react";
+import { isSingleSelectTicketTag } from "../../data/ticket-tags";
 import type { Plan } from "../contracts";
 import type { BackgroundContext } from "./background-menu";
 import type { DropTarget } from "./drag";
@@ -57,20 +58,24 @@ export function usePlanActions({
     dropTarget: dnd.dropTarget,
     onSelect: (id) => setSelection({ id, presentation: "preview" }),
     onDragStart: dnd.setDragId,
-    onDragTarget: dnd.setDropTarget,
+    onDragTarget: (target) => {
+      const grouping = plan?.trackProperty;
+      const source = plan?.sections.flatMap(({ rows }) => rows).find(({ id }) => id === dnd.dragId);
+      if (grouping && !isSingleSelectTicketTag(grouping) && source && target.trackId !== source.trackId) {
+        dnd.setDropTarget({ deadlineId: target.deadlineId, trackId: source.trackId });
+      } else dnd.setDropTarget(target);
+    },
     onDrop: dnd.drop,
     onToggle: toggle,
     onRenameDeadline: (deadline, name) =>
       client.commands["timeline.deadline.update"]({ deadline, name, literalName: true }),
     onRedate: (deadline, date) => client.commands["timeline.deadline.update"]({ deadline, date }),
-    onRenameTrack: (track, name) => client.commands["timeline.track.rename"]({ track, name }),
     onReview,
     onDelete: (deadline) => {
       // Command failures are already reported by host chrome.
       void client.commands["timeline.deadline.delete"]({ deadline }).catch(() => {});
     },
     onContext: setContext,
-    onNewTrack: () => setEditor({ kind: "track" }),
     onCreateDeadline: (date) => setEditor({ kind: "deadline", date }),
   };
   const done = (ticketId?: string) => {

@@ -362,10 +362,16 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
     await expectAutoBuildFilter(page);
 
     phase("views checked; conflict start");
-    // Ordinary ticket work stays available while Planner reports the Track problem.
+    // Ordinary multi-select tags group Timeline without blocking ticket work.
     expect(await ticketRows(conflicting.execute)).toHaveLength(ACTIVE_CONFLICTS + ARCHIVED_CONFLICTS + 3);
     timeline = await openTimeline(page, host, conflicting.id);
-    await expect(timeline.getByText(/Track must be a single-select property/)).toBeVisible({ timeout: 30_000 });
+    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
+    await timeline
+      .getByRole("group", { name: "Group by tag" })
+      .getByRole("button", { name: "Track", exact: true })
+      .click();
+    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
+    await expect(timeline.getByText("Product", { exact: true }).first()).toBeVisible();
 
     const trackOptions = [conflictData.product.id, conflictData.platform.id];
     await expect(

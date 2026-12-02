@@ -6,12 +6,7 @@ import { useState } from "react";
 import type { Deadline } from "../timeline/contracts";
 import { TimelineSettings } from "./timeline-settings-panel";
 
-const createHost = (initialTrackError?: string) => {
-  let trackError = initialTrackError;
-  let tracks = [
-    { id: "track-product", name: "Product" },
-    { id: "track-platform", name: "Platform" },
-  ];
+const createHost = () => {
   let deadlines: Deadline[] = [
     { id: "milestone-preview", name: "Preview", date: "2026-12-11" },
     { id: "milestone-release", name: "Release", date: "2026-12-18" },
@@ -22,7 +17,7 @@ const createHost = (initialTrackError?: string) => {
   const snapshot = () => ({
     generation: 1,
     version,
-    data: { tracks: trackError ? [] : tracks, trackError, deadlines },
+    data: { deadlines },
     stale: false,
     fetching: false,
   });
@@ -45,20 +40,10 @@ const createHost = (initialTrackError?: string) => {
       if (method === "commands.query") {
         if (input.operation === "close") return;
         if (input.operation === "observe") requestId = input.requestId;
-        if (input.operation === "refresh" && trackError) {
-          trackError = undefined;
-          version++;
-        }
         return snapshot();
       }
-      const { track, deadline, date, name } = input.params ?? {};
+      const { deadline, date, name } = input.params ?? {};
       switch (input.commandId?.split(".command.")[1]) {
-        case "timeline.track.create":
-          tracks = [...tracks, { id: crypto.randomUUID(), name }];
-          break;
-        case "timeline.track.rename":
-          tracks = tracks.map((entry) => (entry.id === track ? { ...entry, name } : entry));
-          break;
         case "timeline.deadline.create":
           deadlines = [...deadlines, { id: crypto.randomUUID(), date, name }];
           break;
@@ -77,9 +62,8 @@ const createHost = (initialTrackError?: string) => {
   } as unknown as GuestHost;
 };
 
-const TimelineSettingsPreview = (props: { trackError?: string }) => {
-  const { trackError } = props;
-  const [host] = useState(() => createHost(trackError));
+const TimelineSettingsPreview = () => {
+  const [host] = useState(createHost);
   return (
     <ChakraProvider value={psTheme}>
       <Box h="600px">
@@ -90,10 +74,8 @@ const TimelineSettingsPreview = (props: { trackError?: string }) => {
 };
 
 export default {
-  title: "Extensions/Planner/Tracks and milestones settings",
+  title: "Extensions/Planner/Milestone settings",
   component: TimelineSettingsPreview,
 } satisfies CanvasMeta<typeof TimelineSettingsPreview>;
 
 export const Default = {};
-
-export const TracksUnavailable = { args: { trackError: "Could not load tracks." } };
