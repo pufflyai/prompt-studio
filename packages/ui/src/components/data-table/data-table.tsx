@@ -1,12 +1,14 @@
 import "./data-table.css";
 
 import { Box, Flex } from "@chakra-ui/react";
+import type { ViewSort } from "@pstdio/sdk/extensions";
 import { getCoreRowModel, type RowSelectionState, useReactTable } from "@tanstack/react-table";
 import { useEffect, useEffectEvent, useState } from "react";
 import { CollectionViewEmptyState } from "../collection-view/collection-view-empty-state";
 import { findField } from "../collection-view/collection-view-fields";
 import { DisplaySortControl } from "../collection-view/display-sort-control";
 import { buildColumns } from "./build-columns";
+import { dataTableLayoutColumns, defaultDataTableColumnSizing } from "./data-table-column-layout";
 import { DataTableDisplayMenu } from "./data-table-display-menu";
 import { DataTableGrid } from "./data-table-grid";
 import { resolveCollapsedGroups, resolveTablePage } from "./data-table-grouping";
@@ -24,6 +26,11 @@ import { EditModeDataTable } from "./edit-mode-data-table";
 import { PaginationFooter } from "./pagination-footer";
 import type { DataTableProps } from "./types";
 import { useDataTableView } from "./use-data-table-view";
+
+const toggleSort = (current: ViewSort | undefined, requested: ViewSort[]) => {
+  const next = requested[0];
+  return next?.attributeId === current?.attributeId && next?.direction === current?.direction ? [] : requested;
+};
 
 const DatasetDataTable = (props: DataTableProps) => {
   const {
@@ -102,11 +109,9 @@ const DatasetDataTable = (props: DataTableProps) => {
   const table = useReactTable({
     data,
     columns,
-    defaultColumn: { size: 150, minSize: 40, maxSize: 800 },
+    defaultColumn: defaultDataTableColumnSizing,
     state: { rowSelection },
     getRowId: (row) => idBySource.get(row) ?? "",
-    columnResizeMode: "onChange",
-    columnResizeDirection: "ltr",
     onRowSelectionChange: (update) =>
       setSelection((previous) => {
         const ids = previous.key === pageKey ? previous.ids : {};
@@ -123,13 +128,12 @@ const DatasetDataTable = (props: DataTableProps) => {
     autoResetAll: false,
   });
 
+  const sort = sorts[0];
+  const changeSort = (next: ViewSort[]) => setSorts(toggleSort(sort, next));
   const fieldMenu: DataTableFieldMenu = {
-    sortFor: (columnId) => {
-      const sort = sorts[0];
-      return sort?.attributeId === columnId ? sort.direction : undefined;
-    },
+    sortFor: (columnId) => (sort?.attributeId === columnId ? sort.direction : undefined),
     // Header and Display edit the same single ordering.
-    onSort: (columnId, direction) => setSorts([{ attributeId: columnId, direction }]),
+    onSort: (columnId, direction) => changeSort([{ attributeId: columnId, direction }]),
     onFilterBy: (columnId) => {
       const field = findField(view.attributes, columnId);
       if (field) startRule(field);
@@ -140,6 +144,8 @@ const DatasetDataTable = (props: DataTableProps) => {
 
   const total = props.page?.result?.total ?? view.rows.length;
   const nothingShown = total > 0 && view.shownRows.length === 0 && Boolean(view.deferredSearch.trim());
+  const moveColumn = (activeColumnId: string, overColumnId: string) =>
+    setSettings({ columnOrder: reorderDataTableColumns(view.orderedColumnKeys, activeColumnId, overColumnId) });
 
   return (
     <Flex
@@ -160,18 +166,14 @@ const DatasetDataTable = (props: DataTableProps) => {
         displayControl={
           <DataTableDisplayMenu
             columns={view.attributes}
-            sortControl={<DisplaySortControl fields={view.attributes} sorts={sorts} onSortsChange={setSorts} />}
+            sortControl={<DisplaySortControl fields={view.attributes} sorts={sorts} onSortsChange={changeSort} />}
             settings={settings}
             statsAvailable={Boolean(columnStats)}
             onSettingsChange={setSettings}
             onColumnVisibilityChange={(columnId, visible) =>
               setSettings({ hiddenColumns: toggleHiddenDataTableColumn(settings.hiddenColumns, columnId, visible) })
             }
-            onColumnReorder={(activeColumnId, overColumnId) =>
-              setSettings({
-                columnOrder: reorderDataTableColumns(view.orderedColumnKeys, activeColumnId, overColumnId),
-              })
-            }
+            onColumnReorder={moveColumn}
           />
         }
       />
@@ -194,6 +196,9 @@ const DatasetDataTable = (props: DataTableProps) => {
             ).values(),
           ]}
           table={table}
+          columns={dataTableLayoutColumns(columns)}
+          columnIds={view.visibleColumnKeys}
+          onMoveColumn={moveColumn}
           entries={page.entries}
           collapsed={collapsed}
           onToggleGroup={(key) => {
