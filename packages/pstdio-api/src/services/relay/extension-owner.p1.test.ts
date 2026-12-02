@@ -307,13 +307,15 @@ test.each([
   }
 }, 10_000);
 
-test("an access renewal does not rescan unchanged artifact files, and watched edits still sync", async () => {
+const checkRenewal = async (_description: string, incompleteWatch: boolean) => {
   const root = await mkdtemp(join(tmpdir(), "relay-renewal-files-"));
   const app = await createTestApp({ storageRoot: join(root, "home") });
   const peer = documentPeer();
   const controller = new AbortController();
   let relay: RelayOwner | undefined;
   let refreshes = 0;
+  let cappedWatch: ReturnType<typeof spyOn<typeof mountWatcher, "watchArtifactMount">> | undefined;
+  let folderLimitFlushed = false;
   const createMount = artifactMount.createSharedArtifactMount;
   const mounts = spyOn(artifactMount, "createSharedArtifactMount").mockImplementation((...args) => {
     const mount = createMount(...args);
@@ -360,6 +362,26 @@ test("an access renewal does not rescan unchanged artifact files, and watched ed
     const { records } = await app.deps.extensionStorageService.open({
       owner: { workbenchId: project.id, extensionId: source.metadata.id },
     });
+    const unwatchedFolder = join(documentsRoot, "unwatched");
+    if (incompleteWatch) {
+      await mkdir(unwatchedFolder);
+      const watchMount = mountWatcher.watchArtifactMount;
+      cappedWatch = spyOn(mountWatcher, "watchArtifactMount").mockImplementation((input) =>
+        watchMount({
+          ...input,
+          maxFolders: 1,
+          onChange: (paths) => {
+            input.onChange(paths);
+            folderLimitFlushed = true;
+          },
+          watch: (path, listener, onError) => {
+            const handle = fs.watch(path, { recursive: false }, listener);
+            handle.on("error", onError);
+            return handle;
+          },
+        }),
+      );
+    }
     const firstExpiry = Date.now() + 1_500;
     let grants = 0;
     relay = await startRelayExtension({
@@ -384,6 +406,15 @@ test("an access renewal does not rescan unchanged artifact files, and watched ed
     });
     await waitFor(async () => (await records.read('["artifact-file","documents/saved.txt"]')).exists);
     await waitFor(async () => !(await relay!.status()).busy);
+    if (incompleteWatch) {
+      // Allow the folder-limit notification to finish before writing below the watched root.
+      await waitFor(() => folderLimitFlushed);
+      await waitFor(async () => !(await relay!.status()).busy);
+      await writeFile(join(unwatchedFolder, "changed.txt"), "Written outside watch coverage");
+      await waitFor(async () => (await records.read('["artifact-file","documents/unwatched/changed.txt"]')).exists);
+      expect(grants).toBeGreaterThan(1);
+      return;
+    }
     const settled = refreshes;
     await Bun.sleep(Math.max(0, firstExpiry - Date.now()) + 500);
     await waitFor(async () => !(await relay!.status()).busy && (await relay!.status()).connected);
@@ -392,6 +423,7 @@ test("an access renewal does not rescan unchanged artifact files, and watched ed
     await writeFile(join(documentsRoot, "after-renewal.txt"), "Written after the renewal");
     await waitFor(async () => (await records.read('["artifact-file","documents/after-renewal.txt"]')).exists);
   } finally {
+    cappedWatch?.mockRestore();
     mounts.mockRestore();
     relay?.close();
     controller.abort();
@@ -400,4 +432,9 @@ test("an access renewal does not rescan unchanged artifact files, and watched ed
     await peer.close();
     await rm(root, { recursive: true, force: true });
   }
-}, 15_000);
+};
+
+test.each([
+  ["skips unchanged mounts with full watch coverage", false],
+  ["publishes changes in unwatched folders", true],
+] as const)("access renewal %s", checkRenewal, 15_000);

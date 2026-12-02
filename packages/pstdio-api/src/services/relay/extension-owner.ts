@@ -178,7 +178,11 @@ const startRelayArtifactWatches = (input: {
     { once: true },
   );
   refresh();
-  return { resume: refresh, watching: () => watches.size === input.roots.size };
+  return {
+    resume: refresh,
+    watching: () =>
+      watches.size === input.roots.size && [...watches.values()].every((watch) => watch.hasFullCoverage()),
+  };
 };
 
 export const startRelayExtension = async (input: {
@@ -242,7 +246,7 @@ export const startRelayExtension = async (input: {
   };
   // Reconciling a mount reads every file and record it holds. Access renewals rerun owner passes
   // without changing either, so a pass reconciles only after a watched edit, a stored file change,
-  // a restart or a failed reconcile, or while a mount root is not watched.
+  // a restart or a failed reconcile, or while a mount lacks full watch coverage.
   let filesStale = true;
   let watchingFiles = () => false;
   const refreshFiles = async () => {
