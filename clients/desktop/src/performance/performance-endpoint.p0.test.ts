@@ -110,7 +110,11 @@ test("an oversized credential cannot keep feeding a rejected connection", async 
   const { port } = readPerformanceEndpointDescriptor(path)!;
   const accepted = Promise.withResolvers<Socket>();
   const emit = Server.prototype.emit;
-  const observe = spyOn(Server.prototype, "emit").mockImplementation(function (this: Server, event, ...args) {
+  const observe = spyOn(Server.prototype, "emit").mockImplementation(function (
+    this: Server,
+    event: string | symbol,
+    ...args: unknown[]
+  ) {
     const socket = args[0];
     if (event === "connection" && socket instanceof Socket && socket.localPort === port) accepted.resolve(socket);
     return emit.call(this, event, ...args);
