@@ -477,6 +477,8 @@ jobs:
           chmod +x "$baseline_dir/$asset"
           set -- "$candidate" "$baseline_dir/$asset"
           if [[ "$FRESH_HARNESS_SMOKE" != true ]]; then set -- "$@" --upgrade-only; fi
+          # Borrow the job's downloaded packages. Each profile still installs its own pinned CLIs on demand.
+          export E2E_BUN_CACHE_DIR="$(bun pm cache)"
           unset GH_TOKEN
           bun run --cwd __test-tmp__/native-installer/packages/e2e test:packaged:harnesses "$@"
 
