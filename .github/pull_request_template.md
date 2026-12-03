@@ -19,7 +19,7 @@ Verified: name the tests and checks run, their results, and whether regression t
 For benchmark changes, add the `benchmark` label. Agents must leave these PRs
 for human review and merge; do not merge, enable auto-merge, or enqueue them.
 Self-reviewed: summarize concerns addressed and any rejected suggestions, with reasons.
-Adversarial review: the independent reviewer (session ID or person) and a short summary of each finding and its resolution, or a link to the full review (004.1.13).
+Adversarial review: the independent reviewer (session ID, subagent description, or person) and a short summary of each finding and its resolution, or a link to the full review (004.1.13).
 -->
 
 ## Background
