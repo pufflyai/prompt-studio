@@ -8,7 +8,11 @@ import { CollectionViewEmptyState } from "../collection-view/collection-view-emp
 import { findField } from "../collection-view/collection-view-fields";
 import { DisplaySortControl } from "../collection-view/display-sort-control";
 import { buildColumns } from "./build-columns";
-import { dataTableLayoutColumns, defaultDataTableColumnSizing } from "./data-table-column-layout";
+import {
+  dataTableLayoutColumns,
+  defaultDataTableColumnSizing,
+  useDataTableColumnWidths,
+} from "./data-table-column-layout";
 import { DataTableDisplayMenu } from "./data-table-display-menu";
 import { DataTableGrid } from "./data-table-grid";
 import { resolveCollapsedGroups, resolveTablePage } from "./data-table-grouping";
@@ -128,11 +132,11 @@ const DatasetDataTable = (props: DataTableProps) => {
     autoResetAll: false,
   });
 
+  const columnWidths = useDataTableColumnWidths();
   const sort = sorts[0];
   const changeSort = (next: ViewSort[]) => setSorts(toggleSort(sort, next));
   const fieldMenu: DataTableFieldMenu = {
     sortFor: (columnId) => (sort?.attributeId === columnId ? sort.direction : undefined),
-    // Header and Display edit the same single ordering.
     onSort: (columnId, direction) => changeSort([{ attributeId: columnId, direction }]),
     onFilterBy: (columnId) => {
       const field = findField(view.attributes, columnId);
@@ -199,6 +203,7 @@ const DatasetDataTable = (props: DataTableProps) => {
           columns={dataTableLayoutColumns(columns)}
           columnIds={view.visibleColumnKeys}
           onMoveColumn={moveColumn}
+          columnWidths={columnWidths}
           entries={page.entries}
           collapsed={collapsed}
           onToggleGroup={(key) => {

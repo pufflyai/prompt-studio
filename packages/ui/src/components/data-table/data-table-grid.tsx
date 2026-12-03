@@ -8,7 +8,7 @@ import {
   type DataTableColumn,
   DataTableColumnWidths,
   resolveDataTableColumnLayout,
-  useDataTableColumnWidths,
+  type useDataTableColumnWidths,
 } from "./data-table-column-layout";
 import { DataTableGroupRow } from "./data-table-group-row";
 import type { DataTablePageEntry } from "./data-table-grouping";
@@ -38,6 +38,8 @@ export interface DataTableGridProps
   columns: DataTableColumn[];
   columnIds: string[];
   onMoveColumn: (active: string, over: string) => void;
+  /** Resized widths by column ID. Owned by the table so they survive the grid unmounting. */
+  columnWidths: ReturnType<typeof useDataTableColumnWidths>;
   /** The rows and group rows of the current page, in shown order. */
   entries: DataTablePageEntry<DataTableRendererRow>[];
   collapsed: Set<string>;
@@ -54,12 +56,12 @@ export interface DataTableGridProps
 
 export const DataTableGrid = (props: DataTableGridProps) => {
   const { table, entries, collapsed, onToggleGroup, settings, data, fieldMenu, selectionActions } = props;
-  const { columns, columnIds, onMoveColumn } = props;
+  const { columns, columnIds, onMoveColumn, columnWidths } = props;
   const { noBorder, fullWidth, onRowClick, isRowInteractive, activeRowId, columnDescriptions, columnStats } = props;
   const { enableRowActivation = false, getCellContextMenuActions } = props;
   const styles = useSlotRecipe({ recipe: dataTableRecipe })({ rowHeight: settings.rowHeight ?? "compact" });
   const tableRowsById = new Map(table.getRowModel().rows.map((row) => [row.id, row]));
-  const { widths, setWidth } = useDataTableColumnWidths();
+  const { widths, setWidth } = columnWidths;
   const layout = resolveDataTableColumnLayout(columns, widths, fullWidth ? "last" : undefined);
   const { selectedRecords } = props;
   const selected = new Set(selectedRecords);

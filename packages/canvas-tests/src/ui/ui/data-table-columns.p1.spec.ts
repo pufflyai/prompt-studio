@@ -86,7 +86,53 @@ test("choosing the active sort again restores the original row order", async ({ 
   await preview.getByText("Sort descending", { exact: true }).click({ timeout: 5000 });
   await expect(firstAmount).toHaveText("24");
   await preview.getByRole("button", { name: "Display settings" }).click();
+  // Choosing the checked direction again keeps the sort; only Ordering clears it.
+  const direction = preview.getByRole("button", { name: "Sort direction", exact: true });
+  const checkedDirection = (await direction.innerText()).trim();
+  await direction.click();
+  await preview.getByRole("menu").getByText(checkedDirection, { exact: true }).click({ timeout: 5000 });
+  await expect(firstAmount).toHaveText("24");
+  await expect(direction).toBeVisible();
   await preview.getByRole("button", { name: "Ordering", exact: true }).click();
   await preview.getByRole("menu").getByText("Amount", { exact: true }).click({ timeout: 5000 });
   await expect(firstAmount).toHaveText("1");
+});
+
+// Menus render in a portal, but React still bubbles their pointer events through the header.
+test("pressing and moving on a header menu item selects it instead of dragging the column", async ({ page }) => {
+  const preview = await openCanvasPreview(page, displays, "Enable statistics");
+  const table = preview.getByRole("table");
+  const headers = table.locator("thead tr").first().locator("th[data-column-id]");
+  const amount = table.getByRole("columnheader", { name: "Amount", exact: true });
+  const firstAmount = table.locator("tbody tr").first().locator('[data-column-id="Amount"]');
+
+  await amount.getByRole("button", { name: "Column options" }).click();
+  const item = preview.getByText("Sort descending", { exact: true });
+  const bounds = await item.boundingBox();
+  if (!bounds) throw new Error("Sort descending menu item is missing");
+  await page.mouse.move(bounds.x + 8, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 40, bounds.y + bounds.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(firstAmount).toHaveText("24");
+  await expect
+    .poll(() => headers.evaluateAll((cells) => cells.map((cell) => cell.getAttribute("data-column-id"))))
+    .toEqual(["rowIndex", "Name", "Amount"]);
+});
+
+test("resized widths survive a search that shows no rows", async ({ page }) => {
+  const preview = await openCanvasPreview(page, displays, "Enable statistics");
+  const table = preview.getByRole("table");
+  const name = table.locator('thead th[data-column-id="Name"]');
+  const before = await name.evaluate((header) => header.getBoundingClientRect().width);
+  await resizeColumn(page, name.getByRole("button", { name: "Resize Name column" }), 80);
+  await expect.poll(() => name.evaluate((header) => header.getBoundingClientRect().width)).toBeGreaterThan(before + 40);
+  const resized = await name.evaluate((header) => header.getBoundingClientRect().width);
+
+  await preview.getByRole("button", { name: "Search this view" }).click();
+  const search = preview.getByRole("textbox", { name: "Search this view" });
+  await search.fill("no row matches this");
+  await expect(table).toBeHidden();
+  await search.fill("");
+  await expect.poll(() => name.evaluate((header) => header.getBoundingClientRect().width)).toBeCloseTo(resized, 0);
 });

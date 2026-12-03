@@ -115,6 +115,8 @@ export const DataTableManagedColumnHeader = (props: DataTableManagedColumnHeader
         onPointerDown?.(event);
         if (event.defaultPrevented || !canMove) return;
         if (!(event.target instanceof Element)) return;
+        // React delivers events from portaled menus here too; only presses inside the header start a drag.
+        if (!event.currentTarget.contains(event.target)) return;
         const control = event.target.closest(
           "button, a, input, select, textarea, [role=button], [contenteditable=true]",
         );
