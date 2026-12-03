@@ -1,4 +1,5 @@
 import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
+import { dashboardWorkbenchStorageNamespace } from "@/shared/app/dashboard-workbench-storage-keys";
 
 interface DesktopWorkbenchState {
   values: Record<string, string>;
@@ -31,5 +32,20 @@ export const createDesktopWorkbenchStorage = async (bridge: DesktopWorkbenchStor
       values.delete(key);
       void bridge.setWorkbenchItem(key, null);
     },
+  } satisfies WorkbenchStorageLike;
+};
+
+export const scopeDesktopWorkbenchStorage = (
+  shared: WorkbenchStorageLike,
+  windowState: Pick<Storage, "getItem" | "setItem" | "removeItem">,
+) => {
+  const prefix = `${dashboardWorkbenchStorageNamespace}:`;
+  // Additional windows keep their own project selection and layout through reloads.
+  const storageFor = (key: string) =>
+    key.startsWith(prefix) && !key.startsWith(`${prefix}preferences:`) ? windowState : shared;
+  return {
+    getItem: (key) => storageFor(key).getItem(key),
+    setItem: (key, value) => storageFor(key).setItem(key, value),
+    removeItem: (key) => storageFor(key).removeItem?.(key),
   } satisfies WorkbenchStorageLike;
 };

@@ -13,7 +13,8 @@ import { connectDesktopCommands } from "@/lib/desktop-commands";
 import { resolveDesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
 import { createDesktopProjectTabs } from "@/lib/desktop-project-tabs-bridge";
 import { connectDesktopUpdateNotices } from "@/lib/desktop-update-notices";
-import { createDesktopWorkbenchStorage } from "@/lib/desktop-workbench-storage";
+import { connectDesktopWindows, restoreDesktopWindowTab } from "@/lib/desktop-windows-bridge";
+import { createDesktopWorkbenchStorage, scopeDesktopWorkbenchStorage } from "@/lib/desktop-workbench-storage";
 import { SyncProvider } from "@/lib/sync/sync-provider";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
 import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirmation";
@@ -89,19 +90,23 @@ const renderDashboard = async () => {
     return;
   }
 
-  const [storage, projectTabs] = await Promise.all([
-    createDesktopWorkbenchStorage(window.promptStudioDesktop),
+  const [windows, projectTabs, sharedStorage] = await Promise.all([
+    connectDesktopWindows(window.promptStudioDesktop),
     createDesktopProjectTabs(window.promptStudioDesktop),
+    createDesktopWorkbenchStorage(window.promptStudioDesktop),
   ]);
+  const launch = windows?.launch;
+  const storage =
+    launch && sharedStorage ? scopeDesktopWorkbenchStorage(sharedStorage, window.sessionStorage) : sharedStorage;
   keepDashboardChatDraftsIn(storage);
   const desktopLifecycle = resolveDesktopLifecycleBridge(window.promptStudioDesktop);
   const workbenches = projectTabs
-    ? startDesktopProjectWorkbenches(projectTabs.controller, storage)
+    ? startDesktopProjectWorkbenches(projectTabs.controller, storage, launch)
     : startBrowserWorkbench(storage);
   const stopDesktopCommands = connectDesktopCommands(window.promptStudioDesktop, workbenches.getActive);
   const desktopUpgrade = createDesktopUpgrade(window.promptStudioDesktop);
   const stopDesktopUpdateNotices = connectDesktopUpdateNotices(
-    window.promptStudioDesktop,
+    launch ? undefined : window.promptStudioDesktop,
     workbenches.getActive,
     projectTabs?.controller.subscribeState,
     desktopUpgrade?.update,
@@ -127,6 +132,9 @@ const renderDashboard = async () => {
               upgrade={desktopUpgrade}
               platform={projectTabs.platform}
               storage={storage}
+              onOpenProjectWindow={windows?.openProject}
+              onOpenTabWindow={windows?.openTab}
+              additionalWindow={Boolean(launch)}
             />
           ) : (
             <DashboardWorkbenchView
@@ -166,6 +174,7 @@ const startBrowserWorkbench = (storage: WorkbenchStorageLike | undefined) => {
 const startDesktopProjectWorkbenches = (
   controller: DesktopProjectTabsController,
   storage: WorkbenchStorageLike | undefined,
+  launch?: { projectId: string; tab?: string } | null,
 ) => {
   const pageLocationBrowser = createDashboardPageLocationBrowser(window);
   const persistence = createDashboardProjectSelectionPersistence({
@@ -174,12 +183,15 @@ const startDesktopProjectWorkbenches = (
   });
   const performance = createPerformanceMonitoring();
   const setupHandoff = createProjectSetupHandoff();
+  const launchProject = launch && controller.getProjectIds().includes(launch.projectId) ? launch.projectId : undefined;
+  let launchTab = launch?.tab;
   controller.start({
     persistence,
-    projectId: readPageUrlProjectId(pageLocationBrowser.current().url) ?? persistence.getSelectedProjectId(),
+    projectId:
+      readPageUrlProjectId(pageLocationBrowser.current().url) ?? persistence.getSelectedProjectId() ?? launchProject,
     onWorkbenchError: (projectId, error) => reportWorkbenchError(error, projectId),
-    createWorkbench: (projectId, active, projectTabs) =>
-      createDashboardWorkbench({
+    createWorkbench: (projectId, active, projectTabs) => {
+      const workbench = createDashboardWorkbench({
         active,
         projectId,
         projectTabs,
@@ -189,7 +201,13 @@ const startDesktopProjectWorkbenches = (
         storage,
         // Send native layout writes before a following Quit request can close the renderer.
         layoutDebounceMs: 0,
-      }),
+      });
+      if (projectId && projectId === launchProject && launchTab) {
+        restoreDesktopWindowTab(workbench, launchTab, projectId);
+        launchTab = undefined;
+      }
+      return workbench;
+    },
   });
   const connection = controller.connect();
   return {

@@ -1,0 +1,59 @@
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { test } from "../testing/packaged-fixture";
+import { disposePackagedApp, type PackagedApp } from "./packaged-app-helpers";
+import { launchProject } from "./packaged-performance-helpers";
+import { createPackagedProject, openPackagedProject } from "./packaged-project-helpers";
+
+const openInNewWindow = async (app: PackagedApp, tab: Locator) => {
+  const context = app.page.context();
+  const existing = new Set(context.pages());
+  await expect(tab).toBeVisible();
+  await tab.press("Shift+F10");
+  await app.page.getByRole("menuitem", { name: "Open in new window", exact: true }).click();
+  const findWorkbench = () =>
+    context.pages().find((page) => !existing.has(page) && URL.parse(page.url())?.origin === app.runtime.origin);
+  await expect.poll(findWorkbench).toBeDefined();
+  return findWorkbench()!;
+};
+
+test("opens project and panel tabs in independent desktop windows", async () => {
+  test.setTimeout(60_000);
+  let app: PackagedApp | null = null;
+  try {
+    const first = await launchProject("First project", {
+      extraExtension: {
+        installName: "pstdio-terminal",
+        source: dirname(fileURLToPath(import.meta.resolve("pstdio-terminal/package.json"))),
+      },
+    });
+    app = first.app;
+    const showBottom = app.page.getByRole("button", { name: "Show Bottom Panel", exact: true });
+    if (await showBottom.isVisible()) await showBottom.click();
+    const bottom = (page: Page) => page.locator('[data-workbench-panel="secondary"]');
+    await bottom(app.page).getByRole("button", { name: "Open terminal", exact: true }).click();
+    await expect(app.page.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
+    const terminalTab = bottom(app.page).getByRole("tab");
+    const terminalLabel = await terminalTab.innerText();
+    const tabWindow = await openInNewWindow(app, terminalTab);
+    await expect(bottom(tabWindow).getByRole("tab")).toHaveText(terminalLabel);
+    await expect(tabWindow.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
+    await expect(terminalTab).toHaveAttribute("aria-selected", "true");
+
+    await app.page.bringToFront();
+    const second = await createPackagedProject(app, "Second project");
+    await openPackagedProject(app.page, second);
+    const firstTab = app.page.getByRole("tab", { name: first.project.name, exact: true });
+    const secondTab = app.page.getByRole("tab", { name: second.name, exact: true });
+    await firstTab.click();
+    const projectWindow = await openInNewWindow(app, secondTab);
+    await expect(projectWindow.getByRole("tablist", { name: "Project tabs" }).getByRole("tab")).toHaveText([
+      second.name,
+    ]);
+    await expect(firstTab).toHaveAttribute("aria-selected", "true");
+    await expect(bottom(tabWindow).getByRole("tab")).toHaveText(terminalLabel);
+  } finally {
+    await disposePackagedApp(app);
+  }
+});

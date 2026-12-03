@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { app, clipboard, dialog, ipcMain, Menu, protocol, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, shell } from "electron";
 import { createLogger, resolveDefaultLogPath } from "pstdio-logging";
 import { resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
 import { createMacOSCliSetup } from "./cli/macos-cli-setup";
@@ -26,6 +26,7 @@ import { createDesktopUpdates } from "./release/desktop-updates";
 import { DesktopRuntimeManager } from "./runtime/runtime-manager";
 import { validateSidecarArtifact } from "./runtime/sidecar-artifact";
 import { focusPrimaryWindow } from "./security/apply-window-security";
+import { DesktopAdditionalWindows } from "./windows/additional-windows";
 import { DesktopProjectTabsStore } from "./windows/desktop-project-tabs-store";
 import { LIFECYCLE_SCHEME } from "./windows/lifecycle-protocol";
 import { DesktopWindowController, type WorkbenchLoadFailure } from "./windows/window-controller";
@@ -46,8 +47,13 @@ protocol.registerSchemesAsPrivileged([
 
 let state: DesktopState = initialDesktopState;
 let windowController: DesktopWindowController | null = null;
+const additionalWindows = new DesktopAdditionalWindows();
+const workbenchWindows = () => (windowController ? [windowController, ...additionalWindows.list()] : []);
 const performanceMonitor = createDesktopPerformanceMonitor({
-  windows: () => windowController,
+  windows: () => ({
+    ownedFrames: () => workbenchWindows().flatMap((controller) => controller.ownedFrames()),
+    runtimeOrigin: () => windowController?.runtimeOrigin() ?? null,
+  }),
   backend: () => {
     const descriptor = runtimeManager.runtime?.descriptor;
     const identity = runtimeManager.processIdentity;
@@ -99,6 +105,7 @@ const runtimeManager = new DesktopRuntimeManager({
   },
   onUnexpectedExit: (detail) => {
     if (quitFlow.isQuitting() || state.kind === "closing" || state.kind === "detached") return;
+    additionalWindows.closeAll();
     void runtimeRecovery.recover(new Error(detail));
   },
 });
@@ -111,6 +118,7 @@ const quitFlow = createQuitFlow({
     await windowController?.showLifecycle();
   },
   showQuitConfirmation: async (descriptor) => {
+    focusPrimaryWindow(windowController?.window ?? null);
     await windowController?.showQuitConfirmation(descriptor);
   },
   askToCancelActiveWork,
@@ -147,7 +155,10 @@ const runtimeRecovery = createRuntimeRecovery({
   canRestart: () => !externalRuntime && !quitFlow.isQuitting() && state.kind === "workbench",
   start: async () => {
     setState(initialDesktopState);
-    const runtime = await startWorkbench(windowController!, runtimeManager);
+    const controller = windowController!;
+    const previousOrigin = controller.runtimeOrigin();
+    const runtime = await startWorkbench(controller, runtimeManager);
+    if (previousOrigin && previousOrigin !== runtime.descriptor.origin) additionalWindows.closeAll();
     setState(
       transitionDesktopState(state, {
         type: "runtime_ready",
@@ -197,7 +208,10 @@ const bootstrap = async () => {
           void desktopUpdates.check();
         },
         (commandId) => {
-          if (state.kind === "workbench") windowController?.executeCommand(commandId);
+          if (state.kind !== "workbench") return;
+          const focused = BrowserWindow.getFocusedWindow();
+          const controller = workbenchWindows().find(({ window }) => window === focused) ?? windowController;
+          controller?.executeCommand(commandId);
         },
         cliSetup?.install,
       ),
@@ -209,29 +223,23 @@ const bootstrap = async () => {
     () => workbenchState.getStartupAppearance(),
     showWorkbenchRecovery,
   );
-  const { window } = windowController;
   windowController.window.on("close", (event) => {
     if (quitFlow.isQuitAllowed()) return;
     event.preventDefault();
     void quitFlow.requestQuit();
   });
   registerDesktopIpc({
-    saveFile: createDeviceFileSaver((options) => dialog.showSaveDialog(window, options)),
-    titleBarGeometrySource: window.webContents,
-    isFullScreen: () => window.isFullScreen(),
-    setTitleBarAppearance: async (appearance) => {
-      await windowController?.setTitleBarAppearance(appearance);
-    },
+    saveFile: (controller, input) =>
+      createDeviceFileSaver((options) => dialog.showSaveDialog(controller.window, options))(input),
     ipcMain,
-    webContents: () => windowController?.webContents() ?? [],
-    lifecycleUrl: windowController.lifecycleUrl,
-    runtimeOrigin: () => windowController?.runtimeOrigin() ?? null,
+    windows: workbenchWindows,
     appInfo: () => ({ platform: process.platform, version: app.getVersion() }),
     cancelQuit: quitFlow.cancelQuit,
     confirmQuit: quitFlow.confirmQuit,
     getState: () => state,
     getStartupAppearance: () => workbenchState.getStartupAppearance(),
-    setStartupAppearance: (value) => windowController?.setStartupAppearance(workbenchState.setStartupAppearance(value)),
+    setStartupAppearance: (controller, value) =>
+      controller.setStartupAppearance(workbenchState.setStartupAppearance(value)),
     retryRuntime: () => (quitFlow.isQuitting() ? Promise.resolve() : runtimeRecovery.start()),
     openLogs: () => shell.showItemInFolder(resolveDefaultLogPath()),
     revealInFinder: (path) => {
@@ -267,22 +275,35 @@ const bootstrap = async () => {
     updateChannel: desktopUpdates.channel,
     quitApp: quitFlow.requestQuit,
     getWorkbenchState: () => workbenchState.getState(),
-    getProjectTabs: () => projectTabs.getProjectTabs(),
-    setProjectTabs: async (value) => {
+    getProjectTabs: (controller) => additionalWindows.getTabs(controller) ?? projectTabs.getProjectTabs(),
+    setProjectTabs: async (controller, value) => {
+      if (additionalWindows.setTabs(controller, value)) return;
       const { projectIds } = await projectTabs.setProjectTabs(value);
       // Offer the pst command once the person has a project, so the first launch asks for nothing.
       if (projectIds.length > 0) void cliSetup?.offerOnce();
     },
+    openWindow: async (controller, launch) => {
+      const descriptor = runtimeManager.runtime?.descriptor;
+      if (state.kind !== "workbench" || !descriptor || quitFlow.isQuitting()) {
+        throw new Error("Wait for the workbench to be ready before opening a window");
+      }
+      await additionalWindows.open(controller, descriptor, workbenchState.getStartupAppearance(), launch);
+    },
+    takeWindowLaunch: (controller) => additionalWindows.takeLaunch(controller),
     setWorkbenchItem: (key, value) => workbenchState.setItem(key, value),
-    reportWorkbenchError: (report) => {
+    reportWorkbenchError: (controller, report) => {
       const token = runtimeManager.lastDescriptor?.token;
       const details = workbenchErrorDetails(report, token ? [token] : []);
       if (!details) return;
       logger.error(details, "Workbench render failed");
       if (!details.projectId) {
-        windowController?.markWorkbenchFailed();
+        if (controller !== windowController) {
+          controller.window.close();
+          return;
+        }
+        controller.markWorkbenchFailed();
         const error = new Error("workbench_unavailable: The workbench could not open. Retry to reopen it.");
-        const aborted = windowController?.abortWorkbenchStartup(error);
+        const aborted = controller.abortWorkbenchStartup(error);
         if (state.kind === "starting") {
           // Startup can preserve a more specific runtime failure before revealing recovery.
           if (!aborted) void runtimeRecovery.recover(error);

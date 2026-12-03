@@ -1,4 +1,6 @@
 import { ErrorBoundary } from "@pstdio/ui";
+import type { WorkbenchTabTarget } from "@pstdio/workbench";
+import { WorkbenchTabWindowContext } from "@pstdio/workbench/react";
 import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import { useEffect, useSyncExternalStore } from "react";
 import type { DesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
@@ -17,11 +19,15 @@ interface DesktopProjectWorkbenchesProps {
   upgrade: DesktopUpgradeController | undefined;
   platform: string;
   storage: WorkbenchStorageLike | undefined;
+  additionalWindow: boolean;
+  onOpenProjectWindow?: (projectId: string) => Promise<void>;
+  onOpenTabWindow?: (target: WorkbenchTabTarget) => Promise<void>;
 }
 
 /** Keeps each loaded project tab mounted; the workbench hides the inactive ones. */
 export const DesktopProjectWorkbenches = (props: DesktopProjectWorkbenchesProps) => {
-  const { controller, lifecycle, platform, storage, upgrade } = props;
+  const { controller, lifecycle, platform, storage, upgrade, additionalWindow, onOpenProjectWindow, onOpenTabWindow } =
+    props;
   const { active, workbenches } = useSyncExternalStore(
     controller.subscribeState,
     controller.getState,
@@ -31,7 +37,9 @@ export const DesktopProjectWorkbenches = (props: DesktopProjectWorkbenchesProps)
 
   return workbenches.map((entry) => {
     const visible = entry === active;
-    const quitConfirmation = visible && lifecycle && <DesktopQuitConfirmation bridge={lifecycle} />;
+    const quitConfirmation = visible && !additionalWindow && lifecycle && (
+      <DesktopQuitConfirmation bridge={lifecycle} />
+    );
     const recovery = (
       <DesktopProjectRecovery {...{ controller, entry, platform, storage, visible }}>
         {quitConfirmation}
@@ -47,20 +55,27 @@ export const DesktopProjectWorkbenches = (props: DesktopProjectWorkbenchesProps)
         }}
       >
         {entry.workbench ? (
-          <DashboardWorkbenchView
-            panelControlsPlacement="host"
-            workbench={entry.workbench}
-            storage={storage}
-            titleBar={
-              <>
-                <DesktopProjectTabs workbench={entry.workbench} controller={controller} platform={platform} />
-                {/* Window-wide parts follow the visible project: one startup theme, one quit dialog. */}
-                {visible && lifecycle && <DesktopStartupAppearance bridge={lifecycle} />}
-                {quitConfirmation}
-                {visible && upgrade && <DesktopUpgradeConfirmation workbench={entry.workbench} upgrade={upgrade} />}
-              </>
-            }
-          />
+          <WorkbenchTabWindowContext.Provider value={entry.projectId ? onOpenTabWindow : undefined}>
+            <DashboardWorkbenchView
+              panelControlsPlacement="host"
+              workbench={entry.workbench}
+              storage={storage}
+              titleBar={
+                <>
+                  <DesktopProjectTabs
+                    workbench={entry.workbench}
+                    controller={controller}
+                    platform={platform}
+                    onOpenWindow={onOpenProjectWindow}
+                  />
+                  {/* Window-wide parts follow the visible project: one startup theme, one quit dialog. */}
+                  {visible && lifecycle && <DesktopStartupAppearance bridge={lifecycle} />}
+                  {quitConfirmation}
+                  {visible && upgrade && <DesktopUpgradeConfirmation workbench={entry.workbench} upgrade={upgrade} />}
+                </>
+              }
+            />
+          </WorkbenchTabWindowContext.Provider>
         ) : (
           recovery
         )}

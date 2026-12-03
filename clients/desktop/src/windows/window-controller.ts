@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { BrowserWindow, type Session, session, shell, WebContentsView } from "electron";
+import { BrowserWindow, session, shell, WebContentsView } from "electron";
 import type { RuntimeDescriptor } from "pstdio/runtime";
 import { createLogger } from "pstdio-logging";
 import { DESKTOP_CHANNELS, type DesktopStartupAppearance } from "../desktop-api";
@@ -32,12 +32,10 @@ export class DesktopWindowController {
 
   private constructor(
     private readonly preloadPath: string,
-    workbenchSession: Session,
     appearance: DesktopStartupAppearance | undefined,
     private readonly onWorkbenchFailure?: (failure: WorkbenchLoadFailure) => void,
   ) {
     this.lifecycleUrl = LIFECYCLE_URL;
-    secureSession(workbenchSession, () => this.#runtimeOrigin);
     this.window = new BrowserWindow({
       ...createSecureWindowOptions(preloadPath, WORKBENCH_PARTITION),
       // Painted before the lifecycle document, so the window never flashes another theme.
@@ -81,7 +79,10 @@ export class DesktopWindowController {
     };
     this.window.on("enter-full-screen", updateFullScreen);
     this.window.on("leave-full-screen", updateFullScreen);
-    this.window.on("closed", () => this.#workbench?.webContents.close());
+    this.window.on("closed", () => {
+      this.#workbenchStartup?.abort(new Error("Desktop window closed"));
+      this.#workbench?.webContents.close();
+    });
   }
 
   static async create(
@@ -95,7 +96,13 @@ export class DesktopWindowController {
     await workbenchSession.protocol.handle(LIFECYCLE_SCHEME, (request) =>
       readLifecycleAsset(request.url, rendererRoot, startupAppearance()),
     );
-    return new DesktopWindowController(preloadPath, workbenchSession, startupAppearance(), onWorkbenchFailure);
+    const controller = new DesktopWindowController(preloadPath, startupAppearance(), onWorkbenchFailure);
+    secureSession(workbenchSession, () => controller.runtimeOrigin());
+    return controller;
+  }
+
+  createAdditional(appearance: DesktopStartupAppearance | undefined, onWorkbenchFailure: () => void) {
+    return new DesktopWindowController(this.preloadPath, appearance, onWorkbenchFailure);
   }
 
   runtimeOrigin() {
@@ -147,14 +154,15 @@ export class DesktopWindowController {
   }
 
   executeCommand(commandId: string) {
-    this.#workbench?.webContents.send(DESKTOP_CHANNELS.command, commandId);
+    const contents = this.#workbench?.webContents;
+    if (contents && !contents.isDestroyed()) contents.send(DESKTOP_CHANNELS.command, commandId);
   }
 
   async setTitleBarAppearance(appearance: TitleBarAppearance) {
     if (process.platform === "darwin") return;
     // Updating the hidden native overlay can suppress ready-to-show (ADR 0021).
     await this.#shown;
-    this.window.setTitleBarOverlay(appearance);
+    if (!this.window.isDestroyed()) this.window.setTitleBarOverlay(appearance);
   }
 
   private resizeWorkbench() {

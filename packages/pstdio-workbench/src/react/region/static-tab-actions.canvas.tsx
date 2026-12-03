@@ -6,12 +6,14 @@ import { createWorkbench } from "../../core";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { RegionTabMenu } from "./region-tab-menu";
+import { WorkbenchTabWindowContext } from "./tab-window-context";
 import { useTabContextMenu } from "./use-tab-context-menu";
 
-const StaticTabActions = () => {
+const StaticTabActions = ({ desktop = false }: { desktop?: boolean }) => {
   const triggerId = useId();
   const { menu, show, onContextMenu } = useTabContextMenu(triggerId);
   const [created, setCreated] = useState(false);
+  const [openedWindow, setOpenedWindow] = useState(false);
   const [workbench] = useState(() => {
     const instance = createWorkbench();
     instance.modes.registerMode({ id: "project", activate() {} });
@@ -37,12 +39,14 @@ const StaticTabActions = () => {
       <Button id={triggerId} onClick={(event) => show(event.currentTarget)} onContextMenu={onContextMenu}>
         Tool actions
       </Button>
-      <Text role="status">{placement.tabRetention}</Text>
+      <Text role="status">{openedWindow ? "Tool opened in a new window" : placement.tabRetention}</Text>
       <ResourceActionMenu actions={[{ key: "new", label: "New tool", onClick: () => setCreated(true) }]}>
         <Button>Add tool</Button>
       </ResourceActionMenu>
       {created ? <Text>Tool created</Text> : null}
-      <RegionTabMenu menu={menu} label="Tool" groups={[]} placement={placement} workbench={workbench} />
+      <WorkbenchTabWindowContext.Provider value={desktop ? async () => setOpenedWindow(true) : undefined}>
+        <RegionTabMenu menu={menu} label="Tool" groups={[]} placement={placement} workbench={workbench} />
+      </WorkbenchTabWindowContext.Provider>
     </Stack>
   );
 };
@@ -63,4 +67,8 @@ export const PinAndUnpin: CanvasFrame<typeof meta> = {
 };
 export const AddAfterPin: CanvasFrame<typeof meta> = {
   id: "pstdio-workbench-guides-static-tab-actions--add-after-pin",
+};
+export const Desktop: CanvasFrame<typeof meta> = {
+  name: "Desktop tab window action",
+  args: { desktop: true },
 };

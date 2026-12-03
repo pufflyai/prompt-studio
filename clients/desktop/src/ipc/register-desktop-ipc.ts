@@ -1,24 +1,23 @@
 import { isAbsolute } from "node:path";
-import type { IpcMain, IpcMainInvokeEvent, WebContents } from "electron";
+import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { isUpdateChannel, type UpdateChannel } from "pstdio-paths";
 import type {
   DesktopProjectTabsState,
   DesktopStartupAppearance,
   DesktopUpdateNotice,
+  DesktopWindowLaunch,
   DesktopWorkbenchState,
 } from "../desktop-api";
 import { DESKTOP_CHANNELS } from "../desktop-api";
 import type { DesktopState } from "../lifecycle/lifecycle-machine";
 import { registerPerformanceCaptureIpc } from "../performance/performance-ipc";
 import { isAllowedIpcSender } from "../security/ipc-security";
-import { type TitleBarAppearance, titleBarOverlayOptions } from "../windows/title-bar-appearance";
+import { titleBarOverlayOptions } from "../windows/title-bar-appearance";
+import type { DesktopWindowController } from "../windows/window-controller";
 import { registerTitleBarGeometryIpc } from "./title-bar-geometry-ipc";
 
 type DesktopIpcOptions = {
-  saveFile: (input: unknown) => Promise<unknown>;
-  isFullScreen: () => boolean;
-  setTitleBarAppearance: (appearance: TitleBarAppearance) => Promise<void>;
-  titleBarGeometrySource: WebContents;
+  saveFile: (controller: DesktopWindowController, input: unknown) => Promise<unknown>;
   appInfo: () => { platform: string; version: string };
   cancelQuit: () => Promise<void>;
   checkForUpdates: () => Promise<void>;
@@ -32,20 +31,20 @@ type DesktopIpcOptions = {
   copyDiagnostics: () => void;
   getState: () => DesktopState;
   getStartupAppearance: () => DesktopStartupAppearance | undefined;
-  setStartupAppearance: (appearance: unknown) => void;
+  setStartupAppearance: (controller: DesktopWindowController, appearance: unknown) => void;
   getWorkbenchState: () => DesktopWorkbenchState;
-  getProjectTabs: () => Promise<DesktopProjectTabsState>;
-  setProjectTabs: (state: unknown) => Promise<void>;
+  getProjectTabs: (controller: DesktopWindowController) => DesktopProjectTabsState | Promise<DesktopProjectTabsState>;
+  setProjectTabs: (controller: DesktopWindowController, state: unknown) => Promise<void>;
+  openWindow: (controller: DesktopWindowController, launch: unknown) => Promise<void>;
+  takeWindowLaunch: (controller: DesktopWindowController) => DesktopWindowLaunch | null;
   ipcMain: IpcMain;
-  lifecycleUrl: string;
   openLogs: () => void;
   revealInFinder: (path: string) => void;
   quitApp: () => Promise<void>;
   retryRuntime: () => Promise<void>;
-  reportWorkbenchError: (report: unknown) => void;
-  runtimeOrigin: () => string | null;
+  reportWorkbenchError: (controller: DesktopWindowController, report: unknown) => void;
   setWorkbenchItem: (key: string, value: string | null) => void;
-  webContents: () => WebContents[];
+  windows: () => DesktopWindowController[];
   performance: {
     readonly enabled: boolean;
     setEnabled: (enabled: boolean) => Promise<void>;
@@ -57,44 +56,51 @@ type DesktopIpcOptions = {
   };
 };
 
-const assertSender = (event: IpcMainInvokeEvent, options: DesktopIpcOptions) => {
+const windowForSender = (event: IpcMainInvokeEvent, options: DesktopIpcOptions) => {
   const senderFrame = event.senderFrame;
-  const allowed = options.webContents().some((webContents) =>
-    isAllowedIpcSender(
-      {
-        senderId: event.sender.id,
-        senderFrameUrl: senderFrame?.url ?? "",
-        isMainFrame: senderFrame === event.sender.mainFrame,
-      },
-      {
-        expectedWebContentsId: webContents.id,
-        lifecycleUrl: options.lifecycleUrl,
-        runtimeOrigin: options.runtimeOrigin(),
-      },
+  const controller = options.windows().find((window) =>
+    window.webContents().some((webContents) =>
+      isAllowedIpcSender(
+        {
+          senderId: event.sender.id,
+          senderFrameUrl: senderFrame?.url ?? "",
+          isMainFrame: senderFrame === event.sender.mainFrame,
+        },
+        {
+          expectedWebContentsId: webContents.id,
+          lifecycleUrl: window.lifecycleUrl,
+          runtimeOrigin: window.runtimeOrigin(),
+        },
+      ),
     ),
   );
-  if (!allowed) throw new Error("Rejected desktop IPC from an untrusted sender");
+  if (!controller) throw new Error("Rejected desktop IPC from an untrusted sender");
+  return controller;
 };
 
 export const registerDesktopIpc = (options: DesktopIpcOptions) => {
-  const handle = (channel: string, action: (...args: unknown[]) => unknown | Promise<unknown>) => {
+  const handleWindow = (
+    channel: string,
+    action: (controller: DesktopWindowController, ...args: unknown[]) => unknown,
+  ) => {
     options.ipcMain.handle(channel, (event, ...args) => {
-      assertSender(event, options);
-      return action(...args);
+      return action(windowForSender(event, options), ...args);
     });
   };
+  const handle = (channel: string, action: (...args: unknown[]) => unknown) =>
+    handleWindow(channel, (_controller, ...args) => action(...args));
 
   handle(DESKTOP_CHANNELS.cancelQuit, options.cancelQuit);
-  handle(DESKTOP_CHANNELS.saveFile, options.saveFile);
-  handle(DESKTOP_CHANNELS.isFullScreen, options.isFullScreen);
-  handle(DESKTOP_CHANNELS.titleBarAppearance, (appearance) =>
-    options.setTitleBarAppearance(titleBarOverlayOptions(appearance)),
+  handleWindow(DESKTOP_CHANNELS.saveFile, options.saveFile);
+  handleWindow(DESKTOP_CHANNELS.isFullScreen, (controller) => controller.window.isFullScreen());
+  handleWindow(DESKTOP_CHANNELS.titleBarAppearance, (controller, appearance) =>
+    controller.setTitleBarAppearance(titleBarOverlayOptions(appearance)),
   );
   handle(DESKTOP_CHANNELS.confirmQuit, options.confirmQuit);
   handle(DESKTOP_CHANNELS.appInfo, options.appInfo);
   handle(DESKTOP_CHANNELS.startupState, options.getState);
   handle(DESKTOP_CHANNELS.getStartupAppearance, () => options.getStartupAppearance() ?? null);
-  handle(DESKTOP_CHANNELS.setStartupAppearance, options.setStartupAppearance);
+  handleWindow(DESKTOP_CHANNELS.setStartupAppearance, options.setStartupAppearance);
   handle(DESKTOP_CHANNELS.retryRuntime, options.retryRuntime);
   handle(DESKTOP_CHANNELS.openLogs, options.openLogs);
   handle(DESKTOP_CHANNELS.revealInFinder, (path) => {
@@ -111,16 +117,25 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
     options.updateChannel.set(channel);
   });
   handle(DESKTOP_CHANNELS.quitApp, options.quitApp);
+  options.ipcMain.handle(DESKTOP_CHANNELS.openWindow, (event, launch) => {
+    const controller = windowForSender(event, options);
+    if (event.sender === controller.window.webContents) throw new Error("Open a window from the workbench");
+    return options.openWindow(controller, launch);
+  });
+  options.ipcMain.handle(DESKTOP_CHANNELS.takeWindowLaunch, (event) => {
+    const controller = windowForSender(event, options);
+    return event.sender === controller.window.webContents ? null : options.takeWindowLaunch(controller);
+  });
   handle(DESKTOP_CHANNELS.getWorkbenchState, options.getWorkbenchState);
-  handle(DESKTOP_CHANNELS.getProjectTabs, options.getProjectTabs);
-  handle(DESKTOP_CHANNELS.setProjectTabs, options.setProjectTabs);
+  handleWindow(DESKTOP_CHANNELS.getProjectTabs, options.getProjectTabs);
+  handleWindow(DESKTOP_CHANNELS.setProjectTabs, options.setProjectTabs);
   handle(DESKTOP_CHANNELS.setWorkbenchItem, (key, value) => {
     if (typeof key !== "string" || !key || (typeof value !== "string" && value !== null)) {
       throw new Error("Invalid desktop workbench update");
     }
     options.setWorkbenchItem(key, value);
   });
-  handle(DESKTOP_CHANNELS.reportWorkbenchError, options.reportWorkbenchError);
+  handleWindow(DESKTOP_CHANNELS.reportWorkbenchError, options.reportWorkbenchError);
   handle(DESKTOP_CHANNELS.getPerformanceMonitoring, () => options.performance.enabled);
   handle(DESKTOP_CHANNELS.setPerformanceMonitoring, (enabled) => {
     if (typeof enabled !== "boolean") throw new Error("Invalid performance monitoring update");
@@ -133,14 +148,15 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
 
   const stopCaptureIpc = registerPerformanceCaptureIpc({
     ipcMain: options.ipcMain,
-    assertSender: (event) => assertSender(event, options),
+    assertSender: (event) => windowForSender(event, options),
     retain: (monitoring) => options.performance.retainCapture?.(monitoring) ?? Promise.resolve(async () => {}),
   });
   const stopTitleBarGeometryIpc = registerTitleBarGeometryIpc({
     ipcMain: options.ipcMain,
-    source: options.titleBarGeometrySource,
-    webContents: options.webContents,
-    assertSender: (event) => assertSender(event, options),
+    windowForSender: (event) => {
+      const controller = windowForSender(event, options);
+      return { source: controller.window.webContents, webContents: controller.webContents() };
+    },
   });
   return () => {
     stopTitleBarGeometryIpc();

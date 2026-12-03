@@ -56,6 +56,7 @@ const desktopPublicMethods = [
   "onStartupState",
   "onUpdateNotice",
   "openLogs",
+  "openWindow",
   "quitApp",
   "releasePerformanceCapture",
   "reportRendererState",
@@ -72,6 +73,7 @@ const desktopPublicMethods = [
   "setUpdateChannel",
   "setWorkbenchItem",
   "takeUpdateNotice",
+  "takeWindowLaunch",
 ];
 
 test("loads the existing runtime in a sandboxed window and detaches on quit", async () => {
@@ -207,9 +209,6 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
       }
     });
     expect(
-      await window.evaluate(() => Object.keys((globalThis as unknown as Window).promptStudioDesktop).sort()),
-    ).toEqual(desktopPublicMethods);
-    expect(
       await electronApp.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0]?.webContents.session.isPersistent(),
       ),
@@ -232,6 +231,37 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
         projectIds: ["second", "first"],
       },
     );
+
+    await test.step("opens a project in a separate native window and closes it independently", async () => {
+      await window.getByRole("textbox", { name: "Draft" }).fill("Keep this draft");
+      await window.evaluate(() =>
+        (globalThis as unknown as Window).promptStudioDesktop.openWindow({ projectId: "first" }),
+      );
+      const additional = () =>
+        electronApp
+          .context()
+          .pages()
+          .find((page) => page !== window && page.url() === window.url());
+      await expect.poll(additional).toBeDefined();
+      const page = additional()!;
+      const readProjectTabs = () => (globalThis as unknown as Window).promptStudioDesktop.getProjectTabs();
+      expect(await page.evaluate(readProjectTabs)).toEqual({ projectIds: ["first"] });
+      await page.evaluate(() =>
+        (globalThis as unknown as Window).promptStudioDesktop.setProjectTabs({ projectIds: ["first", "third"] }),
+      );
+      expect(await window.evaluate(readProjectTabs)).toEqual({ projectIds: ["second", "first"] });
+      await electronApp.evaluate(({ BrowserWindow }) => {
+        const newest = BrowserWindow.getAllWindows().sort((left, right) => right.id - left.id)[0];
+        newest.close();
+      });
+      await expect
+        .poll(() => electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length))
+        .toBe(1);
+      await expect(window.getByRole("textbox", { name: "Draft" })).toHaveValue("Keep this draft");
+    });
+    expect(
+      await window.evaluate(() => Object.keys((globalThis as unknown as Window).promptStudioDesktop).sort()),
+    ).toEqual(desktopPublicMethods);
 
     expect(await window.evaluate(() => (globalThis as unknown as Window).open("file:///blocked"))).toBeNull();
     expect(await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
