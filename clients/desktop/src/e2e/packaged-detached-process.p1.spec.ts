@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
@@ -15,9 +15,11 @@ import {
 } from "./packaged-app-helpers";
 import { createPackagedProject } from "./packaged-project-helpers";
 
-const fixturePath = dirname(
-  fileURLToPath(import.meta.resolve("workbench-fixture/fixtures/detached-work/package.json")),
-);
+const workbenchManifest = fileURLToPath(import.meta.resolve("workbench-fixture/package.json"));
+const workbenchPath = dirname(workbenchManifest);
+const fixturePath = join(workbenchPath, "fixtures", "detached-work");
+const fixtureManifest = JSON.parse(readFileSync(join(fixturePath, "package.json"), "utf8"));
+const sdkVersion = JSON.parse(readFileSync(workbenchManifest, "utf8")).dependencies["@pstdio/sdk"];
 const readHeartbeat = (path: string) =>
   existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { pid: number; tick: number }) : null;
 
@@ -60,9 +62,21 @@ for (const shutdown of ["desktop quit", "API shutdown"] as const) {
       });
     };
     try {
+      // Use the installed workspace SDK for the shutdown fixture, with its matching manifest.
+      const source = join(home, "detached-work-extension");
+      mkdirSync(source);
+      cpSync(join(fixturePath, "extension.ts"), join(source, "extension.ts"));
+      writeFileSync(
+        join(source, "package.json"),
+        JSON.stringify({
+          ...fixtureManifest,
+          dependencies: { ...fixtureManifest.dependencies, "@pstdio/sdk": sdkVersion },
+        }),
+      );
+      symlinkSync(join(workbenchPath, "node_modules"), join(source, "node_modules"), "junction");
       app = await launchPackagedApp(home, {
         PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify({
-          defaultExtensions: [{ source: fixturePath, installName: "desktop-process-fixture" }],
+          defaultExtensions: [{ source, installName: "desktop-process-fixture", skipInstall: true }],
         }),
       });
       const project = await createPackagedProject(app, "Detached extension work");
