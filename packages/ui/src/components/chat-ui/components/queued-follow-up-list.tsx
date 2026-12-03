@@ -14,7 +14,7 @@ import { AlertMessage } from "@/components/primitives/alert";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { QueuedFollowUp } from "./message-types";
-import { QueueSendNow, queueKeyboardCoordinates } from "./queued-follow-up-drag";
+import { QueueDropMeasurements, QueueSendNow, queueKeyboardCoordinates } from "./queued-follow-up-drag";
 import type { QueuedFollowUpMoveDirection } from "./queued-follow-up-list-state";
 import { QueuedFollowUpRow } from "./queued-follow-up-row";
 
@@ -164,6 +164,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
           });
       }}
     >
+      {source ? <QueueDropMeasurements order={items.map((item) => item.id).join("\n")} /> : null}
       <Box
         position="relative"
         css={styles.root}
