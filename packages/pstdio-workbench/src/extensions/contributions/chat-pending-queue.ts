@@ -17,7 +17,7 @@ const findQueuedReceipt = (
   item: ChatPendingSubmission,
   echo: boolean,
 ) => {
-  if (item.delivery === "direct" || (!item.queue && echo)) return undefined;
+  if (item.direct || (!item.queue && echo)) return undefined;
   return saved.find((request) => canClaim(claims, request.id, item.message.id) && matchesQueuedRequest(item, request));
 };
 const claimQueuedReceipt = (

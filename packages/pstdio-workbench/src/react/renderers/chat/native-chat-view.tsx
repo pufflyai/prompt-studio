@@ -317,7 +317,9 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
               const saved = edits[id];
               if (saved) session.changeDraft(saved);
             }}
-            onQueuedFollowUpRemove={(id) => runQueueGesture(() => queue("remove", find(id)), session.reportError)}
+            onQueuedFollowUpRemove={(id, item) =>
+              runQueueGesture(() => queue("remove", item ?? find(id)), session.reportError)
+            }
             onQueuedFollowUpMove={(id, direction, steps, selection) =>
               runQueueGesture(
                 () => queue("move", selection?.source ?? find(id), { direction, steps }),

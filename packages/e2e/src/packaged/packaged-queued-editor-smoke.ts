@@ -1,5 +1,8 @@
 import { type Browser, expect } from "@playwright/test";
-import { expectPackagedQueuedCombine } from "./packaged-queued-combine-smoke";
+import {
+  expectPackagedQueuedCombine,
+  expectPackagedQueueReorderDuringAcknowledgement,
+} from "./packaged-queued-combine-smoke";
 import { logQueuedPhase } from "./packaged-queued-fixture";
 import { expectPackagedQueuedSubmission } from "./packaged-queued-submission-smoke";
 
@@ -83,6 +86,8 @@ export const expectPackagedQueuedEditorCancellation = async (
     await expect(editor).toHaveText("Independent draft");
 
     if (acceptsLiveInput) {
+      logQueuedPhase("editor", "reorder across an acknowledgement during drag");
+      await expectPackagedQueueReorderDuringAcknowledgement(page);
       logQueuedPhase("editor", "combine and reorder before the first write finishes");
       await expectPackagedQueuedCombine(page);
     }

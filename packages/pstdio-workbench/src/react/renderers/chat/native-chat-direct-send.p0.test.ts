@@ -47,18 +47,27 @@ test("a direct send captures the active run and waits for its own transcript ech
   const send = handlers().onSubmitNow!;
   const pending = send(draft.text, []);
   expect(session.getSnapshot().queuedFollowUps).toEqual([]);
-  const [optimistic] = session.getSnapshot().messages;
-  expect(optimistic?.role).toBe("user");
-  expect(session.getSnapshot().messages).toHaveLength(1);
+  expect(session.getSnapshot().messages).toHaveLength(0);
 
   const otherQueueItem = { id: "other", prompt: draft.text, attachments: draft.attachments };
   session.accept({ revision: 1, snapshot: { queuedFollowUps: [otherQueueItem] } });
-  expect(session.getSnapshot().messages[0]?.id).toBe(optimistic?.id);
-  const delivered = { ...optimistic!, id: "native-delivery" };
-  session.accept({ revision: 2, snapshot: { messages: [delivered] } });
-  response.resolve({ status: "accepted", deliveryId: delivered.id });
+  const otherDelivery = {
+    id: "other-delivery",
+    role: "user" as const,
+    parts: [
+      { type: "text" as const, text: draft.text },
+      { type: "file" as const, fileId: "file", url: "/file" },
+    ],
+  };
+  session.accept({ revision: 2, snapshot: { messages: [otherDelivery] } });
+  const deliveryId = "native-delivery";
+  response.resolve({ status: "accepted", deliveryId });
   await pending;
-  expect(session.getSnapshot().messages).toEqual([{ ...delivered, animationKey: optimistic?.id }]);
+  expect(session.getSnapshot().messages[0]).toEqual(otherDelivery);
+  expect(session.getSnapshot().pending?.[0]?.deliveryId).toBe(deliveryId);
+  session.accept({ revision: 3, snapshot: { messages: [otherDelivery, { ...otherDelivery, id: deliveryId }] } });
+  expect(session.getSnapshot().messages.map(({ id }) => id)).toEqual([otherDelivery.id, deliveryId]);
+  expect(session.getSnapshot().pending).toBeUndefined();
   expect(session.getSnapshot().draft).toEqual({ text: "", attachments: [], values: {} });
   expect(session.getSnapshot().queuedFollowUps).toEqual([otherQueueItem]);
   await session.dispose();
@@ -77,5 +86,24 @@ test("a rejected direct send returns the draft and is unavailable for an ended o
   await expect(handlers().onSubmitNow!(draft.text, [])).rejects.toThrow("The active response changed");
   expect(session.getSnapshot().draft).toEqual(draft);
   expect(session.getSnapshot().queuedFollowUps).toEqual([]);
+  await session.dispose();
+});
+
+test("an uncertain response with a saved delivery ID keeps one message and clears the draft", async () => {
+  const response = Promise.withResolvers<QueuedSteeringResult>();
+  const { session, handlers } = directSendFixture(() => response.promise);
+  const pending = handlers().onSubmitNow!(draft.text, []);
+  const deliveryId = "retained-delivery";
+  session.accept({
+    revision: 1,
+    snapshot: { messages: [{ id: deliveryId, role: "user", parts: [{ type: "text", text: draft.text }] }] },
+  });
+  const message = "Delivery has not been confirmed. The saved message is retained.";
+  response.resolve({ status: "uncertain", deliveryId, message });
+  await pending;
+  expect(session.getSnapshot().messages.map(({ id }) => id)).toEqual([deliveryId]);
+  expect(session.getSnapshot().draft).toEqual({ text: "", attachments: [], values: {} });
+  expect(session.getSnapshot().error).toBe(message);
+  expect(session.hasUnresolvedSubmission()).toBe(false);
   await session.dispose();
 });

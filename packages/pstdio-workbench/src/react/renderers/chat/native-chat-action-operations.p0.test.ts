@@ -249,3 +249,142 @@ test("combining queued messages previews the saved order and attachments and rol
     queries.dispose();
   }
 });
+
+test("a stale removal waiting behind a combine cannot delete an identical surviving request", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const actions = createChatActionOperations(queries, session, "project");
+  const [first, second] = queue;
+  const duplicate = { ...second!, id: "position-3", position: 3, revision: "duplicate" };
+  let saved = [...queue, duplicate];
+  try {
+    const combining = actions.run(
+      { type: "queue", operation: "combine", item: first!, target: second!, attachments: [], values: {} },
+      undefined,
+      async () => {
+        saved = [{ ...second!, prompt: "First\n\nSecond", revision: "combined" }, duplicate];
+      },
+      () => saved,
+    );
+    let removed = false;
+    const removing = actions.run(
+      { type: "queue", operation: "remove", item: second!, attachments: [], values: {} },
+      undefined,
+      async () => {
+        removed = true;
+      },
+      () => saved,
+    );
+    await combining;
+    await expect(removing).rejects.toThrow("The queue changed");
+    expect(removed).toBe(false);
+  } finally {
+    queries.dispose();
+  }
+});
+
+test("removal of a projected merge target uses the acknowledged revision even with identical rows", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const actions = createChatActionOperations(queries, session, "project");
+  const [first, second] = queue;
+  const duplicate = { ...second!, id: "position-3", position: 3, revision: "duplicate" };
+  const projected = { ...second!, prompt: "First\n\nSecond" };
+  const combined = { ...projected, revision: "combined" };
+  let saved = [...queue, duplicate];
+  const removingStarted = Promise.withResolvers<ChatRendererAction>();
+  const keepRemoving = Promise.withResolvers<void>();
+  try {
+    const combining = actions.run(
+      { type: "queue", operation: "combine", item: first!, target: second!, attachments: [], values: {} },
+      undefined,
+      async () => {
+        saved = [combined, duplicate];
+      },
+      () => saved,
+    );
+    const removing = actions.run(
+      { type: "queue", operation: "remove", item: projected, attachments: [], values: {} },
+      undefined,
+      async (action) => {
+        removingStarted.resolve(action);
+        await keepRemoving.promise;
+        return action;
+      },
+      () => saved,
+    );
+    await combining;
+    try {
+      expect(await removingStarted.promise).toMatchObject({ type: "queue", operation: "remove", item: combined });
+      expect(projectQueuedFollowUps(saved, actions.getSnapshot())).toEqual([duplicate]);
+    } finally {
+      keepRemoving.resolve();
+      await removing;
+    }
+  } finally {
+    queries.dispose();
+  }
+});
+
+test("an interleaved move cannot redirect deletion to a different identical request", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const actions = createChatActionOperations(queries, session, "project");
+  const rows = [1, 2, 3].map((position) => ({
+    id: String(position),
+    position,
+    revision: `original-${position}`,
+    prompt: "Same",
+  }));
+  const [first, second, third] = rows;
+  let saved = rows;
+  try {
+    const moving = actions.run(
+      { type: "queue", operation: "move", item: first!, direction: "down", attachments: [], values: {} },
+      undefined,
+      async () => {
+        // Another client moved the third request into the locally predicted slot before our read.
+        saved = [second!, third!, first!].map((row, i) => ({ ...row, position: i + 1, revision: `saved-${i}` }));
+      },
+      () => saved,
+    );
+    let wrote = false;
+    const removing = actions.run(
+      { type: "queue", operation: "remove", item: first!, attachments: [], values: {} },
+      undefined,
+      async () => {
+        wrote = true;
+      },
+      () => saved,
+    );
+    await moving;
+    await expect(removing).rejects.toThrow("The queue changed");
+    expect(wrote).toBe(false);
+  } finally {
+    queries.dispose();
+  }
+});
+
+test("a deferred steer keeps the captured run when a new response starts", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const actions = createChatActionOperations(queries, session, "project");
+  const item = { ...queue[1]!, activeRunStartedAt: "first-run" };
+  let saved = [item, { ...queue[0]!, activeRunStartedAt: "first-run" }];
+  try {
+    const removing = actions.run(
+      { type: "queue", operation: "remove", item: queue[0]!, attachments: [], values: {} },
+      undefined,
+      async () => {
+        saved = [{ ...item, activeRunStartedAt: "second-run" }];
+      },
+      () => saved,
+    );
+    const steering = actions.run(
+      { type: "queue", operation: "steer", item, attachments: [], values: {} },
+      undefined,
+      async (action) => action,
+      () => saved,
+    );
+    await removing;
+    expect(await steering).toMatchObject({ operation: "steer", item: { activeRunStartedAt: "first-run" } });
+  } finally {
+    queries.dispose();
+  }
+});

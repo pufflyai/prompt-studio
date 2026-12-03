@@ -109,7 +109,7 @@ export interface ChatPanelProps extends ChatLinkProps {
   queueSteeringUnavailableReason?: string | null;
   unsavedQueueItemIds?: string[];
 
-  onQueuedFollowUpRemove?: (itemId: string) => void;
+  onQueuedFollowUpRemove?: (itemId: string, item?: QueuedFollowUp) => void;
   onQueuedFollowUpMove?: (
     itemId: string,
     direction: QueuedFollowUpMoveDirection,

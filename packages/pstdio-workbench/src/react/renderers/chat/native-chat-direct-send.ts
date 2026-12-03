@@ -1,4 +1,3 @@
-import { PstdioConnectionError } from "@pstdio/sdk/client";
 import type { ChatDraft, ChatRendererSnapshot, ResourceRef } from "@pstdio/sdk/extensions";
 import type { ChatInputQuestionResponse } from "@pstdio/ui/chat-ui";
 import type { ChatSession } from "../../../extensions/contributions/chat-session";
@@ -37,21 +36,13 @@ const nativeChatDirectSend = (input: NativeChatSendInput) => {
     draft: input.draft,
     restoreFailedDraft: input.restoreFailedDraft,
     run: (action) =>
-      session.run(
-        action,
-        async () => {
-          const result = await steer({
-            sessionId: resource.id,
-            runStartedAt,
-            text: action.text,
-            attachments: action.attachments,
-          });
-          if (result.status === "rejected") throw new Error(result.message);
-          // Use the ordinary submission recovery path when native admission is unconfirmed.
-          if (result.status === "uncertain") throw new PstdioConnectionError(result);
-          return {};
-        },
-        "direct",
+      session.run(action, undefined, () =>
+        steer({
+          sessionId: resource.id,
+          runStartedAt,
+          text: action.text,
+          attachments: action.attachments,
+        }),
       ),
   });
 };

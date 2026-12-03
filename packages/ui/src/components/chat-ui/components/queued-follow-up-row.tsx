@@ -17,7 +17,7 @@ interface QueuedFollowUpRowProps {
   editing: boolean;
   readOnly?: boolean;
   onEdit?: (item: QueuedFollowUp) => void;
-  onRemove?: (id: string) => void;
+  onRemove?: (id: string, item: QueuedFollowUp) => void;
 }
 const QueuedFollowUpText = (props: {
   item: QueuedFollowUp;
@@ -128,7 +128,7 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
             variant="destructive-ghost"
             onClick={(event) => {
               event.stopPropagation();
-              onRemove(item.id);
+              onRemove(item.id, item);
             }}
           >
             <Trash2 size={14} />

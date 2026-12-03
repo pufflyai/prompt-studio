@@ -55,3 +55,12 @@ test("native queue move preserves the captured request revision after its live r
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(actions).toMatchObject([{ type: "queue", operation: "move", item: source, direction: "up", steps: 1 }]);
 });
+
+test("removing a projected merge target carries the visible request instead of the old saved row", async () => {
+  const { callbacks, session, actions } = capture();
+  const projected = { id: "target", position: 2, revision: "saved-target", prompt: "First\n\nSecond" };
+  callbacks.onQueuedFollowUpRemove!(projected.id, projected);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(actions).toMatchObject([{ type: "queue", operation: "remove", item: projected }]);
+  await session.dispose();
+});
