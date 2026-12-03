@@ -43,6 +43,7 @@ import { loadKanbanRows, resolveKanbanQueryPresentation } from "./kanban-query-r
 import { resolveKanbanRendererStorageKey } from "./kanban-view-storage";
 import { projectAcknowledgedMove } from "./project-kanban-move-counts";
 import {
+  kanbanBoardAwaitsSettling,
   projectKanbanBoard,
   projectKanbanColumnArchive,
   projectKanbanResourceChange,
@@ -265,8 +266,7 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
   );
   const resourceChanges = useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
   const board = projectKanbanBoard(read.acceptedValue, resourceChanges, mutations.pending, settings, filter, query);
-  // Paging waits for edits to settle. An unconfirmed archive stays projected, but no read will settle it.
-  const settling = board !== read.acceptedValue && mutations.settling.length + resourceChanges.size > 0;
+  const settling = kanbanBoardAwaitsSettling(read.acceptedValue, resourceChanges, mutations, settings, filter, query);
   const rows = board?.rows ?? emptyRows;
   const page = useKanbanFilterCounts(workbench, contribution, ownerKey, state, pages.request, board?.page);
   const pendingCreations = boardCreations(

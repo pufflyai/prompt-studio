@@ -1,6 +1,19 @@
 import { expect, test } from "bun:test";
-import type { ResourceRef, ViewFilterGroup } from "@pstdio/sdk/extensions";
-import { projectKanbanColumnArchive, projectKanbanResourceChange } from "./project-kanban-resource-change";
+import { createScopedQueryClient, type ResourceRef, type ViewFilterGroup } from "@pstdio/sdk/extensions";
+import type { KanbanRendererSettings } from "../../../core";
+import {
+  getWorkbenchOperations,
+  operationSubject,
+  resourceOperationSubject,
+} from "../../../core/registries/mutations/operations";
+import type { ResourcePreviewChanges } from "../../../core/registries/resources/resource-preview";
+import { archiveColumnDomain, settlingOperations } from "../collection-operation-projection";
+import {
+  kanbanBoardAwaitsSettling,
+  projectKanbanBoard,
+  projectKanbanColumnArchive,
+  projectKanbanResourceChange,
+} from "./project-kanban-resource-change";
 
 const ticket: ResourceRef = { type: "ticket", extensionId: "pstdio.planner", projectId: "project", id: "ticket" };
 const archive = { archived: true, attributeId: "archived", value: "archived" } as const;
@@ -64,4 +77,96 @@ test("archive changes an all-tickets view in place and clears a whole active col
   const clearedUnloaded = projectKanbanColumnArchive(unloaded, "done", active);
   expect(clearedUnloaded.rows).toEqual([otherRow]);
   expect(clearedUnloaded.page).toEqual(cleared.page);
+});
+
+const settings: KanbanRendererSettings = {
+  viewMode: "board",
+  columnGrouping: "status",
+  rowGrouping: "none",
+  displayProperties: [],
+};
+const query = { sourceId: "pstdio.planner.view.tickets", queryScope: { projectId: "project" }, projectionKey: "board" };
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const boardOperations = () => {
+  const operations = getWorkbenchOperations(createScopedQueryClient({ runtimeId: "desktop", extensionId: "pstdio" }));
+  const changes = (): ResourcePreviewChanges =>
+    new Map(
+      operations
+        .getSnapshot()
+        .pending.flatMap((entry) =>
+          entry.domain === "resource.presentation" ? [[entry.id, entry.intent as never] as const] : [],
+        ),
+    );
+  const awaits = () => {
+    const { pending } = operations.getSnapshot();
+    const settling = settlingOperations(pending);
+    return kanbanBoardAwaitsSettling(snapshot, changes(), { pending, settling }, settings, active, query);
+  };
+  const archiveDone = (reconcile: () => void | Promise<void>) =>
+    operations.submit({
+      domain: archiveColumnDomain,
+      projectId: "project",
+      subjects: [operationSubject(archiveColumnDomain, "project", query.sourceId, "done")],
+      title: "Archive column",
+      intent: { columnId: "done", projectionKey: query.projectionKey },
+      write: () => {},
+      reconcile,
+    });
+  const editTicket = (change: object, reconcile?: () => void | Promise<void>) =>
+    operations.submit({
+      domain: "resource.presentation",
+      projectId: "project",
+      subjects: [resourceOperationSubject(ticket)],
+      title: "Edit ticket",
+      intent: { resource: ticket, change },
+      write: () => {},
+      reconcile,
+    });
+  return { operations, awaits, archiveDone, editTicket };
+};
+
+test("board paging waits for an archive that is settling but not for one the user must check", async () => {
+  const { operations, awaits, archiveDone } = boardOperations();
+  const read = Promise.withResolvers<void>();
+  const column = archiveDone(() => read.promise);
+  await settle();
+  expect(awaits()).toBe(true);
+  read.reject(new Error("The connection was closed."));
+  await expect(column.result).rejects.toThrow("The connection was closed.");
+  const { pending, recovery } = operations.getSnapshot();
+  expect(recovery.map(({ status }) => status)).toEqual(["unconfirmed"]);
+  // The unconfirmed archive still shows, but paging no longer waits for it.
+  expect(projectKanbanBoard(snapshot, new Map(), pending, settings, active, query)).not.toBe(snapshot);
+  expect(awaits()).toBe(false);
+});
+
+test("board paging does not wait for card changes or queued writes held by a Check", async () => {
+  const { operations, awaits, archiveDone, editTicket } = boardOperations();
+  const column = archiveDone(() => {
+    throw new Error("The connection was closed.");
+  });
+  const unconfirmed = editTicket(archive, () => {
+    throw new Error("The connection was closed.");
+  });
+  editTicket({ label: "Retry" });
+  const results = await Promise.allSettled([column.result, unconfirmed.result]);
+  expect(results.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
+  expect(operations.getSnapshot().pending.map(({ status }) => status)).toEqual([
+    "unconfirmed",
+    "unconfirmed",
+    "queued",
+  ]);
+  expect(awaits()).toBe(false);
+});
+
+test("board paging still waits for a card change that is settling", async () => {
+  const { awaits, editTicket } = boardOperations();
+  const read = Promise.withResolvers<void>();
+  const change = editTicket(archive, () => read.promise);
+  await settle();
+  expect(awaits()).toBe(true);
+  read.resolve();
+  await change.result;
+  expect(awaits()).toBe(false);
 });

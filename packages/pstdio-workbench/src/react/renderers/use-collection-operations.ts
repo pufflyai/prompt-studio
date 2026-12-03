@@ -7,7 +7,6 @@ import {
 import { useEffect, useSyncExternalStore } from "react";
 import type { WorkbenchCore } from "../../core";
 import { classifyApiWrite } from "../../core/registries/mutations/operation-failures";
-import { recoveryStatus } from "../../core/registries/mutations/operation-state";
 import { getWorkbenchOperations, operationSubject } from "../../core/registries/mutations/operations";
 import { getRendererReadCache } from "../../core/registries/views/renderer-read-registry";
 import { getWorkbenchQueries } from "../../core/workbench-queries";
@@ -16,6 +15,7 @@ import {
   archiveColumnDomain,
   collectionOperation,
   collectionReadMatches,
+  settlingOperations,
 } from "./collection-operation-projection";
 
 interface CollectionRead {
@@ -54,6 +54,7 @@ export const useCollectionOperations = <T>(
 ) => {
   const operations = getWorkbenchOperations(getWorkbenchQueries(workbench));
   const { pending } = useSyncExternalStore(operations.subscribe, operations.getSnapshot, operations.getSnapshot);
+  const settling = settlingOperations(pending);
   const projectId = read.queryScope?.projectId;
   const waitForPendingWrites = () =>
     operations.waitForPending((operation) => collectionReadMatches(operation, rows, read.sourceId, projectId));
@@ -73,14 +74,8 @@ export const useCollectionOperations = <T>(
   );
   return {
     pending,
-    // A write left unknown or unconfirmed has no reconciliation coming. It keeps its projection,
-    // but nothing that waits for edits to settle can wait for it.
-    settling: pending.filter((operation) => !recoveryStatus(operation.status)),
-    isSaving: () =>
-      pending.some(
-        (operation) =>
-          !recoveryStatus(operation.status) && collectionReadMatches(operation, rows, read.sourceId, projectId),
-      ),
+    settling,
+    isSaving: () => settling.some((operation) => collectionReadMatches(operation, rows, read.sourceId, projectId)),
     waitForPendingWrites,
     archiveColumn: (intent: ArchiveColumnIntent, write: () => Promise<void>, project: (value: T) => T) => {
       const earlierWrites = waitForPendingWrites();

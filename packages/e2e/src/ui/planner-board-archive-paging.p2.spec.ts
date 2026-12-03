@@ -4,7 +4,8 @@ import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 
 const BACKLOG_TICKETS = 160;
-const DONE_TICKETS = 60;
+// Done tickets are imported first, so the first page shows cards in the column being archived.
+const DONE_TICKETS = 20;
 
 // The column renders only the cards near its viewport, so scroll its own scroller to the end.
 const scrollToEnd = async (column: import("@playwright/test").Locator) => {
@@ -28,15 +29,15 @@ test("the board keeps loading tickets after Archive all cannot be confirmed", as
   const project = (await response.json()) as { id: string };
   await executePlannerCommand(request, apiBase, project.id, "import-tickets", {
     tickets: [
-      ...Array.from({ length: BACKLOG_TICKETS }, (_, index) => ({
-        key: `backlog-${index}`,
-        title: `Backlog ticket ${index}`,
-        status: "Backlog",
-      })),
       ...Array.from({ length: DONE_TICKETS }, (_, index) => ({
         key: `done-${index}`,
         title: `Done ticket ${index}`,
         status: "Done",
+      })),
+      ...Array.from({ length: BACKLOG_TICKETS }, (_, index) => ({
+        key: `backlog-${index}`,
+        title: `Backlog ticket ${index}`,
+        status: "Backlog",
       })),
     ],
   });
@@ -47,7 +48,9 @@ test("the board keeps loading tickets after Archive all cannot be confirmed", as
   let failing = false;
   const held: Array<() => void> = [];
   await page.route(/\/extensions\/commands\/pstdio\.planner\.view\.tickets\.kanban\.query\/execute/, async (route) => {
-    if (holding) await new Promise<void>((resolve) => held.push(resolve));
+    // Only a continuation page carries a cursor.
+    if (holding && /"cursor":"/.test(route.request().postData() ?? ""))
+      await new Promise<void>((resolve) => held.push(resolve));
     if (failing) return route.abort("connectionclosed");
     await route.continue();
   });
@@ -61,6 +64,7 @@ test("the board keeps loading tickets after Archive all cannot be confirmed", as
   const backlog = page.getByTestId("board-column-backlog");
   const done = page.getByTestId("board-column-done");
   await expect(backlog.getByTestId("renderer-card").first()).toBeVisible({ timeout: 30_000 });
+  await expect(done.getByTestId("renderer-card").first()).toBeVisible();
 
   holding = true;
   await scrollToEnd(backlog);
@@ -72,8 +76,8 @@ test("the board keeps loading tickets after Archive all cannot be confirmed", as
   holding = false;
   for (const release of held.splice(0)) release();
 
+  // The archive was saved but the board could not read it back, so its projection hides Done.
   await expect(done.getByTestId("renderer-card")).toHaveCount(0, { timeout: 30_000 });
-  // The archive was saved, but the board could not read it back.
   await expect(page.getByText("Archive column", { exact: true })).toBeVisible({ timeout: 30_000 });
   failing = false;
 
