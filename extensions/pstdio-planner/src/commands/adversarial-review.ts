@@ -1,4 +1,4 @@
-import { defineCommand, params, type ResourceAnchor } from "@pstdio/sdk/extensions";
+import { defineCommand, l10n, params, type ResourceAnchor } from "@pstdio/sdk/extensions";
 import { attemptId } from "../data/attempt-identity";
 import { readAttempt } from "../data/attempt-storage";
 import { findTicket } from "../data/resolve";
@@ -9,13 +9,13 @@ import { isLiveSession } from "./auto-build-sessions";
 // This step runs inside the implementation, before a revision exists. It records no verdict.
 export const startAdversarialReviewCommand = defineCommand({
   id: "start-adversarial-review",
-  title: "Start adversarial review",
+  title: l10n("commands.startAdversarialReview.title", "Start adversarial review"),
   mutating: true,
   cli: { examples: ["pst pstdio.planner start-adversarial-review --ticket PS-1 --workspace-id <workspace-id>"] },
   params: {
     ticket: params.text({ required: true }),
     workspaceId: params.text({ required: true }),
-    attemptId: params.text({ label: "Attempt ID" }),
+    attemptId: params.text({ label: l10n("params.attemptId", "Attempt ID") }),
   },
   async run(ctx, input) {
     const harness = selectedReviewHarness(await ctx.settings.all());
@@ -49,7 +49,7 @@ export const startAdversarialReviewCommand = defineCommand({
 
 export const readAdversarialReviewCommand = defineCommand({
   id: "read-adversarial-review",
-  title: "Read adversarial review",
+  title: l10n("commands.readAdversarialReview.title", "Read adversarial review"),
   cli: { examples: ["pst pstdio.planner read-adversarial-review --session-id <session-id>"] },
   params: { sessionId: params.text({ required: true }) },
   async run(ctx, input) {
