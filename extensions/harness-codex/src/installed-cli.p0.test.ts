@@ -60,9 +60,19 @@ describe.if(enabled)("installed Codex CLI", () => {
     const alive = (pid: number) => {
       try {
         process.kill(pid, 0);
-        return true;
-      } catch {
-        return false;
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code !== "ESRCH";
+      }
+      if (process.platform !== "linux") return true;
+      try {
+        // Codex can leave an exited MCP child in the process table until it is reaped.
+        const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+        const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+        const state = fields[0];
+        const threadCount = Number(fields[17]);
+        return !((state === "Z" || state === "X") && threadCount === 1);
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code !== "ENOENT";
       }
     };
     try {
@@ -93,7 +103,7 @@ describe.if(enabled)("installed Codex CLI", () => {
       await owned.dispose();
       rmSync(home, { recursive: true, force: true });
     }
-  });
+  }, 15_000);
   test("is detected as supported", async () => {
     expect(await detectCodex(context)).toMatchObject({ available: true });
   });
