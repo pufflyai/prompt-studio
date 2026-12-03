@@ -1,5 +1,16 @@
 # pstdio-cloud
 
+## 0.4.1
+
+_2026-12-03_
+
+### Patch Changes
+
+- 9be4dd8: Cloud details scrolls as one list under a header with the Cloud settings button: account and devices first, then sync status with a progress bar. While sync work is pending, project data appears as a file tree whose rows show state as icons and expand to their latest transfers first. Sync no longer offers an unexplained Retry; only a failed project setup offers **Retry setup**.
+- ff68389: Size the Cloud status icon like other status bar icons.
+- 1063640: Making a project local closes the confirmation at once and shows the project as local while Cloud finishes in the background; a failure returns to the synced state with its error.
+- 9661489: Show a static Cloud sync indicator, reopen closed tabs from their panel, and group the Planner timeline by ordinary ticket tags while keeping milestone settings. Conversation errors fill the message width and remain visible without a dismiss action.
+
 ## 0.4.0
 
 _2026-11-29_
