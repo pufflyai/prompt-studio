@@ -1,4 +1,5 @@
 import { type Browser, expect } from "@playwright/test";
+import { expectPackagedQueuedCombine } from "./packaged-queued-combine-smoke";
 import { logQueuedPhase } from "./packaged-queued-fixture";
 import { expectPackagedQueuedSubmission } from "./packaged-queued-submission-smoke";
 
@@ -80,6 +81,11 @@ export const expectPackagedQueuedEditorCancellation = async (
     await expect(editor).toHaveText("First");
     await editor.press("Escape");
     await expect(editor).toHaveText("Independent draft");
+
+    if (acceptsLiveInput) {
+      logQueuedPhase("editor", "combine and reorder before the first write finishes");
+      await expectPackagedQueuedCombine(page);
+    }
   } finally {
     await page.close();
   }

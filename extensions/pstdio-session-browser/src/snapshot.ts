@@ -4,6 +4,7 @@ import { composerControls, conversationOperations } from "./controls";
 import { conversationState } from "./conversation-state";
 import { draftSnapshot } from "./draft-snapshot";
 import { nativePresentation } from "./native-presentation";
+import { readQueue } from "./queue-snapshot";
 import { sessionId } from "./resource";
 import { readSnapshotInputs, readSnapshotWorkspace, type SnapshotOptions, type SnapshotReads } from "./snapshot-reads";
 import { savedWorkspaceControls, withWorkspaceControls, workspaceUnavailableReason } from "./workspace";
@@ -18,6 +19,27 @@ export const executionNotice = (
     return `${execution.device?.name ?? "This device"} is offline. Reconnect it before sending.`;
   return error ?? "";
 };
+export const readQueueSnapshot = async (ctx: ExtensionContextBase, id: string): Promise<ChatRendererSnapshot> => {
+  // The next queued edit needs the saved revisions, independently of history and harness controls.
+  const [session, execution, queued] = await Promise.all([
+    ctx.sessions.get(id),
+    ctx.sessions.getExecutionState(id),
+    readQueue(ctx, id),
+  ]);
+  if (!session) throw new Error("Session not found.");
+  const remote = execution.kind === "remote";
+  const display = conversationState(id, queued.messages, queued.queue, session.agent, remote);
+  const queueReadOnly = display.queueReadOnly || !execution.available;
+  const notice = executionNotice(execution, queued.error);
+  return {
+    ...(queued.error ? {} : { queuedFollowUps: display.queuedFollowUps }),
+    queueReadOnly,
+    queueSteeringUnavailableReason: display.queueSteeringUnavailableReason,
+    operations: conversationOperations(remote, queueReadOnly),
+    ...(notice && { notice }),
+  };
+};
+
 export const readSnapshot = async (
   ctx: ExtensionContextBase,
   resource?: ResourceRef,

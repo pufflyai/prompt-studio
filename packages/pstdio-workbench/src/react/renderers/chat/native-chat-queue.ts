@@ -1,4 +1,4 @@
-import type { ChatDraft, ChatQueuedRequest } from "@pstdio/sdk/extensions";
+import type { ChatDraft, ChatQueuedRequest, ChatRendererAction } from "@pstdio/sdk/extensions";
 import type { QueuedFollowUp } from "@pstdio/ui/chat-ui";
 import type { ChatActionPreview } from "../../../extensions/contributions/chat-action-operations";
 
@@ -17,6 +17,30 @@ export const findQueuedChatRequest = (items: ChatQueuedRequest[] | undefined, id
   return item;
 };
 
+const projectQueueCombine = (
+  items: QueuedFollowUp[],
+  sourceIndex: number,
+  target: Extract<ChatRendererAction, { type: "queue" }>["target"],
+) => {
+  if (!target?.revision) return items;
+  const targetIndex = items.findIndex((item) => item.id === target.id && item.revision === target.revision);
+  if (targetIndex < 0 || targetIndex === sourceIndex) return items;
+  const source = items[sourceIndex]!;
+  const destination = items[targetIndex]!;
+  // The server keeps the target's slot and combines prompts in queue order.
+  const prompt = (sourceIndex < targetIndex ? [source.prompt, destination.prompt] : [destination.prompt, source.prompt])
+    .filter(Boolean)
+    .join("\n\n");
+  const attachments = [
+    ...new Map(
+      [...(destination.attachments ?? []), ...(source.attachments ?? [])].map((file) => [file.id, file]),
+    ).values(),
+  ];
+  return items
+    .map((item, index) => (index === targetIndex ? { ...item, prompt, attachments } : item))
+    .filter((_item, index) => index !== sourceIndex);
+};
+
 const projectQueueChange = (items: QueuedFollowUp[], pending: ChatActionPreview) => {
   const action = pending.intent.action;
   if (action.type !== "queue" || pending.status === "unknown" || pending.status === "unconfirmed") return items;
@@ -26,11 +50,12 @@ const projectQueueChange = (items: QueuedFollowUp[], pending: ChatActionPreview)
     return items.map((item, offset) =>
       offset === index ? { ...item, prompt: action.prompt ?? item.prompt, attachments: action.attachments } : item,
     );
+  if (action.operation === "combine") return projectQueueCombine(items, index, action.target);
   if (action.operation === "remove") return items.filter((_item, offset) => offset !== index);
-  if (action.operation !== "move" || !action.direction || items.some((item) => !item.revision || item.sending))
+  if (action.operation !== "move" || !action.direction || items.some((item) => !item.revision && !item.sending))
     return items;
   const destination = index + (action.direction === "up" ? -1 : 1) * (action.steps ?? 1);
-  if (destination < 0 || destination >= items.length) return items;
+  if (!items[destination]?.revision) return items;
   const reordered = [...items];
   const [moved] = reordered.splice(index, 1);
   reordered.splice(destination, 0, moved!);

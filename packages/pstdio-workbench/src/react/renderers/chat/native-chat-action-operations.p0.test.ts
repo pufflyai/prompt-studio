@@ -32,7 +32,8 @@ test("queue reordering shares its immediate display and restores the acknowledge
   };
   try {
     const attempted = first.run(move, undefined, execute);
-    expect(projectQueuedFollowUps(queue, peer.getSnapshot())).toEqual([queue[1], queue[0]]);
+    const saving = { id: "pending", prompt: "Next", sending: true };
+    expect(projectQueuedFollowUps([...queue, saving], peer.getSnapshot())).toEqual([queue[1], queue[0], saving]);
     expect(other.getSnapshot()).toEqual([]);
     const newer = [queue[0]!, { ...queue[1]!, revision: "newer" }];
     expect(projectQueuedFollowUps(newer, peer.getSnapshot())).toBe(newer);
@@ -215,6 +216,36 @@ test("creating a queue item from a message that has left the queue is sent as is
     await Promise.all([first, creating]);
     expect(sent).toEqual([create]);
   } finally {
+    queries.dispose();
+  }
+});
+
+test("combining queued messages previews the saved order and attachments and rolls back a rejected write", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const actions = createChatActionOperations(queries, session, "project");
+  const shared = { id: "shared", name: "Shared" };
+  const file = { id: "file", name: "File" };
+  const first = { ...queue[0]!, attachments: [shared, file] };
+  const second = { ...queue[1]!, attachments: [shared] };
+  const saved = [first, second];
+  const held = Promise.withResolvers<never>();
+  const request = actions.run(
+    { type: "queue", operation: "combine", item: first, target: second, attachments: [], values: {} },
+    undefined,
+    () => held.promise,
+  );
+  try {
+    expect(projectQueuedFollowUps(saved, actions.getSnapshot())).toEqual([
+      { ...second, prompt: "First\n\nSecond", attachments: [shared, file] },
+    ]);
+    const confirmed = [{ ...second, prompt: "First\n\nSecond", attachments: [shared, file], revision: "combined" }];
+    expect(projectQueuedFollowUps(confirmed, actions.getSnapshot())).toBe(confirmed);
+    const changedTarget = [first, { ...second, revision: "changed" }];
+    expect(projectQueuedFollowUps(changedTarget, actions.getSnapshot())).toBe(changedTarget);
+  } finally {
+    held.reject(new Error("Queue changed"));
+    await expect(request).rejects.toThrow("Queue changed");
+    expect(projectQueuedFollowUps(saved, actions.getSnapshot())).toEqual(saved);
     queries.dispose();
   }
 });

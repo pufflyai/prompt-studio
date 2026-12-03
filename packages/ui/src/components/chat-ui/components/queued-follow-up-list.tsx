@@ -69,7 +69,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   const [dragItems, setDragItems] = useState<QueuedFollowUp[]>([]);
   const [destination, setDestination] = useState<{ kind: string; item?: QueuedFollowUp } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [steering, setSteering] = useState(false);
   if (!items.length && !retainedEditor) return null;
   const retainedIndex = getRetainedEditorIndex(items, retainedEditorPosition);
   const steerReason =
@@ -137,17 +137,20 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
       }}
       onDragEnd={(event) => {
         const selected = source;
-        const target = event.over?.data.current;
+        const target = event.over?.data.current as { kind: string; item?: QueuedFollowUp } | undefined;
         setSource(null);
         setDestination(null);
-        if (!selected || !target || pending) return;
-        setPending(true);
+        if (!selected || !target || steering) return;
+        const sendsNow = target.kind === "steer";
+        if (sendsNow) setSteering(true);
         void Promise.resolve()
-          .then(() => performDrop(selected, target as { kind: string; item?: QueuedFollowUp }))
+          .then(() => performDrop(selected, target))
           .catch((failure) =>
             setError(failure instanceof Error ? failure.message : "Could not change the queue. Saved input is kept."),
           )
-          .finally(() => setPending(false));
+          .finally(() => {
+            if (sendsNow) setSteering(false);
+          });
       }}
     >
       <Box
@@ -155,7 +158,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
         css={styles.root}
         data-send-now-visible={showSendNow}
         data-read-only={readOnly || undefined}
-        aria-busy={pending}
+        aria-busy={steering}
       >
         <QueueSendNow visible={showSendNow} targeted={destination?.kind === "steer"} reason={steerReason} />
         <ScrollArea maxH="queue-viewport" minH="0" viewportProps={{ maxH: "queue-viewport" }}>
