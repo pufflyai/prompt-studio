@@ -1,5 +1,13 @@
 # harness-claude-code
 
+## 0.48.3
+
+_2026-12-03_
+
+### Patch Changes
+
+- 04abea2: Keep Claude conversations from repeating and overlapping messages when a background task or subagent reports back while Claude is still replying, and keep messages typed mid-reply that Claude saved as text blocks.
+
 ## 0.48.2
 
 _2026-11-30_
