@@ -444,6 +444,21 @@ jobs:
             clients/desktop/test-results/packaged
           if-no-files-found: warn
 
+      - name: Prepare locked harness package downloads
+        if: env.PSTDIO_PREBUILD_UPGRADE_TOOLS == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          staging=$(mktemp -d "$RUNNER_TEMP/pstdio-harness-packages.XXXXXX")
+          trap 'rm -rf -- "$staging"' EXIT
+          for harness in harness-codex harness-claude-code harness-open-code; do
+            source="extensions/$harness"
+            if [[ ! -f "$source/bun.lock" ]]; then continue; fi
+            mkdir "$staging/$harness"
+            cp "$source/package.json" "$source/bun.lock" "$staging/$harness/"
+            (cd "$staging/$harness" && bun install --frozen-lockfile --ignore-scripts --production)
+          done
+
       - name: Verify native harnesses on the first launch of an upgraded profile
         shell: bash
         env:
