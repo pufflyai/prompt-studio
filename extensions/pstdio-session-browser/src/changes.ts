@@ -160,6 +160,7 @@ export const browseChangeHeads = defineCommand({
   title: l10n("commands.browseChangeHeads", "Browse session change positions"),
   params: { cursor: params.text() },
   async run(ctx, { cursor }) {
+    // Creation order keeps each session in place while it changes mid-walk, so the walk cannot skip it.
     const page = await ctx.sessions.query({ limit: 50, orderBy: "created", cursor });
     return {
       nextCursor: page.nextCursor,
