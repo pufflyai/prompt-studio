@@ -265,6 +265,8 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
   );
   const resourceChanges = useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
   const board = projectKanbanBoard(read.acceptedValue, resourceChanges, mutations.pending, settings, filter, query);
+  // Paging waits for edits to settle. An unconfirmed archive stays projected, but no read will settle it.
+  const settling = board !== read.acceptedValue && mutations.settling.length + resourceChanges.size > 0;
   const rows = board?.rows ?? emptyRows;
   const page = useKanbanFilterCounts(workbench, contribution, ownerKey, state, pages.request, board?.page);
   const pendingCreations = boardCreations(
@@ -318,13 +320,7 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
     <WorkbenchKanbanViewFrame>
       {read.value ? readNotice : null}
       <Renderer
-        page={pages.controls(
-          page,
-          read.loading,
-          paged,
-          read.value?.position,
-          mutations.isSaving() || board !== read.acceptedValue,
-        )}
+        page={pages.controls(page, read.loading, paged, read.value?.position, mutations.isSaving() || settling)}
         itemLabel={
           contribution.resourceKind ? workbench.resources.getKind(contribution.resourceKind)?.label : undefined
         }

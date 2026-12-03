@@ -73,6 +73,9 @@ export const useCollectionOperations = <T>(
   );
   return {
     pending,
+    // A write left unknown or unconfirmed has no reconciliation coming. It keeps its projection,
+    // but nothing that waits for edits to settle can wait for it.
+    settling: pending.filter((operation) => !recoveryStatus(operation.status)),
     isSaving: () =>
       pending.some(
         (operation) =>
