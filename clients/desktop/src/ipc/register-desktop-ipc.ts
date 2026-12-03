@@ -44,7 +44,7 @@ type DesktopIpcOptions = {
   quitApp: () => Promise<void>;
   retryRuntime: () => Promise<void>;
   reportWorkbenchError: (controller: DesktopWindowController, report: unknown) => void;
-  setWorkbenchItem: (key: string, value: string | null) => void;
+  setWorkbenchItem: (key: string, value: string | null, changedProperty?: string) => void;
   windows: () => DesktopWindowController[];
   performance: {
     readonly enabled: boolean;
@@ -134,11 +134,14 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
   handle(DESKTOP_CHANNELS.getWorkbenchState, options.getWorkbenchState);
   handleWindow(DESKTOP_CHANNELS.getProjectTabs, options.getProjectTabs);
   handleWindow(DESKTOP_CHANNELS.setProjectTabs, options.setProjectTabs);
-  handle(DESKTOP_CHANNELS.setWorkbenchItem, (key, value) => {
+  handle(DESKTOP_CHANNELS.setWorkbenchItem, (key, value, changedProperty) => {
     if (typeof key !== "string" || !key || (typeof value !== "string" && value !== null)) {
       throw new Error("Invalid desktop workbench update");
     }
-    options.setWorkbenchItem(key, value);
+    if (changedProperty !== undefined && (typeof changedProperty !== "string" || value === null)) {
+      throw new Error("Invalid desktop workbench preference update");
+    }
+    options.setWorkbenchItem(key, value, changedProperty);
   });
   handleWindow(DESKTOP_CHANNELS.reportWorkbenchError, options.reportWorkbenchError);
   handle(DESKTOP_CHANNELS.getPerformanceMonitoring, () => options.performance.enabled);

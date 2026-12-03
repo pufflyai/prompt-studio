@@ -153,6 +153,13 @@ export class DesktopWindowController {
     if (contents && !contents.isDestroyed()) contents.send(DESKTOP_CHANNELS.updateNotice);
   }
 
+  notifyWorkbenchItemChanged(key: string, value: string | null) {
+    const contents = this.#workbench?.webContents;
+    if (contents && !contents.isDestroyed() && !contents.isCrashed()) {
+      contents.send(DESKTOP_CHANNELS.workbenchItemChanged, key, value);
+    }
+  }
+
   executeCommand(commandId: string) {
     const contents = this.#workbench?.webContents;
     if (contents && !contents.isDestroyed()) contents.send(DESKTOP_CHANNELS.command, commandId);

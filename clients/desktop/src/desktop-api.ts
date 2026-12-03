@@ -82,7 +82,8 @@ export interface PromptStudioDesktopApi {
   getWorkbenchState: () => Promise<DesktopWorkbenchState>;
   getProjectTabs: () => Promise<DesktopProjectTabsState>;
   setProjectTabs: (state: DesktopProjectTabsState) => Promise<void>;
-  setWorkbenchItem: (key: string, value: string | null) => Promise<void>;
+  setWorkbenchItem: (key: string, value: string | null, changedProperty?: string) => Promise<void>;
+  onWorkbenchItemChanged: (listener: (key: string, value: string | null) => void) => () => void;
   reportWorkbenchError: (report: unknown) => Promise<void>;
   getPerformanceMonitoring: () => Promise<boolean>;
   retainPerformanceCapture: (id: string, monitoring?: boolean) => Promise<void>;
@@ -129,6 +130,7 @@ export const DESKTOP_CHANNELS = {
   getProjectTabs: "pstdio:desktop:get-project-tabs",
   setProjectTabs: "pstdio:desktop:set-project-tabs",
   setWorkbenchItem: "pstdio:desktop:set-workbench-item",
+  workbenchItemChanged: "pstdio:desktop:workbench-item-changed",
   reportWorkbenchError: "pstdio:desktop:report-workbench-error",
   getPerformanceMonitoring: "pstdio:desktop:get-performance-monitoring",
   retainPerformanceCapture: "pstdio:desktop:retain-performance-capture",

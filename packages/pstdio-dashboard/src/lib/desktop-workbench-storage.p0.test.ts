@@ -106,4 +106,23 @@ describe("createDesktopWorkbenchStorage", () => {
     expect(captureProjectWindowState(destination, "one")).toEqual(projectState);
     expect(changes).toEqual([]);
   });
+
+  test("receives shared preference changes during and after hydration", async () => {
+    const key = "dashboard-wb2:preferences:global";
+    const { bridge, changes } = createBridge({ [key]: '{"theme":"light"}' });
+    let receive: Parameters<NonNullable<DesktopWorkbenchStorageBridge["onWorkbenchItemChanged"]>>[0] | undefined;
+    const start = createDesktopWorkbenchStorage({
+      ...bridge,
+      onWorkbenchItemChanged: (listener) => {
+        receive = listener;
+        return () => {};
+      },
+    });
+    receive?.(key, '{"theme":"dark"}');
+    const storage = await start;
+    expect(storage?.getItem(key)).toBe('{"theme":"dark"}');
+    receive?.(key, '{"theme":"dark","locale":"fr"}');
+    expect(storage?.getItem(key)).toBe('{"theme":"dark","locale":"fr"}');
+    expect(changes).toEqual([]);
+  });
 });

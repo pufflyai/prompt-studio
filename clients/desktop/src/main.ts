@@ -291,7 +291,14 @@ const bootstrap = async () => {
     },
     takeWindowLaunch: (controller) => additionalWindows.takeLaunch(controller),
     confirmProjectWindow: (controller) => additionalWindows.confirmProjectWindow(controller),
-    setWorkbenchItem: (key, value) => workbenchState.setItem(key, value),
+    setWorkbenchItem: (key, value, changedProperty) => {
+      const current = workbenchState.setItem(key, value, changedProperty);
+      if (changedProperty !== undefined) {
+        for (const window of [windowController, ...additionalWindows.list()]) {
+          window?.notifyWorkbenchItemChanged(key, current);
+        }
+      }
+    },
     reportWorkbenchError: (controller, report) => {
       const token = runtimeManager.lastDescriptor?.token;
       const details = workbenchErrorDetails(report, token ? [token] : []);

@@ -121,8 +121,15 @@ const desktopApi: PromptStudioDesktopApi = Object.freeze({
   getWorkbenchState: () => ipcRenderer.invoke(DESKTOP_CHANNELS.getWorkbenchState),
   getProjectTabs: () => ipcRenderer.invoke(DESKTOP_CHANNELS.getProjectTabs),
   setProjectTabs: (state: DesktopProjectTabsState) => ipcRenderer.invoke(DESKTOP_CHANNELS.setProjectTabs, state),
-  setWorkbenchItem: (key: string, value: string | null) =>
-    ipcRenderer.invoke(DESKTOP_CHANNELS.setWorkbenchItem, key, value),
+  setWorkbenchItem: (key: string, value: string | null, changedProperty?: string) =>
+    ipcRenderer.invoke(DESKTOP_CHANNELS.setWorkbenchItem, key, value, changedProperty),
+  onWorkbenchItemChanged: (listener: (key: string, value: string | null) => void) => {
+    const receive = (_event: Electron.IpcRendererEvent, key: string, value: string | null) => listener(key, value);
+    ipcRenderer.on(DESKTOP_CHANNELS.workbenchItemChanged, receive);
+    return () => {
+      ipcRenderer.removeListener(DESKTOP_CHANNELS.workbenchItemChanged, receive);
+    };
+  },
   reportWorkbenchError: (report: unknown) => ipcRenderer.invoke(DESKTOP_CHANNELS.reportWorkbenchError, report),
   getPerformanceMonitoring: () => ipcRenderer.invoke(DESKTOP_CHANNELS.getPerformanceMonitoring),
   setPerformanceMonitoring: (enabled: boolean) =>

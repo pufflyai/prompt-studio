@@ -4,7 +4,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { _electron as electron, expect, test } from "@playwright/test";
+import { _electron as electron, expect, type Page, test } from "@playwright/test";
 import type { RuntimeDescriptor } from "pstdio/runtime";
 import { removeTestDirectory } from "../testing/remove-test-directory";
 import { expectClipboardPermissions } from "./clipboard-permissions";
@@ -56,6 +56,7 @@ const desktopPublicMethods = [
   "onStartupAppearance",
   "onStartupState",
   "onUpdateNotice",
+  "onWorkbenchItemChanged",
   "openLogs",
   "openWindow",
   "quitApp",
@@ -76,6 +77,31 @@ const desktopPublicMethods = [
   "takeUpdateNotice",
   "takeWindowLaunch",
 ];
+
+const expectSharedPreferences = (window: Page, page: Page) =>
+  test.step("shares concurrent preference changes across workbench windows", async () => {
+    const key = "dashboard-wb2:preferences:global";
+    const observePreferences = (key: string) => {
+      (globalThis as unknown as Window).promptStudioDesktop.onWorkbenchItemChanged((changedKey, value) => {
+        if (changedKey === key) document.documentElement.dataset.testPreferences = value ?? "";
+      });
+    };
+    await Promise.all([window.evaluate(observePreferences, key), page.evaluate(observePreferences, key)]);
+    const updatePreference = ({ key, property, value }: { key: string; property: string; value: string }) =>
+      (globalThis as unknown as Window).promptStudioDesktop.setWorkbenchItem(
+        key,
+        JSON.stringify({ [property]: value }),
+        property,
+      );
+    await Promise.all([
+      window.evaluate(updatePreference, { key, property: "theme", value: "dark" }),
+      page.evaluate(updatePreference, { key, property: "locale", value: "fr" }),
+    ]);
+    const readPreferences = () => JSON.parse(document.documentElement.dataset.testPreferences ?? "{}");
+    for (const workbench of [window, page]) {
+      await expect.poll(() => workbench.evaluate(readPreferences)).toEqual({ theme: "dark", locale: "fr" });
+    }
+  });
 
 test("loads the existing runtime in a sandboxed window and detaches on quit", async () => {
   const token = "desktop-e2e-secret";
@@ -251,6 +277,7 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
         (globalThis as unknown as Window).promptStudioDesktop.setProjectTabs({ projectIds: ["first", "third"] }),
       );
       expect(await window.evaluate(readProjectTabs)).toEqual({ projectIds: ["second", "first"] });
+      await expectSharedPreferences(window, page);
       await electronApp.evaluate(({ BrowserWindow }) => {
         const newest = BrowserWindow.getAllWindows().sort((left, right) => right.id - left.id)[0];
         newest.close();
