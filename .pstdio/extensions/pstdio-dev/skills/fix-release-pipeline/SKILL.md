@@ -69,7 +69,7 @@ A failure that appears only after a merge is a regression in that merge. Find th
 - Give each root cause to a separate agent or PR. Ask the user to raise the concurrent-subagent limit for release work if it is 1.
 - Ask the user **up front** for every product decision the failures need (intended behaviour, budgets, benchmark-related timeouts, overrides), in one question set rather than one per run.
 - Keep fixes small and owned: one root cause per PR, a regression test that fails before the fix, and a changeset only when a shipped package changes.
-- Have each PR reviewed independently, for example with `/code-review medium <pr>`, before queueing. Reviews catch fixes that weaken assertions or block unrelated upgrades.
+- Have each PR reviewed independently under [004.1.13](../../../../../documentation/guidance/0004-ci.md#1-finishing-a-pull-request) before queueing. Reviews catch fixes that weaken assertions or block unrelated upgrades.
 - Apply the timeout policy above; ordinary functional allowance adjustments need no separate approval. Do not add retries or skip platforms without the user's explicit approval.
 - When time is short and the user asks for it, quarantine cases that take longer to fix. Add them to `scripts/ci/test-quarantine.json` with owner, evidence and removal criteria, scoped to the failing platforms. Verify with `CI_PROFILE=production RELEASE_CHANNEL=nightly bun scripts/ci/pull-request-ci-scope.ts` that stable runs list them as `quarantineIds`.
 - If the user explicitly overrides a release gate, keep the check running and reporting, and mark the gate `TEMPORARY` with a comment saying to restore it before the stable release.

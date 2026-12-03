@@ -22,5 +22,5 @@ Read and follow this document before starting work:
 
 ## Review handoffs
 
-- Work is done only when the PR is marked ready for review and the ticket is in the review status (004.2.4). Before that, run an independent adversarial review (004.1.13).
+- When your task produces a PR, you are done only when it is ready for review and its ticket, if any, is in review (004.2.4). Before that, a fresh agent session or a person who did not write the change must run an adversarial review of the final diff (004.1.13).
 - Post handoffs for review or delivery as comments in the ticket’s Activity. Use [Action, Status, and Evidence](documentation/guidance/0008-planning.md#7-review-handoff-comments) and keep the comment to 80 words, excluding evidence links. Reserve Planner review requests for unresolved decisions that need an answer.
