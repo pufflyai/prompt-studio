@@ -1,5 +1,6 @@
 ---
 "pstdio": patch
+"@pstdio/sdk": patch
 "@pstdio/ui": patch
 "@pstdio/workbench": patch
 "session-browser": patch

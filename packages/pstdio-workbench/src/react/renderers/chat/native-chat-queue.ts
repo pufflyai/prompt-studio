@@ -1,5 +1,6 @@
 import type { ChatDraft, ChatQueuedRequest, ChatRendererAction } from "@pstdio/sdk/extensions";
-import type { QueuedFollowUp } from "@pstdio/ui/chat-ui";
+import type { ChatPanel, QueuedFollowUp } from "@pstdio/ui/chat-ui";
+import type { ComponentProps } from "react";
 import type { ChatActionPreview } from "../../../extensions/contributions/chat-action-operations";
 
 /** Providers carry saved request settings under their own public control IDs. */
@@ -15,6 +16,39 @@ export const findQueuedChatRequest = (items: ChatQueuedRequest[] | undefined, id
   const item = items?.find((candidate) => candidate.id === id);
   if (!item) throw new Error("The queued request is no longer available.");
   return item;
+};
+
+type QueueAction = Extract<ChatRendererAction, { type: "queue" }>;
+export type NativeQueueMutation = (
+  operation: QueueAction["operation"],
+  item: ChatQueuedRequest,
+  extra?: Pick<QueueAction, "prompt" | "direction" | "steps" | "target" | "placement">,
+) => Promise<void>;
+
+export const queuedChatGestures = (
+  items: ChatQueuedRequest[] | undefined,
+  mutate: NativeQueueMutation,
+  report: (error: unknown) => void,
+): Pick<
+  ComponentProps<typeof ChatPanel>,
+  "onQueuedFollowUpRemove" | "onQueuedFollowUpMove" | "onQueuedFollowUpCombine" | "onQueuedFollowUpSteer"
+> => {
+  const run = (work: () => Promise<unknown>) => void Promise.resolve().then(work).catch(report);
+  const find = (id: string) => findQueuedChatRequest(items, id);
+  return {
+    onQueuedFollowUpRemove: (id, item) => run(() => mutate("remove", item ?? find(id))),
+    onQueuedFollowUpMove: (id, direction, steps, selection) =>
+      run(() =>
+        mutate("move", selection?.source ?? find(id), {
+          direction,
+          steps,
+          target: selection?.target,
+          placement: selection?.placement,
+        }),
+      ),
+    onQueuedFollowUpCombine: (source, target) => mutate("combine", source, { target }),
+    onQueuedFollowUpSteer: (item) => mutate("steer", item),
+  };
 };
 
 const projectQueueCombine = (
@@ -41,6 +75,14 @@ const projectQueueCombine = (
     .filter((_item, index) => index !== sourceIndex);
 };
 
+const moveDestination = (items: QueuedFollowUp[], source: number, action: QueueAction) => {
+  if (!action.target || !action.placement) return source + (action.direction === "up" ? -1 : 1) * (action.steps ?? 1);
+  const target = items.findIndex((item) => item.id === action.target?.id && item.revision === action.target.revision);
+  if (target < 0) return source;
+  const insertion = target + Number(action.placement === "after");
+  return insertion - Number(source < insertion);
+};
+
 const projectQueueChange = (items: QueuedFollowUp[], pending: ChatActionPreview) => {
   const action = pending.intent.action;
   if (action.type !== "queue" || pending.status === "unknown" || pending.status === "unconfirmed") return items;
@@ -54,8 +96,8 @@ const projectQueueChange = (items: QueuedFollowUp[], pending: ChatActionPreview)
   if (action.operation === "remove") return items.filter((_item, offset) => offset !== index);
   if (action.operation !== "move" || !action.direction || items.some((item) => !item.revision && !item.sending))
     return items;
-  const destination = index + (action.direction === "up" ? -1 : 1) * (action.steps ?? 1);
-  if (!items[destination]?.revision) return items;
+  const destination = moveDestination(items, index, action);
+  if (destination === index || !items[destination]?.revision) return items;
   const reordered = [...items];
   const [moved] = reordered.splice(index, 1);
   reordered.splice(destination, 0, moved!);

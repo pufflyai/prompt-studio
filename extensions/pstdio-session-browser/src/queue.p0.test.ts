@@ -171,6 +171,7 @@ test("a deferred move cannot run after its captured destination disappears", asy
         item: { id: "4", position: 4, revision: request.revision, prompt: request.prompt },
         target: { id: "2", position: 2, revision: "gone", prompt: "Before this" },
         direction: "up",
+        placement: "before",
         steps: 2,
         values: {},
         attachments: [],
@@ -207,10 +208,49 @@ test("moving to a saved destination uses its current distance and guards the obs
       item: { id: "4", position: 4, revision: "source", prompt: request.prompt },
       target: { id: "2", position: 2, revision: "target", prompt: request.prompt },
       direction: "up",
+      placement: "before",
       steps: 2,
       values: {},
       attachments: [],
     },
   );
   expect(calls).toEqual([["session", 4, { direction: "up", steps: 1, expectedRevision: "source", expectedOrder }]]);
+});
+
+test("moving an anchor during the wait preserves the captured drop edge", async () => {
+  const request = { prompt: "Same", model: null, params: {}, attachments: [], steeringDelivery: null };
+  const expectedOrder = [
+    { queuePosition: 1, revision: "a" },
+    { queuePosition: 2, revision: "d" },
+    { queuePosition: 3, revision: "b" },
+    { queuePosition: 4, revision: "c" },
+  ];
+  let moved = false;
+  await queueAction(
+    {
+      getQueuedFollowUps: async () => ({
+        requests: expectedOrder.map((record) => ({ ...request, ...record })),
+        activeRunStartedAt: null,
+        steeringAvailable: false,
+        steeringUnavailableReason: null,
+      }),
+      moveQueuedFollowUp: async () => {
+        moved = true;
+        return { queuePosition: 2 };
+      },
+    },
+    "session",
+    {
+      type: "queue",
+      operation: "move",
+      item: { id: "1", position: 1, revision: "a", prompt: request.prompt },
+      target: { id: "2", position: 2, revision: "d", prompt: request.prompt },
+      direction: "down",
+      placement: "before",
+      steps: 2,
+      values: {},
+      attachments: [],
+    },
+  );
+  expect(moved).toBe(false);
 });

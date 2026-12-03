@@ -114,7 +114,12 @@ export interface ChatPanelProps extends ChatLinkProps {
     itemId: string,
     direction: QueuedFollowUpMoveDirection,
     steps?: number,
-    selection?: { source: QueuedFollowUp; items: QueuedFollowUp[]; target?: QueuedFollowUp },
+    selection?: {
+      source: QueuedFollowUp;
+      items: QueuedFollowUp[];
+      target?: QueuedFollowUp;
+      placement?: "before" | "after";
+    },
   ) => void;
   chatInputCommands?: PromptCommand[];
 }

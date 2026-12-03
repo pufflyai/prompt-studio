@@ -34,7 +34,12 @@ interface QueuedFollowUpListProps {
     itemId: string,
     direction: QueuedFollowUpMoveDirection,
     steps?: number,
-    selection?: { source: QueuedFollowUp; items: QueuedFollowUp[]; target?: QueuedFollowUp },
+    selection?: {
+      source: QueuedFollowUp;
+      items: QueuedFollowUp[];
+      target?: QueuedFollowUp;
+      placement?: "before" | "after";
+    },
   ) => void | Promise<void>;
   onSteer?: (item: QueuedFollowUp) => void | Promise<void>;
   onCombine?: (source: QueuedFollowUp, target: QueuedFollowUp) => void | Promise<void>;
@@ -96,7 +101,8 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
     return onMove?.(selected.id, next < start ? "up" : "down", Math.abs(next - start), {
       source: selected,
       items,
-      target: eligible[next],
+      target,
+      placement: kind === "after" ? "after" : "before",
     });
   };
   const performDrop = (selected: QueuedFollowUp, target: { kind: string; item?: QueuedFollowUp }) => {

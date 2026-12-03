@@ -1,7 +1,7 @@
 import type { ChatRendererAction, ExtensionSessionsApi } from "@pstdio/sdk/extensions";
 import { selectedHarness } from "./selection";
 
-type QueueAction = Extract<ChatRendererAction, { type: "queue" }>;
+type QueueAction = Extract<ChatRendererAction, { type: "queue" }> & { placement?: "before" | "after" };
 type QueueApi = Partial<
   Pick<
     ExtensionSessionsApi,
@@ -21,7 +21,7 @@ const moveQueuedRequest = async (
   position: number,
   revision: string,
 ) => {
-  if (!action.target) {
+  if (!action.target || !action.placement) {
     await sessions.moveQueuedFollowUp!(sessionId, position, {
       direction: action.direction!,
       steps: action.steps,
@@ -34,13 +34,15 @@ const moveQueuedRequest = async (
   const find = (item: QueueAction["target"]) =>
     entries.findIndex((entry) => entry.queuePosition === item?.position && entry.revision === item.revision);
   const from = find(action.item);
-  const to = find(action.target);
-  const direction = to < from ? "up" : "down";
-  if (snapshot.readOnly || from < 0 || to < 0 || from === to || action.direction !== direction)
+  const target = find(action.target);
+  if (snapshot.readOnly || from < 0 || target < 0 || from === target)
     throw new Error("The queue changed. Try moving the request again.");
+  const insertion = target + Number(action.placement === "after");
+  const destination = insertion - Number(from < insertion);
+  if (destination === from) return;
   await sessions.moveQueuedFollowUp!(sessionId, position, {
-    direction,
-    steps: Math.abs(to - from),
+    direction: destination < from ? "up" : "down",
+    steps: Math.abs(destination - from),
     expectedRevision: revision,
     expectedOrder: entries.map(({ queuePosition, revision }) => ({ queuePosition, revision })),
   });
