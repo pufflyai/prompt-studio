@@ -149,7 +149,8 @@ test("board paging does not wait for card changes or queued writes held by a Che
   const unconfirmed = editTicket(archive, () => {
     throw new Error("The connection was closed.");
   });
-  editTicket({ label: "Retry" });
+  // Archive all again: it queues behind the unconfirmed archive of the same column.
+  archiveDone(() => {});
   const results = await Promise.allSettled([column.result, unconfirmed.result]);
   expect(results.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
   expect(operations.getSnapshot().pending.map(({ status }) => status)).toEqual([
