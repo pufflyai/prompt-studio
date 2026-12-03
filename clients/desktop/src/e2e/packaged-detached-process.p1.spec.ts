@@ -65,13 +65,11 @@ for (const shutdown of ["desktop quit", "API shutdown"] as const) {
       // Bundle the workspace SDK before launching the app so the fixture works across volumes.
       const source = join(home, "detached-work-extension");
       mkdirSync(source);
-      execFileSync("bun", [
-        "build",
-        join(fixturePath, "extension.ts"),
-        "--target=bun",
-        "--outfile",
-        join(source, "extension.js"),
-      ]);
+      execFileSync(
+        "bun",
+        ["build", join(fixturePath, "extension.ts"), "--target=bun", "--outfile", join(source, "extension.js")],
+        { timeout: 10_000 },
+      );
       writeFileSync(
         join(source, "package.json"),
         JSON.stringify({ ...fixtureManifest, main: "./extension.js", dependencies: undefined }),
