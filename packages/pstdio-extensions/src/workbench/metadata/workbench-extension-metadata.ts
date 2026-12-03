@@ -1,6 +1,6 @@
 import type { ExtensionKeybindingRecord, ExtensionMenuContribution, WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { ContributionKind, ContributionRef, WhenExpression } from "@pstdio/sdk/extensions";
-import { resourceChangeProviders } from "../../resource-change-providers";
+import { navigationChangeProvider, resourceChangeProviders } from "../../resource-change-providers";
 import { toCommandPaletteContributions } from "../../runtime/command-palette-contributions";
 import { serializeWhenExpression } from "../../runtime/normalize/references";
 import { toSettingDefinitionRecord } from "../../runtime/normalize/settings";
@@ -245,6 +245,7 @@ export const createWorkbenchExtensionMetadata = (
     group: item.contribution.group,
     when: normalizeWhen(item.contribution.when, item.extensionId),
     action: normalizeTarget(item.contribution.action, item.extensionId),
+    activityRefreshEvents: navigationChangeProvider(input.runtime, item.id)?.refreshEvents,
   })),
   navigationTrees: input.runtime.navigationTrees
     .filter(

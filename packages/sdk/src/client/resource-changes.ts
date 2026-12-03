@@ -10,6 +10,8 @@ export const createResourceChangesClient = (request: RequestFn) => {
       signal,
     });
   return {
+    forNavigationItem: (projectId: string, itemId: string, signal?: AbortSignal) =>
+      post<boolean>(projectId, "navigation-item", { itemId }, signal),
     query: (projectId: string, resources: ResourceRef[], signal?: AbortSignal) =>
       post<ChangeIndicator[]>(projectId, "query", { resources }, signal),
     read: (projectId: string, resource: ResourceRef, signal?: AbortSignal) =>

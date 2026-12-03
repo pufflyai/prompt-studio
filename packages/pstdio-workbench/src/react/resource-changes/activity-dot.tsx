@@ -44,6 +44,20 @@ export const ActivityDot = ({
   return changed ? <ResourceActivityDot id={descriptionId} /> : null;
 };
 
+export const NavigationActivityDot = ({ workbench, itemId }: { workbench: WorkbenchModuleContext; itemId: string }) => {
+  const store = useChangeStore(workbench);
+  const subscribe = useCallback(
+    (listener: () => void) => store?.subscribeNavigation(itemId, listener) ?? emptySubscription(),
+    [store, itemId],
+  );
+  const changed = useSyncExternalStore(
+    subscribe,
+    () => store?.navigationChanged(itemId) ?? false,
+    () => false,
+  );
+  return changed ? <ResourceActivityDot /> : null;
+};
+
 export const ResourceActivityDot = ({ id }: { id?: string }) => (
   <Tooltip content="New activity">
     <Box

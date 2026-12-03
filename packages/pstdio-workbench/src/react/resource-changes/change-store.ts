@@ -6,7 +6,10 @@ import type { RegisterWorkbenchExtensionContributionsInput } from "../../extensi
 type Api = PstdioClient["resourceChanges"];
 
 type Listener = () => void;
-type Entry = { ref: ResourceRef; listeners: Set<Listener>; changed: boolean; generation: number };
+type Target =
+  | { kind: "resource"; ref: ResourceRef }
+  | { kind: "navigation"; itemId: string; lifetime: AbortController };
+type Entry = { target: Target; listeners: Set<Listener>; changed: boolean; generation: number };
 const kindKey = (owner: string | undefined, type: string) => JSON.stringify([owner, type]);
 const stores = new WeakMap<object, ReturnType<typeof createChangeStore>>();
 const registryListeners = new WeakMap<object, Set<Listener>>();
@@ -27,9 +30,9 @@ export const resourceChangesFor = (workbench: Pick<WorkbenchModuleContext, "reso
 export const createChangeStore = (projectId: string, api: Api, providers: { extensionId: string; type: string }[]) => {
   const kinds = new Set(providers.map((k) => kindKey(k.extensionId, k.type)));
   const entries = new Map<string, Entry>();
-  const dirty = new Set<string>();
+  const dirty = { resource: new Set<string>(), navigation: new Set<string>() };
+  const running = new Set<Target["kind"]>();
   const controller = new AbortController();
-  let running = false;
   let reader = new AbortController();
   const defaultOwners = new Map<string, string | undefined>();
   for (const p of providers) defaultOwners.set(p.type, defaultOwners.has(p.type) ? undefined : p.extensionId);
@@ -39,55 +42,89 @@ export const createChangeStore = (projectId: string, api: Api, providers: { exte
     extensionId: ref.extensionId ?? defaultOwners.get(ref.type),
   });
   const keyOf = (ref: ResourceRef) => resourceKey(normalize(ref));
+  const navigationKey = (itemId: string) => `navigation:${itemId}`;
   const publish = (entry: Entry, changed: boolean) => {
     if (entry.changed === changed) return;
     entry.changed = changed;
     for (const listener of entry.listeners) listener();
   };
-  const takePage = () => {
+  const takePage = (pending: Set<string>, limit: number) => {
     const page = [];
-    for (const key of dirty) {
-      dirty.delete(key);
+    for (const key of pending) {
+      pending.delete(key);
       const entry = entries.get(key);
       if (entry) page.push({ key, entry, generation: entry.generation });
-      if (page.length === 50) break;
+      if (page.length === limit) break;
     }
     return page;
   };
-  const drain = async () => {
+  const readPage = async (page: ReturnType<typeof takePage>, signal: AbortSignal) => {
+    const update = ({ key, entry, generation }: (typeof page)[number], changed: boolean) => {
+      if (entries.get(key) === entry && entry.generation === generation) publish(entry, changed);
+    };
+    const first = page[0];
+    if (!first) return;
+    const { target } = first.entry;
+    if (target.kind === "navigation") {
+      const request = AbortSignal.any([signal, target.lifetime.signal]);
+      update(first, await api.forNavigationItem(projectId, target.itemId, request));
+      return;
+    }
+    const refs = page.flatMap(({ entry }) => (entry.target.kind === "resource" ? [entry.target.ref] : []));
+    const result = await api.query(projectId, refs, signal);
+    const changed = new Set(result.filter((r) => r.changedSinceSeen).map((r) => keyOf(r.resource)));
+    for (const item of page) update(item, changed.has(item.key));
+  };
+  const drain = async (kind: Target["kind"]) => {
+    const pending = dirty[kind];
     try {
-      while (dirty.size && !controller.signal.aborted) {
-        const page = takePage();
-        if (!page.length) continue;
+      while (pending.size && !controller.signal.aborted) {
+        const page = takePage(pending, kind === "resource" ? 50 : 1);
         try {
-          const result = await api.query(
-            projectId,
-            page.map(({ entry }) => entry.ref),
-            AbortSignal.any([controller.signal, reader.signal]),
-          );
-          const changed = new Set(result.filter((r) => r.changedSinceSeen).map((r) => keyOf(r.resource)));
-          for (const { key, entry, generation } of page)
-            if (entries.get(key) === entry && entry.generation === generation) publish(entry, changed.has(key));
+          await readPage(page, AbortSignal.any([controller.signal, reader.signal]));
         } catch {
-          /* Keep the last snapshot until the next source invalidation or reconnect. */
+          // Keep the last snapshot on failure until its source refreshes or reconnects.
         }
       }
     } finally {
-      running = false;
+      running.delete(kind);
     }
   };
-  const schedule = () => {
-    if (running || controller.signal.aborted) return;
-    running = true;
-    queueMicrotask(() => void drain());
+  const schedule = (kind: Target["kind"]) => {
+    if (running.has(kind) || controller.signal.aborted) return;
+    running.add(kind);
+    queueMicrotask(() => void drain(kind));
   };
-  const refresh = (match: (key: string, ref: ResourceRef) => boolean = () => true) => {
+  const refresh = (
+    matchResource: (key: string, ref: ResourceRef) => boolean = () => true,
+    matchNavigation: (itemId: string) => boolean = () => true,
+  ) => {
     for (const [key, entry] of entries)
-      if (match(key, entry.ref)) {
+      if (
+        entry.target.kind === "resource" ? matchResource(key, entry.target.ref) : matchNavigation(entry.target.itemId)
+      ) {
         entry.generation++;
-        dirty.add(key);
+        dirty[entry.target.kind].add(key);
+        schedule(entry.target.kind);
       }
-    schedule();
+  };
+  const subscribe = (key: string, target: Target, listener: Listener) => {
+    let entry = entries.get(key);
+    if (!entry) {
+      entry = { target, listeners: new Set(), changed: false, generation: 0 };
+      entries.set(key, entry);
+      dirty[target.kind].add(key);
+      schedule(target.kind);
+    }
+    entry.listeners.add(listener);
+    return () => {
+      entry.listeners.delete(listener);
+      if (!entry.listeners.size) {
+        if (entry.target.kind === "navigation") entry.target.lifetime.abort();
+        entries.delete(key);
+        dirty[entry.target.kind].delete(key);
+      }
+    };
   };
   return {
     tracks(ref?: ResourceRef) {
@@ -99,22 +136,15 @@ export const createChangeStore = (projectId: string, api: Api, providers: { exte
     },
     changed: (ref: ResourceRef) => entries.get(keyOf(ref))?.changed ?? false,
     subscribe(ref: ResourceRef, listener: Listener) {
-      const key = keyOf(ref);
-      let entry = entries.get(key);
-      if (!entry) {
-        entry = { ref: normalize(ref), listeners: new Set(), changed: false, generation: 0 };
-        entries.set(key, entry);
-        dirty.add(key);
-        schedule();
-      }
-      entry.listeners.add(listener);
-      return () => {
-        entry.listeners.delete(listener);
-        if (!entry.listeners.size) {
-          entries.delete(key);
-          dirty.delete(key);
-        }
-      };
+      return subscribe(keyOf(ref), { kind: "resource", ref: normalize(ref) }, listener);
+    },
+    navigationChanged: (itemId: string) => entries.get(navigationKey(itemId))?.changed ?? false,
+    subscribeNavigation(itemId: string, listener: Listener) {
+      return subscribe(
+        navigationKey(itemId),
+        { kind: "navigation", itemId, lifetime: new AbortController() },
+        listener,
+      );
     },
     refresh,
     resetReader() {
@@ -136,7 +166,8 @@ export const createChangeStore = (projectId: string, api: Api, providers: { exte
       reader.abort();
       for (const entry of entries.values()) publish(entry, false);
       entries.clear();
-      dirty.clear();
+      dirty.resource.clear();
+      dirty.navigation.clear();
     },
   };
 };
@@ -145,12 +176,16 @@ type Registration = Pick<
   RegisterWorkbenchExtensionContributionsInput,
   "projectId" | "workbench" | "resourceChanges" | "subscribeRefreshEvents" | "subscribeRefreshReset"
 > & {
-  metadata: Pick<RegisterWorkbenchExtensionContributionsInput["metadata"], "resourceChangeProviders">;
+  metadata: Pick<RegisterWorkbenchExtensionContributionsInput["metadata"], "resourceChangeProviders"> &
+    Partial<Pick<RegisterWorkbenchExtensionContributionsInput["metadata"], "navigationItems">>;
 };
 export const installResourceChanges = (input: Registration) => {
   if (!input.resourceChanges) return { dispose() {} };
   const providers = input.metadata.resourceChangeProviders ?? [];
   const refreshEvents = new Map(providers.map((k) => [kindKey(k.extensionId, k.type), new Set(k.refreshEvents)]));
+  const navigationEvents = new Map(
+    input.metadata.navigationItems?.map((item) => [item.id, item.activityRefreshEvents]),
+  );
   const owner = input.workbench.resources.store;
   const store = createChangeStore(input.projectId, input.resourceChanges, providers);
   stores.set(owner, store);
@@ -164,11 +199,14 @@ export const installResourceChanges = (input: Registration) => {
     if (!seen && !providers.some((k) => k.refreshEvents.includes(event.id))) return;
     const keys = event.resourceKeys ?? (event.resourceKey ? [event.resourceKey] : undefined);
     const ids = event.resourceIds;
-    store.refresh((key, ref) => {
-      if ((keys && !keys.includes(key)) || (ids && !ids.includes(ref.id))) return false;
-      if (seen) return true;
-      return refreshEvents.get(kindKey(ref.extensionId, ref.type))?.has(event.id) ?? false;
-    });
+    store.refresh(
+      (key, ref) => {
+        if ((keys && !keys.includes(key)) || (ids && !ids.includes(ref.id))) return false;
+        if (seen) return true;
+        return refreshEvents.get(kindKey(ref.extensionId, ref.type))?.has(event.id) ?? false;
+      },
+      (itemId) => seen || (navigationEvents.get(itemId)?.includes(event.id) ?? false),
+    );
   });
   const reset = input.subscribeRefreshReset?.(() => store.refresh());
   return {

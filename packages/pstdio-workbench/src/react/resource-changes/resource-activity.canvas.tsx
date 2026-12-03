@@ -75,3 +75,42 @@ export const SharedActivity = () => {
     </Stack>
   );
 };
+
+const sessions = [
+  { id: "release", label: "Release conversation" },
+  { id: "review", label: "Review conversation" },
+];
+
+export const SessionsNavigation = () => {
+  const [browsing, setBrowsing] = useState(false);
+  const [unseen, setUnseen] = useState(sessions.map(({ id }) => id));
+  return (
+    <Stack p="sm" w="xs">
+      {browsing ? (
+        <>
+          <Button size="sm" variant="ghost" onClick={() => setBrowsing(false)}>
+            Back to project
+          </Button>
+          {sessions.map(({ id, label }) => (
+            <ListRow
+              key={id}
+              id={id}
+              label={label}
+              icon={<MessageCircle />}
+              endContent={unseen.includes(id) ? <ActivityDot /> : undefined}
+              onClick={() => setUnseen((current) => current.filter((entry) => entry !== id))}
+            />
+          ))}
+        </>
+      ) : (
+        <ListRow
+          id="sessions"
+          label="Sessions"
+          icon={<MessageCircle />}
+          endContent={unseen.length ? <ActivityDot /> : undefined}
+          onClick={() => setBrowsing(true)}
+        />
+      )}
+    </Stack>
+  );
+};
