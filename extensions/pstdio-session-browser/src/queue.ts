@@ -9,10 +9,43 @@ type QueueApi = Partial<
     | "followup"
     | "removeQueuedFollowUp"
     | "moveQueuedFollowUp"
+    | "getQueuedFollowUps"
     | "combineQueuedFollowUps"
     | "steerQueuedFollowUp"
   >
 >;
+const moveQueuedRequest = async (
+  sessions: QueueApi,
+  sessionId: string,
+  action: QueueAction,
+  position: number,
+  revision: string,
+) => {
+  if (!action.target) {
+    await sessions.moveQueuedFollowUp!(sessionId, position, {
+      direction: action.direction!,
+      steps: action.steps,
+      expectedRevision: revision,
+    });
+    return;
+  }
+  const snapshot = await sessions.getQueuedFollowUps!(sessionId);
+  const entries = snapshot.requests.filter((entry) => !entry.steeringDelivery);
+  const find = (item: QueueAction["target"]) =>
+    entries.findIndex((entry) => entry.queuePosition === item?.position && entry.revision === item.revision);
+  const from = find(action.item);
+  const to = find(action.target);
+  const direction = to < from ? "up" : "down";
+  if (snapshot.readOnly || from < 0 || to < 0 || from === to || action.direction !== direction)
+    throw new Error("The queue changed. Try moving the request again.");
+  await sessions.moveQueuedFollowUp!(sessionId, position, {
+    direction,
+    steps: Math.abs(to - from),
+    expectedRevision: revision,
+    expectedOrder: entries.map(({ queuePosition, revision }) => ({ queuePosition, revision })),
+  });
+};
+
 export const queueAction = async (sessions: QueueApi, sessionId: string, action: QueueAction) => {
   const position = action.item.position;
   const revision = action.item.revision;
@@ -20,14 +53,13 @@ export const queueAction = async (sessions: QueueApi, sessionId: string, action:
   const harness = selectedHarness(action.values) ?? selectedHarness(action.item.values ?? {});
   switch (action.operation) {
     case "update":
-      await sessions.updateQueuedFollowUp!(sessionId, position, {
+      return sessions.updateQueuedFollowUp!(sessionId, position, {
         prompt: action.prompt ?? action.item.prompt,
         expectedRevision: revision,
         model: harness ? (harness.model ?? null) : action.item.model,
         params: harness ? (harness.params ?? {}) : action.item.params,
         attachments: action.attachments.map((file) => ({ file_id: file.id })),
       });
-      break;
     case "create":
       await sessions.followup!({
         sessionId,
@@ -40,21 +72,16 @@ export const queueAction = async (sessions: QueueApi, sessionId: string, action:
       await sessions.removeQueuedFollowUp!(sessionId, position, revision);
       break;
     case "move":
-      await sessions.moveQueuedFollowUp!(sessionId, position, {
-        direction: action.direction!,
-        steps: action.steps,
-        expectedRevision: revision,
-      });
+      await moveQueuedRequest(sessions, sessionId, action, position, revision);
       break;
     case "combine":
       if (action.target?.position === undefined || !action.target.revision)
         throw new Error("Select the target queued request again.");
-      await sessions.combineQueuedFollowUps!(sessionId, action.target.position, {
+      return sessions.combineQueuedFollowUps!(sessionId, action.target.position, {
         sourcePosition: position,
         sourceRevision: revision,
         targetRevision: action.target.revision,
       });
-      break;
     case "steer": {
       const runStartedAt = action.item.activeRunStartedAt;
       if (!runStartedAt) throw new Error("The active run changed. Refresh before steering.");

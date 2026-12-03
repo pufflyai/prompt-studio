@@ -322,7 +322,7 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             }
             onQueuedFollowUpMove={(id, direction, steps, selection) =>
               runQueueGesture(
-                () => queue("move", selection?.source ?? find(id), { direction, steps }),
+                () => queue("move", selection?.source ?? find(id), { direction, steps, target: selection?.target }),
                 session.reportError,
               )
             }

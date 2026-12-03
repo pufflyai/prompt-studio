@@ -46,7 +46,7 @@ export interface ChatPanelComposerProps {
     itemId: string,
     direction: QueuedFollowUpMoveDirection,
     steps?: number,
-    selection?: { source: QueuedFollowUp; items: QueuedFollowUp[] },
+    selection?: { source: QueuedFollowUp; items: QueuedFollowUp[]; target?: QueuedFollowUp },
   ) => void;
   onQueuedFollowUpRemove?: (itemId: string, item?: QueuedFollowUp) => void;
   onQueuedFollowUpUpdate?: (itemId: string, prompt: string) => void | Promise<void>;

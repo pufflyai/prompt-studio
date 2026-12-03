@@ -130,10 +130,10 @@ test("a second change to a moved message is sent against the queue the move retu
       undefined,
       async (action) => {
         sent.push(action);
-        // The runtime renumbers both rows and issues new revisions.
+        // Moving a request changes its position and preserves the payload revision.
         confirmed = [
-          { ...queue[1]!, position: 1, revision: "r3" },
-          { ...queue[0]!, position: 2, revision: "r4" },
+          { ...queue[1]!, id: "position-1", position: 1 },
+          { ...queue[0]!, id: "position-2", position: 2 },
         ];
       },
       () => confirmed,
@@ -145,7 +145,7 @@ test("a second change to a moved message is sent against the queue the move retu
       () => confirmed,
     );
     await Promise.all([moving, removing]);
-    expect(sent[1]).toMatchObject({ operation: "remove", item: { prompt: "Second", position: 1, revision: "r3" } });
+    expect(sent[1]).toMatchObject({ operation: "remove", item: { prompt: "Second", position: 1, revision: "r2" } });
   } finally {
     queries.dispose();
   }
@@ -298,6 +298,7 @@ test("removal of a projected merge target uses the acknowledged revision even wi
       undefined,
       async () => {
         saved = [combined, duplicate];
+        return { snapshot: { queuedFollowUps: saved } };
       },
       () => saved,
     );
@@ -324,7 +325,7 @@ test("removal of a projected merge target uses the acknowledged revision even wi
   }
 });
 
-test("an interleaved move cannot redirect deletion to a different identical request", async () => {
+test("an interleaved move follows the original revision across identical requests", async () => {
   const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
   const actions = createChatActionOperations(queries, session, "project");
   const rows = [1, 2, 3].map((position) => ({
@@ -341,22 +342,18 @@ test("an interleaved move cannot redirect deletion to a different identical requ
       undefined,
       async () => {
         // Another client moved the third request into the locally predicted slot before our read.
-        saved = [second!, third!, first!].map((row, i) => ({ ...row, position: i + 1, revision: `saved-${i}` }));
+        saved = [second!, third!, first!].map((row, i) => ({ ...row, id: String(i + 1), position: i + 1 }));
       },
       () => saved,
     );
-    let wrote = false;
     const removing = actions.run(
       { type: "queue", operation: "remove", item: first!, attachments: [], values: {} },
       undefined,
-      async () => {
-        wrote = true;
-      },
+      async (action) => action,
       () => saved,
     );
     await moving;
-    await expect(removing).rejects.toThrow("The queue changed");
-    expect(wrote).toBe(false);
+    expect(await removing).toMatchObject({ operation: "remove", item: { position: 3, revision: first!.revision } });
   } finally {
     queries.dispose();
   }

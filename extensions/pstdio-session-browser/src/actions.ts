@@ -95,10 +95,10 @@ export const act = async (
       return { snapshot: { approval: null } };
     case "queue": {
       const session = requireSession(id);
-      await queueAction(ctx.sessions, session, action);
+      const saved = await queueAction(ctx.sessions, session, action);
       // A new turn or live delivery also changes the conversation itself.
       if (action.operation === "create" || action.operation === "steer") break;
-      return { snapshot: await readQueueSnapshot(ctx, session) };
+      return { snapshot: await readQueueSnapshot(ctx, session, saved) };
     }
     case "operation":
       if (action.id !== "refresh-queue") throw new Error("This conversation control is unavailable.");

@@ -19,7 +19,11 @@ export const executionNotice = (
     return `${execution.device?.name ?? "This device"} is offline. Reconnect it before sending.`;
   return error ?? "";
 };
-export const readQueueSnapshot = async (ctx: ExtensionContextBase, id: string): Promise<ChatRendererSnapshot> => {
+export const readQueueSnapshot = async (
+  ctx: ExtensionContextBase,
+  id: string,
+  saved?: { queuePosition: number; revision: string },
+): Promise<ChatRendererSnapshot> => {
   // The next queued edit needs the saved revisions, independently of history and harness controls.
   const [session, execution, queued] = await Promise.all([
     ctx.sessions.get(id),
@@ -31,8 +35,16 @@ export const readQueueSnapshot = async (ctx: ExtensionContextBase, id: string): 
   const display = conversationState(id, queued.messages, queued.queue, session.agent, remote);
   const queueReadOnly = display.queueReadOnly || !execution.available;
   const notice = executionNotice(execution, queued.error);
+  // Only an acknowledgement containing the exact written revision can rebase a dependent edit.
+  // If another writer already changed that slot, the watch supplies the current queue instead.
+  const confirmed =
+    !queued.error &&
+    (!saved ||
+      queued.queue?.requests.some(
+        (row) => row.queuePosition === saved.queuePosition && row.revision === saved.revision,
+      ));
   return {
-    ...(queued.error ? {} : { queuedFollowUps: display.queuedFollowUps }),
+    ...(confirmed ? { queuedFollowUps: display.queuedFollowUps } : {}),
     queueReadOnly,
     queueSteeringUnavailableReason: display.queueSteeringUnavailableReason,
     operations: conversationOperations(remote, queueReadOnly),
