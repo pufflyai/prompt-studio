@@ -83,7 +83,10 @@ export const createResourceChanges = (deps: ExtensionsRouteDeps, projectId: stri
       const store = await openSeenStore(deps, projectId);
       let cursor: string | null = null;
       let changed = false;
+      // A repeated cursor would walk the same pages forever.
+      const visited = new Set<string>();
       do {
+        if (cursor) visited.add(cursor);
         signal?.throwIfAborted();
         const page = navigationHeadsPage.parse(await run(provider.browseHeads, cursor ? { cursor } : {}));
         const heads = page.heads.flatMap((head) => {
@@ -96,7 +99,7 @@ export const createResourceChanges = (deps: ExtensionsRouteDeps, projectId: stri
         });
         changed = heads.length > 0 && (await store.query(heads)).some((head) => head.changedSinceSeen);
         cursor = page.nextCursor;
-      } while (!changed && cursor);
+      } while (!changed && cursor && !visited.has(cursor));
       signal?.throwIfAborted();
       if (store.principal !== (await principal())) throw new Error("Reader changed.");
       if ((await deps.extensionRuntimeCatalog.get(projectId)).runtime !== runtime)

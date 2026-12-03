@@ -212,6 +212,8 @@ const workbenchExtensionNavigationItemRecordSchema = z.object({
   when: normalizedWhenSchema.optional(),
   action: navigationTargetSchema,
   activityRefreshEvents: z.array(z.string()).optional(),
+  /** Row fields that can change the item's activity. Events naming only other fields skip the refresh. */
+  activityRefreshFields: z.array(z.string()).optional(),
 });
 
 const workbenchExtensionNavigationTreeRecordSchema = z.object({

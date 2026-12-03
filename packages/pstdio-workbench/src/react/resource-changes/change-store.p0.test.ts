@@ -170,3 +170,116 @@ test("the Sessions entry updates without mounted session rows", async () => {
     await workbench.dispose();
   }
 });
+
+test("the Sessions entry shows each completed walk while sessions keep changing", async () => {
+  const walks: ((changed: boolean) => void)[] = [];
+  const api: PstdioClient["resourceChanges"] = {
+    forNavigationItem: () => new Promise<boolean>((resolve) => walks.push(resolve)),
+    query: async () => [],
+    read: async () => {
+      throw Error("Navigation cannot read content");
+    },
+    acknowledge: async () => {
+      throw Error("Navigation cannot acknowledge content");
+    },
+  };
+  const store = createChangeStore("project", api, [{ extensionId: "pstdio", type: "session" }]);
+  const itemId = "pstdio.session-browser.navigation-item.sessions";
+  const sessionsChanged = () =>
+    store.refresh(
+      () => false,
+      () => true,
+    );
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const stop = store.subscribeNavigation(itemId, () => {});
+  try {
+    await settle();
+    sessionsChanged();
+    walks[0]!(true);
+    await settle();
+    expect(store.navigationChanged(itemId)).toBe(true);
+    sessionsChanged();
+    walks[1]!(false);
+    await settle();
+    expect(store.navigationChanged(itemId)).toBe(false);
+    walks[2]!(false);
+    await settle();
+    expect(walks).toHaveLength(3);
+  } finally {
+    stop();
+    store.dispose();
+  }
+});
+
+test("the Sessions entry walks again only for activity, archiving, membership or seen changes", async () => {
+  const workbench = createWorkbench();
+  const sessionsChanged = "pstdio.event.sessions-changed";
+  const itemId = "pstdio.session-browser.navigation-item.sessions";
+  const resource = { id: "session", type: "session", extensionId: "pstdio", projectId: "project" };
+  let emit!: (event: { id: string; resourceIds?: string[]; changedFields?: string[]; membership?: boolean }) => void;
+  let walks = 0;
+  const registration = installResourceChanges({
+    projectId: "project",
+    workbench,
+    metadata: {
+      resourceChangeProviders: [{ extensionId: "pstdio", type: "session", refreshEvents: [sessionsChanged] }],
+      navigationItems: [
+        {
+          id: itemId,
+          extensionId: "pstdio.session-browser",
+          owner: { kind: "mode", extensionId: "pstdio", id: "project" },
+          slot: "content",
+          label: "Sessions",
+          action: { kind: "page", page: { kind: "page", extensionId: "pstdio.session-browser", id: "browse" } },
+          activityRefreshEvents: [sessionsChanged],
+          activityRefreshFields: ["change_positions", "archived"],
+        },
+      ],
+    },
+    subscribeRefreshEvents: (listener) => {
+      emit = listener;
+      return { dispose() {} };
+    },
+    resourceChanges: {
+      forNavigationItem: async () => {
+        walks++;
+        return false;
+      },
+      query: async () => [],
+      read: async () => {
+        throw Error("Navigation cannot read content");
+      },
+      acknowledge: async () => ({ resource, stamp: { lineage: "session", revision: "1" }, changedSinceSeen: false }),
+    },
+  });
+  const { resourceChangesFor } = await import("./change-store");
+  const store = resourceChangesFor(workbench)!;
+  const stop = store.subscribeNavigation(itemId, () => {});
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const walksAfter = async (change: () => unknown) => {
+    const before = walks;
+    await change();
+    await settle();
+    return walks - before;
+  };
+  const changed = (changedFields: string[], membership = false) =>
+    emit({ id: sessionsChanged, resourceIds: ["session"], changedFields, membership });
+  try {
+    await settle();
+    expect(walks).toBe(1);
+    expect(await walksAfter(() => changed(["status", "usage_json", "updated_at"]))).toBe(0);
+    expect(await walksAfter(() => changed(["title", "updated_at"]))).toBe(0);
+    expect(await walksAfter(() => changed(["change_positions", "updated_at"]))).toBe(1);
+    expect(await walksAfter(() => changed(["archived", "updated_at"]))).toBe(1);
+    expect(await walksAfter(() => changed(["id", "title", "created_at"], true))).toBe(1);
+    expect(await walksAfter(() => emit({ id: sessionsChanged, resourceIds: ["session"] }))).toBe(1);
+    expect(await walksAfter(() => store.observe(resource, "receipt", new AbortController().signal))).toBe(0);
+    expect(await walksAfter(() => emit({ id: "pstdio.event.resource-seen-changed", resourceIds: ["session"] }))).toBe(
+      1,
+    );
+  } finally {
+    stop();
+    registration.dispose();
+    await workbench.dispose();
+  }
+});

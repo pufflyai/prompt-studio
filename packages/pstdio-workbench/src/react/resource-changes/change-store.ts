@@ -67,7 +67,10 @@ export const createChangeStore = (projectId: string, api: Api, providers: { exte
     const { target } = first.entry;
     if (target.kind === "navigation") {
       const request = AbortSignal.any([signal, target.lifetime.signal]);
-      update(first, await api.forNavigationItem(projectId, target.itemId, request));
+      const changed = await api.forNavigationItem(projectId, target.itemId, request);
+      // A refresh during this walk has already queued the next one. Publish this result meanwhile so
+      // frequent session updates cannot keep discarding every completed walk.
+      if (entries.get(first.key) === first.entry && !request.aborted) publish(first.entry, changed);
       return;
     }
     const refs = page.flatMap(({ entry }) => (entry.target.kind === "resource" ? [entry.target.ref] : []));
@@ -159,7 +162,11 @@ export const createChangeStore = (projectId: string, api: Api, providers: { exte
       signal.throwIfAborted();
       await api.acknowledge(projectId, receipt, signal, resource);
       signal.throwIfAborted();
-      refresh((key) => key === resourceKey(resource));
+      // The resulting resource-seen-changed event refreshes navigation entries.
+      refresh(
+        (key) => key === resourceKey(resource),
+        () => false,
+      );
     },
     dispose() {
       controller.abort();
@@ -183,9 +190,7 @@ export const installResourceChanges = (input: Registration) => {
   if (!input.resourceChanges) return { dispose() {} };
   const providers = input.metadata.resourceChangeProviders ?? [];
   const refreshEvents = new Map(providers.map((k) => [kindKey(k.extensionId, k.type), new Set(k.refreshEvents)]));
-  const navigationEvents = new Map(
-    input.metadata.navigationItems?.map((item) => [item.id, item.activityRefreshEvents]),
-  );
+  const navigationItems = new Map(input.metadata.navigationItems?.map((item) => [item.id, item]));
   const owner = input.workbench.resources.store;
   const store = createChangeStore(input.projectId, input.resourceChanges, providers);
   stores.set(owner, store);
@@ -205,7 +210,15 @@ export const installResourceChanges = (input: Registration) => {
         if (seen) return true;
         return refreshEvents.get(kindKey(ref.extensionId, ref.type))?.has(event.id) ?? false;
       },
-      (itemId) => seen || (navigationEvents.get(itemId)?.includes(event.id) ?? false),
+      (itemId) => {
+        if (seen) return true;
+        const item = navigationItems.get(itemId);
+        if (!item?.activityRefreshEvents?.includes(event.id)) return false;
+        // Each walk reads every active resource, so skip row changes that cannot alter unseen activity.
+        const fields = item.activityRefreshFields;
+        const { changedFields, membership } = event;
+        return !fields || !changedFields || !!membership || changedFields.some((field) => fields.includes(field));
+      },
     );
   });
   const reset = input.subscribeRefreshReset?.(() => store.refresh());

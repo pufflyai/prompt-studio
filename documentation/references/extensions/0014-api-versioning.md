@@ -622,4 +622,13 @@ Panel pages can set `main.fixedTabs` to keep their declared static slots open. E
 the additive API 0.6.3 step, after the released API 0.6.2 in 0.50.0. Older hosts ignore the folder and give the
 project a managed folder.
 
-*Updated at: 2026-12-01*
+## Navigation activity on main
+
+`client.resourceChanges.forNavigationItem(projectId, itemId)` in `@pstdio/sdk/client` reports whether any
+resource behind a navigation item changed since the current reader last saw it. Workbench metadata from
+`@pstdio/sdk/api` adds the optional `navigationItems[].activityRefreshEvents` and
+`navigationItems[].activityRefreshFields`, which name the events and changed row fields that refresh the item's
+activity. These additions share the additive API 0.6.3 step. Older hosts omit both fields and show no navigation
+activity. See [changed since last seen](../sdk/0002-resources.md#changed-since-last-seen).
+
+*Updated at: 2026-12-03*

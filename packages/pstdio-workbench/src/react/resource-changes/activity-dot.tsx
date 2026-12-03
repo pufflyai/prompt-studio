@@ -46,12 +46,8 @@ export const ActivityDot = ({
 
 export const NavigationActivityDot = ({ workbench, itemId }: { workbench: WorkbenchModuleContext; itemId: string }) => {
   const store = useChangeStore(workbench);
-  const subscribe = useCallback(
-    (listener: () => void) => store?.subscribeNavigation(itemId, listener) ?? emptySubscription(),
-    [store, itemId],
-  );
   const changed = useSyncExternalStore(
-    subscribe,
+    (listener) => store?.subscribeNavigation(itemId, listener) ?? emptySubscription(),
     () => store?.navigationChanged(itemId) ?? false,
     () => false,
   );

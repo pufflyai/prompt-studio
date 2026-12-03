@@ -23,7 +23,8 @@ export const navigationChangeProvider = (runtime: ExtensionRuntime, itemId: stri
   const resource = resourceChangeProviders(runtime).find(
     ({ extensionId, type }) => extensionId === sessions.extensionId && type === sessions.type,
   );
-  return resource && { ...resource, browseHeads: heads };
+  // Only new conversation positions, archiving and list membership can change the Sessions entry.
+  return resource && { ...resource, browseHeads: heads, refreshFields: ["change_positions", "archived"] };
 };
 
 export const resourceChangeProviders = (runtime: ExtensionRuntime) => {
