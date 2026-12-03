@@ -31,7 +31,7 @@ import { PaginationFooter } from "./pagination-footer";
 import type { DataTableProps } from "./types";
 import { useDataTableView } from "./use-data-table-view";
 
-const toggleSort = (current: ViewSort | undefined, requested: ViewSort[]) => {
+const toggleSort = ([current]: ViewSort[], requested: ViewSort[]) => {
   const next = requested[0];
   return next?.attributeId === current?.attributeId && next?.direction === current?.direction ? [] : requested;
 };
@@ -133,10 +133,9 @@ const DatasetDataTable = (props: DataTableProps) => {
   });
 
   const columnWidths = useDataTableColumnWidths();
-  const sort = sorts[0];
-  const changeSort = (next: ViewSort[]) => setSorts(toggleSort(sort, next));
+  const changeSort = (next: ViewSort[]) => setSorts(toggleSort(sorts, next));
   const fieldMenu: DataTableFieldMenu = {
-    sortFor: (columnId) => (sort?.attributeId === columnId ? sort.direction : undefined),
+    sortFor: (columnId) => (sorts[0]?.attributeId === columnId ? sorts[0].direction : undefined),
     onSort: (columnId, direction) => changeSort([{ attributeId: columnId, direction }]),
     onFilterBy: (columnId) => {
       const field = findField(view.attributes, columnId);
