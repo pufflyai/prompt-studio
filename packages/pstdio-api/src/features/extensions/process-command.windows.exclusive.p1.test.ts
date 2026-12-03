@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -163,13 +163,21 @@ const stream = async (command: string[], env: Record<string, string>, powerShell
   const scope = createInvocationScope({ logger: { info() {}, warn() {}, error() {} } });
   const child = createProcessApi({ scope }).spawn({ command, env });
   let phase = "waiting for the process to start";
+  let exitStatus: unknown = "pending";
+  const seenEvents: string[] = [];
+  void child.exited.then((exit) => {
+    exitStatus = exit;
+  });
   const collect = async () => {
     await child.started;
     phase = "closing stdin";
     // These output-only commands have no more input for an inherited pipe.
     await child.end();
     phase = "collecting events";
-    const events = await Array.fromAsync(child.events());
+    const events = await Array.fromAsync(child.events(), (event) => {
+      seenEvents.push(event.type);
+      return event;
+    });
     const output = (type: "stdout" | "stderr") =>
       Buffer.concat(events.flatMap((event) => (event.type === type ? [event.data] : [])))
         .toString()
@@ -185,9 +193,9 @@ const stream = async (command: string[], env: Record<string, string>, powerShell
   // Leave time for the owner's five-second process-job cleanup before Bun's 45-second deadline.
   const timer = powerShellStarted
     ? setTimeout(() => {
-        deadline.reject(
-          new Error(`PowerShell stream stalled while ${phase}, scriptStarted=${existsSync(powerShellStarted)}`),
-        );
+        const scriptPhase = existsSync(powerShellStarted) ? readFileSync(powerShellStarted, "utf8") : "not started";
+        const reported = JSON.stringify({ scriptPhase, seenEvents, exitStatus });
+        deadline.reject(new Error(`PowerShell stream stalled while ${phase}: ${reported}`));
       }, 38_000)
     : undefined;
   try {
@@ -216,30 +224,36 @@ test.skipIf(process.platform !== "win32")(
   },
 );
 
-test.skipIf(process.platform !== "win32")(
-  "streams a standalone PowerShell script from a custom PATH",
-  async () => {
-    const { prefix } = fixture("PowerShell Å tools");
-    const started = join(prefix, "stream-started");
-    writeFileSync(
-      join(prefix, "stream-only.ps1"),
-      `[System.IO.File]::WriteAllText([System.IO.Path]::Combine($PSScriptRoot, 'stream-started'), 'started')
-Write-Output "1.2.3"
-[Console]::Error.WriteLine("PowerShell stderr")`,
+for (let sample = 1; sample <= 8; sample++) {
+  for (const stdout of ['Write-Output "1.2.3"', '[Console]::Out.WriteLine("1.2.3")']) {
+    test.skipIf(process.platform !== "win32")(
+      `streams a standalone PowerShell script from a custom PATH (${stdout}, sample ${sample})`,
+      async () => {
+        const { prefix } = fixture("PowerShell Å tools");
+        const started = join(prefix, "stream-started");
+        writeFileSync(
+          join(prefix, "stream-only.ps1"),
+          `$stage = [System.IO.Path]::Combine($PSScriptRoot, 'stream-started')
+[System.IO.File]::WriteAllText($stage, 'before stdout')
+${stdout}
+[System.IO.File]::WriteAllText($stage, 'after stdout')
+[Console]::Error.WriteLine("PowerShell stderr")
+[System.IO.File]::WriteAllText($stage, 'script finished')`,
+        );
+        const systemRoot = process.env.SystemRoot ?? process.env.WINDIR;
+        if (!systemRoot) throw new Error("Windows system directory is unavailable for the PowerShell fixture.");
+        const env = {
+          PATH: `${prefix};${process.env.PATH ?? ""}`,
+          PATHEXT: ".PS1",
+          PSModulePath: join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "Modules"),
+        };
+        expect(await stream(["stream-only"], env, started)).toEqual({
+          stdout: "1.2.3",
+          stderr: "PowerShell stderr",
+          exit: { code: 0, signal: null },
+        });
+      },
+      45_000,
     );
-    // The test runner can inherit PowerShell 7 module paths through Bun. This fixture uses Windows PowerShell.
-    const systemRoot = process.env.SystemRoot ?? process.env.WINDIR;
-    if (!systemRoot) throw new Error("Windows system directory is unavailable for the PowerShell fixture.");
-    const env = {
-      PATH: `${prefix};${process.env.PATH ?? ""}`,
-      PATHEXT: ".PS1",
-      PSModulePath: join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "Modules"),
-    };
-    expect(await stream(["stream-only"], env, started)).toEqual({
-      stdout: "1.2.3",
-      stderr: "PowerShell stderr",
-      exit: { code: 0, signal: null },
-    });
-  },
-  45_000,
-);
+  }
+}
