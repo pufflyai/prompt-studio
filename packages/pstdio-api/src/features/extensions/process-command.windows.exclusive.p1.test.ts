@@ -221,10 +221,11 @@ test.skipIf(process.platform !== "win32")(
   async () => {
     const { prefix } = fixture("PowerShell Å tools");
     const started = join(prefix, "stream-started");
+    // Write directly to both streams to avoid initializing PowerShell's output cmdlet pipeline.
     writeFileSync(
       join(prefix, "stream-only.ps1"),
       `[System.IO.File]::WriteAllText([System.IO.Path]::Combine($PSScriptRoot, 'stream-started'), 'started')
-Write-Output "1.2.3"
+[Console]::Out.WriteLine("1.2.3")
 [Console]::Error.WriteLine("PowerShell stderr")`,
     );
     // The test runner can inherit PowerShell 7 module paths through Bun. This fixture uses Windows PowerShell.
