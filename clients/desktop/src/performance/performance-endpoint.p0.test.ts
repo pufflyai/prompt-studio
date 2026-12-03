@@ -115,19 +115,21 @@ test("an oversized credential cannot keep feeding a rejected connection", async 
     if (event === "connection" && socket instanceof Socket && socket.localPort === port) accepted.resolve(socket);
     return emit.call(this, event, ...args);
   });
-  const client = connect({ port, host: "127.0.0.1", allowHalfOpen: true });
+  const client = new Socket({ allowHalfOpen: true });
   client.on("error", () => {});
   client.resume();
   let deadline: ReturnType<typeof setTimeout> | undefined;
   try {
-    const serverSocket = await accepted.promise;
+    // Observe the accepted server socket before the endpoint's idle timeout can close it.
+    const elapsed = new Promise<null>((resolve) => {
+      deadline = setTimeout(() => resolve(null), 1_000);
+    });
+    client.connect(port, "127.0.0.1");
+    const serverSocket = await Promise.race([accepted.promise, elapsed]);
+    if (!serverSocket) throw new Error("The diagnostics endpoint did not accept the connection.");
     const closed = new Promise<string>((resolve) => serverSocket.once("close", () => resolve("closed")));
     const ended = new Promise<void>((resolve) => client.once("end", resolve));
     // A half-open client may remain writable after the local server has rejected it.
-    // Observe the accepted server socket before the endpoint's idle timeout can close it.
-    const elapsed = new Promise<string>((resolve) => {
-      deadline = setTimeout(() => resolve("still accepted"), 1_000);
-    });
     client.write("x".repeat(512));
     await Promise.race([ended, closed, elapsed]);
     client.write("x".repeat(512));
