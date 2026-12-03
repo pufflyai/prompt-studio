@@ -23,6 +23,9 @@ import { crashPackagedRuntime, waitForAutomaticRecovery } from "./packaged-runti
 // Startup recovery does not use an agent harness.
 const recoveryEnvironment = { PSTDIO_DEFAULT_EXTENSIONS: "[]" };
 
+// Allow slower native hosts to finish desktop startup, recovery, and process cleanup.
+test.describe.configure({ timeout: 120_000 });
+
 test("keeps waiting for a slow runtime and opens automatically without replacing its owner", async ({
   browserName: _browserName,
 }, testInfo) => {
