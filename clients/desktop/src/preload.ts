@@ -117,6 +117,7 @@ const desktopApi: PromptStudioDesktopApi = Object.freeze({
   quitApp: () => ipcRenderer.invoke(DESKTOP_CHANNELS.quitApp),
   openWindow: (launch: DesktopWindowLaunch) => ipcRenderer.invoke(DESKTOP_CHANNELS.openWindow, launch),
   takeWindowLaunch: () => ipcRenderer.invoke(DESKTOP_CHANNELS.takeWindowLaunch),
+  confirmProjectWindow: () => ipcRenderer.invoke(DESKTOP_CHANNELS.confirmProjectWindow),
   getWorkbenchState: () => ipcRenderer.invoke(DESKTOP_CHANNELS.getWorkbenchState),
   getProjectTabs: () => ipcRenderer.invoke(DESKTOP_CHANNELS.getProjectTabs),
   setProjectTabs: (state: DesktopProjectTabsState) => ipcRenderer.invoke(DESKTOP_CHANNELS.setProjectTabs, state),

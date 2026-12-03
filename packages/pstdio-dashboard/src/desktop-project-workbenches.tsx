@@ -1,6 +1,6 @@
 import { ErrorBoundary } from "@pstdio/ui";
-import type { WorkbenchTabTarget } from "@pstdio/workbench";
-import { WorkbenchTabWindowContext } from "@pstdio/workbench/react";
+import type { WorkbenchCore, WorkbenchTabTarget } from "@pstdio/workbench";
+import { useWorkbenchStore, WorkbenchTabWindowContext } from "@pstdio/workbench/react";
 import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import { useEffect, useSyncExternalStore } from "react";
 import type { DesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
@@ -11,6 +11,7 @@ import { DesktopProjectRecovery } from "@/modules/projects/components/desktop-pr
 import { DesktopProjectTabs } from "@/modules/projects/components/desktop-project-tabs";
 import type { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
 import { DesktopUpgradeConfirmation, type DesktopUpgradeController } from "@/modules/updates/desktop-upgrade";
+import { getDashboardExtensionsReadyProjectId } from "@/shared/extensions/extension-readiness";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
 
 interface DesktopProjectWorkbenchesProps {
@@ -21,13 +22,45 @@ interface DesktopProjectWorkbenchesProps {
   storage: WorkbenchStorageLike | undefined;
   additionalWindow: boolean;
   onOpenProjectWindow?: (projectId: string) => Promise<void>;
+  confirmProjectWindow?: ProjectWindowConfirmation;
   onOpenTabWindow?: (target: WorkbenchTabTarget) => Promise<void>;
 }
 
+interface ProjectWindowConfirmation {
+  projectId: string;
+  confirm: () => Promise<void>;
+}
+
+const ConfirmProjectWindow = ({
+  workbench,
+  confirmation,
+}: {
+  workbench: WorkbenchCore;
+  confirmation: ProjectWindowConfirmation;
+}) => {
+  const ready = useWorkbenchStore(
+    workbench.context.store,
+    () => getDashboardExtensionsReadyProjectId(workbench) === confirmation.projectId,
+  );
+  useEffect(() => {
+    if (ready) void confirmation.confirm().catch((error) => reportWorkbenchError(error, confirmation.projectId));
+  }, [ready, confirmation]);
+  return null;
+};
+
 /** Keeps each loaded project tab mounted; the workbench hides the inactive ones. */
 export const DesktopProjectWorkbenches = (props: DesktopProjectWorkbenchesProps) => {
-  const { controller, lifecycle, platform, storage, upgrade, additionalWindow, onOpenProjectWindow, onOpenTabWindow } =
-    props;
+  const {
+    controller,
+    lifecycle,
+    platform,
+    storage,
+    upgrade,
+    additionalWindow,
+    onOpenProjectWindow,
+    onOpenTabWindow,
+    confirmProjectWindow,
+  } = props;
   const { active, workbenches } = useSyncExternalStore(
     controller.subscribeState,
     controller.getState,
@@ -68,6 +101,9 @@ export const DesktopProjectWorkbenches = (props: DesktopProjectWorkbenchesProps)
                     platform={platform}
                     onOpenWindow={onOpenProjectWindow}
                   />
+                  {visible && confirmProjectWindow && entry.projectId === confirmProjectWindow.projectId && (
+                    <ConfirmProjectWindow workbench={entry.workbench} confirmation={confirmProjectWindow} />
+                  )}
                   {/* Window-wide parts follow the visible project: one startup theme, one quit dialog. */}
                   {visible && lifecycle && <DesktopStartupAppearance bridge={lifecycle} />}
                   {quitConfirmation}

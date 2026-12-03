@@ -72,7 +72,7 @@ Electron's `DesktopProjectTabsStore` persists only `{ projectIds: string[] }` in
 
 A failed write shows an error through the workbench notification system. Tabs remain usable. The next tab change saves the full current order and dismisses the error after a successful write.
 
-Choose **Open in new window** from a project tab or a Main, Side, or Bottom tab's context menu. A project tab opens that project in a new native window. A workbench tab opens the same resource or tool in an independent view while the source stays open. Each additional window uses the same runtime and has its own project tabs, navigation history, and layout for the life of the window. Closing an additional window closes its workbench. Closing the main window runs the desktop quit flow.
+Choose **Open in new window** from a project tab or a Main, Side, or Bottom tab's context menu. A project moves to a new native window with its saved workbench state. The source project tab closes after the destination is ready. A workbench tab opens an independent window containing only the selected resource or tool, and the original tab stays open. Additional windows use the same runtime. Closing one closes its workbench. Closing the main window runs the desktop quit flow.
 
 Each project has its own React error boundary. If a project fails to initialize or render, the selected tab shows a recovery screen with Retry and project switching. Retry rebuilds that project's workbench from persisted state. Other tabs keep their mounted workbenches. The desktop log records the project ID and available stacks with credentials redacted.
 

@@ -40,6 +40,7 @@ test.afterEach(async () => {
 const desktopPublicMethods = [
   "cancelQuit",
   "checkForUpdates",
+  "confirmProjectWindow",
   "confirmQuit",
   "copyDiagnostics",
   "getAppInfo",

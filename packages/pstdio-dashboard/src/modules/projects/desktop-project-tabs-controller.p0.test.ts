@@ -109,6 +109,29 @@ test("selecting a project inside a workbench shows that project's tab and leaves
   expect(first.activation.isActive()).toBe(false);
 });
 
+test("closes a project tab only after the new window is ready", async () => {
+  const { tabs, workbenchOf } = setup({ selected: "first", openIds: ["first", "second"] });
+  const destination = Promise.withResolvers<void>();
+  const moving = tabs.moveToWindow("first", () => destination.promise);
+  expect(tabs.getProjectIds()).toEqual(["first", "second"]);
+  destination.resolve();
+  await moving;
+  expect(tabs.getProjectIds()).toEqual(["second"]);
+  expect(tabs.getActiveWorkbench()).toBe(workbenchOf("second"));
+});
+
+test("keeps the original project and workbench if opening its new window fails", async () => {
+  const { tabs, workbenchOf } = setup({ selected: "first", openIds: ["first", "second"] });
+  const first = workbenchOf("first");
+  await expect(
+    tabs.moveToWindow("first", async () => {
+      throw new Error("Window failed");
+    }),
+  ).rejects.toThrow("Window failed");
+  expect(tabs.getProjectIds()).toEqual(["first", "second"]);
+  expect(tabs.getActiveWorkbench()).toBe(first);
+});
+
 test("a workbench that fails during creation can be retried while the other project stays loaded", () => {
   let fail = true;
   const failure = new Error("could not create second workbench");

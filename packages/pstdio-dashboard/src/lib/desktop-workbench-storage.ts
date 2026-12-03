@@ -5,6 +5,10 @@ interface DesktopWorkbenchState {
   values: Record<string, string>;
 }
 
+interface DesktopWorkbenchStorage extends WorkbenchStorageLike {
+  entries: () => Iterable<[string, string]>;
+}
+
 export interface DesktopWorkbenchStorageBridge {
   getWorkbenchState: () => Promise<DesktopWorkbenchState>;
   setWorkbenchItem: (key: string, value: string | null) => Promise<void>;
@@ -23,6 +27,7 @@ export const createDesktopWorkbenchStorage = async (bridge: DesktopWorkbenchStor
   const values = new Map(Object.entries((await bridge.getWorkbenchState()).values));
 
   return {
+    entries: () => values.entries(),
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => {
       values.set(key, value);
@@ -32,20 +37,53 @@ export const createDesktopWorkbenchStorage = async (bridge: DesktopWorkbenchStor
       values.delete(key);
       void bridge.setWorkbenchItem(key, null);
     },
-  } satisfies WorkbenchStorageLike;
+  } satisfies DesktopWorkbenchStorage;
+};
+
+const viewStatePrefix = `${dashboardWorkbenchStorageNamespace}:`;
+const isWindowStateKey = (key: string) =>
+  key.startsWith(viewStatePrefix) && !key.startsWith(`${viewStatePrefix}preferences:`);
+export const captureProjectWindowState = (storage: DesktopWorkbenchStorage | undefined, projectId: string) => {
+  const projectScope = `project/${projectId}`;
+  const projectState: [string, string][] = [];
+  for (const [key, value] of storage?.entries() ?? []) {
+    if (!isWindowStateKey(key)) continue;
+    const scope = key.slice(key.indexOf(":", viewStatePrefix.length) + 1);
+    if (
+      scope === projectId ||
+      scope === projectScope ||
+      scope.startsWith(`${projectScope}/`) ||
+      scope.startsWith(`scope:${JSON.stringify(projectScope)}`)
+    )
+      projectState.push([key, value]);
+  }
+  return Object.fromEntries(projectState);
 };
 
 export const scopeDesktopWorkbenchStorage = (
-  shared: WorkbenchStorageLike,
-  windowState: Pick<Storage, "getItem" | "setItem" | "removeItem">,
+  shared: DesktopWorkbenchStorage,
+  windowState: WorkbenchStorageLike,
+  initialState?: Readonly<Record<string, string>>,
 ) => {
-  const prefix = `${dashboardWorkbenchStorageNamespace}:`;
   // Additional windows keep their own project selection and layout through reloads.
-  const storageFor = (key: string) =>
-    key.startsWith(prefix) && !key.startsWith(`${prefix}preferences:`) ? windowState : shared;
+  for (const [key, value] of Object.entries(initialState ?? {})) {
+    if (isWindowStateKey(key)) windowState.setItem(key, value);
+  }
+  const storageFor = (key: string) => (isWindowStateKey(key) ? windowState : shared);
   return {
+    *entries() {
+      for (let index = 0; index < (windowState.length ?? 0); index++) {
+        const key = windowState.key?.(index);
+        if (!key || !isWindowStateKey(key)) continue;
+        const value = windowState.getItem(key);
+        if (value !== null) yield [key, value];
+      }
+      for (const [key, value] of shared.entries()) {
+        if (!isWindowStateKey(key)) yield [key, value];
+      }
+    },
     getItem: (key) => storageFor(key).getItem(key),
     setItem: (key, value) => storageFor(key).setItem(key, value),
     removeItem: (key) => storageFor(key).removeItem?.(key),
-  } satisfies WorkbenchStorageLike;
+  } satisfies DesktopWorkbenchStorage;
 };

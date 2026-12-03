@@ -60,7 +60,10 @@ export const DesktopProjectTabs = (props: DesktopProjectTabsProps) => {
               key: "open-new-window",
               label: "Open in new window",
               icon: <AppWindow aria-hidden="true" />,
-              onClick: () => runUserAction(workbench, "Open project in new window", () => onOpenWindow(tab.id)),
+              onClick: () =>
+                runUserAction(workbench, "Move project to new window", () =>
+                  controller.moveToWindow(tab.id, onOpenWindow),
+                ),
             },
           ]
         : []),

@@ -290,6 +290,7 @@ const bootstrap = async () => {
       await additionalWindows.open(controller, descriptor, workbenchState.getStartupAppearance(), launch);
     },
     takeWindowLaunch: (controller) => additionalWindows.takeLaunch(controller),
+    confirmProjectWindow: (controller) => additionalWindows.confirmProjectWindow(controller),
     setWorkbenchItem: (key, value) => workbenchState.setItem(key, value),
     reportWorkbenchError: (controller, report) => {
       const token = runtimeManager.lastDescriptor?.token;

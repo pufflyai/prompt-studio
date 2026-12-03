@@ -33,6 +33,8 @@ export interface DesktopWindowLaunch {
   projectId: string;
   /** Serialized workbench tab target. Only the dashboard interprets it. */
   tab?: string;
+  /** Saved view state for a project moving out of its source window. */
+  projectState?: Record<string, string>;
 }
 
 export type DesktopUpdatePhase = "checking" | "downloading";
@@ -76,6 +78,7 @@ export interface PromptStudioDesktopApi {
   quitApp: () => Promise<void>;
   openWindow: (launch: DesktopWindowLaunch) => Promise<void>;
   takeWindowLaunch: () => Promise<DesktopWindowLaunch | null>;
+  confirmProjectWindow: () => Promise<void>;
   getWorkbenchState: () => Promise<DesktopWorkbenchState>;
   getProjectTabs: () => Promise<DesktopProjectTabsState>;
   setProjectTabs: (state: DesktopProjectTabsState) => Promise<void>;
@@ -121,6 +124,7 @@ export const DESKTOP_CHANNELS = {
   quitApp: "pstdio:desktop:quit-app",
   openWindow: "pstdio:desktop:open-window",
   takeWindowLaunch: "pstdio:desktop:take-window-launch",
+  confirmProjectWindow: "pstdio:desktop:confirm-project-window",
   getWorkbenchState: "pstdio:desktop:get-workbench-state",
   getProjectTabs: "pstdio:desktop:get-project-tabs",
   setProjectTabs: "pstdio:desktop:set-project-tabs",

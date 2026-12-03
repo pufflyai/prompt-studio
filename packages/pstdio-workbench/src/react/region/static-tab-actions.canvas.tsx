@@ -1,15 +1,16 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { ResourceActionMenu } from "@pstdio/ui";
+import { ResourceActionMenu, WindowTitleBar } from "@pstdio/ui";
 import { useId, useState } from "react";
 import { createWorkbench } from "../../core";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
+import { Workbench } from "../workbench/workbench";
 import { RegionTabMenu } from "./region-tab-menu";
 import { WorkbenchTabWindowContext } from "./tab-window-context";
 import { useTabContextMenu } from "./use-tab-context-menu";
 
-const StaticTabActions = ({ desktop = false }: { desktop?: boolean }) => {
+const StaticTabActions = ({ desktop = false, standalone = false }: { desktop?: boolean; standalone?: boolean }) => {
   const triggerId = useId();
   const { menu, show, onContextMenu } = useTabContextMenu(triggerId);
   const [created, setCreated] = useState(false);
@@ -17,7 +18,11 @@ const StaticTabActions = ({ desktop = false }: { desktop?: boolean }) => {
   const [workbench] = useState(() => {
     const instance = createWorkbench();
     instance.modes.registerMode({ id: "project", activate() {} });
-    instance.views.registerView({ id: "tool", title: "Tool", body: { kind: "react", render: () => null } });
+    instance.views.registerView({
+      id: "tool",
+      title: "Tool",
+      body: { kind: "react", render: () => <Text p="md">Tool content</Text> },
+    });
     const page = { kind: "page", extensionId: "example", id: "tools" } as const;
     instance.pages.registerPage({
       id: "tools",
@@ -34,6 +39,17 @@ const StaticTabActions = ({ desktop = false }: { desktop?: boolean }) => {
     return instance;
   });
   const placement = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.main.widgets[0]!);
+  if (standalone) {
+    return (
+      <Box h="320px" w="560px">
+        <Workbench
+          workbench={workbench}
+          titleBar={<WindowTitleBar platform="darwin">Tool</WindowTitleBar>}
+          singleTab={{ region: "main", widgetId: placement.widgetId }}
+        />
+      </Box>
+    );
+  }
   return (
     <Stack>
       <Button id={triggerId} onClick={(event) => show(event.currentTarget)} onContextMenu={onContextMenu}>
@@ -71,4 +87,8 @@ export const AddAfterPin: CanvasFrame<typeof meta> = {
 export const Desktop: CanvasFrame<typeof meta> = {
   name: "Desktop tab window action",
   args: { desktop: true },
+};
+export const Standalone: CanvasFrame<typeof meta> = {
+  name: "Desktop standalone tab window",
+  args: { standalone: true },
 };

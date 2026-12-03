@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  captureProjectWindowState,
   createDesktopWorkbenchStorage,
   type DesktopWorkbenchStorageBridge,
   scopeDesktopWorkbenchStorage,
@@ -70,5 +71,39 @@ describe("createDesktopWorkbenchStorage", () => {
     expect(secondary.getItem(projectKey)).toBe("two");
     expect(secondary.getItem(layoutKey)).toBe("other-layout");
     expect(changes).toEqual([[preferencesKey, "updated-preferences"]]);
+  });
+
+  test("transfers only the moved project's view state between windows", async () => {
+    const projectState = {
+      "dashboard-wb2:layout:project/one/mode/example": "layout",
+      "dashboard-wb2:page-location:one": "page",
+      'dashboard-wb2:status-bar:scope:"project/one"': "status-bar",
+    };
+    const { bridge, changes } = createBridge({
+      ...projectState,
+      "dashboard-wb2:layout:project/one-other": "other-layout",
+      "dashboard-wb2:selected-project:global": "one",
+      "dashboard-wb2:preferences:global": "preferences",
+    });
+    const primary = (await createDesktopWorkbenchStorage(bridge))!;
+    const session = new Map<string, string>();
+    const captured = captureProjectWindowState(primary, "one");
+    const destination = scopeDesktopWorkbenchStorage(
+      primary,
+      {
+        get length() {
+          return session.size;
+        },
+        key: (index) => [...session.keys()][index] ?? null,
+        getItem: (key) => session.get(key) ?? null,
+        setItem: (key, value) => session.set(key, value),
+      },
+      captured,
+    );
+
+    expect(captured).toEqual(projectState);
+    expect(Object.fromEntries(session)).toEqual(projectState);
+    expect(captureProjectWindowState(destination, "one")).toEqual(projectState);
+    expect(changes).toEqual([]);
   });
 });

@@ -37,6 +37,7 @@ type DesktopIpcOptions = {
   setProjectTabs: (controller: DesktopWindowController, state: unknown) => Promise<void>;
   openWindow: (controller: DesktopWindowController, launch: unknown) => Promise<void>;
   takeWindowLaunch: (controller: DesktopWindowController) => DesktopWindowLaunch | null;
+  confirmProjectWindow: (controller: DesktopWindowController) => void;
   ipcMain: IpcMain;
   openLogs: () => void;
   revealInFinder: (path: string) => void;
@@ -125,6 +126,10 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
   options.ipcMain.handle(DESKTOP_CHANNELS.takeWindowLaunch, (event) => {
     const controller = windowForSender(event, options);
     return event.sender === controller.window.webContents ? null : options.takeWindowLaunch(controller);
+  });
+  options.ipcMain.handle(DESKTOP_CHANNELS.confirmProjectWindow, (event) => {
+    const controller = windowForSender(event, options);
+    if (event.sender !== controller.window.webContents) options.confirmProjectWindow(controller);
   });
   handle(DESKTOP_CHANNELS.getWorkbenchState, options.getWorkbenchState);
   handleWindow(DESKTOP_CHANNELS.getProjectTabs, options.getProjectTabs);

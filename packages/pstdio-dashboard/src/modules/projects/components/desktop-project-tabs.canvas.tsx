@@ -83,7 +83,7 @@ export const OpenProjectFocus: Story = {
 };
 export const WindowControlsOverlay: Story = {
   name: "Window controls overlay",
-  description: "Right-click the project tab to find Open in new window.",
+  description: "Open in new window moves the project tab out of its source window.",
   render: () => <WindowControlsOverlayStory />,
 };
 

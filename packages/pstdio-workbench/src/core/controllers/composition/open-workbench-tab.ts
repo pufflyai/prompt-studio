@@ -84,4 +84,5 @@ export const openWorkbenchTab = async (core: WorkbenchCore, target: WorkbenchTab
   } else core.layout.openWidget(placement.contributionId, { ...placement, region });
   assertProject(core, target);
   if (region !== "main") core.shell.setRegionOpen(region, true);
+  return core.layout.getActivePanel(region)?.instanceId;
 };

@@ -18,7 +18,7 @@ const openInNewWindow = async (app: PackagedApp, tab: Locator) => {
   return findWorkbench()!;
 };
 
-test("opens project and panel tabs in independent desktop windows", async () => {
+test("opens only the requested panel tab and moves a project out of its source window", async () => {
   test.setTimeout(60_000);
   let app: PackagedApp | null = null;
   try {
@@ -35,10 +35,10 @@ test("opens project and panel tabs in independent desktop windows", async () => 
     await bottom(app.page).getByRole("button", { name: "Open terminal", exact: true }).click();
     await expect(app.page.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
     const terminalTab = bottom(app.page).getByRole("tab");
-    const terminalLabel = await terminalTab.innerText();
     const tabWindow = await openInNewWindow(app, terminalTab);
-    await expect(bottom(tabWindow).getByRole("tab")).toHaveText(terminalLabel);
     await expect(tabWindow.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
+    await expect(tabWindow.getByRole("tablist", { name: "Project tabs" })).toHaveCount(0);
+    await expect(tabWindow.locator('iframe[title="Home"]')).toHaveCount(0);
     await expect(terminalTab).toHaveAttribute("aria-selected", "true");
 
     await app.page.bringToFront();
@@ -52,7 +52,8 @@ test("opens project and panel tabs in independent desktop windows", async () => 
       second.name,
     ]);
     await expect(firstTab).toHaveAttribute("aria-selected", "true");
-    await expect(bottom(tabWindow).getByRole("tab")).toHaveText(terminalLabel);
+    await expect(secondTab).toHaveCount(0);
+    await expect(tabWindow.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
   } finally {
     await disposePackagedApp(app);
   }

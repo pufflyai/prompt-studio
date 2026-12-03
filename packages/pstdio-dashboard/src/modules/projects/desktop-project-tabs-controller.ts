@@ -42,6 +42,7 @@ export class DesktopProjectTabsController {
   #start: StartDesktopProjectTabsInput | undefined;
   #nextKey = 0;
   #stopWaiting: (() => void) | undefined;
+  readonly #moving = new Set<string>();
   // Released workbenches are disposed after React stops rendering them.
   #released: DesktopProjectWorkbench[] = [];
 
@@ -93,6 +94,17 @@ export class DesktopProjectTabsController {
     if (selected !== projectId) this.#release((entry) => entry.projectId === projectId);
     else if (next.selectedProjectId) this.select(next.selectedProjectId);
     else this.#show(undefined);
+  }
+
+  async moveToWindow(projectId: string, openWindow: (projectId: string) => Promise<void>) {
+    if (!this.getProjectIds().includes(projectId) || this.#moving.has(projectId)) return;
+    this.#moving.add(projectId);
+    try {
+      await openWindow(projectId);
+      if (this.getProjectIds().includes(projectId)) this.close(projectId);
+    } finally {
+      this.#moving.delete(projectId);
+    }
   }
 
   reorder(projectId: string, targetId: string) {
