@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
@@ -18,6 +19,7 @@ import { createPackagedProject } from "./packaged-project-helpers";
 const fixturePath = dirname(
   fileURLToPath(import.meta.resolve("workbench-fixture/fixtures/detached-work/package.json")),
 );
+const fixtureManifest = JSON.parse(readFileSync(join(fixturePath, "package.json"), "utf8"));
 const readHeartbeat = (path: string) =>
   existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { pid: number; tick: number }) : null;
 
@@ -60,9 +62,21 @@ for (const shutdown of ["desktop quit", "API shutdown"] as const) {
       });
     };
     try {
+      // Bundle the workspace SDK before launching the app so the fixture works across volumes.
+      const source = join(home, "detached-work-extension");
+      mkdirSync(source);
+      execFileSync(
+        "bun",
+        ["build", join(fixturePath, "extension.ts"), "--target=bun", "--outfile", join(source, "extension.js")],
+        { timeout: 10_000 },
+      );
+      writeFileSync(
+        join(source, "package.json"),
+        JSON.stringify({ ...fixtureManifest, main: "./extension.js", dependencies: undefined }),
+      );
       app = await launchPackagedApp(home, {
         PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify({
-          defaultExtensions: [{ source: fixturePath, installName: "desktop-process-fixture" }],
+          defaultExtensions: [{ source, installName: "desktop-process-fixture", skipInstall: true }],
         }),
       });
       const project = await createPackagedProject(app, "Detached extension work");
