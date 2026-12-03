@@ -75,38 +75,45 @@ export const createChatActionOperations = (queries: ScopedQueryClient, source: R
         const waiting = queueTails.get(resource);
         let receipt = unchangedQueueAddress;
         const settled = Promise.withResolvers<typeof unchangedQueueAddress | undefined>();
-        const submitted = operations.submit<T>({
-          domain,
-          projectId,
-          source,
-          title: titles.queue,
-          subjects: [operationSubject(domain, resource, "queue", `${++queueSequence}`)],
-          draft: draftFor(action),
-          intent,
-          releaseOnDiscard: true,
-          classify: classifyApiWrite,
-          write: async (signal) => {
-            const previous = waiting ? await waiting : unchangedQueueAddress;
-            signal.throwIfAborted();
-            if (!previous) throw new Error("An earlier queue change did not go through. Try again.");
-            const before = readQueue();
-            const next = waiting ? rebaseQueueAction(action, before, previous) : action;
-            if (next !== action) submitted.updateIntent({ ...intent, action: next });
-            const result = await execute(next);
-            receipt = createQueueReceipt(next, before, readQueue(), previous);
-            return result;
-          },
-        });
         queueTails.set(resource, settled.promise);
+        void settled.promise.then(() => {
+          if (queueTails.get(resource) === settled.promise) queueTails.delete(resource);
+        });
+        let submitted: ReturnType<typeof operations.submit<T>>;
+        try {
+          submitted = operations.submit<T>({
+            domain,
+            projectId,
+            source,
+            title: titles.queue,
+            subjects: [operationSubject(domain, resource, "queue", `${++queueSequence}`)],
+            draft: draftFor(action),
+            intent,
+            releaseOnDiscard: true,
+            classify: classifyApiWrite,
+            write: async (signal) => {
+              const previous = waiting ? await waiting : unchangedQueueAddress;
+              signal.throwIfAborted();
+              if (!previous) throw new Error("An earlier queue change did not go through. Try again.");
+              const before = readQueue();
+              const next = waiting ? rebaseQueueAction(action, before, previous) : action;
+              if (next !== action) submitted.updateIntent({ ...intent, action: next });
+              const result = await execute(next);
+              receipt = createQueueReceipt(next, before, readQueue(), previous);
+              return result;
+            },
+          });
+        } catch (error) {
+          if (waiting && queueTails.get(resource) === settled.promise) queueTails.set(resource, waiting);
+          settled.resolve(undefined);
+          throw error;
+        }
         const { result } = submitted;
         // A lost response counts as failed for the changes waiting behind it.
         result.then(
           () => settled.resolve(receipt),
           () => settled.resolve(undefined),
         );
-        void settled.promise.then(() => {
-          if (queueTails.get(resource) === settled.promise) queueTails.delete(resource);
-        });
         return result;
       }
       const subject = keyFor(intent);
