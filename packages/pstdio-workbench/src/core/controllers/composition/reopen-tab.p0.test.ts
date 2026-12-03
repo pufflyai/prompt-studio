@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import { createWorkbench } from "../../workbench-core";
 import { createResourceViewerFixture } from "../resource-viewers/resource-viewer-test-fixture";
+import { closeWorkbenchTab } from "./reopen-tab";
 
 test("reopen latest tab restores closed conversations in reverse order in their panel", async () => {
   const { w, openSide, side } = createResourceViewerFixture();
@@ -11,6 +13,52 @@ test("reopen latest tab restores closed conversations in reverse order in their 
   expect(side()?.resource?.id).toBe("two");
   await w.commands.executeCommand("workbench.reopenClosedTab");
   expect(side()?.resource?.id).toBe("one");
+});
+
+test("reopen can target the most recently closed tab in a specific panel", async () => {
+  const { w, openMain, openSide, side } = createResourceViewerFixture({ tabs: true });
+  const command = "workbench.reopenClosedTab";
+  const main = { region: "main" } as const;
+  const secondary = { region: "secondary" } as const;
+  for (const id of ["older-main", "latest-main"]) {
+    await openMain(id);
+    await w.closePlacement(w.layout.getActivePanel("main")!.placementIdentity!);
+  }
+  await openSide("latest-overall");
+  await w.closePlacement(side().placementIdentity!);
+
+  expect(w.commands.isCommandEnabled(command, undefined, secondary)).toBe(false);
+  await w.commands.executeCommand(command, undefined, main);
+  expect(w.layout.getActivePanel("main")?.resource?.id).toBe("latest-main");
+  expect(side()).toBeUndefined();
+  await w.commands.executeCommand(command);
+  expect(side()?.resource?.id).toBe("latest-overall");
+});
+
+test("frequent closes in one panel leave the history of another panel available", async () => {
+  const { w, openMain, openSide, side } = createResourceViewerFixture({ tabs: true });
+  await openMain("main-note");
+  await w.closePlacement(w.layout.getActivePanel("main")!.placementIdentity!);
+  for (let index = 0; index < 21; index++) {
+    await openSide(`side-note-${index}`);
+    await w.closePlacement(side().placementIdentity!);
+  }
+
+  await w.commands.executeCommand("workbench.reopenClosedTab", undefined, { region: "main" });
+  expect(w.layout.getActivePanel("main")?.resource?.id).toBe("main-note");
+});
+
+test("reopen can restore the last tab when closing it hid its panel", async () => {
+  const w = createWorkbench();
+  w.layout.registerWidget({ id: "notes", rendererId: "notes", region: "side", title: "Notes", closable: true });
+  const panel = w.layout.openPanel("notes", { strategy: { kind: "persistent" } });
+  w.shell.setRegionOpen("side", true);
+  await closeWorkbenchTab(w, panel.instanceId);
+  expect(w.shell.getRegionState("side").open).toBe(false);
+
+  await w.commands.executeCommand("workbench.reopenClosedTab");
+  expect(w.shell.getRegionState("side").open).toBe(true);
+  expect(w.layout.getActivePanel("side")).toMatchObject({ panelId: "notes", tabRetention: "persistent" });
 });
 
 test("reopen restores a Main resource tab after navigating elsewhere", async () => {

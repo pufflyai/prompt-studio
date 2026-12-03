@@ -80,9 +80,7 @@ function TimelineGraphStory(props: {
         onDelete={() => {}}
         onRenameDeadline={async () => {}}
         onRedate={async () => {}}
-        onRenameTrack={async () => {}}
         onReview={() => {}}
-        onNewTrack={() => {}}
         onCreateDeadline={() => {}}
       />
     </Box>

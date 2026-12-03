@@ -13,7 +13,7 @@ import { moveTicketInPlan } from "../timeline/commands/move-ticket";
 export const setTicketAttribute = async (
   ctx: Pick<ExtensionContextBase, "storage" | "events" | "projectId" | "extensionId" | "settings" | "resources"> &
     Partial<Pick<ExtensionContextBase, "activity">>,
-  input: { rowId: string; attributeId: string; value?: unknown },
+  input: { rowId: string; attributeId: string; value?: unknown; expectedTagType?: string },
 ) => {
   if (input.attributeId === "milestone") {
     await moveTicketInPlan(ctx, {
@@ -30,7 +30,12 @@ export const setTicketAttribute = async (
       result.ticket = await readTicketIdentity(ctx, current);
       result.changed = false;
       if (!result.ticket) return current;
-      const next = await ticketWithAttributes(ctx.storage, result.ticket, { [input.attributeId]: input.value });
+      const next = await ticketWithAttributes(
+        ctx.storage,
+        result.ticket,
+        { [input.attributeId]: input.value },
+        input.expectedTagType,
+      );
       if (next === result.ticket) return current;
       result.changed = true;
       result.ticket = await withDerivedTicketState(ctx, { ...next, updatedAt: new Date().toISOString() });
@@ -53,6 +58,7 @@ export const setTicketAttributeCommand = defineCommand({
     rowId: params.text({ required: true }),
     attributeId: params.text({ required: true }),
     value: params.json<string | string[]>(),
+    expectedTagType: params.text(),
   },
   async run(ctx, commandParams) {
     const ticket = await setTicketAttribute(ctx, commandParams);

@@ -91,7 +91,7 @@ test.each([
       ? { exitCode: 128, stdout: "", stderr: "fatal: cannot change to deleted workspace" }
       : run(input);
 
-  const next = await nextTicketsCommand.run(result.ctx, { track: "Workbench" });
+  const next = await nextTicketsCommand.run(result.ctx, { tags: ["Workbench"] });
   expect(next.tickets).toContainEqual(expect.objectContaining({ id: ready.id, action: "start" }));
   expect(next.tickets).toContainEqual(
     expect.objectContaining({ id: old.id, action: "recover-workspace", workspaceId: started.workspace.id }),
@@ -102,12 +102,12 @@ test.each([
   });
 });
 
-test("next tickets query selects a named track and explains its waiting dependencies", async () => {
+test("next tickets query selects a tag and explains its waiting dependencies", async () => {
   const { ctx, ticket } = await trackFixture();
   const ready = await ticket("Owner layout");
   const waiting = await ticket("Panel controls", "workbench", [ready.id]);
   await ticket("Planner task", "planner");
-  const result = await nextTicketsCommand.run(ctx, { track: "workbench" });
+  const result = await nextTicketsCommand.run(ctx, { tags: ["workbench"] });
   expect(result.tickets.map(({ id }) => id)).toEqual([ready.id]);
   expect(result.waiting).toContainEqual(
     expect.objectContaining({
@@ -125,12 +125,12 @@ test("next tickets keeps submitted stacks available across track boundaries unti
   await putTicket(result.storage, { ...parent, tags: { track: "planner" } });
   const child = await result.ticket("Panel controls", "workbench", [parent.id]);
   await configureAutoBuildCommand.run(result.ctx, { enabled: false, requireMergedDependencies: false });
-  expect(await nextTicketsCommand.run(result.ctx, { track: "Workbench" })).toMatchObject({
+  expect(await nextTicketsCommand.run(result.ctx, { tags: ["Workbench"] })).toMatchObject({
     enabled: false,
     tickets: [expect.objectContaining({ id: child.id, action: "start", baseHeadSha: "panel-rules-head" })],
   });
   await configureAutoBuildCommand.run(result.ctx, { enabled: false, requireMergedDependencies: true });
-  expect((await nextTicketsCommand.run(result.ctx, { track: "Workbench" })).tickets).toHaveLength(0);
+  expect((await nextTicketsCommand.run(result.ctx, { tags: ["Workbench"] })).tickets).toHaveLength(0);
 });
 
 test("next tickets offers a combined base for independent submitted branches", async () => {
@@ -151,7 +151,7 @@ test("next tickets offers a combined base for independent submitted branches", a
     stderr: "",
   });
   await configureAutoBuildCommand.run(result.ctx, { enabled: false, blockOnReview: false });
-  const next = await nextTicketsCommand.run(result.ctx, { track: "Workbench" });
+  const next = await nextTicketsCommand.run(result.ctx, { tags: ["Workbench"] });
   expect(next.tickets).toContainEqual(
     expect.objectContaining({
       id: child.id,
@@ -211,15 +211,15 @@ test("next tickets respects eligibility, draft state and live assignments", asyn
     },
   ]);
   const ready = await ticket("Available");
-  const next = await nextTicketsCommand.run(ctx, { track: "Workbench" });
+  const next = await nextTicketsCommand.run(ctx, { tags: ["Workbench"] });
   expect(next.tickets.map(({ id }) => id)).toEqual([ready.id]);
   expect(next.waiting.map(({ id }) => id)).toEqual([assigned.id]);
 });
 
-test("next tickets rejects an unknown track rather than querying the whole project", async () => {
+test("next tickets rejects an unknown tag rather than querying the whole project", async () => {
   const { ctx, ticket } = await trackFixture();
   await ticket("Ready");
-  await expect(nextTicketsCommand.run(ctx, { track: "Unknown" })).rejects.toThrow("Unknown track");
+  await expect(nextTicketsCommand.run(ctx, { tags: ["Unknown"] })).rejects.toThrow("Unknown tag");
 });
 
 test("next tickets combines status, tag and direct parent filters", async () => {
@@ -235,9 +235,8 @@ test("next tickets combines status, tag and direct parent filters", async () => 
   expect(
     (
       await nextTicketsCommand.run(ctx, {
-        track: "Workbench",
         status: "Todo",
-        tags: ["High"],
+        tags: ["Workbench", "High"],
         parent: parent.shorthand,
       })
     ).tickets.map(({ id }) => id),
@@ -248,7 +247,7 @@ test("next tickets explains capacity waits without launching work", async () => 
   const { ctx, storage, ticket } = await trackFixture();
   const ready = await ticket("Ready");
   await ctx.settings.set("automation.maxInProgress", 0);
-  const next = await nextTicketsCommand.run(ctx, { track: "Workbench" });
+  const next = await nextTicketsCommand.run(ctx, { tags: ["Workbench"] });
   expect(next.tickets).toHaveLength(0);
   expect(next.waiting).toContainEqual(expect.objectContaining({ id: ready.id, reason: "capacity-full" }));
   expect(await storage.get<{ sessionId: string }>("auto-build-supervisor")).toEqual({
@@ -263,7 +262,7 @@ test("next tickets can explain waits without resolving a Git base when nothing c
   ctx.process.run = async () => {
     throw new Error("No Git repository");
   };
-  expect((await nextTicketsCommand.run(ctx, { track: "Workbench" })).waiting).toMatchObject([
+  expect((await nextTicketsCommand.run(ctx, { tags: ["Workbench"] })).waiting).toMatchObject([
     { reason: "capacity-full" },
   ]);
 });
@@ -274,28 +273,28 @@ test("wake checks, next queries and dispatch share the supervisor scope", async 
   const planner = await ticket("Work outside the prompt", "planner");
   await storage.set("auto-build-supervisor", {
     sessionId: "fixture-supervisor",
-    scope: { revision: "test", queries: [{ track: "Workbench" }] },
+    scope: { revision: "test", queries: [{ tags: ["Workbench"] }] },
   });
   expect((await nextTicketsCommand.run(ctx, {})).tickets.map(({ id }) => id)).toEqual([workbench.id]);
-  expect((await nextTicketsCommand.run(ctx, { track: "Planner" })).tickets).toEqual([]);
+  expect((await nextTicketsCommand.run(ctx, { tags: ["Planner"] })).tickets).toEqual([]);
   expect(await autoBuildDispatchCommand.run(ctx, { ticket: planner.id, revision: "test" })).toMatchObject({
     decision: "wait",
     reason: "ticket-not-ready",
   });
 });
 
-test("supervisor scopes combine tracks and expire when the prompt is reconfigured", async () => {
+test("supervisor scopes combine tag filters and expire when the prompt is reconfigured", async () => {
   const { ctx, storage, ticket } = await trackFixture();
   const workbench = await ticket("Workbench work");
   const planner = await ticket("Planner work", "planner");
   await storage.set("auto-build-supervisor", {
     sessionId: "fixture-supervisor",
-    scope: { revision: "test", queries: [{ track: "Workbench" }, { track: "Planner" }] },
+    scope: { revision: "test", queries: [{ tags: ["Workbench"] }, { tags: ["Planner"] }] },
   });
   expect((await nextTicketsCommand.run(ctx, {})).tickets.map(({ id }) => id)).toEqual([workbench.id, planner.id]);
   await storage.set("auto-build-supervisor", {
     sessionId: "fixture-supervisor",
-    scope: { revision: "old-prompt", queries: [{ track: "Workbench" }] },
+    scope: { revision: "old-prompt", queries: [{ tags: ["Workbench"] }] },
   });
   expect((await nextTicketsCommand.run(ctx, {})).tickets.map(({ id }) => id)).toEqual([workbench.id, planner.id]);
 });
@@ -306,7 +305,7 @@ test("a scope change during dispatch prevents launching work outside the new sco
   await ticket("New scope", "planner");
   await storage.set("auto-build-supervisor", {
     sessionId: "fixture-supervisor",
-    scope: { revision: "test", queries: [{ track: "Workbench" }] },
+    scope: { revision: "test", queries: [{ tags: ["Workbench"] }] },
   });
   const run = ctx.process.run;
   let checks = 0;
@@ -314,7 +313,7 @@ test("a scope change during dispatch prevents launching work outside the new sco
     if (input.command.includes("--verify") && ++checks === 2)
       await storage.set("auto-build-supervisor", {
         sessionId: "fixture-supervisor",
-        scope: { revision: "test", queries: [{ track: "Planner" }] },
+        scope: { revision: "test", queries: [{ tags: ["Planner"] }] },
       });
     return run(input);
   };

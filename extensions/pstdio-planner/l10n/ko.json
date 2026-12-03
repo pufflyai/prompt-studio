@@ -3,6 +3,7 @@
   "navigation.workspaces": "작업 공간",
   "navigation.sessions": "세션",
   "timeline.page.title": "프로젝트 타임라인",
+  "timeline.settings.read.title": "마일스톤 읽기",
   "timeline.actions.title": "타임라인 작업",
   "timeline.view.title": "프로젝트 타임라인",
   "commands.autoBuild.title": "자동 빌드",
@@ -71,5 +72,6 @@
   "commands.cleanupBoard.model": "모델",
   "activity.context": "활동 컨텍스트 읽기",
   "activity.migrate": "이전 결과를 티켓 활동으로 이동",
-  "navigation.projectPlanning": "프로젝트 계획"
+  "navigation.projectPlanning": "프로젝트 계획",
+  "settingsPanels.timeline.title": "마일스톤"
 }

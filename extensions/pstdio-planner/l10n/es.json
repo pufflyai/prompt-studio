@@ -3,6 +3,7 @@
   "navigation.workspaces": "Espacios de trabajo",
   "navigation.sessions": "Sesiones",
   "timeline.page.title": "Cronología del proyecto",
+  "timeline.settings.read.title": "Consultar hitos",
   "timeline.actions.title": "Acciones de la cronología",
   "timeline.view.title": "Cronología del proyecto",
   "commands.autoBuild.title": "Construir automáticamente",
@@ -71,5 +72,6 @@
   "commands.cleanupBoard.model": "Modelo",
   "activity.context": "Leer el contexto de actividad",
   "activity.migrate": "Mover los resultados históricos a la actividad de la tarea",
-  "navigation.projectPlanning": "Planificación del proyecto"
+  "navigation.projectPlanning": "Planificación del proyecto",
+  "settingsPanels.timeline.title": "Hitos"
 }
