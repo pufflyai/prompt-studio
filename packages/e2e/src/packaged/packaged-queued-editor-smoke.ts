@@ -21,6 +21,21 @@ export const expectPackagedQueuedEditorCancellation = async (
     await page.goto(`${baseUrl}/projects/${projectId}/session?resource=${resource}`);
     const editor = page.getByTestId("content-editable").filter({ visible: true }).last();
     await expect(editor).toBeEditable();
+    if (acceptsLiveInput) {
+      await editor.fill("Send this into the active response");
+      await expect(page.getByTestId("send-message-button").filter({ visible: true }).last()).toBeEnabled();
+      const delivery = page.waitForResponse(
+        (response) => response.request().method() === "POST" && response.url().endsWith(`/sessions/${sessionId}/steer`),
+      );
+      await editor.press("ControlOrMeta+Enter");
+      expect(await (await delivery).json()).toMatchObject({ status: "accepted" });
+      await expect(
+        page.getByRole("log").getByText("Send this into the active response", { exact: true }),
+      ).toBeVisible();
+      await expect(page.locator("[data-queued-follow-up-id]")).toHaveCount(3);
+      await expect(editor).toBeEmpty();
+      await expect(editor).toBeFocused();
+    }
     logQueuedPhase("editor", "pending submission and failure recovery");
     await expectPackagedQueuedSubmission(page, sessionId);
     logQueuedPhase("editor", "drag cancellation and independent draft");

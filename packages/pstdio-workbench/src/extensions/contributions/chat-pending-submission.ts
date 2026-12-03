@@ -11,9 +11,11 @@ export const createChatPendingSubmission = (
   queued: ChatQueuedRequest[],
   queue: boolean,
   sequence = 0,
+  delivery?: "direct",
 ) => ({
   sequence,
   queue,
+  delivery,
   failure: undefined as string | undefined,
   unresolved: undefined as UnresolvedSubmissionError | undefined,
   failureDismissed: false,
@@ -46,6 +48,11 @@ export type ChatPendingSubmission = ReturnType<typeof createChatPendingSubmissio
 
 const failedSubmissionMessage = (item: ChatPendingSubmission): SessionMessage =>
   item.unresolved ? item.message : { ...item.message, delivery: "unsent" };
+
+const pendingSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[] => {
+  if (item.delivery === "direct") return [item.message];
+  return [item.message, { id: `${item.message.id}-loading`, role: "assistant", parts: [{ type: "loading" }] }];
+};
 
 /** Presentation is separate from canonical indexes so live patches never address optimistic rows. */
 export const createChatSubmissionPresentation = () => {
@@ -113,11 +120,7 @@ export const createChatSubmissionPresentation = () => {
         if (!item.accepted) waiting.push(item);
       } else {
         waiting.push(item);
-        present.push(item.message, {
-          id: `${item.message.id}-loading`,
-          role: "assistant",
-          parts: [{ type: "loading" }],
-        });
+        present.push(...pendingSubmissionMessages(item));
       }
     }
     previous = present;

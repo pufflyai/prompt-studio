@@ -41,6 +41,7 @@ export interface ChatPanelComposerProps {
   onAttachText?: (text: string) => void;
   onClearAttachments?: () => void;
   onInterrupt?: () => void;
+  onSubmitNow?: (text: string, attachments: string[]) => void | Promise<void>;
   onQueuedFollowUpMove?: (
     itemId: string,
     direction: QueuedFollowUpMoveDirection,

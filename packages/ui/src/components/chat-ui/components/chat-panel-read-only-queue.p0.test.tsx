@@ -4,13 +4,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { psTheme } from "@/theme";
 import { ChatPanel } from "./chat-panel";
 
-const renderQueue = (readOnlyQueue: boolean, text = "") =>
+const renderQueue = (readOnlyQueue: boolean, text = "", pending = false) =>
   renderToStaticMarkup(
     <ChakraProvider value={psTheme}>
       <ChatPanel
         messages={[]}
         chatInputDefaultValue={text}
-        queuedFollowUps={[{ id: "queued", prompt: "Saved request", position: 1 }]}
+        queuedFollowUps={[{ id: "queued", prompt: "Saved request", position: 1, sending: pending }]}
         readOnlyQueue={readOnlyQueue}
         onQueuedFollowUpUpdate={() => {}}
         onQueuedFollowUpRemove={() => {}}
@@ -43,4 +43,10 @@ test("a typed draft keeps Interrupt available while a running queue is read-only
   expect(html.includes('aria-label="Queue message"')).toBe(false);
   expect(html.includes('contenteditable="false"')).toBe(false);
   expect(renderQueue(false, "Queue this message").includes('aria-label="Queue message"')).toBe(true);
+});
+
+test("an optimistic queue row appears without a sending status", () => {
+  const html = renderQueue(false, "", true);
+  expect(html).toContain('data-queued-follow-up-id="queued"');
+  expect(html).not.toContain('aria-busy="true"');
 });

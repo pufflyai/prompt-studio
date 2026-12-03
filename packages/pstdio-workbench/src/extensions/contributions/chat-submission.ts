@@ -38,9 +38,13 @@ export const createChatSubmissionRunner = (input: {
   fail(error: unknown): void;
   trackSubmission?: TrackChatSubmission;
 }) => {
-  let submission: Promise<void> | undefined;
+  let submission: Promise<undefined> | undefined;
   let sequence = 0;
-  return (action: Submit, handler: Handler, invocation?: Pick<typeof input, "execute" | "changeDraft">) => {
+  return (
+    action: Submit,
+    handler: Handler,
+    invocation?: Pick<typeof input, "execute" | "changeDraft"> & { delivery?: "direct" },
+  ) => {
     if (submission) return submission;
     const source = { ...input, ...invocation };
     const before = source.read();
@@ -52,8 +56,9 @@ export const createChatSubmissionRunner = (input: {
           action,
           before.conversation.messages ?? [],
           before.conversation.queuedFollowUps ?? [],
-          Boolean(before.conversation.streaming),
+          Boolean(before.conversation.streaming) && !invocation?.delivery,
           ++sequence,
+          invocation?.delivery,
         )
       : undefined;
     // Sending a returned message again replaces its failed copy.
@@ -92,6 +97,7 @@ export const createChatSubmissionRunner = (input: {
           }),
         });
         if (!action.questionResponse && source.read().edits === submittedEdits) source.changeDraft({ text: "" });
+        return undefined;
       })
       .catch((error) => {
         const current = source.read();

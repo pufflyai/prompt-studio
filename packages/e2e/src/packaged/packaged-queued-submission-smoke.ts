@@ -36,7 +36,7 @@ export const expectPackagedQueuedSubmission = async (page: Page, sessionId: stri
   try {
     const row = page.locator("[data-queued-follow-up-id]").filter({ hasText: prompt, visible: true });
     await expect(row).toBeVisible();
-    await expect(row).toHaveAttribute("aria-busy", "true");
+    await expect(row).not.toHaveAttribute("aria-busy", "true");
     await expect(row.getByRole("button", { name: `Edit queued message: ${prompt}` })).toBeDisabled();
     await expect(row.getByRole("button", { name: /Drag queued follow-up/ })).toBeDisabled();
     await expect(row.getByRole("button", { name: "Remove queued follow-up" })).toHaveCount(0);

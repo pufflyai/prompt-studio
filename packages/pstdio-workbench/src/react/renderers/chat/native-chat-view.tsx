@@ -5,7 +5,7 @@ import { type ComponentProps, type ComponentType, useCallback, useState, useSync
 import { visibleChatDraftAttachments } from "../../../extensions/contributions/chat-pending-submission";
 import type { ChatSession } from "../../../extensions/contributions/chat-session";
 import type { CommandParamFieldRenderer } from "../../command-palette/command-param-field";
-import { nativeChatInputHandler, submitWithNativeChatAccount } from "./native-chat-account-submit";
+import { submitWithNativeChatAccount } from "./native-chat-account-submit";
 import { runNativeChatAction } from "./native-chat-action";
 import {
   NativeChatAttachmentActions,
@@ -21,6 +21,7 @@ import {
   nativeChatCommands,
   nativeChatDecision,
 } from "./native-chat-controls";
+import { nativeChatSendHandlers } from "./native-chat-direct-send";
 import type { NativeChatHostProps, NativeChatHostServices } from "./native-chat-host";
 import { findQueuedChatRequest, projectQueuedFollowUps, queuedChatDraft } from "./native-chat-queue";
 import { NativeChatComposerHeader, NativeChatNotices } from "./native-chat-status";
@@ -229,17 +230,16 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             readOnlyQueue={conversation.readOnly || conversation.queueReadOnly}
             agentQuestionSubmitDisabled={availability.agentQuestionSubmitDisabled || Boolean(pendingActions.approval)}
             queueSteeringUnavailableReason={conversation.queueSteeringUnavailableReason}
-            onSubmitMessage={(text, files, questionResponse) =>
-              approval && questionResponse && questionResponse.callId === approval.prompt.callId
-                ? approval.answer(questionResponse)
-                : nativeChatInputHandler({
-                    account: host.account,
-                    session,
-                    run,
-                    draft: { attachments, values },
-                    restoreFailedDraft: availability.keepDraftEditableWhileSubmitting,
-                  })(text, files, questionResponse)
-            }
+            {...nativeChatSendHandlers({
+              host,
+              session,
+              conversation,
+              resource: props.resource,
+              draft: { attachments, values },
+              restoreFailedDraft: availability.keepDraftEditableWhileSubmitting,
+              run,
+              approval,
+            })}
             onInterrupt={interrupt}
             chatInputQuestionPrompt={approval?.prompt}
             chatInputCommands={

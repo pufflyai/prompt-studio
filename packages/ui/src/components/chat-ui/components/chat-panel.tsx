@@ -53,6 +53,7 @@ export interface ChatPanelProps extends ChatLinkProps {
     attachments: string[],
     questionResponse?: ChatInputQuestionResponse,
   ) => void | Promise<void>;
+  onSubmitNow?: (text: string, attachments: string[]) => void | Promise<void>;
   onInterrupt?: () => void;
   /** Open an independent conversation through the selected agent reply. */
   onForkMessage?: (messageId: string) => void | Promise<void>;
@@ -320,6 +321,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                   queueSteeringUnavailableReason={queueSteeringUnavailableReason}
                   unsavedQueueItemIds={unsavedQueueItemIds}
                   queuedComposer={queuedComposer}
+                  onSubmitNow={props.onSubmitNow}
                   queuedFollowUps={queuedFollowUps}
                   streaming={streaming}
                   workspaceHub={workspaceHub}
