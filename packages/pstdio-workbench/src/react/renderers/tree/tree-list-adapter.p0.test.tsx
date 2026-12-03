@@ -3,6 +3,11 @@ import { Box } from "@chakra-ui/react";
 import { TreeRowTags } from "@pstdio/ui";
 import { DiffBubble } from "@pstdio/ui/diff";
 import { createWorkbench, type ResourceRef, resourceContextMenuPath } from "../../../core";
+import {
+  createResourceViewerFixture,
+  viewerPage,
+  viewerResource,
+} from "../../../core/controllers/resource-viewers/resource-viewer-test-fixture";
 import { resolveTreeListSelection, toTreeListSection } from "./tree-list-adapter";
 
 test("section creation menus keep the inline input bound to their section and workspace", () => {
@@ -556,4 +561,39 @@ test("a row whose target can open in Side offers Open in side panel", async () =
   item?.onAction?.();
   await Promise.resolve();
   expect(opened).toEqual([{ kind: "panel", panel, region: "side" }]);
+});
+
+test("a retained row keeps its actions when its destination page is removed", async () => {
+  const { w: workbench } = createResourceViewerFixture({ sideCanOpen: true });
+  const files = viewerPage("files");
+  const registration = workbench.pages.registerPage({
+    ...workbench.pages.getPage("reader")!,
+    id: "files",
+    path: "files",
+    ref: files,
+  });
+  try {
+    const row = () =>
+      toTreeListSection(
+        {
+          id: "navigation",
+          nodes: [
+            {
+              id: "files",
+              label: "Files",
+              target: { kind: "page", page: files, resource: viewerResource("workspace") },
+              actions: [{ id: "details", label: "Details", run: () => {} }],
+            },
+          ],
+        },
+        {},
+        { workbench },
+      ).nodes[0]!;
+    expect(row().contextMenuItems?.map((item) => item.label)).toEqual(["Details", "Open in side panel"]);
+    const retained = row();
+    registration.dispose();
+    expect(retained.contextMenuItems?.map((item) => item.label)).toEqual(["Details"]);
+  } finally {
+    await workbench.dispose();
+  }
 });
