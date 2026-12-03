@@ -121,6 +121,11 @@ const updateOperationIntent = (
   publish();
 };
 
+const registerOperationRead = (reads: Set<OperationRead>, read: OperationRead) => {
+  reads.add(read);
+  return () => void reads.delete(read);
+};
+
 const createWorkbenchOperations = (queries: ScopedQueryClient) => {
   let scope = queries.getScope();
   let owner = operationAuthorityKey(scope);
@@ -196,10 +201,7 @@ const createWorkbenchOperations = (queries: ScopedQueryClient) => {
 
   return {
     getSnapshot: () => snapshot,
-    observeRead(read: OperationRead) {
-      reads.add(read);
-      return () => void reads.delete(read);
-    },
+    observeRead: (read: OperationRead) => registerOperationRead(reads, read),
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
