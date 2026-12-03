@@ -297,11 +297,12 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
   }
 };
 
+// The two long Chromium journeys get a measured allowance; the other cases keep the config's 120 s.
+// Session tabs makes ~300 browser actions: up to 98 s on GitHub Actions and 148 s on the 8-CPU
+// Linux cloud host. Documents took up to 127 s on that host.
+const longJourneys = new Set(["workspace panels and session tabs", "documents, collections and preview"]);
+
 test.describe("packaged extension webviews", () => {
-  // Each case starts a packaged runtime and installs its extensions before long UI journeys.
-  // The session-tabs journey makes ~300 browser actions and took 125 s on the 8-CPU Linux
-  // cloud host (75 s on GitHub Actions); the documents journey took 119 s there.
-  test.describe.configure({ timeout: 240_000 });
   for (const browserCase of webviewBrowsers) {
     const browserAvailable = existsSync(browserCase.type.executablePath());
     const browserTest = browserAvailable || REQUIRE_WEBVIEW_BROWSERS ? test : test.skip;
@@ -311,9 +312,10 @@ test.describe("packaged extension webviews", () => {
         ? ["commands and settings", "workspace panels and session tabs", "documents, collections and preview"]
         : ["commands and settings"];
     for (const behavior of behaviors) {
-      browserTest(`persists ${behavior} through authenticated opaque webviews in ${browserCase.name}`, () =>
-        verifyPackagedBehavior(browserCase, behavior),
-      );
+      browserTest(`persists ${behavior} through authenticated opaque webviews in ${browserCase.name}`, () => {
+        if (longJourneys.has(behavior)) test.setTimeout(240_000);
+        return verifyPackagedBehavior(browserCase, behavior);
+      });
     }
   }
 });
