@@ -20,7 +20,7 @@ import { sessionBrowser } from "./refs";
 import { act } from "./src/actions";
 import { askAgent } from "./src/ask-agent";
 import { browse, browsePage, pinDroppedSession, search } from "./src/browse";
-import { changeHeads, readChange } from "./src/changes";
+import { browseChangeHeads, changeHeads, readChange } from "./src/changes";
 import { connectionRefresh } from "./src/controls";
 import { copySessionId } from "./src/copy-session-id";
 import { copySessionNickname } from "./src/copy-session-nickname";
@@ -167,6 +167,7 @@ export default defineExtension({
     askAgent,
     quotas,
     quotaHistory,
+    browseChangeHeads,
     changeHeads,
     readChange,
     quotaRestart,
