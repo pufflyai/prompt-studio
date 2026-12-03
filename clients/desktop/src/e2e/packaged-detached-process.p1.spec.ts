@@ -1,4 +1,5 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
@@ -15,11 +16,10 @@ import {
 } from "./packaged-app-helpers";
 import { createPackagedProject } from "./packaged-project-helpers";
 
-const workbenchManifest = fileURLToPath(import.meta.resolve("workbench-fixture/package.json"));
-const workbenchPath = dirname(workbenchManifest);
-const fixturePath = join(workbenchPath, "fixtures", "detached-work");
+const fixturePath = dirname(
+  fileURLToPath(import.meta.resolve("workbench-fixture/fixtures/detached-work/package.json")),
+);
 const fixtureManifest = JSON.parse(readFileSync(join(fixturePath, "package.json"), "utf8"));
-const sdkVersion = JSON.parse(readFileSync(workbenchManifest, "utf8")).dependencies["@pstdio/sdk"];
 const readHeartbeat = (path: string) =>
   existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { pid: number; tick: number }) : null;
 
@@ -62,18 +62,20 @@ for (const shutdown of ["desktop quit", "API shutdown"] as const) {
       });
     };
     try {
-      // Use the installed workspace SDK for the shutdown fixture, with its matching manifest.
+      // Bundle the workspace SDK before launching the app so the fixture works across volumes.
       const source = join(home, "detached-work-extension");
       mkdirSync(source);
-      cpSync(join(fixturePath, "extension.ts"), join(source, "extension.ts"));
+      execFileSync("bun", [
+        "build",
+        join(fixturePath, "extension.ts"),
+        "--target=bun",
+        "--outfile",
+        join(source, "extension.js"),
+      ]);
       writeFileSync(
         join(source, "package.json"),
-        JSON.stringify({
-          ...fixtureManifest,
-          dependencies: { ...fixtureManifest.dependencies, "@pstdio/sdk": sdkVersion },
-        }),
+        JSON.stringify({ ...fixtureManifest, main: "./extension.js", dependencies: undefined }),
       );
-      symlinkSync(join(workbenchPath, "node_modules"), join(source, "node_modules"), "junction");
       app = await launchPackagedApp(home, {
         PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify({
           defaultExtensions: [{ source, installName: "desktop-process-fixture", skipInstall: true }],
