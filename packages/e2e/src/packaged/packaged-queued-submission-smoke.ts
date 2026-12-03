@@ -42,6 +42,7 @@ export const expectPackagedQueuedSubmission = async (page: Page, sessionId: stri
     await expect(row.getByRole("button", { name: "Remove queued follow-up" })).toHaveCount(0);
     await expect(page.getByRole("log").getByText(prompt, { exact: true })).toHaveCount(0);
     const rows = page.locator("[data-queued-follow-up-id]").filter({ visible: true });
+    const firstPosition = await rows.first().getAttribute("data-queued-follow-up-id");
     const first = await rows
       .nth(0)
       .getByRole("button", { name: /Edit queued message/ })
@@ -66,6 +67,8 @@ export const expectPackagedQueuedSubmission = async (page: Page, sessionId: stri
       await expect(rows.first()).toHaveAttribute("data-combine-target", "false");
       await page.mouse.up();
       await expect(rows.first().getByRole("button", { name: label!, exact: true })).toBeVisible();
+      // The preview carries the dragged row ID until the server confirms the new order.
+      await expect(rows.first()).toHaveAttribute("data-queued-follow-up-id", firstPosition!);
     }
   } finally {
     held.resolve();
