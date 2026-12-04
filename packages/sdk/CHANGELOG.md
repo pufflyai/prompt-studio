@@ -1,5 +1,19 @@
 # @pstdio/sdk
 
+## 0.50.1
+
+_2026-12-03_
+
+### Patch Changes
+
+- 7ea57b8: Opening a Cloud project on another device asks where its files go. Download (or Open, for a project that already downloaded) creates that folder, suggested as `~/Projects/<name>`, and restores another device's folder copy there, or clones the project's git remote, or starts it empty. `account.downloadCloudProject(id, { folder })` takes the same choice.
+- d646745: Preserve offline edits when another device moves a collection. Collection indexes can include both record addresses during a migration.
+- b27556e: The shared session stream now notices when its connection stops responding. If no event or heartbeat arrives for 30 seconds, subscribers receive an error and can reconnect instead of waiting silently.
+- 9810508: Let status-bar widgets and their popovers follow the active mode, page, and content view through the optional `statusBarContext` host prop.
+- 1f1f959: Show the page breadcrumb above a separate tab tray on tabbed pages.
+
+  Allow a page to keep Main limited to its declared static tabs.
+
 ## 0.50.0
 
 _2026-11-30_

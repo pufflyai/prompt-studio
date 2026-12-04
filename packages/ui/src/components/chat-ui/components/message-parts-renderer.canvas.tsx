@@ -73,6 +73,8 @@ export const UserAttachmentParts: Story = {
   render: () => <MessagePreview message={userMessageWithAttachments} />,
 };
 export const ErrorParts: Story = {
+  description:
+    "Recorded conversation errors span the message width and remain visible without a dismiss action. Copying their details stays available.",
   id: "patterns-chat-message-parts-renderer--error-parts",
   render: () => (
     <Stack gap="sm">
@@ -104,6 +106,20 @@ export const ErrorParts: Story = {
           id: "error-other",
           role: "assistant",
           parts: [{ type: "error", errorType: "other", message: "Error: Was there a typo in the url or port?" }],
+        }}
+      />
+      <MessagePreview
+        message={{
+          id: "error-alert",
+          role: "system",
+          parts: [
+            {
+              type: "alert",
+              status: "error",
+              title: "Request failed",
+              message: "The provider could not complete this turn.",
+            },
+          ],
         }}
       />
     </Stack>

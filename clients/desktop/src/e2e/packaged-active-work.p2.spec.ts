@@ -32,7 +32,7 @@ for (const shutdown of ["desktop confirmation", "forced CLI close"] as const) {
         PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify({
           defaultExtensions: [
             { source: homePath, installName: "pstdio-home", skipInstall: true },
-            { source: terminalPath, installName: "pstdio-terminal", skipInstall: false },
+            { source: terminalPath, installName: "pstdio-terminal", skipInstall: true },
           ],
         }),
       });

@@ -1,10 +1,10 @@
-import { Flex, HStack, Popover, Portal, Spinner, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Flex, HStack, Popover, Portal, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
 import { PopoverHeader, psTheme, SimpleCard } from "@pstdio/ui";
 import { Button } from "../components/themed-primitives";
 import { CloudIcon, type CloudIconName } from "./cloud-icon";
 
 const warningStates = new Set(["Offline", "Downloading 42%", "Downloading", "Needs attention", "Sign in again"]);
-const states = ["Sign in", "Signing in…", "Signed in", "Synced", "Syncing 3", "Syncing", "Local", ...warningStates];
+const states = ["Sign in", "Signing in…", "Signed in", "Synced", "Syncing…", "Local", ...warningStates];
 
 const statusColor = (state: string) => {
   if (state === "Synced") return "fg.success";
@@ -14,6 +14,8 @@ const statusColor = (state: string) => {
 const statusIcon = (state: string): CloudIconName => {
   if (state === "Offline") return "wifi-off";
   if (state === "Local") return "cloud-off";
+  if (state === "Syncing…") return "cloud-upload";
+  if (state.startsWith("Downloading")) return "cloud-download";
   if (state === "Sign in" || state === "Sign in again") return "user-round-key";
   if (state === "Needs attention") return "triangle-alert";
   if (state === "Synced") return "circle-check";
@@ -28,7 +30,7 @@ interface CloudStatusProps {
 
 const CloudDetails = (props: CloudStatusProps) => {
   const { state, earlyAccess = true } = props;
-  const connected = ["Synced", "Syncing 3", "Syncing", "Downloading 42%", "Downloading"].includes(state);
+  const connected = ["Synced", "Syncing…", "Downloading 42%", "Downloading"].includes(state);
   const signedIn = !["Sign in", "Signing in…", "Sign in again"].includes(state);
   let settingsPreview = "CloudSettingsConnected";
   if (!earlyAccess) settingsPreview = "CloudSettingsComingSoon";
@@ -77,13 +79,12 @@ const CloudDetails = (props: CloudStatusProps) => {
 
 const CloudStatus = (props: CloudStatusProps) => {
   const { state, earlyAccess = true, open = false } = props;
-  const active = ["Signing in…", "Syncing 3", "Syncing", "Downloading 42%", "Downloading"].includes(state);
   const styles = useSlotRecipe({ recipe: psTheme.getSlotRecipe("popover") })({ variant: "widget" });
   return (
     <Popover.Root positioning={{ placement: "top-end" }} defaultOpen={open}>
       <Popover.Trigger asChild>
         <Button size="xs" variant="ghost-static" color={statusColor(state)}>
-          {active ? <Spinner size="xs" /> : <CloudIcon name={statusIcon(state)} />}
+          <CloudIcon name={statusIcon(state)} />
           {state}
         </Button>
       </Popover.Trigger>

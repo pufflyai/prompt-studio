@@ -1,11 +1,11 @@
-// Mount one native dialog to create a track, ticket, agent gate, or milestone.
+// Mount one native dialog to create a ticket, agent gate, or milestone.
 import type { GuestHost } from "@pstdio/sdk/extensions";
 import type { Plan } from "../contracts";
-import { type PlanCreation, PlanCreationDialog } from "./plan-creation-dialog";
+import { type PlanEditor as MilestoneEditor, PlanCreationDialog } from "./plan-creation-dialog";
 import { type CreateContext, TicketForm } from "./ticket-form";
 import type { PlanClient } from "./use-plan";
 
-export type Editor = PlanCreation | { kind: "ticket" | "gate"; context: CreateContext };
+export type Editor = MilestoneEditor | { kind: "ticket" | "gate"; context: CreateContext };
 
 interface PlanEditorProps {
   editor: Editor;

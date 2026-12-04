@@ -216,10 +216,10 @@ test("resource discussion sends file-only comments and retains the original atta
     .locator(".floating-text-format-toolbar")
     .filter({ has: page.getByRole("button", { name: "Bold", exact: true, includeHidden: true }) });
   await input.press("ArrowRight");
-  // Wait for Lexical's selection update before Enter can replace the selected text.
+  // Wait for Lexical to move past the selection before inserting the paragraph.
   await expect(toolbar).not.toHaveClass(/\bactive\b/);
   await expect(input).toBeFocused();
-  await input.press("Enter");
+  await input.press("Shift+Enter");
   await expect(input.locator("strong, b")).toHaveText("Important");
   const bold = toolbar.getByRole("button", { name: "Bold", exact: true, includeHidden: true });
   if ((await bold.getAttribute("data-active")) === "true") await input.press("ControlOrMeta+b");

@@ -141,12 +141,11 @@ export const nextTicketsCommand = defineCommand({
   cli: {
     description: "Query a bounded page of launchable tickets and waiting reasons using current Auto Build rules.",
     examples: [
-      "pst pstdio.planner next-tickets --track Workbench",
+      "pst pstdio.planner next-tickets --tags Workbench",
       "pst pstdio.planner next-tickets --status Todo --tags High",
     ],
   },
   params: {
-    track: params.text(),
     status: params.text(),
     tags: params.list(),
     parent: params.text(),

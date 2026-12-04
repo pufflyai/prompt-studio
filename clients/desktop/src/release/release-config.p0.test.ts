@@ -31,6 +31,7 @@ describe("desktop release configuration", () => {
     ).toEqual({
       osxSign: {
         identity: "Developer ID Application: Prompt Studio",
+        continueOnError: false,
       },
       macosNotarization: {
         appleApiKey: "/tmp/AuthKey_KEY.p8",

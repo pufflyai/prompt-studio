@@ -1,19 +1,28 @@
-import { useEffect, useRef } from "react";
+import type { WebviewCommandQuery } from "@pstdio/sdk/extensions";
+import { useEffect } from "react";
+import { QUOTA_REFRESH_MS } from "./shared";
 
-/** How often a visible view asks again. The backend answers from its saved reading until that is stale. */
-export const VIEW_REFRESH_MS = 60_000;
-
-/**
- * Quotas change outside Prompt Studio, so no event announces them. Ask again on a timer while the
- * view is visible, instead of relying on the saved-change event alone.
- */
-export const useAutoRefresh = (refresh: () => void, active: boolean, intervalMs = VIEW_REFRESH_MS) => {
-  // `refresh` changes on every render; re-renders must not restart the timer.
-  const latest = useRef(refresh);
-  latest.current = refresh;
+export const useAutoRefresh = (source: WebviewCommandQuery<unknown>, visible: boolean) => {
   useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => latest.current(), intervalMs);
-    return () => clearInterval(timer);
-  }, [active, intervalMs]);
+    if (!visible) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async (refresh: boolean) => {
+      try {
+        if (refresh) await source.refresh(controller.signal);
+        else await source.read(controller.signal);
+      } catch {
+        // The query publishes errors for the view to display.
+      }
+      // Set the next deadline after this poll settles. Event-driven reads keep this deadline intact.
+      if (!controller.signal.aborted) timer = setTimeout(() => void poll(true), QUOTA_REFRESH_MS);
+    };
+    // Join the initial read on a cold mount and revalidate a retained reading when shown again.
+    const { data, error } = source.getSnapshot();
+    void poll(data !== undefined || error !== undefined);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [source, visible]);
 };
