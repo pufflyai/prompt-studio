@@ -6,7 +6,7 @@ on:
       profile:
         description: Fresh default project or isolated Claude catalog install
         type: choice
-        options: [default, claude-only]
+        options: [default, default-home, claude-only]
         default: default
 
 permissions:

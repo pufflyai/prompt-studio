@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { startHarnessModelFixture } from "../../../packages/e2e/src/packaged/packaged-harness-model.fixture";
 
@@ -16,11 +16,15 @@ assert.ok(
 );
 assert.equal(Bun.spawnSync([sidecar, "--version"]).stdout.toString().trim(), version);
 
-const home = mkdtempSync(join(tmpdir(), "pstdio-claude-cold-"));
+const profile = process.env.CLAUDE_SMOKE_PROFILE ?? "default";
+assert.ok(["default", "default-home", "claude-only"].includes(profile));
+const usesDefaultHome = profile === "default-home";
+const home = usesDefaultHome
+  ? join(process.env.HOME?.trim() || homedir(), ".pstdio")
+  : mkdtempSync(join(tmpdir(), "pstdio-claude-cold-"));
+if (usesDefaultHome) assert.ok(!existsSync(home), "The default Prompt Studio home is already present");
 const evidence = resolve(import.meta.dirname, "../test-results/published-windows-claude");
 mkdirSync(evidence, { recursive: true });
-const profile = process.env.CLAUDE_SMOKE_PROFILE ?? "default";
-assert.ok(profile === "default" || profile === "claude-only");
 const report: Record<string, unknown> = { version, profile, platform: process.platform, arch: process.arch };
 const record = (key: string, value: unknown) => {
   report[key] = value;
@@ -33,7 +37,7 @@ assert.ok(git, "Windows runner must supply Git");
 const systemRoot = process.env.SystemRoot ?? "C:\\Windows";
 const gitRoot = dirname(dirname(git));
 const path =
-  profile === "default"
+  profile !== "claude-only"
     ? process.env.PATH!
     : [dirname(git), join(gitRoot, "bin"), join(gitRoot, "usr", "bin"), join(systemRoot, "System32"), systemRoot].join(
         delimiter,
@@ -54,6 +58,7 @@ const env: NodeJS.ProcessEnv = {
   PSTDIO_LOG_LEVEL: "info",
   CLAUDE_CONFIG_DIR: join(home, "claude-config"),
 };
+if (usesDefaultHome) delete env.PSTDIO_HOME;
 delete env.PSTDIO_DEFAULT_EXTENSIONS;
 if (profile === "claude-only") env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
 delete env.PSTDIO_EXTENSION_RELEASE_REF;
@@ -70,6 +75,33 @@ const waitFor = async <T>(description: string, ms: number, probe: () => T | unde
   } while (performance.now() < deadline);
   throw new Error(`Timed out waiting for ${description}`);
 };
+
+const checkMounted = (debugUrl: string) =>
+  new Promise<boolean>((resolve) => {
+    const socket = new WebSocket(debugUrl);
+    const settle = (ready: boolean) => {
+      clearTimeout(deadline);
+      socket.close();
+      resolve(ready);
+    };
+    const deadline = setTimeout(() => settle(false), 2_000);
+    socket.onopen = () =>
+      socket.send(
+        JSON.stringify({
+          id: 1,
+          method: "Runtime.evaluate",
+          params: {
+            expression: "Boolean(document.querySelector('#root')?.firstElementChild)",
+            returnByValue: true,
+          },
+        }),
+      );
+    socket.onmessage = ({ data }) => {
+      const reply = JSON.parse(String(data)) as { id?: number; result?: { result?: { value?: boolean } } };
+      if (reply.id === 1) settle(reply.result?.result?.value === true);
+    };
+    socket.onerror = () => settle(false);
+  });
 
 type Descriptor = { origin: string; token: string; appVersion: string };
 const readDescriptor = () => {
@@ -121,8 +153,11 @@ try {
   await waitFor("installed desktop workbench", 45_000, async () => {
     try {
       const result = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2_000) });
-      const pages = (await result.json()) as { url: string }[];
-      return pages.some(({ url }) => url.startsWith(runtime.origin)) ? true : undefined;
+      const pages = (await result.json()) as { url: string; webSocketDebuggerUrl?: string }[];
+      const page = pages.find(({ url }) => url.startsWith(runtime.origin));
+      if (!page) return undefined;
+      if (!usesDefaultHome) return true;
+      return page.webSocketDebuggerUrl && (await checkMounted(page.webSocketDebuggerUrl)) ? true : undefined;
     } catch {
       return undefined;
     }
