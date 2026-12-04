@@ -22,6 +22,8 @@ interface ResizableSplitLayoutProps extends Omit<FlexProps, "children" | "onResi
   contentMinSizePx?: number;
   collapsed?: boolean;
   collapsible?: boolean;
+  /** Keep the divider available so it can be dragged inward from the closed edge. */
+  reopenOnDrag?: boolean;
   resizable?: boolean;
   resizeLabel?: string;
   separator?: ResizableSplitSeparator;
@@ -46,6 +48,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     contentMinSizePx = 0,
     collapsed: controlledCollapsed,
     collapsible = true,
+    reopenOnDrag = false,
     resizable = true,
     resizeLabel = "Resize panel",
     separator = "gap",
@@ -128,6 +131,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     resizableSide,
     collapsed,
     collapsible,
+    reopenOnDrag,
     resolvedPanelSize,
     minSizePx,
     maxSizePx,
@@ -153,6 +157,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     deltaDirection: axis.deltaDirection,
     collapsed,
     collapsible,
+    reopenOnDrag,
     minSize: bounds.minSize,
     maxSize: bounds.maxSize,
     getSize: () => lastSizeRef.current,
@@ -176,6 +181,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
         bounds={bounds}
         collapsed={collapsed}
         collapsible={collapsible}
+        reopenOnDrag={reopenOnDrag}
         contentPanel={contentPanel}
         contentPanelId={contentPanelId}
         contentPanelRef={contentPanelRef}
