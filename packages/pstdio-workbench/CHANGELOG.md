@@ -1,5 +1,32 @@
 # @pstdio/workbench
 
+## 0.50.1
+
+_2026-12-03_
+
+### Patch Changes
+
+- 18ce18f: Align native page and tab header controls to the trailing edge.
+- 02f468e: Center short tab labels and Markdown checklist checkboxes; Shift+Enter in a Markdown list item continues in a plain paragraph after the list, and items indented with Tab save nested under their parent. Activity: Enter sends and Shift+Enter starts a new line, replies open from a Reply button in a popover, placeholders start at the left edge, and comments from this device show an avatar.
+- 607bfc4: Reconnect webviews after their viewer reopens and add a language picker under Appearance.
+- b27556e: Open conversations keep updating after their live connection drops. The conversation reconnects by itself with backoff, whether its watch ended, failed or stalled, and any connection error clears as soon as updates arrive again. Nobody has to press Retry.
+- 982f0d9: Add Copy link to Sidenav action menus for pages and web links.
+- ff68389: Empty panels offer Open session (and Open note) to search existing items and open one in that panel.
+- 06966e0: Label the chat interrupt button consistently across conversations.
+- ff68389: Overlays can leave their title header and close button to the view, so the project switcher opens without a Projects heading.
+- 445347b: Customize direct keyboard shortcuts in Settings and restore individual defaults.
+- 9661489: Show a static Cloud sync indicator, reopen closed tabs from their panel, and group the Planner timeline by ordinary ticket tags while keeping milestone settings. Conversation errors fill the message width and remain visible without a dismiss action.
+- ff68389: Rename dialogs confirm with Rename instead of Run, and the system notice icon matches other status bar icons.
+- 8b6851e: Respect saved placement for extension navigation items in nested sidebars.
+- 32288f8: Keep the workbench open when a navigation row briefly remains visible after its destination page is removed. The row keeps its available actions.
+- ff68389: Right-clicking a Sidenav row shows that row's actions, Hide, and Open in side panel instead of the Sidenav background menu.
+- 9810508: Let status-bar widgets and their popovers follow the active mode, page, and content view through the optional `statusBarContext` host prop.
+- 1f1f959: Show the page breadcrumb above a separate tab tray on tabbed pages.
+
+  Allow a page to keep Main limited to its declared static tabs.
+
+- 1df3089: Open tool-heavy sessions without rendering off-screen reasoning and tool calls.
+
 ## 0.50.0
 
 _2026-11-30_

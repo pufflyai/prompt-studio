@@ -23,6 +23,9 @@ import { crashPackagedRuntime, waitForAutomaticRecovery } from "./packaged-runti
 // Startup recovery does not use an agent harness.
 const recoveryEnvironment = { PSTDIO_DEFAULT_EXTENSIONS: "[]" };
 
+// Intel macOS needs extra time for the startup and cleanup in both recovery journeys.
+if (process.platform === "darwin" && process.arch === "x64") test.describe.configure({ timeout: 120_000 });
+
 test("keeps waiting for a slow runtime and opens automatically without replacing its owner", async ({
   browserName: _browserName,
 }, testInfo) => {

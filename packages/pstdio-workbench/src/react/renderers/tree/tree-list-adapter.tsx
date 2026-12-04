@@ -129,6 +129,17 @@ const toTreeListSectionEmptyNode = (section: TreeViewSection): TreeListNode | un
     rowVariant: "empty-state",
   };
 };
+
+const resolveSideTarget = (workbench: WorkbenchCore, target: TreeNode["target"]) => {
+  if (!target) return;
+  try {
+    return treeTabTarget(workbench, target, "side");
+  } catch {
+    // A retained row can outlive its destination while an extension is being removed.
+    return undefined;
+  }
+};
+
 const toTreeListNode = (
   node: TreeNode,
   childrenByNodeId: Record<string, TreeNode[]>,
@@ -195,7 +206,7 @@ const toTreeListNode = (
       onCommandError: context.onCommandError,
       onRequestParams: context.onRequestParams,
     });
-    const sideTarget = node.target ? treeTabTarget(context.workbench, node.target, "side") : undefined;
+    const sideTarget = resolveSideTarget(context.workbench, node.target);
     const openInSide: TreeListActionMenuItem[] = sideTarget
       ? [
           {
