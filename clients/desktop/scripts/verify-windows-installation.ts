@@ -89,7 +89,13 @@ const launchInstalled = async (version: string) => {
   await new Promise<void>((resolveLaunch, rejectLaunch) => {
     const child = spawn(
       launcher,
-      [`--remote-debugging-port=${port}`, `--user-data-dir=${join(home, "electron-user-data")}`],
+      [
+        // Keep the public background updater from installing a published version before
+        // this fixture exercises the signed candidate through its controlled Squirrel feed.
+        "--squirrel-firstrun",
+        `--remote-debugging-port=${port}`,
+        `--user-data-dir=${join(home, "electron-user-data")}`,
+      ],
       { env, stdio: "ignore" },
     );
     child.once("error", rejectLaunch);
