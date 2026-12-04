@@ -1,5 +1,47 @@
 # pstdio
 
+## 0.50.1
+
+_2026-12-03_
+
+### Patch Changes
+
+- 18ce18f: Align native page and tab header controls to the trailing edge.
+- 1bae0bb: Include the Prompt Studio website and logo in OAuth client registrations for extension connections.
+- 02f468e: Center short tab labels and Markdown checklist checkboxes; Shift+Enter in a Markdown list item continues in a plain paragraph after the list, and items indented with Tab save nested under their parent. Activity: Enter sends and Shift+Enter starts a new line, replies open from a Reply button in a popover, placeholders start at the left edge, and comments from this device show an avatar.
+- 7ea57b8: Opening a Cloud project on another device asks where its files go. Download (or Open, for a project that already downloaded) creates that folder, suggested as `~/Projects/<name>`, and restores another device's folder copy there, or clones the project's git remote, or starts it empty. `account.downloadCloudProject(id, { folder })` takes the same choice.
+- fd0bd3e: Show when extension sign-in fails in the browser so people can retry from settings.
+- 607bfc4: Reconnect webviews after their viewer reopens and add a language picker under Appearance.
+- ff68389: Copy link confirms in its own menu item instead of showing a notification, and the project browser no longer shows a Projects heading.
+- 982f0d9: Add Copy link to Sidenav action menus for pages and web links.
+- 5b9b9ad: Allow projects created locally to be deleted offline or while signed out of Cloud.
+- ff68389: Empty panels offer Open session (and Open note) to search existing items and open one in that panel.
+- d5e1499: Keep agents available after a harness worker fails to stop. The failure is logged once instead of breaking every later conversation action until restart.
+- 06966e0: Label the chat interrupt button consistently across conversations.
+- 8ac8903: Skip related record lookups when the selected fields do not need them.
+- 5fe93d8: Keep notes and other project files available after workspace setup recovers by skipping redundant setup retries.
+- c45bcc2: Open and refresh conversations from this computer in Cloud projects without "Resource device is unavailable."
+- ff68389: Overlays can leave their title header and close button to the view, so the project switcher opens without a Projects heading.
+- 445347b: Customize direct keyboard shortcuts in Settings and restore individual defaults.
+- 3815db0: Keep the current Cloud file upload confirmation when an older transfer finishes later.
+- d646745: Preserve offline edits when another device moves a collection. Collection indexes can include both record addresses during a migration.
+- ffdcbee: Publish this computer's new sessions to Cloud while it is still downloading other computers' session history.
+- 9661489: Show a static Cloud sync indicator, reopen closed tabs from their panel, and group the Planner timeline by ordinary ticket tags while keeping milestone settings. Conversation errors fill the message width and remain visible without a dismiss action.
+- ff68389: Rename dialogs confirm with Rename instead of Run, and the system notice icon matches other status bar icons.
+- 8b6851e: Respect saved placement for extension navigation items in nested sidebars.
+- 94e8265: Resume an interrupted first Cloud upload for an extension with many files, and stop sending files the relay already holds again or encrypting them under new IDs.
+- ff68389: The Divider slash command inserts a divider, the conversation outline fits the full height without a scrollbar and shows its tooltip at once, and Rename view and Insert image accept Mod+Enter.
+- ff68389: Right-clicking a Sidenav row shows that row's actions, Hide, and Open in side panel instead of the Sidenav background menu.
+- 12b992b: Stop cloud access renewals from rescanning unchanged extension files, which kept the backend database busy in synced projects.
+- 9810508: Let status-bar widgets and their popovers follow the active mode, page, and content view through the optional `statusBarContext` host prop.
+- 1f1f959: Show the page breadcrumb above a separate tab tray on tabbed pages.
+
+  Allow a page to keep Main limited to its declared static tabs.
+
+- cc3b4a9: Keep a terminal connected and showing its output after switching to another desktop project tab and back.
+- 9be4dd8: Tree lists keep long labels inside their container, so trailing counts stay visible instead of being pushed out by a wide row.
+- 1df3089: Open tool-heavy sessions without rendering off-screen reasoning and tool calls.
+
 ## 0.50.0
 
 _2026-11-30_

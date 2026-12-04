@@ -15,7 +15,7 @@ export const commands = {
     title: l10n("commands.status", "Show agent quotas"),
     description: l10n(
       "commands.status.description",
-      "Remaining 5-hour and weekly allowance of the selected agent, and the agents to choose from. Reuses a snapshot younger than five minutes.",
+      "Remaining 5-hour and weekly allowance of the selected agent, and the agents to choose from. Reuses a snapshot younger than one minute.",
     ),
     cli: true,
     params: { refresh: params.boolean({ required: false }), sessionId: params.text({ required: false }) },

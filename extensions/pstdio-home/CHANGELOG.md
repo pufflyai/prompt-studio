@@ -1,5 +1,13 @@
 # pstdio-home
 
+## 0.4.1
+
+_2026-12-03_
+
+### Patch Changes
+
+- c8e795e: Keep quota history in Agent Quotas only. Agent Quotas no longer imports quota samples from Home, and Home no longer offers a quota history command.
+
 ## 0.4.0
 
 _2026-11-30_
