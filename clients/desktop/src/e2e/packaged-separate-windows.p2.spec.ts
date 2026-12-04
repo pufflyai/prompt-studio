@@ -41,13 +41,17 @@ test("opens only the requested panel tab and moves a project out of its source w
     await expect(tabWindow.locator('iframe[title="Home"]')).toHaveCount(0);
     await expect(terminalTab).toHaveAttribute("aria-selected", "true");
     await tabWindow.bringToFront();
-    await tabWindow.keyboard.press("ControlOrMeta+p");
-    const palette = tabWindow.getByPlaceholder("Search, or type > to run a command");
-    await expect(palette).toBeFocused();
-    await tabWindow.keyboard.press("Escape");
-    await expect(palette).toBeHidden();
+    await tabWindow.keyboard.press("Alt+Shift+K");
+    await expect(tabWindow.getByPlaceholder("Run command")).toBeHidden();
+    await expect(tabWindow.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
 
     await app.page.bringToFront();
+    await app.page.keyboard.press("Alt+Shift+K");
+    const palette = app.page.getByPlaceholder("Run command");
+    await expect(palette).toBeFocused();
+    await app.page.keyboard.press("Escape");
+    await expect(palette).toBeHidden();
+
     const second = await createPackagedProject(app, "Second project");
     await openPackagedProject(app.page, second);
     const firstTab = app.page.getByRole("tab", { name: first.project.name, exact: true });

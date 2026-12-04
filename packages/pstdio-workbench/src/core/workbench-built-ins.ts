@@ -9,8 +9,12 @@ interface BuiltinCommand {
   keybinding?: KeybindingSequence;
   category?: string;
   allowInInputs?: boolean;
+  when?: string;
   execute: (workbench: WorkbenchCore) => void;
 }
+
+export const workbenchSingleTabContextKey = "workbench.singleTab";
+const commandPaletteWhen = `!${workbenchSingleTabContextKey}`;
 
 // Defaults use `Mod` so a single chord works on macOS (Cmd), Windows, and
 // Linux (Ctrl). The command palette intentionally claims the browser print
@@ -21,6 +25,7 @@ const builtinCommands: BuiltinCommand[] = [
     label: "Search commands and resources",
     icon: "Command",
     keybinding: "Mod+P",
+    when: commandPaletteWhen,
     allowInInputs: true,
     execute: (workbench: WorkbenchCore) => workbench.commandPalette.toggle(),
   },
@@ -29,6 +34,7 @@ const builtinCommands: BuiltinCommand[] = [
     label: "Run command",
     icon: "Terminal",
     keybinding: "Alt+Shift+K",
+    when: commandPaletteWhen,
     allowInInputs: true,
     execute: (workbench: WorkbenchCore) => workbench.commandPalette.open({ initialQuery: "> " }),
   },
@@ -38,6 +44,7 @@ const builtinCommands: BuiltinCommand[] = [
     category: "Appearance",
     icon: "Palette",
     keybinding: "Alt+Shift+T",
+    when: commandPaletteWhen,
     execute: (workbench: WorkbenchCore) => workbench.commandPalette.open({ view: "theme" }),
   },
   {
@@ -64,13 +71,14 @@ const builtinCommands: BuiltinCommand[] = [
 
 export const registerWorkbenchBuiltIns = (workbench: WorkbenchCore) => {
   for (const command of builtinCommands) {
+    const when = [command.when, command.allowInInputs ? undefined : "!inputFocus"].filter(Boolean).join(" && ");
     workbench.commands.registerCommand(
       {
         id: command.id,
         label: command.label,
         category: command.category ?? "Workbench",
         icon: command.icon,
-        when: command.allowInInputs ? undefined : "!inputFocus",
+        when: when || undefined,
       },
       { execute: () => command.execute(workbench) },
     );
@@ -78,7 +86,7 @@ export const registerWorkbenchBuiltIns = (workbench: WorkbenchCore) => {
       workbench.keybindings.registerKeybinding({
         action: { kind: "command", commandId: command.id },
         keybinding: command.keybinding,
-        when: command.allowInInputs ? undefined : "!inputFocus",
+        when: when || undefined,
         allowInInputs: command.allowInInputs,
       });
     workbench.layout.registerMenuItem(workbenchCommandPaletteMenuPath, {

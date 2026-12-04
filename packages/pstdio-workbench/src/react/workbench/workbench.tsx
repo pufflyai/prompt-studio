@@ -276,12 +276,7 @@ export const Workbench = (props: WorkbenchProps) => {
           >
             <UiScopeRoot>
               {props.singleTab ? (
-                <WorkbenchSingleTab
-                  workbench={props.workbench}
-                  titleBar={props.titleBar}
-                  renderParamField={props.renderParamField}
-                  {...props.singleTab}
-                />
+                <WorkbenchSingleTab workbench={props.workbench} titleBar={props.titleBar} {...props.singleTab} />
               ) : (
                 <WorkbenchTabDragProvider workbench={props.workbench}>
                   <WorkbenchPanelViewHosts workbench={props.workbench}>
