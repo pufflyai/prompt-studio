@@ -69,6 +69,29 @@ test("editable table moves column data using the keyboard and keeps its resize a
   await expect.poll(() => name.evaluate((header) => header.getBoundingClientRect().width)).toBeCloseTo(before, 0);
 });
 
+test("reordering a Markdown table preserves its row display settings", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/src/components/rich-text/shared/nodes/DataTableNode.canvas.tsx#IndependentTableViews",
+  );
+  const editor = preview.getByTestId("markdown-table-node").filter({ hasText: "Editor table" });
+  const settings = editor.getByRole("button", { name: "Display settings" });
+  await settings.click();
+  const wrapping = preview.getByRole("switch", { name: "Wrap rows" });
+  await expect(wrapping).toBeVisible();
+  await expect(wrapping).not.toBeChecked();
+  await wrapping.press("Space");
+  await expect(wrapping).toBeChecked();
+  await settings.click();
+
+  const task = editor.getByRole("columnheader", { name: "Task", exact: true });
+  const details = editor.getByRole("columnheader", { name: "Details", exact: true });
+  await task.dragTo(details, { steps: 12 });
+  await expect(editor.locator("thead th[data-data-column]").first()).toHaveText("Details");
+
+  await expect(editor.getByRole("cell", { name: "Editor table" })).toHaveCSS("vertical-align", "top");
+});
+
 test("choosing the active sort again restores the original row order", async ({ page }) => {
   const preview = await openCanvasPreview(page, displays, "Enable statistics");
   const table = preview.getByRole("table");
