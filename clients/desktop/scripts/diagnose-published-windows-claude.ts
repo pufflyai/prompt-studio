@@ -19,7 +19,9 @@ assert.equal(Bun.spawnSync([sidecar, "--version"]).stdout.toString().trim(), ver
 const home = mkdtempSync(join(tmpdir(), "pstdio-claude-cold-"));
 const evidence = resolve(import.meta.dirname, "../test-results/published-windows-claude");
 mkdirSync(evidence, { recursive: true });
-const report: Record<string, unknown> = { version, platform: process.platform, arch: process.arch };
+const profile = process.env.CLAUDE_SMOKE_PROFILE ?? "default";
+assert.ok(profile === "default" || profile === "claude-only");
+const report: Record<string, unknown> = { version, profile, platform: process.platform, arch: process.arch };
 const record = (key: string, value: unknown) => {
   report[key] = value;
   writeFileSync(join(evidence, "result.json"), `${JSON.stringify(report, null, 2)}\n`);
@@ -29,14 +31,21 @@ const record = (key: string, value: unknown) => {
 const git = Bun.which("git");
 assert.ok(git, "Windows runner must supply Git");
 const systemRoot = process.env.SystemRoot ?? "C:\\Windows";
-const path = [dirname(git), join(systemRoot, "System32"), systemRoot].join(delimiter);
+const gitRoot = dirname(dirname(git));
+const path =
+  profile === "default"
+    ? process.env.PATH!
+    : [dirname(git), join(gitRoot, "bin"), join(gitRoot, "usr", "bin"), join(systemRoot, "System32"), systemRoot].join(
+        delimiter,
+      );
 assert.equal(Bun.which("claude", { PATH: path }), null, "Claude already exists on PATH");
-assert.equal(Bun.which("node", { PATH: path }), null, "Node leaked into the application PATH");
+if (profile === "claude-only")
+  assert.equal(Bun.which("node", { PATH: path }), null, "Node leaked into the isolated application PATH");
 record("globalClaudeBefore", false);
-record("globalNodeOnAppPath", false);
+record("globalNodeOnAppPath", !!Bun.which("node", { PATH: path }));
 
 const fixture = startHarnessModelFixture();
-const env = {
+const env: NodeJS.ProcessEnv = {
   ...process.env,
   ...fixture.env,
   PATH: path,
@@ -46,6 +55,7 @@ const env = {
   CLAUDE_CONFIG_DIR: join(home, "claude-config"),
 };
 delete env.PSTDIO_DEFAULT_EXTENSIONS;
+if (profile === "claude-only") env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
 delete env.PSTDIO_EXTENSION_RELEASE_REF;
 delete env.ELECTRON_RUN_AS_NODE;
 const agent = "pstdio.harness-claude-code.harness.claude-code";
@@ -71,11 +81,9 @@ const readDescriptor = () => {
   }
 };
 const findNativeClaude = () => {
-  const cache = join(home, "cache", "extension-revisions");
-  if (!existsSync(cache)) return [];
   return [
     ...new Bun.Glob("**/@anthropic-ai/claude-code-win32-x64/claude.exe").scanSync({
-      cwd: cache,
+      cwd: home,
       absolute: true,
       dot: true,
     }),
@@ -126,13 +134,18 @@ try {
       method: body ? "POST" : "GET",
       headers: { authorization: `Bearer ${runtime.token}`, "content-type": "application/json" },
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(140_000),
+      signal: AbortSignal.timeout(260_000),
+    }).catch((error: unknown) => {
+      throw new Error(
+        `${body ? "POST" : "GET"} ${route} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
     });
     if (!response.ok) throw new Error(`${route} returned ${response.status}: ${await response.text()}`);
     return response.json() as Promise<T>;
   };
   const folder = join(home, "Empty Claude project");
   mkdirSync(folder);
+  record("phase", "create fresh project");
   const project = await request<{ id: string; extension_warnings?: unknown[] }>("/v1/projects", {
     initial_workspace: { provider_id: "pstdio.root", params: { path: folder } },
   });
@@ -146,12 +159,14 @@ try {
     ).extensions.find((item) => item.installName === "harness-claude-code");
   const initial = await catalog();
   if (!initial?.enabled) {
+    record("phase", "install Claude from catalog");
     await request(`${projectRoute}/extensions/install`, { source: { kind: "catalog", name: "harness-claude-code" } });
   }
   const installed = await catalog();
   assert.ok(installed?.enabled, "Claude harness is not enabled after catalog installation");
   record("harness", { id: extensionId, version: installed.version, enabled: installed.enabled });
   record("privateExecutableBeforeAvailability", findNativeClaude().length > 0);
+  record("phase", "check Claude first-use availability");
   const availability = await request<{ type: string; reason?: string }>(
     `/v1/agents/availability?agent=${encodeURIComponent(agent)}&projectId=${encodeURIComponent(project.id)}`,
   );
@@ -160,12 +175,14 @@ try {
   record("privateCliVersion", cliVersion ?? null);
   assert.match(cliVersion ?? "", /^\d+\.\d+\.\d+.*Claude Code/i, "Private Claude executable did not run");
   assert.equal(availability.type, "INSTALLED", availability.reason);
+  record("phase", "list Claude models");
   const models = await request<{ items: unknown[] }>(
     `/v1/agents/${encodeURIComponent(agent)}/models/query?projectId=${encodeURIComponent(project.id)}`,
   );
   assert.ok(models.items.length > 0, "Claude returned no model choices");
   record("modelChoices", models.items.length);
   const prompt = "Reply with the configured smoke-test message.";
+  record("phase", "start real Claude session");
   const { id } = await request<{ id: string }>("/v1/sessions", {
     title: "Fresh Windows Claude smoke test",
     project_id: project.id,
@@ -201,6 +218,20 @@ try {
   }
   throw error;
 } finally {
+  const log = join(home, "runtime.jsonl");
+  if (existsSync(log)) {
+    const phases = readFileSync(log, "utf8")
+      .split("\n")
+      .flatMap((line) => {
+        try {
+          const { time, event, phase, state, extension, installName, durationMs, code } = JSON.parse(line);
+          return [{ time, event, phase, state, extension, installName, durationMs, code }];
+        } catch {
+          return [];
+        }
+      });
+    writeFileSync(join(evidence, "runtime-phases.json"), `${JSON.stringify(phases, null, 2)}\n`);
+  }
   if (readDescriptor()) {
     const close = Bun.spawn([sidecar, "close", "--force"], { env, stdout: "ignore", stderr: "ignore" });
     const kill = setTimeout(() => close.kill(), 15_000);

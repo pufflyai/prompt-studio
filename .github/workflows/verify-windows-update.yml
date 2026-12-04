@@ -2,6 +2,12 @@ name: Verify Windows installation and update
 
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Fresh default project or isolated Claude catalog install
+        type: choice
+        options: [default, claude-only]
+        default: default
 
 permissions:
   contents: read
@@ -37,6 +43,8 @@ jobs:
           $process = Start-Process -FilePath $setup -ArgumentList '--silent' -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw ('Setup exited with ' + $process.ExitCode) }
       - name: Enable the Claude harness and call its privately installed CLI
+        env:
+          CLAUDE_SMOKE_PROFILE: ${{ inputs.profile }}
         run: bun clients/desktop/scripts/diagnose-published-windows-claude.ts
       - name: Retain structured smoke evidence
         if: always()
