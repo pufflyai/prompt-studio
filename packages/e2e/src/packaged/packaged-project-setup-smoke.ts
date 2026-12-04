@@ -71,6 +71,7 @@ export const expectPackagedProjectChoices = async (
   for (const id of [projectId, peerId]) {
     expect(await enabled(id, "pstdio.harness-codex")).toBe(false);
     expect(await enabled(id, "pstdio.planner")).toBe(false);
+    expect(await enabled(id, "pstdio.pstdio-terminal")).toBe(false);
   }
   for (const id of [projectId, peerId]) {
     const attached = await fetch(`${baseUrl}/v1/projects/${id}/extensions/installed/catalog-client/enable`, {

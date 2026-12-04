@@ -77,6 +77,7 @@ interface WorkspaceSetupOptions {
   /** The folder came from a recovered copy: its own `.pstdio/extensions` stay disabled until a person enables them. */
   restored?: boolean;
   onlyWhenNeeded?: boolean;
+  onSetupAvailable?: () => void;
 }
 
 const initializeLocalProjectWorkspace = async (
@@ -97,6 +98,7 @@ const initializeLocalProjectWorkspace = async (
       const setupError = await extensionSetupError(setupExtensions);
       if (setupError) throw new Error(setupError);
     });
+    options.onSetupAvailable?.();
     const defaults = await traceSetupPhase("project.defaults", context, () =>
       resolveDefaultExtensionsConfig(process.env),
     );
@@ -193,7 +195,7 @@ const initializeWorkspace = async (
     workspace,
     workspace.root_path,
     initial.provider_id === rootProviderId ? setupExtensions : undefined,
-    { restored },
+    { ...options, restored },
   );
 };
 

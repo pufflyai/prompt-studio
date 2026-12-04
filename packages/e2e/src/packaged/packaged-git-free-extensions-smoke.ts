@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import type { ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionUpgradeReview } from "pstdio-api-contracts";
@@ -102,7 +102,7 @@ export const expectPackagedGitFreeExtensions = async () => {
       PATH: isolatedPath,
       NPM_CONFIG_USERCONFIG: npmConfigPath,
       PSTDIO_EXTENSION_CATALOG: "",
-      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([{ source: "pstdio-skills" }]),
+      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify(["home", { source: "pstdio-skills" }]),
     });
     child = started.child;
     const projectFolder = join(root, "project");
@@ -124,6 +124,9 @@ export const expectPackagedGitFreeExtensions = async () => {
     expect(body.extensions).toContainEqual(
       expect.objectContaining({ installName: "skills", enabled: true, canUpgrade: false }),
     );
+    const home = body.extensions.find((extension) => extension.installName === "home");
+    expect(home).toMatchObject({ enabled: true });
+    expect(existsSync(join(home!.sourcePath, "node_modules"))).toBe(false);
     const skills = body.extensions.find((extension) => extension.installName === "skills")!;
     const installedManifest = JSON.parse(readFileSync(join(skills.sourcePath, "package.json"), "utf8"));
     const sourceManifest = JSON.parse(

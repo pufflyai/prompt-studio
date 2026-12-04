@@ -5,6 +5,50 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import * as defaultInstallQueue from "../../extensions/default-extension-install-queue";
+import * as defaultExtensions from "../../extensions/default-extensions";
+
+test("acknowledges a new local project for onboarding while its workspace is still initializing", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "early-project-setup-"));
+  const handle = await createTestApp();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const installDefaults = defaultExtensions.installRepoDefaultExtensions;
+  const install = spyOn(defaultExtensions, "installRepoDefaultExtensions").mockImplementation(async (input) => {
+    entered.resolve();
+    await release.promise;
+    return installDefaults(input);
+  });
+  const request = async () =>
+    handle.app.request("/v1/projects", {
+      method: "POST",
+      headers: { "content-type": "application/json", prefer: "respond-async" },
+      body: JSON.stringify({ initial_workspace: { provider_id: "pstdio.root", params: { path: folder } } }),
+    });
+  const opening = request();
+  let reopening: Promise<Response> | undefined;
+  try {
+    await entered.promise;
+    const receipt = await Promise.race([opening, Bun.sleep(500).then(() => null)]);
+    expect(receipt?.status).toBe(201);
+    const project = await receipt!.json();
+    expect(project).toMatchObject({ created: true, setupPending: true });
+    expect(await handle.deps.workspaceService.getDefault(project.id)).toMatchObject({ initializing: true });
+
+    reopening = request();
+    release.resolve();
+    const reopened = await reopening;
+    expect(reopened.status).toBe(200);
+    expect(await reopened.json()).toMatchObject({ id: project.id, created: false });
+    expect(await handle.deps.workspaceService.getDefault(project.id)).toMatchObject({ initializing: false });
+    expect(install).toHaveBeenCalledTimes(1);
+  } finally {
+    release.resolve();
+    await Promise.allSettled([opening, reopening]);
+    install.mockRestore();
+    await handle.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
 
 test("concurrent projects open with complete defaults after a held installation", async () => {
   const root = await mkdtemp(join(tmpdir(), "concurrent-project-defaults-"));

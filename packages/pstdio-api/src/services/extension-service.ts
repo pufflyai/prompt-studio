@@ -212,6 +212,7 @@ export const createExtensionService = (deps: ExtensionServiceDeps) => {
       assertInstalledSourceChoice,
       adoptDefaultSourceForProject,
       hasDefaultSourceChoice: deps.extensionInstancesService.hasProjectDefaultChoice,
+      recordDefaultSourceChoice: deps.extensionInstancesService.recordProjectDefaultChoice,
       activatePublishedExtensions: (inputs: Parameters<typeof activatePublishedExtensions>[1]) =>
         activatePublishedExtensions(
           {

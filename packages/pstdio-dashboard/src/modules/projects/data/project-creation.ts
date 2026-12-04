@@ -4,10 +4,11 @@ import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
 import { dashboardCommandIds } from "@/shared/app/commands";
 
-interface ProjectReceipt {
+export interface ProjectReceipt {
   id: string;
   name: string;
   created?: boolean;
+  setupPending?: boolean;
 }
 
 interface TeamProjectInput {
@@ -33,7 +34,11 @@ export const getProjectCreation = createRuntimeState((owner) => {
     if (!Object.keys(scope).length) authorityGeneration++;
   });
 
-  const open = async (path: string, team?: TeamProjectInput): Promise<ProjectReceipt> => {
+  const open = async (
+    path: string,
+    team?: TeamProjectInput,
+    onSetupAvailable?: (project: ProjectReceipt) => void,
+  ): Promise<ProjectReceipt> => {
     const subject = operationSubject("project", "open-folder", path);
     const snapshot = operations.getSnapshot();
     if (snapshot.pending.some((entry) => entry.subjects.includes(subject) && activeStatuses.has(entry.status))) {
@@ -75,18 +80,33 @@ export const getProjectCreation = createRuntimeState((owner) => {
         }
 
         // The server serializes by canonical folder path and opens the same project for a repeated explicit selection.
-        const { id, name, created } = await api.projects.create(
+        const { id, name, created, setupPending } = await api.projects.create(
           { ...draft.team, initial_workspace: { provider_id: "pstdio.root", params: { path } } },
-          { signal },
+          { signal, waitForSetup: !onSetupAvailable || Boolean(draft.team) },
         );
         signal.throwIfAborted();
-        draft.project = { id, name, created };
-        return draft.project;
+        const project = { id, name, created, ...(setupPending && { setupPending }) };
+        draft.project = project;
+        if (created && setupPending && onSetupAvailable) {
+          // A retry can recover the same folder without replaying its onboarding.
+          draft.project = { ...project, created: false };
+          onSetupAvailable(project);
+        }
+        return project;
       },
       async reconcile(project, signal) {
-        const workspaces = await api.workspaces.list(project.id, { signal });
-        signal.throwIfAborted();
-        const home = workspaces.find((workspace) => workspace.is_default);
+        const readHome = async () => {
+          const workspaces = await api.workspaces.list(project.id, { signal });
+          signal.throwIfAborted();
+          return workspaces.find((workspace) => workspace.is_default);
+        };
+        let home = await readHome();
+        const deadline = Date.now() + 60_000;
+        while (project.setupPending && home?.initializing && !home.setup_error && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          signal.throwIfAborted();
+          home = await readHome();
+        }
         draft.setupFailed = Boolean(
           home?.setup_error || home?.provider_state === "failed" || home?.provider_state === "provider_missing",
         );

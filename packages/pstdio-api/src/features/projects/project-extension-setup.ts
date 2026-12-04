@@ -116,6 +116,11 @@ export const setupProjectExtensions = async (
   return warnings;
 };
 
+export const recordNewProjectExtensionDefaults = async (deps: ProjectsRouteDeps, projectId: string) => {
+  // Only projects created before Terminal was extracted need to inherit the built-in tool.
+  await deps.extensionService.recordDefaultSourceChoice(projectId, "pstdio.pstdio-terminal");
+};
+
 export const retryProjectExtensions = async (deps: ProjectsRouteDeps, projectId: string) => {
   // Discovery can register disabled instances before first setup; only retries have prior choices to preserve.
   const existingInstances = await deps.extensionService.listProjectExtensionInstances(projectId);
