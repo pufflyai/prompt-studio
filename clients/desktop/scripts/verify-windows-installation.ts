@@ -87,17 +87,12 @@ const launchInstalled = async (version: string) => {
   const port = reservation.port;
   await reservation.stop(true);
   await new Promise<void>((resolveLaunch, rejectLaunch) => {
-    const child = spawn(
-      launcher,
-      [
-        // Keep the public background updater from installing a published version before
-        // this fixture exercises the signed candidate through its controlled Squirrel feed.
-        "--squirrel-firstrun",
-        `--remote-debugging-port=${port}`,
-        `--user-data-dir=${join(home, "electron-user-data")}`,
-      ],
-      { env, stdio: "ignore" },
-    );
+    // The first-run flag isolates this fixture from the public background updater.
+    const flags = ["--squirrel-firstrun", `--remote-debugging-port=${port}`];
+    const child = spawn(launcher, [...flags, `--user-data-dir=${join(home, "electron-user-data")}`], {
+      env,
+      stdio: "ignore",
+    });
     child.once("error", rejectLaunch);
     child.once("exit", (code) => {
       if (code === 0) resolveLaunch();
