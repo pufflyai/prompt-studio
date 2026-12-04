@@ -183,7 +183,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
           test "$(git show -s --format=%s HEAD)" = "Version Packages"
           VERSION=$(bun -e 'console.log((await Bun.file("packages/pstdio/package.json").json()).version)')
-          PREVIOUS_TAG=$(gh release view --json tagName --jq .tagName)
+          # Extension-only version PRs keep the host version, which may already be published.
+          # Squirrel must still exercise a real upgrade from an older shipped host.
+          PREVIOUS_TAG=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName | bun scripts/release/select-verification-baseline.ts "$VERSION")
           {
             echo "release=true"
             echo "version=$VERSION"
