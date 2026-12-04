@@ -167,10 +167,16 @@ try {
   record("harness", { id: extensionId, version: installed.version, enabled: installed.enabled });
   record("privateExecutableBeforeAvailability", findNativeClaude().length > 0);
   record("phase", "check Claude first-use availability");
-  const availability = await request<{ type: string; reason?: string }>(
-    `/v1/agents/availability?agent=${encodeURIComponent(agent)}&projectId=${encodeURIComponent(project.id)}`,
-  );
-  record("firstAvailability", availability);
+  const availabilityRoute = `/v1/agents/availability?agent=${encodeURIComponent(agent)}&projectId=${encodeURIComponent(project.id)}`;
+  const checkAvailability = () => request<{ type: string; reason?: string }>(availabilityRoute);
+  const first = await checkAvailability();
+  record("firstAvailability", first);
+  let availability = first;
+  if (first.type !== "INSTALLED") {
+    await Bun.sleep(2_000);
+    availability = await checkAvailability();
+    record("availabilityOnSameRuntimeRecheck", availability);
+  }
   const cliVersion = await privateVersion();
   record("privateCliVersion", cliVersion ?? null);
   assert.match(cliVersion ?? "", /^\d+\.\d+\.\d+.*Claude Code/i, "Private Claude executable did not run");
