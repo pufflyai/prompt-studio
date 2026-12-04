@@ -65,7 +65,6 @@ export const projectDetailsSchema = z.object({
   updatedAt: z.string(),
   deletedAt: z.string().nullable(),
   extensionWarnings: z.array(extensionSetupWarningSchema).optional(),
-  setupPending: z.boolean().optional(),
 });
 export type ProjectDetails = z.infer<typeof projectDetailsSchema>;
 

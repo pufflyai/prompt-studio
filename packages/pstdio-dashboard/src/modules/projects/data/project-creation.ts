@@ -1,4 +1,6 @@
+import { createRequest } from "@pstdio/sdk/client";
 import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@pstdio/workbench";
+import type { CreateProjectInput } from "pstdio-api-contracts";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
@@ -27,6 +29,7 @@ const domain = "project.open-folder";
 
 export const getProjectCreation = createRuntimeState((owner) => {
   const api = getRuntimeApiClient(owner);
+  const request = createRequest(owner.connection);
   const queries = getDashboardScopedQueries(owner);
   const operations = getWorkbenchOperations(queries);
   let authorityGeneration = 0;
@@ -80,10 +83,16 @@ export const getProjectCreation = createRuntimeState((owner) => {
         }
 
         // The server serializes by canonical folder path and opens the same project for a repeated explicit selection.
-        const { id, name, created, setupPending } = await api.projects.create(
-          { ...draft.team, initial_workspace: { provider_id: "pstdio.root", params: { path } } },
-          { signal, waitForSetup: !onSetupAvailable || Boolean(draft.team) },
-        );
+        const body: CreateProjectInput = {
+          ...draft.team,
+          initial_workspace: { provider_id: "pstdio.root", params: { path } },
+        };
+        const { id, name, created, setupPending } = await request<ProjectReceipt>("/v1/projects", {
+          method: "POST",
+          body,
+          signal,
+          headers: onSetupAvailable && !draft.team ? { prefer: "respond-async" } : undefined,
+        });
         signal.throwIfAborted();
         const project = { id, name, created, ...(setupPending && { setupPending }) };
         draft.project = project;

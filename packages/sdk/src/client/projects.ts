@@ -46,7 +46,7 @@ export type ProjectClient = {
   get(projectId: string, options?: { signal?: AbortSignal }): Promise<Project & ProjectDetails>;
   create(
     input: ProjectCreateRequest | CreateProjectInput,
-    options?: { signal?: AbortSignal; waitForSetup?: boolean },
+    options?: { signal?: AbortSignal },
   ): Promise<Project & ProjectDetails>;
   bindEnvironment(
     workbenchId: string,
@@ -102,13 +102,7 @@ export const createProjectClient = (request: RequestFn): ProjectClient => ({
   query: (input) => request(`/v1/projects/query${pageQuery(input)}`),
   list: () => request("/v1/projects"),
   get: (projectId, options) => request(`/v1/projects/${projectId}`, { signal: options?.signal }),
-  create: (input, options) =>
-    request("/v1/projects", {
-      method: "POST",
-      body: input,
-      signal: options?.signal,
-      headers: options?.waitForSetup === false ? { prefer: "respond-async" } : undefined,
-    }),
+  create: (input, options) => request("/v1/projects", { method: "POST", body: input, signal: options?.signal }),
   bindEnvironment: (workbenchId, input) =>
     request(`/v1/projects/${encodeURIComponent(workbenchId)}/environment-binding`, { method: "PUT", body: input }),
   attachInitialWorkspace: (projectId, input) =>

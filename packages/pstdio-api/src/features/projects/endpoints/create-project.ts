@@ -43,8 +43,10 @@ export const createProjectRoute = createRoute({
       content: { "application/json": { schema: z.object({ error: z.string() }) } },
     },
     201: {
-      description: "Project created.",
-      content: { "application/json": { schema: projectResponseSchema } },
+      description: "Project created. An early response can indicate that workspace setup is still pending.",
+      content: {
+        "application/json": { schema: projectResponseSchema.extend({ setupPending: z.boolean().optional() }) },
+      },
     },
   },
 });
