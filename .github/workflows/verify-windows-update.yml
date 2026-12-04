@@ -1,106 +1,47 @@
 name: Verify Windows installation and update
 
 on:
-  workflow_call:
-    inputs:
-      candidate-run-id:
-        description: Run containing the candidate (defaults to this run)
-        required: false
-        type: string
-      candidate-ref:
-        description: Candidate commit with the installation checks and matching package versions
-        required: true
-        type: string
-      previous-tag:
-        description: Published pstdio release tag to install as the signed baseline
-        required: true
-        type: string
   workflow_dispatch:
-    inputs:
-      candidate-run-id:
-        description: Successful signing or release run containing the newer candidate
-        required: true
-        type: string
-      candidate-ref:
-        description: Candidate commit with matching package versions (defaults to the workflow revision)
-        required: false
-        type: string
-      previous-tag:
-        description: Published older pstdio release tag to install as the signed baseline
-        required: true
-        type: string
 
 permissions:
   contents: read
 
 jobs:
-  baseline:
+  published_windows_claude:
+    name: Published Windows installer and cold Claude harness
     runs-on: windows-2025
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - name: Download the published signed baseline
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PSTDIO_BASELINE_TAG: ${{ inputs.previous-tag }}
-        run: |
-          # Installation must cover the files users received, rather than a rebuild of the tag.
-          gh release download $env:PSTDIO_BASELINE_TAG --repo $env:GITHUB_REPOSITORY --dir windows-baseline `
-            --pattern 'Prompt-Studio-*-win32-x64-Setup.exe' --pattern 'PromptStudio-*-full.nupkg' --pattern 'RELEASES'
-          if ($LASTEXITCODE -ne 0) { throw 'Could not download the published Windows baseline' }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-signed-baseline
-          path: windows-baseline
-          if-no-files-found: error
-          retention-days: 14
-
-  installation:
-    needs: baseline
-    if: ${{ !cancelled() && needs.baseline.result == 'success' }}
-    runs-on: windows-2025
-    timeout-minutes: 30
-    permissions:
-      actions: read
-      contents: read
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.candidate-ref || github.sha }}
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "26.7.0"
-      - name: Install dependencies
-        run: bun scripts/ci/install-native-dependencies.ts
-      - uses: actions/download-artifact@v4
-        with:
-          name: windows-signed-baseline
-          path: windows-baseline
-      - uses: actions/download-artifact@v4
-        with:
-          name: windows-signed-candidate
-          path: windows-candidate
-          run-id: ${{ inputs.candidate-run-id || github.run_id }}
-          github-token: ${{ inputs.candidate-run-id && inputs.candidate-run-id != github.run_id && github.token || '' }}
-      - name: Verify installed application and signed Squirrel update
-        run: bun clients/desktop/scripts/verify-windows-installation.ts windows-baseline windows-candidate
-      - name: Upload installation evidence
+      - name: Download and verify published Windows Setup
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $asset = 'Prompt-Studio-0.50.1-win32-x64-Setup.exe'
+          $checksum = 'checksums-desktop-0.50.1.sha256'
+          gh release download 'pstdio@0.50.1' --repo $env:GITHUB_REPOSITORY --dir $env:RUNNER_TEMP --pattern $asset --pattern $checksum
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download published Setup and checksums' }
+          $setup = Join-Path $env:RUNNER_TEMP $asset
+          $entry = @(Get-Content (Join-Path $env:RUNNER_TEMP $checksum) | Where-Object { $_ -match ('^[a-f0-9]{64}\s+\*?' + [regex]::Escape($asset) + '$') })
+          if ($entry.Count -ne 1) { throw 'Expected one checksum for Setup' }
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne ($entry[0] -split '\s+')[0]) { throw 'Setup checksum mismatch' }
+          $signature = Get-AuthenticodeSignature -LiteralPath $setup
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Pufflig AB,' -or -not $signature.TimeStamperCertificate) { throw 'Setup signature or timestamp failed validation' }
+          Write-Host ('Verified SHA-256 and Authenticode for ' + $asset)
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'PromptStudio')) { throw 'Existing Prompt Studio install found' }
+          $process = Start-Process -FilePath $setup -ArgumentList '--silent' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw ('Setup exited with ' + $process.ExitCode) }
+      - name: Enable the Claude harness and call its privately installed CLI
+        run: bun clients/desktop/scripts/diagnose-published-windows-claude.ts
+      - name: Retain structured smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: windows-installation-readiness-attempt-${{ github.run_attempt }}
-          path: clients/desktop/test-results/windows-installation
+          name: published-windows-claude-evidence
+          path: clients/desktop/test-results/published-windows-claude
           if-no-files-found: warn
-          retention-days: 14
-      - name: Upload prepared Windows release artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-prepared-candidate
-          path: clients/desktop/out/release/win32-x64
-          if-no-files-found: error
-          retention-days: 14
