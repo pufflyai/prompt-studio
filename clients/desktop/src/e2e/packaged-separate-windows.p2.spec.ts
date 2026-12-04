@@ -40,6 +40,12 @@ test("opens only the requested panel tab and moves a project out of its source w
     await expect(tabWindow.getByRole("tablist", { name: "Project tabs" })).toHaveCount(0);
     await expect(tabWindow.locator('iframe[title="Home"]')).toHaveCount(0);
     await expect(terminalTab).toHaveAttribute("aria-selected", "true");
+    await tabWindow.bringToFront();
+    await tabWindow.keyboard.press("ControlOrMeta+p");
+    const palette = tabWindow.getByPlaceholder("Search, or type > to run a command");
+    await expect(palette).toBeFocused();
+    await tabWindow.keyboard.press("Escape");
+    await expect(palette).toBeHidden();
 
     await app.page.bringToFront();
     const second = await createPackagedProject(app, "Second project");

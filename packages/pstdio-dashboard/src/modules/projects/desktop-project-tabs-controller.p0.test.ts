@@ -120,6 +120,24 @@ test("closes a project tab only after the new window is ready", async () => {
   expect(tabs.getActiveWorkbench()).toBe(workbenchOf("second"));
 });
 
+test("a completed move leaves a reopened project tab in its source window", async () => {
+  const { tabs, workbenchOf } = setup({ selected: "first", openIds: ["first", "second"] });
+  const original = workbenchOf("first");
+  const destination = Promise.withResolvers<void>();
+  const moving = tabs.moveToWindow("first", () => destination.promise);
+  tabs.close("first");
+  tabs.select("first");
+  const reopened = workbenchOf("first");
+  expect(reopened).toBeDefined();
+  expect(reopened).not.toBe(original);
+
+  destination.resolve();
+  await moving;
+
+  expect(tabs.getProjectIds()).toEqual(["second", "first"]);
+  expect(tabs.getActiveWorkbench()).toBe(reopened);
+});
+
 test("keeps the original project and workbench if opening its new window fails", async () => {
   const { tabs, workbenchOf } = setup({ selected: "first", openIds: ["first", "second"] });
   const first = workbenchOf("first");

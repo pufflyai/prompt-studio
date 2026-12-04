@@ -42,7 +42,7 @@ export class DesktopProjectTabsController {
   #start: StartDesktopProjectTabsInput | undefined;
   #nextKey = 0;
   #stopWaiting: (() => void) | undefined;
-  readonly #moving = new Set<string>();
+  readonly #moving = new Map<string, symbol>();
   // Released workbenches are disposed after React stops rendering them.
   #released: DesktopProjectWorkbench[] = [];
 
@@ -98,12 +98,13 @@ export class DesktopProjectTabsController {
 
   async moveToWindow(projectId: string, openWindow: (projectId: string) => Promise<void>) {
     if (!this.getProjectIds().includes(projectId) || this.#moving.has(projectId)) return;
-    this.#moving.add(projectId);
+    const move = Symbol();
+    this.#moving.set(projectId, move);
     try {
       await openWindow(projectId);
-      if (this.getProjectIds().includes(projectId)) this.close(projectId);
+      if (this.#moving.get(projectId) === move) this.close(projectId);
     } finally {
-      this.#moving.delete(projectId);
+      if (this.#moving.get(projectId) === move) this.#moving.delete(projectId);
     }
   }
 
@@ -156,6 +157,7 @@ export class DesktopProjectTabsController {
   }
 
   dispose() {
+    this.#moving.clear();
     this.#stopWaiting?.();
     this.#stopWaiting = undefined;
     for (const entry of this.#store.getState().workbenches) this.#queueRelease(entry);
@@ -244,6 +246,10 @@ export class DesktopProjectTabsController {
   #updateTabs(projectIds: readonly string[]) {
     const current = this.getProjectIds();
     if (projectIds.length === current.length && projectIds.every((id, index) => current[index] === id)) return;
+    // Closing a tab invalidates its move, even if the same project is opened again.
+    for (const projectId of this.#moving.keys()) {
+      if (!projectIds.includes(projectId)) this.#moving.delete(projectId);
+    }
     this.#store.setState({ projectIds }, false, "updateProjectTabs");
     void this.#persist({ projectIds: [...projectIds] }).then(
       () => {
