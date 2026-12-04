@@ -67,7 +67,14 @@ test("idle cleanup releases one session while another owner keeps the server ali
   const other = await p.runtime.run(input("b"));
   complete(p, first.agentSessionId!);
   await first.done;
-  expect(await p.runtime.releaseSession("p", "a")).toBe(true);
+  const unsubscribe = p.holdNext("thread/unsubscribe");
+  const releasing = p.runtime.releaseSession("p", "a");
+  await unsubscribe.requested;
+  unsubscribe.reply({ status: "unsubscribed" });
+  p.children[0].emit({ method: "thread/closed", params: { threadId: "unrelated" } });
+  expect(await Promise.race([releasing, Bun.sleep(0).then(() => "pending")])).toBe("pending");
+  p.children[0].emit({ method: "thread/closed", params: { threadId: first.agentSessionId } });
+  expect(await releasing).toBe(true);
   expect(p.calls.filter((call) => call.method === "thread/unsubscribe").map((call) => call.params.threadId)).toEqual([
     first.agentSessionId,
   ]);

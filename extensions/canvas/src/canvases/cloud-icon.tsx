@@ -4,6 +4,7 @@ import { resolveIconComponent } from "@pstdio/ui";
 export type CloudIconName =
   | "cloud"
   | "cloud-off"
+  | "cloud-download"
   | "cloud-upload"
   | "circle-check"
   | "laptop"

@@ -10,8 +10,35 @@ export const ticketRecordId = (storage: ExtensionStorageApi, id: string) =>
 
 export const liveRecord = (record: StorageRecord) => record.exists && !record.deleted;
 
+export const isLegacyTicketAddress = (storage: ExtensionStorageApi, id: string, recordId: string) =>
+  recordId !== ticketRecordId(storage, id);
+
+const storedTicketAtAddress = (record: StorageRecord, legacy: boolean) =>
+  liveRecord(record)
+    ? ((legacy ? (record.value as { value: unknown }).value : record.value) as StoredTicketRecord)
+    : undefined;
+
 /** Read up to 100 tickets by record address, in request order. */
-export const readTicketRows = async (storage: ExtensionStorageApi, recordIds: string[]) =>
-  (await storage.records.readMany(recordIds)).map((record) =>
-    liveRecord(record) ? (record.value as unknown as StoredTicketRecord) : undefined,
-  );
+export const readTicketRows = async (
+  storage: ExtensionStorageApi,
+  rows: { recordId: string; fields: Record<string, unknown> }[],
+) => {
+  const records = await storage.records.readMany(rows.map((row) => row.recordId));
+  const movedCandidates: { index: number; nativeId: string }[] = [];
+  const tickets = records.map((record, index) => {
+    const row = rows[index]!;
+    const nativeId = ticketRecordId(storage, String(row.fields.id));
+    const legacy = row.recordId !== nativeId;
+    const ticket = storedTicketAtAddress(record, legacy);
+    if (!ticket && legacy) movedCandidates.push({ index, nativeId });
+    return ticket;
+  });
+  // An owner can move tickets after indexed selection but before the full-record read.
+  if (movedCandidates.length) {
+    const moved = await storage.records.readMany(movedCandidates.map(({ nativeId }) => nativeId));
+    for (const [index, record] of moved.entries()) {
+      tickets[movedCandidates[index]!.index] = storedTicketAtAddress(record, false);
+    }
+  }
+  return tickets;
+};

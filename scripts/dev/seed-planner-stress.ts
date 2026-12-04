@@ -21,6 +21,7 @@ interface Ticket {
   title: string;
 }
 interface Tag {
+  id: string;
   name: string;
   options: { id: string; name: string }[];
 }
@@ -39,10 +40,13 @@ async function seedPlannerStress(execute: Execute, progress: (count: number) => 
   } while (cursor);
   const tickets = stressTicketsInOrder(existing);
   const { tags } = await execute<{ tags: Tag[] }>("ticket-tag.read");
+  const grouping =
+    tags.find((tag) => tag.name === "Track") ??
+    (await execute<Tag>("ticket-tag.create", { name: "Track", type: "single_select" }));
   const tracks: string[] = [];
   for (const name of trackNames) {
-    const existing = tags.find((tag) => tag.name === "Track")?.options.find((option) => option.name === name);
-    const track = existing ?? (await execute<{ id: string }>("timeline.track.create", { name }));
+    const existing = grouping.options.find((option) => option.name === name);
+    const track = existing ?? (await execute<{ id: string }>("ticket-tag.create-option", { tagId: grouping.id, name }));
     tracks.push(track.id);
   }
   progress(tickets.length);
@@ -56,7 +60,13 @@ async function seedPlannerStress(execute: Execute, progress: (count: number) => 
   if (view) await execute("timeline.views.update", { id: view.id, value });
   else view = await execute<{ id: string; title: string }>("timeline.views.create", { value });
   await execute("timeline.views.default", { id: view.id });
-  return { tickets: tickets.length, matching: focusCount, viewId: view.id, viewTitle: focusViewTitle };
+  return {
+    tickets: tickets.length,
+    matching: focusCount,
+    viewId: view.id,
+    viewTitle: focusViewTitle,
+    groupTagId: grouping.id,
+  };
 }
 
 async function main() {
@@ -85,6 +95,26 @@ async function main() {
   const fixture = await seedPlannerStress(execute, (count) =>
     process.stderr.write(`Planner stress tickets: ${count}/${stressTicketCount}\n`),
   );
+  // Preserve the same five-lane diagnostic fixture through the ordinary grouping preference.
+  const extensionsReply = await fetch(`${baseUrl}/v1/projects/${project.id}/extensions`, { headers });
+  if (!extensionsReply.ok) throw new Error(`Reading extensions failed: HTTP ${extensionsReply.status}`);
+  const { extensions } = (await extensionsReply.json()) as { extensions: { id: string; extensionId: string }[] };
+  const planner = extensions.find(({ extensionId }) => extensionId === "pstdio.planner");
+  if (!planner) throw new Error("Planner is missing from the stress project.");
+  const preferenceUrl = `${baseUrl}/v1/projects/${project.id}/extensions/${planner.id}/preferences/timelineViewState?scope=project`;
+  const preferenceReply = await fetch(preferenceUrl, { headers });
+  if (!preferenceReply.ok) throw new Error(`Reading Timeline preferences failed: HTTP ${preferenceReply.status}`);
+  const preference = (await preferenceReply.json()) as { value?: Record<string, string> };
+  const key = `pstdio.planner.timeline-presentation:${project.id}`;
+  const saved = JSON.parse(preference.value?.[key] ?? "{}");
+  const selected = await fetch(preferenceUrl, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({
+      value: { ...preference.value, [key]: JSON.stringify({ ...saved, groupTagId: fixture.groupTagId }) },
+    }),
+  });
+  if (!selected.ok) throw new Error(`Selecting Timeline grouping failed: HTTP ${selected.status}`);
   const timelineUrl = `${connection.dashboardUrl.replace(/\/$/, "")}/projects/${project.id}/extensions/pstdio.pstdio-planner/ticket-timeline`;
   process.stdout.write(
     `${JSON.stringify({ ...fixture, projectId: project.id, timelineUrl, seedMs: Math.round(performance.now() - start) })}\n`,
