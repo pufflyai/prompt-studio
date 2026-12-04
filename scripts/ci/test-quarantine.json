@@ -777,5 +777,20 @@
     ],
     "removalCriteria": "Diagnose why the live home root notification or preparation worker did not settle during initial attachment on Darwin arm64. The unchanged filesystem/Worker test and covered root-watcher, installed-runtime and preparation code passed dry-run candidate 84de163ca912756a95ff4f8bec6532671f7029a5 in 419.03 ms, then timed out after 30014.62 ms in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401. Restore this parameterized case after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving removed-project ownership, live-home notification and disposal assertions, the original workload and 30000 ms case allowance. The worker-replacement variant remains in the stable lane. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
     "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/services/relay/extension-owner.p1.test.ts",
+    "name": "access renewal skips unchanged mounts with full watch coverage",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1460",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47190699611/job/144571478423",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47424849453/job/145373819792",
+      "https://github.com/pufflyai/prompt-studio/pull/2751#issuecomment-7425971332"
+    ],
+    "removalCriteria": "Diagnose the extra mount refresh across complete-watch access renewal on Darwin arm64. The unchanged test and covered Relay, mount, watcher and extension runtime code passed dry-run candidates bb4a390275f05e75611aab5f0ee9e08dd81b2f17 in 3697.29 ms and 6e67a6734aa6db183f81109e3d65f4599d237694 in 4107.72 ms, then expected 2 refreshes but received 3 after 2156.65 ms in local review run-RMsDLg at source 4cedf916497b27a98c6a15880a339b419c1434fd. Restore this exact case after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving full watch coverage, zero renewal rescans, continued live file publication, the original workload and 15000 ms case allowance. Other platforms and the incomplete-watch variant remain stable. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
+    "failureMessageIncludes": ["expect(received).toBe(expected)", "Expected: 2", "Received: 3"]
   }
 ]
