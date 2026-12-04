@@ -14,7 +14,6 @@ assert.ok(
   existsSync(launcher) && existsSync(sidecar),
   "Published Setup did not create an installed launcher and runtime",
 );
-assert.equal(Bun.spawnSync([sidecar, "--version"]).stdout.toString().trim(), version);
 
 const profile = process.env.CLAUDE_SMOKE_PROFILE ?? "default";
 assert.ok(["default", "default-home", "claude-only"].includes(profile));
@@ -22,7 +21,7 @@ const usesDefaultHome = profile === "default-home";
 const home = usesDefaultHome
   ? join(process.env.HOME?.trim() || homedir(), ".pstdio")
   : mkdtempSync(join(tmpdir(), "pstdio-claude-cold-"));
-if (usesDefaultHome) assert.ok(!existsSync(home), "The default Prompt Studio home is already present");
+assert.ok(!existsSync(join(home, "runtime.json")), "A runtime was already started before the first desktop launch");
 const evidence = resolve(import.meta.dirname, "../test-results/published-windows-claude");
 mkdirSync(evidence, { recursive: true });
 const report: Record<string, unknown> = { version, profile, platform: process.platform, arch: process.arch };

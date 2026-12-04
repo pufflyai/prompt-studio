@@ -40,6 +40,8 @@ jobs:
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Pufflig AB,' -or -not $signature.TimeStamperCertificate) { throw 'Setup signature or timestamp failed validation' }
           Write-Host ('Verified SHA-256 and Authenticode for ' + $asset)
           if (Test-Path (Join-Path $env:LOCALAPPDATA 'PromptStudio')) { throw 'Existing Prompt Studio install found' }
+          $profileHome = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
+          if (Test-Path (Join-Path $profileHome '.pstdio')) { throw 'Prompt Studio user state existed before Setup' }
           $process = Start-Process -FilePath $setup -ArgumentList '--silent' -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw ('Setup exited with ' + $process.ExitCode) }
       - name: Enable the Claude harness and call its privately installed CLI
