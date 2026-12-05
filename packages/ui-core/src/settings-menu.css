@@ -1,0 +1,93 @@
+.pstdio-settings-menu {
+  box-sizing: border-box;
+  container-type: inline-size;
+  inline-size: min(100%, var(--pstdio-content-width));
+  margin-inline: auto;
+  padding-inline: var(--pstdio-space-xl);
+  color: var(--ui-foreground);
+
+  & :where(h1, h2, p) {
+    margin: 0;
+  }
+
+  & > header h1 {
+    font-size: calc(var(--pstdio-font-title) * 1.2);
+    font-weight: var(--pstdio-font-medium);
+    line-height: var(--pstdio-leading-tight);
+  }
+
+  & > header p,
+  & .pstdio-setting-description {
+    margin-block-start: var(--pstdio-space-xs);
+    color: var(--ui-muted-foreground);
+    line-height: var(--pstdio-leading-content);
+  }
+
+  & section {
+    margin-block-start: calc(var(--pstdio-space-2xl) * 2);
+  }
+
+  & section > h2 {
+    padding-block-end: var(--pstdio-space-xl);
+    font-size: var(--ui-font-size);
+    font-weight: var(--pstdio-font-medium);
+  }
+}
+
+.pstdio-setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(46%);
+  align-items: center;
+  gap: var(--pstdio-space-xl);
+  padding-block: var(--pstdio-space-xl);
+  border-block-start: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+
+  & label {
+    font-weight: var(--pstdio-font-medium);
+  }
+  & .pstdio-setting-description {
+    max-inline-size: 64ch;
+  }
+
+  @container (max-width: 28rem) {
+    &:is([data-kind="selection"], [data-kind="action"]) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--pstdio-space-md);
+      & .pstdio-setting-control {
+        justify-self: start;
+      }
+    }
+  }
+}
+
+.pstdio-setting-control {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: var(--pstdio-space-md);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+
+  & code,
+  & [data-slot="select-value"] {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & code {
+    padding: 0;
+    background: transparent;
+    color: var(--ui-muted-foreground);
+    font-size: var(--pstdio-font-small);
+  }
+
+  & [data-slot="select-trigger"] {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  & [data-slot="button"] {
+    flex-shrink: 0;
+  }
+}

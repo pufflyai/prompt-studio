@@ -4,7 +4,7 @@ import { createWorkbench } from "../../core";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 export default {
-  title: "Product/Workbench/Extension surfaces",
+  title: "UI V1/Product/Workbench/Extension surfaces",
   fullscreen: true,
   description:
     "Performance expands in project navigation. Runs and Shape Art own native attached menus with their declared icons.",

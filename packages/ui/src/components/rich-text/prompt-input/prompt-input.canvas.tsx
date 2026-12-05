@@ -5,7 +5,7 @@ import { PromptEditor, type PromptEditorProps } from "./prompt-input";
 import { generateEditorStateFromString } from "./utils";
 
 const meta: CanvasMeta<typeof PromptEditor> = {
-  title: "Design system/Patterns/Editors/Prompt editor/Overview",
+  title: "UI V1/Design system/Patterns/Editors/Prompt editor/Overview",
   component: PromptEditor,
   args: {
     defaultState: JSON.stringify(generateEditorStateFromString()),

@@ -33,7 +33,7 @@ const attributes: AttributeDescriptor[] = [
   },
 ];
 const meta: CanvasMeta = {
-  title: "Design system/Patterns/Kanban renderer/Display menu",
+  title: "UI V1/Design system/Patterns/Kanban renderer/Display menu",
 };
 export default meta;
 type Story = CanvasFrame;

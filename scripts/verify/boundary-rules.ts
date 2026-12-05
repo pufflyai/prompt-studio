@@ -21,6 +21,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "pstdio-sync": ["pstdio-sync-contracts", "storage-scale-fixture"],
   "pstdio-file-types": [],
   "pstdio-theme": [],
+  "@pstdio/ui-core": ["@pstdio/canvas", "base-themes", "pstdio-theme"],
   "pstdio-paths": [],
   "pstdio-logging": ["pstdio-paths"],
   "pstdio-db": [
@@ -167,7 +168,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-scripts",
   ],
   "@pstdio/landing-page": ["@pstdio/canvas", "@pstdio/ui"],
-  "design-studies": ["@pstdio/canvas", "@pstdio/ui"],
+  "design-studies": ["@pstdio/canvas", "@pstdio/ui", "@pstdio/ui-core"],
 };
 
 // Extensions may only consume the public authoring surface.
@@ -192,6 +193,8 @@ export const FORBIDDEN_FOLDER_SPECIFIERS: Record<string, { folder: string; speci
 export const DEFAULT_PRIVATE_EXPORT_LIMIT = 2;
 export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
   // These are ownership boundaries, not file-level escape hatches.
+  // Foundation plus separately imported recipes and editor and visualization engines (PS-1458).
+  "@pstdio/ui-core": 15,
   // Operator API, token verification and isolated service fixtures.
   "pstdio-account-manager": 3,
   // Root, records, text, relay, encryption, presence and append-only logs.

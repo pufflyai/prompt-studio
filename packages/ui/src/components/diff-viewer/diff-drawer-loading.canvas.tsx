@@ -16,7 +16,7 @@ const loadingDiffs: Diff[] = [
   },
 ];
 const meta: CanvasMeta<typeof DiffDrawer> = {
-  title: "Design system/Patterns/Diff/Diff panel/Loading",
+  title: "UI V1/Design system/Patterns/Diff/Diff panel/Loading",
   component: DiffDrawer,
   fullscreen: true,
   decorators: [

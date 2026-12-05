@@ -27,7 +27,7 @@ const controls = workflowSettingsControls({
   missingStatusIds: [],
 });
 const meta: CanvasMeta<typeof ParamEditor> = {
-  title: "Extensions/Planner/Workflow settings",
+  title: "Extensions/Project Planner/Workflow settings",
   component: ParamEditor,
   args: { variant: "small", groups: controls.groups, defaultValues: controls.values },
 };

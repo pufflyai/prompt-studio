@@ -1,0 +1,87 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { openCanvasPreview } from "../preview";
+
+const startDividerDrag = async (page: Page, divider: Locator, dx: number, dy: number) => {
+  const bounds = (await divider.boundingBox())!;
+  // The Canvas zoom controls sit below the frame at its horizontal center.
+  const x = bounds.x + bounds.width * (dx === 0 ? 0.25 : 0.5);
+  const y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 6 });
+};
+
+const bottomTabs = "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#BottomTabs";
+
+test("reopen the navigation, side, and bottom panels from their closed dividers", async ({ page }) => {
+  const preview = await openCanvasPreview(page, bottomTabs);
+  const draft = preview.getByRole("textbox", { name: "Retained draft" });
+  await draft.fill("Keep the unsaved bottom panel draft");
+
+  const panels = [
+    { divider: "Resize sidenav", panel: "Sidenav", dx: 240, dy: 0 },
+    { divider: "Resize Side Panel", panel: "Side Panel", dx: -350, dy: 0 },
+    { divider: "Resize Secondary Panel", panel: "Bottom Panel", dx: 0, dy: -180 },
+  ];
+
+  for (const { divider, panel, dx, dy } of panels) {
+    const hide = preview.getByRole("button", { name: `Hide ${panel}`, exact: true });
+    const show = preview.getByRole("button", { name: `Show ${panel}`, exact: true });
+    if (await hide.isVisible()) await hide.click();
+    await expect(show).toBeVisible();
+    const separator = preview.getByRole("separator", { name: divider, exact: true });
+    await expect(separator).toHaveAttribute("aria-valuenow", "0");
+    const root = separator.locator("..");
+    await root.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
+
+    await separator.click();
+    await expect(show).toBeVisible();
+    await startDividerDrag(page, separator, dx, dy);
+    const releasedSize = await separator.evaluate(
+      async (element, dimension: "height" | "width") => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        const panelId = element.getAttribute("aria-controls")!.split(" ")[0]!;
+        const panel = element.ownerDocument.getElementById(panelId)!;
+        if (getComputedStyle(panel).visibility !== "visible") return 0;
+        return Math.round(panel.getBoundingClientRect()[dimension]);
+      },
+      dx === 0 ? "height" : "width",
+    );
+    expect(releasedSize).toBeGreaterThan(0);
+    await expect(show).toBeVisible();
+    await page.mouse.up();
+    await expect(hide).toBeVisible();
+    await expect(separator).toHaveAttribute("aria-valuenow", String(releasedSize));
+  }
+
+  const bottom = preview.getByRole("separator", { name: "Resize Secondary Panel", exact: true });
+  const bottomSize = await bottom.getAttribute("aria-valuenow");
+  await bottom.press("Home");
+  await expect(bottom).toHaveAttribute("aria-valuenow", "0");
+  await bottom.press("ArrowUp");
+  await expect(bottom).toHaveAttribute("aria-valuenow", bottomSize!);
+  await expect(draft).toHaveValue("Keep the unsaved bottom panel draft");
+
+  await preview.getByRole("button", { name: "Enter Main fullscreen" }).click();
+  for (const { divider } of panels) {
+    await expect(preview.getByRole("separator", { name: divider, exact: true })).toBeHidden();
+  }
+});
+
+test("reopen Side when the navigation divider shares its edge", async ({ page }) => {
+  const preview = await openCanvasPreview(page, bottomTabs);
+  await preview.locator('[data-workbench-region="sidenav"]').click({ button: "right" });
+  await preview.getByRole("menuitem", { name: "Move panel to right", exact: true }).click();
+  await preview.getByRole("button", { name: "Hide Sidenav" }).click();
+
+  const side = preview.getByRole("separator", { name: "Resize Side Panel", exact: true });
+  await expect(side).toHaveAttribute("aria-valuenow", "0");
+  await side.hover();
+  await startDividerDrag(page, side, -350, 0);
+  await page.mouse.up();
+
+  await expect(preview.getByRole("button", { name: "Hide Side Panel" })).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Show Sidenav" })).toBeVisible();
+});

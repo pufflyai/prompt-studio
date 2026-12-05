@@ -73,6 +73,6 @@ export const PinSessions = () => {
 };
 
 export default {
-  title: "Product/Workbench/Navigation/Tree/Session pinning",
+  title: "UI V1/Product/Workbench/Navigation/Tree/Session pinning",
   description: "Drag a session into Pinned or onto a session that is already pinned.",
 } satisfies CanvasMeta;

@@ -1,6 +1,6 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { TreeList } from "./tree-list";
 
@@ -25,7 +25,6 @@ const EditableGroup = (props: { editing?: boolean }) => {
                   label,
                   nodes: [{ id: "notes", label: "Meeting notes" }],
                   contextMenuItems: menuItems,
-                  actions: [{ id: "group-actions", label: "Group actions", icon: <Ellipsis />, menuItems }],
                   inlineInput: editing
                     ? {
                         ariaLabel: "Group name",
@@ -48,7 +47,7 @@ const EditableGroup = (props: { editing?: boolean }) => {
   );
 };
 const meta = {
-  title: "Design system/Components/Data display/Tree list/Groups",
+  title: "UI V1/Design system/Components/Data display/Tree list/Groups",
   component: EditableGroup,
   description:
     "Named sections support inline renaming and shared context actions. Hosts own group persistence and membership.",

@@ -5,13 +5,13 @@ import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 import { Tooltip } from "./tooltip";
 
 const meta = {
-  title: "Design system/Components/Overlays/Tooltip",
+  title: "UI V1/Design system/Components/Overlays/Tooltip",
   component: Tooltip,
   description:
     "Tooltips wait 380 ms on the first hover. Pass overflowRef for a label tooltip that is useful only when its text is clipped. The tooltip updates when the label or its available width changes. Keyboard focus uses the shared tooltip behavior.",
 } satisfies CanvasMeta<typeof Tooltip>;
 export default {
-  title: "Design system/Components/Overlays/Tooltip",
+  title: "UI V1/Design system/Components/Overlays/Tooltip",
   description:
     "Tooltips wait 380 ms on the first hover. Pass overflowRef for a label tooltip that is useful only when its text is clipped. The tooltip updates when the label or its available width changes. Keyboard focus uses the shared tooltip behavior.",
   fullscreen: true,

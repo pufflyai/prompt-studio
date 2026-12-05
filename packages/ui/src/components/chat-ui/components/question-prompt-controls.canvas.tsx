@@ -57,7 +57,7 @@ function QuestionForm(props: QuestionFormProps) {
   );
 }
 const meta: CanvasMeta<typeof QuestionForm> = {
-  title: "Design system/Patterns/Chat/Question form",
+  title: "UI V1/Design system/Patterns/Chat/Question form",
   component: QuestionForm,
   decorators: [
     (Story) => (

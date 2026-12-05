@@ -5,7 +5,7 @@ import { Workbench } from "../workbench/workbench";
 import { createResourcePagesWorkbench } from "./resource-pages.fixture";
 
 export default {
-  title: "Product/Workbench/Panels/Movable resource pages",
+  title: "UI V1/Product/Workbench/Panels/Movable resource pages",
   description:
     "Open Collection to switch views in its tab tray beneath the page breadcrumb. Open a record from Home to compare the standalone page.",
   fullscreen: true,

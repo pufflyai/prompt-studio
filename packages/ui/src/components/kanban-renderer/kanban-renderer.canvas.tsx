@@ -7,7 +7,7 @@ import { CreateFormWrapper, Wrapper } from "./kanban-renderer-story-wrappers";
 import type { KanbanRendererSavedView, ViewMode } from "./types";
 
 const meta: CanvasMeta<typeof KanbanRenderer> = {
-  title: "Design system/Patterns/Kanban renderer/Overview",
+  title: "UI V1/Design system/Patterns/Kanban renderer/Overview",
   component: KanbanRenderer,
   fullscreen: true,
 };

@@ -44,7 +44,7 @@ const createCrowdedWorkbench = () => {
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Panels/Crowded panel tabs",
+  title: "UI V1/Product/Workbench/Panels/Crowded panel tabs",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

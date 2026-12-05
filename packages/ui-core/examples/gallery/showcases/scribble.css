@@ -1,0 +1,87 @@
+.notebook-workspace {
+  height: 100%;
+}
+.notebook-tree {
+  margin-top: 16px;
+}
+.notebook-page {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: clamp(24px, 6%, 72px);
+  color: var(--ui-foreground);
+}
+.notebook-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--studio-muted);
+  border-bottom: 1px solid var(--studio-rule);
+  padding: 0 0 14px;
+  margin-bottom: 24px;
+}
+.notebook-page h1 {
+  font:
+    500 clamp(32px, 5vw, 65px) / 1.13 Georgia,
+    serif;
+  letter-spacing: -0.05em;
+  margin: 0 0 18px;
+}
+.notebook-page h1 button {
+  all: unset;
+  cursor: text;
+}
+.notebook-page h1 button:focus-visible {
+  outline: 2px solid var(--ui-ring);
+}
+.notebook-page [contenteditable] {
+  border: 0;
+  padding: 0;
+  font:
+    16px / 1.75 Georgia,
+    serif;
+  min-height: 180px;
+}
+.notebook-page [contenteditable] h2 {
+  font:
+    600 22px / 1.3 Georgia,
+    serif;
+}
+.notebook-page [contenteditable] :is(h2, p, ul) {
+  margin-block: 0 1em;
+}
+
+.notebook-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+  margin-top: 16px;
+  border-top: 1px solid var(--studio-rule);
+  font-size: 12px;
+  color: var(--studio-muted);
+}
+
+@media (max-width: 856px) {
+  .studio-nav:has(.notebook-tree) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 12px;
+    padding: 6px;
+    align-content: start;
+  }
+  .studio-nav:has(.notebook-tree) h2 {
+    padding: 0;
+    font-size: 15px;
+  }
+  .notebook-tree {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}
+
+.notebook-desk-action {
+  margin-inline-start: auto;
+}

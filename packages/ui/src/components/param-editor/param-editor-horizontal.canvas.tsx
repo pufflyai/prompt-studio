@@ -4,12 +4,12 @@ import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 import { ParamEditorHorizontal } from "./param-editor-horizontal";
 
 const meta = {
-  title: "Design system/Patterns/Parameter editor/Horizontal layout",
+  title: "UI V1/Design system/Patterns/Parameter editor/Horizontal layout",
   component: ParamEditorHorizontal,
   fullscreen: true,
 } satisfies CanvasMeta<typeof ParamEditorHorizontal>;
 export default {
-  title: "Design system/Patterns/Parameter editor/Horizontal layout",
+  title: "UI V1/Design system/Patterns/Parameter editor/Horizontal layout",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

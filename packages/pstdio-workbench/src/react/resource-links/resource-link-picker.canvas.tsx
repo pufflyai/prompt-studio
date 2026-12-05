@@ -3,7 +3,7 @@ import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { ResourceLinkPicker } from "./resource-link-picker";
 
 const meta = {
-  title: "Product/Workbench/Resource links/Resource link picker",
+  title: "UI V1/Product/Workbench/Resource links/Resource link picker",
   component: ResourceLinkPicker,
   args: {
     excludeKey: "",

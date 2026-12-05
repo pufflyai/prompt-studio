@@ -47,7 +47,7 @@ const buttonModePreviews: ButtonModePreview[] = [
   { id: "pstdio-dark", label: "Dark mode", mode: "dark" },
 ];
 const meta: CanvasMeta<typeof Button> = {
-  title: "Design system/Components/Forms/Button",
+  title: "UI V1/Design system/Components/Forms/Button",
   component: Button,
   decorators: [
     (Story: StoryFn) => (
@@ -58,7 +58,7 @@ const meta: CanvasMeta<typeof Button> = {
   ],
 };
 export default {
-  title: "Design system/Components/Forms/Button",
+  title: "UI V1/Design system/Components/Forms/Button",
   fullscreen: true,
 };
 const Variants = {

@@ -301,7 +301,7 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
   );
 };
 export default {
-  title: "Product/Workbench/Navigation/Sessions and tabs",
+  title: "UI V1/Product/Workbench/Navigation/Sessions and tabs",
   component: SessionNavigation,
   fullscreen: true,
 } satisfies CanvasMeta;

@@ -28,7 +28,10 @@ const tree = defineView({
           id: "canvases",
           label: "UI Canvas",
           collapsible: false,
-          nodes: canvasTree(ctx.projectId, build.status === "ready" ? build.manifest.canvases : []),
+          nodes:
+            build.status === "ready"
+              ? canvasTree(ctx.projectId, build.manifest.canvases, build.manifest.rootOrder)
+              : [],
         },
       ];
     },

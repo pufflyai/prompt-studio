@@ -123,7 +123,7 @@ const DashboardParamFieldsPreview = () => {
   );
 };
 const meta = {
-  title: "Product/Commands/Project parameters",
+  title: "UI V1/Product/Commands/Project parameters",
   component: DashboardParamFieldsPreview,
   fullscreen: true,
 } satisfies CanvasMeta<typeof DashboardParamFieldsPreview>;

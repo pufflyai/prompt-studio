@@ -41,7 +41,7 @@ const PlanDecision = (props: ChatPanelProps) => {
   );
 };
 const meta: CanvasMeta<typeof ChatPanel> = {
-  title: "Design system/Patterns/Chat/Composer decision",
+  title: "UI V1/Design system/Patterns/Chat/Composer decision",
   component: ChatPanel,
   render: (args) => <PlanDecision {...args} />,
   args: {

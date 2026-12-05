@@ -1,11 +1,12 @@
 import { luminance } from "./color";
+import type { UiCoreGeometry } from "./ui-core-geometry";
 
 export type ThemeMode = "light" | "dark";
 
 export interface VsCodeColorTheme {
   type?: string;
   colors?: Record<string, string>;
-  pstdio?: { colors?: Record<string, string> };
+  pstdio?: { colors?: Record<string, string>; uiCore?: UiCoreGeometry };
   tokenColors?: { scope?: string | string[]; settings?: { foreground?: string; fontStyle?: string } }[];
 }
 

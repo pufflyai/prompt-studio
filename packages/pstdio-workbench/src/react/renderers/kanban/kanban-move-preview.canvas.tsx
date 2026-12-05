@@ -73,7 +73,7 @@ const DeferredMove = (props: { viewMode?: "board" | "list" }) => {
     </WorkbenchThemeProvider>
   );
 };
-const meta: CanvasMeta = { title: "Product/Workbench/Views/Kanban/Move preview" };
+const meta: CanvasMeta = { title: "UI V1/Product/Workbench/Views/Kanban/Move preview" };
 export default meta;
 export const MoveBeforeSave: CanvasFrame = {
   id: "renderers-kanban-move-preview--move-before-save",

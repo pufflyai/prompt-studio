@@ -66,7 +66,7 @@ const config: KanbanRendererCreateRowConfig = {
   labels,
 };
 const meta = {
-  title: "Design system/Patterns/Kanban renderer/Create dialog",
+  title: "UI V1/Design system/Patterns/Kanban renderer/Create dialog",
   component: KanbanRendererCreateDialog,
   fullscreen: true,
 } satisfies CanvasMeta<typeof KanbanRendererCreateDialog>;

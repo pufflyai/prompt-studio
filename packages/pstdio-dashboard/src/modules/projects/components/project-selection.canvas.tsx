@@ -64,7 +64,7 @@ const ProjectSelectionStory = (props: { platform?: string }) => {
   );
 };
 const meta = {
-  title: "Product/Projects/Project picker",
+  title: "UI V1/Product/Projects/Project picker",
   component: ProjectSelectionStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof ProjectSelectionStory>;

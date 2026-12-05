@@ -4,7 +4,7 @@ import { Workbench } from "@pstdio/workbench/react";
 import { useEffect, useState } from "react";
 import { createDesktopUpgrade, DesktopUpgradeConfirmation } from "../desktop-upgrade";
 
-export default { title: "Product/Desktop/Upgrade", fullscreen: true };
+export default { title: "UI V1/Product/Desktop/Upgrade", fullscreen: true };
 
 export const UpgradeEntryPoints = () => {
   const [state, setState] = useState<"current" | "downloading" | "ready" | "installed">("current");

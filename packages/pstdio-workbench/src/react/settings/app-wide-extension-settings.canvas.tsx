@@ -76,7 +76,7 @@ const AppWideSettings = (props: { projectId: string }) => {
   return <Workbench workbench={workbench} />;
 };
 const meta = {
-  title: "Product/Workbench/Settings/App-wide extension settings",
+  title: "UI V1/Product/Workbench/Settings/App-wide extension settings",
   component: AppWideSettings,
   args: { projectId: "first-project" },
   decorators: [

@@ -108,7 +108,7 @@ function MilestoneHeaderStory(props: {
   );
 }
 const meta: CanvasMeta<typeof MilestoneHeaderStory> = {
-  title: "Extensions/Planner/Milestone header",
+  title: "Extensions/Project Planner/Milestone header",
   component: MilestoneHeaderStory,
   args: { state: "forecast" },
 };

@@ -43,7 +43,7 @@ const CatalogConnectionRecovery = () => {
 };
 
 export default {
-  title: "Product/Settings/Extensions/Connection recovery",
+  title: "UI V1/Product/Settings/Extensions/Connection recovery",
   component: CatalogConnectionRecovery,
   description:
     "Displayed catalog reads recover quietly. Hiding the page stops its retries; imperative query errors still settle normally.",

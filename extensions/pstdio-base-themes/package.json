@@ -3,9 +3,13 @@
   "version": "0.46.1",
   "displayName": "Themes",
   "icon": "Palette",
-  "description": "Bundled color themes (Monokai, Solarized, Dracula) and the Seti file icon theme.",
+  "description": "Bundled color themes including Monokai, Solarized, Dracula, Windows 98, and 8-bit, and the Seti file icon theme.",
   "publisher": "pstdio",
   "main": "./extension.ts",
+  "exports": {
+    "./8-bit.json": "./themes/8-bit-color-theme.json",
+    "./windows-98.json": "./themes/windows-98-color-theme.json"
+  },
   "files": [
     "extension.ts",
     "themes",

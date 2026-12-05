@@ -591,6 +591,38 @@ The runtime and public UI importer share one pure theme converter.
 It supplies application roles from VS Code colors, then applies `pstdio.colors`
 overrides. Editor colors and syntax rules go to Monaco separately.
 
+UI Core previews and components also read `pstdio.uiCore`. Use `fontFamily` for
+the interface and `monoFontFamily` for code and keyboard hints. Each is an
+ordered array of installed font names ending with a generic fallback. Use
+`fontSize` for body text and `titleSize`, `headingSize`, `subtitleSize`,
+`labelSize`, or `captionSize` to override a size in CSS pixels. Set
+`buttonRadius` in CSS pixels to shape buttons independently of base items. Use
+`inputBorderStyle: "inset"` for recessed inputs. The input background comes
+from `pstdio.colors["bg.input"]` or VS Code's `input.background`. Set
+`pstdio.colors["border.input.dark"]` and `pstdio.colors["border.input.light"]`
+to control the bevel edges.
+
+```json
+{
+  "pstdio": {
+    "uiCore": {
+      "fontFamily": ["Tahoma", "Arial", "sans-serif"],
+      "monoFontFamily": ["Courier New", "monospace"],
+      "inputBorderStyle": "inset",
+      "borderWidth": 2
+    },
+    "colors": {
+      "bg.input": "#FFFFFF",
+      "border.input.dark": "#666666",
+      "border.input.light": "#FFFFFF"
+    }
+  }
+}
+```
+
+The **Foundation (UI Core) → Theme** canvas shows theme tokens in the
+**Colors**, **Typography**, and **Spacing & radius** frames.
+
 Normal control selection uses a tint of the app foreground over its background.
 `editor.selectionBackground` remains an editor text-selection color; it does not
 set pressed buttons or selected navigation rows. Primary buttons derive missing

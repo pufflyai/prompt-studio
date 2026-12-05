@@ -3,7 +3,7 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { TreeList } from "./tree-list";
 
 const meta = {
-  title: "Design system/Components/Data display/Tree list/Footer",
+  title: "UI V1/Design system/Components/Data display/Tree list/Footer",
   component: TreeList,
 } satisfies CanvasMeta<typeof TreeList>;
 export default meta;

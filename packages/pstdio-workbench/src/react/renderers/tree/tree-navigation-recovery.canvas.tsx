@@ -64,7 +64,7 @@ const NavigationRecovery = (props: { initialFailure: boolean }) => {
   return <WorkbenchStory workbench={workbench} />;
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Tree/Navigation recovery",
+  title: "UI V1/Product/Workbench/Navigation/Tree/Navigation recovery",
   component: NavigationRecovery,
   args: { initialFailure: false },
   fullscreen: true,

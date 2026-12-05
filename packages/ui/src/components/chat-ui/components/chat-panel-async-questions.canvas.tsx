@@ -5,7 +5,7 @@ import { ChatPanel } from "./chat-panel";
 import type { SessionMessage } from "./message-types";
 
 const meta: CanvasMeta<typeof ChatPanel> = {
-  title: "Design system/Patterns/Chat/Chat panel/Async questions",
+  title: "UI V1/Design system/Patterns/Chat/Chat panel/Async questions",
   component: ChatPanel,
 };
 export default meta;

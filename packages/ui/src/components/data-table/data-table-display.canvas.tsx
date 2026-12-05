@@ -5,7 +5,7 @@ import { DataTable } from "./data-table";
 
 const data = Array.from({ length: 24 }, (_, index) => ({ Name: `Item ${index + 1}`, Amount: index + 1 }));
 const meta: CanvasMeta<typeof DataTable> = {
-  title: "Design system/Components/Data display/Data table/Display settings",
+  title: "UI V1/Design system/Components/Data display/Data table/Display settings",
   component: DataTable,
   decorators: [
     (Story) => (
@@ -17,7 +17,7 @@ const meta: CanvasMeta<typeof DataTable> = {
   args: { data, initialPageSize: 10 },
 };
 export default {
-  title: "Design system/Components/Data display/Data table/Display settings",
+  title: "UI V1/Design system/Components/Data display/Data table/Display settings",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof DataTable>;

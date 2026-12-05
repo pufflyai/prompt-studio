@@ -4,7 +4,7 @@ import { useState } from "react";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { ResourceLinkProgress } from "./resource-link-progress";
 
-export default { title: "Product/Workbench/Resource links/Link changes" };
+export default { title: "UI V1/Product/Workbench/Resource links/Link changes" };
 
 export const LinkChangeFeedback = () => {
   const [state, setState] = useState<"idle" | "pending" | "unconfirmed">("idle");

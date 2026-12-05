@@ -8,12 +8,12 @@ import type { DataTableProps, DataTableSavedView, DataTableViewsSource, RowData 
 import { useDataTableViewStore } from "./use-data-table-view";
 
 const meta: CanvasMeta<typeof DataTable> = {
-  title: "Design system/Patterns/Data table/View controls",
+  title: "UI V1/Design system/Patterns/Data table/View controls",
   component: DataTable,
   fullscreen: true,
 };
 export default {
-  title: "Design system/Patterns/Data table/View controls",
+  title: "UI V1/Design system/Patterns/Data table/View controls",
   fullscreen: true,
 };
 type Story = CanvasFrame;

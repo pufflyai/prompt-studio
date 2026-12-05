@@ -9,7 +9,7 @@ const SingleEditorExample = () => {
   return <MarkdownEditor defaultState="" collaboration={{ document }} placeholder="Start typing collaboratively…" />;
 };
 const meta = {
-  title: "Design system/Patterns/Editors/Collaborative Markdown editor",
+  title: "UI V1/Design system/Patterns/Editors/Collaborative Markdown editor",
   component: SingleEditorExample,
 } satisfies CanvasMeta<typeof SingleEditorExample>;
 export default meta;

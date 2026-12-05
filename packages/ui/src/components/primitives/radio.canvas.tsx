@@ -5,7 +5,7 @@ import { Radio, RadioGroup } from "@/components/primitives/radio";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 
 const meta = {
-  title: "Design system/Components/Forms/Radio",
+  title: "UI V1/Design system/Components/Forms/Radio",
   component: Radio,
   decorators: [
     (Story: () => ReactNode) => (
@@ -18,7 +18,7 @@ const meta = {
   ],
 } satisfies CanvasMeta<typeof Radio>;
 export default {
-  title: "Design system/Components/Forms/Radio",
+  title: "UI V1/Design system/Components/Forms/Radio",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

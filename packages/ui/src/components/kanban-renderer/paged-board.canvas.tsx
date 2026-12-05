@@ -65,7 +65,7 @@ const PagedBoard = () => {
   );
 };
 const meta = {
-  title: "Design system/Patterns/Kanban renderer/Paged board",
+  title: "UI V1/Design system/Patterns/Kanban renderer/Paged board",
   component: PagedBoard,
   fullscreen: true,
 } satisfies CanvasMeta<typeof PagedBoard>;

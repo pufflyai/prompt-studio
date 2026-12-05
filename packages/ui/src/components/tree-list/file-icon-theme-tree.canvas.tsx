@@ -7,7 +7,7 @@ import { TreeList } from "./tree-list";
 import type { TreeListSection } from "./tree-list.types";
 
 const meta: CanvasMeta<typeof TreeList> = {
-  title: "Design system/Components/Data display/File icon theme tree",
+  title: "UI V1/Design system/Components/Data display/File icon theme tree",
   component: TreeList,
 };
 export default meta;

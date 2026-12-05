@@ -6,7 +6,7 @@ import { mermaidFixtures } from "./mermaid-fixtures";
 import { MermaidRenderer } from "./mermaid-renderer";
 
 const meta: CanvasMeta<typeof MermaidRenderer> = {
-  title: "Design system/Patterns/Editors/Mermaid renderer",
+  title: "UI V1/Design system/Patterns/Editors/Mermaid renderer",
   component: MermaidRenderer,
   decorators: [
     (Story) => (

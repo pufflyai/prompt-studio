@@ -3,7 +3,7 @@ import type { ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import { useState } from "react";
 import { NativeChatWorkspace } from "./native-chat-workspace";
 
-export default { title: "Renderers/Native chat workspace" };
+export default { title: "UI V1/Renderers/Native chat workspace" };
 
 export const WorkspaceAvailability = () => {
   const [enabled, setEnabled] = useState(false);

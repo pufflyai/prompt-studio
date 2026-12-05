@@ -175,7 +175,7 @@ const CollaborationScene = (props: {
 };
 
 const meta = {
-  title: "Design system/Patterns/Editors/Markdown editor/Collaboration",
+  title: "UI V1/Design system/Patterns/Editors/Markdown editor/Collaboration",
   component: MarkdownEditor,
 } satisfies CanvasMeta<typeof MarkdownEditor>;
 export default meta;

@@ -1,4 +1,4 @@
-import { Box, Grid, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Box, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
 import { createWorkbench, type WorkbenchCore, type WorkbenchPanelRenderInput } from "../../core";
 import { WorkbenchIcon } from "../../react";
@@ -12,7 +12,8 @@ const store = createShowcaseStore({ playing: true, likedIds: ["paper-moon"], que
 const Artwork = (props: { size?: string; track: BoomboxTrack }) => (
   <Box
     flexShrink={0}
-    boxSize={props.size ?? "12"}
+    w={props.size ?? "12"}
+    aspectRatio="1"
     borderRadius="md"
     bgGradient="to-br"
     gradientFrom={`${props.track.tint}.500`}
@@ -53,114 +54,96 @@ const Playlist = (props: { input: WorkbenchPanelRenderInput }) => {
           <Text textStyle="paragraph/S/semibold">Ari Park · 5 songs · 19 min</Text>
         </Stack>
       </HStack>
-      <Grid flex="1" minH="0" gridTemplateColumns={{ base: "minmax(0, 1fr)", xl: "minmax(0, 1fr) 18rem" }}>
-        <Stack overflowY="auto" gap="xs" px={{ base: "md", md: "xl" }} py="lg">
-          <HStack px="sm" color="fg.muted" textStyle="label/XS">
-            <Text w="8">#</Text>
-            <Text flex="1">TITLE</Text>
-            <Text display={{ base: "none", lg: "block" }} flex="1">
-              ALBUM
-            </Text>
-            <WorkbenchIcon name="Clock3" />
-          </HStack>
-          {boomboxTracks.map((track) => {
-            const active = activeId === track.id;
-            return (
-              <HStack
-                key={track.id}
-                p="sm"
-                borderRadius="md"
-                bg={active ? "bg.active" : undefined}
-                _hover={{ bg: "bg.hover" }}
-                cursor="pointer"
-                onClick={() => play(track)}
+      <Stack flex="1" minH="0" overflowY="auto" gap="xs" px={{ base: "md", md: "xl" }} py="lg">
+        <HStack px="sm" color="fg.muted" textStyle="label/XS">
+          <Text w="8">#</Text>
+          <Text flex="1">TITLE</Text>
+          <Text display={{ base: "none", lg: "block" }} flex="1">
+            ALBUM
+          </Text>
+          <WorkbenchIcon name="Clock3" />
+        </HStack>
+        {boomboxTracks.map((track) => {
+          const active = activeId === track.id;
+          return (
+            <HStack
+              key={track.id}
+              p="sm"
+              borderRadius="md"
+              bg={active ? "bg.active" : undefined}
+              _hover={{ bg: "bg.hover" }}
+              cursor="pointer"
+              onClick={() => play(track)}
+            >
+              <IconButton
+                aria-label={`Play ${track.title} by ${track.artist}`}
+                size="xs"
+                variant="ghost"
+                color={active ? "fg.success" : "fg.muted"}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  play(track);
+                }}
               >
-                <IconButton
-                  aria-label={`Play ${track.title} by ${track.artist}`}
-                  size="xs"
-                  variant="ghost"
-                  color={active ? "fg.success" : "fg.muted"}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    play(track);
-                  }}
-                >
-                  <WorkbenchIcon name={active && state.playing ? "AudioLines" : "Play"} />
-                </IconButton>
-                <HStack flex="1" minW="0">
-                  <Artwork track={track} />
-                  <Stack gap="0" minW="0">
-                    <Text truncate color={active ? "fg.success" : "fg"} textStyle="paragraph/S/semibold">
-                      {track.title}
-                    </Text>
-                    <Text truncate color="fg.muted" textStyle="paragraph/XS/regular">
-                      {track.artist}
-                    </Text>
-                  </Stack>
-                </HStack>
-                <Text display={{ base: "none", lg: "block" }} flex="1" color="fg.muted" textStyle="paragraph/S/regular">
-                  {track.album}
-                </Text>
-                <IconButton
-                  aria-label={state.likedIds.includes(track.id) ? `Unlike ${track.title}` : `Like ${track.title}`}
-                  size="xs"
-                  variant="ghost"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    store.setState((current) => ({
-                      ...current,
-                      likedIds: current.likedIds.includes(track.id)
-                        ? current.likedIds.filter((id) => id !== track.id)
-                        : [...current.likedIds, track.id],
-                    }));
-                  }}
-                >
-                  <WorkbenchIcon name="Heart" color={state.likedIds.includes(track.id) ? "fg.success" : "fg.muted"} />
-                </IconButton>
-                <Text w="10" color="fg.muted" textStyle="paragraph/S/regular">
-                  {track.duration}
-                </Text>
+                <WorkbenchIcon name={active && state.playing ? "AudioLines" : "Play"} />
+              </IconButton>
+              <HStack flex="1" minW="0">
+                <Artwork track={track} />
+                <Stack gap="0" minW="0">
+                  <Text truncate color={active ? "fg.success" : "fg"} textStyle="paragraph/S/semibold">
+                    {track.title}
+                  </Text>
+                  <Text truncate color="fg.muted" textStyle="paragraph/XS/regular">
+                    {track.artist}
+                  </Text>
+                </Stack>
               </HStack>
-            );
-          })}
-        </Stack>
-        <Box
-          display={{ base: "none", xl: "block" }}
-          minH="0"
-          overflowY="auto"
-          borderLeftWidth="1px"
-          borderColor="border.subtle"
-        >
-          <Queue workbench={input.workbench} />
-        </Box>
-      </Grid>
+              <Text display={{ base: "none", lg: "block" }} flex="1" color="fg.muted" textStyle="paragraph/S/regular">
+                {track.album}
+              </Text>
+              <IconButton
+                aria-label={state.likedIds.includes(track.id) ? `Unlike ${track.title}` : `Like ${track.title}`}
+                size="xs"
+                variant="ghost"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  store.setState((current) => ({
+                    ...current,
+                    likedIds: current.likedIds.includes(track.id)
+                      ? current.likedIds.filter((id) => id !== track.id)
+                      : [...current.likedIds, track.id],
+                  }));
+                }}
+              >
+                <WorkbenchIcon name="Heart" color={state.likedIds.includes(track.id) ? "fg.success" : "fg.muted"} />
+              </IconButton>
+              <Text w="10" color="fg.muted" textStyle="paragraph/S/regular">
+                {track.duration}
+              </Text>
+            </HStack>
+          );
+        })}
+      </Stack>
     </Stack>
   );
 };
-const Queue = (props: { workbench: WorkbenchCore }) => {
+const SongDetails = (props: { workbench: WorkbenchCore }) => {
   const state = useShowcaseStore(store);
   const activeId = usePageSelection(props.workbench);
-  const queued = boomboxTracks.filter((track) => state.queueIds.includes(track.id));
+  const track = boomboxTracks.find((item) => item.id === activeId) ?? boomboxTracks[0];
+  const queued = state.queueIds.flatMap((id) => boomboxTracks.filter((item) => item.id === id));
   return (
-    <Stack h="full" p="md" gap="lg">
-      <Stack gap="xs">
-        <Text textStyle="heading/S/semibold">Queue</Text>
-        <Text color="fg.muted" textStyle="paragraph/S/regular">
-          Playing now
+    <Stack as="section" aria-label="Song details" h="full" overflowY="auto" p="lg" gap="lg">
+      <Stack gap="sm">
+        <Text textStyle="label/XS">NOW PLAYING</Text>
+        <Artwork track={track} size="min(100%, 12rem)" />
+        <Text as="h2" textStyle="heading/L/semibold">
+          {track.title}
         </Text>
-        {boomboxTracks
-          .filter((track) => track.id === activeId)
-          .map((track) => (
-            <HStack key={track.id}>
-              <Artwork track={track} />
-              <Stack gap="0">
-                <Text textStyle="paragraph/S/semibold">{track.title}</Text>
-                <Text color="fg.muted" textStyle="paragraph/XS/regular">
-                  {track.artist}
-                </Text>
-              </Stack>
-            </HStack>
-          ))}
+        <Text textStyle="paragraph/S/semibold">{track.artist}</Text>
+        <Text color="fg.muted" textStyle="paragraph/S/regular">
+          {track.album} · {track.duration}
+        </Text>
       </Stack>
       <Stack gap="sm">
         <Text color="fg.muted" textStyle="paragraph/S/regular">
@@ -193,6 +176,10 @@ const Player = (props: { workbench: WorkbenchCore }) => {
   const state = useShowcaseStore(store);
   const activeId = usePageSelection(props.workbench);
   const track = boomboxTracks.find((item) => item.id === activeId) ?? boomboxTracks[0];
+  const skip = (step: number) => {
+    const index = (boomboxTracks.indexOf(track) + step + boomboxTracks.length) % boomboxTracks.length;
+    props.workbench.pageLocations.updateParams({ selection: boomboxTracks[index].id });
+  };
   const liked = state.likedIds.includes(track.id);
   return (
     <HStack h="full" px="md" justify="space-between">
@@ -220,7 +207,7 @@ const Player = (props: { workbench: WorkbenchCore }) => {
         </IconButton>
       </HStack>
       <HStack flex="1" justify="center">
-        <IconButton aria-label="Previous track" variant="ghost">
+        <IconButton aria-label="Previous track" variant="ghost" onClick={() => skip(-1)}>
           <WorkbenchIcon name="SkipBack" />
         </IconButton>
         <IconButton
@@ -232,7 +219,7 @@ const Player = (props: { workbench: WorkbenchCore }) => {
         >
           <WorkbenchIcon name={state.playing ? "Pause" : "Play"} />
         </IconButton>
-        <IconButton aria-label="Next track" variant="ghost">
+        <IconButton aria-label="Next track" variant="ghost" onClick={() => skip(1)}>
           <WorkbenchIcon name="SkipForward" />
         </IconButton>
       </HStack>
@@ -254,15 +241,37 @@ const Player = (props: { workbench: WorkbenchCore }) => {
   );
 };
 export const createBoomboxWorkbench = () => {
-  const workbench = createWorkbench({ defaultPage: homePage });
+  const workbench = createWorkbench({
+    defaultPage: homePage,
+    initialSidePanelMode: "attached",
+    defaultPanelOpenByRegionId: { side: true, secondary: true },
+  });
   workbench.themes.register([boomboxTheme]);
   workbench.modes.registerMode({
     id: "boombox",
     label: "Boombox",
+    canFullscreen: false,
+    floatingPanels: "hidden",
     chrome: { nav: "boombox.nav", sidenav: false, activity: "boombox.rail" },
     resourceKinds: ["boombox.track"],
     regionSettings: {
-      secondary: { size: { defaultPx: 88, minPx: 88, maxPx: 88 }, collapsible: false, showHeader: false },
+      side: {
+        size: { defaultPx: 288, minPx: 208, maxPx: 400 },
+        showHeader: false,
+        canClose: false,
+        collapsible: false,
+        floatable: false,
+        movable: false,
+        acceptsTabs: false,
+      },
+      secondary: {
+        size: { defaultPx: 88, minPx: 88, maxPx: 88 },
+        canClose: false,
+        movable: false,
+        acceptsTabs: false,
+        collapsible: false,
+        showHeader: false,
+      },
     },
     activate: () => undefined,
   });
@@ -274,12 +283,24 @@ export const createBoomboxWorkbench = () => {
   workbench.views.registerView({
     id: "boombox.rail",
     title: "Library",
-    body: { kind: "react", render: () => <BoomboxRail /> },
+    body: { kind: "react", render: ({ workbench }) => <BoomboxRail workbench={workbench} /> },
   });
   workbench.views.registerView({
     id: "boombox.playlist",
     title: "Lazy Sunday",
     body: { kind: "react", render: (input) => <Playlist input={input} /> },
+  });
+  workbench.views.registerView({
+    id: "boombox.song-details",
+    title: "Song details",
+    body: { kind: "react", render: (input) => <SongDetails workbench={input.workbench} /> },
+  });
+  workbench.modePlacements.registerPlacement({
+    id: "boombox.song-details",
+    ref: { extensionId: "preview.showcases", kind: "placement", id: "boombox.song-details" },
+    modeId: "boombox",
+    region: "side",
+    item: { kind: "view", presence: "fixed", view: { kind: "view", id: "boombox.song-details" } },
   });
   workbench.views.registerView({
     id: "boombox.player",

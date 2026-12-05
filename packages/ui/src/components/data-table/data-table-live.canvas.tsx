@@ -26,11 +26,11 @@ const LiveRowActions = () => {
   );
 };
 const exampleMeta = {
-  title: "Design system/Components/Data display/Data table/Live updates",
+  title: "UI V1/Design system/Components/Data display/Data table/Live updates",
   component: LiveRowActions,
 };
 export default {
-  title: "Design system/Components/Data display/Data table/Live updates",
+  title: "UI V1/Design system/Components/Data display/Data table/Live updates",
   fullscreen: true,
 };
 const RowActionsDuringRefresh = {

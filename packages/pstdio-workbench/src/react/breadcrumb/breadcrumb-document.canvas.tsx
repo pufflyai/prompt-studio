@@ -93,7 +93,7 @@ const DocumentBreadcrumb = () => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Breadcrumbs/Document breadcrumb",
+  title: "UI V1/Product/Workbench/Navigation/Breadcrumbs/Document breadcrumb",
   component: DocumentBreadcrumb,
 } satisfies CanvasMeta<typeof DocumentBreadcrumb>;
 export default meta;

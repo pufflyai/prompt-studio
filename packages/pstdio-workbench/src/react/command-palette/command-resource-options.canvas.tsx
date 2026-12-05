@@ -53,7 +53,7 @@ const ResourceOptionsExample = () => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Commands/Command resource options",
+  title: "UI V1/Product/Workbench/Commands/Command resource options",
   component: ResourceOptionsExample,
 } satisfies CanvasMeta<typeof ResourceOptionsExample>;
 export default meta;

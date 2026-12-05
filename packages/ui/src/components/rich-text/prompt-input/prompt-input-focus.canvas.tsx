@@ -68,7 +68,7 @@ const Preview = (props: { completion: "row" | "menu" | "selection" | "tab" }) =>
   );
 };
 export default {
-  title: "Design system/Patterns/Editors/Prompt editor/Focus while loading",
+  title: "UI V1/Design system/Patterns/Editors/Prompt editor/Focus while loading",
   component: Preview,
   description:
     "Synthetic loading completes when the session row, tab or its Info explanation gets focus, or when Rename is selected. Keep chosen focus in an open menu; after selecting an action, the ready composer accepts input. Open the row menu with ContextMenu. The product adds no control or appearance.",

@@ -56,7 +56,7 @@ export const StickyFooter = () => {
 };
 
 export default {
-  title: "Product/Workbench/File editor/Document notices",
+  title: "UI V1/Product/Workbench/File editor/Document notices",
   fullscreen: true,
   description:
     "Save errors remain below the scrolling document. Showing and dismissing a notice keeps the first line steady and the last paragraph reachable.",

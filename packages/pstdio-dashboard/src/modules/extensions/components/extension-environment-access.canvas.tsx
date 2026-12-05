@@ -13,7 +13,7 @@ const permission: ExtensionProcessEnvironmentPermission = {
 const noop = () => {};
 
 const meta: CanvasMeta<typeof ExtensionEnvironmentAccess> = {
-  title: "Product/Settings/Extensions/Environment access",
+  title: "UI V1/Product/Settings/Extensions/Environment access",
   component: ExtensionEnvironmentAccess,
   args: { permission, onAllow: noop, onRevoke: noop },
 };

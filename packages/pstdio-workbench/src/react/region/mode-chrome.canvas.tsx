@@ -56,7 +56,7 @@ const RetainedModeViews = () => {
   );
 };
 export default {
-  title: "Product/Workbench/Panels/Mode view retention",
+  title: "UI V1/Product/Workbench/Panels/Mode view retention",
   render: () => <RetainedModeViews />,
 } satisfies CanvasMeta;
 export const NavigateAndReturn: CanvasFrame = {

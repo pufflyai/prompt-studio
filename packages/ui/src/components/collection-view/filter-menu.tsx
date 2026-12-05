@@ -34,7 +34,15 @@ export const FilterMenu = (props: FilterMenuProps) => {
 
   return (
     <Stack data-testid="filter-menu" layerStyle="filterPicker" gap="0" overflow="hidden">
-      <HStack height="2.25rem" gap="xs" paddingX="sm" borderBottomWidth="1px" borderColor="border.subtle">
+      <HStack
+        height="2.25rem"
+        gap="xs"
+        paddingX="sm"
+        borderBottomWidth="1px"
+        borderColor="border.subtle"
+        outlineOffset="-1px"
+        _focusWithin={{ outline: "1px solid", outlineColor: "border.accent" }}
+      >
         <Icon as={Search} boxSize="0.875rem" color="fg.muted" />
         <Input
           autoFocus
@@ -43,6 +51,7 @@ export const FilterMenu = (props: FilterMenuProps) => {
           placeholder="Filter by…"
           variant="flushed"
           border="0"
+          _focusVisible={{ outline: "none", boxShadow: "none" }}
           height="full"
           padding="0"
           onChange={(event) => setQuery(event.target.value)}

@@ -12,11 +12,11 @@ import { useTreeListVisibilityStore, type VisibilityOverride } from "./tree-list
 import { buildTreeVisibilityMenuActions, filterVisibleSections } from "./tree-list-visibility-filter";
 
 const meta: CanvasMeta<typeof TreeList> = {
-  title: "Design system/Components/Data display/Tree list/Overview",
+  title: "UI V1/Design system/Components/Data display/Tree list/Overview",
   component: TreeList,
 };
 export default {
-  title: "Design system/Components/Data display/Tree list/Overview",
+  title: "UI V1/Design system/Components/Data display/Tree list/Overview",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof TreeList>;

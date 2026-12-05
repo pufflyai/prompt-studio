@@ -254,7 +254,7 @@ const SidenavShell = (props: SidenavShellProps) => {
   );
 };
 const meta: CanvasMeta<typeof Sidenav> = {
-  title: "Design system/Components/Navigation/Sidebar",
+  title: "UI V1/Design system/Components/Navigation/Sidebar",
   component: Sidenav,
   fullscreen: true,
 };

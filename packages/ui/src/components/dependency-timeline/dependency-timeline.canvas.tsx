@@ -4,7 +4,7 @@ import { DependencyTimeline } from "./dependency-timeline";
 import { DependencyTimelineExample } from "./dependency-timeline.examples";
 
 const meta: CanvasMeta<typeof DependencyTimeline> = {
-  title: "Design system/Components/Layout/Dependency timeline",
+  title: "UI V1/Design system/Components/Layout/Dependency timeline",
   component: DependencyTimeline,
   render: (args) => (
     <DependencyTimelineExample

@@ -35,7 +35,7 @@ const items = [
   },
 ];
 const meta: CanvasMeta<typeof Breadcrumb> = {
-  title: "Design system/Components/Navigation/Breadcrumb",
+  title: "UI V1/Design system/Components/Navigation/Breadcrumb",
   component: Breadcrumb,
   decorators: [
     (Story: StoryFn) => (
@@ -51,7 +51,7 @@ const meta: CanvasMeta<typeof Breadcrumb> = {
   },
 };
 export default {
-  title: "Design system/Components/Navigation/Breadcrumb",
+  title: "UI V1/Design system/Components/Navigation/Breadcrumb",
   fullscreen: true,
 };
 const Default = {

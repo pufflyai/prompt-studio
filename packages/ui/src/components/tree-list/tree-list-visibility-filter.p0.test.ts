@@ -263,3 +263,8 @@ test("keeps an empty section with actions so users can create its first item", (
   const sections = [{ id: "notes", label: "Notes", actions: [{ id: "create", label: "New note" }], nodes: [] }];
   expect(filterVisibleSections(sections, {}, {})).toEqual(sections);
 });
+
+test("keeps an empty group with context menu actions", () => {
+  const sections = [{ id: "notes", label: "Notes", contextMenuItems: [{ id: "rename", label: "Rename" }], nodes: [] }];
+  expect(filterVisibleSections(sections, {}, {})).toBe(sections);
+});

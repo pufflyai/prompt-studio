@@ -1,0 +1,91 @@
+.pstdio-chart {
+  min-inline-size: 0;
+  inline-size: 100%;
+  color: var(--ui-foreground);
+  font-size: var(--pstdio-font-caption);
+  --ts-chart-focus-fill: var(--ui-background);
+  --ts-chart-crosshair-label-halo: var(--ui-background);
+  --ts-chart-tooltip-background: var(--ui-background);
+  --ts-chart-tooltip-color: var(--ui-foreground);
+  --ts-chart-tooltip-border: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  --ts-chart-tooltip-padding: var(--pstdio-space-xs) var(--pstdio-space-sm);
+
+  & svg text {
+    font-family: var(--ui-font-sans);
+    font-size: var(--pstdio-font-caption);
+  }
+}
+
+.pstdio-chart-tooltip {
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+  border: var(--ts-chart-tooltip-border);
+  padding: var(--ts-chart-tooltip-padding);
+}
+
+.pstdio-gantt {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.pstdio-gantt-tickets {
+  flex: none;
+  inline-size: min(35%, var(--pstdio-tab-max-width));
+  list-style: none;
+  margin: 0;
+  padding: var(--gantt-top) 0 var(--gantt-bottom);
+
+  & > li {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    block-size: var(--gantt-row);
+    gap: var(--pstdio-space-2xs);
+    padding-inline: var(--pstdio-space-sm);
+    border-block-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+
+    &[data-selected="true"] {
+      background: var(--pstdio-surface-selected);
+    }
+  }
+
+  & button {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--ui-foreground);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+}
+
+.pstdio-gantt-plot {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.pstdio-mermaid-image {
+  max-inline-size: 100%;
+}
+
+.pstdio-visualizations-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--pstdio-card-wide-width)), 1fr));
+  gap: var(--pstdio-panel-padding);
+}
+
+.pstdio-visualization-example {
+  min-inline-size: 0;
+  align-content: start;
+}
+
+.pstdio-visualization-plot {
+  min-inline-size: 0;
+  block-size: var(--pstdio-picker-height);
+  overflow: auto;
+}

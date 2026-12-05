@@ -2,7 +2,7 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { DesktopStartupProgress } from "./desktop-starting-state";
 
 const meta = {
-  title: "Product/Desktop/Startup progress",
+  title: "UI V1/Product/Desktop/Startup progress",
   component: DesktopStartupProgress,
   args: { phase: "database", copyDiagnostics: async () => {} },
 } satisfies CanvasMeta<typeof DesktopStartupProgress>;

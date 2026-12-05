@@ -84,7 +84,7 @@ const groups: InputGroup[] = [
   },
 ];
 const meta = {
-  title: "Design system/Patterns/Parameter editor/Horizontal resources",
+  title: "UI V1/Design system/Patterns/Parameter editor/Horizontal resources",
   component: ParamEditorHorizontal,
   fullscreen: true,
 } satisfies CanvasMeta<typeof ParamEditorHorizontal>;

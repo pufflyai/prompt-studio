@@ -158,4 +158,4 @@ export const LoadingPreviewReturn = () => {
     </Stack>
   );
 };
-export default { title: "Product/Workbench/Preview load return", fullscreen: true };
+export default { title: "UI V1/Product/Workbench/Preview load return", fullscreen: true };

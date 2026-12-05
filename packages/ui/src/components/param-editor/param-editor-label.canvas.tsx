@@ -5,7 +5,7 @@ import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
 import { ParamEditorLabel } from "./param-editor-label";
 
 const meta = {
-  title: "Design system/Patterns/Parameter editor/Label",
+  title: "UI V1/Design system/Patterns/Parameter editor/Label",
   component: ParamEditorLabel,
   args: {
     name: "Workspace type",
@@ -14,7 +14,7 @@ const meta = {
   },
 } satisfies CanvasMeta<typeof ParamEditorLabel>;
 export default {
-  title: "Design system/Patterns/Parameter editor/Label",
+  title: "UI V1/Design system/Patterns/Parameter editor/Label",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

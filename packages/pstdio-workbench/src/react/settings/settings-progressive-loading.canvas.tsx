@@ -77,7 +77,7 @@ const ProgressiveSettings = () => {
   return <Workbench workbench={workbench} />;
 };
 const meta = {
-  title: "Product/Workbench/Settings/Settings progressive loading",
+  title: "UI V1/Product/Workbench/Settings/Settings progressive loading",
   component: ProgressiveSettings,
   decorators: [
     (Story) => (

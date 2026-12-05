@@ -15,9 +15,7 @@ export const BoomboxNav = () => (
       <IconButton aria-label="Notifications" disabled size="xs" variant="ghost">
         <ExampleIcon name="Bell" />
       </IconButton>
-      <Badge colorPalette="green" borderRadius="full">
-        Ari
-      </Badge>
+      <Badge colorPalette="green">Ari</Badge>
     </HStack>
   </HStack>
 );

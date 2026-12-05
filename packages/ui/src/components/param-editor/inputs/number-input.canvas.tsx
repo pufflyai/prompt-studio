@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { NumberInput } from "./number-input";
 
 export default {
-  title: "Design system/Patterns/Parameter editor/Number",
+  title: "UI V1/Design system/Patterns/Parameter editor/Number",
   description: "Explore a numeric property's previews, completion, cancellation and retained authored input.",
 };
 

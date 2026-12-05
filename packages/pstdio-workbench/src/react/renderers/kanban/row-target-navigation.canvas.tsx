@@ -124,7 +124,7 @@ const RowTargetNavigation = (props: { panel?: boolean }) => {
   return <WorkbenchStory workbench={workbench} />;
 };
 const meta = {
-  title: "Product/Workbench/Views/Kanban/Row target navigation",
+  title: "UI V1/Product/Workbench/Views/Kanban/Row target navigation",
   component: RowTargetNavigation,
   fullscreen: true,
 } satisfies CanvasMeta<typeof RowTargetNavigation>;

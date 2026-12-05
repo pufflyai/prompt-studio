@@ -36,7 +36,7 @@ const userMessageWithAttachments: SessionMessage = {
   ],
 };
 const meta: CanvasMeta<typeof MessagePartsRenderer> = {
-  title: "Design system/Patterns/Chat/Message parts renderer",
+  title: "UI V1/Design system/Patterns/Chat/Message parts renderer",
   component: MessagePartsRenderer,
 };
 export default meta;

@@ -45,7 +45,7 @@ const createPageWorkbench = (
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Panels/Page content",
+  title: "UI V1/Product/Workbench/Panels/Page content",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

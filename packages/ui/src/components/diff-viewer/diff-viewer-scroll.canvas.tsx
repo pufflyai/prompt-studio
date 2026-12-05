@@ -31,7 +31,7 @@ const scrollDiffs: Diff[] = [
 ];
 const changedFilePaths = scrollDiffs.map((diff) => diff.newPath ?? diff.oldPath ?? "unknown");
 const meta: CanvasMeta<typeof DiffViewer> = {
-  title: "Design system/Patterns/Diff/Diff viewer scroll",
+  title: "UI V1/Design system/Patterns/Diff/Diff viewer scroll",
   component: DiffViewer,
   fullscreen: true,
   render: () => (

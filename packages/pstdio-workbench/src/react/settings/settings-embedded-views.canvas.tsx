@@ -88,7 +88,7 @@ const EmbeddedSettingsStory = () => {
   return <Workbench workbench={workbench} />;
 };
 const meta = {
-  title: "Product/Workbench/Settings/Embedded settings",
+  title: "UI V1/Product/Workbench/Settings/Embedded settings",
   component: EmbeddedSettingsStory,
   decorators: [
     (Story) => (

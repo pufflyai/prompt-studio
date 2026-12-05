@@ -3,7 +3,7 @@ import { WorkbenchStory } from "../../examples/workbench-story";
 import { createFullscreenWorkbench } from "./fullscreen.fixture";
 
 const meta = {
-  title: "Product/Workbench/Main fullscreen",
+  title: "UI V1/Product/Workbench/Main fullscreen",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

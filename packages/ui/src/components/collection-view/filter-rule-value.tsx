@@ -1,10 +1,10 @@
-import { Editable, HStack, Icon, Input, Stack, Text } from "@chakra-ui/react";
+import { Badge, Editable, HStack, Icon, Input, Stack, Text } from "@chakra-ui/react";
 import type { ViewFilterRule } from "@pstdio/sdk/extensions";
-import { Checkbox } from "@/components/primitives/checkbox";
 import { getIconComponent } from "@/components/primitives/icon-options";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { ListRow } from "../list-row/list-row";
+import { MenuSelectionCheck } from "../overlays/menu-selection-check";
 import { FilterValuePanel } from "./filter-value-panel";
 import { RuleSelect } from "./rule-select";
 import { DateBubbleValue, ScalarValueEditor } from "./scalar-filter-value";
@@ -177,19 +177,12 @@ const OptionChecklist = (props: RuleValueProps) => {
               }
               endContent={
                 <HStack gap="xs">
-                  {option.count && option.count > 0 ? (
-                    <Text textStyle="label/XS" color="fg.muted">
+                  {option.count !== undefined ? (
+                    <Badge variant="number" size="xs" colorPalette="gray">
                       {option.count}
-                    </Text>
+                    </Badge>
                   ) : null}
-                  <Checkbox
-                    checked={checked}
-                    readOnly
-                    aria-readonly="true"
-                    inputProps={{ tabIndex: -1, "aria-hidden": true }}
-                    pointerEvents="none"
-                    size="xs"
-                  />
+                  <MenuSelectionCheck selected={checked} />
                 </HStack>
               }
               onActivate={() => onChange(toggle(selected, option.value))}

@@ -33,7 +33,7 @@ const Toolbar = (props: { actions: ViewToolbarAction[] }) => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Views/Native toolbar actions",
+  title: "UI V1/Product/Workbench/Views/Native toolbar actions",
   component: Toolbar,
   args: { actions },
   decorators: [

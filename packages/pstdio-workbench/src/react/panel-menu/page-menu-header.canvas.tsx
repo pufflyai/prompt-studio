@@ -62,7 +62,7 @@ const PageMenuHeaderStory = (props: PageMenuHeaderStoryProps) => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Panels/Main page header",
+  title: "UI V1/Product/Workbench/Panels/Main page header",
   component: PageMenuHeaderStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof PageMenuHeaderStory>;

@@ -118,7 +118,7 @@ const createBreadcrumbWorkbench = (target: {
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Header/Breadcrumb actions",
+  title: "UI V1/Product/Workbench/Header/Breadcrumb actions",
   component: WorkbenchStory,
   fullscreen: true,
   render: (args) => (

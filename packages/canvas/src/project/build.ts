@@ -68,11 +68,22 @@ const writeManifest = async (out: string, manifest: CanvasBuildManifest) => {
   await rename(temporary, join(out, "manifest.json"));
 };
 
+const readRootOrder = async (root: string): Promise<string[] | undefined> => {
+  const file = Bun.file(join(root, ".canvas/navigation.json"));
+  if (!(await file.exists())) return;
+  const { rootOrder } = await file.json();
+  if (!Array.isArray(rootOrder) || !rootOrder.every((label) => typeof label === "string")) {
+    throw new Error(".canvas/navigation.json requires a rootOrder array of folder names");
+  }
+  return rootOrder;
+};
+
 const build = async (root: string, out: string, previous: CanvasBuildManifest | undefined) => {
   // Files saved from now on may be read before or after the change; they are recorded as unknown.
   // The pause puts every earlier write before the cutoff.
   const startedAt = Date.now() + 1;
   await Bun.sleep(2);
+  const rootOrder = await readRootOrder(root);
   const discovered = await discoverCanvases(root);
   const workdir = join(out, `.work-${randomUUID()}`);
   try {
@@ -85,6 +96,7 @@ const build = async (root: string, out: string, previous: CanvasBuildManifest | 
     const manifest: CanvasBuildManifest = {
       format: MANIFEST_FORMAT,
       builtAt: new Date().toISOString(),
+      ...(rootOrder && { rootOrder }),
       canvases,
       frames: await archiveBuild({ root, out, staging: join(workdir, "dist"), metafile, canvases }),
       inputs: await readInputs(root, collectInputs(root, read, canvases, failedFiles), startedAt),

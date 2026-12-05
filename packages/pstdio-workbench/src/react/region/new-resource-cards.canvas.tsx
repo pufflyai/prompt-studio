@@ -67,7 +67,7 @@ const NotesCards = () => {
   return <WorkbenchStory workbench={workbench} />;
 };
 const meta = {
-  title: "Product/Workbench/Panels/New resource cards",
+  title: "UI V1/Product/Workbench/Panels/New resource cards",
   component: NotesCards,
   fullscreen: true,
 } satisfies CanvasMeta<typeof NotesCards>;

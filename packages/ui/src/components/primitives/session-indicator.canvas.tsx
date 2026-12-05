@@ -4,11 +4,11 @@ import { SessionIndicator, sessionCompletionStatuses } from "@/components/primit
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 
 const meta: CanvasMeta<typeof SessionIndicator> = {
-  title: "Design system/Components/Feedback/Session indicator",
+  title: "UI V1/Design system/Components/Feedback/Session indicator",
   component: SessionIndicator,
 };
 export default {
-  title: "Design system/Components/Feedback/Session indicator",
+  title: "UI V1/Design system/Components/Feedback/Session indicator",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof SessionIndicator>;

@@ -52,6 +52,14 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    `pstdio-theme` owns browser-free palette conversion for the extension runtime
    and UI importer. UI bundles its implementation and public types; it is not
    a published SDK contract.
+   `@pstdio/ui-core/theme` bundles the same conversion code and declarations for
+   Node and Bun. The `/runtime` entry applies the theme to a supplied element.
+   Both work independently of React. The package root and `/components` export
+   the React controls. Narrow recipe entries expose their own engine dependencies.
+   The host can load `/styles.css` for all recipes or `/base.css` for the
+   foundation. `/fonts.css` supplies the fonts separately for base-only surfaces.
+   The package is workspace-only until the coordinated UI SDK release. Its
+   Canvas gallery lives in `examples/gallery` and consumes the public entries.
    `pstdio-db` also consumes synchronization contracts for durable document state,
    current-record projections and encrypted record-stream persistence. Its development-only
    SDK dependency lets query conformance tests compare real SQL behavior with the
@@ -298,7 +306,7 @@ access check must preserve that authority boundary. See the
 - Every workspace package import must be declared in the importer's
   `package.json`.
 - Extensions consume host APIs only through `@pstdio/sdk` and `@pstdio/ui`. Additional workspace dependencies must be listed explicitly in the layer map.
-- The private `design-studies` workspace owns motion scenes, the shared kit in `design/motion/kit`, and shader renderers. Project-owned canvas files compile through `@pstdio/canvas`; UI Canvas supplies review controls and explicit version saves through the public extension API. The retired Lab extensions expose only read-only legacy preference exports. Production UI and host packages do not depend on the study renderers.
+- The private `design-studies` workspace owns motion scenes, the shared kit in `design/motion/kit`, shader renderers, and the `@pstdio/ui-core` foundation preview. Project-owned canvas files compile through `@pstdio/canvas`; UI Canvas supplies review controls and explicit version saves through the public extension API. The retired Lab extensions expose only read-only legacy preference exports. Production UI and host packages do not depend on the study renderers.
 - Extensions pin `@pstdio/ui` to an exact published version. The pin does not have to match an unreleased workspace version; extension dependency updates ship after the public package release.
 - Extensions resolve `@pstdio/sdk` and `@pstdio/ui` from npm, including development dependencies. `bunfig.toml` disables automatic workspace links for plain version ranges; explicit `workspace:` links in core packages still work. `verify:boundaries` checks `bun.lock` for registry entries under every extension in `extensions/`, `.pstdio/extensions/`, and `infra/local/extensions/`. A matching local version must never hide an unreleased API.
 - `@pstdio/ui` may not import or declare router or React Query dependencies.

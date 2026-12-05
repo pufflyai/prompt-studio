@@ -36,7 +36,7 @@ const EditableTableDemo = (props: EditableTableDemoProps) => {
   );
 };
 const meta = {
-  title: "Design system/Patterns/Editors/Markdown editor/Tables",
+  title: "UI V1/Design system/Patterns/Editors/Markdown editor/Tables",
   component: MarkdownEditor,
   fullscreen: true,
   decorators: [

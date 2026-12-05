@@ -73,7 +73,7 @@ const fixture = (resource = false, rendererLabel?: string) => {
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Breadcrumbs/Page grouping breadcrumbs",
+  title: "UI V1/Product/Workbench/Navigation/Breadcrumbs/Page grouping breadcrumbs",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

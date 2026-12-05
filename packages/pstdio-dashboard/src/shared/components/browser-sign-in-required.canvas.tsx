@@ -3,7 +3,7 @@ import { ThemePreferenceProvider } from "@pstdio/ui";
 import { BrowserSignInRequired } from "./browser-sign-in-required";
 
 const meta = {
-  title: "Product/Account/Browser sign-in required",
+  title: "UI V1/Product/Account/Browser sign-in required",
   component: BrowserSignInRequired,
   fullscreen: true,
 } satisfies CanvasMeta<typeof BrowserSignInRequired>;

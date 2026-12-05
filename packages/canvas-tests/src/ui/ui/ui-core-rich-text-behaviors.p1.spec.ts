@@ -1,0 +1,136 @@
+import { expect, test } from "@playwright/test";
+import { openCanvasPreview } from "../preview";
+
+const preview = "packages/ui-core/examples/gallery/recipes/rich-text.canvas.tsx#RichText";
+test("selection actions change heading level and pass the selection to Ask agent", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview);
+  const editor = frame.getByRole("textbox", { name: "Release notes" });
+  await editor.getByText("preview", { exact: true }).dblclick();
+  const toolbar = frame.getByRole("toolbar", { name: "Text formatting" });
+  await toolbar.getByRole("button", { name: "Heading 2" }).click();
+  await expect(editor.getByRole("heading", { level: 2 })).toContainText("preview");
+  await expect(toolbar.getByRole("button", { name: "Heading 2" })).toHaveAttribute("aria-pressed", "true");
+  await toolbar.getByRole("button", { name: "Ask agent" }).click();
+  await expect(frame.getByRole("region", { name: "Ask agent" }).getByRole("blockquote")).toHaveText("preview");
+  await expect(frame.getByRole("textbox", { name: "Question for agent" })).toBeFocused();
+});
+
+test("slash inserts an editable code block and at-sign inserts a resource link", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview);
+  const editor = frame.getByRole("textbox", { name: "Release notes" });
+  await editor.getByRole("heading", { name: "Release notes" }).click();
+  await editor.press("End");
+  await editor.press("Enter");
+  await page.keyboard.type("/cod");
+  await expect(frame.getByRole("option", { name: "Code block" })).toBeVisible();
+  await editor.press("Enter");
+  await page.keyboard.type("let x = 1");
+  await expect(editor.locator("code")).toHaveText("let x = 1");
+  await editor.getByText("preview", { exact: true }).click();
+  await editor.press("End");
+  await editor.press("Enter");
+  await page.keyboard.type("Read @des");
+  await frame.getByRole("option", { name: "Design guidance" }).click();
+  await expect(editor.getByRole("link", { name: "Design guidance" })).toHaveAttribute("href", /0002-design.md$/);
+  await page.keyboard.type("today");
+  await expect(editor).toContainText("Read Design guidance today");
+  await expect(editor.getByRole("link")).toHaveText("Design guidance");
+});
+
+test("insert behaviors can be dismissed or disabled independently", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview);
+  const editor = frame.getByRole("textbox", { name: "Release notes" });
+  const controls = page.frameLocator("[data-verification-host]").getByRole("complementary", { name: "Frame editor" });
+  await controls.getByRole("checkbox", { name: "Slash commands" }).press("Space");
+  await editor.getByRole("heading", { name: "Release notes" }).click();
+  await editor.press("End");
+  await editor.press("Enter");
+  await page.keyboard.type("/");
+  await expect(editor).toContainText("/");
+  await expect(frame.getByRole("listbox")).toHaveCount(0);
+  await editor.press("Backspace");
+  await page.keyboard.type("@");
+  const picker = frame.getByRole("listbox");
+  await expect(picker.getByRole("option")).toHaveCount(3);
+  await editor.press("ArrowDown");
+  await expect(picker.getByRole("option", { name: "Testing and validation" })).toHaveAttribute("aria-selected", "true");
+  await editor.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await controls.getByRole("checkbox", { name: "Resource references" }).press("Space");
+  await editor.focus();
+  await page.keyboard.type(" @design");
+  await expect(editor).toContainText("@design");
+  await expect(picker).toHaveCount(0);
+});
+
+test("a pressed formatting action has distinct hover feedback and a visible label", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview);
+  const editor = frame.getByRole("textbox", { name: "Release notes" });
+  await editor.getByText("preview", { exact: true }).dblclick();
+  const toolbar = frame.getByRole("toolbar", { name: "Text formatting" });
+  const bold = toolbar.getByRole("button", { name: "Bold", exact: true });
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  const background = await bold.evaluate((button) => getComputedStyle(button).backgroundColor);
+  await bold.hover();
+  await expect(frame.getByRole("tooltip").filter({ hasText: /^Bold$/ })).toBeVisible();
+  await expect.poll(() => bold.evaluate((button) => getComputedStyle(button).backgroundColor)).not.toBe(background);
+  await toolbar.getByRole("button", { name: "Heading 2" }).hover();
+  await expect(frame.getByRole("tooltip").filter({ hasText: /^Heading 2$/ })).toBeVisible();
+  await expect.poll(() => bold.evaluate((button) => getComputedStyle(button).backgroundColor)).toBe(background);
+});
+
+test("slash inserts a divider and leaves the next paragraph editable", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview);
+  const editor = frame.getByRole("textbox", { name: "Release notes" });
+  await editor.getByRole("heading", { name: "Release notes" }).click();
+  await editor.press("End");
+  await editor.press("Enter");
+  await page.keyboard.type("/div");
+  await expect(frame.getByRole("option", { name: "Divider", exact: true })).toBeVisible();
+  await editor.press("Enter");
+  await expect(editor.getByRole("separator")).toBeVisible();
+  await page.keyboard.type("After the divider");
+  await expect(editor.locator("hr + p")).toHaveText("After the divider");
+  await editor.press("Enter");
+  const controls = page.frameLocator("[data-verification-host]").getByRole("complementary", { name: "Frame editor" });
+  await controls.getByRole("checkbox", { name: "Divider" }).press("Space");
+  await editor.locator("hr + p + p").click();
+  await page.keyboard.type("/");
+  await expect(frame.getByRole("option", { name: "Code block" })).toBeVisible();
+  await expect(frame.getByRole("option", { name: "Divider", exact: true })).toHaveCount(0);
+});
+
+test("the focus outline is optional and link edits use a single input bubble", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview);
+  const editor = frame.getByRole("textbox", { name: "Release notes" });
+  await editor.focus();
+  await expect(editor).toHaveCSS("outline-style", "none");
+  const controls = page.frameLocator("[data-verification-host]").getByRole("complementary", { name: "Frame editor" });
+  await controls.getByRole("checkbox", { name: "Editor focus outline" }).press("Space");
+  await editor.focus();
+  await expect(editor).toHaveCSS("outline-style", "solid");
+  const toolbar = frame.getByRole("toolbar", { name: "Text formatting" });
+  await editor.getByText("preview", { exact: true }).dblclick();
+  await toolbar.getByRole("button", { name: "Insert link" }).click();
+  const url = frame.getByRole("textbox", { name: "Link URL" });
+  await expect(url).toBeFocused();
+  await expect(toolbar).toHaveCount(0);
+  await url.fill("https://example.com/first");
+  await url.press("Enter");
+  const link = editor.getByRole("link", { name: "preview" });
+  await expect(link).toHaveAttribute("href", "https://example.com/first");
+  await link.dblclick();
+  await toolbar.getByRole("button", { name: "Edit link" }).click();
+  await expect(url).toHaveValue("https://example.com/first");
+  await url.fill("https://example.com/cancel");
+  await url.press("Escape");
+  await expect(url).toHaveCount(0);
+  await expect(link).toHaveAttribute("href", "https://example.com/first");
+  await expect(editor).toBeFocused();
+  await link.dblclick();
+  await toolbar.getByRole("button", { name: "Edit link" }).click();
+  await url.fill("https://example.com/revised");
+  await frame.getByRole("button", { name: "Apply link" }).click();
+  await expect(link).toHaveAttribute("href", "https://example.com/revised");
+  await expect(link).toHaveText("preview");
+});

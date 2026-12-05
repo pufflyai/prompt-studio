@@ -5,7 +5,7 @@ import { useState } from "react";
 import { KanbanRendererList, type KanbanRendererListItem } from "./kanban-renderer-list";
 
 const meta: CanvasMeta<typeof KanbanRendererList> = {
-  title: "Design system/Patterns/Kanban renderer/List",
+  title: "UI V1/Design system/Patterns/Kanban renderer/List",
   component: KanbanRendererList,
 };
 export default meta;

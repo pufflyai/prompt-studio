@@ -47,7 +47,7 @@ const service = (items: ResourceAnchorPage["items"], fail = false): ResourceLink
   subscribe: () => () => undefined,
 });
 const meta = {
-  title: "Product/Workbench/Resource links/Resource links",
+  title: "UI V1/Product/Workbench/Resource links/Resource links",
   component: RelatedResources,
   args: { resource: ticket, onClose: () => undefined },
   decorators: [

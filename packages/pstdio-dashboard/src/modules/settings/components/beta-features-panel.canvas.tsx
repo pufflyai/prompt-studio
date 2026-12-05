@@ -9,7 +9,7 @@ import { createSettingsModule } from "../module";
 import { BetaFeaturesContent } from "./beta-features-panel";
 
 const meta = {
-  title: "Product/Settings/Beta features",
+  title: "UI V1/Product/Settings/Beta features",
   component: BetaFeaturesContent,
   args: { onChange: () => undefined, onRetry: () => undefined },
 } satisfies CanvasMeta<typeof BetaFeaturesContent>;

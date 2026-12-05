@@ -7,7 +7,7 @@ import { DashboardRenderer } from "./dashboard-renderer";
 import type { DashboardDataSource, DashboardDefinition, DashboardWidget } from "./dashboard-types";
 
 export default {
-  title: "Design system/Components/Data display/Dashboard",
+  title: "UI V1/Design system/Components/Data display/Dashboard",
   component: DashboardExample,
   fullscreen: true,
   description:

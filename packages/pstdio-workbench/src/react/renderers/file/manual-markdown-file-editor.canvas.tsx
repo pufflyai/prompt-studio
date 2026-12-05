@@ -45,7 +45,7 @@ const ManualMarkdownFile = () => {
 };
 
 const meta = {
-  title: "Product/Workbench/File editor/Manual Markdown editor",
+  title: "UI V1/Product/Workbench/File editor/Manual Markdown editor",
   component: ManualMarkdownFile,
 } satisfies CanvasMeta<typeof ManualMarkdownFile>;
 export default meta;

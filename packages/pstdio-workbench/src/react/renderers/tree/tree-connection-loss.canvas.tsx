@@ -72,7 +72,7 @@ const NavigationConnection = (props: NavigationConnectionProps) => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Tree/Navigation connection loss",
+  title: "UI V1/Product/Workbench/Navigation/Tree/Navigation connection loss",
   description:
     "Connection failures recover silently. Keep loaded content, wait quietly on an initial failure, and restore the response to observe automatic recovery. View errors still offer Retry.",
   component: NavigationConnection,

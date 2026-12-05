@@ -14,14 +14,17 @@ export const DataTableGroupRow = (props: DataTableGroupRowProps) => {
   const { label, count, collapsed, columnCount, onToggle } = props;
   return (
     <Table.Row data-testid="data-table-group-row" bg="bg.subtle" borderBottom="1px solid" borderColor="border.subtle">
-      <Table.Cell colSpan={columnCount} paddingX="xs" paddingY="2xs" borderBottom="none">
+      <Table.Cell colSpan={columnCount} padding="0" borderBottom="none" _hover={{ bg: "bg.hover" }}>
         <chakra.button
           type="button"
           aria-expanded={!collapsed}
           display="flex"
           alignItems="center"
           gap="xs"
-          height="1.5rem"
+          width="full"
+          minHeight="1.5rem"
+          paddingX="xs"
+          paddingY="2xs"
           onClick={onToggle}
         >
           <Icon as={collapsed ? ChevronRight : ChevronDown} boxSize="0.875rem" color="fg.muted" />

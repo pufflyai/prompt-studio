@@ -1,0 +1,111 @@
+.pstdio-dashboard {
+  container: pstdio-dashboard / inline-size;
+}
+
+.pstdio-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pstdio-space-md);
+}
+
+.pstdio-dashboard-widget {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--pstdio-space-sm);
+  min-inline-size: 0;
+  padding: var(--pstdio-panel-padding);
+  border: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  border-radius: var(--ui-radius);
+  background: var(--pstdio-surface-subtle);
+
+  &[data-drop-target] {
+    outline: var(--pstdio-focus-width) solid var(--ui-ring);
+  }
+
+  & > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--pstdio-space-xs);
+  }
+
+  & > header > h2 {
+    margin: 0;
+    font-size: var(--pstdio-font-subtitle);
+  }
+
+  & > output {
+    font-size: var(--pstdio-font-title);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pstdio-dashboard-move,
+.pstdio-dashboard-resize {
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted-foreground);
+
+  &:hover {
+    color: var(--ui-foreground);
+  }
+}
+
+.pstdio-dashboard-move {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--pstdio-control-height-xs);
+  block-size: var(--pstdio-control-height-xs);
+  padding: 0;
+  cursor: grab;
+
+  & > svg {
+    inline-size: var(--pstdio-icon-size);
+    block-size: var(--pstdio-icon-size);
+  }
+}
+
+.pstdio-dashboard-resize {
+  position: absolute;
+  inset-block: var(--pstdio-space-sm);
+  inset-inline-end: 0;
+  display: none;
+  place-items: center;
+  inline-size: var(--pstdio-space-sm);
+  padding: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: none;
+
+  &::after {
+    inline-size: var(--pstdio-indicator-size);
+    block-size: var(--pstdio-control-height-xs);
+    background: currentColor;
+    content: "";
+  }
+}
+
+.pstdio-dashboard-widget:is(:hover, :focus-within) .pstdio-dashboard-resize {
+  opacity: 1;
+}
+
+@container pstdio-dashboard (min-width: 38rem) {
+  .pstdio-dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pstdio-dashboard-widget[data-wide] {
+    grid-column: span 2;
+  }
+
+  .pstdio-dashboard-resize {
+    display: grid;
+  }
+}
+
+@container pstdio-dashboard (min-width: 48rem) {
+  .pstdio-dashboard-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

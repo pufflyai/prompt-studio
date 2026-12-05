@@ -51,7 +51,7 @@ const OpenTabPresence = () => {
 };
 
 const meta = {
-  title: "Product/Workbench/Header/Header presence",
+  title: "UI V1/Product/Workbench/Header/Header presence",
   component: OpenTabPresence,
   fullscreen: true,
 } satisfies CanvasMeta<typeof OpenTabPresence>;
