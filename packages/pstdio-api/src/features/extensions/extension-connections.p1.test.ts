@@ -231,7 +231,9 @@ test("a declared endpoint locks configuration and never uses an old different-or
     ).toBe(200);
     expect((await configure(oldServer.url.origin, "wrong-canary")).status).toBe(400);
     expect((await check()).status).toBe(400);
-    expect(await list()).toMatchObject({ connections: [] });
+    expect(await list()).toMatchObject({
+      connections: [{ baseUrl: `${oldServer.url.origin}/`, configured: false, lastCheck: null }],
+    });
     expect(received).toEqual([]);
 
     for (const token of ["token=old-format", "new-format"]) {

@@ -16,8 +16,8 @@ import {
 } from "./extension-connection-service-types";
 import {
   ConnectionInputError,
+  configurationEndpoint,
   fixedConnectionOrigin,
-  validateBaseUrl,
   validateSharedOrigin,
 } from "./extension-connection-transport";
 
@@ -198,15 +198,6 @@ const requireStaticContribution = async (deps: ExtensionConnectionServiceDeps, i
   if (contribution.auth.type === "oauth")
     throw new ConnectionInputError("Use browser authorization for OAuth connections.");
   return { scope: contribution.scope, auth: contribution.auth, fixedOrigin: fixedConnectionOrigin(contribution) };
-};
-
-const configurationEndpoint = (url: string, fixedOrigin?: string) => {
-  const baseUrl = validateBaseUrl(url);
-  const origin = new URL(baseUrl).origin;
-  if (fixedOrigin === undefined) return { baseUrl, origin };
-  if (origin !== fixedOrigin)
-    throw new ConnectionInputError("This connection uses the endpoint declared by the extension.");
-  return { baseUrl: new URL(fixedOrigin).href, origin };
 };
 
 const configureConnection = async (

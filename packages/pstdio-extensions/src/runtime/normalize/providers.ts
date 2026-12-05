@@ -72,7 +72,8 @@ const registerConnections = (ext: NormalizedExtension, source: LoadedExtensionSo
     if (!isRecord(connection) || typeof connection.id !== "string" || !isLocalizableString(connection.label)) continue;
     if (connection.scope !== undefined && connection.scope !== "project" && connection.scope !== "global") continue;
     if (!isValidConnectionTransport(connection)) continue;
-    const baseUrl = "baseUrl" in connection ? connection.baseUrl : undefined;
+    const tokenHttp = connection.transport === "http" && connection.auth.type !== "oauth";
+    const baseUrl = tokenHttp && "baseUrl" in connection ? connection.baseUrl : undefined;
     const origin = readExtensionConnectionOrigin(baseUrl);
     if (baseUrl !== undefined && !origin) {
       runtime.diagnostics.push(

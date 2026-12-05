@@ -20,12 +20,13 @@ const renderConnection = (
   connection: ConnectionDefinition,
   configured: boolean,
   savedSignIns?: SavedExtensionSignIn[],
+  storedBaseUrl = connection.baseUrl,
 ) => {
   const client = new QueryClient();
   const projectId = "fixture-project";
   client.setQueryData(["extension-connections", getExtensionConnectionOperations().authority(), projectId], {
     connections: configured
-      ? [{ extensionId: connection.extensionId, connectionId: connection.localId, configured }]
+      ? [{ extensionId: connection.extensionId, connectionId: connection.localId, configured, baseUrl: storedBaseUrl }]
       : [],
     savedSignIns,
   });
@@ -60,4 +61,11 @@ test("old fixed-endpoint sign-ins remain individually revocable", () => {
   expect(view).toContain("Revoke shared sign-in (https://former.example.test)");
   expect(view).toContain("Revoke shared sign-in (https://older.example.test)");
   expect(view).not.toContain("https://unrelated.example.test");
+});
+
+test("a cached old-origin connection is disconnected and removable after a reload", () => {
+  const fixed = { ...definition, baseUrl: "https://analytics.example.test" };
+  const view = renderConnection(fixed, true, undefined, "https://former.example.test/");
+  expect(view).not.toContain('placeholder="****"');
+  expect(view).toContain("Disconnect project");
 });

@@ -204,6 +204,15 @@ export const fixedConnectionOrigin = (contribution: DeclaredExtensionConnection)
     return validateSharedOrigin(contribution.baseUrl);
 };
 
+export const configurationEndpoint = (url: string, fixedOrigin?: string) => {
+  const baseUrl = validateBaseUrl(url);
+  const origin = new URL(baseUrl).origin;
+  if (fixedOrigin === undefined) return { baseUrl, origin };
+  if (origin !== fixedOrigin)
+    throw new ConnectionInputError("This connection uses the endpoint declared by the extension.");
+  return { baseUrl: new URL(fixedOrigin).href, origin };
+};
+
 export const matchesConnectionOrigin = (contribution: DeclaredExtensionConnection, baseUrl: string) => {
   try {
     const fixed = fixedConnectionOrigin(contribution);
@@ -239,7 +248,11 @@ export const authenticatedHeaders = (
   headers.delete(secretHeader);
   const prefix = contribution.auth.type === "header" ? contribution.auth.valuePrefix : undefined;
   const token = prefix && secret.startsWith(prefix) ? secret.slice(prefix.length) : secret;
-  headers.set(secretHeader, contribution.auth.type === "header" ? `${prefix ?? ""}${token}` : `Bearer ${secret}`);
+  try {
+    headers.set(secretHeader, contribution.auth.type === "header" ? `${prefix ?? ""}${token}` : `Bearer ${secret}`);
+  } catch {
+    throw new ConnectionInputError("The connection credential cannot be sent in the configured header.");
+  }
   return { headers, secretHeader, token };
 };
 

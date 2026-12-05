@@ -53,6 +53,10 @@ const ConnectionCredentialInput = (props: {
   );
 };
 
+const activeConnection = (fixedOrigin: string | undefined, configured: ExtensionConnectionRecord | undefined) => {
+  if (!fixedOrigin || (configured && URL.parse(configured.baseUrl)?.origin === fixedOrigin)) return configured;
+};
+
 const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
   const { projectId, definition, configured, savedSignIns } = props;
   const { showError, errorNotice, clearError } = useActionError();
@@ -61,6 +65,7 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
   const [draftUrl, setBaseUrl] = useState<string>();
   const baseUrl = definition.baseUrl ?? draftUrl ?? configured?.baseUrl ?? "";
   const fixedEndpoint = definition.baseUrl !== undefined;
+  const active = activeConnection(definition.baseUrl, configured);
   const [secret, setSecret] = useState("");
   const signIns = fixedEndpoint
     ? (savedSignIns ?? []).filter((signIn) => findSavedExtensionSignIn([signIn], definition, signIn.origin))
@@ -100,16 +105,16 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
           </Text>
         )}
 
-        <Text textStyle="label/XS" color={configured?.configured ? "fg.success" : "fg.muted"}>
-          {configured?.configured
+        <Text textStyle="label/XS" color={active?.configured ? "fg.success" : "fg.muted"}>
+          {active?.configured
             ? t("projectSettings.extensionsPanel.connections.connected")
             : t("projectSettings.extensionsPanel.connections.notConnected")}
-          {configured?.lastCheck
+          {active?.lastCheck
             ? ` · ${t(
-                configured.lastCheck.ok
+                active.lastCheck.ok
                   ? "projectSettings.extensionsPanel.connections.lastCheckOk"
                   : "projectSettings.extensionsPanel.connections.lastCheckFailed",
-                { status: configured.lastCheck.status ?? "—" },
+                { status: active.lastCheck.status ?? "—" },
               )}`
             : ""}
         </Text>
@@ -123,7 +128,7 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
       )}
       <ConnectionCredentialInput
         fixedEndpoint={fixedEndpoint}
-        saved={Boolean(configured?.configured)}
+        saved={Boolean(active?.configured)}
         value={secret}
         onChange={setSecret}
       />
@@ -132,10 +137,10 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
         <Button
           size="2xs"
           onClick={handleConfigure}
-          disabled={connection.busy || !baseUrl || (!secret && (fixedEndpoint || !configured?.configured))}
+          disabled={connection.busy || !baseUrl || (!secret && (fixedEndpoint || !active?.configured))}
           loading={connection.phase === "configure"}
         >
-          {configured?.configured
+          {active?.configured
             ? t("projectSettings.extensionsPanel.connections.reconnect")
             : t("projectSettings.extensionsPanel.connections.connect")}
         </Button>
@@ -143,7 +148,7 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
           <Button
             size="2xs"
             variant="outline"
-            disabled={connection.busy || !configured?.configured}
+            disabled={connection.busy || !active?.configured}
             loading={connection.phase === "check"}
             onClick={() => {
               clearError();
@@ -153,7 +158,7 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
             {t("projectSettings.extensionsPanel.connections.check")}
           </Button>
         )}
-        {configured?.configured && definition.scope !== "global" && (
+        {configured && definition.scope !== "global" && (
           <Button
             size="2xs"
             variant="outline"
