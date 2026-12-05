@@ -17,9 +17,9 @@ import { planPageRows } from "./plan-page-rows";
 import { planQuerySummary } from "./plan-query-summary";
 import { planReadWindow } from "./plan-read-window";
 import { planTicketRows } from "./plan-ticket-rows";
-import { readTrack } from "./track-commands";
 
 export interface PlanDisplay extends MilestoneDisplay {
+  groupTagId?: string | null;
   collapsedMilestones?: string[];
   collapsedTracks?: string[];
 }
@@ -33,6 +33,7 @@ type PlanReadInput = Pick<Partial<KanbanRendererQueryParams>, "filter" | "page">
 const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
   const [completedStatusIds] = await Promise.all([readCompletedStatusIds(ctx), ensureDefaultTags(ctx.storage)]);
   const display = input.display;
+  const groupTagId = display?.groupTagId;
   const hidden = Boolean(
     display?.collapsedMilestones?.length ||
       display?.collapsedTracks?.length ||
@@ -66,14 +67,14 @@ const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
     visible: async ({ metadata, tags }) => {
       const hidden = input.display?.collapsedMilestones ?? [];
       const visible: StoragePredicate[] = [];
-      if (input.display?.collapsedTracks?.length) {
-        const track = await readTrack(ctx, tags);
-        const options = Object.fromEntries(track?.options.map(({ id }) => [id, true]) ?? []);
+      const track = tags.find(({ id }) => id === groupTagId);
+      if (track && input.display?.collapsedTracks?.length) {
+        const options = Object.fromEntries(track.options.map(({ id }) => [id, true]));
         const selected = {
           op: "first" as const,
           args: [
             {
-              each: { get: { field: "tags" }, key: track?.id ?? "" },
+              each: { get: { field: "tags" }, key: track.id },
               as: "trackOption",
               mode: "filter" as const,
               where: {
@@ -142,7 +143,7 @@ const readPlan = async (ctx: CommandContext, input: PlanReadInput) => {
   if (view.tickets.some(({ id }) => typeof view.projections.get(id)?.planPosition !== "string"))
     throw new Error("Timeline execution order is stale; restart the query with a numeric offset");
   const [page, summary] = await Promise.all([
-    planPageRows(ctx, view, executionOffset),
+    planPageRows(ctx, view, groupTagId, executionOffset),
     // Selection outside the visible window needs only its row and section.
     input.ticketId ? undefined : planQuerySummary(ctx.storage, view, executionOffset !== undefined),
   ]);

@@ -5,7 +5,7 @@ import type { RefObject } from "react";
 import { layoutGraph } from "../model/graph-layout";
 import { dropRegion } from "./drop-region";
 import { GraphContent } from "./graph-content";
-import { geometry, newTrackWidth, trackHeaderHeight } from "./graph-geometry";
+import { geometry, trackHeaderHeight } from "./graph-geometry";
 import { TrackHeader } from "./graph-tracks";
 import type { PlanViewProps } from "./plan-view";
 import { useTimelinePresentation } from "./timeline-presentation";
@@ -50,12 +50,12 @@ function useGraphBox(
 }
 
 export function PlanGraph(props: PlanViewProps) {
-  const { sections, tracks, selectedId, ...actions } = props;
+  const { sections, tracks, selectedId } = props;
   const { ref, width, height } = useSize();
   const { zoom, change } = useCanvasZoom(ref);
   const { panning, handlers } = useCanvasPan(ref, zoom, change);
   const presentation = useTimelinePresentation();
-  const collapsed = new Set(presentation.value.collapsedTracks);
+  const collapsed = new Set(tracks.grouped ? presentation.value.collapsedTracks : []);
   const toggle = (id: string) => presentation.toggle("collapsedTracks", id);
   const { box, trackAt, rows } = useGraphBox(sections, tracks, collapsed, ref);
   const paging = usePlanPaging(ref, rows.map(({ id }) => id).join(","), props.paging, box.positions, zoom);
@@ -67,7 +67,7 @@ export function PlanGraph(props: PlanViewProps) {
     sourceTrackId,
   );
   useRevealCard({ ref, selectedId, box, zoom });
-  const canvasWidth = Math.max(box.width + newTrackWidth, width / zoom);
+  const canvasWidth = Math.max(box.width, width / zoom);
   // Tracks run to the bottom of the panel even when milestones are collapsed.
   const canvasHeight = Math.max(box.height, height / zoom - trackHeaderHeight);
 
@@ -103,14 +103,11 @@ export function PlanGraph(props: PlanViewProps) {
       >
         <Box style={{ zoom }} w={`${canvasWidth}px`}>
           <TrackHeader
-            tracks={tracks.list}
+            tracks={tracks.grouped ? tracks.list : []}
             boxes={box.tracks}
             width={canvasWidth}
-            contentLeft={box.contentLeft}
             collapsed={collapsed}
             onToggle={toggle}
-            onRename={actions.onRenameTrack}
-            onNewTrack={actions.onNewTrack}
           />
           <GraphContent
             props={props}

@@ -47,7 +47,8 @@ test("Planner keeps long dependency chains usable with a bounded card window", a
       headers: runtimeAuthorization(started.descriptor),
       projectId: project.id,
     });
-    const track = await execute("timeline.track.create", { name: "Product" });
+    const tag = await execute("ticket-tag.create", { name: "Team" });
+    const track = await execute("ticket-tag.create-option", { tagId: tag.id, name: "Product" });
     browser = await chromium.launch({ headless: true });
     const page = await (await browser.newContext()).newPage();
     const errors: string[] = [];
@@ -68,6 +69,12 @@ test("Planner keeps long dependency chains usable with a bounded card window", a
     await expect(timeline.getByRole("region", { name: "Loading timeline", exact: true }).or(viewport)).toBeVisible();
     await expect(viewport).toBeVisible();
     const initialSchemaReads = schemaReads;
+    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
+    await timeline
+      .getByRole("group", { name: "Group by tag" })
+      .getByRole("button", { name: "Team", exact: true })
+      .click();
+    await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
     await expectPlannerWindow(timeline, execute, track.id);
     expect(schemaReads, "ordinary ticket changes must not reload the Timeline field schema").toBe(initialSchemaReads);
     expect(errors).toEqual([]);

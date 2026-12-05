@@ -43,7 +43,12 @@ export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDe
   const installCatalog = async (source: CatalogSource, options: Omit<InstallExtensionSourceInput, "source">) => {
     const entry = await catalogEntry(source.name);
     if (!entry) throw new ExtensionNotInCatalogError(source.name);
-    if (!source.ref && deps.release?.source === "registry" && entry.extensionId) {
+    if (
+      !source.ref &&
+      deps.release?.source === "registry" &&
+      entry.origin.ref === "{hostRelease}" &&
+      entry.extensionId
+    ) {
       return registry.installCatalog(entry, { ...options, installName: options.installName ?? entry.installName });
     }
     const ref = source.ref ?? releaseRefFor(entry);

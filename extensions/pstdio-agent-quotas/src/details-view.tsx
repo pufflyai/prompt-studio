@@ -26,13 +26,12 @@ const ScopedQuotaView = ({ client, propsStore }: QuotaViewProps) => {
   const visible = useWebviewVisibility();
   const sessionId = useActiveSession(propsStore);
   const status = useQuotaStatus(client, sessionId, visible);
-  const query = useWebviewCommandQuery(client.commands.quotas.query({}, { events: [quotasChanged] }), visible);
-  useAutoRefresh(query.refresh, visible);
-  const [refreshing, setRefreshing] = useState(false);
-  const [actionError, setActionError] = useState(false);
-  const [dismissedError, setDismissedError] = useState<unknown>();
+  const source = client.commands.quotas.query({}, { events: [quotasChanged] });
+  const query = useWebviewCommandQuery(source, visible);
+  useAutoRefresh(source, visible);
+  const [dismissedError, setDismissedError] = useState<Error>();
   const readError = query.error ?? status.error;
-  const showError = actionError || Boolean(readError && readError !== dismissedError);
+  const showError = readError && readError !== dismissedError;
 
   return (
     <QuotaSurface
@@ -42,26 +41,8 @@ const ScopedQuotaView = ({ client, propsStore }: QuotaViewProps) => {
       pending={status.pending}
       now={Date.now()}
       providers={query.data}
-      refreshing={refreshing}
-      error={showError ? t("details.readError", "Could not read quotas. Refresh to try again.") : undefined}
-      onDismissError={() => {
-        setActionError(false);
-        setDismissedError(readError);
-      }}
-      onRefresh={async () => {
-        setRefreshing(true);
-        setActionError(false);
-        setDismissedError(readError);
-        try {
-          await client.commands.quotas({ refresh: true });
-          query.refresh();
-          status.refresh();
-        } catch {
-          setActionError(true);
-        } finally {
-          setRefreshing(false);
-        }
-      }}
+      error={showError ? t("details.readError", "Could not read quotas. Retrying automatically.") : undefined}
+      onDismissError={() => setDismissedError(readError)}
     />
   );
 };

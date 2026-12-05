@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { putTag } from "../data/collections";
+import { nativeTicketViewIndex } from "../data/storage-indexes";
 import { putTicket } from "../data/ticket-context.fixture";
 import { createDeadlineCommand } from "../timeline/commands/deadline-commands";
 import { planPlacements } from "../timeline/commands/placement-store";
@@ -23,7 +24,7 @@ test("Board restarts an unpinned read when a ticket syncs and rejects a stale pi
   const query = storage.records.query.bind(storage.records);
   let syncPending = true;
   storage.records.query = async (input) => {
-    if (syncPending && input.index === "ticket-view" && input.revision !== undefined) {
+    if (syncPending && input.index === nativeTicketViewIndex && input.revision !== undefined) {
       syncPending = false;
       await putTicket(storage, ticket);
     }
@@ -46,7 +47,7 @@ test("Board stops when its scoped storage read is cancelled", async () => {
   const cancelled = new DOMException("The view closed", "AbortError");
   let pageReads = 0;
   storage.records.query = async (input) => {
-    if (input.index === "ticket-view" && input.revision !== undefined) {
+    if (input.index === nativeTicketViewIndex && input.revision !== undefined) {
       pageReads++;
       throw cancelled;
     }
@@ -134,7 +135,7 @@ test("Board selects late matching tickets and global counts without loading tick
   const query = storage.records.query.bind(storage.records);
   const selectedFields: string[][] = [];
   storage.records.query = (input) => {
-    if (input.index === "ticket-view") selectedFields.push(input.fields ?? []);
+    if (input.index === nativeTicketViewIndex || input.index === "ticket-view") selectedFields.push(input.fields ?? []);
     return query(input);
   };
   const result = await queryTickets(ctx, {

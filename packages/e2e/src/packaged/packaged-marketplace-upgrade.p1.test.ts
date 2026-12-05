@@ -1,6 +1,5 @@
 import { beforeAll, expect, test } from "bun:test";
 import type { ChildProcess } from "node:child_process";
-import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -9,15 +8,19 @@ import { chromium, expect as expectPage } from "@playwright/test";
 import type { ListProjectExtensionsResponse } from "pstdio-api-contracts";
 import { extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { extensionSourceGit as runGit } from "pstdio-scripts/testing";
 import { folderProjectInput } from "../helpers/folder-project";
 import { logTestPhase } from "../scripts/log-test-phase";
 import { PACKAGED_DASHBOARD_BROWSER } from "./packaged-chromium";
 import { buildBinary, runPackagedAsync } from "./packaged-helpers";
+import { expectPackagedReleaseSourcePin } from "./packaged-release-source-pin";
 import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 
 beforeAll(() => {
   if (!process.env.E2E_PACKAGED_BINARY_PATH) buildBinary();
 });
+
+test("compiled stable and nightly hosts reject moved tags and invalid signed caches", expectPackagedReleaseSourcePin);
 
 const REQUIRE_BROWSER = process.env.E2E_REQUIRE_WEBVIEW_BROWSERS === "1";
 const browserAvailable = existsSync(chromium.executablePath());
@@ -28,11 +31,6 @@ const localExampleVersion = JSON.parse(readFileSync(join(localExampleSource, "pa
 };
 const cliPackage = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../pstdio/package.json"), "utf8")) as {
   version: string;
-};
-
-const runGit = (repo: string, args: string[]) => {
-  const result = spawnSync("git", args, { cwd: repo, encoding: "utf8" });
-  if (result.status !== 0) throw new Error(result.stderr || result.stdout);
 };
 
 const writeExtension = (

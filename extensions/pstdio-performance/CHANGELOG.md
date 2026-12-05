@@ -1,5 +1,13 @@
 # pstdio-performance
 
+## 0.2.2
+
+_2026-12-03_
+
+### Patch Changes
+
+- b31e91b: Collect backend profiles and operation traces from the Prompt Studio API process.
+
 ## 0.2.1
 
 _2026-11-29_

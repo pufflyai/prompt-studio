@@ -1,5 +1,6 @@
 import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
 import { type ChatRendererAction, contributionRefId, type ResourceRef } from "@pstdio/sdk/extensions";
+import type { ChatRendererActionResult } from "pstdio-api-contracts";
 import { text } from "pstdio-extensions/workbench";
 import { type ComponentType, createElement } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchPanelRenderInput } from "../../core";
@@ -161,7 +162,7 @@ export const createChatRendererOwner = (
         view.id,
         draftKey,
         owner?.presentationKey ?? presentationKey,
-        (params) => (resource) => {
+        (params) => (resource, value) => {
           const state = owner!.session.getSnapshot();
           const action = params.action as ChatRendererAction | undefined;
           // The command's authorized replacement owns this receipt. Explicit switches,
@@ -175,7 +176,9 @@ export const createChatRendererOwner = (
           )
             return;
           const target = sessionFor({ ...current, instance: { ...current.instance, resource } }, calling, token);
-          owner!.session.transferPending(target.session.receivePending);
+          const result = value as ChatRendererActionResult | undefined;
+          // A sent tag acknowledges native input whose transcript text can differ from the draft.
+          if (result?.snapshot?.sentTag === undefined) owner!.session.transferPending(target.session.receivePending);
           const destination = sessions.get(keyFor(resource, queries))!;
           destination.presentationKey = owner!.presentationKey;
           owner!.presentationKey = crypto.randomUUID();

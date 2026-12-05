@@ -3,6 +3,7 @@ import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../../commands/command-context.fixture";
 import { putTag } from "../../data/collections";
 import { readTagDefinitions } from "../../data/definition-query";
+import { nativeTicketViewIndex } from "../../data/storage-indexes";
 import { putTicket } from "../../data/ticket-context.fixture";
 import { ticketRecords } from "../../data/ticket-records";
 import { addDays } from "../model/days";
@@ -101,7 +102,6 @@ test("track options and the page mapping include a tag edit during placement ini
   const option = (id: string) => ({ id, name: id, color: "gray", sortOrder: 0, icon: null, description: null });
   const track = { id: "track", name: "Track", type: "single_select" as const, sortOrder: 0, options: [option("old")] };
   await putTag(storage, track);
-  await storage.set("timeline.track-property-id", track.id);
   const placed = (await ticketRecords(storage).get("placed"))!;
   await ticketRecords(storage).put("placed", { ...placed, tags: { track: ["old"] } });
   const commit = storage.records.commit;
@@ -115,7 +115,7 @@ test("track options and the page mapping include a tag edit during placement ini
     }
     return result;
   };
-  const result = await readPlanCommand.run(ctx, { display: { collapsedTracks: ["unassigned"] } });
+  const result = await readPlanCommand.run(ctx, { display: { groupTagId: track.id, collapsedTracks: ["unassigned"] } });
   expect(edited).toBe(true);
   expect(result.sections.flatMap(({ rows }) => rows).map(({ id, trackId }) => ({ id, trackId }))).toEqual([
     { id: "placed", trackId: "new" },
@@ -151,7 +151,7 @@ test("a read crossing midnight keeps the attention filter and returned flags on 
     const query = storage.records.query;
     let crossed = false;
     storage.records.query = (request) => {
-      if (!crossed && request.index === "ticket-view" && request.fields?.includes("hasUnfinishedDependent")) {
+      if (!crossed && request.index === nativeTicketViewIndex && request.fields?.includes("hasUnfinishedDependent")) {
         crossed = true;
         setSystemTime(new Date(start.getTime() + 86_400_000));
       }

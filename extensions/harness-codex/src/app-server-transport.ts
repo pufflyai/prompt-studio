@@ -5,6 +5,11 @@ interface Owner {
   receive: (message: RpcMessage) => void;
   disconnect: () => void;
 }
+interface OwnedThread {
+  identity: string;
+  owner?: Owner;
+  closing?: { confirm: () => void; done: Promise<void> };
+}
 const messageThread = (message: RpcMessage) =>
   message.params?.threadId ?? (message.params?.thread as { id?: string } | undefined)?.id;
 export const serverEnvironment = (env?: Record<string, string>) => {
@@ -30,14 +35,18 @@ export const createAppServerTransport = (env: Record<string, string>, deps: Spaw
   );
   let closed = false;
   const owners = new Set<Owner>();
-  const threads = new Map<string, { identity: string; owner?: Owner }>();
+  const threads = new Map<string, OwnedThread>();
   const rpc = createAppServerRpc(child, (message) => {
     const id = messageThread(message);
-    if (typeof id === "string") threads.get(id)?.owner?.receive(message);
+    if (typeof id !== "string") return;
+    const thread = threads.get(id);
+    if (message.method === "thread/closed") thread?.closing?.confirm();
+    thread?.owner?.receive(message);
   });
   const disconnect = () => {
     if (closed) return;
     closed = true;
+    for (const thread of threads.values()) thread.closing?.confirm();
     for (const owner of owners) owner.disconnect();
     child.kill();
   };
@@ -49,6 +58,30 @@ export const createAppServerTransport = (env: Record<string, string>, deps: Spaw
     })
     .then(() => rpc.write({ method: "initialized" }));
   ready.catch(disconnect);
+  const releaseThread = (id: string, thread: OwnedThread) => {
+    if (thread.closing) return thread.closing.done;
+    const confirmation = Promise.withResolvers<void>();
+    const done = Promise.resolve().then(async () => {
+      try {
+        if (!closed) {
+          // Unsubscribe acknowledges detachment before Codex finishes unloading the thread.
+          const result = (await rpc.request("thread/unsubscribe", { threadId: id })) as { status?: string } | undefined;
+          if (result?.status === "unsubscribed") {
+            // With no other owners we can retire the entire server and wait for its exit.
+            if (owners.size === 1) disconnect();
+            await confirmation.promise;
+          }
+        }
+      } catch (error) {
+        if (!closed) throw error;
+      } finally {
+        thread.closing = undefined;
+      }
+      thread.owner = undefined;
+    });
+    thread.closing = { confirm: confirmation.resolve, done };
+    return done;
+  };
   return {
     ...rpc,
     ready,
@@ -66,13 +99,7 @@ export const createAppServerTransport = (env: Record<string, string>, deps: Spaw
     },
     release: async (owner: Owner) => {
       for (const [id, entry] of threads) {
-        if (entry.owner !== owner) continue;
-        try {
-          if (!closed) await rpc.request("thread/unsubscribe", { threadId: id });
-        } catch (error) {
-          if (!closed) throw error;
-        }
-        entry.owner = undefined;
+        if (entry.owner === owner) await releaseThread(id, entry);
       }
       owners.delete(owner);
       if (!owners.size) {

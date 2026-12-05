@@ -10,7 +10,7 @@ Choosing **New session** opens its composer. Opening a ticket or workspace previ
 
 Choose **Pin session** from a navigation row's menu to keep it in the **Pinned** section above recent sessions. **Unpin session** returns it to its date group.
 
-Drag a session from Side onto Main to open its full session page. Drag a navigation resource onto a compatible panel's tab bar to keep it as a tab. **Reopen latest tab** in command search restores the most recently closed tab in the current project; its default shortcut is Alt+Shift+R (Option+Shift+R on macOS).
+Drag a session from Side onto Main to open its full session page. Drag a navigation resource onto a compatible panel's tab bar to keep it as a tab. Right-click a tab and choose **Reopen closed tab** to restore the most recently closed tab in that panel. **Reopen latest tab** in command search restores the most recently closed tab in the current project; its default shortcut is Alt+Shift+R (Option+Shift+R on macOS).
 
 To create a session from any page, press Alt+Shift+Space, then C, then S. If several creation actions share S, choose the numbered session action. Holding Option/Alt shows shortcut hints, including in an open action menu.
 

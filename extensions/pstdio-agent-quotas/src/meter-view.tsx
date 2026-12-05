@@ -3,13 +3,11 @@ import { Button, Text } from "@chakra-ui/react";
 import { createWebviewClient, defineExtensionView, type PropsStore, type WebviewClient } from "@pstdio/sdk/extensions";
 import { useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
-import { Hourglass } from "lucide-react";
 import { Component, type ContextType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./commands";
 import { MeterReadout } from "./meter-readout";
 import { QuotaTranslations } from "./translations";
-import { useAutoRefresh } from "./use-auto-refresh";
 import { type StatusProps, useActiveSession, useQuotaStatus } from "./use-quota-status";
 
 const Meter = ({
@@ -27,7 +25,6 @@ const Meter = ({
 const SessionMeter = ({ client, sessionId }: { client: WebviewClient<typeof commands>; sessionId?: string }) => {
   const visible = useWebviewVisibility();
   const query = useQuotaStatus(client, sessionId, visible);
-  useAutoRefresh(query.refresh, visible);
   return <MeterReadout provider={query.status?.selected} pending={query.pending} />;
 };
 
@@ -50,11 +47,9 @@ class MeterBoundary extends Component<{ children: ReactNode }, { error?: unknown
         size="2xs"
         tabIndex={-1}
         h="100dvh"
-        gap="xs"
         color="fg.warning"
         aria-label={t("meter.failedLabel", "Agent quotas failed to load")}
       >
-        <Hourglass size={14} />
         <Text textStyle="mono/XS">{t("meter.failed", "Quotas !")}</Text>
       </Button>
     );

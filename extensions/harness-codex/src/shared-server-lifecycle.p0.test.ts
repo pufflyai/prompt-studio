@@ -299,9 +299,10 @@ test.each([
 });
 
 test.each([
-  "thread/goal/get",
-  "thread/unsubscribe",
-])("scope cleanup releases a transport lost during %s", async (method) => {
+  ["thread/goal/get", false],
+  ["thread/unsubscribe", false],
+  ["thread/unsubscribe", true],
+])("scope cleanup releases a transport lost during %s (acknowledged=%s)", async (method, acknowledged) => {
   const { runtime, children, holdNext } = setup();
   const a = await runtime.run(input("a", "p"));
   const b = await runtime.run(input("b", "q"));
@@ -316,6 +317,10 @@ test.each([
     (error) => error.message,
   );
   await held.requested;
+  if (acknowledged) {
+    held.reply({ status: "unsubscribed" });
+    expect(await Promise.race([disposed, Bun.sleep(0).then(() => "pending")])).toBe("pending");
+  }
   children[0].kill();
   expect(await disposed).toBe("released");
   expect(await b.done).toEqual({ status: "disconnected" });

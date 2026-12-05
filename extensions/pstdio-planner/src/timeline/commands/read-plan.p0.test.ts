@@ -19,24 +19,14 @@ import { moveTicketCommand } from "./move-ticket";
 import { readPlanCommand } from "./read-plan";
 import { requestPageCommand } from "./request-page";
 
-test("an invalid Track stops the snapshot before saved views can be initialized", async () => {
+test("the timeline opens with ordinary multi-select tags and no grouping", async () => {
   const storage = createMemoryStorage();
   await createTicketTag({ ...ticketContext(storage), name: "Track", type: "multi_select" });
-  let viewReads = 0;
-  const [ctx] = makeCommandArgs({
-    storage,
-    params: {},
-    overrides: {
-      views: {
-        list: async () => {
-          viewReads++;
-          return { views: [], defaultViewId: "default" };
-        },
-      },
-    },
-  });
-  await expect(readPlanCommand.run(ctx, {})).rejects.toThrow();
-  expect(viewReads).toBe(0);
+  const [ctx] = makeCommandArgs({ storage, params: {} });
+  const ticket = await createTicketCommand.run(ctx, { title: "Visible work" });
+  const result = await readPlanCommand.run(ctx, {});
+  expect(result.sections.flatMap(({ rows }) => rows).map(({ id }) => id)).toContain(ticket.id);
+  expect(result.trackProperty).toBeUndefined();
 });
 
 test("the timeline snapshot includes its saved views and their default", async () => {

@@ -1,7 +1,8 @@
 import { type UseMenuReturn, VisuallyHidden } from "@chakra-ui/react";
 import { ScopedMenu as Menu, Portal, type ResourceContextAction, ResourceMenuItems, useUiScope } from "@pstdio/ui";
 import { useId, useRef } from "react";
-import type { WorkbenchCore, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../core";
+import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../core";
+import { closeWorkbenchTab, reopenClosedTabCommandId } from "../../core/controllers/composition/reopen-tab";
 import { findPlacementByWidgetId } from "../../core/registries/layout/layout-operations";
 import { runUserAction } from "../../core/shared/run-user-action";
 import { useWorkbenchResourceActionResolver } from "../menus/resource-actions";
@@ -14,10 +15,11 @@ interface RegionTabMenuProps {
   label: string;
   groups: readonly WorkbenchTabMenuGroup[];
   placement: WorkbenchWidgetPlacement;
+  region?: WorkbenchPanelRegion;
   workbench: WorkbenchCore;
 }
 export const RegionTabMenu = (props: RegionTabMenuProps) => {
-  const { menu, label, groups, placement, workbench } = props;
+  const { menu, label, groups, placement, region, workbench } = props;
   const labelId = useId();
   useWorkbenchResourceActionResolver(workbench);
   const root = useUiScope()?.root;
@@ -29,11 +31,10 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
     if (placement.placementIdentity) workbench.pinPlacement(placement.placementIdentity, pinned);
     else workbench.layout.updatePanel(placement.widgetId, { strategy: { kind: pinned ? "persistent" : "preview" } });
   };
-  const close = () => {
-    const identity = placement.placementIdentity;
-    if (identity) void runUserAction(workbench, "Close tab", () => workbench.closePlacement(identity));
-    else workbench.layout.closePanel(placement.widgetId);
-  };
+  const close = () =>
+    runUserAction(workbench, "Close tab", () =>
+      closeWorkbenchTab(workbench, placement.widgetId, placement.placementIdentity),
+    );
   const tabAction = (
     key: string,
     title: string,
@@ -46,6 +47,8 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
     group: { id: "tab", label: "Tab" },
     ...action,
   });
+  const reopenContext = { region, projectId: workbench.pages.store.getState().projectId };
+  const canReopen = region && workbench.commands.isCommandEnabled(reopenClosedTabCommandId, undefined, reopenContext);
   const actions = [
     ...createWorkbenchResourceMenu(workbench, placement.resource, { menu: groups }, placement),
     ...(placement.tabRetention
@@ -57,6 +60,16 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
       }),
     ),
     ...(placement.closable ? [tabAction("close", "Close tab", "x", { onClick: close })] : []),
+    ...(canReopen
+      ? [
+          tabAction("reopen", "Reopen closed tab", "RotateCcw", {
+            onClick: () =>
+              runUserAction(workbench, "Reopen closed tab", () =>
+                workbench.commands.executeCommand(reopenClosedTabCommandId, undefined, reopenContext),
+              ),
+          }),
+        ]
+      : []),
     tabAction("reset-layout", "Reset layout", "RotateCcw", { onClick: () => workbench.resetLayout() }),
   ];
   return (
