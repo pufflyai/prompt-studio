@@ -188,9 +188,9 @@ test("paged tables request discovered and changed columns", async () => {
         await expect(page.getByText("Column reload failed", { exact: false })).toBeVisible();
         await page.getByRole("button", { name: "Retry", exact: true }).click();
       }
-      await expect(
-        page.getByRole("columnheader", { name: "Current column Column options", exact: true }),
-      ).toBeVisible();
+      const currentColumn = page.getByRole("columnheader", { name: "Current column", exact: true });
+      await expect(currentColumn).toBeVisible();
+      await expect(currentColumn.getByRole("button", { name: "Column options", exact: true })).toBeVisible();
       await expect(page.getByRole("cell", { name: `${project.id} discovered field value`, exact: true })).toBeVisible();
     }
 
