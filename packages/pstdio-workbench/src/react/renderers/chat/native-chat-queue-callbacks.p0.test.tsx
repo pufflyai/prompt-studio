@@ -2,9 +2,11 @@ import { expect, test } from "bun:test";
 import type { ChatPanel } from "@pstdio/ui/chat-ui";
 import type { ComponentProps, ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { ChatActionPreview } from "../../../extensions/contributions/chat-action-operations";
 import { createChatSession } from "../../../extensions/contributions/chat-session";
 import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
 import type { NativeChatHostProps } from "./native-chat-host";
+import { projectQueuedFollowUps } from "./native-chat-queue";
 import { NativeChatView } from "./native-chat-view";
 
 const capture = () => {
@@ -66,4 +68,22 @@ test("removing a projected merge target carries the visible request instead of t
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(actions).toMatchObject([{ type: "queue", operation: "remove", item: projected }]);
   await session.dispose();
+});
+
+test("reordering leaves a held delivery in its saved slot", () => {
+  const first = { id: "first", revision: "first-revision", prompt: "First" };
+  const last = { id: "last", revision: "last-revision", prompt: "Last" };
+  const held = {
+    id: "held",
+    revision: "held-revision",
+    prompt: "Held",
+    steeringDelivery: { id: "delivery", runStartedAt: "run" },
+  };
+  const change = {
+    intent: {
+      action: { type: "queue", operation: "move", item: last, target: first, placement: "before", direction: "up" },
+    },
+    status: "writing",
+  } as ChatActionPreview;
+  expect(projectQueuedFollowUps([first, held, last], [change])).toEqual([last, held, first]);
 });

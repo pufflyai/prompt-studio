@@ -65,10 +65,12 @@ export const createPendingChatQueuePresentation = (messageClaims: Map<string, st
   const present = (saved: ChatQueuedRequest[], pending: ChatPendingSubmission[], messages: SessionMessage[]) => {
     const echoed = new Set(messages.map((message) => messageClaims.get(chatMessageIdentity(message))));
     for (const [id, item] of receipts) if (echoed.has(item.message.id)) receipts.delete(id);
+    const confirmed = new Set(messages.filter((message) => message.role === "user").map(({ id }) => id));
     const items = saved.filter(
-      (request) =>
-        !request.steeringDelivery ||
-        !pending.some((item) => item.uncertainDelivery && item.deliveryId === request.steeringDelivery?.id),
+      ({ steeringDelivery }) =>
+        !steeringDelivery ||
+        (!confirmed.has(steeringDelivery.id) &&
+          !pending.some((item) => item.uncertainDelivery && item.deliveryId === steeringDelivery.id)),
     );
     const waiting: ChatPendingSubmission[] = [];
     const transcript: ChatPendingSubmission[] = [];

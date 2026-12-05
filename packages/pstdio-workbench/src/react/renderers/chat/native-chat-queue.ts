@@ -94,14 +94,18 @@ const projectQueueChange = (items: QueuedFollowUp[], pending: ChatActionPreview)
     );
   if (action.operation === "combine") return projectQueueCombine(items, index, action.target);
   if (action.operation === "remove") return items.filter((_item, offset) => offset !== index);
-  if (action.operation !== "move" || !action.direction || items.some((item) => !item.revision && !item.sending))
-    return items;
-  const destination = moveDestination(items, index, action);
-  if (destination === index || !items[destination]?.revision) return items;
-  const reordered = [...items];
-  const [moved] = reordered.splice(index, 1);
+  if (action.operation !== "move" || !action.direction) return items;
+  const movable = (item: QueuedFollowUp) => !item.sending && !item.steeringDelivery;
+  const reordered = items.filter(movable);
+  if (reordered.some((item) => !item.revision)) return items;
+  const from = reordered.indexOf(items[index]!);
+  if (from < 0) return items;
+  const destination = moveDestination(reordered, from, action);
+  if (destination === from || !reordered[destination]) return items;
+  const [moved] = reordered.splice(from, 1);
   reordered.splice(destination, 0, moved!);
-  return reordered;
+  let slot = 0;
+  return items.map((item) => (movable(item) ? reordered[slot++]! : item));
 };
 
 /** Show every queue change still running, in order, as if it had already succeeded. */

@@ -101,7 +101,15 @@ export const expectPackagedQueueReorderDuringAcknowledgement = async (page: Page
     // The slot IDs change while this second drag is active.
     await expect(rows.first()).toHaveAttribute("data-queued-follow-up-id", firstSlot);
     await expect(rows.first()).toContainText("Second");
+    const moved = waitForQueueChange(page, "move");
+    void moved.catch(() => undefined);
     await dropQueuedRow(page, row("Other"), "after");
+    expect(await (await moved).json()).toMatchObject({
+      outcome: {
+        ok: true,
+        value: { snapshot: { queuedFollowUps: [{ prompt: "Second" }, { prompt: "Other" }, { prompt: "First" }] } },
+      },
+    });
     await expect(rows.last()).toContainText("First");
     await expect(rows.first()).toHaveAttribute("data-queued-follow-up-id", firstSlot);
 

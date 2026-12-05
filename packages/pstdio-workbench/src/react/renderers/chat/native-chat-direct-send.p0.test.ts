@@ -131,3 +131,21 @@ test("an unconfirmed direct send retains editable text without claiming delivery
   expect(session.getSnapshot().messages).toHaveLength(1);
   await session.dispose();
 });
+
+test("a queue-only snapshot cannot bring back a held row after its transcript message arrives", async () => {
+  const deliveryId = "settled-delivery";
+  const { session } = directSendFixture(async () => ({ status: "uncertain", deliveryId, message: "Internal state" }));
+  session.accept({
+    revision: 1,
+    snapshot: { messages: [{ id: deliveryId, role: "user", parts: [{ type: "text", text: draft.text }] }] },
+  });
+  session.accept({
+    revision: 2,
+    snapshot: {
+      queuedFollowUps: [{ id: "held", prompt: draft.text, steeringDelivery: { id: deliveryId, runStartedAt: "run" } }],
+    },
+  });
+  expect(session.getSnapshot().messages).toHaveLength(1);
+  expect(session.getSnapshot().queuedFollowUps).toEqual([]);
+  await session.dispose();
+});
