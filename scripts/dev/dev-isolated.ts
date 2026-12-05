@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join, posix, resolve } from "node:path";
-import { resolveExtensionPreview } from "./isolated-extension-preview";
+import { resolveExtensionPreview, watchExtensionPreview } from "./isolated-extension-preview";
 import { resolveCredentialMounts, writeCredentialComposeFile, writeExtraCaContext } from "./isolated-host-files";
 import { readRuntimeToken, waitForRuntimeDescriptor, waitForSeededProject } from "./isolated-startup";
 import { resolveIsolatedUser } from "./isolated-user";
@@ -249,6 +249,15 @@ const createComposeServiceMonitor = (
   };
 };
 
+const extensionPreviewFromArgs = (args: string[], repoRoot: string) => {
+  const source = parseFlagValue(args, "--extension");
+  if ((source !== undefined || args.includes("--extension")) && (!source || source.startsWith("--")))
+    throw new Error("--extension needs a folder");
+  return source
+    ? resolveExtensionPreview(repoRoot, process.platform === "win32" ? WINDOWS_CONTAINER_WORKTREE : repoRoot, source)
+    : undefined;
+};
+
 const main = async () => {
   const args = process.argv.slice(2);
 
@@ -274,12 +283,7 @@ const main = async () => {
     return;
   }
 
-  const source = parseFlagValue(args, "--extension");
-  if ((source !== undefined || args.includes("--extension")) && (!source || source.startsWith("--")))
-    throw new Error("--extension needs a folder");
-  const preview = source
-    ? resolveExtensionPreview(repoRoot, process.platform === "win32" ? WINDOWS_CONTAINER_WORKTREE : repoRoot, source)
-    : undefined;
+  const preview = extensionPreviewFromArgs(args, repoRoot);
   const hostPorts = await reserveHostPorts();
   mkdirSync(pstdioHome, { recursive: true });
   const stackDirectory = resolveStackDirectory(repoRoot, projectName);
@@ -331,42 +335,16 @@ const main = async () => {
       );
   }
   if (preview) {
-    // Compose forwards the token from the process environment without putting it in the command line.
-    const result = spawnSync(
-      "docker",
-      [
-        "compose",
-        ...composeFiles(repoRoot, projectName),
-        "-p",
-        projectName,
-        "exec",
-        "-T",
-        "-w",
-        "/workspace/project",
-        "-e",
-        "PSTDIO_API_TOKEN",
-        "-e",
-        "PSTDIO_API_URL",
-        SERVICE,
-        "/home/bun/.local/bin/pstdio",
-        "extensions",
-        "dev",
-        preview.path,
-        "--name",
-        preview.name,
-      ],
-      {
-        cwd: repoRoot,
-        env: {
-          ...composeEnv(repoRoot, projectName, hostPorts, desktopMode, apiToken),
-          PSTDIO_API_TOKEN: token,
-          PSTDIO_API_URL: `http://127.0.0.1:${containerPorts.api}`,
-        },
-        stdio: "inherit",
+    watchExtensionPreview(preview, {
+      compose: [...composeFiles(repoRoot, projectName), "-p", projectName],
+      service: SERVICE,
+      cwd: repoRoot,
+      env: {
+        ...composeEnv(repoRoot, projectName, hostPorts, desktopMode, apiToken),
+        PSTDIO_API_TOKEN: token,
+        PSTDIO_API_URL: `http://127.0.0.1:${containerPorts.api}`,
       },
-    );
-    if (result.error) throw result.error;
-    if (result.status !== 0) process.exitCode = result.status ?? 1;
+    });
   }
 };
 
