@@ -394,6 +394,10 @@
       "ignoreDependencies": ["@openai/codex", "@anthropic-ai/claude-code", "@opencode/cli"]
     },
     // Webview entries are referenced by path through packageAsset(), so each extension lists its own.
+    "extensions/harness-hermes": {
+      "entry": ["package.json", "extension.ts", "test-setup.ts", "src/**/*.test.ts", "src/page/view.tsx", "src/**/*.canvas.tsx"],
+      "project": ["*.ts", "src/**/*.{ts,tsx}"]
+    },
     "extensions/cloud-workspaces": {
       "entry": [
         "package.json",

@@ -123,7 +123,6 @@ export const connectionTransport = (
     const stream = connections.stream(connectionId, {
       method: "GET",
       path,
-      headers: { Accept: "text/event-stream" },
       signal,
       timeoutMs: 120_000,
     });
@@ -194,7 +193,7 @@ export const httpTransport = (baseUrl: string, apiKey: string): HermesServerTran
     },
     async *events(path, signal) {
       const response = await fetch(`${baseUrl}${path}`, {
-        headers: { ...headers, Accept: "text/event-stream" },
+        headers,
         signal,
       });
       if (!response.ok || !response.body) throw new Error(`Hermes events failed (HTTP ${response.status}).`);

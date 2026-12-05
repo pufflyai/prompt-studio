@@ -1,4 +1,4 @@
-import { appendFile, chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type HermesProcessOptions, startHermesProcess } from "./process";
 import { hermesHome, readEnvFile } from "./profile";
@@ -315,13 +315,6 @@ export async function drainChannelInbox(profile: string, home = hermesHome()): P
   }
   return messages;
 }
-
-/** Test seam: append a record the way the Hermes hook does. */
-export const appendInboxRecord = async (profile: string, record: Record<string, string>, home?: string) => {
-  const path = inboxPath(profile, home);
-  await mkdir(dirname(path), { recursive: true });
-  await appendFile(path, `${JSON.stringify(record)}\n`);
-};
 
 export const SLACK_APP_MANIFEST = `display_information:
   name: Prompt Studio Supervisor

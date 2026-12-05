@@ -41,32 +41,3 @@ export const hermesResourceKind = defineResourceKind({
   icon: "feather",
   resolveMany: resolveHermesResourcesCommand.ref,
 });
-
-/** Tickets and sessions an entry is about, shown as chips on the Activity entry. */
-export const activityLinks = (
-  ctx: Pick<ExtensionContextBase, "projectId">,
-  input: { ticketId?: string; ticket?: string; sessionId?: string; sessionLabel?: string },
-): ResourceRef[] => [
-  ...(input.ticketId
-    ? [
-        {
-          type: "ticket",
-          id: input.ticketId,
-          projectId: ctx.projectId,
-          extensionId: "pstdio.planner",
-          ...(input.ticket ? { label: input.ticket } : {}),
-        },
-      ]
-    : []),
-  ...(input.sessionId
-    ? [
-        {
-          type: "session",
-          id: input.sessionId,
-          projectId: ctx.projectId,
-          extensionId: "pstdio",
-          label: input.sessionLabel ?? "Session",
-        },
-      ]
-    : []),
-];
