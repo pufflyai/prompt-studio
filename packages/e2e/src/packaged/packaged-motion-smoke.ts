@@ -11,7 +11,7 @@ const expectResizedPanelReopen = async (page: Page, label: string, openName: str
   const handle = page.getByRole("separator", { name: label, exact: true, includeHidden: true });
   const dimensions = () =>
     handle.evaluate((element) => {
-      const frame = element.parentElement!.querySelector("[data-dock-content]")!;
+      const frame = element.ownerDocument.getElementById(element.getAttribute("aria-controls")!)!;
       return {
         outer: frame.getBoundingClientRect().width,
         inner: frame.firstElementChild!.getBoundingClientRect().width,
