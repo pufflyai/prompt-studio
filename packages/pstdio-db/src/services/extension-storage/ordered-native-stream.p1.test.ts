@@ -215,6 +215,36 @@ test("pending native typing and conditional public text saves keep their authore
   expect(last.admission.dependencies.map((dependency) => dependency.operationId)).toEqual(["guarded"]);
 });
 
+test("native typing before a recreated record syncs keeps its pending text dependencies", async () => {
+  const f = await fixture();
+  const first = await f.device();
+  const second = await f.device();
+  const recordId = "card:one";
+  await first.records.commit({ operationId: "seed", edits: [{ recordId, replace: { body: "old" } }] });
+  await first.sync.synchronize();
+  await second.sync.synchronize();
+  await first.records.commit({ operationId: "delete", edits: [{ recordId, deleted: true }] });
+  await first.records.commit({
+    operationId: "recreate",
+    edits: [{ recordId, deleted: false, replace: { body: "new" } }],
+  });
+  const { documentKey } = await first.records.bindText({ recordId, field: "/body", documentKey: "a".repeat(64) });
+  await first.records.commit({
+    operationId: "append",
+    edits: [{ recordId, text: { "/body": [{ kind: "text.insert", index: 3, text: "A" }] } }],
+  });
+  await type(first.native(documentKey), "B");
+  await first.sync.synchronize();
+  await second.sync.synchronize();
+  expect(await second.native(documentKey).read()).toBe("newAB");
+  const latest = f.relay.updates().at(-1)!;
+  const frame = decodeRecordFrame(await openUpdate(f.space, f.documentId, latest));
+  const entry = await decodeOrderedEntry(frame.records.at(-1)!.bytes);
+  expect(entry.type).toBe("text");
+  if (entry.type !== "text") throw new Error("Expected native frame");
+  expect(entry.admission.dependencies.map((dependency) => dependency.operationId)).toContain("append");
+});
+
 test("lost native acknowledgement and later duplicate structs do not create receipts or regress text observations", async () => {
   const f = await fixture();
   const first = await f.device();

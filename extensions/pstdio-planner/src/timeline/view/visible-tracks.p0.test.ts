@@ -55,6 +55,15 @@ describe("visibleTracks", () => {
     expect(ids([plan(["api"]), all(), fields])).toEqual(["api", "ui", "docs"]);
   });
 
+  test("keeps an empty unassigned lane available so collapsed work can be expanded", () => {
+    expect(ids([plan(["api"]), all(), fields, ["unassigned"]])).toContain("unassigned");
+  });
+
+  test("ungrouped work has no collapsible group header", () => {
+    const ungrouped = { ...plan([null]), trackProperty: undefined };
+    expect(visibleTracks(ungrouped, all(), fields).grouped).toBe(false);
+  });
+
   test("shows only the selected tracks in property order", () => {
     expect(ids([plan(["api", "ui", "docs"]), all(rule("is-any-of", ["docs", "api"])), fields])).toEqual([
       "api",

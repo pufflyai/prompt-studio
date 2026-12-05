@@ -72,5 +72,7 @@ export const saveOrderedMarker = async (tx: OrderedTransaction, owner: StorageOw
 };
 export const roomGeneration = async (tx: Pick<OrderedTransaction, "select">, owner: StorageOwner, roomId: string) =>
   (await readOrderedMarker<{ generation: string }>(tx, owner, orderedRoomMarkerId(roomId)))?.value.generation;
+export const removeOrderedMarker = (tx: OrderedTransaction, owner: StorageOwner, id: string) =>
+  tx.delete(documents).where(where(owner, id));
 export const removeRoomGeneration = (tx: OrderedTransaction, owner: StorageOwner, roomId: string) =>
-  tx.delete(documents).where(where(owner, orderedRoomMarkerId(roomId)));
+  removeOrderedMarker(tx, owner, orderedRoomMarkerId(roomId));

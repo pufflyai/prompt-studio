@@ -162,6 +162,7 @@ function MessagePartsContent(props: MessagePartsProps) {
           <Box key={key} width="full">
             <RenderToolInvocationTimeline
               invocations={invocations}
+              expansionKey={key}
               linkHandler={linkHandler}
               labeledBlocks
               hideQuestionForms={hideQuestionForms}
@@ -186,7 +187,15 @@ function MessagePartsContent(props: MessagePartsProps) {
       case "error":
         nodes.push(
           <Box key={key} py="2" width="full">
-            <AlertMessage borderRadius="xs" status="error" colorPalette="red" title={getErrorMessage(part)} size="sm" />
+            <AlertMessage
+              width="full"
+              dismissible={false}
+              borderRadius="xs"
+              status="error"
+              colorPalette="red"
+              title={getErrorMessage(part)}
+              size="sm"
+            />
           </Box>,
         );
         break;
@@ -196,6 +205,8 @@ function MessagePartsContent(props: MessagePartsProps) {
         nodes.push(
           <Box key={key} width="full">
             <AlertMessage
+              width={part.status === "error" ? "full" : undefined}
+              dismissible={false}
               borderRadius="xs"
               status={part.status === "loading" ? "info" : part.status}
               colorPalette={ALERT_COLOR_PALETTE[part.status]}

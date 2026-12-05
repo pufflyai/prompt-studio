@@ -15,8 +15,9 @@ export const collectRun = defineCommand({
   params: { runId: params.text({ label: l10n("remote-testing.run-id", "Run ID"), required: true }) },
   async run(ctx, { runId }) {
     const record = await prepareResultStorage(() => waitForRunSetup(ctx, runId, ctx.signal), ctx.signal);
+    let summary = record.summary;
     if (record.pendingResult) {
-      await finishPendingResult(
+      summary = await finishPendingResult(
         {
           store: ctx.storage,
           readSavedLog: (id) => readSavedLog(ctx, id),
@@ -31,7 +32,17 @@ export const collectRun = defineCommand({
           )
           .catch(() => {}),
       );
-    } else if (!record.summary) await awaitRun(await runDeps(ctx), record, ctx.signal);
+    } else if (!summary) summary = await awaitRun(await runDeps(ctx), record, ctx.signal);
+    if (summary && ["failed", "timed_out", "error"].includes(summary.status)) {
+      ctx.logger.error("Remote test run failed", {
+        projectId: ctx.projectId,
+        runId,
+        environmentId: summary.environmentId,
+        status: summary.status,
+        exitCode: summary.exitCode,
+        hasRunnerLog: Boolean(summary.logPath),
+      });
+    }
     return { runId };
   },
 });

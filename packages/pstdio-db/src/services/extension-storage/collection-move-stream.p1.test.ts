@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createSyncSpace, sealUpdate } from "pstdio-sync/encryption";
 import { createLegacyRecordStorage, moveCollection, storageRecordId } from "pstdio-sync/records";
-import { createRecordStreamSync } from "pstdio-sync/relay";
+import { createRecordStreamSync, encodeRecordFrame, recordFrameLimit } from "pstdio-sync/relay";
 import { createDb } from "../../db/connection.pglite";
 import { projects, records, storage_ordered_operations, owners as storageOwners } from "../../db/schemas.pg";
 import { captureDocumentFiles, restoreDocumentBackup } from "./document-history.fixture";
@@ -33,11 +33,12 @@ const peers = async (count = 2, options: { checkpoints?: boolean } = {}) => {
       .values({ id: projectId, name: "Tickets", shorthand: "T", created_at: now, updated_at: now });
     const service = createDocumentStorageDBService(db);
     const records = service.open({ owner }).records;
+    const store = service.documents.recordStream(owner);
     const sync = createRecordStreamSync({
       space,
       documentId,
       relay,
-      store: service.documents.recordStream(owner),
+      store,
       // Compacting after every update makes a returning device adopt a checkpoint instead of the stream.
       ...(options.checkpoints ? { limits: { bytes: Number.MAX_SAFE_INTEGER, updates: 0 } } : {}),
       quarantine: async (failure) => {
@@ -52,9 +53,9 @@ const peers = async (count = 2, options: { checkpoints?: boolean } = {}) => {
     const moved = async (id: string) => (await record(id)).value;
     const itemId = (id: string) => storageRecordId(["project", projectId, "collection", "tickets"], id);
     const old = (id: string) => records.read(itemId(id));
-    return { db, records, sync, tickets, move, record, moved, old, itemId };
+    return { db, records, sync, store, tickets, move, record, moved, old, itemId };
   };
-  return Object.assign(await Promise.all(Array.from({ length: count }, device)), { wire });
+  return Object.assign(await Promise.all(Array.from({ length: count }, device)), { wire, space, documentId });
 };
 type Device = Awaited<ReturnType<typeof peers>>[number];
 const syncAll = async (devices: Device[], rounds = 2) => {
@@ -194,12 +195,12 @@ test("a write to the record a refused move created follows the item to its moved
   await mover.move();
   await mover.records.commit({
     operationId: crypto.randomUUID(),
-    edits: [{ recordId: (await mover.record("x")).recordId, replace: { title: "X new code" } }],
+    edits: [{ recordId: (await mover.record("x")).recordId, replace: { title: "X new code", note: "offline note" } }],
   });
   await syncAll([mover, editor], 3);
 
   for (const device of [editor, mover]) {
-    expect(await device.moved("x")).toEqual({ title: "X new code" });
+    expect(await device.moved("x")).toEqual({ title: "X edited", note: "offline note" });
     expect((await device.old("x")).deleted).toBe(true);
   }
 });
@@ -298,4 +299,77 @@ test("edits a device makes to items it moved itself survive when another device'
     expect((await device.old("e")).deleted).toBe(true);
     expect(await device.tickets.get("e")).toMatchObject({ value: { title: "E edited", status: "open" } });
   }
+});
+
+test.each([
+  false,
+  true,
+])("two displaced writes reach the moved record in order (checkpoint %s)", async (checkpoints) => {
+  const [mover, offline] = await peers(2, { checkpoints });
+  await mover.tickets.set("a", { title: "Original" });
+  await syncAll([mover, offline]);
+  await mover.move();
+  await offline.tickets.update("a", { title: "First" });
+  await offline.tickets.update("a", { title: "Second" });
+  await syncAll([mover, offline], 4);
+  expect(await mover.moved("a")).toEqual({ title: "Second" });
+});
+
+test("adopting an accepted checkpoint receipt recovers its skipped edit and companion", async () => {
+  const devices = await peers(3, { checkpoints: true });
+  const [mover, offline, restored] = devices;
+  await mover.tickets.set("a", { title: "Original" });
+  await syncAll([mover, offline]);
+  const companion = (await offline.record("companion", "other:")).recordId;
+  await offline.records.commit({
+    operationId: "checkpoint-with-skips",
+    edits: [
+      { recordId: offline.itemId("a"), set: { "/value/title": "Recovered" } },
+      { recordId: companion, replace: { saved: true } },
+    ],
+  });
+  await copyStorage(offline.db, restored.db);
+  await mover.move();
+  await mover.sync.synchronize();
+  await offline.sync.synchronize();
+  devices.wire.trim();
+  await restored.sync.synchronize();
+  await syncAll([restored, mover], 4);
+  expect(await mover.moved("a")).toEqual({ title: "Recovered" });
+  expect((await mover.records.read(companion)).value).toEqual({ saved: true });
+});
+
+test("a compacted save is forwarded before a later save in the checkpoint tail", async () => {
+  const devices = await peers(2, { checkpoints: true });
+  const [mover, offline] = devices;
+  await mover.tickets.set("a", { title: "Original" });
+  await syncAll(devices);
+  await mover.move();
+  await mover.sync.synchronize();
+  for (const title of ["First", "Second"])
+    await offline.records.commit({
+      operationId: title,
+      edits: [{ recordId: offline.itemId("a"), set: { "/value/title": title } }],
+    });
+
+  // Deliver the author's two pending admissions separately while the author stays disconnected.
+  const entries = await offline.store.outbox(recordFrameLimit);
+  expect(entries).toHaveLength(2);
+  const publish = async (entry: (typeof entries)[number]) =>
+    devices.wire.relay.update(
+      await sealUpdate(
+        devices.space,
+        devices.documentId,
+        encodeRecordFrame({ format: "ordered", records: entry.records, assets: [] }),
+        [],
+      ),
+    );
+  await publish(entries[0]!);
+  await mover.sync.synchronize();
+  devices.wire.trim();
+  const last = await publish(entries[1]!);
+  expect(last.sequence).toBe(devices.wire.latest()!.through + 1);
+
+  await syncAll([offline, mover], 3);
+  for (const device of devices) expect(await device.moved("a")).toEqual({ title: "Second" });
 });

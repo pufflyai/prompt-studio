@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { extensionSourceGitEnvironment } from "pstdio-scripts/testing";
 
 // Allow for Windows Git and API setup under CI load.
 const windows = process.platform === "win32";
@@ -18,7 +19,7 @@ const runUpgrade = async (source: string) => {
       [process.execPath, join(import.meta.dir, "extension-upgrade-diagnostics.fixture.ts"), root, source],
       {
         env: {
-          ...process.env,
+          ...extensionSourceGitEnvironment(),
           HOME: root,
           USERPROFILE: root,
           XDG_CONFIG_HOME: join(root, "config"),

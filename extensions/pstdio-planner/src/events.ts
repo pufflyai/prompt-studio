@@ -3,6 +3,7 @@ import { type CommandContext, eventRef } from "@pstdio/sdk/extensions";
 interface PlannerTicketsChange {
   ticketId?: string;
   deleted?: true;
+  legacyRecordId?: string;
 }
 
 export const plannerTicketsChanged = eventRef<PlannerTicketsChange>({

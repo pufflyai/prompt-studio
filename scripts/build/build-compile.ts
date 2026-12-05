@@ -39,7 +39,7 @@ await $`bun run --cwd packages/pstdio-db vendor:pglite`;
 // 1. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");
 const config = loadEmbedConfig();
-await bundleExtensionSources(process.cwd());
+const extensionSources = await bundleExtensionSources(process.cwd());
 const allFiles = resolveEmbedFiles(config);
 console.log(
   `  Resolved ${allFiles.length} files to embed (${config.files.length} explicit + ${allFiles.length - config.files.length} from globs)`,
@@ -61,8 +61,10 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 // 3. Compile for local platform. This is the Bun-compiled pstdio executable used by packaged smoke tests.
 const target = `bun-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`;
 const outfile = process.platform === "win32" ? "./dist/pstdio.exe" : "./dist/pstdio";
-const extensionReleaseRef = process.env.PSTDIO_EXTENSION_RELEASE_REF?.trim();
-const defines = extensionReleaseRef ? ["--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(extensionReleaseRef)}`] : [];
+const defines = [
+  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(extensionSources.ref)}`,
+  "--define", `PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT=${JSON.stringify(extensionSources.commit)}`,
+];
 
 console.log(`\nCompiling for ${target}...`);
 await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} ${recoveryWorkerDefine(target)} --outfile ${outfile}`;

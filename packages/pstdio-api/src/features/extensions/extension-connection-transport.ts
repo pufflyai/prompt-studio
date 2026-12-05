@@ -77,6 +77,8 @@ const decodeJsonEscapes = (value: string) =>
 const containsJsonEncodedSecret = (input: Uint8Array, secret: string) =>
   secret.length > 0 && decodeJsonEscapes(new TextDecoder().decode(input)).includes(secret);
 
+export class ResponseBodyLimitError extends Error {}
+
 export const readBoundedBody = async (body: ReadableStream<Uint8Array> | null) => {
   if (!body) return new Uint8Array();
   const reader = body.getReader();
@@ -89,7 +91,7 @@ export const readBoundedBody = async (body: ReadableStream<Uint8Array> | null) =
       total += chunk.value.byteLength;
       if (total > MAX_RESPONSE_BYTES) {
         await reader.cancel();
-        throw new Error("Connection response body is too large.");
+        throw new ResponseBodyLimitError("Connection response body is too large.");
       }
       chunks.push(chunk.value);
     }

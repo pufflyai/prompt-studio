@@ -17,6 +17,8 @@ import {
   prepareOrderedMove,
   projectBoundedOrderedOperation,
   projectOrderedOperation,
+  type StrandedOrigin,
+  traceMoveDescendants,
 } from "pstdio-sync/records";
 import {
   assertStorageLimits,
@@ -52,6 +54,7 @@ export const createOrderedMemoryRecords = (
 ) => {
   let joined = false;
   const localEpoch = `local:${crypto.randomUUID()}`;
+  const origins = new Map<string, StrandedOrigin[]>();
   const delivered = new Set<string>();
   let canonical = new Map<string, OrderedRecord>();
   let views = new Map<string, OrderedRecord>();
@@ -134,23 +137,34 @@ export const createOrderedMemoryRecords = (
       [...views].filter(([id, record]) => id.startsWith(prefix) && !record.deleted).map(([id]) => id);
     const markers = async () =>
       [...canonical.values()].filter((record) => record.recordId.includes(',"collection-moved",'));
-    const prepared = [];
     for (const save of decided) {
       const next = await forwardDisplacedSave({
         ...save,
+        origins: origins.get(save.operation.operationId),
         canonical: read,
         views: current,
         markers,
+        receipt: async (id, epoch) => {
+          const result = decisions.get(id);
+          return result?.epoch === epoch ? result : undefined;
+        },
+        requestIdentity: async (id) => identities.get(id),
         refusedMove: async (operationId) => decisions.get(operationId)?.state === "refused",
       });
-      if (next) prepared.push(next);
+      if (next) await queue(next.operation, next.identity);
     }
-    prepared.push(...(await prepareCatchUpMoves(await planCatchUpMoves({ changed, canonical: read, list }), current)));
-    for (const next of prepared) {
-      pending.set(next.operation.operationId, next.operation);
-      identities.set(next.operation.operationId, next.identity);
+    for (const next of await prepareCatchUpMoves(await planCatchUpMoves({ changed, canonical: read, list }), current))
+      await queue(next.operation, next.identity);
+  };
+  const rememberOrigins = () => {
+    for (const move of pending.values()) {
+      if (!move.operationId.startsWith("move:") || decisions.get(move.operationId)?.state !== "refused") continue;
+      const trace = traceMoveDescendants(move);
+      for (const operation of pending.values()) {
+        const found = trace(operation);
+        if (found.length) origins.set(operation.operationId, [...(origins.get(operation.operationId) ?? []), ...found]);
+      }
     }
-    if (prepared.length) await rebuild();
   };
   return {
     read,
@@ -225,6 +239,7 @@ export const createOrderedMemoryRecords = (
         const operation = await prepareOrderedLocalAdoption(record, canonical.get(record.recordId));
         if (operation) pending.set(operation.operationId, operation);
       }
+      rememberOrigins();
       const decided = [...pending.values()].flatMap((operation) => {
         const refused = decisions.get(operation.operationId)?.state === "refused";
         const skipped = new Set(state.skipped?.get(operation.operationId) ?? []);
@@ -236,6 +251,7 @@ export const createOrderedMemoryRecords = (
         (id) => JSON.stringify(before.get(id)) !== JSON.stringify(canonical.get(id)),
       );
       await settleMoves(decided, changed);
+      for (const id of decisions.keys()) origins.delete(id);
     },
   };
 };

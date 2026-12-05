@@ -50,7 +50,7 @@ export function previewTimelineMove(plan: TimelineWindow, ticketId: string, targ
       rows,
     };
   });
-  const track = plan.trackProperty;
+  const track = target.trackId === undefined ? undefined : plan.trackProperty;
   const ticketRows = plan.ticketRows.map((ticket) =>
     ticket.id === ticketId
       ? {

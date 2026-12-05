@@ -17,13 +17,27 @@ export const FirstOpen = () => <ChatPanel {...composer} messages={[]} chatInputD
 export const DelayedTranscript = () => (
   <ChatPanel {...composer} messages={[]} loading chatInputDefaultValue="Typing while history loads" />
 );
-export const Streaming = () => (
-  <ChatPanel
-    {...composer}
-    streaming
-    messages={[{ id: "assistant", role: "assistant", parts: [{ type: "text", text: "Working on your request." }] }]}
-  />
-);
+export const Streaming = () => {
+  const [streaming, setStreaming] = useState(true);
+  const [messages, setMessages] = useState<SessionMessage[]>([
+    { id: "assistant", role: "assistant", parts: [{ type: "text", text: "Working on your request." }] },
+  ]);
+  return (
+    <ChatPanel
+      {...composer}
+      streaming={streaming}
+      messages={messages}
+      onInterrupt={() => setStreaming(false)}
+      onSubmitMessage={(text) => {
+        setMessages((current) => [
+          ...current,
+          { id: String(current.length), role: "user", parts: [{ type: "text", text }] },
+        ]);
+        setStreaming(true);
+      }}
+    />
+  );
+};
 export const OtherDevice = () => (
   <ChatPanel
     {...composer}

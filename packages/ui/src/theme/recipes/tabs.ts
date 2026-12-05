@@ -31,6 +31,9 @@ export const tabsSlotRecipe = defineSlotRecipe({
       "&[data-dragging]": { opacity: 0.5 },
       flexShrink: "0",
       overflow: "hidden",
+      // Chakra's base gives triggers a minimum width of --tabs-height, so short
+      // labels such as "UI" would otherwise sit at the left of a wider tab.
+      justifyContent: "center",
       // Only tabs with a close button share a crowded row; the minimum keeps the
       // icon and close button whole. Other tabs keep their content width.
       "&:has([data-tab-close])": {

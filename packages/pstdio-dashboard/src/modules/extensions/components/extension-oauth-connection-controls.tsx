@@ -14,6 +14,7 @@ const statuses = {
 interface OAuthConnectionControlsProps {
   label: string;
   status: ExtensionOAuthStatus["status"] | undefined;
+  authorizationFailed?: boolean;
   busy?: "connect" | "disconnect";
   authorizationUrl?: string;
   error?: ReactNode;
@@ -24,7 +25,18 @@ interface OAuthConnectionControlsProps {
 }
 
 export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsProps) => {
-  const { label, status, busy, authorizationUrl, error, failed, onConnect, onDisconnect, onRetry } = props;
+  const {
+    label,
+    status,
+    authorizationFailed,
+    busy,
+    authorizationUrl,
+    error,
+    failed,
+    onConnect,
+    onDisconnect,
+    onRetry,
+  } = props;
   const { t } = useTranslation("projects");
   const connected = status === "connected";
   const authorizing = status === "authorizing";
@@ -35,7 +47,7 @@ export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsP
         <Text textStyle="label/S/medium">{label}</Text>
         {status && (
           <Text role="status" textStyle="label/XS" color={connected ? "fg.success" : "fg.muted"}>
-            {t(`${key}.${statuses[status]}`)}
+            {t(`${key}.${authorizationFailed ? "oauthAuthorizationFailed" : statuses[status]}`)}
           </Text>
         )}
         {failed && <Text textStyle="label/XS">{t(`${key}.oauthStatusFailed`)}</Text>}

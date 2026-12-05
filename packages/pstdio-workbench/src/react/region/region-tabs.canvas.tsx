@@ -222,6 +222,7 @@ export const AlwaysShowClosablePanel: Story = {
   args: { workbench: createPanelWorkbench({ closable: true, alwaysShowTabs: true }) },
 };
 export const MultipleItems: Story = {
+  description: "Close a Side tab, then open the remaining tab’s context menu to reopen it.",
   id: "pstdio-workbench-reference-core-api-panel-tabs--multiple-items",
   args: { workbench: createPanelWorkbench({ multiple: true, closable: true }) },
 };

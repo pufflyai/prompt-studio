@@ -10,12 +10,14 @@ import { timelineInitialState } from "./timeline-query";
 interface TimelineDisplayMenuProps {
   storageKey: string;
   attributes: AttributeDescriptor[];
+  groupTags?: { id: string; name: string }[];
 }
 
 export function TimelineDisplayMenu(props: TimelineDisplayMenuProps) {
-  const { storageKey, attributes } = props;
+  const { storageKey, attributes, groupTags = [] } = props;
   const { settings, setSettings } = useCollectionViewStore(storageKey, timelineInitialState, (state) => state);
   const presentation = useTimelinePresentation();
+  const groupTagId = groupTags.find(({ id }) => id === presentation.value.groupTagId)?.id ?? null;
   const properties = settings.displayProperties;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const triggerId = useId();
@@ -42,6 +44,27 @@ export function TimelineDisplayMenu(props: TimelineDisplayMenuProps) {
         <Popover.Positioner>
           <Popover.Content aria-label="Display settings">
             <Popover.Body>
+              <Text textStyle="label/XS/medium" color="fg.muted" textTransform="uppercase" py="xs">
+                Group by tag
+              </Text>
+              <ScrollArea maxH="filter-picker-height">
+                <Wrap gap="2xs" role="group" aria-label="Group by tag">
+                  {[{ id: null, name: "None" }, ...groupTags].map(({ id, name }) => (
+                    <Button
+                      key={id ?? ""}
+                      size="2xs"
+                      variant="ghost"
+                      aria-pressed={groupTagId === id}
+                      onClick={() => {
+                        if (groupTagId !== id) presentation.update({ groupTagId: id, collapsedTracks: [] });
+                      }}
+                    >
+                      {groupTagId === id ? <Check aria-hidden="true" /> : null}
+                      {name}
+                    </Button>
+                  ))}
+                </Wrap>
+              </ScrollArea>
               <Text textStyle="label/XS/medium" color="fg.muted" textTransform="uppercase" py="xs">
                 Properties
               </Text>

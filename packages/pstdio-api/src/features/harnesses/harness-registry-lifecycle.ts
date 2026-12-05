@@ -9,6 +9,8 @@ type Entry = { record: RuntimeHarnessRecord; handle: HarnessHandle; sourceIdenti
 type SourceForRecord = (record: RuntimeHarnessRecord) => ProcessEnvironmentSource | undefined;
 
 const identityOf = (source?: ProcessEnvironmentSource) => source && processEnvironmentSourceIdentity(source);
+// `cleanup` is only an ordering barrier and never rejects: a failed disposal is
+// reported once to whoever retired the worker, not replayed to every later caller.
 type Scope = { entries: Map<string, Entry>; cleanup: Promise<void> };
 
 const sameProvider = (left: RuntimeHarnessRecord, right: RuntimeHarnessRecord) => {
@@ -27,6 +29,8 @@ const sameProvider = (left: RuntimeHarnessRecord, right: RuntimeHarnessRecord) =
 // must not close a healthy worker from an unchanged provider module.
 export const createHarnessRegistryLifecycle = (
   build: (records: RuntimeHarnessRecord[], sourceForRecord?: SourceForRecord) => HarnessRegistry,
+  /** Receives cleanup failures of workers retired while resolving harnesses, which have no caller to reject. */
+  onCleanupError: (error: unknown) => void = () => {},
 ) => {
   const scopes = new Map<string | undefined, Scope>();
   let closed = false;
@@ -43,25 +47,30 @@ export const createHarnessRegistryLifecycle = (
     return scope;
   };
 
-  const retire = (scope: Scope, entries: Entry[]) => {
-    if (!entries.length) return;
+  // Resolves once these workers and every earlier retirement in the scope settled;
+  // rejects only with failures of these workers.
+  const retire = (scope: Scope, entries: Entry[]): Promise<void> => {
+    if (!entries.length) return scope.cleanup;
     for (const entry of entries) scope.entries.delete(entry.record.id);
     // dispose marks each old handle closed synchronously. The barrier also waits
     // for earlier cleanup, so replacement workers cannot overlap retired ones.
     const disposals = entries.map(({ handle }) => handle.dispose());
-    scope.cleanup = Promise.allSettled([scope.cleanup, ...disposals]).then((results) => {
-      const errors = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+    const settled = Promise.all([scope.cleanup, Promise.allSettled(disposals)]).then(([, results]) =>
+      results.flatMap((result) => (result.status === "rejected" ? [result.reason] : [])),
+    );
+    scope.cleanup = settled.then(() => undefined);
+    const outcome = settled.then((errors) => {
       if (errors.length) throw new AggregateError(errors, "Harness worker cleanup failed.");
     });
-    scope.cleanup.catch(() => {});
+    outcome.catch(() => {});
+    return outcome;
   };
 
   return {
     remove: async (projectId: string) => {
       const scope = scopes.get(projectId);
       if (!scope) return;
-      retire(scope, [...scope.entries.values()]);
-      await scope.cleanup;
+      await retire(scope, [...scope.entries.values()]);
       scopes.delete(projectId);
     },
     get: async (records: RuntimeHarnessRecord[], projectId?: string, sourceForRecord?: SourceForRecord) => {
@@ -81,7 +90,7 @@ export const createHarnessRegistryLifecycle = (
           const next = selected.get(record.id);
           return !next || sourceIdentity !== identityOf(sourceForRecord?.(next)) || !sameProvider(record, next);
         }),
-      );
+      ).catch(onCleanupError);
       for (;;) {
         const cleanup = scope.cleanup;
         await cleanup;
@@ -103,17 +112,15 @@ export const createHarnessRegistryLifecycle = (
         get: (id: string) => handles.find((handle) => handle.id === id) ?? null,
         list: () => handles,
         duplicates,
-        dispose: async () => {
-          retire(scope, [...scope.entries.values()]);
-          await scope.cleanup;
-        },
+        dispose: () => retire(scope, [...scope.entries.values()]),
       };
     },
     dispose: () => {
       closed = true;
       closing ??= (async () => {
-        for (const scope of scopes.values()) retire(scope, [...scope.entries.values()]);
-        const results = await Promise.allSettled([...scopes.values()].map((scope) => scope.cleanup));
+        const results = await Promise.allSettled(
+          [...scopes.values()].map((scope) => retire(scope, [...scope.entries.values()])),
+        );
         const errors = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
         if (errors.length) throw new AggregateError(errors, "Harness registry cleanup failed.");
       })();

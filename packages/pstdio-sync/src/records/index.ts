@@ -45,6 +45,8 @@ export {
   prepareOrderedMove,
 } from "./ordered-move";
 export { forwardDisplacedSave, planCatchUpMoves, prepareCatchUpMoves } from "./ordered-move-forward";
+export { type StrandedOrigin, traceMoveDescendants } from "./ordered-move-lineage";
+export { collectionMovePairs } from "./ordered-move-stamps";
 export {
   applyOrderedNativeOperation,
   orderedNativeDependenciesReady,
@@ -107,6 +109,7 @@ export {
   validateIndexes,
   validatePredicate,
 } from "./record-query";
+export { indexedRecordValue } from "./record-query-collection";
 export { loadQueryIndexDependencies } from "./record-query-dependencies";
 export {
   aggregateOptions,

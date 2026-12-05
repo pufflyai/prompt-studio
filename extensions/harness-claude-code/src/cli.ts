@@ -12,7 +12,21 @@ const wrapperManifest = () => {
   }
 };
 
-const installedPackage = (name: string) => createRequire(wrapperManifest()).resolve(`${name}/package.json`);
+const installedPackage = (name: string) => {
+  const wrapper = wrapperManifest();
+  try {
+    return createRequire(wrapper).resolve(`${name}/package.json`);
+  } catch (error) {
+    // Bun can cache a missing platform package independently of the wrapper lookup.
+    const directory = dirname(wrapper);
+    const manifest = [
+      join(directory, "node_modules", name, "package.json"),
+      join(directory, "..", "..", name, "package.json"),
+    ].find(existsSync);
+    if (manifest) return manifest;
+    throw error;
+  }
+};
 
 export const resolveManagedClaude = (
   input: {

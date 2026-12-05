@@ -23,10 +23,7 @@ const activityActorName = (entry: ResourceActivityEntry) => {
       ?.replace(/^pstdio-/, "") ?? "System";
   return name.charAt(0).toUpperCase() + name.slice(1).replaceAll("-", " ");
 };
-export const activityActor = (entry: ResourceActivityEntry) => ({
-  name: activityActorName(entry),
-  showAvatar: entry.author.type !== "user" || !entry.author.id.startsWith("device:"),
-});
+export const activityActor = (entry: ResourceActivityEntry) => ({ name: activityActorName(entry) });
 export const activityTime = (createdAt: string, now = Date.now()) => {
   const seconds = Math.max(0, (now - Date.parse(createdAt)) / 1000);
   if (seconds < 60) return "just now";

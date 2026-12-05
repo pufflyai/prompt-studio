@@ -368,7 +368,10 @@ export const createExtensionConnectionsApi = (
   service: Pick<ReturnType<typeof createExtensionConnectionService>, "request" | "stream" | "oauth" | "callTool">,
   scope: { projectId: string; extensionId: string; oauthOwner?: () => Promise<string> },
 ): ExtensionConnectionsApi => ({
-  oauthStatus: (connectionId) => service.oauth.status({ ...scope, connectionId }, scope.oauthOwner),
+  oauthStatus: async (connectionId) => {
+    const result = await service.oauth.status({ ...scope, connectionId }, scope.oauthOwner);
+    return result.status === "connected" ? result : { status: result.status };
+  },
   callTool: (connectionId, input) => service.callTool({ ...scope, connectionId, input }),
   request: (connectionId, input) => service.request({ ...scope, connectionId, input }),
   stream: (connectionId, input) => service.stream({ ...scope, connectionId, input }),
