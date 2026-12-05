@@ -4,38 +4,54 @@ import type { CommandContext } from "@pstdio/sdk/extensions";
 // the 15-minute Hermes turn deadline plus the time needed to finish Planner calls.
 type WakeLease = { owner: string; expiresAt: number; pending: boolean };
 
-export async function coalesceWake<T>(ctx: CommandContext, check: () => Promise<T>, followUp: () => Promise<unknown>) {
-  const leases = ctx.storage.collection<WakeLease>("supervision-work");
-  const key = "active";
-  const mine = { owner: ctx.invocationId, expiresAt: Date.now() + 20 * 60_000, pending: false };
-  if (!(await acquire())) return { state: "queued" };
-  try {
-    return await check();
-  } finally {
-    for (;;) {
-      const current = await leases.read(key);
-      if (current?.value.owner !== mine.owner) break;
-      if (await leases.deleteIfValue(key, current.value)) {
-        if (current.value.pending) await followUp();
-        break;
-      }
-    }
+type WakeContext = Pick<CommandContext, "storage" | "invocationId" | "signal">;
+const key = "active";
+const leaseDuration = 20 * 60_000;
+const work = (ctx: Pick<WakeContext, "storage">) => ctx.storage.collection<WakeLease>("supervision-work");
+
+export async function markRunningWakePending(ctx: Pick<WakeContext, "storage"> & { signal?: AbortSignal }) {
+  const leases = work(ctx);
+  for (;;) {
+    ctx.signal?.throwIfAborted();
+    const seen = await leases.read(key);
+    if (!seen || seen.value.expiresAt <= Date.now()) return false;
+    if (seen.value.pending || (await leases.updateIfUnchanged(key, seen.revision, { ...seen.value, pending: true })))
+      return true;
+  }
+}
+
+export async function coalesceWake<T>(ctx: WakeContext, check: () => Promise<T>) {
+  const leases = work(ctx);
+  const mine = () => ({ owner: ctx.invocationId, expiresAt: Date.now() + leaseDuration, pending: false });
+  while (!(await leases.createIfAbsent(key, mine()))) {
+    if (await markRunningWakePending(ctx)) return { state: "queued" };
+    const expired = await leases.read(key);
+    if (
+      expired &&
+      expired.value.expiresAt <= Date.now() &&
+      (await leases.updateIfUnchanged(key, expired.revision, mine()))
+    )
+      break;
+  }
+  for (;;) {
+    ctx.signal.throwIfAborted();
+    // Finish the lease transition even if this turn fails. A pending event still gets a fresh check.
+    const result = await check().then(
+      (value) => ({ ok: true as const, value }),
+      (error) => ({ ok: false as const, error }),
+    );
+    if (await consumePending()) continue;
+    if (!result.ok) throw result.error;
+    return result.value;
   }
 
-  async function acquire() {
+  async function consumePending() {
     for (;;) {
-      ctx.signal.throwIfAborted();
-      const seen = await leases.read(key);
-      if (!seen) {
-        if (await leases.createIfAbsent(key, mine)) return true;
-      } else if (seen.value.expiresAt <= Date.now()) {
-        if (await leases.updateIfUnchanged(key, seen.revision, mine)) return true;
-      } else if (
-        seen.value.pending ||
-        (await leases.updateIfUnchanged(key, seen.revision, { ...seen.value, pending: true }))
-      ) {
-        return false;
-      }
+      const current = await leases.read(key);
+      if (current?.value.owner !== ctx.invocationId) return false;
+      if (current.value.pending) {
+        if (await leases.updateIfUnchanged(key, current.revision, mine())) return true;
+      } else if (await leases.deleteIfValue(key, current.value)) return false;
     }
   }
 }

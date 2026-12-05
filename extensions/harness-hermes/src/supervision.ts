@@ -1,6 +1,6 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { commandRef, defineCommand, defineSchedule, type ExtensionContextBase, params } from "@pstdio/sdk/extensions";
-import { coalesceWake } from "./coalesced-wake";
+import { coalesceWake, markRunningWakePending } from "./coalesced-wake";
 import { askHermes } from "./conversation";
 import { type HermesTarget, projectTarget } from "./instance";
 import { hermesResource } from "./page/resource";
@@ -133,16 +133,7 @@ const wake = defineCommand({
   mutating: true,
   params: { reason: params.text({ defaultValue: "Scheduled check" }) },
   async run(ctx, { reason }) {
-    return coalesceWake(
-      ctx,
-      () => checkProject(ctx, reason),
-      () =>
-        ctx.automation.enqueue({
-          command: `${ctx.extensionId}.command.supervision.wake`,
-          key: `supervision:pending:${ctx.invocationId}`,
-          input: { params: { reason: "Project changed during the last check" } },
-        }),
-    );
+    return coalesceWake(ctx, () => checkProject(ctx, reason));
   },
 });
 export async function enqueueWake(ctx: ExtensionContextBase, scheduled = false) {
@@ -150,6 +141,7 @@ export async function enqueueWake(ctx: ExtensionContextBase, scheduled = false) 
   if (!config.enabled) return;
   const minute = Math.floor(Date.now() / 60_000);
   if (scheduled && minute % config.intervalMinutes) return;
+  if (await markRunningWakePending(ctx)) return;
   const [latest] = await ctx.automation.list({
     commandId: `${ctx.extensionId}.command.${wake.id}`,
     limit: 1,
