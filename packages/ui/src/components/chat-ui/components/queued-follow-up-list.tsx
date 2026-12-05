@@ -113,6 +113,10 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
       return;
     }
     if (target.kind === "steer") {
+      if (captured.activeRunStartedAt !== selected.activeRunStartedAt) {
+        setError("The active response changed. Try again.");
+        return;
+      }
       if (!steerReason) return onSteer?.(selected);
       setError(steerReason);
       return;

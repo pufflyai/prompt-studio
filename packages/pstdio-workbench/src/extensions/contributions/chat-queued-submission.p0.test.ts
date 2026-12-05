@@ -346,3 +346,30 @@ test("sending a returned message again replaces its failed copy", async () => {
   await session.run(action);
   expect(session.getSnapshot().pending?.some((item) => item.failure)).toBeFalsy();
 });
+
+test("a held direct request never confirms a separate ordinary follow-up", async () => {
+  let reject!: (error: Error) => void;
+  const response = new Promise((_, fail) => {
+    reject = fail;
+  });
+  const session = createChatSession({ initial: { streaming: true }, query: async () => ({}), action: () => response });
+  const sending = session.run(action);
+  session.accept({
+    revision: 1,
+    snapshot: {
+      queuedFollowUps: [
+        {
+          id: "held-direct",
+          prompt: action.text,
+          attachments: action.attachments,
+          steeringDelivery: { id: "other-delivery", runStartedAt: "run" },
+        },
+      ],
+    },
+  });
+  reject(new Error("Could not queue follow-up"));
+  await expect(sending).rejects.toThrow("Could not queue follow-up");
+  expect(session.getSnapshot().draft).toMatchObject({ text: action.text, attachments: action.attachments });
+  expect(session.getSnapshot().queuedFollowUps).toMatchObject([{ id: "held-direct" }]);
+  await session.dispose();
+});

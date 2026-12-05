@@ -4,6 +4,7 @@ import type { ChatPendingSubmission } from "./chat-pending-submission";
 import { chatMessageIdentity, hasDeliveredChatMessage } from "./chat-submission-identity";
 
 const matchesQueuedRequest = (item: ChatPendingSubmission, request: ChatQueuedRequest) =>
+  !request.steeringDelivery &&
   !item.knownQueued.has(request.id) &&
   request.prompt === item.text &&
   (request.attachments?.length ?? 0) === item.attachments.length &&
