@@ -1,15 +1,13 @@
-import { resolveByIdOrName } from "@pstdio/sdk/data";
 import type { CommandContext, StoragePredicate } from "@pstdio/sdk/extensions";
 import { upgradeAttemptStorage } from "../data/attempt-upgrade";
 import { readAutoBuildFilter } from "../data/auto-build-filter";
 import type { AutoBuildMode } from "../data/auto-build-mode";
 import { readAutoBuildSupervisor } from "../data/auto-build-supervisor";
 import { requireTickets } from "../data/resolve";
-import { ticketHasTag, ticketScopePredicate } from "../data/ticket-scope";
+import { ticketScopePredicate } from "../data/ticket-scope";
 import { prepareTicketViewQuery } from "../data/ticket-view-selection";
 import { activeTicket } from "../data/ticket-view-state";
 import { initializePlanPlacements } from "../timeline/commands/initialize-placements";
-import { readTrack } from "../timeline/commands/track-commands";
 import type { NextTicketQuery } from "./next-ticket-query";
 
 export const readNextTicketSelection = async (
@@ -21,15 +19,13 @@ export const readNextTicketSelection = async (
   await upgradeAttemptStorage(ctx.storage);
   const prepared = await prepareTicketViewQuery(ctx, { filter: mode.eligible }, { groups: [] });
   await initializePlanPlacements(ctx, prepared.workflow.completedStatusIds);
-  const track = await readTrack(ctx, prepared.tags);
-  const select = async (query: NextTicketQuery): Promise<StoragePredicate> => {
-    const base = await ticketScopePredicate(ctx, query);
-    if (!query.track) return base;
-    const option = resolveByIdOrName(track?.options ?? [], query.track, ({ name }) => name, "track");
-    return { all: [base, ticketHasTag(track!.id, option)] };
-  };
   const supervisor = await readAutoBuildSupervisor(ctx);
   const saved = scope ?? (supervisor.scope?.revision === mode.revision ? supervisor.scope.queries : undefined);
+  // A retired scope must never silently widen an active supervisor's permissions.
+  for (const query of [input, ...(saved ?? [])]) {
+    if ("track" in query) throw new Error("Save the work scope again using ticket tags instead of tracks.");
+  }
+  const select = (query: NextTicketQuery) => ticketScopePredicate(ctx, query);
   const eligible = readAutoBuildFilter(mode.eligible, [
     { id: "title", type: { kind: "string" }, filterable: true },
     ...prepared.attributes,

@@ -9,13 +9,11 @@ import {
   packExtensionReleaseBundle,
   packExtensionSource,
 } from "pstdio-extensions/distribution";
+import { extensionSourceGit } from "pstdio-scripts/testing";
 import { createSharedNamedSourceCheckout, prepareGitExtensionSource } from "./extension-source-checkout";
 
-const git = (cwd: string, ...args: string[]) => {
-  const result = Bun.spawnSync(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { cwd });
-  if (result.exitCode !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr.toString()}`);
-  return result.stdout.toString().trim();
-};
+const git = (cwd: string, ...args: string[]) =>
+  extensionSourceGit(cwd, ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args]);
 
 const commitVersion = (repo: string, version: string) => {
   writeFileSync(join(repo, "extensions", "demo", "version.txt"), version);
@@ -55,6 +53,29 @@ describe("prepareGitExtensionSource", () => {
     const source = await prepareGitExtensionSource(origin, target, ref);
     return { ...source, version: readFileSync(join(source.path, "version.txt"), "utf8") };
   };
+
+  test("a release tag that moved after build cannot provide extension source", async () => {
+    git(repo, "tag", "-f", "v1", secondCommit);
+    const origin = { kind: "git" as const, url: pathToFileURL(repo).href, path: "extensions/demo", ref: "v1" };
+    await expect(prepareGitExtensionSource(origin, join(root, "stage"), "v1", undefined, firstCommit)).rejects.toThrow(
+      "commit",
+    );
+  });
+
+  test("checks out the release in its own repository when launched from a Git hook", async () => {
+    const foreign = join(root, "hook-repo");
+    mkdirSync(foreign);
+    git(foreign, "init");
+    const previous = process.env.GIT_DIR;
+    process.env.GIT_DIR = join(foreign, ".git");
+    try {
+      expect((await checkout(firstCommit, "hook-checkout")).version).toBe("first");
+      expect(git(foreign, "remote")).toBe("");
+    } finally {
+      if (previous === undefined) delete process.env.GIT_DIR;
+      else process.env.GIT_DIR = previous;
+    }
+  });
 
   test("checks out a commit by its full SHA", async () => {
     const source = await checkout(firstCommit, "by-sha");

@@ -369,6 +369,7 @@ test("packaged CLI includes automation and machine authentication", () => {
 
 test(
   "installs bundled defaults and recovers existing extensions without Git",
+  // The host must still install its verified bundle when a runtime environment supplies a different SHA.
   expectPackagedGitFreeExtensions,
   PACKAGED_TEST_TIMEOUT,
 );

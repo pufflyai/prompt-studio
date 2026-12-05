@@ -3,19 +3,19 @@ import type { readTicketViewPage } from "../../data/query-ticket-page";
 import { normalizeTicketDependencies } from "../../data/ticket-dependencies";
 import { ticketRecords } from "../../data/ticket-records";
 import type { readTicketParentLookup } from "../../data/ticket-resource-hierarchy";
-import { ticketTagIds } from "../../data/ticket-tags";
+import { tagValueIds, ticketTagIds } from "../../data/ticket-tags";
 import type { PlanRow } from "../contracts";
 import { daysBetween } from "../model/days";
 import { ticketState } from "../model/state";
 import { planStepCounts } from "./plan-step-counts";
-import { readTrack } from "./track-commands";
 
 export const planPageRows = async (
   ctx: CommandContext,
   view: Awaited<ReturnType<typeof readTicketViewPage>>,
+  groupTagId: string | null | undefined,
   executionOffset?: number,
 ) => {
-  const track = await readTrack(ctx, view.tags);
+  const track = view.tags.find(({ id }) => id === groupTagId);
   const trackIds = new Set(track?.options.map(({ id }) => id));
   const parents = view.parents;
   const statuses = new Map(view.statuses.map((status) => [status.id, status]));
@@ -23,9 +23,15 @@ export const planPageRows = async (
   const steps = await planStepCounts(ctx, view, executionOffset);
   const rows: PlanRow[] = [];
   for (const [i, ticket] of view.tickets.entries())
-    rows.push(await pageRow(ctx, { view, ticket, trackIds, parents, statuses, today, step: steps[i] }));
+    rows.push(await pageRow(ctx, { view, ticket, groupTagId, trackIds, parents, statuses, today, step: steps[i] }));
   return { rows, track, today };
 };
+
+const selectedGroup = (
+  ticket: { tags?: import("../../data/types").StoredTicketTags },
+  groupTagId: string | null | undefined,
+  options: Set<string>,
+) => (groupTagId ? (tagValueIds(ticket.tags?.[groupTagId]).find((id) => options.has(id)) ?? null) : null);
 
 const rowFlags = ({
   done,
@@ -66,6 +72,7 @@ const pageRow = async (
   {
     view,
     ticket,
+    groupTagId,
     trackIds,
     parents,
     statuses,
@@ -74,6 +81,7 @@ const pageRow = async (
   }: {
     view: Awaited<ReturnType<typeof readTicketViewPage>>;
     ticket: Awaited<ReturnType<typeof readTicketViewPage>>["tickets"][number];
+    groupTagId: string | null | undefined;
     trackIds: Set<string>;
     parents: Awaited<ReturnType<typeof readTicketParentLookup>>;
     statuses: Map<string, Awaited<ReturnType<typeof readTicketViewPage>>["statuses"][number]>;
@@ -138,7 +146,7 @@ const pageRow = async (
       { reviewNeeded: pending, inputReceived: !pending && reviews.answered > 0, unmet: waiting },
       view.workflow,
     ),
-    trackId: ticketTagIds(ticket).find((id) => trackIds.has(id)) ?? null,
+    trackId: selectedGroup(ticket, groupTagId, trackIds),
     requests: [],
     requestErrors: [],
     reviewCounts: reviews,

@@ -19,7 +19,7 @@ test("pause gates dispatch and wake without cancelling sessions or losing scope"
   const { ctx, storage, task, sessions, prompts } = await started();
   const mode = await readAutoBuildMode(ctx);
   const owner = await readAutoBuildSupervisor(ctx);
-  const scope = { revision: mode.revision, queries: [{ track: "Tools" }] };
+  const scope = { revision: mode.revision, queries: [{ tags: ["Tools"] }] };
   await storage.set("auto-build-supervisor", { ...owner, scope });
   await pauseAutoBuildCommand.run(ctx, {});
   expect(await readAutoBuildMode(ctx)).toMatchObject({ state: "paused", enabled: false, revision: mode.revision });
@@ -134,7 +134,7 @@ test("resume preserves scope written by an in-flight wake before refreshing the 
     await finish.promise;
     await storage.set("auto-build-supervisor", {
       sessionId: "late-supervisor",
-      scope: { revision: "old", queries: [{ track: "Tools" }] },
+      scope: { revision: "old", queries: [{ tags: ["Tools"] }] },
     });
   });
   await entered.promise;
@@ -144,7 +144,7 @@ test("resume preserves scope written by an in-flight wake before refreshing the 
   const mode = await resume;
   expect(await readAutoBuildSupervisor(ctx)).toMatchObject({
     sessionId: "late-supervisor",
-    scope: { revision: mode.revision, queries: [{ track: "Tools" }] },
+    scope: { revision: mode.revision, queries: [{ tags: ["Tools"] }] },
   });
 });
 

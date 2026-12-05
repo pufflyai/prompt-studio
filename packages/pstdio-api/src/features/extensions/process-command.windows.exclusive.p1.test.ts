@@ -221,13 +221,21 @@ test.skipIf(process.platform !== "win32")(
   async () => {
     const { prefix } = fixture("PowerShell Å tools");
     const started = join(prefix, "stream-started");
+    // Write directly to both streams to avoid initializing PowerShell's output cmdlet pipeline.
     writeFileSync(
       join(prefix, "stream-only.ps1"),
       `[System.IO.File]::WriteAllText([System.IO.Path]::Combine($PSScriptRoot, 'stream-started'), 'started')
-Write-Output "1.2.3"
+[Console]::Out.WriteLine("1.2.3")
 [Console]::Error.WriteLine("PowerShell stderr")`,
     );
-    const env = { PATH: `${prefix};${process.env.PATH ?? ""}`, PATHEXT: ".PS1" };
+    // The test runner can inherit PowerShell 7 module paths through Bun. This fixture uses Windows PowerShell.
+    const systemRoot = process.env.SystemRoot ?? process.env.WINDIR;
+    if (!systemRoot) throw new Error("Windows system directory is unavailable for the PowerShell fixture.");
+    const env = {
+      PATH: `${prefix};${process.env.PATH ?? ""}`,
+      PATHEXT: ".PS1",
+      PSModulePath: join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "Modules"),
+    };
     expect(await stream(["stream-only"], env, started)).toEqual({
       stdout: "1.2.3",
       stderr: "PowerShell stderr",

@@ -21,6 +21,8 @@ const recoveryEnvironment = { PSTDIO_DEFAULT_EXTENSIONS: "[]" };
 test("explains a database ownership conflict and retries after its owner stops", async ({
   browserName: _browserName,
 }, testInfo) => {
+  // This journey covers the owner's startup, the desktop recovery screen, and a second desktop startup.
+  test.setTimeout(60_000);
   const ownerHome = createPackagedHome();
   const desktopHome = createPackagedHome();
   let app: PackagedWindow | null = null;

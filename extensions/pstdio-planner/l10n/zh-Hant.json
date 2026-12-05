@@ -3,6 +3,7 @@
   "navigation.workspaces": "工作區",
   "navigation.sessions": "工作階段",
   "timeline.page.title": "專案時間軸",
+  "timeline.settings.read.title": "讀取里程碑",
   "timeline.actions.title": "時間軸操作",
   "timeline.view.title": "專案時間軸",
   "commands.autoBuild.title": "自動建置",
@@ -71,5 +72,6 @@
   "commands.cleanupBoard.model": "模型",
   "activity.context": "讀取活動上下文",
   "activity.migrate": "將歷史結果移至工單活動",
-  "navigation.projectPlanning": "專案規劃"
+  "navigation.projectPlanning": "專案規劃",
+  "settingsPanels.timeline.title": "里程碑"
 }

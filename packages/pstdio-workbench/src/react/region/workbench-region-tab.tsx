@@ -1,6 +1,7 @@
 import { Box, CloseButton, Tabs, Text, useTabsContext } from "@chakra-ui/react";
 import { DropIndicator, PaletteShortcut, Tooltip } from "@pstdio/ui";
 import { type ReactElement, type RefObject, useRef } from "react";
+import { closeWorkbenchTab } from "../../core/controllers/composition/reopen-tab";
 import { runUserAction } from "../../core/shared/run-user-action";
 import { ActivityDot } from "../resource-changes/activity-dot";
 import { WorkbenchIcon } from "../shared/icon";
@@ -161,9 +162,9 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
                 onClick={(event) => {
                   event.stopPropagation();
                   if (disabled) return;
-                  const identity = placement.placementIdentity;
-                  if (identity) void runUserAction(workbench, "Close tab", () => workbench.closePlacement(identity));
-                  else workbench.layout.closePanel(placement.widgetId);
+                  void runUserAction(workbench, "Close tab", () =>
+                    closeWorkbenchTab(workbench, placement.widgetId, placement.placementIdentity),
+                  );
                 }}
               />
             ) : null}
@@ -176,6 +177,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
         label={label}
         groups={snapshot.menu ?? []}
         placement={placement}
+        region={props.region}
         workbench={workbench}
       />
     </>

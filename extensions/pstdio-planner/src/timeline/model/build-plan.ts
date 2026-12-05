@@ -22,7 +22,7 @@ export interface PlanInput {
   workflow?: WorkflowStatusSelections;
   requests?: Map<string, TicketReviewRequests>;
   gates?: Set<string>;
-  // The Track property that readTrack resolved. Without it, rows have no track.
+  // The ticket tag used to group Timeline lanes.
   track?: PlanTag;
   tickets: PlannerTicket[];
   statuses: PlannerStatus[];

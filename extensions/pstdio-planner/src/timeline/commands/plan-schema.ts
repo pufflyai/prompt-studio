@@ -11,6 +11,7 @@ export const planSchemaCommand = defineCommand({
       projectId: ctx.projectId,
       ticketRows: schema.rows,
       ticketAttributes: schema.attributes,
+      groupTags: schema.tags.map(({ id, name }) => ({ id, name })),
       savedViews,
     };
   },
