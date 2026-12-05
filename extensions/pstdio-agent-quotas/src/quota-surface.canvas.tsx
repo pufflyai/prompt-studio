@@ -77,7 +77,6 @@ const Preview = ({ state }: PreviewProps) => (
         canShowAll={state === "readings"}
         pending={state === "loading"}
         providers={{ loading: undefined, empty: [], readings: providers }[state]}
-        onRefresh={() => {}}
         onDismissError={() => {}}
       />
     </Box>

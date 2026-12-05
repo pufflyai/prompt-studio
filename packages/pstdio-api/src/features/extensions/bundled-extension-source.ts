@@ -9,6 +9,7 @@ import {
 
 import type { PreparedNamedInstallSource } from "./install-extension-source-types";
 import { readWarmedExtensionRelease } from "./prepared-release-bundle";
+import { verifySourceCommit } from "./release-source-commit";
 
 type EmbeddedSource = BundledExtensionSources["sources"][number];
 const compatibleDescriptor = (source: EmbeddedSource) =>
@@ -57,7 +58,7 @@ export const prepareBundledExtensionSource = async (
   origin: { url: string; path: string },
   tempDir: string,
   ref: string,
-  options: { signal?: AbortSignal; files?: File[] } = {},
+  options: { signal?: AbortSignal; files?: File[]; expected?: string } = {},
 ): Promise<
   (Pick<PreparedNamedInstallSource, "path" | "runtimeBundle" | "preparedRelease"> & { commit: string }) | null
 > => {
@@ -67,6 +68,7 @@ export const prepareBundledExtensionSource = async (
   if (!bundle || !matchesRelease(bundle, ref)) return null;
   const source = bundle.sources.find((entry) => entry.url === origin.url && entry.path === origin.path);
   if (!source) return null;
+  verifySourceCommit(bundle.commit, options.expected);
   const descriptor = compatibleDescriptor(source);
   const warmed = descriptor && (await readWarmedExtensionRelease(descriptor, source));
   if (warmed) return { ...warmed, commit: bundle.commit };

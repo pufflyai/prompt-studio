@@ -135,6 +135,24 @@ export const applyColumnArchives = <T extends BoardSnapshot>(
   });
 };
 
+/**
+ * Paging waits while edits that can still settle change this board. A write the user must check
+ * keeps its projection, but no read will settle it, so it must not stop the board from loading.
+ */
+export const kanbanBoardAwaitsSettling = <T extends BoardSnapshot>(
+  snapshot: T | undefined,
+  changes: ResourcePreviewChanges,
+  operations: { pending: readonly OperationPreview[]; settling: readonly OperationPreview[] },
+  settings: KanbanRendererSettings,
+  filter: ViewFilterGroup,
+  query: { sourceId: string; queryScope?: { projectId?: string }; projectionKey: string },
+) => {
+  const settling = new Set(operations.settling.map(({ id }) => id));
+  const held = new Set(operations.pending.flatMap(({ id }) => (settling.has(id) ? [] : [id])));
+  const settlingChanges = new Map([...changes].filter(([id]) => !held.has(id)));
+  return projectKanbanBoard(snapshot, settlingChanges, operations.settling, settings, filter, query) !== snapshot;
+};
+
 export const projectKanbanBoard = <T extends BoardSnapshot>(
   snapshot: T | undefined,
   changes: ResourcePreviewChanges,

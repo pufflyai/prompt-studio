@@ -120,6 +120,16 @@ describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
       expectedIdentity: loaded.metadata.id,
       installedSourcePath: sourcePath,
       hostReleaseRef: "f".repeat(40),
+      ref: "f".repeat(40),
+      originSource: {
+        kind: "release",
+        origin: {
+          kind: "git",
+          url: "https://github.com/pufflyai/prompt-studio",
+          path: "extensions/pstdio-planner",
+          ref: "{hostRelease}",
+        },
+      },
       installName: "pstdio-planner",
       reuseInstalledDependencies: true,
       upgradeFromVersion: "1.0.0",
