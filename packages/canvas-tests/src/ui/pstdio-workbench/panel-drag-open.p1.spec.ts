@@ -104,10 +104,14 @@ test("preview the retained Side view after closing it from floating mode", async
   await page.mouse.up();
 });
 
-test("cancel a closed divider drag with Escape or Main fullscreen", async ({ page }) => {
+test("keep a closed divider closed after incidental input, Escape, or Main fullscreen", async ({ page }) => {
   const preview = await openCanvasPreview(page, bottomTabs);
   await preview.getByRole("button", { name: "Hide Sidenav" }).click();
   const divider = preview.getByRole("separator", { name: "Resize sidenav", exact: true });
+  await expect(divider).toHaveAttribute("aria-valuenow", "0");
+
+  await startDividerDrag(page, divider, 2, 0);
+  await page.mouse.up();
   await expect(divider).toHaveAttribute("aria-valuenow", "0");
 
   await startDividerDrag(page, divider, 240, 0);

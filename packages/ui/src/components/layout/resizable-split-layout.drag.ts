@@ -28,6 +28,7 @@ interface ResizeStartHandlerInput {
   commitPanelSize(size: number): void;
   setCollapsed(collapsed: boolean): void;
   setDragging(dragging: boolean): void;
+  onReopenPreview?(): void;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
@@ -55,6 +56,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     commitPanelSize,
     setCollapsed,
     setDragging,
+    onReopenPreview,
   } = input;
   return (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || (collapsed && !reopenOnDrag) || cleanupDragRef.current) return;
@@ -73,8 +75,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     event.preventDefault();
 
     const startPointer = event[axis.pointerCoordinate];
-    const startSize =
-      getElementSize(resizablePanelRef.current, axis.dimension) || (collapsed ? 0 : lastSizeRef.current);
+    const startSize = collapsed ? 0 : getElementSize(resizablePanelRef.current, axis.dimension) || lastSizeRef.current;
     const previousCursor = document.body.style.cursor;
     const previousUserSelect = document.body.style.userSelect;
     let nextSize = startSize === 0 ? 0 : clamp(startSize, bounds.minSize, bounds.maxSize);
@@ -82,6 +83,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     let nextCollapsed = collapsed;
     let animationFrame = 0;
     let moved = false;
+    let revealPreview = onReopenPreview;
 
     const setDraggingPanelState = (value: string) => {
       if (resizablePanelRef.current) resizablePanelRef.current.style.pointerEvents = value;
@@ -93,6 +95,10 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
 
       animationFrame = window.requestAnimationFrame(() => {
         animationFrame = 0;
+        if (collapsed && previewSize > 0) {
+          revealPreview?.();
+          revealPreview = undefined;
+        }
         applyPanelSize(previewSize);
       });
     };
@@ -111,7 +117,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
       });
       nextCollapsed = result.collapsed;
       nextSize = result.size;
-      previewSize = collapsed ? clamp(result.rawSize, 0, bounds.maxSize) : nextSize;
+      previewSize = collapsed && nextCollapsed ? clamp(result.rawSize, 0, bounds.maxSize) : nextSize;
       schedulePanelSize();
     };
 

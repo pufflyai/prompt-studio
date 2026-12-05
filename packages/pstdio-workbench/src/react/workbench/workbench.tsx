@@ -144,16 +144,14 @@ const WorkbenchContent = (props: WorkbenchProps) => {
     hasSideHeaderWidgets || hasSidePanelHeader ? (
       <WorkbenchSidePanelRegionHeader workbench={workbench} hasSideHeader={hasSideHeaderWidgets} />
     ) : undefined;
-  // Keep the live host in the attached slot while closed so an edge drag can reveal it immediately.
-  // Fullscreen overlays are temporary, so preserve the current slot while they hide Side.
+  // Ordinary hiding keeps connected webviews in their last slot. Only an explicit move reparents them.
   useLayoutEffect(() => {
     if (!sidePanelHost) return;
     let slot: HTMLElement | null = attachedSidePanelSlot;
     if (presentedSideMode === "floating") slot = floatingSidePanelSlot;
-    else if (fullscreen.active && presentedSideMode === "closed")
-      slot = sidePanelHost.parentElement ?? attachedSidePanelSlot;
+    else if (presentedSideMode === "closed") slot = sidePanelHost.parentElement ?? attachedSidePanelSlot;
     movePanelHost(sidePanelHost, slot);
-  }, [sidePanelHost, presentedSideMode, attachedSidePanelSlot, floatingSidePanelSlot, fullscreen.active]);
+  }, [sidePanelHost, presentedSideMode, attachedSidePanelSlot, floatingSidePanelSlot]);
 
   const contentWithMainPanel = (
     <WorkbenchBody
@@ -180,6 +178,12 @@ const WorkbenchContent = (props: WorkbenchProps) => {
             sideHeader={sideHeader}
             contentMinSizePx={CONTENT_MIN_SIZE_PX}
             onAttachedSlotChange={setAttachedSidePanelSlot}
+            onReopenPreview={() => {
+              // Older WebKit cannot move a connected iframe without reloading it. Keep the
+              // retained view in place until the user actually commits to the attachment.
+              if (sidePanelHost && attachedSidePanelSlot?.moveBefore)
+                movePanelHost(sidePanelHost, attachedSidePanelSlot);
+            }}
           />
         }
         collapsed={fullscreen.active || !showSidenav || !sidenavOpen}

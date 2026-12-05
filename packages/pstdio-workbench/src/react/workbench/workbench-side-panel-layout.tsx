@@ -65,7 +65,7 @@ interface WorkbenchAttachedSidePanelLayoutProps {
 }
 
 export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePanelLayoutProps) => {
-  const { workbench, attached, contentPanel, contentMinSizePx, header, onAttachedSlotChange } = props;
+  const { workbench, attached, contentPanel, contentMinSizePx, header, onAttachedSlotChange, onReopenPreview } = props;
   const position = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().side);
   const policy = usePanelPolicy(workbench, "side");
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
@@ -93,6 +93,7 @@ export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePan
         resizable={policy.resizable}
         collapsible={policy.canClose && collapsible}
         reopenOnDrag={!fullscreen && !policy.open && policy.canOpen}
+        onReopenPreview={onReopenPreview}
         onSizeChange={(width) => workbench.shell.setRegionSize("side", width)}
         contentMinSizePx={contentMinSizePx}
         resizeLabel="Resize Side Panel"

@@ -29,6 +29,7 @@ interface ResizableSplitLayoutProps extends Omit<FlexProps, "children" | "onResi
   separator?: ResizableSplitSeparator;
   layout?: ConditionalValue<"split" | "stacked" | "stacked-reverse" | "content">;
   onSizeChange?: (size: number) => void;
+  onReopenPreview?: () => void;
   onCollapsedChange?: (collapsed: boolean) => void;
 }
 
@@ -54,6 +55,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     separator = "gap",
     layout = "split",
     onSizeChange,
+    onReopenPreview,
     onCollapsedChange,
     ...rest
   } = props;
@@ -80,6 +82,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     contentMinSize: contentMinSizePx,
     separatorSize,
   });
+  const canReopen = reopenOnDrag && bounds.maxSize > 0;
   const resolvedPanelSize = collapsed ? 0 : clamp(panelSize, bounds.minSize, bounds.maxSize);
   const contentPanelId = `${id}-content`;
   const resizablePanelId = `${id}-resizable`;
@@ -96,13 +99,13 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
 
   useEffect(() => () => cleanupDragRef.current?.(), []);
 
-  // Fullscreen and mode changes can hide or reconfigure a divider while it owns a pointer.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Eligibility or geometry changes invalidate the active gesture.
   useLayoutEffect(() => {
     if (!cleanupDragRef.current) return;
     cleanupDragRef.current();
     rootRef.current?.style.setProperty("--split-size", `${resolvedPanelSize}px`);
     setDragging(false);
-  }, [collapsed, collapsible, reopenOnDrag, resizable, resizableSide, resolvedPanelSize]);
+  }, [collapsed, collapsible, canReopen, resizable, resizableSide, resolvedPanelSize]);
 
   const applyPanelSize = (size: number) => {
     // Keep the retained size owned by React so dragging closed cannot overwrite it.
@@ -139,7 +142,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     resizableSide,
     collapsed,
     collapsible,
-    reopenOnDrag,
+    reopenOnDrag: canReopen,
     resolvedPanelSize,
     minSizePx,
     maxSizePx,
@@ -154,6 +157,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     commitPanelSize,
     setCollapsed,
     setDragging,
+    onReopenPreview,
   });
 
   const handleCollapse = () => {
@@ -165,7 +169,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     deltaDirection: axis.deltaDirection,
     collapsed,
     collapsible,
-    reopenOnDrag,
+    reopenOnDrag: canReopen,
     minSize: bounds.minSize,
     maxSize: bounds.maxSize,
     getSize: () => lastSizeRef.current,
@@ -189,7 +193,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
         bounds={bounds}
         collapsed={collapsed}
         collapsible={collapsible}
-        reopenOnDrag={reopenOnDrag}
+        reopenOnDrag={canReopen}
         contentPanel={contentPanel}
         contentPanelId={contentPanelId}
         contentPanelRef={contentPanelRef}

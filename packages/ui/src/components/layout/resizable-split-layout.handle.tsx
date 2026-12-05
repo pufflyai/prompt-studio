@@ -7,8 +7,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { Tooltip } from "@/components/primitives/tooltip";
 import type { getResizableSplitAxis } from "@/components/layout/resizable-split-layout.geometry";
+import { Tooltip } from "@/components/primitives/tooltip";
 
 // Two separators share one behaviour. The "gap" separator sits between panel
 // cards: it is as wide as the panel gap and shows a grip of three dots. The
