@@ -1,7 +1,7 @@
 import { Badge, Box, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
-import { useWorkbenchArrangement } from "../../shell/workbench/workbench-arrangement";
+import { useWorkbenchArrangement } from "../../shell/workbench/use-workbench-arrangement";
 
 export const BoomboxNav = () => (
   <HStack h="full" px="md" justify="space-between">

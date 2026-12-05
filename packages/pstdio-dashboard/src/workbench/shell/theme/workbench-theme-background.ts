@@ -10,8 +10,8 @@ const vscodeColor = (token: string, fallback: string) =>
   `var(--chakra-colors-vscode-${token.replaceAll(".", "-")}, ${fallback})`;
 
 export const workbenchBackgrounds = {
-  sidenav: vscodeColor("sideBar.background", chakraBackgrounds.sidenav),
-  main: vscodeColor("editor.background", chakraBackgrounds.main),
+  sidenav: `var(--pstdio-sidebar-background, ${chakraBackgrounds.sidenav})`,
+  main: `var(--pstdio-editor-background, ${chakraBackgrounds.main})`,
   widget: vscodeColor("editorWidget.background", vscodeColor("panel.background", chakraBackgrounds.panel)),
 } as const;
 

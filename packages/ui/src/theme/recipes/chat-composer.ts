@@ -8,9 +8,9 @@ export const chatComposerRecipe = defineSlotRecipe({
     input: {
       position: "relative",
       width: "full",
-      padding: "xs",
-      bg: "bg",
-      borderRadius: "xs",
+      padding: "var(--pstdio-panel-padding, var(--chakra-spacing-xs))",
+      bg: "var(--ui-background, var(--chakra-colors-bg))",
+      borderRadius: "var(--ui-radius, var(--chakra-radii-xs))",
       _focusWithin: { outline: "{borders.accent-light}", outlineOffset: "-1px" },
     },
     workspace: { display: "flex", flexDirection: "column", gap: "0" },
@@ -24,7 +24,7 @@ export const chatComposerRecipe = defineSlotRecipe({
         workspace: {
           padding: "2xs",
           borderRadius: "xs",
-          bg: "var(--chakra-colors-vscode-sideBar-background, var(--chakra-colors-bg-subtle))",
+          bg: "var(--pstdio-sidebar-background, var(--chakra-colors-vscode-sideBar-background, var(--chakra-colors-bg-subtle)))",
         },
       },
     },

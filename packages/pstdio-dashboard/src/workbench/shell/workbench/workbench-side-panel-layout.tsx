@@ -1,19 +1,9 @@
 import { Box, Stack } from "@chakra-ui/react";
-import { ResizableSplitLayout } from "@pstdio/ui";
-import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchPanelMenuLayout } from "../panel-menu/panel-menu";
-import { WorkbenchPanelDropFrame } from "../region/panel-drop-frame";
 import { WorkbenchRegion } from "../region/region";
 import { WorkbenchRegionTabs } from "../region/region-tabs";
-import { usePanelPolicy } from "../shared/use-panel-policy";
-import { useWorkbenchModeRegionSettings } from "../shared/use-workbench-mode-region-settings";
-import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { WorkbenchAttachedSidePanel } from "../side-panel/side-panel";
-
-const ATTACHED_PANEL_DEFAULT_SIZE_PX = 420;
-const ATTACHED_PANEL_MIN_SIZE_PX = 320;
 
 interface WorkbenchSidePanelRegionPortalProps {
   workbench: WorkbenchCore;
@@ -52,52 +42,5 @@ export const WorkbenchSidePanelRegionHeader = (props: WorkbenchSidePanelRegionHe
         </Box>
       ) : null}
     </Box>
-  );
-};
-
-interface WorkbenchAttachedSidePanelLayoutProps {
-  workbench: WorkbenchCore;
-  attached: boolean;
-  contentPanel: ReactNode;
-  contentMinSizePx: number;
-  header: ReactNode;
-  onAttachedSlotChange: (slot: HTMLDivElement | null) => void;
-}
-
-export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePanelLayoutProps) => {
-  const { workbench, attached, contentPanel, contentMinSizePx, header, onAttachedSlotChange } = props;
-  const position = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().side);
-  const policy = usePanelPolicy(workbench, "side");
-  const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
-  const persistedSize = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.side.size);
-  const modeSettings = useWorkbenchModeRegionSettings(workbench, "side");
-  const size = modeSettings?.size ?? workbench.layout.getRegionSize("side");
-  const collapsible = modeSettings?.collapsible ?? workbench.layout.getRegionCollapsible("side");
-
-  return (
-    <WorkbenchPanelDropFrame workbench={workbench} region="side">
-      <ResizableSplitLayout
-        h="full"
-        minH="0"
-        minW="0"
-        w="full"
-        resizableSide={position}
-        contentPanel={contentPanel}
-        resizablePanel={
-          <WorkbenchAttachedSidePanel workbench={workbench} contentSlotRef={onAttachedSlotChange} header={header} />
-        }
-        collapsed={!attached}
-        defaultSizePx={persistedSize ?? size?.defaultPx ?? ATTACHED_PANEL_DEFAULT_SIZE_PX}
-        minSizePx={size?.minPx ?? ATTACHED_PANEL_MIN_SIZE_PX}
-        maxSizePx={size?.maxPx}
-        resizable={policy.resizable}
-        collapsible={policy.canClose && collapsible}
-        reopenOnDrag={!fullscreen && !policy.open && policy.canOpen}
-        onSizeChange={(width) => workbench.shell.setRegionSize("side", width)}
-        contentMinSizePx={contentMinSizePx}
-        resizeLabel="Resize Side Panel"
-        onCollapsedChange={(collapsed) => workbench.shell.setRegionOpen("side", !collapsed)}
-      />
-    </WorkbenchPanelDropFrame>
   );
 };

@@ -1,5 +1,5 @@
-import { Stack, Text } from "@chakra-ui/react";
-import { ListRow, SessionIndicator } from "@pstdio/ui";
+import { resolveSessionIndicatorIcon } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import type { RecentProjectResource } from "../recent-resources";
 import { HomeIcon as WorkbenchIcon } from "./home-icon";
 
@@ -13,30 +13,29 @@ export const StartRecentList = (props: StartRecentListProps) => {
   if (resources.length === 0) return null;
 
   return (
-    <Stack gap="sm" minW="0">
-      <Text textStyle="label/L/regular">Recently Used</Text>
-      <Stack gap="none" minW="0">
-        {resources.map((resource) => (
-          <ListRow
-            role="button"
-            key={resource.id}
-            id={resource.id}
-            label={resource.title}
-            tooltip={resource.title}
-            icon={
-              resource.resource.type === "session" ? (
-                <SessionIndicator
-                  status={resource.status}
-                  ariaLabel={resource.status ? `Session status: ${resource.status}` : "Session status"}
-                />
-              ) : (
-                <WorkbenchIcon name={resource.icon} size={14} />
-              )
-            }
-            onActivate={() => onOpen(resource)}
-          />
-        ))}
-      </Stack>
-    </Stack>
+    <section className="home-section">
+      <h2>Recently Used</h2>
+      <ul className="home-recent">
+        {resources.map((resource) => {
+          const Status = resolveSessionIndicatorIcon(resource.status);
+          return (
+            <li key={resource.id}>
+              <Button title={resource.title} onClick={() => onOpen(resource)}>
+                {resource.resource.type === "session" ? (
+                  <Status
+                    width={16}
+                    height={16}
+                    aria-label={resource.status ? `Session status: ${resource.status}` : "Session status"}
+                  />
+                ) : (
+                  <WorkbenchIcon name={resource.icon} size={16} />
+                )}
+                <span>{resource.title}</span>
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 };

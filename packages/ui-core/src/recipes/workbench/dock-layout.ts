@@ -8,6 +8,7 @@ export interface WorkbenchDock {
   content: ReactNode;
   /** Panel dimensions in CSS pixels. */
   size?: number;
+  onSizeChange?: (pixels: number) => void;
   minSize?: number;
   maxSize?: number;
   visible?: boolean;

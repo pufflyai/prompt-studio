@@ -1,5 +1,5 @@
-import { Input, InputGroup } from "@chakra-ui/react";
 import { Header } from "@pstdio/ui";
+import { Input, InputGroup } from "@ui-sdk/react/input";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
 interface TreeViewSearchProps {
@@ -15,15 +15,9 @@ export const TreeViewSearch = (props: TreeViewSearchProps) => {
 
   return (
     <Header variant="narrow" flexShrink={0} borderBottomWidth="1px" borderColor="border.subtle" bg="bg">
-      <InputGroup startElement={<WorkbenchIcon name="search" size={14} />} width="full">
-        <Input
-          size="sm"
-          variant="borderless"
-          aria-label={placeholder}
-          placeholder={placeholder}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        />
+      <InputGroup className="workbench-tree-search">
+        <WorkbenchIcon name="search" size={14} />
+        <Input aria-label={placeholder} placeholder={placeholder} value={value} onValueChange={onChange} />
       </InputGroup>
     </Header>
   );

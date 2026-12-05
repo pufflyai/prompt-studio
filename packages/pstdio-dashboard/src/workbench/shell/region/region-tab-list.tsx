@@ -1,4 +1,4 @@
-import { Tabs } from "@chakra-ui/react";
+import { TabsList } from "@ui-sdk/react/tabs";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchWidgetPlacement } from "../../model";
 import { numberedTargetShortcut } from "../keybindings/numbered-target-shortcut";
 import { useKeyboardTabs } from "../keybindings/use-keyboard-tabs";
@@ -17,7 +17,7 @@ export const RegionTabList = (props: RegionTabListProps) => {
   const { keyboard, tabs } = useKeyboardTabs(workbench);
   const numbers = new Map(tabs.map((tab) => [tab.id, tab.number]));
   return (
-    <Tabs.List h="full" minH="0" w="full" alignItems="center" gap="2xs" justifyContent="flex-start">
+    <TabsList aria-label={panelRegion ?? "Open tabs"} data-size="sm">
       {placements.map((placement, index) => (
         <WorkbenchRegionTab
           key={placement.widgetId}
@@ -33,6 +33,6 @@ export const RegionTabList = (props: RegionTabListProps) => {
           nextWidgetId={placements[index + 1]?.widgetId}
         />
       ))}
-    </Tabs.List>
+    </TabsList>
   );
 };

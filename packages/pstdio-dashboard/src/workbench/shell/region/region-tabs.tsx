@@ -1,15 +1,15 @@
-import { HStack, IconButton, Tabs } from "@chakra-ui/react";
+import { HStack, IconButton } from "@chakra-ui/react";
 import {
   buildTabVisibilityMenuActions,
   Header,
   ListRow,
   ScopedMenu as Menu,
   PANEL_HEADER_CONTROL_SIZE,
-  PANEL_HEADER_TAB_SIZE,
   Portal,
   ScrollArea,
   Tooltip,
 } from "@pstdio/ui";
+import { Tabs } from "@ui-sdk/react/tabs";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useEffect, useState } from "react";
 import {
@@ -170,27 +170,18 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
   }
   return (
     <HStack flex="1" h="full" minW="0" gap="2xs">
-      <Tabs.Root
-        value={activeWidgetId}
-        onValueChange={(details) => {
-          const placement = visiblePlacements.find((candidate) => candidate.widgetId === details.value);
+      <Tabs
+        value={activeWidgetId ?? null}
+        onValueChange={(value) => {
+          if (!value) return;
+          const placement = visiblePlacements.find((candidate) => candidate.widgetId === value);
           if (placement?.role === "location") {
             workbench.layout.setRegionActiveWidget(region, placement.widgetId);
             return;
           }
-          workbench.layout.activatePanel(details.value);
+          workbench.layout.activatePanel(value);
         }}
-        variant="subtle"
-        colorPalette="gray"
-        justify="start"
-        size={PANEL_HEADER_TAB_SIZE}
-        alignSelf="stretch"
-        flex="0 1 auto"
-        maxW="full"
-        minW="0"
-        h="full"
-        position="relative"
-        zIndex="1"
+        className="workbench-region-tabs"
         onContextMenu={hasVisibilityMenu ? openVisibilityMenu : undefined}
       >
         {/* Overflowing tabs scroll horizontally; the overlay scrollbar adds no
@@ -206,8 +197,6 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
           showHorizontalScrollbar
           contentProps={{ h: "full", w: "full", minW: "0!" }}
         >
-          {/* Chakra's size="sm" list sets a 36px min-height that overflows the 2rem header and
-            makes the horizontal-only viewport scroll vertically; minH="0" lets h="full" win. */}
           <RegionTabList
             disabled={false}
             workbench={workbench}
@@ -247,7 +236,7 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
             </Portal>
           </Menu.Root>
         ) : null}
-      </Tabs.Root>
+      </Tabs>
       {panelRegion ? (
         <WorkbenchPanelAddMenu
           workbench={workbench}

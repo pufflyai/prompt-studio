@@ -1,4 +1,5 @@
 import { chakra } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import {
   forwardRef,
   type ReactElement,
@@ -227,6 +228,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
 
   return wrap(
     <chakra.button
+      asChild
       ref={ref}
       type="button"
       disabled={isDisabled}
@@ -235,7 +237,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
       {...activationProps}
       {...{ onKeyDown, onPointerMove }}
     >
-      {content}
+      <Button>{content}</Button>
     </chakra.button>,
   );
 });

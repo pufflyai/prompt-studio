@@ -1,7 +1,1 @@
-import { Heading } from "@chakra-ui/react";
-
-export const HomeWelcome = () => (
-  <Heading as="h1" textStyle="heading/M">
-    Welcome to Prompt Studio
-  </Heading>
-);
+export const HomeWelcome = () => <h1>Welcome to Prompt Studio</h1>;

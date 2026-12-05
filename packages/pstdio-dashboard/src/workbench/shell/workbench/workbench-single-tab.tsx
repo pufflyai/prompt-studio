@@ -7,7 +7,6 @@ import { RegionScrollArea } from "../region/region-scroll-area";
 import { WorkbenchWidgetHost } from "../region/widget-host";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
-import { WorkbenchThemeScope } from "../theme/workbench-theme-scope";
 import { WorkbenchOverlayLayer } from "./overlay-layer";
 
 interface WorkbenchSingleTabProps {
@@ -33,39 +32,37 @@ export const WorkbenchSingleTab = (props: WorkbenchSingleTabProps) => {
     return () => scope.dispose();
   }, [workbench]);
   return (
-    <WorkbenchThemeScope h="full" w="full" minH="0" minW="0">
-      <Flex direction="column" h="full" minH="0" bg={workbenchBackgrounds.main} color="fg">
-        {titleBar}
-        {placement && headerViewId && (
-          <Flex minW="0" flexShrink="0">
+    <Flex direction="column" h="full" minH="0" bg={workbenchBackgrounds.main} color="fg">
+      {titleBar}
+      {placement && headerViewId && (
+        <Flex minW="0" flexShrink="0">
+          <WorkbenchWidgetHost
+            workbench={workbench}
+            placement={placement}
+            viewId={headerViewId}
+            region={region}
+            visible
+          />
+        </Flex>
+      )}
+      <Flex as="main" flex="1" minH="0" minW="0" position="relative">
+        {placement ? (
+          <RegionScrollArea>
             <WorkbenchWidgetHost
               workbench={workbench}
               placement={placement}
-              viewId={headerViewId}
               region={region}
               visible
+              placementOpen
+              placementSelected
             />
-          </Flex>
+          </RegionScrollArea>
+        ) : (
+          fallback
         )}
-        <Flex as="main" flex="1" minH="0" minW="0" position="relative">
-          {placement ? (
-            <RegionScrollArea>
-              <WorkbenchWidgetHost
-                workbench={workbench}
-                placement={placement}
-                region={region}
-                visible
-                placementOpen
-                placementSelected
-              />
-            </RegionScrollArea>
-          ) : (
-            fallback
-          )}
-          <WorkbenchOverlayLayer workbench={workbench} />
-        </Flex>
-        <WorkbenchKeybindingDispatcher workbench={workbench} />
+        <WorkbenchOverlayLayer workbench={workbench} />
       </Flex>
-    </WorkbenchThemeScope>
+      <WorkbenchKeybindingDispatcher workbench={workbench} />
+    </Flex>
   );
 };

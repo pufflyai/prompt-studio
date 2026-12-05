@@ -1,17 +1,6 @@
 import { Flex } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { useLayoutEffect, useRef } from "react";
-import type { WorkbenchCore } from "../../model";
-import { WorkbenchAttachedSidePanelLayout } from "./workbench-side-panel-layout";
-
-interface WorkbenchSidePanelBoundaryProps {
-  workbench: WorkbenchCore;
-  showAttachedSidePanel: boolean;
-  contentFrame: ReactNode;
-  sideHeader: ReactNode;
-  contentMinSizePx: number;
-  onAttachedSlotChange(slot: HTMLDivElement | null): void;
-}
 
 interface WorkbenchKeyboardFrameProps {
   children: ReactNode;
@@ -47,7 +36,7 @@ const focusWorkbenchKeyboardFrame = (element: HTMLDivElement | null) => {
   element?.focus({ preventScroll: true });
 };
 
-const WorkbenchKeyboardFrame = (props: WorkbenchKeyboardFrameProps) => {
+export const WorkbenchKeyboardFrame = (props: WorkbenchKeyboardFrameProps) => {
   const { children } = props;
   const ref = useRef<HTMLDivElement | null>(null);
 
@@ -72,22 +61,5 @@ const WorkbenchKeyboardFrame = (props: WorkbenchKeyboardFrameProps) => {
     >
       {children}
     </Flex>
-  );
-};
-
-export const WorkbenchSidePanelBoundary = (props: WorkbenchSidePanelBoundaryProps) => {
-  const { workbench, showAttachedSidePanel, contentFrame, sideHeader, contentMinSizePx, onAttachedSlotChange } = props;
-
-  return (
-    <WorkbenchKeyboardFrame>
-      <WorkbenchAttachedSidePanelLayout
-        workbench={workbench}
-        attached={showAttachedSidePanel}
-        contentPanel={contentFrame}
-        contentMinSizePx={contentMinSizePx}
-        header={sideHeader}
-        onAttachedSlotChange={onAttachedSlotChange}
-      />
-    </WorkbenchKeyboardFrame>
   );
 };

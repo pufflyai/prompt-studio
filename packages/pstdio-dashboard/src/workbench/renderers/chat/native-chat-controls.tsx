@@ -1,7 +1,8 @@
-import { Button, Flex } from "@chakra-ui/react";
+import { Flex } from "@chakra-ui/react";
 import type { ChatDraft, ChatRendererSnapshot, ControlValueMap } from "@pstdio/sdk/extensions";
 import { type ChatInputQuestionPrompt, type ChatInputQuestionResponse, HarnessControls } from "@pstdio/ui/chat-ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
+import { Button } from "@ui-sdk/react/button";
 import { controlValueSchema } from "pstdio-api-contracts";
 import type { ReactNode } from "react";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
@@ -104,8 +105,8 @@ export const NativeChatControls = (props: NativeChatControlsProps) => {
           {conversation.operations.map((operation) => (
             <Button
               key={operation.id}
-              size="xs"
-              variant="ghost"
+              data-size="xs"
+              className="pstdio-action-quiet"
               disabled={operation.disabled || (operation.refresh ? !props.reconnect : conversation.readOnly)}
               onClick={() => {
                 if (operation.refresh) props.reconnect?.();

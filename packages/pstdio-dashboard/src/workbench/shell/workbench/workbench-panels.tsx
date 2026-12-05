@@ -1,5 +1,6 @@
 import { Box, useSlotRecipe, VisuallyHidden } from "@chakra-ui/react";
 import { type ResourceContextAction, ResourceContextMenu } from "@pstdio/ui";
+import { Panel } from "@pstdio/ui-core/workbench";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
 import { useSystemActivityStatusItem } from "../notifications/system-errors";
@@ -7,7 +8,6 @@ import { useModeChrome } from "../region/mode-chrome";
 import { usePanelDragSurface, usePanelPositionActions } from "../region/panel-position-controls";
 import { WorkbenchRegion } from "../region/region";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { useStatusBarVisibility } from "./use-status-bar-visibility";
 import { WorkbenchStatusBarItems } from "./workbench-status-bar-items";
 
@@ -23,27 +23,27 @@ export const WorkbenchSidenav = (props: WorkbenchSidenavProps) => {
 
   return (
     <ResourceContextMenu actions={[...contextActions, ...positionActions]} closeOnSelect={false} keepMountedWhenEmpty>
-      <Box {...drag} h="full" minH="0" minW="0" w="full">
-        <WorkbenchFocusRegion
-          workbench={workbench}
-          region="sidenav"
-          data-workbench-region="sidenav"
-          as="aside"
-          bg={workbenchBackgrounds.sidenav}
-          layerStyle="panel"
-          display="flex"
-          flexDirection="column"
-          h="full"
-          minH="0"
-          minW="0"
-          overflow="hidden"
-          w="full"
-        >
-          <Box flex="1" minH="0" minW="0" overflow="hidden">
-            <WorkbenchRegion workbench={workbench} region="sidenav" title="Sidenav" />
-          </Box>
-        </WorkbenchFocusRegion>
-      </Box>
+      <Panel navigation>
+        <Box {...drag} h="full" minH="0" minW="0" w="full">
+          <WorkbenchFocusRegion
+            workbench={workbench}
+            region="sidenav"
+            data-workbench-region="sidenav"
+            as="aside"
+            display="flex"
+            flexDirection="column"
+            h="full"
+            minH="0"
+            minW="0"
+            overflow="hidden"
+            w="full"
+          >
+            <Box flex="1" minH="0" minW="0" overflow="hidden">
+              <WorkbenchRegion workbench={workbench} region="sidenav" title="Sidenav" />
+            </Box>
+          </WorkbenchFocusRegion>
+        </Box>
+      </Panel>
     </ResourceContextMenu>
   );
 };

@@ -24,9 +24,6 @@ const useSecondaryPanelView = (workbench: WorkbenchCore) => {
     hasHeader,
     collapsible,
     collapsed: !open,
-    onCollapsedChange: (collapsed: boolean) => {
-      if (!collapsed || collapsible) workbench.shell.setRegionOpen("secondary", !collapsed);
-    },
   };
 };
 

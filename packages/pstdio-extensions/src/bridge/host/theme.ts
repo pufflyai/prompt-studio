@@ -8,7 +8,7 @@ export const collectChakraThemeVariables = (root?: HTMLElement | null) => {
   const length = computed.length;
   for (let index = 0; index < length; index += 1) {
     const name = computed.item(index);
-    if (name.startsWith("--chakra-")) {
+    if (name.startsWith("--chakra-") || name.startsWith("--ui-") || name.startsWith("--pstdio-")) {
       variables[name] = computed.getPropertyValue(name).trim();
     }
   }

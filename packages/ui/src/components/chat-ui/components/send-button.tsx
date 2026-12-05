@@ -1,4 +1,5 @@
 import { IconButton, type IconButtonProps, Kbd } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ArrowUp, Pause } from "lucide-react";
 import { Tooltip } from "@/components/primitives/tooltip";
 
@@ -20,6 +21,7 @@ export const SendButton = (props: SendButtonProps) => {
 
   const button = (
     <IconButton
+      asChild
       data-testid="send-message-button"
       size="xs"
       variant="primary"
@@ -27,7 +29,7 @@ export const SendButton = (props: SendButtonProps) => {
       title={title}
       {...rest}
     >
-      {icon}
+      <Button data-variant="solid">{icon}</Button>
     </IconButton>
   );
 

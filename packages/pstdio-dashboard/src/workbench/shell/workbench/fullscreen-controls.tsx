@@ -1,5 +1,5 @@
-import { IconButton } from "@chakra-ui/react";
-import { PANEL_HEADER_CONTROL_SIZE, Tooltip } from "@pstdio/ui";
+import { Tooltip } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { useLayoutEffect, useRef } from "react";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
@@ -31,16 +31,16 @@ export const FullscreenControls = (props: { workbench: WorkbenchCore }) => {
         </WorkbenchShortcutHint>
       }
     >
-      <IconButton
+      <Button
         ref={exitRef}
-        size={PANEL_HEADER_CONTROL_SIZE}
-        variant="ghost"
+        className="workbench-panel-toggle"
+        data-variant="ghost"
         aria-label={label}
         aria-pressed={active}
         onClick={() => workbench.commands.executeCommand("workbench.toggleMainFullscreen")}
       >
         <WorkbenchIcon name={active ? "Minimize" : "Maximize"} size={14} />
-      </IconButton>
+      </Button>
     </Tooltip>
   );
 };

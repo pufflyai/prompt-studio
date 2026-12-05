@@ -1,6 +1,6 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
-import { AlertMessage } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
+import { HomeNotice } from "./home-notice";
 
 interface ProjectSetupStatusProps {
   error: string;
@@ -16,32 +16,15 @@ export const ProjectSetupStatus = (props: ProjectSetupStatusProps) => {
   if (dismissed === error) return null;
 
   return (
-    <AlertMessage
-      size="sm"
-      status="error"
-      position="absolute"
-      bottom="xs"
-      insetInline="sm"
-      zIndex="docked"
-      onClose={() => setDismissed(error)}
-      variant="subtle"
-      role="alert"
-      title="Project setup did not finish"
-      endElement={
-        <Button loading={retrying} onClick={onRetry}>
-          Retry setup
-        </Button>
-      }
-    >
-      <Stack gap="xs" minW="0">
-        <Text>
-          Agents and extension commands cannot run in this folder until setup finishes. Fix the problem below, then
-          retry. If it mentions Git or GitHub, check that Git is installed and that this computer is online.
-        </Text>
-        <Text textStyle="mono/XS" whiteSpace="pre-wrap" wordBreak="break-word">
-          {error}
-        </Text>
-      </Stack>
-    </AlertMessage>
+    <HomeNotice title="Project setup did not finish" onClose={() => setDismissed(error)}>
+      <p>
+        Agents and extension commands cannot run in this folder until setup finishes. Fix the problem below, then retry.
+        If it mentions Git or GitHub, check that Git is installed and that this computer is online.
+      </p>
+      <pre>{error}</pre>
+      <Button disabled={retrying} aria-busy={retrying} onClick={onRetry}>
+        Retry setup
+      </Button>
+    </HomeNotice>
   );
 };

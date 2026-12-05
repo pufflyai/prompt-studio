@@ -117,7 +117,9 @@ export const BridgedWebviewSurface = (props: {
       <ExtensionFrame
         visible={props.visible}
         {...keyboard}
-        themeRoot={() => surface?.root.current ?? null}
+        themeRoot={() =>
+          surface?.root.current?.closest<HTMLElement>("[data-pstdio-theme]") ?? surface?.root.current ?? null
+        }
         onKeyboardEvent={(event) => {
           if (props.workbench && !props.workbench.activation.isActive()) return;
           document.dispatchEvent(new KeyboardEvent("keydown", { ...event, bubbles: true, cancelable: true }));

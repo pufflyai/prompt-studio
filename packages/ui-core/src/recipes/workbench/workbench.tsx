@@ -119,6 +119,7 @@ export const Workbench = ({
         position={edge === "left" || edge === "top" ? "before" : "after"}
         orientation={horizontal && !narrow ? "horizontal" : "vertical"}
         {...splitSize(dock, id, narrow)}
+        onSizeChange={narrow ? undefined : dock.onSizeChange}
         onEmpty={() => setVisible(id, false)}
         visible={open && edge !== "floating"}
         onVisibleChange={(next) => onSplitVisibility(id, next)}

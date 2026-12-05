@@ -1,6 +1,5 @@
 import { Box, Flex, IconButton, Text } from "@chakra-ui/react";
 import {
-  AttachedPanel,
   BubblePanel,
   floatingPanelGeometry,
   Header,
@@ -8,6 +7,7 @@ import {
   ResourceContextMenu,
   Tooltip,
 } from "@pstdio/ui";
+import { Panel } from "@pstdio/ui-core/workbench";
 import { Minimize2, Minus, SquareArrowOutUpRight } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import type { WorkbenchCore } from "../../model";
@@ -65,14 +65,11 @@ export const WorkbenchAttachedSidePanel = (props: WorkbenchSidePanelProps) => {
 
   return (
     <WorkbenchFocusRegion workbench={workbench} region="side" h="full" minH="0" minW="0" w="full">
-      <AttachedPanel
+      <Panel
+        tabRegion="side"
         data-testid="workbench-side-panel-attached"
         data-workbench-panel="side"
         data-workbench-region="side"
-        width="full"
-        minWidth="0"
-        bg={workbenchBackgrounds.main}
-        layerStyle="panel"
         header={
           attached ? (
             <PanelHeader
@@ -105,7 +102,7 @@ export const WorkbenchAttachedSidePanel = (props: WorkbenchSidePanelProps) => {
           <Flex ref={contentSlotRef} flex="1" minH={0} direction="column" />
         </Flex>
         <WorkbenchTabDropTarget region="side" visible={attached} />
-      </AttachedPanel>
+      </Panel>
     </WorkbenchFocusRegion>
   );
 };

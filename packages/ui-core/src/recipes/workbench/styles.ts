@@ -87,6 +87,12 @@ export const split = css({
   border: 0,
   borderRadius: 0,
   '& > [data-slot="resizable-panel"]': { padding: 0, overflow: "clip" },
+  '&[data-dock-open="false"] > [data-dock-content]': { visibility: "hidden" },
+  "@media (prefers-reduced-motion: no-preference)": {
+    '&[data-dock-open="false"] > [data-slot="resizable-panel"]': {
+      transition: "flex-basis 150ms ease-in, visibility 0s linear 150ms",
+    },
+  },
 });
 
 export const panel = css(frame, {

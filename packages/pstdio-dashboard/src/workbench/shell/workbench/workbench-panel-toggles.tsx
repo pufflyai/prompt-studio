@@ -1,5 +1,6 @@
-import { HStack, IconButton } from "@chakra-ui/react";
-import { PANEL_HEADER_CONTROL_SIZE, Tooltip } from "@pstdio/ui";
+import { HStack } from "@chakra-ui/react";
+import { Tooltip } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import type { WorkbenchCore, WorkbenchShellOpenRegion } from "../../model";
 import { resolveArrangement } from "../../model/registries/layout/panel-positions";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
@@ -70,9 +71,9 @@ export const WorkbenchPanelToggles = (props: {
               </WorkbenchShortcutHint>
             }
           >
-            <IconButton
-              size={PANEL_HEADER_CONTROL_SIZE}
-              variant="ghost"
+            <Button
+              className="workbench-panel-toggle"
+              data-variant="ghost"
               aria-label={action}
               aria-pressed={policy.canToggle ? policy.open : undefined}
               onClick={() => workbench.shell.setRegionOpen(region as WorkbenchShellOpenRegion, !policy.open)}
@@ -82,7 +83,7 @@ export const WorkbenchPanelToggles = (props: {
                 size={14}
                 layerStyle={region === "sidenav" && position === "right" ? "mirroredIcon" : undefined}
               />
-            </IconButton>
+            </Button>
           </Tooltip>
         );
       })}

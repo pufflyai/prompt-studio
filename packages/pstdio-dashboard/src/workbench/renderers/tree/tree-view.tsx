@@ -1,9 +1,16 @@
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 import { createTreeNavigator } from "./tree-navigator";
 
 export { createTreeNavigator } from "./tree-navigator";
 
-import { Box, Flex, Text } from "@chakra-ui/react";
-import { type ResourceContextAction, ScrollArea, TreeList, TreeListDragProvider } from "@pstdio/ui";
+import { Flex, Text } from "@chakra-ui/react";
+import { type ResourceContextAction, TreeList, TreeListDragProvider } from "@pstdio/ui";
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import type { ResourceRef, TreeViewSection, WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { getWorkbenchRenderers } from "../../model";
@@ -329,24 +336,13 @@ const TreeViewport = ({
   onScroll(scrollTop: number): void;
   children: ReactNode;
 }) => (
-  <ScrollArea
-    flex="1"
-    minH="0"
-    w="full"
-    viewportRef={scrollRef}
-    viewportProps={{
-      display: "block",
-      maxH: "var(--workbench-menu-max-height, none)",
-      style: { overflowX: "hidden" },
-      onScroll: (event) => onScroll(event.currentTarget.scrollTop),
-    }}
-    contentProps={{
-      style: { minWidth: "100%", width: "100%", minHeight: "100%", display: "flex", flexDirection: "column" },
-    }}
-  >
-    <Box w="full" minW="0" flex="1 0 auto" display="flex" flexDirection="column">
-      {children}
-    </Box>
+  <ScrollArea className="workbench-tree-scroll">
+    <ScrollAreaViewport ref={scrollRef} onScroll={(event) => onScroll(event.currentTarget.scrollTop)}>
+      <ScrollAreaContent>{children}</ScrollAreaContent>
+    </ScrollAreaViewport>
+    <ScrollAreaScrollbar>
+      <ScrollAreaThumb />
+    </ScrollAreaScrollbar>
   </ScrollArea>
 );
 

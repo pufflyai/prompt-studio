@@ -1,4 +1,4 @@
-import { Stack } from "@chakra-ui/react";
+import "../home.css";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { recentProjectResources } from "../recent-resources";
 import { HomePromptCarousel } from "./home-prompt-carousel";
@@ -28,7 +28,7 @@ interface StartPagePreviewProps {
 const StartPagePreview = (props: StartPagePreviewProps) => {
   const { setupError, empty, buildFails } = props;
   return (
-    <Stack w="full" maxW="2xl" px="lg" pt="4xl" pb="3xl" gap="2xl" position="relative">
+    <main className="project-home">
       {setupError && <ProjectSetupStatus error={setupError} onRetry={() => undefined} />}
       <HomeWelcome />
       <StartRecentList
@@ -51,7 +51,7 @@ const StartPagePreview = (props: StartPagePreviewProps) => {
           if (buildFails) throw new Error("Build temporarily unavailable. Try again.");
         }}
       />
-    </Stack>
+    </main>
   );
 };
 const meta: CanvasMeta<typeof StartPagePreview> = {

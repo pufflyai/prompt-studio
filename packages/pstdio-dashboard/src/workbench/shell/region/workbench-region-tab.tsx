@@ -1,6 +1,7 @@
-import { Box, CloseButton, Tabs, Text, useTabsContext } from "@chakra-ui/react";
+import { Box, CloseButton, Text } from "@chakra-ui/react";
 import { DropIndicator, PaletteShortcut, Tooltip } from "@pstdio/ui";
-import { type ReactElement, type RefObject, useRef } from "react";
+import { TabsTab } from "@ui-sdk/react/tabs";
+import { type ReactElement, type RefObject, useId, useRef } from "react";
 import { closeWorkbenchTab } from "../../model/controllers/composition/reopen-tab";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { ActivityDot } from "../resource-changes/activity-dot";
@@ -55,8 +56,7 @@ const RegionTabTooltip = (props: {
 
 export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
   const { workbench, placement, activeWidgetId, disabled = false, sortable = false } = props;
-  const tabs = useTabsContext();
-  const triggerId = tabs.getTriggerProps({ value: placement.widgetId }).id!;
+  const triggerId = useId();
   const behavior = useRegionTab(props, triggerId);
   const { snapshot, drag, target, drop } = behavior;
   const label = snapshot.label ?? placement.resource?.label ?? placement.title ?? placement.contributionId;
@@ -89,7 +89,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
         className="group"
       >
         <RegionTabTooltip label={label} detail={snapshot.tooltip} labelRef={labelRef}>
-          <Tabs.Trigger
+          <TabsTab
             id={triggerId}
             value={placement.widgetId}
             aria-labelledby={labelId}
@@ -99,9 +99,11 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
             aria-expanded={behavior.menu.api.open}
             data-keyboard-selected={props.keyboardSelected ? "" : undefined}
             aria-keyshortcuts={sortable ? "Alt+ArrowLeft Alt+ArrowRight Shift+F10" : "Shift+F10"}
-            fontStyle={placement.tabRetention === "preview" ? "italic" : undefined}
-            opacity={drag.isDragging ? 0.5 : undefined}
-            w="full"
+            data-tab-value={placement.widgetId}
+            style={{
+              fontStyle: placement.tabRetention === "preview" ? "italic" : undefined,
+              opacity: drag.isDragging ? 0.5 : undefined,
+            }}
             {...drag.listeners}
             onKeyDown={behavior.onKeyDown}
             onContextMenu={behavior.onContextMenu}
@@ -168,7 +170,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
                 }}
               />
             ) : null}
-          </Tabs.Trigger>
+          </TabsTab>
         </RegionTabTooltip>
         <TabDropIndicator drop={drop} />
       </Box>
