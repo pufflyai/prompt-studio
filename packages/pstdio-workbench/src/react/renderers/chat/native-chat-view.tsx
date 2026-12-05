@@ -243,7 +243,9 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             onInterrupt={interrupt}
             chatInputQuestionPrompt={approval?.prompt}
             chatInputCommands={
-              availability.composerRequestsDisabled ? [] : nativeChatCommands(conversation, host.account, run, values)
+              availability.composerRequestsDisabled || unresolved
+                ? []
+                : nativeChatCommands(conversation, host.account, run, values)
             }
             composerDecision={nativeChatDecision(
               conversation,

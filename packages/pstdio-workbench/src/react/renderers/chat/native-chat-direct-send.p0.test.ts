@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import type { QueuedSteeringResult } from "pstdio-api-contracts";
 import { createChatSession } from "../../../extensions/contributions/chat-session";
+import { nativeChatComposerAvailability } from "./native-chat-composer";
 import { nativeChatSendHandlers } from "./native-chat-direct-send";
 import type { NativeChatHostServices } from "./native-chat-host";
 
@@ -21,13 +22,16 @@ const nativeEcho = (id: string) => ({
   ],
 });
 
-const directSendFixture = (steer: NonNullable<NativeChatHostServices["steer"]>) => {
+const directSendFixture = (
+  steer: NonNullable<NativeChatHostServices["steer"]>,
+  action: Parameters<typeof createChatSession>[0]["action"] = async () => {
+    throw new Error("This would queue the draft.");
+  },
+) => {
   const session = createChatSession({
     initial: activeRun,
     query: async () => ({}),
-    action: async () => {
-      throw new Error("This would queue the draft.");
-    },
+    action,
   });
   session.changeDraft(draft);
   const handlers = (conversation: ChatRendererSnapshot = activeRun) =>
@@ -141,6 +145,43 @@ test("an unconfirmed direct send retains editable text without claiming delivery
   expect(session.hasUnresolvedSubmission()).toBe(false);
   expect(session.getSnapshot().draft).toEqual({ text: "", attachments: [], values: {} });
   expect(session.getSnapshot().messages).toHaveLength(1);
+  await session.dispose();
+});
+
+test("an unconfirmed direct send does not block answering an agent question", async () => {
+  const submitted: unknown[] = [];
+  const { session, handlers } = directSendFixture(
+    async () => ({ status: "uncertain", deliveryId: "held", message: "Internal state" }),
+    async (action) => {
+      submitted.push(action);
+      return {};
+    },
+  );
+  await handlers().onSubmitNow!(draft.text, []);
+  const availability = nativeChatComposerAvailability({
+    conversation: activeRun,
+    text: draft.text,
+    sending: false,
+    uploading: false,
+    editingQueue: false,
+    unresolved: session.hasUnresolvedSubmission(),
+  });
+  expect(availability).toMatchObject({
+    composerRequestsDisabled: false,
+    submitDisabled: true,
+    agentQuestionSubmitDisabled: false,
+  });
+  const reply = {
+    type: "submit",
+    text: "",
+    attachments: [],
+    values: {},
+    questionResponse: { callId: "question", answers: [["Yes"]] },
+  } satisfies Parameters<typeof session.run>[0];
+  await session.run(reply);
+  expect(submitted).toEqual([reply]);
+  expect(session.hasUnresolvedSubmission()).toBe(true);
+  expect(session.getSnapshot().draft).toEqual(draft);
   await session.dispose();
 });
 

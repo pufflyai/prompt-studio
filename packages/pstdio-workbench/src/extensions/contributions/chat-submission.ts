@@ -31,6 +31,9 @@ const acceptPendingDelivery = (
     return terminal ? [] : [{ ...item, accepted: true, deliveryId }];
   });
 
+const unresolvedDraftSubmission = (action: Submit, pending?: ChatPendingSubmission[]) =>
+  action.questionResponse ? undefined : pending?.find(isUnresolvedChatSubmission);
+
 const withoutSentAttachments = (draft: ChatDraft, sentAttachments: ChatDraft["attachments"]) => {
   const sent = new Set(sentAttachments.map((attachment) => attachment.id));
   return draft.attachments.filter((attachment) => !sent.has(attachment.id));
@@ -72,7 +75,7 @@ export const createChatSubmissionRunner = (input: {
     const source = { ...input, ...invocation };
     const before = source.read();
     const directSend = source.directSend;
-    const retained = before.pending?.find(isUnresolvedChatSubmission);
+    const retained = unresolvedDraftSubmission(action, before.pending);
     if (retained)
       return Promise.reject(retained.unresolved ?? new Error("Check your last message before sending again."));
     sequence = Math.max(sequence, ...(before.pending ?? []).map((item) => item.sequence));
