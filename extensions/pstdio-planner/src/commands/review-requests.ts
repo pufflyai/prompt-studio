@@ -112,6 +112,16 @@ export const listReviewRequestsCommand = defineCommand({
   },
 });
 
+export const pendingReviewRequestsCommand = defineCommand({
+  id: "review-requests.pending",
+  title: "List pending review requests",
+  cli: { description: "List open review requests across the project, oldest first." },
+  params: { offset: params.number() },
+  async run(ctx, { offset }) {
+    return readReviewRequestPage(ctx.storage, pendingReviewRequest, offset);
+  },
+});
+
 export const cancelReviewRequestCommand = defineCommand({
   id: "review-requests.cancel",
   title: "Cancel a review request",

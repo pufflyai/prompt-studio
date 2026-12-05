@@ -19,7 +19,7 @@ import { readNextTickets } from "./next-tickets";
 import { repairAttempt } from "./repair-attempt";
 import { startAttempt } from "./run-attempt";
 
-async function dispatchWorkspaceId(ctx: CommandContext, candidate: NextTicket, draftWorkspaceId?: string) {
+export async function dispatchWorkspaceId(ctx: CommandContext, candidate: NextTicket, draftWorkspaceId?: string) {
   if (candidate.action === "recover-workspace") return undefined;
   if (candidate.action === "start")
     return draftWorkspaceId ?? (candidate.baseHeadSha ? undefined : (await ctx.workspaces.getDefault())?.id);
@@ -28,12 +28,14 @@ async function dispatchWorkspaceId(ctx: CommandContext, candidate: NextTicket, d
   return candidate.workspaceId;
 }
 
-async function dispatchNext(
+export async function dispatchNext(
   ctx: CommandContext,
   candidate: NextTicket,
   beforeDispatch: (head?: string) => Promise<void>,
-  input: { base?: string; workspaceId?: string },
+  input: { base?: string; workspaceId?: string; requireMergedDependencies?: boolean },
 ) {
+  const requireMergedDependencies = async () =>
+    input.requireMergedDependencies ?? (await readAutoBuildMode(ctx)).requireMergedDependencies;
   if (candidate.action !== "start" && candidate.action !== "recover-workspace" && (input.base || input.workspaceId))
     throw new Error(
       "Existing attempts keep their workspace and base. Dispatch without overrides, then use update-stack to change the base.",
@@ -71,7 +73,7 @@ async function dispatchNext(
       {
         beforeDispatch,
         beforeSessionStart: (workspaceId) => requireDeviceWorkspaceCapacity(ctx, workspaceId),
-        requireMergedDependencies: (await readAutoBuildMode(ctx)).requireMergedDependencies,
+        requireMergedDependencies: await requireMergedDependencies(),
         recovery: { previous, headSha: candidate.recoveryHeadSha, detail: candidate.detail ?? "Workspace unavailable" },
       },
     );
@@ -84,7 +86,6 @@ async function dispatchNext(
     };
   }
   const base = input.base ?? (await resolveImplementationBase(ctx, await ctx.settings.all()));
-  const mode = await readAutoBuildMode(ctx);
   const started = await startAttempt(
     ctx,
     { ticket: candidate.id, ...(base ? { workspace: { providerId: "pstdio.worktree", params: { base } } } : {}) },
@@ -92,7 +93,7 @@ async function dispatchNext(
       beforeDispatch,
       beforeSessionStart: (workspaceId) => requireDeviceWorkspaceCapacity(ctx, workspaceId),
       workspaceId: input.workspaceId,
-      requireMergedDependencies: mode.requireMergedDependencies,
+      requireMergedDependencies: await requireMergedDependencies(),
     },
   );
   return {
@@ -104,7 +105,7 @@ async function dispatchNext(
   };
 }
 
-const dispatchedAttemptId = (result: { workspaceId: string; attemptId?: unknown }) =>
+export const dispatchedAttemptId = (result: { workspaceId: string; attemptId?: unknown }) =>
   typeof result.attemptId === "string" ? result.attemptId : result.workspaceId;
 
 export const autoBuildDispatchCommand = defineCommand({
