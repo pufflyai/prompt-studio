@@ -121,6 +121,7 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
         collapsed={fullscreen || !secondaryPanel.has || secondaryPanel.collapsed}
         resizable={policy.resizable}
         collapsible={policy.canClose && secondaryPanel.collapsible}
+        reopenOnDrag={!fullscreen && secondaryPanel.has && policy.canOpen}
         defaultSizePx={secondaryPanelSize.defaultPx}
         minSizePx={secondaryPanelSize.minPx}
         maxSizePx={secondaryPanelSize.maxPx}

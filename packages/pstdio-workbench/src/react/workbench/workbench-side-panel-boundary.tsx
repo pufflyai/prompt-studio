@@ -87,7 +87,6 @@ export const WorkbenchSidePanelBoundary = (props: WorkbenchSidePanelBoundaryProp
         contentMinSizePx={contentMinSizePx}
         header={sideHeader}
         onAttachedSlotChange={onAttachedSlotChange}
-        onCollapse={() => workbench.shell.setRegionOpen("side", false)}
       />
     </WorkbenchKeyboardFrame>
   );
