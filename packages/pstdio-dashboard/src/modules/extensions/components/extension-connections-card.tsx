@@ -62,7 +62,11 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
   const baseUrl = definition.baseUrl ?? draftUrl ?? configured?.baseUrl ?? "";
   const fixedEndpoint = definition.baseUrl !== undefined;
   const [secret, setSecret] = useState("");
-  const savedSignIn = findSavedExtensionSignIn(savedSignIns, definition, configured?.baseUrl);
+  const signIns = fixedEndpoint
+    ? (savedSignIns ?? []).filter((signIn) => findSavedExtensionSignIn([signIn], definition, signIn.origin))
+    : [findSavedExtensionSignIn(savedSignIns, definition, configured?.baseUrl)].filter(
+        (signIn) => signIn !== undefined,
+      );
 
   const notifyError = (error: Error) =>
     showError({
@@ -163,8 +167,9 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
             {t("projectSettings.extensionsPanel.connections.disconnectProject")}
           </Button>
         )}
-        {savedSignIn && (
+        {signIns.map((savedSignIn) => (
           <Button
+            key={savedSignIn.origin}
             size="2xs"
             variant="destructive"
             loading={connection.phase === "revoke"}
@@ -177,8 +182,9 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
             {definition.scope === "global"
               ? t("projectSettings.extensionsPanel.connections.revokeSignIn")
               : t("projectSettings.extensionsPanel.connections.revokeSharedSignIn")}
+            {fixedEndpoint && savedSignIn.origin !== baseUrl ? ` (${savedSignIn.origin})` : ""}
           </Button>
-        )}
+        ))}
       </HStack>
     </Stack>
   );
@@ -198,7 +204,7 @@ export const ExtensionConnectionsCard = (props: { projectId: string; definitions
         </Text>
       </Stack>
       {definitions.map((definition) => {
-        const key = JSON.stringify([connections.authority, projectId, definition.id]);
+        const key = JSON.stringify([connections.authority, projectId, definition.id, definition.baseUrl]);
         if (definition.authType === "oauth")
           return (
             <ExtensionOAuthConnectionRow

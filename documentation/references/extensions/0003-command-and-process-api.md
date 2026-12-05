@@ -392,7 +392,7 @@ a token. Prompt Studio masks a saved token and applies it only at the declared
 origin. Set `auth.valuePrefix` on custom header authentication when the
 provider expects a prefix such as `token=`. The host accepts previously saved
 credentials that already include that prefix. Both options require extension API
-`0.6.3` or later.
+`0.6.4` or later.
 
 Connections use project scope by default. Set `scope: "global"` in `defineConnection`
 to share one connection and credential across local projects on the same device.

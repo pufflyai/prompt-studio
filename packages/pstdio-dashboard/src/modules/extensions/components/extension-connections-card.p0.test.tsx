@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import type { SavedExtensionSignIn } from "@pstdio/sdk/api";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -15,13 +16,18 @@ const definition: ConnectionDefinition = {
   supportsCheck: false,
 };
 
-const renderConnection = (connection: ConnectionDefinition, configured: boolean) => {
+const renderConnection = (
+  connection: ConnectionDefinition,
+  configured: boolean,
+  savedSignIns?: SavedExtensionSignIn[],
+) => {
   const client = new QueryClient();
   const projectId = "fixture-project";
   client.setQueryData(["extension-connections", getExtensionConnectionOperations().authority(), projectId], {
     connections: configured
       ? [{ extensionId: connection.extensionId, connectionId: connection.localId, configured }]
       : [],
+    savedSignIns,
   });
   return renderToStaticMarkup(
     <ChakraProvider value={psTheme}>
@@ -41,4 +47,17 @@ test("a fixed endpoint shows only the token input and masks a saved token", () =
   expect(saved).not.toContain('placeholder="https://"');
   expect(renderConnection(fixed, false)).not.toContain('placeholder="****"');
   expect(renderConnection(definition, true)).toContain('placeholder="https://"');
+});
+
+test("old fixed-endpoint sign-ins remain individually revocable", () => {
+  const fixed = { ...definition, baseUrl: "https://analytics.example.test" };
+  const previous = { extensionId: fixed.extensionId, connectionId: fixed.localId, signInScope: "shared" as const };
+  const view = renderConnection(fixed, false, [
+    { ...previous, origin: "https://former.example.test" },
+    { ...previous, origin: "https://older.example.test" },
+    { ...previous, connectionId: "unrelated", origin: "https://unrelated.example.test" },
+  ]);
+  expect(view).toContain("Revoke shared sign-in (https://former.example.test)");
+  expect(view).toContain("Revoke shared sign-in (https://older.example.test)");
+  expect(view).not.toContain("https://unrelated.example.test");
 });

@@ -204,7 +204,7 @@ describe("createWorkbenchExtensionMetadata", () => {
     const connection = defineConnection({
       id: "control-plane",
       label: "Control plane",
-      baseUrl: "https://control.example.test",
+      baseUrl: "https://control.example.test:443/",
       scope: "global",
       transport: "http",
       auth: { type: "bearer" },
@@ -219,7 +219,9 @@ describe("createWorkbenchExtensionMetadata", () => {
       auth: { type: "oauth", resourceUrl: "https://crm.example.test/mcp", scopes: ["read"] },
       allowedTools: ["read_accounts"],
     });
-    const runtime = normalizeExtensionSources([source(defineExtension({ connections: [connection, oauth] }))]);
+    const invalid = defineConnection({ ...connection, id: "invalid", baseUrl: "https://control.example.test/v1" });
+    const runtime = normalizeExtensionSources([source(defineExtension({ connections: [connection, oauth, invalid] }))]);
+    expect(runtime.diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_connection_origin" }));
     const metadata = createWorkbenchExtensionMetadata({ runtime, resolveWebview: () => null });
     expect(metadata.connections).toEqual([
       {

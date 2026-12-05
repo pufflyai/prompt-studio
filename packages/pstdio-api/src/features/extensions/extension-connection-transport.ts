@@ -1,3 +1,4 @@
+import { isLoopbackExtensionConnectionHost, readExtensionConnectionOrigin } from "pstdio-api-contracts/extension-host";
 import type {
   DeclaredExtensionConnection,
   ExtensionConnectionRequest,
@@ -179,13 +180,10 @@ export const timeoutSignal = (timeoutMs: number | undefined, signal: AbortSignal
   return signal ? AbortSignal.any([timeout, signal]) : timeout;
 };
 
-const isLoopbackHost = (hostname: string) =>
-  hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "::1";
-
 export const validateBaseUrl = (value: string) => {
   const url = new URL(value);
   if (url.username || url.password) throw new Error("Connection URL must not contain credentials.");
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopbackHost(url.hostname))) {
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopbackExtensionConnectionHost(url.hostname))) {
     throw new Error("Connection URL must use HTTPS outside loopback development.");
   }
   url.hash = "";
@@ -196,13 +194,8 @@ export const validateBaseUrl = (value: string) => {
 export class ConnectionInputError extends Error {}
 
 export const validateSharedOrigin = (value: string) => {
-  try {
-    const origin = new URL(value);
-    validateBaseUrl(value);
-    if (origin.pathname === "/" && !origin.search && !origin.hash) return origin.origin;
-  } catch {
-    // Report one actionable error for malformed or unauthorized origin forms.
-  }
+  const origin = readExtensionConnectionOrigin(value);
+  if (origin) return origin;
   throw new ConnectionInputError("Use an HTTPS or loopback HTTP server origin without a path, query, or fragment.");
 };
 
