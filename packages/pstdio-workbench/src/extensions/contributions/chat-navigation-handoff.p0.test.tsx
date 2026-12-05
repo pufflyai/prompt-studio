@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import type { SessionMessage } from "@pstdio/ui/chat-ui";
+import type { ChatRendererActionResult } from "pstdio-api-contracts";
 import type { ReactElement } from "react";
 import { getWorkbenchRenderers, type WorkbenchPanelRenderInput } from "../../core";
 import {
@@ -12,6 +14,12 @@ import type { ChatSession } from "./chat-session";
 import { emptyWorkbenchExtensionMetadata } from "./extension-contributions";
 
 type ChatElement = ReactElement<{ session: ChatSession; conversationKey: string }>;
+
+const handoffOutcomes = {
+  pending: {},
+  terminal: { snapshot: { messages: [], streaming: false } },
+  goal: { snapshot: { sentTag: { label: "Goal", description: "First", clearActionId: "hide-native:goal" } } },
+} satisfies Record<string, ChatRendererActionResult>;
 
 const confirmMessage = (session: ChatSession, revision: number, id: string) =>
   session.accept({
@@ -30,8 +38,8 @@ const confirmMessage = (session: ChatSession, revision: number, id: string) =>
 
 for (const region of ["main", "side"] as const) {
   for (const stale of [false, true]) {
-    for (const terminal of [false, true]) {
-      test(`first send hands presentation to its authorized ${region} destination (stale=${stale}, terminal=${terminal})`, async () => {
+    for (const [result, value] of Object.entries(handoffOutcomes)) {
+      test(`first send hands presentation to its authorized ${region} destination (stale=${stale}, result=${result})`, async () => {
         const { w, side } = createResourceViewerFixture();
         const saved: Array<{ key: unknown; draft: unknown }> = [];
         const actionClientIds: unknown[] = [];
@@ -145,7 +153,7 @@ for (const region of ["main", "side"] as const) {
           outcome: {
             ok: true,
             status: "success",
-            value: terminal ? { snapshot: { messages: [], streaming: false } } : {},
+            value,
             navigationRequests: [
               {
                 kind: "viewer",
@@ -163,6 +171,17 @@ for (const region of ["main", "side"] as const) {
           expect(widget().resource?.id).toBe("picked");
           expect(target.props.session.getSnapshot().messages).toEqual([]);
           expect(target.key).not.toBe(source.key);
+        } else if (result === "goal") {
+          expect(widget().resource?.id).toBe("created");
+          expect(target.key).toBe(source.key);
+          expect(source.props.session.getSnapshot().draft.text).toBe("");
+          const submitted: SessionMessage = {
+            id: "goal-message",
+            role: "user",
+            parts: [{ type: "text", text: "/goal First" }],
+          };
+          target.props.session.accept({ revision: 1, snapshot: { messages: [submitted] } });
+          expect(target.props.session.getSnapshot().messages).toEqual([submitted]);
         } else {
           expect(widget().resource?.id).toBe("created");
           expect(target.key).toBe(source.key);
@@ -227,7 +246,7 @@ for (const region of ["main", "side"] as const) {
         }
         await source.props.session.flushDraft();
         expect(source.props.session.getSnapshot().draft.text).toBe("");
-        if (!stale || terminal) expect(source.props.session.getSnapshot().messages).toEqual([]);
+        if (!stale || result !== "pending") expect(source.props.session.getSnapshot().messages).toEqual([]);
         expect(saved.filter((entry) => entry.key === "compose").at(-1)).toMatchObject({
           key: "compose",
           draft: { text: "", attachments: [] },
