@@ -1,10 +1,29 @@
-import { defineCommand, l10n, params, type ResourceAnchor } from "@pstdio/sdk/extensions";
+import { type CommandContext, defineCommand, l10n, params, type ResourceAnchor } from "@pstdio/sdk/extensions";
 import { attemptId } from "../data/attempt-identity";
 import { readAttempt } from "../data/attempt-storage";
 import { findTicket } from "../data/resolve";
 import { selectedReviewHarness } from "../data/review-harness";
 import { renderOwnedTemplate } from "../data/template-store";
+import { withQueuedWriteGuard } from "../data/write-guard";
 import { isLiveSession } from "./auto-build-sessions";
+
+export const isAdversarialReviewSession = (session: { anchors_json?: ResourceAnchor[] }) =>
+  session.anchors_json?.some(({ type, metadata }) => type === "planner-review" && metadata?.purpose === "adversarial");
+
+export async function* activeAdversarialReviewPages(ctx: CommandContext, id: string) {
+  let cursor: string | undefined;
+  do {
+    const page = await ctx.sessions.query({
+      anchor: { type: "planner-attempt", id, extensionId: ctx.extensionId, projectId: ctx.projectId },
+      status: ["queued", "in_progress", "awaiting_input"],
+      includeArchived: true,
+      limit: 100,
+      cursor,
+    });
+    yield page.items.filter(isAdversarialReviewSession);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+}
 
 // This step runs inside the implementation, before a revision exists. It records no verdict.
 export const startAdversarialReviewCommand = defineCommand({
@@ -26,24 +45,42 @@ export const startAdversarialReviewCommand = defineCommand({
     if (attempt && (attempt.ticketId !== ticket.id || attempt.workspaceId !== input.workspaceId))
       throw new Error("The attempt does not belong to this ticket and workspace.");
 
-    const metadata = { ticketId: ticket.id, workspaceId: input.workspaceId, phase: "review" };
+    if (!attempt) {
+      const workspace = await ctx.workspaces.get(input.workspaceId);
+      if (!workspace || workspace.project_id !== ctx.projectId)
+        throw new Error("The workspace must belong to this project.");
+      if (!workspace.anchors_json?.some((anchor) => anchor.type === "ticket" && anchor.id === ticket.id))
+        throw new Error("The workspace must be linked to this ticket.");
+    }
+    const metadata = { ticketId: ticket.id, workspaceId: input.workspaceId, phase: "review", purpose: "adversarial" };
     const label = `${ticket.shorthand} adversarial review`;
     const anchors: ResourceAnchor[] = [{ type: "planner-review", id: ctx.storage.ids.create(), label, metadata }];
     if (attempt)
       anchors.push({ type: "planner-attempt", id: attemptId(attempt), label: attempt.workspaceShorthand, metadata });
-    const session = await ctx.sessions.create({
-      title: `Adversarial review: ${ticket.shorthand}`,
-      workspaceId: input.workspaceId,
-      originalSessionId: attempt?.implementationSessionId,
-      anchors,
-      harness,
-      prompt: await renderOwnedTemplate(ctx, "adversarial-review", {
-        ticket: ticket.shorthand,
-        content: ticket.content,
-        base: attempt?.base?.headSha ?? "not recorded",
-      }),
+    const prompt = await renderOwnedTemplate(ctx, "adversarial-review", {
+      ticket: ticket.shorthand,
+      content: ticket.content,
+      base: attempt?.base?.headSha ?? "not recorded",
     });
-    return { sessionId: session.id };
+    const launch = async () => {
+      if (attempt?.implementationSessionId && !isLiveSession(await ctx.sessions.get(attempt.implementationSessionId)))
+        throw new Error("The implementation session has ended.");
+      const session = await ctx.sessions.create({
+        title: `Adversarial review: ${ticket.shorthand}`,
+        workspaceId: input.workspaceId,
+        originalSessionId: attempt?.implementationSessionId,
+        anchors,
+        harness,
+        prompt,
+      });
+      // The implementing session is holding a slot while it waits for the review.
+      if (session.status === "queued") {
+        await ctx.sessions.stop(session.id);
+        throw new Error("The reviewer could not start because all session slots are in use.");
+      }
+      return { sessionId: session.id };
+    };
+    return attempt ? withQueuedWriteGuard(ctx, `attempt:${attemptId(attempt)}`, launch) : launch();
   },
 });
 
@@ -54,8 +91,7 @@ export const readAdversarialReviewCommand = defineCommand({
   params: { sessionId: params.text({ required: true }) },
   async run(ctx, input) {
     const session = await ctx.sessions.get(input.sessionId);
-    if (!session?.anchors_json?.some(({ type }) => type === "planner-review"))
-      throw new Error("This session is not an adversarial review.");
+    if (!session || !isAdversarialReviewSession(session)) throw new Error("This session is not an adversarial review.");
     const result = { status: session.status, finished: !isLiveSession(session) };
     // An interrupted reviewer's last message is progress, not findings.
     if (session.status !== "completed") return { ...result, findings: null };

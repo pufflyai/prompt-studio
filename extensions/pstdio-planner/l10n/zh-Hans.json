@@ -29,6 +29,7 @@
   "ticketDetail.none": "无",
   "ticketDetail.parent": "父级",
   "settings.implementation.adversarialReview.title": "对抗性审查",
+  "templates.adversarialReview.title": "对抗性审查",
   "settings.implementation.adversarialReview.description": "完成工单实现前，进行对抗性审查。",
   "settings.implementation.reviewHarness.title": "审查模型",
   "settings.implementation.reviewHarness.description": "在 Project Planner → Workflow & automation 中选择。未选择时，审查使用 Runtime 默认值。",

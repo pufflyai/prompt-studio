@@ -29,6 +29,7 @@
   "ticketDetail.none": "なし",
   "ticketDetail.parent": "親",
   "settings.implementation.adversarialReview.title": "批判的レビュー",
+  "templates.adversarialReview.title": "批判的レビュー",
   "settings.implementation.adversarialReview.description": "チケットの実装を完了する前に批判的レビューを実行します。",
   "settings.implementation.reviewHarness.title": "レビューモデル",
   "settings.implementation.reviewHarness.description": "Project Planner → Workflow & automation で選択します。未選択の場合、レビューは Runtime の既定値を使用します。",

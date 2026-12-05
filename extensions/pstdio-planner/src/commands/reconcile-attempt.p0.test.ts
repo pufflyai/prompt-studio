@@ -97,46 +97,6 @@ describe("reconcileAttemptCommand", () => {
     ]);
   });
 
-  test("creates a linked review round when retrying a disconnected review", async () => {
-    const attempt = baseAttempt("reviewing");
-    attempt.revisions = [
-      {
-        revision: 1,
-        baseSha: "base-sha",
-        headSha: "head-sha",
-        changeRequestReportId: "change-report-1",
-        submittedAt: "2026-08-18T10:00:00.000Z",
-        submittedBy: { type: "agent", id: "agent-1", displayName: "Agent" },
-        reviews: [
-          {
-            id: "review-1",
-            sessionId: "review-session-1",
-            reportId: null,
-            reviewedHeadSha: "head-sha",
-            reviewer: { type: "agent", id: "reviewer-1", displayName: "Reviewer" },
-            state: "started",
-            verdict: null,
-            startedAt: "2026-08-18T11:00:00.000Z",
-            completedAt: null,
-            supersedesReviewId: null,
-          },
-        ],
-      },
-    ];
-    attempt.revisions[0]!.reviews[0]!.harness = reviewHarness;
-    const fixture = await setup(attempt, { "review-session-1": "disconnected" });
-
-    const result = await reconcileAttemptCommand.run(fixture.ctx, commandParamsFor(fixture.ctx));
-
-    expect(result.decision).toBe("review-retried");
-    const reviews = (await readAttempt(fixture.storage, "workspace-1"))?.revisions[0]?.reviews ?? [];
-    expect(reviews).toEqual([
-      expect.objectContaining({ id: "review-1", state: "disconnected" }),
-      expect.objectContaining({ sessionId: "review-retry-1", state: "started", supersedesReviewId: "review-1" }),
-    ]);
-    expect(fixture.sessions).toMatchObject([{ originalSessionId: "review-session-1", harness: reviewHarness }]);
-  });
-
   test("reattaches one retry session when persistence fails after launch", async () => {
     const attempt = baseAttempt("reviewing");
     attempt.revisions = [
@@ -301,4 +261,59 @@ describe("reconcileAttemptCommand", () => {
     expect(reconciled.decision).toBe("review-missing-verdict");
     expect(restarted.review.state).toBe("started");
   });
+});
+
+test.each([
+  true,
+  false,
+])("retries a disconnected review with its original harness (saved selection: %s)", async (saved) => {
+  const attempt = baseAttempt("reviewing");
+  attempt.revisions = [
+    {
+      revision: 1,
+      baseSha: "base-sha",
+      headSha: "head-sha",
+      changeRequestReportId: "change-report-1",
+      submittedAt: "2026-08-18T10:00:00.000Z",
+      submittedBy: { type: "agent", id: "agent-1", displayName: "Agent" },
+      reviews: [
+        {
+          id: "review-1",
+          sessionId: "review-session-1",
+          reportId: null,
+          reviewedHeadSha: "head-sha",
+          reviewer: { type: "agent", id: "reviewer-1", displayName: "Reviewer" },
+          state: "started",
+          verdict: null,
+          startedAt: "2026-08-18T11:00:00.000Z",
+          completedAt: null,
+          supersedesReviewId: null,
+        },
+      ],
+    },
+  ];
+  if (saved) attempt.revisions[0]!.reviews[0]!.harness = reviewHarness;
+  const fixture = await setup(attempt, { "review-session-1": "disconnected" });
+
+  const get = fixture.ctx.sessions.get;
+  fixture.ctx.sessions.get = async (id) => {
+    const session = await get(id);
+    if (!session || id !== "review-session-1") return session;
+    return {
+      ...session,
+      agent: reviewHarness.harnessId,
+      lastSelectedModel: reviewHarness.model,
+      params: reviewHarness.params,
+    };
+  };
+
+  const result = await reconcileAttemptCommand.run(fixture.ctx, commandParamsFor(fixture.ctx));
+
+  expect(result.decision).toBe("review-retried");
+  const reviews = (await readAttempt(fixture.storage, "workspace-1"))?.revisions[0]?.reviews ?? [];
+  expect(reviews).toEqual([
+    expect.objectContaining({ id: "review-1", state: "disconnected" }),
+    expect.objectContaining({ sessionId: "review-retry-1", state: "started", supersedesReviewId: "review-1" }),
+  ]);
+  expect(fixture.sessions).toMatchObject([{ originalSessionId: "review-session-1", harness: reviewHarness }]);
 });

@@ -35,6 +35,7 @@
   "ticketDetail.none": "Aucun",
   "ticketDetail.parent": "Parent",
   "settings.implementation.adversarialReview.title": "Revue contradictoire",
+  "templates.adversarialReview.title": "Revue contradictoire",
   "settings.implementation.adversarialReview.description": "Effectuer une revue contradictoire avant de terminer la mise en œuvre du ticket.",
   "settings.implementation.reviewHarness.title": "Modèle de revue",
   "settings.implementation.reviewHarness.description": "Sélectionnez-le dans Project Planner → Workflow & automation. Sans sélection, les revues utilisent la valeur par défaut de Runtime.",

@@ -29,6 +29,7 @@
   "ticketDetail.none": "Ninguno",
   "ticketDetail.parent": "Padre",
   "settings.implementation.adversarialReview.title": "Revisión adversarial",
+  "templates.adversarialReview.title": "Revisión adversarial",
   "settings.implementation.adversarialReview.description": "Realizar una revisión adversarial antes de terminar la implementación del ticket.",
   "settings.implementation.reviewHarness.title": "Modelo revisor",
   "settings.implementation.reviewHarness.description": "Selecciónalo en Project Planner → Workflow & automation. Sin selección, las revisiones usan el valor predeterminado de Runtime.",

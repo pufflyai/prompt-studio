@@ -9,7 +9,7 @@ import { makeCommandArgs } from "./command-context.fixture";
 const harness = { harnessId: "codex", model: "example-model", params: { effort: "high" } };
 const timestamp = "2026-08-18T09:00:00.000Z";
 
-const setup = async (settings: Record<string, unknown>, folder = false) => {
+const setup = async (settings: Record<string, unknown>, folder = false, status = "in_progress") => {
   const storage = createMemoryStorage();
   await putTicket(storage, {
     id: "ticket-1",
@@ -40,6 +40,7 @@ const setup = async (settings: Record<string, unknown>, folder = false) => {
     updatedAt: timestamp,
   });
   const creates: unknown[] = [];
+  const stopped: string[] = [];
   const start = (params: { ticket: string; workspaceId: string; attemptId?: string }) =>
     startAdversarialReviewCommand.run(
       ...makeCommandArgs({
@@ -50,16 +51,24 @@ const setup = async (settings: Record<string, unknown>, folder = false) => {
           packageFiles: {
             readText: (path: string) => Bun.file(resolve(import.meta.dir, "../..", path)).text(),
           } as never,
+          workspaces: {
+            get: async (id: string) =>
+              id === "workspace-2"
+                ? { project_id: "proj-1", anchors_json: [{ type: "ticket", id: "ticket-1" }] }
+                : null,
+          } as never,
           sessions: {
+            get: async () => ({ status: "in_progress" }),
             create: async (input: unknown) => {
               creates.push(input);
-              return { id: "review-session" };
+              return { id: "review-session", status };
             },
+            stop: async (id: string) => stopped.push(id),
           } as never,
         },
       }),
     );
-  return { start, creates };
+  return { start, creates, stopped };
 };
 
 const chosen = { "implementation.reviewHarness": harness };
@@ -109,14 +118,30 @@ test.each([
   expect(creates).toEqual([expect.objectContaining({ workspaceId: "workspace-1", harness: undefined })]);
 });
 
-const read = (status: string, type = "planner-review") =>
+test("stops a reviewer when the implementation is using the last session slot", async () => {
+  const { start, stopped } = await setup(chosen, false, "queued");
+  await expect(start({ ticket: "PS-1", workspaceId: "workspace-1" })).rejects.toThrow("all session slots are in use");
+  expect(stopped).toEqual(["review-session"]);
+});
+
+test("rejects a workspace outside the ticket", async () => {
+  const { start, creates } = await setup(chosen);
+  await expect(start({ ticket: "PS-1", workspaceId: "unrelated" })).rejects.toThrow("workspace must belong");
+  expect(creates).toHaveLength(0);
+});
+
+const read = (status: string, type = "planner-review", purpose: string | null = "adversarial") =>
   readAdversarialReviewCommand.run(
     ...makeCommandArgs({
       storage: createMemoryStorage(),
       params: { sessionId: "review-session" },
       overrides: {
         sessions: {
-          get: async () => ({ id: "review-session", status, anchors_json: [{ type, id: "review-1" }] }),
+          get: async () => ({
+            id: "review-session",
+            status,
+            anchors_json: [{ type, id: "review-1", metadata: { purpose } }],
+          }),
           getConversation: async () => ({
             session: {},
             messages: [
@@ -141,4 +166,5 @@ test("a review that stops early has no findings", async () => {
 
 test("reads only review sessions", async () => {
   await expect(read("completed", "planner-attempt")).rejects.toThrow("not an adversarial review");
+  await expect(read("completed", "planner-review", null)).rejects.toThrow("not an adversarial review");
 });
