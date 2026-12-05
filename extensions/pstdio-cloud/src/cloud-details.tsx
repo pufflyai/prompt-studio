@@ -42,10 +42,10 @@ export const CloudDetailsView = (props: CloudDetailsViewProps) => {
       setNavigationError(String(cause));
     }
   };
-  const earlyAccess = data?.account.features?.relay;
+  const earlyAccess = data?.projectRelay;
   const connected =
     data && earlyAccess && ["synced", "waiting-to-sync", "first-download-incomplete"].includes(data.sync.state);
-  const status = cloudStatus(data?.account, data?.sync, data?.project, online);
+  const status = cloudStatus(data?.account, data?.sync, data?.project, online, data?.projectRelay);
   const settingsLabel = t("settings.open", "Cloud settings");
   return (
     <Stack gap="0" minH="0" maxH="100dvh" overflow="hidden" position="relative">
