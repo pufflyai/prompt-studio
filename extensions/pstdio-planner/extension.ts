@@ -118,6 +118,13 @@ export default defineExtension({
         description:
           "Most tickets with a running implementation at once. At this limit, Implement ticket does not start another ticket, whether automation or a person runs it.",
       },
+      "automation.requireMergedDependencies": {
+        type: "boolean",
+        scope: "project",
+        default: false,
+        title: "Require merged dependencies",
+        description: "Dispatch a ticket only after the pull requests of the tickets it depends on are merged.",
+      },
       "implementation.defaultTargetBranch": {
         type: "string",
         scope: "project",

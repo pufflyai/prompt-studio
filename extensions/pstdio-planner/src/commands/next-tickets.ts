@@ -1,6 +1,7 @@
 import { type CommandContext, defineCommand, params, type StoragePredicate } from "@pstdio/sdk/extensions";
 import { type AutoBuildMode, readAutoBuildMode } from "../data/auto-build-mode";
 import type { DependencyDeliveryReads } from "../data/dependency-deliveries";
+import { plannerWorkMode } from "../data/planner-work-mode";
 import type { GithubReads } from "../data/pull-request-resources";
 import { ticketSummaryFields } from "../data/ticket-query-summary";
 import { readImplementationCapacity } from "./attempt-readiness";
@@ -139,7 +140,8 @@ export const nextTicketsCommand = defineCommand({
   id: "next-tickets",
   title: "Read next tickets",
   cli: {
-    description: "Query a bounded page of launchable tickets and waiting reasons using current Auto Build rules.",
+    description:
+      "Query a bounded page of launchable tickets and waiting reasons using Planner's readiness rules. Dispatch one with `dispatch --ticket`.",
     examples: [
       "pst pstdio.planner next-tickets --tags Workbench",
       "pst pstdio.planner next-tickets --status Todo --tags High",
@@ -155,7 +157,9 @@ export const nextTicketsCommand = defineCommand({
     revision: params.text(),
   },
   async run(ctx, input) {
-    const mode = await readAutoBuildMode(ctx);
+    const autoBuild = await readAutoBuildMode(ctx);
+    // Without a running Auto Build, next-tickets has no saved scope or eligibility: callers pass filters.
+    const mode = autoBuild.enabled ? autoBuild : await plannerWorkMode(ctx);
     const { tickets, waiting, capacity, nextOffset, revision, matchingTicketCount } = await readNextTickets(
       ctx,
       mode,

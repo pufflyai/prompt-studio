@@ -24,6 +24,7 @@ import { checkMergedPullRequestsCommand } from "./check-merged-pull-requests";
 import { cleanupBoardCommand } from "./cleanup-board";
 import { createTicketCommand } from "./create-ticket";
 import { cleanupDeletedTicketCommand, deleteTicketCommand } from "./delete-ticket";
+import { dispatchCommand, dispatchesCommand } from "./dispatch";
 import { documentLinkCommand } from "./document-link";
 import { getTicketCommand } from "./get-ticket";
 import { getTicketContentCommand } from "./get-ticket-content";
@@ -52,6 +53,7 @@ import {
   cancelReviewRequestCommand,
   listReviewRequestsCommand,
   openReviewRequestCommand,
+  pendingReviewRequestsCommand,
   readReviewRequestCommand,
   requestReviewCommand,
   reviewCommand,
@@ -173,6 +175,7 @@ export const plannerCommands = [
   reviewCommand,
   readReviewRequestCommand,
   listReviewRequestsCommand,
+  pendingReviewRequestsCommand,
   cancelReviewRequestCommand,
   openReviewRequestCommand,
   listAttemptsCommand,
@@ -187,6 +190,8 @@ export const plannerCommands = [
   readTicketsCommand,
   listTicketsCommand,
   nextTicketsCommand,
+  dispatchCommand,
+  dispatchesCommand,
   updateStackCommand,
   createTicketCommand,
   importTicketsCommand,
