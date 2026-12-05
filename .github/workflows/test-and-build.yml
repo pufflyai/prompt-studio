@@ -127,12 +127,12 @@ jobs:
           name: isolated-review-${{ github.run_attempt }}
           path: |
             test-results/local-review
-            /tmp/pstdio-local-review/*/checks.json
-            /tmp/pstdio-local-review/*/logs
-            /tmp/pstdio-local-review/*/compose-projects.jsonl
-            /tmp/pstdio-local-review/*/source/test-results
-            /tmp/pstdio-local-review/*/source/packages/e2e/test-results
-            /tmp/pstdio-local-review/*/source/clients/desktop/test-results
+            ${{ runner.temp }}/pstdio-local-review/*/checks.json
+            ${{ runner.temp }}/pstdio-local-review/*/logs
+            ${{ runner.temp }}/pstdio-local-review/*/compose-projects.jsonl
+            ${{ runner.temp }}/pstdio-local-review/*/source/test-results
+            ${{ runner.temp }}/pstdio-local-review/*/source/packages/e2e/test-results
+            ${{ runner.temp }}/pstdio-local-review/*/source/clients/desktop/test-results
           if-no-files-found: error
   native_file:
     if: inputs.test_file != '' && !inputs.review

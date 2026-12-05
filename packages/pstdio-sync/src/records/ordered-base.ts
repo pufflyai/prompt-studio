@@ -129,7 +129,7 @@ export const baseEdit = (
   supersedes: ReadonlySet<string>,
 ): { edit?: OrderedEditInput; skip?: OrderedSkip } => {
   const whole = (): { skip?: OrderedSkip } =>
-    edit.changes.length || edit.deleted !== undefined
+    edit.changes.length || edit.texts?.length || edit.deleted !== undefined
       ? {
           skip: { recordId: edit.recordId, paths: edit.changes.map((change) => jsonPointer(change.path)), whole: true },
         }

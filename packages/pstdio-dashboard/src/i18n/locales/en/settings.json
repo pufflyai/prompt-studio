@@ -88,5 +88,16 @@
     "switchBackNote": "Switching back to Stable keeps this version until a newer stable release is out.",
     "currentVersion": "Current version",
     "saveError": "Could not change the update channel."
+  },
+  "keyboardShortcuts": {
+    "action": "Action",
+    "search": "Find an action…",
+    "select": "Choose an action",
+    "keys": "Shortcut",
+    "example": "Type a shortcut, for example Alt+F9.",
+    "restore": "Restore default",
+    "unavailable": "This shortcut is no longer available.",
+    "invalidChord": "Enter one combination, such as Alt+F9.",
+    "reserved": "This shortcut opens Settings."
   }
 }

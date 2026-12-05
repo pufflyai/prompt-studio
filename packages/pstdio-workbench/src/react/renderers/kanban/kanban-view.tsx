@@ -43,6 +43,7 @@ import { loadKanbanRows, resolveKanbanQueryPresentation } from "./kanban-query-r
 import { resolveKanbanRendererStorageKey } from "./kanban-view-storage";
 import { projectAcknowledgedMove } from "./project-kanban-move-counts";
 import {
+  kanbanBoardAwaitsSettling,
   projectKanbanBoard,
   projectKanbanColumnArchive,
   projectKanbanResourceChange,
@@ -265,6 +266,7 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
   );
   const resourceChanges = useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
   const board = projectKanbanBoard(read.acceptedValue, resourceChanges, mutations.pending, settings, filter, query);
+  const settling = kanbanBoardAwaitsSettling(read.acceptedValue, resourceChanges, mutations, settings, filter, query);
   const rows = board?.rows ?? emptyRows;
   const page = useKanbanFilterCounts(workbench, contribution, ownerKey, state, pages.request, board?.page);
   const pendingCreations = boardCreations(
@@ -318,13 +320,7 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
     <WorkbenchKanbanViewFrame>
       {read.value ? readNotice : null}
       <Renderer
-        page={pages.controls(
-          page,
-          read.loading,
-          paged,
-          read.value?.position,
-          mutations.isSaving() || board !== read.acceptedValue,
-        )}
+        page={pages.controls(page, read.loading, paged, read.value?.position, mutations.isSaving() || settling)}
         itemLabel={
           contribution.resourceKind ? workbench.resources.getKind(contribution.resourceKind)?.label : undefined
         }

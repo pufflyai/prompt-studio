@@ -13,7 +13,7 @@ import { PlanGraph } from "./plan-graph";
 import { PlanHeader } from "./plan-header";
 import { PlanLoading, PlanLoadingBody } from "./plan-loading";
 import { useViewSections } from "./plan-state";
-import { TimelinePresentationProvider } from "./timeline-presentation";
+import { TimelinePresentationProvider, useTimelinePresentation } from "./timeline-presentation";
 import { timelineInitialState, timelineQueryData } from "./timeline-query";
 import { createTimelineStorage } from "./timeline-storage";
 import { timelineViewsSource } from "./timeline-views";
@@ -142,7 +142,8 @@ function PlanContent(props: PlanContentProps) {
     timelineInitialState,
     (state) => state.settings.displayProperties,
   );
-  const tracks = visibleTracks(plan, filter, queryData.attributes);
+  const presentation = useTimelinePresentation();
+  const tracks = visibleTracks(plan, filter, queryData.attributes, presentation.value.collapsedTracks);
   const { sections, toggle } = useViewSections(plan, new Set(queryData.rows.map(({ id }) => id)), true);
   const {
     viewProps,
@@ -184,6 +185,7 @@ function PlanContent(props: PlanContentProps) {
         views={views}
         search={search}
         onSearchChange={setSearch}
+        groupTags={schema.groupTags}
         resultLabel={plan ? `${plan.page.filteredTotal} of ${plan.page.total}` : ""}
       />
       {plan ? (

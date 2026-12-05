@@ -8,8 +8,11 @@ const shells = [
   ["/bin/bash", "--norc", "-i"],
   ["/bin/zsh", "-f", "-i"],
 ].filter(([shell]) => existsSync(shell));
-const waitFor = async (predicate: () => boolean | Promise<boolean>) => {
-  for (let i = 0; i < 100 && !(await predicate()); i++) await Bun.sleep(10);
+// Opening a PTY includes spawning the shell and reporting its first prompt.
+const shellStartupTimeoutMs = 3_000;
+const waitFor = async (predicate: () => boolean | Promise<boolean>, timeoutMs = 1_000) => {
+  const pollMs = 10;
+  for (let elapsed = 0; elapsed < timeoutMs && !(await predicate()); elapsed += pollMs) await Bun.sleep(pollMs);
   expect(await predicate()).toBe(true);
 };
 
@@ -24,7 +27,7 @@ test.each(shells)("tracks builtin work and returns to the prompt in %s", async (
       if (event.kind === "data") output += new TextDecoder().decode(event.chunk);
   })();
   try {
-    await waitFor(async () => (await supervisor.activity()).length === 0);
+    await waitFor(async () => (await supervisor.activity()).length === 0, shellStartupTimeoutMs);
     terminal.write("echo not-submitted");
     await Bun.sleep(20);
     expect(await supervisor.activity()).toEqual([]);
@@ -76,7 +79,7 @@ preexec_functions=(user_preexec)
       if (event.kind === "data") output += new TextDecoder().decode(event.chunk);
   })();
   try {
-    await waitFor(async () => (await supervisor.activity()).length === 0);
+    await waitFor(async () => (await supervisor.activity()).length === 0, shellStartupTimeoutMs);
     terminal.write('printf \'RESULT:%s:%s\\n\' "$USER_STARTUP" "$ZDOTDIR"\n');
     await waitFor(() => output.includes(`RESULT:env:profile:rc:login:${config}`));
     expect(output).toContain("USER_HOOK");
@@ -100,7 +103,7 @@ test.skipIf(!existsSync("/bin/bash"))("preserves a user DEBUG trap and keeps its
       if (event.kind === "data") output += new TextDecoder().decode(event.chunk);
   })();
   try {
-    await waitFor(() => output.includes("debug> "));
+    await waitFor(() => output.includes("debug> "), shellStartupTimeoutMs);
     expect(await supervisor.activity()).toHaveLength(1);
     terminal.write("printf 'DEBUG:%s\\n' \"$USER_DEBUG\"\n");
     await waitFor(() => output.includes("DEBUG:kept"));
@@ -130,7 +133,7 @@ PROMPT_COMMAND='${promptCommand}'
         if (event.kind === "data") output += new TextDecoder().decode(event.chunk);
     })();
     try {
-      await waitFor(() => output.includes("dynamic> "));
+      await waitFor(() => output.includes("dynamic> "), shellStartupTimeoutMs);
       expect(await supervisor.activity()).toEqual([]);
       terminal.write("false\n");
       await waitFor(async () => (await supervisor.activity()).length === 0);

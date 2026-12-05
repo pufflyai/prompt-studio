@@ -69,6 +69,7 @@ export interface PreferenceRegistry {
   setOwnedValue(ownerId: string, name: string, value: PreferenceValue, scope: PreferenceScopeRef): void | Promise<void>;
   getSchema(name: string): RegisteredPreferenceSchema | undefined;
   setValue(name: string, value: PreferenceValue, scope: PreferenceScopeRef): void | Promise<void>;
+  updateValue(name: string, scope: PreferenceScopeRef, update: () => PreferenceValue | undefined): void | Promise<void>;
   getValue(name: string, scope?: PreferenceScopeRef): PreferenceValue | undefined;
 }
 
@@ -106,6 +107,25 @@ export const createPreferenceRegistry = (input: CreatePreferenceRegistryInput = 
   };
   const stopPersistence = persistence.onDidChange?.(publish);
   let disposal: Promise<void> | undefined;
+
+  const writeValue = (name: string, scope: PreferenceScopeRef, nextValue: () => PreferenceValue | undefined) => {
+    scope = { ...scope };
+    if (!Object.hasOwn(store.getState().schemas, name)) throw new Error(`Preference schema not registered: ${name}`);
+    const adapter = adapters.get(name)?.adapter;
+    let updated = false;
+    return writes.write(
+      valueKey(name, adapter ? { scope: "user" } : scope),
+      () => {
+        const value = nextValue();
+        if (value === undefined) return;
+        updated = true;
+        return adapter ? adapter.set(value) : persistence.setValue(name, value, scope);
+      },
+      () => {
+        if (updated && !(adapter ? adapter.onDidChange : persistence.onDidChange)) publish({ name, scope });
+      },
+    );
+  };
 
   return {
     store,
@@ -208,17 +228,11 @@ export const createPreferenceRegistry = (input: CreatePreferenceRegistryInput = 
     },
 
     setValue(name, value, scope) {
-      scope = { ...scope };
-      if (!Object.hasOwn(store.getState().schemas, name)) throw new Error(`Preference schema not registered: ${name}`);
-      const adapter = adapters.get(name)?.adapter;
       const accepted = structuredClone(value);
-      return writes.write(
-        valueKey(name, adapter ? { scope: "user" } : scope),
-        () => (adapter ? adapter.set(accepted) : persistence.setValue(name, accepted, scope)),
-        () => {
-          if (!(adapter ? adapter.onDidChange : persistence.onDidChange)) publish({ name, scope });
-        },
-      );
+      return writeValue(name, scope, () => accepted);
+    },
+    updateValue(name, scope, update) {
+      return writeValue(name, scope, () => structuredClone(update()));
     },
 
     getValue(name, scope) {

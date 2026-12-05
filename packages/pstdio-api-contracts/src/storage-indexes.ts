@@ -11,9 +11,18 @@ export const resolveCollectionIndexes = (indexes: StorageRecordIndex[], scopeTyp
       return { ...definition, prefix: JSON.stringify([scopeType, scopeId, "kv", keyPrefix]).slice(0, -2) };
     }
     if (index.collection === undefined) return index;
-    const { collection, prefix, fields, ...definition } = index;
+    const { collection, prefix, fields, movedToKeyPrefix, ...definition } = index;
     if (!collection || prefix !== undefined)
       throw new Error("A collection index needs a name and cannot also set prefix");
+    if (movedToKeyPrefix) {
+      const { countBy: _counts, ...transition } = definition;
+      return {
+        ...transition,
+        fields,
+        prefix: JSON.stringify([scopeType, scopeId, "kv", movedToKeyPrefix]).slice(0, -2),
+        legacyRecordPrefix: JSON.stringify([scopeType, scopeId, "collection", collection, ""]).slice(0, -2),
+      };
+    }
     return {
       ...definition,
       prefix: `${JSON.stringify([scopeType, scopeId, "collection", collection]).slice(0, -1)},`,

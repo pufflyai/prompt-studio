@@ -178,7 +178,11 @@ const startRelayArtifactWatches = (input: {
     { once: true },
   );
   refresh();
-  return refresh;
+  return {
+    resume: refresh,
+    watching: () =>
+      watches.size === input.roots.size && [...watches.values()].every((watch) => watch.hasFullCoverage()),
+  };
 };
 
 export const startRelayExtension = async (input: {
@@ -240,12 +244,24 @@ export const startRelayExtension = async (input: {
     if (!documents.hasDocument(name)) connection?.wake();
     connection?.wakeDocument(name);
   };
+  // Reconciling a mount reads every file and record it holds. Access renewals rerun owner passes
+  // without changing either, so a pass reconciles only after a watched edit, a stored file change,
+  // a restart or a failed reconcile, or while a mount lacks full watch coverage.
+  let filesStale = true;
+  let watchingFiles = () => false;
   const refreshFiles = async () => {
+    if (!mounts.length || (!filesStale && watchingFiles())) return;
     const writableRoot = await resolveWorkspaceFilesPath(deps, { projectId: owner.workbenchId }, "write").catch(
       () => null,
     );
     if (writableRoot && writableRoot === repoRoot && existsSync(writableRoot)) {
-      await Promise.all(mounts.map((mount) => mount.refresh()));
+      filesStale = false;
+      try {
+        await Promise.all(mounts.map((mount) => mount.refresh()));
+      } catch (error) {
+        filesStale = true;
+        throw error;
+      }
     }
   };
   // Physical copies follow canonical commits without blocking durable document transport.
@@ -262,12 +278,12 @@ export const startRelayExtension = async (input: {
       apiLogger.warn({ error, workbenchId: owner.workbenchId, extensionId }, "Artifact text projection failed"),
   });
   const stopProjection = deps.extensionStorageService.watch(({ documentId, ...changed }) => {
-    if (
-      changed.workbenchId !== owner.workbenchId ||
-      changed.extensionId !== extensionId ||
-      !documentId?.startsWith('["native-markdown",')
-    )
-      return;
+    if (changed.workbenchId !== owner.workbenchId || changed.extensionId !== extensionId) return;
+    if (mounts.length && (!changed.recordIds || changed.recordIds.some((id) => id.startsWith('["artifact-file",')))) {
+      filesStale = true;
+      connection?.wake();
+    }
+    if (!documentId?.startsWith('["native-markdown",')) return;
     const [, documentKey] = JSON.parse(documentId) as [string, string];
     void projections.request({ owner, documentKey }).catch(() => {});
   });
@@ -296,7 +312,7 @@ export const startRelayExtension = async (input: {
       onStatusChange: input.statusChanged,
     });
     const active = connection;
-    const resumeArtifactWatches =
+    const artifactWatches =
       repoRoot && mounts.length > 0
         ? startRelayArtifactWatches({
             deps,
@@ -304,18 +320,28 @@ export const startRelayExtension = async (input: {
             repoRoot,
             roots: new Set(mounts.map(({ root }) => root)),
             signal,
-            wake: active.wake,
+            wake: () => {
+              filesStale = true;
+              active.wake();
+            },
           })
         : undefined;
+    if (artifactWatches) watchingFiles = artifactWatches.watching;
+    const staleFirst =
+      <T extends unknown[], R>(action: (...args: T) => R) =>
+      (...args: T) => {
+        filesStale = true;
+        return action(...args);
+      };
     return {
       owner,
       contextKey: input.contextKey,
       wake: connection.wake,
-      resumeArtifactWatches,
+      resumeArtifactWatches: artifactWatches?.resume,
       wakeDocument,
-      retry: connection.retry,
-      prepareRetry: connection.prepareRetry,
-      restart: connection.restart,
+      retry: staleFirst(connection.retry),
+      prepareRetry: staleFirst(connection.prepareRetry),
+      restart: staleFirst(connection.restart),
       done: connection.done.finally(async () => {
         stopProjection();
         await projections.drain();

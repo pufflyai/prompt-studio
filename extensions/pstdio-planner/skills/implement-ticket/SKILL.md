@@ -106,11 +106,11 @@ If a cloud provider is unavailable or cannot support a required dependency, such
 
 Read `pst pstdio.planner implementation-policy` again after implementation and validation. When `adversarialReview` is enabled, run an adversarial review automatically before the final commit and handoff. The setting controls this step; do not ask for confirmation. When disabled, skip the review unless the user explicitly requested it.
 
-Planner starts an independent reviewer with the policy's `reviewHarness`. When it is `null`, the reviewer uses the project's Runtime default:
+Repository rules that require an independent review still apply when the setting is off. Planner starts an independent reviewer with the policy's `reviewHarness`. When it is `null`, the reviewer uses the project's Runtime default:
 
 1. Run `pst pstdio.planner start-adversarial-review --ticket <ticket> --workspace-id <workspace-id>`. For a project-folder attempt, add `--attempt-id <attempt-id>`. Keep the returned session ID. Do not start a second reviewer while it runs.
 2. Stay in this turn and leave the files unchanged. Wait about 30 seconds between `pst pstdio.planner read-adversarial-review --session-id <session-id>` calls until `finished` is true. While the status is `awaiting_input`, the reviewer needs a person to answer or approve something.
-3. Use `findings`. If the reviewer cannot start, ends without findings, or needs a person who does not answer, stop it with `pst sessions stop --id <session-id>` when it is still running. Do not substitute another model or present your own review as this one. Continue the handoff and record the review as unfinished work, with the reason, in the implementation Activity entry.
+3. Use `findings`. If the reviewer cannot start, ends without findings, or needs a person who does not answer, stop it with `pst sessions stop --id <session-id>` when it is still running. Do not substitute another model or present your own review as this one. Record the review as unfinished work, with the reason, in the implementation Activity entry. If repository rules require the review, report the blocker before handing off.
 
 Fix relevant findings before handoff. This is the normal review step. Do not launch `run-review` again merely to finish a Planner phase; use it only for an explicit additional review task. Review evidence never moves ticket progress.
 
@@ -123,6 +123,7 @@ Read `pst pstdio.planner implementation-policy` again before handoff so changes 
 - For a PR that changes benchmarks, add the `benchmark` label. Read current labels before any merge action. Agents must not merge, enable auto-merge, or enqueue a `benchmark` PR; leave it for a human even when CI is green, and do not remove the label to bypass this rule.
 - Import the PR with `pst pstdio.github pull-requests import --url <pr-url>`. Use the returned ResourceRef as `--to` in `pst resources link --from '{"type":"ticket","id":"<ticket-id>","extensionId":"pstdio.planner"}' --to '<returned ResourceRef JSON>' --role result`. Shared links are idempotent; inspect them with `pst resources links --help`. Use `context` only for reference PRs, which cannot prove delivery. The retired `tickets link-review` command accepts only non-GitHub review URLs. Include the PR URL in the handoff. If pushing, creating, or linking fails, report the blocker without claiming that step succeeded.
 - When `openPr` is disabled, skip PR creation and linking unless the user requested them.
+- When repository rules require agents to mark the PR ready before handoff, follow them, and update the ticket handoff status from step 5 only after that.
 
 ## Implementation Activity
 

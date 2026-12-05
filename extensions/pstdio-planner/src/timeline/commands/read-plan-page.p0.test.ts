@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../../commands/command-context.fixture";
+import { nativeTicketViewIndex } from "../../data/storage-indexes";
 import { putTicket } from "../../data/ticket-context.fixture";
 import { createDeadlineCommand } from "./deadline-commands";
 import { moveTicketInPlan } from "./move-ticket";
@@ -255,7 +256,7 @@ test("Timeline counts an unchanged visible selection once", async () => {
   let counts = 0;
   let summaries = 0;
   storage.records.aggregate = (query) => {
-    if (query.index === "ticket-view" && !query.groupBy && !query.metrics) counts++;
+    if (query.index === nativeTicketViewIndex && !query.groupBy && !query.metrics) counts++;
     if (query.index === "ticket-view" && query.groupBy === "deadlineId" && query.metrics?.totalComplexity) summaries++;
     return aggregate(query);
   };

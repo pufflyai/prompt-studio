@@ -91,6 +91,11 @@ describe("createSettingsModule", () => {
     const runtime = panels.find((panel) => panel.id === "runtime");
     const templates = panels.find((panel) => panel.id === "templates");
 
+    expect(panels.find((panel) => panel.id === "keyboard-shortcuts")).toMatchObject({
+      kind: "view",
+      scope: "global",
+      section: "workbench",
+    });
     expect(runtime).toMatchObject({ kind: "view", scope: "global" });
     expect(templates).toMatchObject({
       kind: "collection",

@@ -70,5 +70,16 @@
     "switchBackNote": "Si vous revenez à Stable, cette version reste installée jusqu’à la publication d’une version stable plus récente.",
     "currentVersion": "Version actuelle",
     "saveError": "Impossible de modifier le canal de mise à jour."
+  },
+  "keyboardShortcuts": {
+    "action": "Action",
+    "search": "Rechercher une action…",
+    "select": "Choisir une action",
+    "keys": "Raccourci",
+    "example": "Saisissez un raccourci, par exemple Alt+F9.",
+    "restore": "Rétablir le raccourci par défaut",
+    "unavailable": "Ce raccourci n’est plus disponible.",
+    "invalidChord": "Saisissez une seule combinaison, par exemple Alt+F9.",
+    "reserved": "Ce raccourci ouvre les paramètres."
   }
 }

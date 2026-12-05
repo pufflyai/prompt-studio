@@ -3,6 +3,7 @@
   "navigation.workspaces": "工作区",
   "navigation.sessions": "会话",
   "timeline.page.title": "项目时间线",
+  "timeline.settings.read.title": "读取里程碑",
   "timeline.actions.title": "时间线操作",
   "timeline.view.title": "项目时间线",
   "commands.autoBuild.title": "自动构建",
@@ -76,5 +77,6 @@
   "commands.cleanupBoard.model": "模型",
   "activity.context": "读取活动上下文",
   "activity.migrate": "将历史结果移至工单活动",
-  "navigation.projectPlanning": "项目规划"
+  "navigation.projectPlanning": "项目规划",
+  "settingsPanels.timeline.title": "里程碑"
 }

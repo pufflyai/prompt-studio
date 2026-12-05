@@ -175,18 +175,36 @@ test("asks for uncompressed responses, sends no cookies, and ignores compressed 
   }
 });
 
-test("refuses redirects to private network addresses", async () => {
-  const internal = site({ "/icon.png": () => image() }, "::1");
+// The redirect target is a live server on this host, so only the address check keeps the icon out of reach.
+const refusesRedirectsTo = (address: string, listenOn: string) => async () => {
+  const internal = site({ "/icon.png": () => image() }, listenOn);
+  const target = new URL(internal.url("/icon.png"));
+  target.hostname = address;
   const server = site({
     "/": () => page('<link rel="icon" href="/icon.png">'),
-    "/icon.png": () => redirect(internal.url("/icon.png")),
-    "/favicon.ico": () => redirect(internal.url("/icon.png")),
+    "/icon.png": () => redirect(target.toString()),
+    "/favicon.ico": () => redirect(target.toString()),
   });
 
   expect((await linkIcons()(server.url("/"))).status).toBe(404);
   expect(server.requests).toEqual(["/", "/icon.png", "/favicon.ico"]);
   expect(internal.requests).toEqual([]);
-});
+};
+
+// Some Linux containers have no IPv6 loopback, so ::1 cannot be bound there.
+const hasIPv6Loopback = (() => {
+  try {
+    Bun.serve({ hostname: "::1", port: 0, fetch: () => new Response() }).stop(true);
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+// Connecting to 0.0.0.0 reaches the local host on every platform the tests run on.
+test("refuses redirects to private network addresses", refusesRedirectsTo("0.0.0.0", "127.0.0.1"));
+
+test.skipIf(!hasIPv6Loopback)("refuses redirects to private IPv6 addresses", refusesRedirectsTo("[::1]", "::1"));
 
 test("refuses local network sites, credentials and other schemes", async () => {
   const server = site({ "/": () => page(""), "/favicon.ico": () => image() });

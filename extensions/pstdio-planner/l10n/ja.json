@@ -3,6 +3,7 @@
   "navigation.workspaces": "ワークスペース",
   "navigation.sessions": "セッション",
   "timeline.page.title": "プロジェクトタイムライン",
+  "timeline.settings.read.title": "マイルストーンを読み取る",
   "timeline.actions.title": "タイムラインの操作",
   "timeline.view.title": "プロジェクトタイムライン",
   "commands.autoBuild.title": "自動ビルド",
@@ -76,5 +77,6 @@
   "commands.cleanupBoard.model": "モデル",
   "activity.context": "アクティビティのコンテキストを読む",
   "activity.migrate": "過去の成果をチケットのアクティビティに移動",
-  "navigation.projectPlanning": "プロジェクト計画"
+  "navigation.projectPlanning": "プロジェクト計画",
+  "settingsPanels.timeline.title": "マイルストーン"
 }

@@ -1,5 +1,13 @@
 # harness-codex
 
+## 0.48.3
+
+_2026-12-03_
+
+### Patch Changes
+
+- 49b1779: Wait for Codex to finish closing an idle thread before allowing the session to resume. Other sessions keep running on the shared server.
+
 ## 0.48.2
 
 _2026-11-30_

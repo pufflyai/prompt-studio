@@ -1,6 +1,6 @@
 import { and, eq, or, sql } from "drizzle-orm";
 import type { StorageOwner } from "pstdio-sync";
-import { typedFieldValue } from "pstdio-sync/records";
+import { indexedRecordValue, typedFieldValue } from "pstdio-sync/records";
 import { canonicalJson, type Json, type StorageRecordIndex } from "pstdio-sync-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { records as current } from "../../db/schemas.pg";
@@ -14,7 +14,17 @@ const derivedDefinitions = (definitions: StorageRecordIndex[]) =>
     definitions.flatMap((index) => {
       const fields = Object.fromEntries(Object.entries(index.fields).filter(([, field]) => field.derive));
       return Object.keys(fields).length
-        ? [[index.name, { name: index.name, prefix: index.prefix, fields }] as const]
+        ? [
+            [
+              index.name,
+              {
+                name: index.name,
+                prefix: index.prefix,
+                ...(index.legacyRecordPrefix && { legacyRecordPrefix: index.legacyRecordPrefix }),
+                fields,
+              },
+            ] as const,
+          ]
         : [];
     }),
   );
@@ -32,7 +42,9 @@ export const derivedQueryChanges = (previous: StorageRecordIndex[], next: Storag
     names,
     definitions: next.filter((index) => changed.has(index.name)),
     prefixes: names.flatMap((name) =>
-      [before.get(name), after.get(name)].flatMap((index) => (index ? [index.prefix] : [])),
+      [before.get(name), after.get(name)].flatMap((index) =>
+        index ? [index.prefix, ...(index.legacyRecordPrefix ? [index.legacyRecordPrefix] : [])] : [],
+      ),
     ),
   };
 };
@@ -57,10 +69,15 @@ export const derivedQueryValues = (
   const result: Record<string, Record<string, Json>> = {};
   if (record.deleted) return result;
   for (const index of definitions) {
-    if (index.prefix !== undefined && !record.recordId.startsWith(index.prefix)) continue;
+    if (
+      index.prefix !== undefined &&
+      !record.recordId.startsWith(index.prefix) &&
+      !(index.legacyRecordPrefix && record.recordId.startsWith(index.legacyRecordPrefix))
+    )
+      continue;
     const fields = Object.entries(index.fields).flatMap(([name, field]) => {
       if (!field.derive) return [];
-      const value = typedFieldValue(record.value, field, record.recordId);
+      const value = typedFieldValue(indexedRecordValue(index, record), field, record.recordId);
       return value === undefined ? [] : [[name, value] as const];
     });
     if (fields.length)

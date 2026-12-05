@@ -41,20 +41,21 @@ export const createMemoryStorageDevices = async (options: MemoryStorageOptions =
       // Capture both updates before applying either, so each device receives the opposite order.
       await first.applyUpdate(secondUpdate);
       await second.applyUpdate(firstUpdate);
-      const state = await first.exportOrdered();
-      for (const [id, identity] of (await second.exportOrdered()).identities) {
-        const previous = state.identities.get(id);
-        if (previous !== undefined && previous !== identity)
-          throw new Error("Operation identity reused with changed payload");
-        state.identities.set(id, identity);
+      let pending = [...(await first.pendingOrdered()), ...(await second.pendingOrdered())];
+      while (pending.length) {
+        // Receiving an ordered move can queue the original author’s forwarded edits.
+        const state = await first.exportOrdered();
+        for (const [id, identity] of (await second.exportOrdered()).identities) {
+          const previous = state.identities.get(id);
+          if (previous !== undefined && previous !== identity)
+            throw new Error("Operation identity reused with changed payload");
+          state.identities.set(id, identity);
+        }
+        await admitMemoryOperations(state, pending, epoch);
+        await first.installOrdered(state);
+        await second.installOrdered(state);
+        pending = [...(await first.pendingOrdered()), ...(await second.pendingOrdered())];
       }
-      await admitMemoryOperations(
-        state,
-        [...(await first.pendingOrdered()), ...(await second.pendingOrdered())],
-        epoch,
-      );
-      await first.installOrdered(state);
-      await second.installOrdered(state);
       await first.logs.merge(second.logs);
       const merged = await first.snapshot();
       const replacements: MemoryStorageReplacement[] = findDocumentReplacements(base, left, right, merged, {

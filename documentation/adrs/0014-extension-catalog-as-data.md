@@ -33,3 +33,5 @@ No database migration is needed. Existing rows with `source_ref: null` use the c
 ## Alternatives
 
 Keeping the array and adding a second list would preserve two classes of extension. Storing an `upgradeable` flag would duplicate origin state and drift. A hosted registry would also force publishing, signing, and availability decisions that the local catalog format does not require.
+
+Signed remote catalogs bind an operator-provisioned public key to a URL and catalog identity. Release-managed Git checkouts verify the source commit embedded at build time. See the [installation reference](../references/extensions/0002-manifest-and-installation.md#publishing-a-signed-catalog) for rotation, rollback checks and offline behavior.

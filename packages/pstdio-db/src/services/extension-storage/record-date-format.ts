@@ -10,6 +10,9 @@ import { recordFieldSql, recordScopeSql } from "./record-query-sql";
 import type { StorageDiagnostics } from "./storage-diagnostics";
 import { ensureStorageOwner, storageOwnerKey } from "./storage-owner-key";
 
+// Earlier transitional caches skipped native rows hidden by a live legacy row.
+const physicalFormatPrefix = `${formatDatabasePrefix}physical_`;
+
 export const retainDateFormatIndexes = async (installed: StorageRecordIndex[], desired: StorageRecordIndex[]) => {
   const signatures = new Map(
     await Promise.all(desired.map(async (index) => [index.name, await fingerprint(index as unknown as Json)] as const)),
@@ -29,7 +32,7 @@ export const installDateFormatIndex = async (
   await saveRecordIndexRow(tx, {
     owner_id: await ensureStorageOwner(tx, owner),
     name: index.name,
-    database_name: `${formatDatabasePrefix}${digest.slice(0, 32)}`,
+    database_name: `${index.legacyRecordPrefix ? physicalFormatPrefix : formatDatabasePrefix}${digest.slice(0, 32)}`,
     definition: encodeProjectionValue(index as unknown as Json) as unknown as StorageRecordIndex,
   });
 };
@@ -38,6 +41,7 @@ const findFormatSlot = async (
   tx: Pick<DbClient, "select">,
   owner: StorageOwner,
   identity: [string, string, string],
+  legacyRecordPrefix?: string,
 ) => {
   const ownerWhere = and(eq(indexes.owner_id, storageOwnerKey(owner)));
   for (let slot = 0; ; slot++) {
@@ -47,7 +51,8 @@ const findFormatSlot = async (
       .from(indexes)
       .where(and(ownerWhere, eq(indexes.name, name)));
     if (!row) return { name, exists: false };
-    if (row.databaseName.startsWith(formatDatabasePrefix)) return { name, exists: true };
+    if (row.databaseName.startsWith(formatDatabasePrefix))
+      return { name, exists: !legacyRecordPrefix || row.databaseName.startsWith(physicalFormatPrefix) };
   }
 };
 
@@ -64,11 +69,12 @@ export const prepareDateFormatIndexes = async (
   for (const field of Object.values(requested.fields)) {
     if (!field.format) continue;
     const format = field.format;
-    const { name, exists } = await findFormatSlot(tx, owner, [
-      declared.name,
-      signature,
-      await fingerprint(format as unknown as Json),
-    ]);
+    const { name, exists } = await findFormatSlot(
+      tx,
+      owner,
+      [declared.name, signature, await fingerprint(format as unknown as Json)],
+      declared.legacyRecordPrefix,
+    );
     formatCacheFields.set(field, name);
     if (exists) continue;
     // Cache only dates. Markdown bodies and unrelated fields never cross this backfill boundary.
@@ -79,7 +85,7 @@ export const prepareDateFormatIndexes = async (
         .from(current)
         .where(
           and(
-            recordScopeSql(owner, { ...declared, identity: undefined }),
+            recordScopeSql(owner, { ...declared, identity: undefined }, undefined, true),
             after === undefined ? undefined : sql`${current.record_id} COLLATE "C" > ${after}`,
           ),
         )
@@ -101,6 +107,7 @@ export const prepareDateFormatIndexes = async (
     const definition: StorageRecordIndex = {
       name,
       prefix: declared.prefix,
+      ...(declared.legacyRecordPrefix && { legacyRecordPrefix: declared.legacyRecordPrefix }),
       fields: {
         value: {
           path: ["source"],

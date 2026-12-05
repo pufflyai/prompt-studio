@@ -82,3 +82,28 @@ test("keeps the last record and reports duplicates on namespaced id collisions",
 
   await lifecycle.dispose();
 });
+
+test("a worker that fails to stop is reported once and does not block later harness lookups", async () => {
+  const reported: unknown[] = [];
+  const failing = createTestHarnessRecord("failing", {
+    provider: {
+      dispose: () => {
+        throw new Error("backend retired");
+      },
+    },
+  });
+  const other = createTestHarnessRecord("other");
+  const lifecycle = createHarnessRegistryLifecycle(
+    (records) => createHarnessRegistry(records, buildContext),
+    (error) => reported.push(error),
+  );
+  const first = await lifecycle.get([failing], "p1");
+  await first.get(failing.id)!.capabilities({ projectId: "p1" });
+
+  const next = await lifecycle.get([other], "p1");
+  expect(next.list().map((handle) => handle.id)).toEqual([other.id]);
+  expect(reported).toHaveLength(1);
+  expect((await lifecycle.get([other], "p1")).get(other.id)).toBe(next.get(other.id));
+  await lifecycle.dispose();
+  expect(reported).toHaveLength(1);
+});

@@ -1,4 +1,4 @@
-// Derive the visible track columns from the saved view's Track rules. Other rules only narrow ticket rows.
+// Derive the visible track columns from the saved view's grouping tag rules. Other rules only narrow ticket rows.
 import type { ViewFilterGroup, ViewFilterRule } from "@pstdio/sdk/extensions";
 import { filterRowsByView } from "@pstdio/ui/collection-view";
 import type { AttributeDescriptor, KanbanRendererRow } from "@pstdio/ui/kanban-renderer";
@@ -47,10 +47,16 @@ const groupTruth = (
 };
 
 // A column stays visible unless the filter rejects every ticket that could be in it.
-export function visibleTracks(plan: Plan | undefined, filter: ViewFilterGroup, fields: AttributeDescriptor[]) {
+export function visibleTracks(
+  plan: Plan | undefined,
+  filter: ViewFilterGroup,
+  fields: AttributeDescriptor[],
+  collapsed: readonly string[] = [],
+) {
   const property = plan?.trackProperty;
-  const tracks = buildTracks(property, plan?.sections.flatMap(({ rows }) => rows) ?? []);
-  if (!property) return tracks;
+  const tracks = buildTracks(property, plan?.sections.flatMap(({ rows }) => rows) ?? [], collapsed);
+  // A multi-select lane can contain rows with additional tag values, so one value cannot rule it out.
+  if (!property || property.type === "multi_select") return tracks;
   const attributeId = ticketTagAttributeId(property);
   if (!mentions(filter, attributeId, fields)) return tracks;
   return trackLayout(

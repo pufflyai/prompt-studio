@@ -23,7 +23,7 @@ export * from "./harness";
 export * from "./harness-authentication";
 export * from "./harness-commands";
 export * from "./history-reconciliation";
-export { typesText, withNamedKeyCase } from "./keyboard-chords";
+export { isShortcutInputKey, typesText, withNamedKeyCase } from "./keyboard-chords";
 export * from "./link-icons";
 export * from "./native-document-presence";
 export {
@@ -45,6 +45,12 @@ export * from "./project-folder-recovery";
 export * from "./project-recovery";
 export * from "./projects";
 export * from "./queued-follow-ups";
+export {
+  listReservedKeybindings,
+  type ReservedKeybindingEntry,
+  type ReservedKeybindingPlatform,
+  type ReservedKeybindingReason,
+} from "./reserved-keybindings";
 export * from "./resource-activity";
 export * from "./resource-anchors";
 export * from "./resource-changes";

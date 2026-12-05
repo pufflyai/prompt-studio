@@ -12,7 +12,6 @@ import { commands } from "./src/commands";
 const meter = defineView({
   id: "meter",
   title: l10n("views.meter", "Agent quotas"),
-  icon: "hourglass",
   body: {
     kind: "webview",
     entry: packageAsset("./src/meter-view.tsx", import.meta.url),
@@ -23,7 +22,6 @@ const meter = defineView({
 const details = defineView({
   id: "details",
   title: l10n("views.details", "Agent quotas"),
-  icon: "hourglass",
   body: {
     kind: "webview",
     entry: packageAsset("./src/details-view.tsx", import.meta.url),

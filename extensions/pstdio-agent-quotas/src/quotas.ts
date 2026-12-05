@@ -1,5 +1,5 @@
 import { type CommandContext, commandRef } from "@pstdio/sdk/extensions";
-import { type ProviderQuotas, type QuotaLimit, type QuotaStatus, quotasChanged } from "./shared";
+import { type ProviderQuotas, QUOTA_REFRESH_MS, type QuotaLimit, type QuotaStatus, quotasChanged } from "./shared";
 
 type QuotaSnapshot = Omit<ProviderQuotas, "id" | "label" | "short">;
 
@@ -20,9 +20,6 @@ export const providers = [
   ),
 }));
 export type Provider = (typeof providers)[number];
-
-/** A read starts a short-lived agent process, so reuse a snapshot for this long. */
-export const STALE_MS = 5 * 60_000;
 
 const SNAPSHOTS = "quotas";
 const SETTINGS = "settings";
@@ -58,19 +55,14 @@ export const isSnapshot = (value: unknown): value is QuotaSnapshot => {
   );
 };
 
-/** A failed or empty reading is reused this long, so a harness without data is not asked on every view read. */
-export const UNAVAILABLE_STALE_MS = 60_000;
-
-/**
- * An available reading is reused for five minutes, but never past a reset: its numbers belong to the old
- * window. A reading without data is reused for a minute.
- */
+/** Reuse readings across views for a minute, or until a quota window resets. */
 export const isFresh = (cached: ProviderQuotas | undefined, now: number) => {
   if (!cached) return false;
   const age = now - Date.parse(cached.checkedAt);
-  if (cached.status !== "available") return age < UNAVAILABLE_STALE_MS;
+  if (cached.status !== "available") return age < QUOTA_REFRESH_MS;
   return (
-    age < STALE_MS && !cached.limits.some((limit) => limit.resetsAt !== undefined && Date.parse(limit.resetsAt) <= now)
+    age < QUOTA_REFRESH_MS &&
+    !cached.limits.some((limit) => limit.resetsAt !== undefined && Date.parse(limit.resetsAt) <= now)
   );
 };
 

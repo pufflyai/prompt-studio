@@ -3,6 +3,8 @@ import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { fingerprint, type Json, type StorageDateFormat, type StorageRecordIndex } from "pstdio-sync-contracts";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
+import { installDateFormatIndex } from "./record-date-format";
+import { formatCachePrefix } from "./record-format-key";
 
 test("viewer date text and calendar predicates run before page selection and stay current after writes", async () => {
   const f = await createExtensionStorageFixture();
@@ -59,6 +61,67 @@ test("viewer date text and calendar predicates run before page selection and sta
     }
   } finally {
     await f.close();
+  }
+});
+
+test("transitional date formats repair older caches and keep both record shapes current after edits", async () => {
+  const fixture = await createExtensionStorageFixture();
+  try {
+    const owner = { workbenchId: fixture.projectAId, extensionId: "transition-calendar" };
+    const records = createDocumentStorageDBService(fixture.db).open({ owner }).records;
+    const date = { path: ["due"], type: "string" as const };
+    const index = { name: "dates", prefix: "new:", legacyRecordPrefix: "old:", fields: { due: date } };
+    const format = { field: "due", locale: "en", timeZone: "UTC", part: "day" as const };
+    await records.defineIndexes([index]);
+    await records.commit({
+      operationId: "seed",
+      edits: [
+        { recordId: "old:a", replace: { value: { due: "2026-11-14" } } },
+        { recordId: "new:b", replace: { due: "2026-11-14" } },
+        { recordId: "new:a", replace: { due: "2026-12-01" } },
+      ],
+    });
+    const query = { index: index.name, formats: { day: format }, fields: ["day"] };
+    expect((await records.query(query)).records.map((row) => row.fields.day)).toEqual([20261114, 20261114]);
+    // The earlier hidden index definition lost the legacy prefix when it was persisted.
+    await installDateFormatIndex(fixture.db, owner, {
+      name: formatCachePrefix + JSON.stringify([index.name, await fingerprint(index), await fingerprint(format)]),
+      prefix: index.prefix,
+      fields: {
+        value: {
+          path: ["source"],
+          type: "number",
+          derive: { kind: "date", source: date, format: { locale: "en", timeZone: "UTC", part: "day" } },
+        },
+      },
+    });
+    const edit = (operationId: string, due: string) =>
+      records.commit({
+        operationId,
+        edits: [
+          { recordId: "old:a", replace: { value: { due } } },
+          { recordId: "new:b", replace: { due } },
+        ],
+      });
+    const matching = async (value: number) =>
+      (
+        await records.query({
+          ...query,
+          where: { field: "day", op: "eq", value },
+        })
+      ).records
+        .map((row) => row.recordId)
+        .sort();
+    await edit("edit-before-repair", "2026-11-15");
+    expect(await matching(20261115)).toEqual(["new:b", "old:a"]);
+    await edit("edit-after-repair", "2026-11-16");
+    expect(await matching(20261115)).toEqual([]);
+    expect(await matching(20261116)).toEqual(["new:b", "old:a"]);
+    expect(await matching(20261201)).toEqual([]);
+    await records.commit({ operationId: "uncover-native", edits: [{ recordId: "old:a", deleted: true }] });
+    expect(await matching(20261201)).toEqual(["new:a"]);
+  } finally {
+    await fixture.close();
   }
 });
 
