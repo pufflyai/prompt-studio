@@ -76,15 +76,13 @@ const retryReview = async (
   const revision = attempt.revisions.at(-1)!;
   const disconnected = { ...review, state: "disconnected" as const, completedAt: new Date().toISOString() };
   const reviewId = ctx.storage.ids.create();
-  const harness =
-    review.harness ??
-    (original.agent
-      ? {
-          harnessId: original.agent,
-          model: original.lastSelectedModel ?? undefined,
-          params: original.params ?? undefined,
-        }
-      : undefined);
+  const harness = original.agent
+    ? {
+        harnessId: original.agent,
+        model: original.lastSelectedModel ?? review.harness?.model,
+        params: original.params ?? review.harness?.params,
+      }
+    : review.harness;
   const retry: AttemptReview = {
     ...review,
     harness,

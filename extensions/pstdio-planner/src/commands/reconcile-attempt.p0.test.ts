@@ -292,7 +292,7 @@ test.each([
       ],
     },
   ];
-  if (saved) attempt.revisions[0]!.reviews[0]!.harness = reviewHarness;
+  if (saved) attempt.revisions[0]!.reviews[0]!.harness = { harnessId: reviewHarness.harnessId };
   const fixture = await setup(attempt, { "review-session-1": "disconnected" });
 
   const get = fixture.ctx.sessions.get;
@@ -313,7 +313,12 @@ test.each([
   const reviews = (await readAttempt(fixture.storage, "workspace-1"))?.revisions[0]?.reviews ?? [];
   expect(reviews).toEqual([
     expect.objectContaining({ id: "review-1", state: "disconnected" }),
-    expect.objectContaining({ sessionId: "review-retry-1", state: "started", supersedesReviewId: "review-1" }),
+    expect.objectContaining({
+      sessionId: "review-retry-1",
+      state: "started",
+      supersedesReviewId: "review-1",
+      harness: reviewHarness,
+    }),
   ]);
   expect(fixture.sessions).toMatchObject([{ originalSessionId: "review-session-1", harness: reviewHarness }]);
 });
