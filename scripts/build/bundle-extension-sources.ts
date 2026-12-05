@@ -39,7 +39,8 @@ export const bundleExtensionSources = async (root: string) => {
 
     const archive = join(snapshot, "extensions.tar");
     extensionSourceGit(root, ["archive", "--output", archive, commit, "extensions"]);
-    execFileSync("tar", ["-xf", archive, "-C", snapshot]);
+    // GNU tar treats a Windows drive letter in the archive argument as a remote host.
+    execFileSync("tar", ["-xf", "extensions.tar"], { cwd: snapshot });
 
     for (const entry of catalog.extensions) {
       if (entry.origin.ref !== "{hostRelease}" || normalizeUrl(entry.origin.url) !== normalizeUrl(repository)) continue;
