@@ -1,5 +1,13 @@
 # agent-quotas
 
+## 0.3.1
+
+_2026-12-05_
+
+### Patch Changes
+
+- db81f06: Refresh visible quota readings every minute and remove the popover refresh button and leading icons from the status bar and popover header.
+
 ## 0.3.0
 
 _2026-12-03_

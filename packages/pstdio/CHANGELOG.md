@@ -1,5 +1,20 @@
 # pstdio
 
+## 0.51.0
+
+_2026-12-05_
+
+### Minor Changes
+
+- 3aec455: Open projects and workbench tabs in separate desktop windows.
+
+### Patch Changes
+
+- 2b4e41d: Keep loading board tickets after Archive all cannot be confirmed. A failed read after the archive no longer stops the board from loading the rest of its tickets until the window is reloaded.
+- 7929c2b: Resize data table columns from their dividers, reorder them by dragging headers, and select the active sort again to clear it.
+- 7ff7345: Show each submitted Claude goal once when opening its conversation.
+- 85c2f5e: Verify release-managed Git extensions against the packaged source commit and support operator-signed remote catalogs.
+
 ## 0.50.1
 
 _2026-12-03_
