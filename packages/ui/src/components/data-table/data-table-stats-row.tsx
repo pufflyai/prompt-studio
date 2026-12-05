@@ -203,14 +203,12 @@ interface DataTableStatCellProps {
   columnRenderers?: Partial<Record<string, DataTableColumnRenderer>>;
   summaries?: Record<string, CollectionPageStatistic>;
   header: Header<RowData, unknown>;
-  headerGroup: HeaderGroup<RowData>;
   rows: RowData[];
   columnStats: Partial<Record<string, DataTableColumnStat>>;
-  fullWidth?: boolean;
 }
 
 const DataTableStatCell = (props: DataTableStatCellProps) => {
-  const { header, headerGroup, rows, columnStats, fullWidth } = props;
+  const { header, rows, columnStats } = props;
   const stat = columnStats[header.column.id];
 
   return (
@@ -223,12 +221,6 @@ const DataTableStatCell = (props: DataTableStatCellProps) => {
       padding="xs"
       verticalAlign="middle"
       overflow="hidden"
-      style={{
-        width:
-          fullWidth && headerGroup.headers.indexOf(header) === headerGroup.headers.length - 1
-            ? undefined
-            : `calc(var(--header-${header.id}-size) * 1px)`,
-      }}
     >
       {stat ? (
         <DataTableStat
@@ -249,12 +241,11 @@ interface DataTableStatsRowProps {
   headerGroup: HeaderGroup<RowData>;
   rows: RowData[];
   columnStats: Partial<Record<string, DataTableColumnStat>>;
-  fullWidth?: boolean;
   noBorder?: boolean;
 }
 
 export const DataTableStatsRow = (props: DataTableStatsRowProps) => {
-  const { headerGroup, rows, columnStats, fullWidth, noBorder } = props;
+  const { headerGroup, rows, columnStats, noBorder } = props;
   const hasVisibleStats = headerGroup.headers.some((header) => columnStats[header.column.id]);
 
   if (!hasVisibleStats) return null;
@@ -269,12 +260,10 @@ export const DataTableStatsRow = (props: DataTableStatsRowProps) => {
         <DataTableStatCell
           key={header.id}
           header={header}
-          headerGroup={headerGroup}
           rows={rows}
           columnStats={columnStats}
           columnRenderers={props.columnRenderers}
           summaries={props.summaries}
-          fullWidth={fullWidth}
         />
       ))}
     </Table.Row>

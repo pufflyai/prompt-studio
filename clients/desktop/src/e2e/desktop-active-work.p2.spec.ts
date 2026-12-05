@@ -91,10 +91,18 @@ test("shows each quit confirmation over the workbench and recovers from refused 
   await expect(window.getByRole("textbox", { name: "Draft" })).toHaveValue("Unsaved work");
   expect(shutdownForces).toEqual([false]);
 
+  await window.evaluate(() => (globalThis as unknown as Window).promptStudioDesktop.openWindow({ projectId: "other" }));
+  const nativeWindowIds = () =>
+    electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map(({ id }) => id));
+  const beforeQuit = await nativeWindowIds();
+  expect(beforeQuit).toHaveLength(2);
   await electronApp.evaluate(({ app }) => app.quit());
   await expectConfirmationInWorkbench();
   void window.evaluate(() => (globalThis as unknown as Window).promptStudioDesktop.confirmQuit());
   await expect(lifecycle.getByRole("alert")).toBeVisible();
+  expect(await nativeWindowIds()).toHaveLength(2);
+  await electronApp.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.close(), Math.max(...beforeQuit));
+  await expect.poll(nativeWindowIds).toHaveLength(1);
   expect(await workbenchVisible()).toBe(false);
   expect(
     await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.length),

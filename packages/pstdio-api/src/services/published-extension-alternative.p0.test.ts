@@ -7,7 +7,7 @@ import { packagedExtensionCatalog } from "../features/extensions/extension-catal
 import { createPublishedExtensionAlternative } from "./published-extension-alternative";
 
 test("reviews an incompatible workspace catalog copy against the running checkout", async () => {
-  const alternative = createPublishedExtensionAlternative(Promise.resolve(packagedExtensionCatalog), {
+  const alternative = createPublishedExtensionAlternative(() => Promise.resolve(packagedExtensionCatalog), {
     source: "workspace",
     root: "/workspace/repo",
     ref: "pstdio@0.48.0",
@@ -21,7 +21,7 @@ test("reviews an incompatible workspace catalog copy against the running checkou
 });
 
 test("keeps a compatible local copy's published alternative on its release", async () => {
-  const alternative = createPublishedExtensionAlternative(Promise.resolve(packagedExtensionCatalog), {
+  const alternative = createPublishedExtensionAlternative(() => Promise.resolve(packagedExtensionCatalog), {
     source: "workspace",
     root: "/workspace/repo",
     ref: "pstdio@0.48.0",
@@ -35,7 +35,7 @@ test("keeps a compatible local copy's published alternative on its release", asy
 });
 
 test("offers a published alternative only for a local copy the review can keep", async () => {
-  const alternative = createPublishedExtensionAlternative(Promise.resolve(packagedExtensionCatalog), {
+  const alternative = createPublishedExtensionAlternative(() => Promise.resolve(packagedExtensionCatalog), {
     source: "workspace",
     root: "/workspace/repo",
     ref: "pstdio@0.48.0",

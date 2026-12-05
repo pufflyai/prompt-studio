@@ -294,6 +294,10 @@ export {
   workbenchViewIdContextKey,
 } from "./core";
 export {
+  openWorkbenchTab,
+  type WorkbenchTabTarget,
+} from "./core/controllers/composition/open-workbench-tab";
+export {
   createNativeDocumentSession,
   type NativeDocumentSession,
   type NativeDocumentSessionInput,

@@ -51,10 +51,10 @@ export const useDataTableView = (props: DataTableProps) => {
   const baseColumnKeys = Object.keys(data[0] || props.columnTypes || props.compactHeaders || {}).filter(
     (key) => !permanentlyHidden.has(key),
   );
-  const storageKey = resolveDataTableToolbarStorageKey({
-    toolbarStorageKey: props.toolbarStorageKey,
-    columnKeys: baseColumnKeys,
-  });
+  const fallbackStorageKey = resolveDataTableToolbarStorageKey({ columnKeys: baseColumnKeys });
+  // An editable table can rebuild its row keys when columns move. Keep its original view.
+  const [editableStorageKey] = useState(fallbackStorageKey);
+  const storageKey = props.toolbarStorageKey ?? (props.editMode ? editableStorageKey : fallbackStorageKey);
   const initialState = dataTableInitialState(props);
   const views = useCollectionViews({
     storageKey,
