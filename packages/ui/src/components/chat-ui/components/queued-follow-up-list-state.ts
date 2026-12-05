@@ -41,3 +41,11 @@ export const reorderQueuedFollowUp = (items: QueuedFollowUp[], itemId: string, t
   const direction: QueuedFollowUpMoveDirection = targetIndex < currentIndex ? "up" : "down";
   return moveQueuedFollowUp(items, itemId, direction, Math.abs(targetIndex - currentIndex));
 };
+
+export const resolveQueuedFollowUp = (items: QueuedFollowUp[], item: QueuedFollowUp) => {
+  const exact = items.find((candidate) => candidate.id === item.id && candidate.revision === item.revision);
+  if (exact || !item.revision) return exact;
+  // Reordering preserves the request revision and can assign it to another slot.
+  const matches = items.filter((candidate) => candidate.revision === item.revision);
+  return matches.length === 1 ? matches[0] : undefined;
+};

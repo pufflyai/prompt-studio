@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { QueuedFollowUp } from "./message-types";
-import { moveQueuedFollowUp, reorderQueuedFollowUp } from "./queued-follow-up-list-state";
+import { moveQueuedFollowUp, reorderQueuedFollowUp, resolveQueuedFollowUp } from "./queued-follow-up-list-state";
 
 const queuedItems: QueuedFollowUp[] = [
   { id: "queued-1", prompt: "First" },
@@ -55,4 +55,12 @@ describe("reorderQueuedFollowUp", () => {
     expect(reorderQueuedFollowUp(queuedItems, "missing", 1)).toEqual(queuedItems);
     expect(reorderQueuedFollowUp(queuedItems, "queued-2", 1)).toEqual(queuedItems);
   });
+});
+
+test("a drop follows the same request to its new slot when a previous reorder is acknowledged", () => {
+  const original = { id: "slot-1", prompt: "First", revision: "first-revision" };
+  const moved = { ...original, id: "slot-2" };
+  const current = [{ id: "slot-1", prompt: "Second", revision: "second-revision" }, moved];
+  expect(resolveQueuedFollowUp(current, original)).toBe(moved);
+  expect(resolveQueuedFollowUp(current, { ...original, revision: "stale" })).toBeUndefined();
 });

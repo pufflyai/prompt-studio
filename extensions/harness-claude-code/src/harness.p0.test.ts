@@ -218,9 +218,13 @@ describe("claude-code harness detection", () => {
     expect(await harness.listModels!(ctx)).toEqual([]);
   });
 
-  test("lists discovered models when the CLI is present and caches the catalog", async () => {
+  test("serves the cached catalog without probing Claude on every follow-up", async () => {
+    let now = 0;
+    let probes = 0;
     let discoveries = 0;
     const harness = createClaudeCodeHarness({
+      now: () => now,
+      detect: async () => ({ available: ++probes === 1 }),
       listModels: async () => {
         discoveries += 1;
         return [{ id: "sonnet-live" }];
@@ -229,6 +233,10 @@ describe("claude-code harness detection", () => {
     expect((await harness.listModels!(ctx)).map((model) => model.id)).toEqual(["sonnet-live"]);
     expect((await harness.listModels!(ctx)).map((model) => model.id)).toEqual(["sonnet-live"]);
     expect(discoveries).toBe(1);
+    expect(probes).toBe(1);
+    now += 5 * 60 * 1_000;
+    expect(await harness.listModels!(ctx)).toEqual([]);
+    expect(probes).toBe(2);
   });
 });
 

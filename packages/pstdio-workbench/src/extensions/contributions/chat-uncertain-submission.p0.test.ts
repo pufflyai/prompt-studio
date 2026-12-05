@@ -30,7 +30,7 @@ test("a lost new-session response keeps the prompt and prevents a second submiss
     const receipt = session.getSnapshot().pending?.[0];
     expect(receipt).toMatchObject({ text: action.text, failure: "Creation could not be confirmed." });
     expect(session.hasUnresolvedSubmission()).toBe(true);
-    expect(session.getSnapshot().messages[0]?.delivery).toBeUndefined();
+    expect(session.getSnapshot().messages).toEqual([]);
     expect(operations.getSnapshot().recovery[0]).toMatchObject({
       status: "unknown",
       canCheck: false,
@@ -40,8 +40,10 @@ test("a lost new-session response keeps the prompt and prevents a second submiss
     await expect(session.run(action)).rejects.toThrow("Creation could not be confirmed");
     expect(writes).toBe(1);
     expect(session.hasUnresolvedSubmission()).toBe(true);
-    receipt!.unresolved!.recovery.discard();
-    session.discardUnresolvedSubmission(receipt!.message.id);
+    session.changeDraft({ text: "Revised message" });
+    await session.resumeSending();
+    expect(session.getSnapshot().draft.text).toBe("Revised message");
+    expect(writes).toBe(1);
     expect(session.hasUnresolvedSubmission()).toBe(false);
     expect(operations.getSnapshot().recovery).toHaveLength(0);
   } finally {

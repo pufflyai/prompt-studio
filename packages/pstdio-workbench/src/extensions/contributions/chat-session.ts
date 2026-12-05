@@ -2,7 +2,11 @@ import type { ChatDraft, ChatRendererAction, ChatRendererSnapshot, ControlValueM
 import type { SessionMessage } from "@pstdio/ui/chat-ui";
 import { chatRendererSnapshotSchema } from "pstdio-api-contracts";
 import { type ChatActionOperations, executeChatAction, trackChatActionExecution } from "./chat-action-operations";
-import { createChatDraftRestoration, hasUnresolvedChatSubmission } from "./chat-draft-restoration";
+import {
+  createChatDraftRestoration,
+  hasUnresolvedChatSubmission,
+  type RestoreRetainedChatSubmission,
+} from "./chat-draft-restoration";
 import { createChatEventReader } from "./chat-event-reader";
 import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatQueryContext, createChatFiniteRead } from "./chat-finite-read";
@@ -11,7 +15,7 @@ import { createChatSessionDraft } from "./chat-session-draft";
 import { watchChatSession } from "./chat-session-watch";
 import { createChatSnapshot } from "./chat-snapshot";
 import { createChatProjection } from "./chat-stream-paint";
-import { createChatSubmissionRunner, type TrackChatSubmission } from "./chat-submission";
+import { createChatSubmissionRunner, type DirectChatSubmission, type TrackChatSubmission } from "./chat-submission";
 import { createChatSubmissionHandoff } from "./chat-submission-handoff";
 
 export interface ChatSessionInput {
@@ -20,7 +24,7 @@ export interface ChatSessionInput {
   trackSubmission?: TrackChatSubmission;
   hasRetainedSubmission?: () => boolean;
   subscribeSubmissions?: (listener: () => void) => () => void;
-  inspectResources?: () => void;
+  restoreRetainedSubmission?: RestoreRetainedChatSubmission;
   queryContext?: ChatQueryContext;
   onIdle?(): void;
   captureSaveDraft?(): (draft: ChatDraft) => Promise<unknown>;
@@ -273,7 +277,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     changeDraft: drafts.change,
     fail,
   });
-  const run = (action: ChatRendererAction, handler = input.action) => {
+  const run = (action: ChatRendererAction, handler = input.action, directSend?: DirectChatSubmission) => {
     if (retired) return Promise.reject(new Error("Chat authority is closed"));
     const work = input.captureWork?.() ?? (<T>(run: () => Promise<T>) => run());
     const release = pin();
@@ -286,7 +290,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     };
     const running = work<Awaited<ReturnType<typeof execute>> | undefined>(() =>
       action.type === "submit"
-        ? submit(action, handler, { execute: admittedExecute, changeDraft: admittedChange }).then(() => undefined)
+        ? submit(action, handler, { execute: admittedExecute, changeDraft: admittedChange, directSend })
         : trackChatActionExecution(
             input.actionOperations,
             action,
@@ -322,12 +326,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     },
     ...createChatSubmissionHandoff(() => state.pending, publish),
     storedDraft: drafts.storedDraft,
-    ...createChatDraftRestoration({
-      ...input,
-      active: () => !retired,
-      read: readState,
-      publish,
-    }),
+    ...createChatDraftRestoration({ ...input, active: () => !retired, read: readState, publish }, drafts.change),
     run,
     reconnect() {
       finite.query.invalidate();

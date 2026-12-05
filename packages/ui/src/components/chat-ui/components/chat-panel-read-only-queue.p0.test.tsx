@@ -4,13 +4,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { psTheme } from "@/theme";
 import { ChatPanel } from "./chat-panel";
 
-const renderQueue = (readOnlyQueue: boolean, text = "") =>
+const renderQueue = (readOnlyQueue: boolean, text = "", pending = false) =>
   renderToStaticMarkup(
     <ChakraProvider value={psTheme}>
       <ChatPanel
         messages={[]}
         chatInputDefaultValue={text}
-        queuedFollowUps={[{ id: "queued", prompt: "Saved request", position: 1 }]}
+        queuedFollowUps={[{ id: "queued", prompt: "Queued text", position: 1, sending: pending }]}
         readOnlyQueue={readOnlyQueue}
         onQueuedFollowUpUpdate={() => {}}
         onQueuedFollowUpRemove={() => {}}
@@ -30,7 +30,7 @@ test("an editable queue exposes editing, removal and reordering", () => {
 
 test("a read-only queue hides mutation controls while the online composer stays available", () => {
   const html = renderQueue(true);
-  expect(html).toContain("Saved request");
+  expect(html).toContain("Queued text");
   expect(html.includes('aria-label="Edit queued message:')).toBe(false);
   expect(html.includes('aria-label="Remove queued follow-up"')).toBe(false);
   expect(html.includes('aria-label="Drag queued follow-up')).toBe(false);
@@ -43,4 +43,11 @@ test("a typed draft keeps Interrupt available while a running queue is read-only
   expect(html.includes('aria-label="Queue message"')).toBe(false);
   expect(html.includes('contenteditable="false"')).toBe(false);
   expect(renderQueue(false, "Queue this message").includes('aria-label="Queue message"')).toBe(true);
+});
+
+test("an optimistic queue row appears without a sending status", () => {
+  const html = renderQueue(false, "", true);
+  expect(html).toContain('data-queued-follow-up-id="queued"');
+  expect(html).not.toContain('aria-busy="true"');
+  expect(html).not.toContain("Saved request");
 });
