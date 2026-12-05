@@ -2,7 +2,8 @@ export interface WorkbenchStorageLike {
   readonly length?: number;
   getItem(key: string): string | null;
   key?(index: number): string | null;
-  setItem(key: string, value: string): void;
+  /** Shared storage can merge the named JSON property into its current value. */
+  setItem(key: string, value: string, changedProperty?: string): void;
   removeItem?(key: string): void;
 }
 

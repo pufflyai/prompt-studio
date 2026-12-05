@@ -14,6 +14,21 @@ test("the command palette stays available while editing a note, including inside
   expect(workbench.commandPalette.isOpen()).toBe(true);
 });
 
+test("detached tabs do not claim command palette shortcuts", () => {
+  const workbench = createWorkbench();
+  const paletteShortcuts = () =>
+    createWebviewKeyboardShortcuts(workbench).shortcuts.filter(
+      ({ key, ctrlKey, metaKey, altKey, shiftKey }) =>
+        (key === "P" && (ctrlKey || metaKey)) || (altKey && shiftKey && (key === "K" || key === "T")),
+    );
+
+  expect(paletteShortcuts()).toHaveLength(3);
+  workbench.context.set("workbench.singleTab", true);
+  expect(paletteShortcuts()).toHaveLength(0);
+  workbench.context.delete("workbench.singleTab");
+  expect(paletteShortcuts()).toHaveLength(3);
+});
+
 describe("workbench built-ins", () => {
   test("each built-in action has one default shortcut", () => {
     const workbench = createWorkbench();
