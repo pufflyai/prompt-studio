@@ -131,7 +131,7 @@
       ],
       "project": ["playwright*.config.ts", "src/**/*.ts"],
       "ignore": ["playwright-report/**", "test-results/**"],
-      "ignoreDependencies": ["@pstdio/ui", "pstdio-dashboard"]
+      "ignoreDependencies": ["@pstdio/ui", "@pstdio/ui-core", "pstdio-dashboard"]
     },
     "packages/e2e": {
       "entry": [

@@ -199,7 +199,7 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 
    The private `canvas-tests` package owns component browser interactions and
    their Canvas servers. It builds this repository's canvases with `pstdio-canvas build`
-   and type-checks every canvas file with its owner's settings. It declares `@pstdio/ui` and `pstdio-dashboard` as development dependencies.
+   and type-checks every canvas file with its owner's settings. It declares `@pstdio/ui`, `@pstdio/ui-core`, and `pstdio-dashboard` as development dependencies so their built entries are available to Canvas.
    Canvas sources stay with those owners. It does not depend on the API, database,
    CLI, or `e2e`. It uses `pstdio-benchmarks` for startup measurements and sample counts.
    App E2E never starts or builds Canvas.

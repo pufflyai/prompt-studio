@@ -717,6 +717,7 @@
       "devDependencies": {
         "@playwright/test": "^1.60.0",
         "@pstdio/ui": "workspace:*",
+        "@pstdio/ui-core": "workspace:*",
         "pstdio-dashboard": "workspace:*",
       },
     },
