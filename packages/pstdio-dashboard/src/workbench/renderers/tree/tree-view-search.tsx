@@ -1,4 +1,3 @@
-import { Header } from "@pstdio/ui";
 import { Input, InputGroup } from "@ui-sdk/react/input";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
@@ -14,11 +13,11 @@ export const TreeViewSearch = (props: TreeViewSearchProps) => {
   if (!visible) return null;
 
   return (
-    <Header variant="narrow" flexShrink={0} borderBottomWidth="1px" borderColor="border.subtle" bg="bg">
+    <header className="workbench-navigation-search">
       <InputGroup className="workbench-tree-search">
         <WorkbenchIcon name="search" size={14} />
         <Input aria-label={placeholder} placeholder={placeholder} value={value} onValueChange={onChange} />
       </InputGroup>
-    </Header>
+    </header>
   );
 };

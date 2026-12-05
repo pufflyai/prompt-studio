@@ -212,6 +212,11 @@
 }
 
 :where([data-pstdio-theme]) [data-slot="button"] {
+  &[data-variant="list-row"] {
+    border: 0;
+    box-shadow: none;
+  }
+
   &[data-variant="ghost"] {
     background-color: transparent;
     border-color: transparent;

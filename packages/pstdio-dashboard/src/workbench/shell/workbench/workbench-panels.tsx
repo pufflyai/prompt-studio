@@ -1,7 +1,8 @@
 import { Box, useSlotRecipe, VisuallyHidden } from "@chakra-ui/react";
 import { type ResourceContextAction, ResourceContextMenu } from "@pstdio/ui";
-import { Panel } from "@pstdio/ui-core/workbench";
+import { NavigationTrack, Panel } from "@pstdio/ui-core/workbench";
 import type { WorkbenchCore } from "../../model";
+import { useNavigationDepth } from "../../navigation/use-navigation-depth";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
 import { useSystemActivityStatusItem } from "../notifications/system-errors";
 import { useModeChrome } from "../region/mode-chrome";
@@ -18,13 +19,14 @@ interface WorkbenchSidenavProps {
 
 export const WorkbenchSidenav = (props: WorkbenchSidenavProps) => {
   const { workbench, contextActions } = props;
+  const depth = useNavigationDepth(workbench);
   const drag = usePanelDragSurface(workbench, "sidenav");
   const positionActions = usePanelPositionActions(workbench, "sidenav");
 
   return (
     <ResourceContextMenu actions={[...contextActions, ...positionActions]} closeOnSelect={false} keepMountedWhenEmpty>
       <Panel navigation>
-        <Box {...drag} h="full" minH="0" minW="0" w="full">
+        <Box {...drag} className="workbench-navigation-host">
           <WorkbenchFocusRegion
             workbench={workbench}
             region="sidenav"
@@ -38,9 +40,13 @@ export const WorkbenchSidenav = (props: WorkbenchSidenavProps) => {
             overflow="hidden"
             w="full"
           >
-            <Box flex="1" minH="0" minW="0" overflow="hidden">
-              <WorkbenchRegion workbench={workbench} region="sidenav" title="Sidenav" />
-            </Box>
+            <div className="workbench-navigation-viewport">
+              <NavigationTrack depth={depth}>
+                <div className="workbench-navigation-page">
+                  <WorkbenchRegion workbench={workbench} region="sidenav" title="Sidenav" />
+                </div>
+              </NavigationTrack>
+            </div>
           </WorkbenchFocusRegion>
         </Box>
       </Panel>

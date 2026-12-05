@@ -18,7 +18,9 @@ export const revealTreeEntry = async (
   entry: Locator,
   options: { fromCurrentPosition?: boolean } = {},
 ) => {
-  const viewports = tree.locator('[data-scope="scroll-area"][data-part="viewport"]');
+  const viewports = tree.locator(
+    '[data-slot="scroll-area-viewport"], [data-scope="scroll-area"][data-part="viewport"]',
+  );
   if (await revealRenderedEntry(entry)) return true;
   for (let index = 0; index < (await viewports.count()); index++) {
     const viewport = viewports.nth(index);

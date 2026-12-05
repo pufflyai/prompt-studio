@@ -13,7 +13,9 @@ export const TreeListPageBoundary = (props: { pagination: TreeListPagination }) 
   const boundary = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!boundary.current || pagination.loading || pagination.error) return;
-    const root = boundary.current.closest('[data-scope="scroll-area"][data-part="viewport"]');
+    const root = boundary.current.closest(
+      '[data-slot="scroll-area-viewport"], [data-scope="scroll-area"][data-part="viewport"]',
+    );
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio > 0)) pagination.loadMore();

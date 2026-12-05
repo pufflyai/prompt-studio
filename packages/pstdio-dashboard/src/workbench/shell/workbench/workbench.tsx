@@ -1,4 +1,3 @@
-import { Flex } from "@chakra-ui/react";
 import { HostStorageScope, type ThemePreferenceStorage, UiScopeProvider } from "@pstdio/ui";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
@@ -125,7 +124,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
   }, [sidePanelHost, presentedSideMode, attachedSidePanelSlot, floatingSidePanelSlot]);
 
   const contentFrame = (
-    <Flex position="relative" h="full" minH="0" minW="0" w="full">
+    <div className="workbench-layout-frame">
       <WorkbenchKeyboardFrame>
         <ProjectDocks
           workbench={workbench}
@@ -150,26 +149,22 @@ const WorkbenchContent = (props: WorkbenchProps) => {
         />
       </WorkbenchKeyboardFrame>
       <WorkbenchOverlayLayer workbench={workbench} />
-    </Flex>
+    </div>
   );
 
   return (
     <>
-      <Flex direction="column" h="full" minH="0" minW="0" position="relative" w="full">
-        <Flex display={fullscreen.active && !fullscreenTitleBar ? "none" : "contents"}>{titleBar}</Flex>
-        <Flex
-          flex="1"
-          minH="0"
-          minW="0"
-          overflow="hidden"
-          pt="panel-gap"
-          // The status bar owns the space under the panels, so its items center in it.
-          pb={showStatus ? "0" : "panel-gap"}
-          pr="panel-gap"
-          pl={panelLeftInset}
+      <div className="workbench-layout-frame workbench-layout-column">
+        <div className="workbench-titlebar-slot" hidden={fullscreen.active && !fullscreenTitleBar}>
+          {titleBar}
+        </div>
+        <div
+          className="workbench-layout-docks"
+          data-activity={showActivity || undefined}
+          data-status={showStatus || undefined}
         >
           {contentFrame}
-        </Flex>
+        </div>
         <WorkbenchStatusBar
           workbench={workbench}
           visible={!fullscreen.active}
@@ -195,7 +190,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
         <WorkbenchKeybindingDispatcher workbench={workbench} />
         <WorkbenchKeyboardLayer workbench={workbench} />
         <FullscreenKeyboard workbench={workbench} />
-      </Flex>
+      </div>
       <WorkbenchSidePanelRegionPortal workbench={workbench} sidePanelHost={sidePanelHost} />
     </>
   );

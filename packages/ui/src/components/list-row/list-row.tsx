@@ -237,7 +237,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
       {...activationProps}
       {...{ onKeyDown, onPointerMove }}
     >
-      <Button>{content}</Button>
+      <Button data-variant="list-row">{content}</Button>
     </chakra.button>,
   );
 });

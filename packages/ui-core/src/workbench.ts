@@ -1,3 +1,4 @@
+export { NavigationTrack } from "./components/navigation-track";
 export type { WorkbenchDock } from "./recipes/workbench/dock-layout";
 export type { DockPosition, WorkbenchRegionId } from "./recipes/workbench/docking";
 export { WorkbenchLiveView, WorkbenchViewOutlet, WorkbenchViews } from "./recipes/workbench/live-view";

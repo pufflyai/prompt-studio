@@ -9,7 +9,6 @@ import { createTreeNavigator } from "./tree-navigator";
 
 export { createTreeNavigator } from "./tree-navigator";
 
-import { Flex, Text } from "@chakra-ui/react";
 import { type ResourceContextAction, TreeList, TreeListDragProvider } from "@pstdio/ui";
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import type { ResourceRef, TreeViewSection, WorkbenchCore, WorkbenchPanelInstance } from "../../model";
@@ -19,7 +18,6 @@ import type { CommandParamFieldRenderer } from "../../shell/command-palette/comm
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import type { SidenavContextActionsChange } from "../../shell/shared/sidenav-context-actions";
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
-import { workbenchBackgrounds } from "../../shell/theme/workbench-theme-background";
 import { RendererReadNotice } from "../renderer-read-notice";
 import { createTreeBackgroundActions } from "./tree-background-actions";
 import { useTreeActionInput } from "./tree-inline-input";
@@ -236,14 +234,10 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
       onReorderSections={onMoveSection}
       onReorderNodes={onReorderNodes}
     >
-      <Flex
-        as="section"
+      <section
+        className="workbench-navigation-tree"
         ref={treeRef}
         tabIndex={-1}
-        direction="column"
-        h="full"
-        minH="0"
-        minW="0"
         aria-label={treeRenderer.title}
         aria-busy={loading}
       >
@@ -302,7 +296,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
           workbench={workbench}
           onClose={actionInput.close}
         />
-      </Flex>
+      </section>
     </TreeListDragProvider>
   );
 };
@@ -315,7 +309,7 @@ const PinnedTree = (props: {
   const { slot, tree, onReorderSections } = props;
   if (!tree.sections.length) return null;
   return (
-    <Flex bg={workbenchBackgrounds.sidenav} flexShrink={0}>
+    <div className="workbench-navigation-pinned">
       <TreeList
         {...tree}
         rowVariant="compact"
@@ -323,7 +317,7 @@ const PinnedTree = (props: {
         sectionGap={slot === "header" ? "1px" : "md"}
         onReorderSections={(ids) => onReorderSections(slot, ids)}
       />
-    </Flex>
+    </div>
   );
 };
 
@@ -346,8 +340,4 @@ const TreeViewport = ({
   </ScrollArea>
 );
 
-const MissingTreeRenderer = () => (
-  <Text textStyle="paragraph/S/regular" color="fg.muted" p="sm">
-    Tree renderer is no longer registered.
-  </Text>
-);
+const MissingTreeRenderer = () => <p className="workbench-navigation-notice">Tree renderer is no longer registered.</p>;

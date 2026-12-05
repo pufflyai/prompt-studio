@@ -97,7 +97,7 @@ test("opening a deeply nested file preserves the expanded tree and scroll positi
     await page.getByRole("option", { name: "Files", exact: true }).click();
     const tree = page.getByRole("region", { name: "Files", exact: true });
     await tree.locator('[data-tree-list-node-id="before"]').click();
-    const viewport = tree.locator('[data-scope="scroll-area"][data-part="viewport"]');
+    const viewport = tree.locator('[data-slot="scroll-area-viewport"]');
     await expect.poll(() => viewport.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
     await viewport.evaluate((element) => element.scrollTo(0, element.scrollHeight));
     for (const folder of ["src", "src/one", "src/one/two", "src/one/two/three"])

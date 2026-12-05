@@ -9,7 +9,7 @@ test("the nested navigation return stays between the header and scrolling items"
   );
   const back = preview.getByRole("button", { name: "Back to project", exact: true });
   const tree = preview.getByRole("region", { name: "Navigation" });
-  const scroll = tree.locator('[data-scope="scroll-area"][data-part="viewport"]');
+  const scroll = tree.locator('[data-slot="scroll-area-viewport"]');
   await expect(back).toBeVisible();
   const before = (await back.boundingBox())!;
   await scroll.evaluate((element) => {

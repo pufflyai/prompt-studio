@@ -7,8 +7,9 @@ import {
 } from "@ui-sdk/react/scroll-area";
 import { Tree, TreeItem, TreeItemLabel } from "@ui-sdk/react/tree";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "./icon-button";
+import { NavigationTrack } from "./navigation-track";
 
 export interface NestedTreeItem {
   value: string;
@@ -88,11 +89,7 @@ export const NestedTreeNavigation = ({ label, items, value = null, onSelect }: N
         back();
       }}
     >
-      <div
-        ref={panels}
-        className="pstdio-nested-navigation-track"
-        style={{ "--pstdio-nav-depth": depth } as CSSProperties}
-      >
+      <NavigationTrack depth={depth} ref={panels}>
         {levels.map((level, index) => (
           <section
             key={JSON.stringify(history.trail.slice(0, index))}
@@ -154,7 +151,7 @@ export const NestedTreeNavigation = ({ label, items, value = null, onSelect }: N
             </ScrollArea>
           </section>
         ))}
-      </div>
+      </NavigationTrack>
     </nav>
   );
 };

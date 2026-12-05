@@ -1,4 +1,3 @@
-import { Flex } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { useLayoutEffect, useRef } from "react";
 
@@ -45,14 +44,10 @@ export const WorkbenchKeyboardFrame = (props: WorkbenchKeyboardFrameProps) => {
   }, []);
 
   return (
-    <Flex
+    <div
       ref={ref}
-      h="full"
-      minH="0"
-      minW="0"
-      w="full"
+      className="workbench-layout-frame workbench-keyboard-frame"
       tabIndex={-1}
-      outline="none"
       onPointerDown={(event) => {
         if (shouldFocusWorkbenchKeyboardFrame(event.target, event.currentTarget)) {
           focusWorkbenchKeyboardFrame(event.currentTarget);
@@ -60,6 +55,6 @@ export const WorkbenchKeyboardFrame = (props: WorkbenchKeyboardFrameProps) => {
       }}
     >
       {children}
-    </Flex>
+    </div>
   );
 };

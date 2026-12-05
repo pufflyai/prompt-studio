@@ -86,13 +86,12 @@ const expectSidenavSections = async (
     topEdges.push(
       await sectionRow.evaluate(
         (element) =>
-          element.getBoundingClientRect().top +
-          (element.closest('[data-scope="scroll-area"][data-part="viewport"]')?.scrollTop ?? 0),
+          element.getBoundingClientRect().top + (element.closest('[data-slot="scroll-area-viewport"]')?.scrollTop ?? 0),
       ),
     );
   }
   expect(topEdges).toEqual([...topEdges].sort((left, right) => left - right));
-  await sidenav.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
+  await sidenav.locator('[data-slot="scroll-area-viewport"]').evaluateAll((elements) => {
     for (const element of elements) element.scrollTop = 0;
   });
   await expect(sidenav.locator('[data-workbench-panel-header="sidenav"]')).toHaveCount(0);
@@ -254,7 +253,7 @@ test("moves rows back into an emptied header or footer", async ({ page, request 
       // Leave room for the target to move while the pointer is held down.
       const scrollReserve = 20;
       const maxScroll = await scrollingTarget.evaluate((element, reserve) => {
-        const viewport = element.closest('[data-scope="scroll-area"][data-part="viewport"]')!;
+        const viewport = element.closest('[data-slot="scroll-area-viewport"]')!;
         const max = viewport.scrollHeight - viewport.clientHeight;
         viewport.scrollTop = max - reserve;
         return max;
@@ -277,7 +276,7 @@ test("moves rows back into an emptied header or footer", async ({ page, request 
       .toBe(true);
     if (scrollingTarget) {
       const geometry = await scrollingTarget.evaluate((element) => {
-        const viewport = element.closest('[data-scope="scroll-area"][data-part="viewport"]')!;
+        const viewport = element.closest('[data-slot="scroll-area-viewport"]')!;
         const bounds = viewport.getBoundingClientRect();
         const row = element.getBoundingClientRect();
         return { y: row.y + row.height * 0.75, top: bounds.top, bottom: bounds.bottom, height: bounds.height };
@@ -294,7 +293,7 @@ test("moves rows back into an emptied header or footer", async ({ page, request 
     if (scrollingTarget) {
       // Reproduce a scroll leaving the sampled destination on the row boundary.
       const boundary = await scrollingTarget.evaluate((element, pointerY) => {
-        const viewport = element.closest('[data-scope="scroll-area"][data-part="viewport"]')!;
+        const viewport = element.closest('[data-slot="scroll-area-viewport"]')!;
         const delta = element.getBoundingClientRect().bottom - pointerY;
         const before = viewport.scrollTop;
         viewport.scrollTop += delta;

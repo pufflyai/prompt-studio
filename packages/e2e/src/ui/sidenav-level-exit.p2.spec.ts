@@ -33,9 +33,20 @@ test("Sidenav level entry and exit retain Main and its history", async ({ page, 
   await row("Tickets").click();
   await expect(page).toHaveURL(/\/tickets$/);
 
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await sidenav.evaluate((node) => {
+    node.addEventListener("transitionrun", (event) => {
+      if ((event as TransitionEvent).propertyName === "transform") {
+        node.dataset.slideCount = String(Number(node.dataset.slideCount ?? 0) + 1);
+      }
+    });
+  });
   await row("Sessions").click();
   await expect(page).toHaveURL(/\/tickets$/);
   await expect(row("Tickets")).toHaveCount(0);
+  await expect(sidenav).toHaveAttribute("data-slide-count", "1");
+  await expect(backToProject).toHaveCSS("border-top-width", "0px");
+  await expect(row("Drop a session here")).toHaveCSS("border-top-width", "0px");
   await row("Exit session").click();
   await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversation\?resource=/);
   const conversationUrl = page.url();
@@ -43,6 +54,8 @@ test("Sidenav level entry and exit retain Main and its history", async ({ page, 
   await backToProject.click();
   await expect(page).toHaveURL(conversationUrl);
   await expect(row("Sessions")).toBeVisible();
+
+  await expect(sidenav).toHaveAttribute("data-slide-count", "2");
 
   // Reload follows Main; leaving that restored level still preserves the conversation.
   await row("Sessions").click();
