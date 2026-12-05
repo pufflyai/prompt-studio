@@ -245,7 +245,7 @@ export const authenticatedHeaders = (
 ) => {
   const secretHeader = contribution.auth.type === "header" ? contribution.auth.headerName : "authorization";
   const headers = new Headers(request.headers);
-  if (contribution.baseUrl !== undefined) {
+  if ("baseUrl" in contribution && contribution.baseUrl !== undefined) {
     if (AUTHORITY_HEADERS.includes(secretHeader.toLowerCase())) {
       throw new ConnectionInputError("The fixed endpoint reserves the configured credential header for routing.");
     }
