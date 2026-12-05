@@ -65,7 +65,11 @@ export const createPendingChatQueuePresentation = (messageClaims: Map<string, st
   const present = (saved: ChatQueuedRequest[], pending: ChatPendingSubmission[], messages: SessionMessage[]) => {
     const echoed = new Set(messages.map((message) => messageClaims.get(chatMessageIdentity(message))));
     for (const [id, item] of receipts) if (echoed.has(item.message.id)) receipts.delete(id);
-    const items = [...saved];
+    const items = saved.filter(
+      (request) =>
+        !request.steeringDelivery ||
+        !pending.some((item) => item.uncertainDelivery && item.deliveryId === request.steeringDelivery?.id),
+    );
     const waiting: ChatPendingSubmission[] = [];
     const transcript: ChatPendingSubmission[] = [];
     // Give sends already presented in the queue first claim on matching queue rows.

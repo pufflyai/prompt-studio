@@ -17,6 +17,7 @@ export const createChatPendingSubmission = (
   queue,
   direct,
   deliveryId: undefined as string | undefined,
+  uncertainDelivery: false,
   failure: undefined as string | undefined,
   unresolved: undefined as UnresolvedSubmissionError | undefined,
   failureDismissed: false,
@@ -55,7 +56,7 @@ const failedSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[]
 const pendingSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[] => {
   if (item.direct) {
     // The stream may already show the held delivery while its request is still in flight.
-    return item.deliveryId ? [item.message] : [];
+    return item.deliveryId && !item.uncertainDelivery ? [item.message] : [];
   }
   return [item.message, { id: `${item.message.id}-loading`, role: "assistant", parts: [{ type: "loading" }] }];
 };
@@ -179,7 +180,7 @@ export const visibleChatDraftAttachments = (
   pending?: ChatPendingSubmission | ChatPendingSubmission[],
 ) => {
   // Failed input is back in the composer, so its files show there again.
-  const submitted = pending ? [pending].flat().filter((item) => !item.failure) : [];
+  const submitted = pending ? [pending].flat().filter((item) => !item.failure && !item.uncertainDelivery) : [];
   return attachments.filter(
     (attachment) => !submitted.some((item) => item.attachments.some((sent) => sent.id === attachment.id)),
   );

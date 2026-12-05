@@ -130,3 +130,28 @@ test("steering handoff keeps attachments until native confirmation includes them
   expect(state.messages).toHaveLength(1);
   expect(state.messages[0].parts).toContainEqual(file);
 });
+
+test("a held send stays in the queue until its native message arrives", () => {
+  const state = conversationState(
+    "s",
+    [{ id: "queued-prompt-s-2", role: "user", parts: [{ type: "text", text: "next" }] }],
+    {
+      activeRunStartedAt: "run",
+      steeringAvailable: true,
+      steeringUnavailableReason: null,
+      requests: [
+        {
+          queuePosition: 2,
+          revision: "r",
+          prompt: "next",
+          model: null,
+          params: {},
+          attachments: [],
+          steeringDelivery: { id: "delivery", runStartedAt: "run" },
+        },
+      ],
+    },
+  );
+  expect(state.messages).toEqual([]);
+  expect(state.queuedFollowUps).toMatchObject([{ prompt: "next", steeringDelivery: { id: "delivery" } }]);
+});

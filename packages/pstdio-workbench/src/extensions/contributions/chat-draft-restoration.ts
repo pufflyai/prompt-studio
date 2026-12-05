@@ -2,8 +2,11 @@ import type { ChatDraft } from "@pstdio/sdk/extensions";
 import { returnFailedChatInput } from "./chat-failed-submission";
 import type { ChatPendingSubmission } from "./chat-pending-submission";
 
+export const isUnresolvedChatSubmission = (item: ChatPendingSubmission) =>
+  item.uncertainDelivery || Boolean(item.unresolved?.recovery.isRetained());
+
 export const hasUnresolvedChatSubmission = (pending?: ChatPendingSubmission[]) =>
-  pending?.some((item) => item.unresolved?.recovery.isRetained()) ?? false;
+  pending?.some(isUnresolvedChatSubmission) ?? false;
 
 export const discardPendingChatSubmission = (
   input: {
@@ -13,7 +16,7 @@ export const discardPendingChatSubmission = (
   id: string,
 ) => {
   const { pending } = input.read();
-  const attempt = pending?.find((item) => item.message.id === id && item.unresolved);
+  const attempt = pending?.find((item) => item.message.id === id && (item.unresolved || item.uncertainDelivery));
   if (attempt) input.publish({ pending: pending?.filter((item) => item !== attempt) });
 };
 
@@ -37,10 +40,10 @@ export const createChatDraftRestoration = (
   subscribeSubmissions: input.subscribeSubmissions ?? (() => () => {}),
   async resumeSending() {
     if (!input.active()) return;
-    const attempt = input.read().pending?.find((item) => item.unresolved?.recovery.isRetained());
-    if (attempt?.unresolved) {
+    const attempt = input.read().pending?.find(isUnresolvedChatSubmission);
+    if (attempt) {
       // The failed send already returned the text. Leave any edits made since then in place.
-      attempt.unresolved.recovery.discard();
+      attempt.unresolved?.recovery.discard();
       discardPendingChatSubmission(input, attempt.message.id);
       return;
     }

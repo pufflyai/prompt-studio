@@ -93,21 +93,18 @@ export const expectPackagedQueueReorderDuringAcknowledgement = async (page: Page
   try {
     await dragQueuedRow(page, row("Second"), row("First"), "before");
     await expect(rows.first()).toContainText("Second");
-    await startQueuedDrag(page, row("Other"));
+    await startQueuedDrag(page, row("First"));
     held.resolve();
     // The slot IDs change while this second drag is active.
     await expect(rows.first()).toHaveAttribute("data-queued-follow-up-id", firstSlot);
     await expect(rows.first()).toContainText("Second");
-    await dropQueuedRow(page, row("Second"), "before");
-    await expect(rows.first()).toContainText("Other");
+    await dropQueuedRow(page, row("Other"), "after");
+    await expect(rows.last()).toContainText("First");
     await expect(rows.first()).toHaveAttribute("data-queued-follow-up-id", firstSlot);
 
-    await dragQueuedRow(page, row("First"), row("Other"), "before");
-    await expect(rows.first()).toContainText("First");
-    await expect(rows.first()).toHaveAttribute("data-queued-follow-up-id", firstSlot);
     const restored = waitForQueueChange(page, "move");
     void restored.catch(() => undefined);
-    await dragQueuedRow(page, row("Second"), row("Other"), "before");
+    await dragQueuedRow(page, row("First"), row("Second"), "before");
     expect(await (await restored).json()).toMatchObject({
       outcome: {
         ok: true,

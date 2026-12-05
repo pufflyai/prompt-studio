@@ -15,7 +15,7 @@ import { ScrollArea } from "@/components/primitives/scroll-area";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { QueuedFollowUp } from "./message-types";
 import { QueueDropMeasurements, QueueSendNow, queueKeyboardCoordinates } from "./queued-follow-up-drag";
-import type { QueuedFollowUpMoveDirection } from "./queued-follow-up-list-state";
+import { type QueuedFollowUpMoveDirection, resolveQueuedFollowUp } from "./queued-follow-up-list-state";
 import { QueuedFollowUpRow } from "./queued-follow-up-row";
 
 interface QueuedFollowUpListProps {
@@ -76,17 +76,18 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   const [steering, setSteering] = useState(false);
   if (!items.length && !retainedEditor) return null;
   const retainedIndex = getRetainedEditorIndex(items, retainedEditorPosition);
+  const currentSource = source ? resolveQueuedFollowUp(items, source) : undefined;
   const steerReason =
-    source?.steeringUnavailableReason ??
+    currentSource?.steeringUnavailableReason ??
     steeringUnavailableReason ??
-    (source && dirtyItemIds.includes(source.id) ? "Update or Cancel this edit before sending." : null) ??
+    (currentSource && dirtyItemIds.includes(currentSource.id) ? "Update or Cancel this edit before sending." : null) ??
     (onSteer ? null : "This conversation cannot accept live input.");
   const showSendNow = Boolean(source && onSteer && !steeringUnavailableReason);
   const combineReason = (target: QueuedFollowUp) => {
-    if (!source || source.id === target.id) return "Choose another request.";
-    if (dirtyItemIds.includes(source.id) || dirtyItemIds.includes(target.id))
+    if (!currentSource || currentSource.id === target.id) return "Choose another request.";
+    if (dirtyItemIds.includes(currentSource.id) || dirtyItemIds.includes(target.id))
       return "Update or Cancel the edits first.";
-    if (settingsKey(source) !== settingsKey(target)) return "Model and thinking settings must match.";
+    if (settingsKey(currentSource) !== settingsKey(target)) return "Model and thinking settings must match.";
     if (target.steeringDelivery) return "Delivery is still being confirmed.";
     return null;
   };
@@ -105,9 +106,9 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
       placement: kind === "after" ? "after" : "before",
     });
   };
-  const performDrop = (selected: QueuedFollowUp, target: { kind: string; item?: QueuedFollowUp }) => {
-    // A previous move can replace slot IDs and revisions while the pointer is still down.
-    if (readOnly || !items.some((item) => item.id === selected.id && item.revision === selected.revision)) {
+  const performDrop = (captured: QueuedFollowUp, target: { kind: string; item?: QueuedFollowUp }) => {
+    const selected = resolveQueuedFollowUp(items, captured);
+    if (readOnly || !selected || selected.sending || selected.steeringDelivery) {
       setError("The queue changed. Try again.");
       return;
     }
@@ -116,7 +117,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
       setError(steerReason);
       return;
     }
-    const destination = items.find((item) => item.id === target.item?.id && item.revision === target.item.revision);
+    const destination = target.item && resolveQueuedFollowUp(items, target.item);
     if (!destination) return;
     if (target.kind === "combine") {
       if (!combineReason(destination)) return onCombine?.(selected, destination);
@@ -180,7 +181,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
               <QueuedFollowUpRow
                 item={item}
                 index={index}
-                source={source?.id === item.id}
+                source={currentSource?.id === item.id}
                 destination={destination?.item?.id === item.id ? destination.kind : undefined}
                 unavailableReason={destination?.kind === "combine" ? combineReason(item) : null}
                 editing={editingItemId === item.id}

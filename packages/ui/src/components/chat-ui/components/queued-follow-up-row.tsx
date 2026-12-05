@@ -30,14 +30,17 @@ const QueuedFollowUpText = (props: {
     ...Object.values(item.params ?? {}).map(String),
     ...(item.attachments?.map((attachment) => attachment.name) ?? []),
   ].filter(Boolean);
+  let description = details.join(" · ") || (item.sending ? "" : "Saved request");
+  if (item.steeringDelivery) description = "Delivery pending";
+  if (destination === "combine") description = unavailableReason ?? "Release to combine";
   return (
     <>
       <Text lineClamp={2}>{item.prompt}</Text>
-      <Text color="fg.muted" textStyle="label/XS" lineClamp={1}>
-        {destination === "combine"
-          ? (unavailableReason ?? "Release to combine")
-          : details.join(" · ") || "Saved request"}
-      </Text>
+      {description ? (
+        <Text color="fg.muted" textStyle="label/XS" lineClamp={1}>
+          {description}
+        </Text>
+      ) : null}
     </>
   );
 };
@@ -83,7 +86,7 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
       }}
       onClick={(event) => {
-        if (!readOnly && !item.sending && compact && !(event.target as Element).closest("button")) onEdit?.(item);
+        if (!disabled && compact && !(event.target as Element).closest("button")) onEdit?.(item);
       }}
     >
       {readOnly ? null : (
@@ -111,7 +114,7 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
             <Box asChild css={styles.content}>
               <button
                 type="button"
-                disabled={item.sending || !onEdit}
+                disabled={disabled || !onEdit}
                 aria-label={`Edit queued message: ${item.prompt}`}
                 onClick={() => onEdit?.(item)}
               >

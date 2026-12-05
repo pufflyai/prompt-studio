@@ -10,7 +10,7 @@ const renderQueue = (readOnlyQueue: boolean, text = "", pending = false) =>
       <ChatPanel
         messages={[]}
         chatInputDefaultValue={text}
-        queuedFollowUps={[{ id: "queued", prompt: "Saved request", position: 1, sending: pending }]}
+        queuedFollowUps={[{ id: "queued", prompt: "Queued text", position: 1, sending: pending }]}
         readOnlyQueue={readOnlyQueue}
         onQueuedFollowUpUpdate={() => {}}
         onQueuedFollowUpRemove={() => {}}
@@ -30,7 +30,7 @@ test("an editable queue exposes editing, removal and reordering", () => {
 
 test("a read-only queue hides mutation controls while the online composer stays available", () => {
   const html = renderQueue(true);
-  expect(html).toContain("Saved request");
+  expect(html).toContain("Queued text");
   expect(html.includes('aria-label="Edit queued message:')).toBe(false);
   expect(html.includes('aria-label="Remove queued follow-up"')).toBe(false);
   expect(html.includes('aria-label="Drag queued follow-up')).toBe(false);
@@ -49,4 +49,5 @@ test("an optimistic queue row appears without a sending status", () => {
   const html = renderQueue(false, "", true);
   expect(html).toContain('data-queued-follow-up-id="queued"');
   expect(html).not.toContain('aria-busy="true"');
+  expect(html).not.toContain("Saved request");
 });

@@ -107,3 +107,27 @@ test("an uncertain response with a saved delivery ID keeps one message and clear
   expect(session.hasUnresolvedSubmission()).toBe(false);
   await session.dispose();
 });
+
+test("an unconfirmed direct send retains editable text without claiming delivery", async () => {
+  const deliveryId = "held-delivery";
+  let writes = 0;
+  const { session, handlers } = directSendFixture(async () => {
+    writes++;
+    return { status: "uncertain", deliveryId, message: "Internal delivery state" };
+  });
+  await handlers().onSubmitNow!(draft.text, []);
+  expect(session.getSnapshot().draft).toEqual(draft);
+  expect(session.getSnapshot().messages).toEqual([]);
+  expect(session.getSnapshot().error).toBeUndefined();
+  expect(session.hasUnresolvedSubmission()).toBe(true);
+  await expect(handlers().onSubmitNow!(draft.text, [])).rejects.toThrow();
+  expect(writes).toBe(1);
+  session.accept({
+    revision: 1,
+    snapshot: { messages: [{ id: deliveryId, role: "user", parts: [{ type: "text", text: draft.text }] }] },
+  });
+  expect(session.hasUnresolvedSubmission()).toBe(false);
+  expect(session.getSnapshot().draft).toEqual({ text: "", attachments: [], values: {} });
+  expect(session.getSnapshot().messages).toHaveLength(1);
+  await session.dispose();
+});

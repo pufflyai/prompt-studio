@@ -29,11 +29,7 @@ export const conversationState = (
     const request = queue?.requests.find((entry) => entry.queuePosition === position);
     if (request?.steeringDelivery) {
       handoffs.set(request.steeringDelivery.id, message);
-      if (!known.has(request.steeringDelivery.id)) {
-        messages.push({ ...message, id: request.steeringDelivery.id });
-        known.add(request.steeringDelivery.id);
-      }
-      continue;
+      if (known.has(request.steeringDelivery.id)) continue;
     }
     queuedFollowUps.push({
       id: message.id,
