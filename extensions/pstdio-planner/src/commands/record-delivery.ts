@@ -187,6 +187,12 @@ const requireDelivered = (verified: AttemptRecord | boolean, attempt: AttemptRec
     throw new Error(
       `The submitted changes of prerequisite ${verified.ticketShorthand} do not apply to the target. If it was merged earlier, record its delivery first; otherwise submit the rebased revision for review.`,
     );
+  // Replaying the whole patch at once can conflict where a commit-by-commit rebase did not, for
+  // example after a heavy edit followed by a rename. Planner cannot prove that delivery either way.
+  if (verified === attempt)
+    throw new Error(
+      "The submitted changes do not replay cleanly onto the target as one patch. Submit the rebased revision for review instead.",
+    );
   if (verified !== true)
     throw new Error(
       "The delivered changes differ from the submitted revisions. Submit the rebased revision for review instead.",
