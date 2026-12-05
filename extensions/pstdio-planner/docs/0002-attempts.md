@@ -96,6 +96,14 @@ Git conflicts are the implementation owner's work. It must preserve the required
 
 An attempt with no submitted revision can also need this repair. Keep its existing workspace and implementation owner, commit any work in progress, and run `update-stack`. This is authorized dependency integration; it does not approve work, merge into the delivery target, or mark prerequisites Done. The assigned branch is where the agent edits. The dependency base supplies prerequisite code. The delivery target is the branch where reviewed work will eventually be merged.
 
+A prerequisite can also reach the target outside Planner, for example by rebasing its submitted revision and merging the rebased branch locally with `git merge --no-ff`. Its old submitted commit is then not an ancestor of the target, so dependents would keep stacking on it. Record the delivery once:
+
+```sh
+pst pstdio.planner record-delivery --ticket <prerequisite> --rebased-sha <rebased-head> --merge-sha <merge-commit> --target <branch>
+```
+
+Planner checks that the merge commit is reachable from the target branch and merges the rebased revision as a non-first parent. It then merges the submitted revision into the target with a three-way merge, and the result must equal the merge commit's tree exactly. The submitted revision can carry prerequisite code, stacked below its base or merged in by `update-stack`. Planner records the same merge for every prerequisite whose latest submitted revision it contains, and refuses base commits that no submitted revision accounts for. No pull request or review verdict is needed, because the delivered tree must equal the submitted code. People and agents can record a delivery; scheduled and automated runs cannot. When conflict resolution in the rebase or the merge changed the reviewed patch, the command refuses: submit the rebased revision for review instead. Once recorded, `attempt-readiness` and `update-stack` treat the prerequisite as integrated, so a dependent workspace can move its base to the target without replaying the old branch. Dependency links stay unchanged.
+
 Answering a review request does not change Git. After an answer, the owner must check the actual files and dependency commits. If the same missing-code blocker remains, repair the stack before resuming implementation rather than repeating the request.
 
 For a root ticket deliberately moved to another target branch, pass `--base <target-branch>` to align its recorded base. Dependencies whose code is absent still determine a dependent ticket's base; this option cannot bypass them.
