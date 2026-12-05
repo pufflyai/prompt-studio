@@ -20,7 +20,7 @@ export const StartRecentList = (props: StartRecentListProps) => {
           const Status = resolveSessionIndicatorIcon(resource.status);
           return (
             <li key={resource.id}>
-              <Button title={resource.title} onClick={() => onOpen(resource)}>
+              <Button aria-label={resource.title} title={resource.title} onClick={() => onOpen(resource)}>
                 {resource.resource.type === "session" ? (
                   <Status
                     width={16}

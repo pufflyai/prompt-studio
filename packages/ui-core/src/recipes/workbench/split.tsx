@@ -1,6 +1,7 @@
 /** @jsxImportSource @emotion/react */
 import { createResizableController, Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/react/resizable";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { PixelResizeHandle } from "./pixel-resize-handle";
 import { separator, split } from "./styles";
 import type { TabDockEdge } from "./tab-destination";
 
@@ -73,7 +74,6 @@ export const WorkbenchSplit = ({
   const ahead = position === "before";
   const index = ahead ? 0 : 1;
   const dockId = useId();
-  const dockRef = useRef<HTMLDivElement>(null);
   const tracksSize = Boolean(onSizeChange);
   const [initialLayout] = useState(() => {
     if (visible) return undefined;
@@ -88,7 +88,6 @@ export const WorkbenchSplit = ({
 
   const extra = (
     <ResizablePanel
-      ref={dockRef}
       key="extra"
       id={dockId}
       inert={!visible}
@@ -102,7 +101,36 @@ export const WorkbenchSplit = ({
       {secondary}
     </ResizablePanel>
   );
-  const divider = (
+  const grip = resizable && !hideHandle && (
+    <>
+      <span aria-hidden="true" data-part="grip">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span aria-hidden="true" data-part="bar" />
+    </>
+  );
+
+  const divider = onSizeChange ? (
+    <PixelResizeHandle
+      dockId={dockId}
+      label={handle}
+      horizontal={orientation === "horizontal"}
+      before={ahead}
+      size={parseFloat(defaultSize)}
+      minimum={parseFloat(minSize)}
+      maximum={maxSize && parseFloat(maxSize)}
+      visible={visible}
+      collapsible={collapsible}
+      disabled={!resizable}
+      hidden={hideHandle}
+      onSizeChange={onSizeChange}
+      onVisibleChange={onVisibleChange}
+    >
+      {grip}
+    </PixelResizeHandle>
+  ) : (
     <ResizableHandle
       key={position}
       disabled={!resizable}
@@ -122,21 +150,13 @@ export const WorkbenchSplit = ({
       data-position={position}
       css={separator}
     >
-      {resizable && !hideHandle && (
-        <>
-          <span aria-hidden="true" data-part="grip">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span aria-hidden="true" data-part="bar" />
-        </>
-      )}
+      {grip}
     </ResizableHandle>
   );
   return (
     <Resizable
       css={split}
+      data-pixel-dock={tracksSize || undefined}
       data-dock-boundary={boundary}
       data-dock-open={visible}
       data-tab-dock-edges={tabEdges?.length ? tabEdges.join(" ") : undefined}
@@ -145,17 +165,9 @@ export const WorkbenchSplit = ({
       orientation={orientation}
       controller={controller}
       defaultLayout={initialLayout}
-      onLayoutCommit={(layout, details) => {
-        if (!onSizeChange || (details.reason !== "drag" && details.reason !== "step-key") || !layout[index]) return;
-        requestAnimationFrame(() => {
-          const bounds = dockRef.current?.getBoundingClientRect();
-          const pixels = bounds && Math.round(orientation === "horizontal" ? bounds.width : bounds.height);
-          if (pixels) onSizeChange(pixels);
-        });
-      }}
       onLayoutChange={(next, details) => {
         // Controlled visibility writes can run while the primitive is reconciling a new panel order.
-        if (details.reason === "imperative" || details.reason === "resize") return;
+        if (tracksSize || details.reason === "imperative" || details.reason === "resize") return;
         const open = next[index] > 0;
         if (open !== visible) onVisibleChange(open);
       }}

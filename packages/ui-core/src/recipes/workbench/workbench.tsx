@@ -77,6 +77,7 @@ export const Workbench = ({
 }: WorkbenchProps) => {
   const docks = { navigation, side, bottom, activity };
   const stacked = useStackedWorkbench();
+  const [stackedHeights, setStackedHeights] = useState<Partial<Record<DockId, number>>>({});
   const [floatingSize, setFloatingSize] = useState<{ width: number; height: number }>();
   const placement = useFloatingPlacement();
   const attachedEdge = useRef<DockPosition>("right");
@@ -106,6 +107,12 @@ export const Workbench = ({
     const edge = position(id);
     const horizontal = edge === "left" || edge === "right";
     const narrow = stacked && horizontal && id !== "activity";
+    const dimensions = splitSize(dock, id, narrow);
+    const stackedHeight = narrow ? stackedHeights[id] : undefined;
+    const resize =
+      narrow && dock.onSizeChange
+        ? (height: number) => setStackedHeights((current) => ({ ...current, [id]: height }))
+        : dock.onSizeChange;
     const open = visible(id);
     let content = docks[id] && drag.wrap(id, dock.label, dock.content);
     if (id === "side") content = <div ref={attachedSlot} style={slotStyle} />;
@@ -118,8 +125,9 @@ export const Workbench = ({
         handle={`Resize ${dock.label}`}
         position={edge === "left" || edge === "top" ? "before" : "after"}
         orientation={horizontal && !narrow ? "horizontal" : "vertical"}
-        {...splitSize(dock, id, narrow)}
-        onSizeChange={narrow ? undefined : dock.onSizeChange}
+        {...dimensions}
+        defaultSize={stackedHeight === undefined ? dimensions.defaultSize : `${stackedHeight}px`}
+        onSizeChange={resize}
         onEmpty={() => setVisible(id, false)}
         visible={open && edge !== "floating"}
         onVisibleChange={(next) => onSplitVisibility(id, next)}

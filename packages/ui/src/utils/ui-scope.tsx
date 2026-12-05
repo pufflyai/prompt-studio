@@ -1,5 +1,13 @@
 import { Box, Portal as ChakraPortal, type createToaster, type PortalProps } from "@chakra-ui/react";
-import { createContext, type ReactNode, type RefObject, useContext, useRef, useState } from "react";
+import {
+  createContext,
+  type HTMLAttributes,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import { createUiToaster } from "./create-ui-toaster";
 import { PortalContainerContext } from "./portal-container";
 
@@ -70,11 +78,12 @@ export const UiScopeActivity = (props: { active: boolean; children: ReactNode })
 };
 
 /** Render inside the host's Chakra provider; the scope itself creates no provider or DOM. */
-export const UiScopeRoot = (props: { children: ReactNode }) => {
+export const UiScopeRoot = ({ children, ...attributes }: HTMLAttributes<HTMLDivElement>) => {
   const scope = useUiScope();
   const modalContainer = useContext(PortalContainerContext);
   return (
     <Box
+      {...attributes}
       ref={scope?.root}
       data-ui-scope=""
       hidden={scope ? !scope.active : false}
@@ -86,9 +95,9 @@ export const UiScopeRoot = (props: { children: ReactNode }) => {
       position="relative"
     >
       {scope ? (
-        <UiScopePortalContext value={{ container: scope.root, modalContainer }}>{props.children}</UiScopePortalContext>
+        <UiScopePortalContext value={{ container: scope.root, modalContainer }}>{children}</UiScopePortalContext>
       ) : (
-        props.children
+        children
       )}
     </Box>
   );

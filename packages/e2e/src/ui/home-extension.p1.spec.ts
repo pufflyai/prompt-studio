@@ -75,7 +75,7 @@ test("Home shows project ideas and reopens recently used resources", async ({ pa
   expect(await created.json()).toMatchObject({ project_id: project.id, title: "Build Home: Release checklist" });
   await expect(page.getByRole("tab", { name: "Build Home: Release checklist", exact: true })).toBeVisible();
   // Exploration must start a project-aware conversation rather than launch a preset build.
-  await homeFrame(page).getByRole("button", { name: "Show Something different", exact: true }).click();
+  await homeFrame(page).getByRole("tab", { name: "Show Something different", exact: true }).click();
   const different = homeFrame(page).getByRole("article", { name: "Something different", exact: true });
   await expect(different.getByRole("img", { name: "Question mark", exact: true })).toBeVisible();
   const exploring = page.waitForResponse(

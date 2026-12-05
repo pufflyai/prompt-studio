@@ -60,9 +60,7 @@ export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
         {...frameProps}
         capabilities={observed}
         {...keyboard}
-        themeRoot={() =>
-          surface?.root.current?.closest<HTMLElement>("[data-pstdio-theme]") ?? surface?.root.current ?? null
-        }
+        themeRoot={() => surface?.root.current ?? null}
         onKeyboardEvent={(event) => {
           if (!workbench.activation.isActive()) return;
           if (frameProps.onKeyboardEvent) frameProps.onKeyboardEvent(event);

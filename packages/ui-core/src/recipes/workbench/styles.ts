@@ -58,6 +58,9 @@ export const separator = css({
 
 export const split = css({
   position: "relative",
+  '&[data-pixel-dock] > [data-slot="resizable-panel"]': { flex: "1 1 0px !important" },
+  "&[data-pixel-dock] > [data-dock-content]": { flex: "0 0 var(--workbench-dock-size, 0px) !important" },
+  '&:has(> [data-dragging]) > [data-slot="resizable-panel"]': { pointerEvents: "none" },
   "&[data-tab-drop-edge]::after": {
     content: '""',
     position: "absolute",

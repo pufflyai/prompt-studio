@@ -1,4 +1,7 @@
 @import "@ui-sdk/core/web.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/onest/500.css";
+@import "@fontsource/onest/700.css";
 
 .home-scroll {
   height: 100%;
@@ -112,4 +115,19 @@
 .home-notice pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.project-home :is(h1, h2, h3, button) {
+  font-family: var(--pstdio-font-interface, inherit);
+}
+.project-home
+  :is(
+    [data-slot="button"],
+    [data-slot="popover-trigger"],
+    [data-slot="carousel-next"],
+    [data-slot="carousel-previous"]
+  ) {
+  border-radius: var(--pstdio-button-radius, var(--ui-radius));
+  border-width: var(--pstdio-border-width, 1px);
+  border-style: var(--pstdio-button-border-style, solid);
 }

@@ -14,15 +14,14 @@ export const WorkbenchThemeScope = ({ children }: { children: ReactNode }) => {
     [selected?.mode, selected?.tokens],
   );
   return (
-    <div
+    <UiScopeRoot
       className="workbench-theme-scope"
       data-pstdio-theme=""
-      data-theme={theme.mode}
       data-pstdio-input-style={theme.variables["--pstdio-input-border-style"]}
       data-pstdio-tab-style={theme.variables["--pstdio-tab-style"]}
       style={{ ...theme.variables, colorScheme: theme.mode } as CSSProperties}
     >
-      <UiScopeRoot>{children}</UiScopeRoot>
-    </div>
+      {children}
+    </UiScopeRoot>
   );
 };
