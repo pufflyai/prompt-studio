@@ -23,7 +23,7 @@ import {
   saveSlackChannel,
   sendSlackMessage,
 } from "./channels";
-import { projectTarget } from "./instance";
+import { usesLocalProfile } from "./instance";
 import { startHermesProcess } from "./process";
 import { hermesProfile } from "./profile";
 import { readSupervision, saveSupervision } from "./supervision";
@@ -117,7 +117,7 @@ async function queryChannels(ctx: ExtensionContextBase): Promise<ControlsQueryRe
       defaultValue: supervision.intervalMinutes,
     },
   ];
-  if ((await projectTarget(ctx)) !== "local")
+  if (!(await usesLocalProfile(ctx)))
     return {
       groups: [{ id: "supervision", title: "Supervision", params: supervisionParams }],
       values: {
@@ -271,7 +271,7 @@ const channelsView = defineView({
     query: (ctx) => queryChannels(ctx),
     onApply: async (ctx, input) => {
       await applySupervision(ctx, input.values);
-      if ((await projectTarget(ctx)) === "local") await applySlack(ctx, input.values);
+      if (await usesLocalProfile(ctx)) await applySlack(ctx, input.values);
     },
     refreshEvents: [channelsChanged],
   },
@@ -289,7 +289,7 @@ export const channelCommands = {
     title: "Read Hermes channels",
     cli: { description: "Show whether this project's Hermes agent is connected to Slack. Never prints tokens." },
     async run(ctx) {
-      if ((await projectTarget(ctx)) !== "local")
+      if (!(await usesLocalProfile(ctx)))
         return { slack: { configured: false, status: "Manage channels on the connected Hermes gateway." } };
       const state = await readSlackChannel(profileOf(ctx));
       return { slack: { ...state, status: statusText(state) } };
@@ -309,7 +309,7 @@ export const channelCommands = {
       to: params.text({ label: "Member or channel ID" }),
     },
     run: async (ctx, input) => {
-      if ((await projectTarget(ctx)) !== "local") throw new Error("Manage channels on the connected Hermes gateway.");
+      if (!(await usesLocalProfile(ctx))) throw new Error("Manage channels on the connected Hermes gateway.");
       return sendSlackMessage(profileOf(ctx), input.text, input.to);
     },
   }),
@@ -323,7 +323,7 @@ const projectOpenedHook = defineHook({
   id: "channels-project-opened",
   event: projectEvents.opened,
   async run(ctx) {
-    if ((await projectTarget(ctx)) !== "local") return;
+    if (!(await usesLocalProfile(ctx))) return;
     await ensureChannelGateway(profileOf(ctx), { force: false }).catch((error: unknown) => {
       ctx.logger.warn("Could not start the Hermes gateway for Slack", { error: String(error) });
     });

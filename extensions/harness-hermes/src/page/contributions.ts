@@ -13,7 +13,7 @@ import {
 import { publishHermesExchanges } from "../activity";
 import { readSlackChannel } from "../channels";
 import { askHermes } from "../conversation";
-import { projectTarget } from "../instance";
+import { projectTarget, usesLocalProfile } from "../instance";
 import { hermesProfile } from "../profile";
 import { readHermesSessions } from "../sessions";
 import { nextTickets, readSupervision } from "../supervision";
@@ -87,11 +87,11 @@ export const pageCommands = {
     cli: true,
     async run(ctx) {
       const target = await projectTarget(ctx);
-      const profile = hermesProfile(ctx.projectId);
+      const profile = (await usesLocalProfile(ctx, target)) ? hermesProfile(ctx.projectId) : undefined;
       const [slack, supervision, sessions, activity] = await Promise.all([
-        target === "local" ? readSlackChannel(profile).catch(() => undefined) : undefined,
+        profile ? readSlackChannel(profile).catch(() => undefined) : undefined,
         readSupervision(ctx),
-        readHermesSessions(ctx, target === "local"),
+        readHermesSessions(ctx, !!profile),
         ctx.activity.query({ resource: hermesResource(ctx), limit: 100 }),
       ]);
       return {
@@ -145,7 +145,7 @@ export const pageCommands = {
     id: "activity.publish",
     title: "Publish Hermes exchanges to Activity",
     async run(ctx) {
-      if ((await projectTarget(ctx)) !== "local") return;
+      if (!(await usesLocalProfile(ctx))) return;
       const result = await publishHermesExchanges(ctx);
       if (result.published) await ctx.events.emit(hermesChanged, {});
     },

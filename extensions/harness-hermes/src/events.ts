@@ -9,12 +9,11 @@ export const eventHooks = [
   defineHook({
     id: "events-ticket-changed",
     event: plannerTicketsChanged,
-    run: (ctx, { ticketId }) => enqueueWake(ctx, ticketId ? `Ticket ${ticketId} changed` : "Tickets changed"),
+    run: (ctx) => enqueueWake(ctx),
   }),
   defineHook({
     id: "events-session-completed",
     event: sessionEvents.completed,
-    run: (ctx, { sessionId, sessionStatus }) =>
-      enqueueWake(ctx, `Session ${sessionId} ${sessionStatus ?? "completed"}`),
+    run: (ctx) => enqueueWake(ctx),
   }),
 ];

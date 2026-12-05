@@ -110,7 +110,13 @@ function App({ context, projectId }: { context: ExtensionViewRenderContext<HostP
               onClick={() =>
                 void perform(async () => {
                   const result = await client.commands["cloud.status"]();
-                  return `Cloud workspace is ${result.state}`;
+                  return [
+                    `Cloud workspace is ${result.state}`,
+                    result.reason,
+                    result.expiresAt && `Expires ${new Date(result.expiresAt).toLocaleString()}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
                 })
               }
             >

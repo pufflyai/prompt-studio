@@ -84,7 +84,19 @@ const wake = defineCommand({
       .slice(0, Math.max(0, capacity.limit - capacity.running));
     const outcomes: string[] = [];
     for (const ticket of selected) {
-      if (!(await readSupervision(ctx)).enabled) break;
+      const [current, board] = await Promise.all([
+        readSupervision(ctx),
+        ctx.commands.execute(nextTickets, { params: { limit: 20 } }),
+      ]);
+      if (
+        !current.enabled ||
+        current.instructions !== config.instructions ||
+        current.projectNotes !== config.projectNotes ||
+        !board.ok ||
+        board.value.enabled
+      )
+        return { state: "paused", reason: "Supervision settings or Planner changed", outcomes };
+      if (!board.value.tickets.some((row) => row.ticket === ticket)) continue;
       const result = await ctx.commands.execute(dispatch, { params: { ticket } });
       outcomes.push(`${ticket} ${result.ok ? result.value.decision : (result.reason ?? "failed")}`);
     }
@@ -93,17 +105,28 @@ const wake = defineCommand({
     return { state: "checked", outcomes };
   },
 });
-export async function enqueueWake(ctx: ExtensionContextBase, reason: string, scheduled = false) {
+export async function enqueueWake(ctx: ExtensionContextBase, scheduled = false) {
   const config = await readSupervision(ctx);
   if (!config.enabled) return;
   const minute = Math.floor(Date.now() / 60_000);
   if (scheduled && minute % config.intervalMinutes) return;
-  await ctx.automation.enqueue({ command: wake.ref, key: `supervision:${minute}`, input: { params: { reason } } });
+  const [latest] = await ctx.automation.list({
+    commandId: `${ctx.extensionId}.command.${wake.id}`,
+    limit: 1,
+    order: "newest",
+  });
+  // A queued wake will read current project state. Events after it starts need one successor.
+  if (latest?.status === "queued") return;
+  await ctx.automation.enqueue({
+    command: wake.ref,
+    key: `supervision:after:${latest?.id ?? "first"}`,
+    input: { params: { reason: "Project check" } },
+  });
 }
 const tick = defineCommand({
   id: "supervision.tick",
   title: "Check Supervisor schedule",
-  run: (ctx) => enqueueWake(ctx, "Scheduled check", true),
+  run: (ctx) => enqueueWake(ctx, true),
 });
 const configure = defineCommand({
   id: "supervision.configure",

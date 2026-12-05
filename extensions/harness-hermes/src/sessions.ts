@@ -52,7 +52,8 @@ async function hermesNativeSessions(ctx: ExtensionContextBase): Promise<HermesSe
   if (!response?.ok) return [];
   const body = (await response.json()) as { data?: HermesApiSession[] };
   return (body.data ?? []).flatMap((session) => {
-    const activityThread = session.id.startsWith("pstdio-activity-");
+    const activityThread =
+      session.id.startsWith(`pstdio-${ctx.projectId}-activity-`) || session.id.startsWith("pstdio-activity-");
     if (session.source === "api_server" && !activityThread) return [];
     const source = activityThread ? "activity" : (SOURCES[session.source ?? ""] ?? "other");
     return [

@@ -54,6 +54,17 @@ export async function instanceTransport(ctx: ExtensionContextBase, target: Herme
   return httpTransport(server.baseUrl, server.apiKey);
 }
 
+/** Host-profile controls only apply when the project uses its automatically managed Hermes. */
+export async function usesLocalProfile(ctx: ExtensionContextBase, target?: HermesTarget) {
+  if ((target ?? (await projectTarget(ctx))) !== "local") return false;
+  try {
+    await ctx.connections.request(localGateway.id, { method: "GET", path: "/v1/models", timeoutMs: 1500 });
+    return false;
+  } catch (error) {
+    return String(error).includes("Connection is not configured:");
+  }
+}
+
 export async function configuredLocal(connections: ExtensionContextBase["connections"]) {
   const local = connectionTransport(connections, localGateway.id);
   try {

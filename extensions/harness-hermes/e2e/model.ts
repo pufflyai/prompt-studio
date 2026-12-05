@@ -28,7 +28,7 @@ export function startTestModel() {
       const ticket = JSON.stringify(input.messages).match(/Release-check-[a-f0-9-]+/)?.[0];
       let text = `${input.model} remembers ${nonce ?? "nothing"}`;
       if (history.includes("Select ready work"))
-        text = JSON.stringify({ dispatch: [], summary: "Checked ready tickets." });
+        text = JSON.stringify({ dispatch: [], summary: `${input.model} checked ready tickets.` });
       if (history.includes("Which release-check ticket")) text = ticket ?? "Ticket context is missing";
       const base = {
         id: `chatcmpl-${crypto.randomUUID()}`,

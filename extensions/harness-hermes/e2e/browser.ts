@@ -7,7 +7,9 @@ export async function openSupervisor(origin: string, token: string, projectId: s
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
+    await page.addInitScript(() => {
+      if (window === window.top) localStorage.setItem("onboarding-complete", "true");
+    });
     const response = await fetch(`${origin}/runtime/browser-login`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
@@ -17,7 +19,16 @@ export async function openSupervisor(origin: string, token: string, projectId: s
     url.pathname = `/projects/${projectId}/extensions/pstdio.harness-hermes/hermes`;
     await page.goto(url.href, { waitUntil: "domcontentloaded" });
     const frame = page.frameLocator('iframe[title="Supervisor"]');
-    await frame.getByRole("button", { name: "Local Hermes", exact: true }).waitFor({ timeout: 60_000 });
+    try {
+      await frame.getByRole("button", { name: "Local Hermes", exact: true }).waitFor({ timeout: 60_000 });
+    } catch (error) {
+      console.error(
+        "Supervisor dashboard",
+        (await page.locator("body").innerText()).slice(0, 1000),
+        await page.locator("iframe").evaluateAll((frames: HTMLIFrameElement[]) => frames.map((f) => f.title)),
+      );
+      throw error;
+    }
     return {
       async connect(name: string) {
         await frame.getByRole("button", { name, exact: true }).click();

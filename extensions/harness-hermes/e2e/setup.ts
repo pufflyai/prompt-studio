@@ -14,6 +14,7 @@ if (import.meta.main) {
   await execute(["git", "checkout", "--detach", "FETCH_HEAD"]);
   await execute(["bun", "install", "--frozen-lockfile"]);
   await execute(["bun", "build", "packages/supervisor/src/index.ts", "--target=bun", "--outdir=deploy/image/dist"]);
+  await execute(["bun", "node_modules/playwright/cli.js", "install", "chromium"]);
   // Only the measured supervisor and launcher are copied out of this build stage.
   await Bun.write(
     join(pcRoot, "deploy/image/HermesE2E.Dockerfile"),

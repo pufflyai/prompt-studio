@@ -133,6 +133,17 @@ async function exercise(target: string, expected: string) {
   );
   const connection = JSON.parse(await hermes("read"));
   assert.equal(connection.target, target);
+  assert.equal(connection.slack, undefined, "A configured gateway must manage its own channels");
+  await hermes("supervision", "configure", "--enabled", "true");
+  try {
+    await pst("pstdio.planner", "create-ticket", "--title", `Supervisor event for ${expected}`, "--status", "Todo");
+    await waitReady(`${target} automatic supervision`, async () => {
+      const page = JSON.parse(await hermes("read"));
+      return page.activity.some((row: { body: string }) => row.body.includes(`${expected} checked ready tickets.`));
+    });
+  } finally {
+    await hermes("supervision", "configure", "--enabled", "false");
+  }
   const nonce = `hermes-${crypto.randomUUID()}`;
   const args = ["--conversation", `e2e-${nonce}`];
   const first = await hermes("ask", ...args, "--message", `Remember ${nonce}`);
@@ -188,7 +199,7 @@ async function exercise(target: string, expected: string) {
     /Status:\s+cancelled/i.test(await pst("sessions", "view", "--id", sessionId)),
   );
   console.log(
-    `PASS ${target} · installed Supervisor · authenticated gateway · Activity reply · session follow-up and cancellation`,
+    `PASS ${target} · installed Supervisor · authenticated gateway · automatic supervision · Activity reply · session follow-up and cancellation`,
   );
 }
 
@@ -232,7 +243,7 @@ try {
   projectId = (await Bun.file(join(project, ".pstdio/config.json")).json()).project_id;
   const plannerPath = join(ext, "..", "pstdio-planner");
   await pst("extensions", "add", existsSync(plannerPath) ? plannerPath : "pstdio.planner");
-  await pst("pstdio.planner", "create-ticket", "--title", ticketTitle);
+  await pst("pstdio.planner", "create-ticket", "--title", ticketTitle, "--status", "Todo");
   await pst("extensions", "add", ext);
   await pst("extensions", "check");
   dashboard = await openSupervisor(api, apiKey, projectId);

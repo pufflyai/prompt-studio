@@ -22,7 +22,7 @@ export interface SupervisionState {
 }
 
 export interface HermesPageData {
-  profile: string;
+  profile?: string;
   slack?: { configured: boolean; state: string };
   supervision?: SupervisionState;
   sessions: HermesSessionItem[];

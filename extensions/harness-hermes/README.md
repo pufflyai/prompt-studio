@@ -8,7 +8,7 @@ Install the **Hermes** extension and open **Supervisor** in your project. Its Ac
 | Remote Hermes | **Remote Hermes** | Enter the HTTPS URL and API server key for your Hermes gateway, then select **Remote Hermes**. |
 | Prompt Studio Cloud | **Prompt Studio Cloud (PocketCoder)** | Enter the controller URL and a project-scoped key. Choose **Deploy cloud Hermes**, check **Cloud status**, and select **Prompt Studio Cloud** when the workspace is ready. |
 
-Local means the device running the Prompt Studio API. Each gateway must answer authenticated requests to `GET /v1/models` and support the Hermes runs API. Give each project its own gateway or Hermes profile to isolate its native memory and tools. The host stores connection credentials. Configure Slack only in the local project's Hermes profile. The owner of a remote gateway manages its channels.
+Local means the device running the Prompt Studio API. Each gateway must answer authenticated requests to `GET /v1/models` and support the Hermes runs API. Give each project its own gateway or Hermes profile to isolate its native memory and tools. The host stores connection credentials. The automatically managed local profile exposes Slack controls in the extension. Explicitly connected local, remote and cloud gateways manage their own channels.
 
 Without an explicit local connection, Supervisor looks for the local Hermes binary and its project profile. Enable the API server in the host Hermes configuration. The binary lookup uses `PSTDIO_HERMES_BINARY`, then `$PSTDIO_HOME/tools/hermes/bin/hermes`, then `hermes` on PATH. The CLI fallback for session turns can detach from a running tool when interrupted. The gateway supports cancellation through the runs API.
 
