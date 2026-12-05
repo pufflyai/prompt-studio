@@ -185,6 +185,17 @@ const verifyDeliveredTree = async (
   return tree === (await git(ctx, path, ["rev-parse", `${merge}^{tree}`]));
 };
 
+const requireDelivered = (verified: AttemptRecord | boolean, attempt: AttemptRecord) => {
+  if (typeof verified === "object" && verified !== attempt)
+    throw new Error(
+      `The submitted changes of prerequisite ${verified.ticketShorthand} do not apply to the target. If it was already merged, record its delivery first.`,
+    );
+  if (verified !== true)
+    throw new Error(
+      "The delivered changes differ from the submitted revisions. Submit the rebased revision for review instead.",
+    );
+};
+
 const deliveryParams = {
   ticket: params.text({ label: "Ticket", required: true }),
   rebasedSha: params.text({ label: "Rebased revision", required: true }),
@@ -224,15 +235,7 @@ export const recordDeliveryCommand = defineCommand({
       const attempt = await readDeliveredAttempt(ctx, ticket.id);
       if (attempt.workspaceId !== workspaceId) throw new Error("The ticket's submitted attempt changed. Try again.");
       const { stack, carried } = await readDeliveredStack(ctx, path, ticket, attempt, mainline);
-      const verified = await verifyDeliveredTree(ctx, path, stack, mainline, merge);
-      if (typeof verified === "object" && verified !== attempt)
-        throw new Error(
-          `The submitted changes of prerequisite ${verified.ticketShorthand} do not apply to the target. If it was already merged, record its delivery first.`,
-        );
-      if (verified !== true)
-        throw new Error(
-          "The delivered changes differ from the submitted revisions. Submit the rebased revision for review instead.",
-        );
+      requireDelivered(await verifyDeliveredTree(ctx, path, stack, mainline, merge), attempt);
       const delivered = [attempt];
       for (const prerequisite of [...stack.slice(1), ...carried])
         if (await containsPatch(ctx, path, prerequisite, merge)) delivered.push(prerequisite);
