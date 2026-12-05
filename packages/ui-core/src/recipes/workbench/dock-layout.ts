@@ -43,6 +43,21 @@ export const splitSize = (dock: WorkbenchDock, id: DockId, narrow: boolean) => {
   } as const;
 };
 
+// Stacked Side and Navigation use heights while the project keeps its desktop widths.
+export const useDockSizes = () => {
+  const [heights, setHeights] = useState<Partial<Record<DockId, number>>>({});
+  return (dock: WorkbenchDock, id: DockId, stacked: boolean) => {
+    const dimensions = splitSize(dock, id, stacked);
+    if (!stacked || !dock.onSizeChange) return { ...dimensions, onSizeChange: dock.onSizeChange };
+    const height = heights[id];
+    return {
+      ...dimensions,
+      defaultSize: height === undefined ? dimensions.defaultSize : (`${height}px` as const),
+      onSizeChange: (size: number) => setHeights((current) => ({ ...current, [id]: size })),
+    };
+  };
+};
+
 const tabEdges = (
   id: "bottom" | "side",
   edge: DockPosition,
