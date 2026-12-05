@@ -26,6 +26,7 @@ import { installWorkbenchTreeRenderer } from "../renderers/tree/install-tree-ren
 import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ViewActivityContext } from "../shared/view-activity-context";
+import { previewRetainedSidePanel } from "../side-panel/preview-retained-side-panel";
 import { WorkbenchFloatingSidePanel } from "../side-panel/side-panel";
 import { useWorkbenchFileIconThemePreferences } from "../theme/use-workbench-file-icon-theme-preferences";
 import { useWorkbenchThemePreferences } from "../theme/use-workbench-theme-preferences";
@@ -179,10 +180,9 @@ const WorkbenchContent = (props: WorkbenchProps) => {
             contentMinSizePx={CONTENT_MIN_SIZE_PX}
             onAttachedSlotChange={setAttachedSidePanelSlot}
             onReopenPreview={() => {
-              // Older WebKit cannot move a connected iframe without reloading it. Keep the
-              // retained view in place until the user actually commits to the attachment.
-              if (sidePanelHost && attachedSidePanelSlot?.moveBefore)
-                movePanelHost(sidePanelHost, attachedSidePanelSlot);
+              if (sidePanelHost && attachedSidePanelSlot) {
+                return previewRetainedSidePanel(sidePanelHost, attachedSidePanelSlot);
+              }
             }}
           />
         }

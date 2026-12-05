@@ -181,5 +181,13 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
       <ResizeHandleBar active={active} layout={layout} />
     </Box>
   );
-  return <Tooltip content={atClosedEdge ? `${resizeLabel}. ${openHint}.` : resizeLabel}>{handle}</Tooltip>;
+  return (
+    <Tooltip
+      content={`${resizeLabel}. ${openHint}.`}
+      open={atClosedEdge ? undefined : false}
+      portalled={atClosedEdge && typeof document !== "undefined"}
+    >
+      {handle}
+    </Tooltip>
+  );
 };

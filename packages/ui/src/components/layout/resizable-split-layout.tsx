@@ -29,7 +29,7 @@ interface ResizableSplitLayoutProps extends Omit<FlexProps, "children" | "onResi
   separator?: ResizableSplitSeparator;
   layout?: ConditionalValue<"split" | "stacked" | "stacked-reverse" | "content">;
   onSizeChange?: (size: number) => void;
-  onReopenPreview?: () => void;
+  onReopenPreview?: () => (() => void) | undefined;
   onCollapsedChange?: (collapsed: boolean) => void;
 }
 

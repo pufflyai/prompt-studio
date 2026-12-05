@@ -11,7 +11,7 @@ interface WorkbenchSidePanelBoundaryProps {
   sideHeader: ReactNode;
   contentMinSizePx: number;
   onAttachedSlotChange(slot: HTMLDivElement | null): void;
-  onReopenPreview?(): void;
+  onReopenPreview?(): (() => void) | undefined;
 }
 
 interface WorkbenchKeyboardFrameProps {

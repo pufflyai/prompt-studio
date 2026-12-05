@@ -126,3 +126,31 @@ test("keep a closed divider closed after incidental input, Escape, or Main fulls
   await page.keyboard.press("Alt+Shift+Z");
   await expect(divider).toHaveAttribute("aria-valuenow", "0");
 });
+
+test("cancel a floating iframe preview without disconnecting the live iframe", async ({ page }) => {
+  await page.addInitScript(() => Reflect.deleteProperty(Element.prototype, "moveBefore"));
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#DetachedSide",
+  );
+  const floating = preview.getByTestId("workbench-side-panel-floating");
+  await floating.locator("[data-workbench-side-panel-host]").evaluate((host) => {
+    const iframe = document.createElement("iframe");
+    iframe.srcdoc = '<input aria-label="Iframe draft">';
+    host.append(iframe);
+  });
+  const draft = floating.frameLocator("iframe").getByRole("textbox", { name: "Iframe draft" });
+  await draft.fill("Retained iframe input");
+  await preview.getByRole("button", { name: "Close Side Panel", exact: true }).click();
+  const divider = preview.getByRole("separator", { name: "Resize Side Panel", exact: true });
+  await expect(divider).toHaveAttribute("aria-valuenow", "0");
+  await startDividerDrag(page, divider, -350, 0);
+  await expect(floating).toBeVisible();
+  await expect(floating).toHaveAttribute("inert", "");
+  await expect(draft).toHaveValue("Retained iframe input");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(floating).toBeHidden();
+  await expect(divider).toHaveAttribute("aria-valuenow", "0");
+  await expect(draft).toHaveValue("Retained iframe input");
+});

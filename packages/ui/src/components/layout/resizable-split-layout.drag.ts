@@ -28,7 +28,7 @@ interface ResizeStartHandlerInput {
   commitPanelSize(size: number): void;
   setCollapsed(collapsed: boolean): void;
   setDragging(dragging: boolean): void;
-  onReopenPreview?(): void;
+  onReopenPreview?(): (() => void) | undefined;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
@@ -84,6 +84,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     let animationFrame = 0;
     let moved = false;
     let revealPreview = onReopenPreview;
+    let hidePreview: (() => void) | undefined;
 
     const setDraggingPanelState = (value: string) => {
       if (resizablePanelRef.current) resizablePanelRef.current.style.pointerEvents = value;
@@ -95,11 +96,11 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
 
       animationFrame = window.requestAnimationFrame(() => {
         animationFrame = 0;
-        if (collapsed && previewSize > 0) {
-          revealPreview?.();
+        applyPanelSize(previewSize);
+        if (collapsed && previewSize > 0 && revealPreview) {
+          hidePreview = revealPreview();
           revealPreview = undefined;
         }
-        applyPanelSize(previewSize);
       });
     };
 
@@ -122,6 +123,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     };
 
     const cleanup = () => {
+      hidePreview?.();
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerEnd);
       window.removeEventListener("pointercancel", handlePointerEnd);
