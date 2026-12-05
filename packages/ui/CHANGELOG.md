@@ -1,5 +1,13 @@
 # @pstdio/ui
 
+## 0.51.0
+
+_2026-12-05_
+
+### Patch Changes
+
+- 7929c2b: Resize data table columns from their dividers, reorder them by dragging headers, and select the active sort again to clear it.
+
 ## 0.50.1
 
 _2026-12-03_
