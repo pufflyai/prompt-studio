@@ -87,6 +87,7 @@ test.each(
     startupAbort: new AbortController(),
     startupDone: Promise.resolve(),
     getStartupBackgroundDone: done,
+    drainProjectSetups: done,
     notificationWakeTimer: setInterval(() => {}, 60_000),
     stopDeadRowCleanup: done,
     unsubscribeExtensionEvents: () => {},

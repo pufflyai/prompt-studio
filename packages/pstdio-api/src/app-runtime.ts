@@ -163,6 +163,7 @@ export const createAppCloser = (input: {
   startupAbort: AbortController;
   startupDone: Promise<void>;
   getStartupBackgroundDone: () => Promise<void>;
+  drainProjectSetups: () => Promise<void>;
   notificationWakeTimer: ReturnType<typeof setInterval>;
   stopDeadRowCleanup: () => Promise<void>;
   unsubscribeExtensionEvents: () => void;
@@ -188,6 +189,7 @@ export const createAppCloser = (input: {
       // A vacuum holds PGlite's only thread, so database cleanup stops before any other part waits on it.
       const deadRowCleanupStopped = traceShutdownPhase("dead_row_cleanup", () => input.stopDeadRowCleanup());
       deadRowCleanupStopped.catch(() => {});
+      await traceShutdownPhase("project_setup", input.drainProjectSetups);
       const hooksStopped = traceShutdownPhase("session_hooks", () => input.closeSessionHooks());
       // A session hook can wait for a child owned by its extension. Stop those children while hooks drain.
       const processesStopped = traceShutdownPhase("extension_processes", () => input.extensionProcessOwners.dispose());
@@ -338,6 +340,7 @@ export const startAppLifecycle = async (input: {
   input.deps.extensionInstallations.start();
   const close = createAppCloser({
     ...input,
+    drainProjectSetups: input.deps.projectService.drainSetups,
     closeBackendWorkers,
     closeAccount: () => input.deps.accountService.close(),
     // Imports stop while their session and file dependencies are still available.

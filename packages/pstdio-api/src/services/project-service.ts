@@ -14,6 +14,12 @@ export const createProjectService = (deps: ProjectServiceDeps) => {
   const db = deps.projectsDBService;
   const work = deps.work ?? createProjectWork();
   const initializing = new Map<string, { published: boolean }>();
+  const pendingSetups = new Set<Promise<unknown>>();
+  const trackSetup = (task: Promise<unknown>) => {
+    pendingSetups.add(task);
+    const cleanup = () => pendingSetups.delete(task);
+    void task.then(cleanup, cleanup);
+  };
   const get = async (id: string) => (!work.canRead(id) ? null : db.get(id));
   const publish = <T extends { id: string } | null>(project: T) => {
     if (project) {
@@ -25,7 +31,7 @@ export const createProjectService = (deps: ProjectServiceDeps) => {
   };
   const create = async (
     input: Parameters<typeof db.create>[0],
-    initialize?: (project: Awaited<ReturnType<typeof db.create>>) => Promise<void>,
+    initialize?: (project: Awaited<ReturnType<typeof db.create>>, publishProject: () => void) => Promise<void>,
   ) => {
     const id = input.id ?? crypto.randomUUID();
     return work.run(id, async (signal) => {
@@ -34,9 +40,12 @@ export const createProjectService = (deps: ProjectServiceDeps) => {
       const creation = { published: false };
       initializing.set(project.id, creation);
       try {
-        await initialize?.(project);
+        await initialize?.(project, () => {
+          signal.throwIfAborted();
+          if (!creation.published) publish(project);
+        });
         signal.throwIfAborted();
-        return publish(project);
+        return creation.published ? project : publish(project);
       } catch (error) {
         await deleteProject(project.id, creation.published);
         throw error;
@@ -69,6 +78,10 @@ export const createProjectService = (deps: ProjectServiceDeps) => {
     update,
     setDefaults,
     delete: (id: string) => deleteProject(id),
+    trackSetup,
+    drainSetups: async () => {
+      await Promise.allSettled(pendingSetups);
+    },
     work,
   };
 };

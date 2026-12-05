@@ -51,7 +51,7 @@ export const bundleExtensionSources = async (root: string) => {
       if (entry.bundleSource === false) continue;
       const packed = await packExtensionSource(join(snapshot, entry.origin.path));
       await writeFile(join(destination, `${encodeURIComponent(entry.installName)}.tgz`), packed.bytes);
-      const prebuild = packed.manifest.id === "pstdio.planner" ||
+      const prebuild = entry.default || entry.alwaysEnabled || packed.manifest.id === "pstdio.planner" ||
         (process.env.PSTDIO_PREBUILD_UPGRADE_TOOLS === "1" && upgradeTools.has(packed.manifest.id));
       const runtime = prebuild && await buildReleaseRuntimeArtifact(root, { ...packed.manifest, bytes: packed.bytes, sha256: packed.sha256 });
       if (runtime) {

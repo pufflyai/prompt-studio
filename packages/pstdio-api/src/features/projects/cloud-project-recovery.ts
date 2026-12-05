@@ -2,7 +2,7 @@ import { apiLogger } from "../../lib/logger";
 import { readCloudProjectInfo } from "../../services/relay/cloud-project-info";
 import type { RelayWorkbench } from "../../services/relay/runtime";
 import type { ProjectsRouteDeps } from "./deps";
-import { setupProjectExtensions } from "./project-extension-setup";
+import { recordNewProjectExtensionDefaults, setupProjectExtensions } from "./project-extension-setup";
 
 const RECOVERY_TIMEOUT_MS = 30_000;
 
@@ -33,6 +33,7 @@ export const recoverCloudProject = async (
   await deps.accountService.recordCloudDiscovery(connection, info.name);
   signal.throwIfAborted();
   await deps.projectService.create({ id: connection.workbenchId, name: info.name }, async (project) => {
+    await recordNewProjectExtensionDefaults(deps, project.id);
     // Keep the downloaded history, so a rename here before the first full sync builds on it.
     await deps.projectInfoService.merge(project.id, state);
     await deps.workspaceService.ensureDefault({ project_id: project.id, name: "Project folder" });
