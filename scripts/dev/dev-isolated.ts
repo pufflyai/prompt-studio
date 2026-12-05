@@ -350,7 +350,7 @@ const main = async () => {
   }
 
   const source = parseFlagValue(args, "--extension");
-  if (args.includes("--extension") && (!source || source.startsWith("--")))
+  if ((source !== undefined || args.includes("--extension")) && (!source || source.startsWith("--")))
     throw new Error("--extension needs a folder");
   const preview = source
     ? resolveExtensionPreview(repoRoot, process.platform === "win32" ? WINDOWS_CONTAINER_WORKTREE : repoRoot, source)

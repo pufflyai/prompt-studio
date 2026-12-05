@@ -21,7 +21,7 @@ import { WorkspaceAgentMenu } from "@/shared/components/workspace-agent-menu";
 import { useProject } from "@/shared/projects/use-project";
 import type { WorkbenchCore } from "../../workbench/model";
 import { commandParamName } from "../../workbench/shell/command-palette/command-param-descriptors";
-import { type CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
+import type { CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
 import { changedHarnessParams } from "./harness-settings";
 import { parseParamRecord, serializeParamRecord } from "./param-field-shared";
 import {

@@ -1,7 +1,7 @@
 import type { WorkspaceProviderDescriptor } from "@pstdio/sdk/api";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
 import { Fragment } from "react";
-import { type CommandOptionState } from "../../workbench/shell/command-palette/command-option-resolver";
+import type { CommandOptionState } from "../../workbench/shell/command-palette/command-option-resolver";
 import { CommandOptionStatus } from "../../workbench/shell/command-palette/command-option-status";
 import {
   type CommandParamValue,

@@ -2,10 +2,10 @@ import { PstdioApiError } from "@pstdio/sdk/client";
 import { extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { extensionInventorySubject } from "@/shared/extensions/use-extension-mutation";
-import { type ResourceRef } from "../../../workbench/model";
+import type { ResourceRef } from "../../../workbench/model";
 import { classifyApiWrite } from "../../../workbench/model/registries/mutations/operation-failures";
-import { type OperationRecovery } from "../../../workbench/model/registries/mutations/operation-types";
-import { type WorkbenchOperations } from "../../../workbench/model/registries/mutations/operations";
+import type { OperationRecovery } from "../../../workbench/model/registries/mutations/operation-types";
+import type { WorkbenchOperations } from "../../../workbench/model/registries/mutations/operations";
 import type { ExtensionActionState } from "./extension-action-feedback";
 import { defaultExtensionFilters, type ExtensionFilters } from "./extension-filters";
 

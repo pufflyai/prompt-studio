@@ -1,4 +1,4 @@
-import { type OperationSourceCommand } from "../../workbench/model/registries/mutations/operation-types";
+import type { OperationSourceCommand } from "../../workbench/model/registries/mutations/operation-types";
 import { operationSubject, type WorkbenchOperations } from "../../workbench/model/registries/mutations/operations";
 import type { UpdateChannel, UpdateChannelBridge } from "./update-channel-bridge";
 

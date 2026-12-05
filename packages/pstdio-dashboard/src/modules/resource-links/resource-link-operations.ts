@@ -5,9 +5,9 @@ import { createRuntimeState } from "@/lib/sync/runtime-state";
 import { classifyApiWrite } from "../../workbench/model/registries/mutations/operation-failures";
 import { getWorkbenchOperations, operationSubject } from "../../workbench/model/registries/mutations/operations";
 import { resourceLinksCommandId } from "../../workbench/shell/resource-links/resource-links-module";
-import {
-  type ResourceLinkChange,
-  type ResourceLinksService,
+import type {
+  ResourceLinkChange,
+  ResourceLinksService,
 } from "../../workbench/shell/resource-links/resource-links-types";
 import { getResourceLinkAuthority } from "./resource-link-authority";
 

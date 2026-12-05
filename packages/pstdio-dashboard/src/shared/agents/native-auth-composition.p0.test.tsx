@@ -7,7 +7,7 @@ import i18n from "@/i18n/config";
 import { emptyWorkbenchExtensionMetadata } from "../../workbench/extension-host/contributions/extension-contributions";
 import { registerWorkbenchExtensionContributions } from "../../workbench/extension-host/host/workbench-extension-host";
 import { createWorkbench } from "../../workbench/model";
-import { type NativeChatHostProps } from "../../workbench/renderers/chat/native-chat-host";
+import type { NativeChatHostProps } from "../../workbench/renderers/chat/native-chat-host";
 import { WorkbenchThemeProvider } from "../../workbench/shell/theme/workbench-theme-provider";
 import { useNativeHarnessAccount } from "./use-native-harness-account";
 

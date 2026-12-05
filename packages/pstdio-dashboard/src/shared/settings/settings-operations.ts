@@ -1,7 +1,7 @@
 import type { Settings, UpdateSettingsInput } from "@pstdio/sdk/api";
 import { updateSettingsInputSchema } from "pstdio-api-contracts";
 import { classifyApiWrite } from "../../workbench/model/registries/mutations/operation-failures";
-import { type OperationSourceCommand } from "../../workbench/model/registries/mutations/operation-types";
+import type { OperationSourceCommand } from "../../workbench/model/registries/mutations/operation-types";
 import { operationSubject, type WorkbenchOperations } from "../../workbench/model/registries/mutations/operations";
 
 interface SettingsOperationInput {

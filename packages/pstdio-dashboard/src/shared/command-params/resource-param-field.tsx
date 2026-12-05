@@ -3,7 +3,7 @@ import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import type { WorkbenchCore } from "../../workbench/model";
 import { commandParamName } from "../../workbench/shell/command-palette/command-param-descriptors";
-import { type CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
+import type { CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
 import { useWorkbenchStore } from "../../workbench/shell/shared/use-workbench-store";
 import { buildResourceParamOptions, type ResourceParamOption } from "./resource-param-options";
 

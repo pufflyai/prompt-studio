@@ -1,7 +1,7 @@
 import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import { getApiClient } from "@/lib/api";
 import { getPerformanceDiagnosticsAdapter } from "@/shared/app/performance-diagnostics";
-import { type ExtensionWebviewHostAdapters } from "../../workbench/extension-host/bridge/extension-webview-host-adapters";
+import type { ExtensionWebviewHostAdapters } from "../../workbench/extension-host/bridge/extension-webview-host-adapters";
 import { createWorkbenchWebviewHostAdapters } from "../../workbench/extension-host/bridge/webview-host-capabilities";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../workbench/model";
 import { createAccountAdapter } from "./account-capability";

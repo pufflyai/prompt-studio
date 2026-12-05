@@ -1,7 +1,7 @@
 import type { DeviceLogin, ProjectCopyAccount } from "@pstdio/sdk/client";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { dashboardCommandIds } from "@/shared/app/commands";
-import { type WorkbenchPanelRenderInput } from "../../../workbench/model";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
 import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
 import { getCloudCopyDownloads } from "../data/cloud-copy-download";
 import type { useCloudLocalRemoval } from "../data/cloud-local-removal";

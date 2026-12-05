@@ -44,7 +44,6 @@ export type AttributeType =
   | { kind: "number" }
   | { kind: "user" };
 
-
 export type AttributeDisplayDescriptor = KanbanRendererAttributeDisplay;
 
 export interface AttributeDescriptor<TNode = unknown> {

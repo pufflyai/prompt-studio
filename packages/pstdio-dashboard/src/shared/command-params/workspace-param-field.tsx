@@ -13,7 +13,7 @@ import {
   normalizeCommandParamValues,
 } from "../../workbench/shell/command-palette/command-palette-params";
 import { commandParamName } from "../../workbench/shell/command-palette/command-param-descriptors";
-import { type CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
+import type { CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
 import { useCommandOptions } from "../../workbench/shell/command-palette/use-command-options";
 import {
   changeWorkspaceParamValue,

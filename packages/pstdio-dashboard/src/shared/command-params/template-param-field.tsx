@@ -4,7 +4,7 @@ import { getProjectTemplateAssets, projectTemplateAssetsQueryKey } from "@/modul
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import type { WorkbenchCore } from "../../workbench/model";
 import { commandParamName } from "../../workbench/shell/command-palette/command-param-descriptors";
-import { type CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
+import type { CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
 import { buildTemplateParamOptions } from "./template-param-options";
 
 interface TemplateParamFieldProps extends CommandParamFieldProps {

@@ -5,7 +5,7 @@ import {
   type CommandParamValue,
   normalizeCommandParamValues,
 } from "../../workbench/shell/command-palette/command-palette-params";
-import { type CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
+import type { CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
 import { parseParamRecord, serializeParamRecord } from "./param-field-shared";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

@@ -3,7 +3,7 @@ import {
   getCachedDashboardExtensionMetadata,
   subscribeDashboardExtensionMetadata,
 } from "@/shared/extensions/workbench-extension-contributions";
-import { type WorkbenchPanelRenderInput } from "../../../workbench/model";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
 import { WorkbenchKeyboardShortcutsPanel } from "../../../workbench/shell/keybindings/keyboard-shortcuts-panel";
 import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
 export const KeyboardShortcutsWidget = (props: { input: WorkbenchPanelRenderInput }) => {

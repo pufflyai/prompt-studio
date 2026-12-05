@@ -10,7 +10,7 @@ import { subscribeToResourceAnchorChanges } from "@/shared/extensions/resource-a
 import { subscribeToResourceRemovals } from "@/shared/extensions/resource-removal-feed";
 import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "../../workbench/model";
 import { createWorkbenchResourceLinksModule } from "../../workbench/shell/resource-links/resource-links-module";
-import { type ResourceLinksService } from "../../workbench/shell/resource-links/resource-links-types";
+import type { ResourceLinksService } from "../../workbench/shell/resource-links/resource-links-types";
 import { getResourceLinkAuthority } from "./resource-link-authority";
 import { createResourceLinkDependencies } from "./resource-link-dependencies";
 import { linkableResource } from "./resource-link-identity";
