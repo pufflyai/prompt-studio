@@ -54,13 +54,16 @@ export const peer = (
     goalStatus?: string;
   } = {},
 ) => {
-  let held:
-    | { method: string; requested: ReturnType<typeof Promise.withResolvers<void>>; reply?: () => void }
-    | undefined;
+  type HeldRequest = {
+    method: string;
+    requested: ReturnType<typeof Promise.withResolvers<void>>;
+    reply?: (result?: unknown) => void;
+  };
+  let held: HeldRequest | undefined;
   const holdNext = (method: string) => {
-    const request = { method, requested: Promise.withResolvers<void>(), reply: undefined as (() => void) | undefined };
+    const request: HeldRequest = { method, requested: Promise.withResolvers<void>() };
     held = request;
-    return { requested: request.requested.promise, reply: () => request.reply!() };
+    return { requested: request.requested.promise, reply: (result?: unknown) => request.reply!(result) };
   };
   const calls: Array<{ method: string; params: Record<string, unknown> }> = [];
   const spawns: Array<{ env?: Record<string, string>; cwd?: string } | undefined> = [];
@@ -76,7 +79,7 @@ export const peer = (
       let thread = 0;
       const respond = (m: { id: number; method: string }, result: unknown) => {
         if (held && held.method === m.method) {
-          held.reply = () => emit({ id: m.id, result });
+          held.reply = (response = result) => emit({ id: m.id, result: response });
           held.requested.resolve();
           held = undefined;
           return;

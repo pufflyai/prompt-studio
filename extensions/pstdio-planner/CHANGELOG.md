@@ -1,5 +1,15 @@
 # pstdio-planner
 
+## 0.49.2
+
+_2026-12-03_
+
+### Patch Changes
+
+- ff68389: Create feature tracks and milestones with Mod+Enter.
+- 9661489: Show a static Cloud sync indicator, reopen closed tabs from their panel, and group the Planner timeline by ordinary ticket tags while keeping milestone settings. Conversation errors fill the message width and remain visible without a dismiss action.
+- 1af0a8f: Keep existing tickets visible and editable while their owning device migrates them to record storage.
+
 ## 0.49.1
 
 _2026-11-30_

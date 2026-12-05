@@ -1,4 +1,5 @@
 import type { WorkbenchCore } from "../../workbench-core-types";
+import { closeWorkbenchTab } from "../composition/reopen-tab";
 import { registerKeyboardNewTab } from "./keyboard-new-tab";
 import { registerKeyboardPanelNavigation } from "./keyboard-panel-navigation";
 import { registerKeyboardPanelVisibility } from "./keyboard-panel-visibility";
@@ -111,8 +112,7 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
                     current.id === tab.id && presentationResourceKey(current) === presentationResourceKey(tab),
                 )
             ) {
-              if (tab.placementIdentity) core.closePlacement(tab.placementIdentity);
-              else core.layout.closePanel(tab.id);
+              closeWorkbenchTab(core, tab.id, tab.placementIdentity);
             } else {
               core.keyboard.message("This tab is no longer available.");
               return;

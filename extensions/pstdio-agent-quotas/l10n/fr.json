@@ -2,7 +2,7 @@
   "views.meter": "Quotas des agents",
   "views.details": "Quotas des agents",
   "commands.status": "Afficher les quotas des agents",
-  "commands.status.description": "Allocation restante sur 5 heures et sur la semaine pour l'agent sélectionné, et les agents disponibles. Réutilise un relevé de moins de cinq minutes.",
+  "commands.status.description": "Allocation restante sur 5 heures et sur la semaine pour l'agent sélectionné, et les agents disponibles. Réutilise un relevé de moins d’une minute.",
   "commands.refresh": "Actualiser les quotas des agents",
   "commands.select": "Choisir l'agent affiché dans la barre d'état",
   "commands.select.description": "Identifiants : harness-claude-code, harness-codex, harness-copilot, harness-open-code, harness-pi.",
@@ -15,7 +15,6 @@
   "details.left": "{{percent}} restants",
   "details.resetsIn": "Réinitialisé dans {{time}}",
   "details.noData": "Aucune donnée de quota pour cette connexion.",
-  "details.refresh": "Actualiser les quotas",
   "details.reading": "Lecture des quotas…",
   "details.noHarness": "Aucun harnais d'agent prenant en charge les quotas n'est activé dans ce projet.",
   "commands.quotas": "Lire tous les quotas des agents",
@@ -27,6 +26,6 @@
   "details.toggleCharts": "Graphiques de quota pour {{provider}}",
   "details.critical": "Critique",
   "details.warning": "À risque",
-  "details.readError": "Impossible de lire les quotas. Actualisez pour réessayer.",
+  "details.readError": "Impossible de lire les quotas. Nouvelle tentative automatique.",
   "details.dismiss": "Fermer l’erreur"
 }

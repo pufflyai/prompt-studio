@@ -1,7 +1,6 @@
 import { Box, Button, Grid, HStack, Text } from "@chakra-ui/react";
-import { AlertTriangle, Hourglass } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
-import { QuotaIcon } from "./components/quota-icon";
 import { formatPercent, headlineLimits, providerSeverity, remainingColor } from "./format";
 import type { ProviderQuotas } from "./shared";
 import { useT } from "./translations";
@@ -50,9 +49,6 @@ const Readout = ({ provider, pending }: { provider?: ProviderQuotas; pending?: b
   const severity = provider ? providerSeverity(provider) : "ok";
   return (
     <HStack gap="xs">
-      <Box as="span" display="inline-flex">
-        {provider ? <QuotaIcon name={provider.icon ?? "terminal"} size={14} /> : <Hourglass size={14} />}
-      </Box>
       {provider ? (
         <ProviderReadout provider={provider} />
       ) : (
@@ -96,7 +92,6 @@ export const MeterReadout = ({ provider, pending }: { provider?: ProviderQuotas;
       <Grid position="relative" textStyle="mono/XS" whiteSpace="nowrap">
         {/* Reserve the full reading and warning slot so the workbench never repositions adjacent items. */}
         <HStack aria-hidden="true" gridArea="1 / 1" visibility="hidden" gap="xs">
-          <Hourglass size={14} />
           <HStack gap="2xs">
             <Box width="8ch" />
             <Text>{t("meter.session", "5h {{percent}}", { percent: "100%" })}</Text>

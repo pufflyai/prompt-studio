@@ -1,4 +1,4 @@
-import { expandHomePath, resolvePstdioDbPath, resolvePstdioStoragePath } from "pstdio-paths";
+import { expandHomePath, isPackagedRuntime, resolvePstdioDbPath, resolvePstdioStoragePath } from "pstdio-paths";
 
 const DEFAULT_EVENT_BUFFER_SIZE = 1000;
 const DEFAULT_AUTOMATION_RUNS_PER_MINUTE = 60;
@@ -52,6 +52,7 @@ const resolveRelease = (input: ResolveAppConfigInput): ExtensionRelease | null =
     input.env.PSTDIO_EXTENSION_SOURCE_ROOT?.trim() ||
     (configuredRef === undefined ? input.defaultExtensionSourceRoot : undefined);
 
+  if (root && isPackagedRuntime()) throw new Error("A packaged host cannot use a development extension source root.");
   if (root && !ref) {
     throw new Error("PSTDIO_EXTENSION_SOURCE_ROOT requires PSTDIO_EXTENSION_RELEASE_REF");
   }

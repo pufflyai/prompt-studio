@@ -214,6 +214,7 @@ test("the Sessions entry shows each completed walk while sessions keep changing"
 test("the Sessions entry walks again only for activity, archiving, membership or seen changes", async () => {
   const workbench = createWorkbench();
   const sessionsChanged = "pstdio.event.sessions-changed";
+  const navigationOnly = "pstdio.event.session-navigation-changed";
   const itemId = "pstdio.session-browser.navigation-item.sessions";
   const resource = { id: "session", type: "session", extensionId: "pstdio", projectId: "project" };
   let emit!: (event: { id: string; resourceIds?: string[]; changedFields?: string[]; membership?: boolean }) => void;
@@ -231,7 +232,7 @@ test("the Sessions entry walks again only for activity, archiving, membership or
           slot: "content",
           label: "Sessions",
           action: { kind: "page", page: { kind: "page", extensionId: "pstdio.session-browser", id: "browse" } },
-          activityRefreshEvents: [sessionsChanged],
+          activityRefreshEvents: [sessionsChanged, navigationOnly],
           activityRefreshFields: ["change_positions", "archived"],
         },
       ],
@@ -267,6 +268,7 @@ test("the Sessions entry walks again only for activity, archiving, membership or
   try {
     await settle();
     expect(walks).toBe(1);
+    expect(await walksAfter(() => emit({ id: navigationOnly }))).toBe(1);
     expect(await walksAfter(() => changed(["status", "usage_json", "updated_at"]))).toBe(0);
     expect(await walksAfter(() => changed(["title", "updated_at"]))).toBe(0);
     expect(await walksAfter(() => changed(["change_positions", "updated_at"]))).toBe(1);

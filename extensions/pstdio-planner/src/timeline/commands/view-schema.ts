@@ -16,6 +16,7 @@ export async function timelineViewSchema(ctx: Pick<ExtensionContextBase, "storag
   ]);
   return {
     rows: [],
+    tags,
     attributes: [...buildTicketAttributes(statuses, tags), ...timelineTicketAttributes(plan?.deadlines ?? [])],
   };
 }

@@ -30,9 +30,9 @@ export const createPlanClient = (host: GuestHost) => createWebviewClient<PlanCom
 
 export type PlanClient = ReturnType<typeof createWebviewClient<PlanCommands>>;
 
-// Planner reports tag changes as ticket changes, so track names stay current too.
 export const planEvents = [
   plannerTicketsChanged,
+  plannerSchemaChanged,
   planChanged,
   viewDataEvents.boardViewsChanged,
   viewDataEvents.resourceAnchorsChanged,

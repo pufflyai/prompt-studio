@@ -2,7 +2,7 @@
 name: implement-ticket
 description: "Implement a ticket end-to-end. Use when asked to implement or complete a ticket."
 metadata:
-  version: 0.0.24
+  version: 0.0.25
 ---
 
 Implement Planner tickets in a Prompt Studio workspace. Produce a committed revision and an implementation Activity entry, then follow the configured review and pull request steps.
@@ -106,7 +106,7 @@ If a cloud provider is unavailable or cannot support a required dependency, such
 
 Read `pst pstdio.planner implementation-policy` again after implementation and validation. When `adversarialReview` is enabled, run an adversarial review automatically before the final commit and handoff. The setting controls this step; do not ask for confirmation. When disabled, skip the review unless the user explicitly requested it.
 
-Use an independent reviewer when available. Fix relevant findings before handoff. This is the normal review step. Do not launch `run-review` again merely to finish a Planner phase; use it only for an explicit additional review task. Review evidence never moves ticket progress.
+Use an independent reviewer when available. Repository rules that require an independent review still apply when the setting is off or no reviewer is available. Fix relevant findings before handoff. This is the normal review step. Do not launch `run-review` again merely to finish a Planner phase; use it only for an explicit additional review task. Review evidence never moves ticket progress.
 
 ## Completion
 
@@ -117,6 +117,7 @@ Read `pst pstdio.planner implementation-policy` again before handoff so changes 
 - For a PR that changes benchmarks, add the `benchmark` label. Read current labels before any merge action. Agents must not merge, enable auto-merge, or enqueue a `benchmark` PR; leave it for a human even when CI is green, and do not remove the label to bypass this rule.
 - Import the PR with `pst pstdio.github pull-requests import --url <pr-url>`. Use the returned ResourceRef as `--to` in `pst resources link --from '{"type":"ticket","id":"<ticket-id>","extensionId":"pstdio.planner"}' --to '<returned ResourceRef JSON>' --role result`. Shared links are idempotent; inspect them with `pst resources links --help`. Use `context` only for reference PRs, which cannot prove delivery. The retired `tickets link-review` command accepts only non-GitHub review URLs. Include the PR URL in the handoff. If pushing, creating, or linking fails, report the blocker without claiming that step succeeded.
 - When `openPr` is disabled, skip PR creation and linking unless the user requested them.
+- When repository rules require agents to mark the PR ready before handoff, follow them, and update the ticket handoff status from step 5 only after that.
 
 ## Implementation Activity
 

@@ -1,5 +1,13 @@
 # pstdio-workspaces
 
+## 0.3.2
+
+_2026-12-03_
+
+### Patch Changes
+
+- ee6e3e4: Distinguish devices with the same name and collect older workspaces under one history group per name.
+
 ## 0.3.1
 
 _2026-11-29_

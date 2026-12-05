@@ -1,3 +1,4 @@
+import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { sessionBrowserId, viewDataEvents } from "pstdio-api-contracts/extension-kernel";
 import type { ExtensionRuntime } from "./types/runtime";
 import { refreshEventIds } from "./workbench/metadata/workbench-extension-metadata-normalizers";
@@ -13,18 +14,26 @@ const sessions = {
 };
 
 export const navigationChangeProvider = (runtime: ExtensionRuntime, itemId: string) => {
-  if (itemId !== `${sessionBrowserId}.navigation-item.sessions`) return undefined;
-  const heads = `${sessionBrowserId}.command.browse-change-heads`;
-  if (
-    !runtime.navigationItems.some((item) => item.id === itemId) ||
-    !runtime.commands.some((command) => command.id === heads)
-  )
-    return undefined;
+  const item = runtime.navigationItems.find((candidate) => candidate.id === itemId);
+  const activity = item?.contribution.activity;
+  if (!item || !activity) return undefined;
+  const owner = item.extensionId;
+  const commandOwner = canonicalExtensionId(activity.browseHeads.extensionId ?? owner);
+  if (commandOwner !== owner) return undefined;
+  const browseHeads = `${owner}.command.${activity.browseHeads.id}`;
+  if (!runtime.commands.some((command) => command.id === browseHeads)) return undefined;
+  const resourceOwner = canonicalExtensionId(activity.resourceKind.extensionId ?? owner);
   const resource = resourceChangeProviders(runtime).find(
-    ({ extensionId, type }) => extensionId === sessions.extensionId && type === sessions.type,
+    ({ extensionId, type, provider }) =>
+      extensionId === resourceOwner && type === activity.resourceKind.id && provider === owner,
   );
-  // Only new conversation positions, archiving and list membership can change the Sessions entry.
-  return resource && { ...resource, browseHeads: heads, refreshFields: ["change_positions", "archived"] };
+  if (!resource) return undefined;
+  return {
+    ...resource,
+    browseHeads,
+    refreshEvents: refreshEventIds(activity.refreshEvents, owner) ?? resource.refreshEvents,
+    refreshFields: activity.refreshFields ? [...activity.refreshFields] : undefined,
+  };
 };
 
 export const resourceChangeProviders = (runtime: ExtensionRuntime) => {

@@ -2,6 +2,7 @@
 import { eventRef } from "@pstdio/sdk/extensions";
 
 export const EXTENSION_ID = "pstdio.agent-quotas";
+export const QUOTA_REFRESH_MS = 60_000;
 
 /** Emitted after a quota read or a provider selection is saved. Views refetch; the payload is only a signal. */
 export const quotasChanged = eventRef<{ provider: string }>({ extensionId: EXTENSION_ID, id: "quotas.changed" });

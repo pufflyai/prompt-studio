@@ -44,7 +44,7 @@ await $`bun run --cwd packages/pstdio-db vendor:pglite`;
 // 2. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");
 const config = loadEmbedConfig();
-await bundleExtensionSources(process.cwd());
+const extensionSources = await bundleExtensionSources(process.cwd());
 const allFiles = resolveEmbedFiles(config);
 console.log(
   `  Resolved ${allFiles.length} files to embed (${config.files.length} explicit + ${allFiles.length - config.files.length} from globs)`,
@@ -64,10 +64,10 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 
 // 4. Compile for each target. The release workflows set PSTDIO_EXTENSION_RELEASE_REF to the
 // ref the binaries install core extensions from; other builds use their version tag.
-const extensionReleaseRef = process.env.PSTDIO_EXTENSION_RELEASE_REF?.trim();
-const defines = extensionReleaseRef
-  ? ["--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(extensionReleaseRef)}`]
-  : [];
+const defines = [
+  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(extensionSources.ref)}`,
+  "--define", `PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT=${JSON.stringify(extensionSources.commit)}`,
+];
 const buildTargets = resolveBuildTargets(config.buildTargets);
 for (const { target, pkg, bin } of buildTargets) {
   const outDir = `./packages/pstdio/dist/platforms/${pkg}/bin`;

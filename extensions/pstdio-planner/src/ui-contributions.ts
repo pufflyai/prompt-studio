@@ -53,12 +53,12 @@ const createTagSettingsView = (baseUrl: string) =>
 const createTimelineSettingsView = (baseUrl: string) =>
   defineView({
     id: "timeline-settings",
-    title: l10n("settingsPanels.timeline.title", "Tracks and milestones"),
+    title: l10n("settingsPanels.timeline.title", "Milestones"),
     icon: "chart-no-axes-gantt",
     body: {
       kind: "webview",
       entry: packageAsset("./src/views/timeline-settings-panel.tsx", baseUrl),
-      capabilities: ["commands.execute"],
+      capabilities: ["commands.execute", "commands.query"],
     },
   });
 const createTicketFilesView = () =>

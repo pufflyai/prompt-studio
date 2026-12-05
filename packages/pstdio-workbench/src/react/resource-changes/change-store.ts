@@ -1,9 +1,8 @@
-import type { PstdioClient } from "@pstdio/sdk/client";
 import { accountEvents, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import type { WorkbenchModuleContext } from "../../core";
 import type { RegisterWorkbenchExtensionContributionsInput } from "../../extensions/host/workbench-extension-host-types";
 
-type Api = PstdioClient["resourceChanges"];
+type Api = NonNullable<RegisterWorkbenchExtensionContributionsInput["resourceChanges"]>;
 
 type Listener = () => void;
 type Target =
@@ -67,7 +66,7 @@ export const createChangeStore = (projectId: string, api: Api, providers: { exte
     const { target } = first.entry;
     if (target.kind === "navigation") {
       const request = AbortSignal.any([signal, target.lifetime.signal]);
-      const changed = await api.forNavigationItem(projectId, target.itemId, request);
+      const changed = (await api.forNavigationItem?.(projectId, target.itemId, request)) ?? false;
       // A refresh during this walk has already queued the next one. Publish this result meanwhile so
       // frequent session updates cannot keep discarding every completed walk.
       if (entries.get(first.key) === first.entry && !request.aborted) publish(first.entry, changed);
@@ -143,6 +142,7 @@ export const createChangeStore = (projectId: string, api: Api, providers: { exte
     },
     navigationChanged: (itemId: string) => entries.get(navigationKey(itemId))?.changed ?? false,
     subscribeNavigation(itemId: string, listener: Listener) {
+      if (!api.forNavigationItem) return () => {};
       return subscribe(
         navigationKey(itemId),
         { kind: "navigation", itemId, lifetime: new AbortController() },
@@ -191,6 +191,7 @@ export const installResourceChanges = (input: Registration) => {
   const providers = input.metadata.resourceChangeProviders ?? [];
   const refreshEvents = new Map(providers.map((k) => [kindKey(k.extensionId, k.type), new Set(k.refreshEvents)]));
   const navigationItems = new Map(input.metadata.navigationItems?.map((item) => [item.id, item]));
+  const navigationEvents = new Set([...navigationItems.values()].flatMap((item) => item.activityRefreshEvents ?? []));
   const owner = input.workbench.resources.store;
   const store = createChangeStore(input.projectId, input.resourceChanges, providers);
   stores.set(owner, store);
@@ -201,7 +202,7 @@ export const installResourceChanges = (input: Registration) => {
       return;
     }
     const seen = event.id === "pstdio.event.resource-seen-changed";
-    if (!seen && !providers.some((k) => k.refreshEvents.includes(event.id))) return;
+    if (!seen && !navigationEvents.has(event.id) && !providers.some((k) => k.refreshEvents.includes(event.id))) return;
     const keys = event.resourceKeys ?? (event.resourceKey ? [event.resourceKey] : undefined);
     const ids = event.resourceIds;
     store.refresh(

@@ -152,5 +152,14 @@ export const navigationItemDeclarationSchema = z
       .strict()
       .optional(),
     action: navigationDeclarationSchema,
+    activity: z
+      .object({
+        resourceKind: localRefSchema("resource-kind"),
+        browseHeads: localRefSchema("command"),
+        refreshEvents: z.array(z.union([z.string().regex(/\./), localRefSchema("event")])).optional(),
+        refreshFields: z.array(z.string().min(1)).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();

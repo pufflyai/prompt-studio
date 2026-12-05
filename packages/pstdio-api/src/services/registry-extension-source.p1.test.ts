@@ -3,7 +3,12 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { packExtension, packExtensionReleaseBundle, type RegistryRelease } from "pstdio-extensions/distribution";
+import {
+  packExtension,
+  packExtensionReleaseBundle,
+  type RegistryRelease,
+  registrySourceRef,
+} from "pstdio-extensions/distribution";
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
 import { fingerprintUpgradeWorkingTree } from "../features/extensions/extension-upgrade-working-tree";
 import { installExtensionSource, toExtensionEnableInput } from "../features/extensions/install-extension-source";
@@ -140,6 +145,20 @@ const fixture = async () => {
     (await upgradeService(recorded).upgrade("test-project", "test-instance"))!.installedSource;
   return { root, registry, options, first, publish, server, requests, upgrade, upgradeService };
 };
+
+test("recognizes the historical package ID on the host registry and preserves it for registry requests", async () => {
+  const { registry, requests, server } = await fixture();
+  const source = {
+    extension_id: "pstdio.notes",
+    source_kind: "registry",
+    source_ref: registrySourceRef({ registry: server.url.origin, id: "pstdio.pstdio-notes", version: "0.45.1" }),
+  };
+
+  expect(registry.fromHostRegistry(source)).toBe(true);
+  expect(registry.isCustom({ ...source, extension_id: "pstdio.planner" })).toBe(true);
+  await registry.canUpgrade(source);
+  expect(requests).toEqual(["/api/pstdio/pstdio-notes/versions"]);
+});
 
 test("upgrades the extension on an unchanged host to its newest compatible release", async () => {
   const f = await fixture();
