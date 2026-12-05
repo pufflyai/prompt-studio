@@ -1,5 +1,5 @@
-import type { SessionChangePositions } from "@pstdio/sdk/api";
 import { viewDataEvents } from "@pstdio/sdk/extensions";
+import type { SessionChangePositions } from "pstdio-api-contracts";
 import { getRuntimeCollections, type SyncedRow } from "@/lib/sync/collections";
 import { type ExtensionRefreshEvent, publishExtensionEvent } from "./extension-webview-broadcast";
 import { subscribeToResourceAnchorChanges } from "./resource-anchor-feed";
