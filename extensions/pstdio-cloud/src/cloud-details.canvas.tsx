@@ -9,7 +9,10 @@ import { CloudContext } from "./cloud-context";
 import { CloudDetailsView } from "./cloud-details";
 import type { CloudProjectState, cloudCommands } from "./project-state";
 
-export default { title: "Extensions/Prompt Studio Cloud/Details popover", description: "The status bar popover with synthetic Cloud data." };
+export default {
+  title: "Extensions/Prompt Studio Cloud/Details popover",
+  description: "The status bar popover with synthetic Cloud data.",
+};
 
 const account: AccountStatus = {
   login: { email: "person@example.com" } as AccountStatus["login"],

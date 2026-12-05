@@ -109,6 +109,22 @@
       "project": ["*.ts", "src/**/*.{ts,tsx}", "scripts/**/*.ts", "bin/**/*.cjs"],
       "ignore": ["dist/**", "canvas-test-static/**"]
     },
+    "packages/ui-core": {
+      // The build publishes the top-level recipe entries independently. Canvas discovers the example files.
+      "entry": [
+        "build.ts",
+        "verify-package.ts",
+        "rolldown.types.config.ts",
+        "src/{index,components,theme,runtime,collection-action-bar,data-table,dashboard-renderer,kanban-renderer,timeline,calendar,icons,visualizations,rich-text,rich-text-view,canvas,code-editor,workflow,workbench,mermaid,styles.d.css}.{ts,tsx}",
+        "src/**/*.test.{ts,tsx}",
+        "examples/gallery/gallery-theme.ts",
+        "examples/**/*.test.{ts,tsx}",
+        "examples/**/*.canvas.tsx"
+      ],
+      "project": ["*.ts", "src/**/*.{ts,tsx}", "examples/**/*.{ts,tsx}"],
+      // fonts.css imports the weights and build.ts bundles the accompanying license files.
+      "ignoreDependencies": ["@fontsource/inter", "@fontsource/onest"]
+    },
     "packages/canvas": {
       "entry": [
         "bin/pstdio-canvas.ts",
@@ -405,7 +421,9 @@
         "src/**/*.canvas.tsx",
         "src/view.tsx"
       ],
-      "project": ["*.ts", "src/**/*.{ts,tsx}"]
+      "project": ["*.ts", "src/**/*.{ts,tsx}"],
+      // home.css imports the SDK baseline and font faces in the isolated webview.
+      "ignoreDependencies": ["@ui-sdk/core", "@fontsource/inter", "@fontsource/onest"]
     },
     "extensions/extension-lab": {
       "entry": [
