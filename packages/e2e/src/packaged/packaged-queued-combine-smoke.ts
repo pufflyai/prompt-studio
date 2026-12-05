@@ -29,10 +29,22 @@ const dragQueuedRow = async (page: Page, source: Locator, destination: Locator, 
   await dropQueuedRow(page, destination, target);
 };
 
-const waitForQueueChange = (page: Page, operation: "move" | "remove") =>
+const waitForQueueChange = (
+  page: Page,
+  operation: "move" | "remove",
+  gesture?: { source: string; target: string; placement: "before" | "after" },
+) =>
   page.waitForResponse((response) => {
     const request = response.request();
-    return isSessionChatAction(request, "queue") && request.postDataJSON().params.action.operation === operation;
+    if (!isSessionChatAction(request, "queue")) return false;
+    const action = request.postDataJSON().params.action;
+    return (
+      action.operation === operation &&
+      (!gesture ||
+        (action.item.prompt === gesture.source &&
+          action.target?.prompt === gesture.target &&
+          action.placement === gesture.placement))
+    );
   });
 
 export const expectPackagedQueuedCombine = async (page: Page) => {
@@ -101,7 +113,7 @@ export const expectPackagedQueueReorderDuringAcknowledgement = async (page: Page
     // The slot IDs change while this second drag is active.
     await expect(rows.first()).toHaveAttribute("data-queued-follow-up-id", firstSlot);
     await expect(rows.first()).toContainText("Second");
-    const moved = waitForQueueChange(page, "move");
+    const moved = waitForQueueChange(page, "move", { source: "First", target: "Other", placement: "after" });
     void moved.catch(() => undefined);
     await dropQueuedRow(page, row("Other"), "after");
     expect(await (await moved).json()).toMatchObject({
@@ -113,7 +125,7 @@ export const expectPackagedQueueReorderDuringAcknowledgement = async (page: Page
     await expect(rows.last()).toContainText("First");
     await expect(rows.first()).toHaveAttribute("data-queued-follow-up-id", firstSlot);
 
-    const restored = waitForQueueChange(page, "move");
+    const restored = waitForQueueChange(page, "move", { source: "First", target: "Second", placement: "before" });
     void restored.catch(() => undefined);
     await dragQueuedRow(page, row("First"), row("Second"), "before");
     expect(await (await restored).json()).toMatchObject({
