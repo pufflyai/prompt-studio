@@ -42,7 +42,7 @@ import type {
 /** Current host extension API version. `engines.pstdio` declares caret ranges, such as `^0.1.0`. */
 // Stays on 0.x until the API is settled, so a breaking change moves the minor. The version moves at
 // most one step per release; the manifest reference has the change levels.
-export const EXTENSION_API_VERSION = "0.6.3";
+export const EXTENSION_API_VERSION = "0.6.4";
 
 type SchemaParams<TSchema extends ParamObjectSchema | undefined> = TSchema extends ParamObjectSchema
   ? ParamsOf<TSchema>
@@ -241,7 +241,16 @@ export interface ExtensionConnectionContribution extends ContributionDefinition<
   scope?: "project" | "global";
   label: Localizable<string>;
   transport: "http";
-  auth: { type: "bearer" } | { type: "header"; headerName: string };
+  /** A fixed server origin. Leave this unset to let users configure the endpoint. */
+  baseUrl?: string;
+  auth:
+    | { type: "bearer" }
+    | {
+        type: "header";
+        headerName: string;
+        /** Prefix added to the credential in requests. Already-prefixed credentials are accepted. */
+        valuePrefix?: string;
+      };
   allowedMethods: readonly ("GET" | "POST" | "PUT" | "PATCH" | "DELETE")[];
   allowedPathPrefixes: readonly string[];
   check?: {
@@ -264,7 +273,8 @@ export interface RestOAuthConnectionAuth {
   scopes?: readonly string[];
 }
 
-export interface RestOAuthExtensionConnection extends Omit<ExtensionConnectionContribution, "scope" | "auth"> {
+export interface RestOAuthExtensionConnection
+  extends Omit<ExtensionConnectionContribution, "scope" | "auth" | "baseUrl"> {
   scope?: "project";
   auth: RestOAuthConnectionAuth;
 }

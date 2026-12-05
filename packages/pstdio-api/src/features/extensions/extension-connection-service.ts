@@ -14,7 +14,12 @@ import {
   type StoredConnection,
   toConnectionRecord,
 } from "./extension-connection-service-types";
-import { ConnectionInputError, validateBaseUrl, validateSharedOrigin } from "./extension-connection-transport";
+import {
+  ConnectionInputError,
+  configurationEndpoint,
+  fixedConnectionOrigin,
+  validateSharedOrigin,
+} from "./extension-connection-transport";
 
 const removeExtensionConnections = async (
   deps: ExtensionConnectionServiceDeps,
@@ -192,7 +197,7 @@ const requireStaticContribution = async (deps: ExtensionConnectionServiceDeps, i
   if (!contribution) throw new Error(`Connection is not declared: ${input.connectionId}`);
   if (contribution.auth.type === "oauth")
     throw new ConnectionInputError("Use browser authorization for OAuth connections.");
-  return { scope: contribution.scope, auth: contribution.auth };
+  return { scope: contribution.scope, auth: contribution.auth, fixedOrigin: fixedConnectionOrigin(contribution) };
 };
 
 const configureConnection = async (
@@ -203,9 +208,8 @@ const configureConnection = async (
   const key = connectionKey(input, contribution.scope);
   assertCredentialScope(key, input.credentialScope);
   const existing = await deps.connectionsDBService.get(key);
-  const baseUrl = validateBaseUrl(input.baseUrl);
+  const { baseUrl, origin } = configurationEndpoint(input.baseUrl, contribution.fixedOrigin);
   const global = key.projectId === null;
-  const origin = new URL(baseUrl).origin;
   const choice = global ? null : await resolveCredentialChoice(deps, key, input.credentialScope, origin);
   const credentialProjectId = choice?.projectId ?? null;
   const previous = choice?.credential;

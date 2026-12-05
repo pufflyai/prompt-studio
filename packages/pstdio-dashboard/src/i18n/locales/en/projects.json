@@ -101,6 +101,7 @@
         "globalScope": "Shared across all local projects on this device.",
         "endpoint": "Endpoint",
         "credential": "Credential",
+        "apiToken": "API token",
         "credentialUnchanged": "Leave blank to keep the current credential",
         "credentialRequired": "Enter a credential",
         "connected": "Authenticated",

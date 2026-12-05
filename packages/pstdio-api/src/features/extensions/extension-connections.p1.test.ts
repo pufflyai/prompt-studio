@@ -14,7 +14,7 @@ let previousFetch: typeof fetch;
 let previousPstdioHome: string | undefined;
 let previousDefaultExtensions: string | undefined;
 
-const writeConnectionExtension = (root: string, scope: "project" | "global") => {
+const writeConnectionExtension = (root: string, scope: "project" | "global", endpoint?: string) => {
   const extensionRoot = join(root, "extensions", "connection-test");
   mkdirSync(extensionRoot, { recursive: true });
   writeFileSync(
@@ -36,7 +36,11 @@ const writeConnectionExtension = (root: string, scope: "project" | "global") => 
         label: "Control plane",
         transport: "http",
         scope: "${scope}",
-        auth: { type: "bearer" },
+        ${
+          endpoint
+            ? `baseUrl: ${JSON.stringify(endpoint)}, auth: { type: "header", headerName: "Cookie", valuePrefix: "token=" },`
+            : 'auth: { type: "bearer" },'
+        }
         allowedMethods: ["GET"],
         allowedPathPrefixes: ["/v1/workspaces"],
         check: { method: "GET", path: "/v1/workspaces/health" },
@@ -189,6 +193,60 @@ test.each([
     connections: [],
     savedSignIns: signIns.filter((signIn) => signIn.signInScope !== signInScope),
   });
+});
+
+test("a declared endpoint locks configuration and never uses an old different-origin credential", async () => {
+  const received: (string | null)[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      received.push(request.headers.get("cookie"));
+      return Response.json({ ok: true });
+    },
+  });
+  const oldServer = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      received.push("unexpected request to the old endpoint");
+      return Response.json({ ok: false });
+    },
+  });
+  try {
+    const { connectionPath, instanceId, projectId, runtimeRequest } = await setupConnectionRoutes();
+    const configure = (baseUrl: string, secret?: string) =>
+      runtimeRequest(connectionPath, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ baseUrl, secret }),
+      });
+    const check = () => runtimeRequest(`${connectionPath}/check`, { method: "POST" });
+    const list = async () => (await runtimeRequest(`/v1/projects/${projectId}/extension-connections`)).json();
+
+    expect((await configure(oldServer.url.origin, "old-canary")).status).toBe(200);
+    writeConnectionExtension(tempRoot, "project", server.url.origin);
+    expect(
+      (await runtimeRequest(`/v1/projects/${projectId}/extensions/${instanceId}/reload`, { method: "POST" })).status,
+    ).toBe(200);
+    expect((await configure(oldServer.url.origin, "wrong-canary")).status).toBe(400);
+    expect((await check()).status).toBe(400);
+    expect(await list()).toMatchObject({
+      connections: [{ baseUrl: `${oldServer.url.origin}/`, configured: false, lastCheck: null }],
+    });
+    expect(received).toEqual([]);
+
+    for (const token of ["token=old-format", "new-format"]) {
+      expect((await configure(server.url.origin, token)).status).toBe(200);
+      expect(await (await check()).json()).toMatchObject({ configured: true, lastCheck: { ok: true } });
+    }
+    expect((await configure(server.url.href)).status).toBe(200);
+    expect(await list()).toMatchObject({ connections: [{ configured: true, baseUrl: server.url.href }] });
+    expect(received).toEqual(["token=old-format", "token=new-format"]);
+  } finally {
+    await server.stop(true);
+    await oldServer.stop(true);
+  }
 });
 
 describe("extension connection routes", () => {

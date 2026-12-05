@@ -1,4 +1,5 @@
 import type { DeclaredExtensionConnection, HarnessProvider, WorkspaceTypeProvider } from "@pstdio/sdk/extensions";
+import { readExtensionConnectionOrigin } from "pstdio-api-contracts/extension-host";
 import type {
   NormalizedExtension,
   RuntimeConnectionRecord,
@@ -53,6 +54,12 @@ const normalizeHarnessParams = (schema: unknown) => {
   return { params, invalidParams };
 };
 
+const isValidConnectionTransport = (connection: DeclaredExtensionConnection) => {
+  if (connection.transport === "http")
+    return Array.isArray(connection.allowedMethods) && Array.isArray(connection.allowedPathPrefixes);
+  return connection.transport === "mcp" && connection.auth?.type === "oauth" && Array.isArray(connection.allowedTools);
+};
+
 const registerConnections = (ext: NormalizedExtension, source: LoadedExtensionSource, runtime: Accumulator) => {
   const connections = uniqueContributions({
     ext,
@@ -64,16 +71,36 @@ const registerConnections = (ext: NormalizedExtension, source: LoadedExtensionSo
   for (const connection of connections) {
     if (!isRecord(connection) || typeof connection.id !== "string" || !isLocalizableString(connection.label)) continue;
     if (connection.scope !== undefined && connection.scope !== "project" && connection.scope !== "global") continue;
-    if (connection.transport === "http") {
-      if (!Array.isArray(connection.allowedMethods) || !Array.isArray(connection.allowedPathPrefixes)) continue;
-    } else if (connection.transport === "mcp") {
-      if (connection.auth?.type !== "oauth" || !Array.isArray(connection.allowedTools)) continue;
-    } else {
+    if (!isValidConnectionTransport(connection)) continue;
+    const auth = connection.auth;
+    if (auth?.type !== "bearer" && auth?.type !== "header" && auth?.type !== "oauth") {
+      runtime.diagnostics.push(
+        createDiagnostic({
+          code: "invalid_connection_auth",
+          message: `Connection "${connection.id}" must declare a supported authentication type.`,
+          extensionId: ext.id,
+          sourcePath: source.sourcePath,
+        }),
+      );
+      continue;
+    }
+    const tokenHttp = connection.transport === "http" && auth.type !== "oauth";
+    const baseUrl = tokenHttp && "baseUrl" in connection ? connection.baseUrl : undefined;
+    const origin = readExtensionConnectionOrigin(baseUrl);
+    if (baseUrl !== undefined && !origin) {
+      runtime.diagnostics.push(
+        createDiagnostic({
+          code: "invalid_connection_origin",
+          message: `Connection "${connection.id}" baseUrl must be an HTTPS or loopback HTTP origin without a path, query, or fragment.`,
+          extensionId: ext.id,
+          sourcePath: source.sourcePath,
+        }),
+      );
       continue;
     }
     const record: RuntimeConnectionRecord = {
       ...contributionRecordBase(ext, source, "connection", connection.id),
-      contribution: connection as RuntimeConnectionRecord["contribution"],
+      contribution: { ...connection, ...(origin && { baseUrl: origin }) } as RuntimeConnectionRecord["contribution"],
     };
     runtime.connections.push(record);
   }

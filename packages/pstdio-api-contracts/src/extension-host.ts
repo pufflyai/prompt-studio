@@ -5,6 +5,17 @@ export * from "./extension-identity.ts";
 export { createExtensionUpgradePool } from "./extension-upgrade-pool.ts";
 export * from "./extension-webview-path.ts";
 
+export const isLoopbackExtensionConnectionHost = (hostname: string) =>
+  hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "::1";
+
+export const readExtensionConnectionOrigin = (value: unknown) => {
+  if (typeof value !== "string") return undefined;
+  const url = URL.parse(value);
+  if (!url || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return undefined;
+  if (url.protocol === "https:" || (url.protocol === "http:" && isLoopbackExtensionConnectionHost(url.hostname)))
+    return url.origin;
+};
+
 export const extensionUpgradeNeedsReviewCode = "extension_upgrade_needs_review";
 
 export const selectExtensionUpgradeCandidates = <

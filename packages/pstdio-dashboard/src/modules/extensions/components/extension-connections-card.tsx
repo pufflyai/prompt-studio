@@ -21,15 +21,62 @@ interface ExtensionConnectionRowProps {
   savedSignIns: SavedExtensionSignIn[] | undefined;
 }
 
+const ConnectionCredentialInput = (props: {
+  fixedEndpoint: boolean;
+  saved: boolean;
+  value: string;
+  onChange: (value: string) => void;
+}) => {
+  const { fixedEndpoint, saved, value, onChange } = props;
+  const { t } = useTranslation("projects");
+  const credentialLabel = t(
+    fixedEndpoint
+      ? "projectSettings.extensionsPanel.connections.apiToken"
+      : "projectSettings.extensionsPanel.connections.credential",
+  );
+  const savedCredentialPlaceholder = fixedEndpoint
+    ? "****"
+    : t("projectSettings.extensionsPanel.connections.credentialUnchanged");
+  return (
+    <Stack gap="2xs">
+      <Text textStyle="label/XS/medium">{credentialLabel}</Text>
+      <Input
+        aria-label={credentialLabel}
+        value={value}
+        type="password"
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={
+          saved ? savedCredentialPlaceholder : t("projectSettings.extensionsPanel.connections.credentialRequired")
+        }
+      />
+    </Stack>
+  );
+};
+
+const activeConnection = (fixedOrigin: string | undefined, configured: ExtensionConnectionRecord | undefined) => {
+  if (!fixedOrigin || !configured) return configured;
+  try {
+    if (new URL(configured.baseUrl).origin === fixedOrigin) return configured;
+  } catch {
+    return undefined;
+  }
+};
+
 const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
   const { projectId, definition, configured, savedSignIns } = props;
   const { showError, errorNotice, clearError } = useActionError();
   const { t } = useTranslation("projects");
   const connection = useExtensionConnectionActions(projectId, definition);
   const [draftUrl, setBaseUrl] = useState<string>();
-  const baseUrl = draftUrl ?? configured?.baseUrl ?? "";
+  const baseUrl = definition.baseUrl ?? draftUrl ?? configured?.baseUrl ?? "";
+  const fixedEndpoint = definition.baseUrl !== undefined;
+  const active = activeConnection(definition.baseUrl, configured);
   const [secret, setSecret] = useState("");
-  const savedSignIn = findSavedExtensionSignIn(savedSignIns, definition, configured?.baseUrl);
+  const signIns = fixedEndpoint
+    ? (savedSignIns ?? []).filter((signIn) => findSavedExtensionSignIn([signIn], definition, signIn.origin))
+    : [findSavedExtensionSignIn(savedSignIns, definition, configured?.baseUrl)].filter(
+        (signIn) => signIn !== undefined,
+      );
 
   const notifyError = (error: Error) =>
     showError({
@@ -63,47 +110,42 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
           </Text>
         )}
 
-        <Text textStyle="label/XS" color={configured?.configured ? "fg.success" : "fg.muted"}>
-          {configured?.configured
+        <Text textStyle="label/XS" color={active?.configured ? "fg.success" : "fg.muted"}>
+          {active?.configured
             ? t("projectSettings.extensionsPanel.connections.connected")
             : t("projectSettings.extensionsPanel.connections.notConnected")}
-          {configured?.lastCheck
+          {active?.lastCheck
             ? ` · ${t(
-                configured.lastCheck.ok
+                active.lastCheck.ok
                   ? "projectSettings.extensionsPanel.connections.lastCheckOk"
                   : "projectSettings.extensionsPanel.connections.lastCheckFailed",
-                { status: configured.lastCheck.status ?? "—" },
+                { status: active.lastCheck.status ?? "—" },
               )}`
             : ""}
         </Text>
       </Stack>
 
-      <Stack gap="2xs">
-        <Text textStyle="label/XS/medium">{t("projectSettings.extensionsPanel.connections.endpoint")}</Text>
-        <Input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://" />
-      </Stack>
-      <Stack gap="2xs">
-        <Text textStyle="label/XS/medium">{t("projectSettings.extensionsPanel.connections.credential")}</Text>
-        <Input
-          value={secret}
-          type="password"
-          onChange={(event) => setSecret(event.target.value)}
-          placeholder={
-            configured?.configured
-              ? t("projectSettings.extensionsPanel.connections.credentialUnchanged")
-              : t("projectSettings.extensionsPanel.connections.credentialRequired")
-          }
-        />
-      </Stack>
+      {!fixedEndpoint && (
+        <Stack gap="2xs">
+          <Text textStyle="label/XS/medium">{t("projectSettings.extensionsPanel.connections.endpoint")}</Text>
+          <Input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://" />
+        </Stack>
+      )}
+      <ConnectionCredentialInput
+        fixedEndpoint={fixedEndpoint}
+        saved={Boolean(active?.configured)}
+        value={secret}
+        onChange={setSecret}
+      />
 
       <HStack gap="xs" flexWrap="wrap">
         <Button
           size="2xs"
           onClick={handleConfigure}
-          disabled={connection.busy || !baseUrl || (!configured?.configured && !secret)}
+          disabled={connection.busy || !baseUrl || (!secret && (fixedEndpoint || !active?.configured))}
           loading={connection.phase === "configure"}
         >
-          {configured?.configured
+          {active?.configured
             ? t("projectSettings.extensionsPanel.connections.reconnect")
             : t("projectSettings.extensionsPanel.connections.connect")}
         </Button>
@@ -111,7 +153,7 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
           <Button
             size="2xs"
             variant="outline"
-            disabled={connection.busy || !configured?.configured}
+            disabled={connection.busy || !active?.configured}
             loading={connection.phase === "check"}
             onClick={() => {
               clearError();
@@ -121,7 +163,7 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
             {t("projectSettings.extensionsPanel.connections.check")}
           </Button>
         )}
-        {configured?.configured && definition.scope !== "global" && (
+        {configured && definition.scope !== "global" && (
           <Button
             size="2xs"
             variant="outline"
@@ -135,8 +177,9 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
             {t("projectSettings.extensionsPanel.connections.disconnectProject")}
           </Button>
         )}
-        {savedSignIn && (
+        {signIns.map((savedSignIn) => (
           <Button
+            key={savedSignIn.origin}
             size="2xs"
             variant="destructive"
             loading={connection.phase === "revoke"}
@@ -149,8 +192,9 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
             {definition.scope === "global"
               ? t("projectSettings.extensionsPanel.connections.revokeSignIn")
               : t("projectSettings.extensionsPanel.connections.revokeSharedSignIn")}
+            {fixedEndpoint && savedSignIn.origin !== baseUrl ? ` (${savedSignIn.origin})` : ""}
           </Button>
-        )}
+        ))}
       </HStack>
     </Stack>
   );
@@ -170,7 +214,7 @@ export const ExtensionConnectionsCard = (props: { projectId: string; definitions
         </Text>
       </Stack>
       {definitions.map((definition) => {
-        const key = JSON.stringify([connections.authority, projectId, definition.id]);
+        const key = JSON.stringify([connections.authority, projectId, definition.id, definition.baseUrl]);
         if (definition.authType === "oauth")
           return (
             <ExtensionOAuthConnectionRow
