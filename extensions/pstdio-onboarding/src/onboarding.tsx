@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, TriangleAlert } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type extensions, harnessChoices } from "./catalog";
+import { harnessChoices, type WorkExtensionInventory } from "./catalog";
 import { HarnessChoices, WorkChoices } from "./choices";
 import type { OnboardingHarness, OnboardingInfo, OnboardingState, OnboardingWorkArea, UpdateOnboarding } from "./types";
 
@@ -49,7 +49,7 @@ export const OnboardingLoadError = (props: OnboardingLoadErrorProps) => {
 };
 
 interface OnboardingProps {
-  extensionChoices?: typeof extensions;
+  extensionInventory: WorkExtensionInventory;
   harnessIcons?: Partial<Record<OnboardingHarness, string>>;
   info: OnboardingInfo;
   update: (request: UpdateOnboarding) => Promise<OnboardingState>;
@@ -115,11 +115,6 @@ export const Onboarding = (props: OnboardingProps) => {
       <Box flex="1" p="0" minH="0">
         <ScrollArea h="full" viewportRef={viewport}>
           <Stack p="md" gap="lg">
-            {step === "work" && (
-              <Text textStyle="paragraph/S/regular" color="fg.muted">
-                {t("onboarding.subtitle")}
-              </Text>
-            )}
             {step === "harnesses" ? (
               <HarnessChoices
                 icons={props.harnessIcons}
@@ -132,9 +127,8 @@ export const Onboarding = (props: OnboardingProps) => {
               />
             ) : (
               <WorkChoices
-                choices={props.extensionChoices}
+                inventory={props.extensionInventory}
                 disabled={saving}
-                installed={info.installedExtensions}
                 selected={workAreas}
                 onChange={setWorkAreas}
               />

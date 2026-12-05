@@ -195,6 +195,27 @@ describe("startup default extensions", () => {
     }
   });
 
+  test("adopts a preinstalled Terminal for a legacy project when Terminal is optional", async () => {
+    process.env.PSTDIO_HOME = join(tempRoot, "home-optional-terminal-upgrade");
+    process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
+    const handle = await createTestApp({ storageRoot: join(tempRoot, "optional-terminal-upgrade-storage") });
+    try {
+      const project = await handle.deps.projectService.create({ name: "Project from before Terminal extraction" });
+      writeExtension(join(process.env.PSTDIO_HOME, "extensions/pstdio-terminal"), "pstdio-terminal");
+      delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
+      const background: Promise<void>[] = [];
+      await runStartupTasks(handle.deps, undefined, { onBackgroundTask: (task) => background.push(task) });
+      await Promise.all(background);
+      const extensions = await handle.deps.extensionService.listProjectExtensionInstances(project.id);
+      const terminal = extensions.find(
+        ({ installedSource }) => installedSource.extension_id === "pstdio.pstdio-terminal",
+      );
+      expect(terminal?.instance.enabled).toBe(true);
+    } finally {
+      await handle.close();
+    }
+  });
+
   test("releases tracked default extension preparation when runtime startup is aborted", async () => {
     process.env.PSTDIO_HOME = join(tempRoot, "home-aborted-defaults");
     process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";

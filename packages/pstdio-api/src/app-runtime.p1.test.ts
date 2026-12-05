@@ -219,11 +219,16 @@ describe("runtime authentication", () => {
   test("allows only exact-origin credentialed preflights", async () => {
     const exact = await handle.app.request(`${runtimeOrigin}/v1/projects`, {
       method: "OPTIONS",
-      headers: { origin: runtimeOrigin, "access-control-request-method": "GET" },
+      headers: {
+        origin: runtimeOrigin,
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "content-type, prefer",
+      },
     });
     expect(exact.status).toBe(204);
     expect(exact.headers.get("access-control-allow-origin")).toBe(runtimeOrigin);
     expect(exact.headers.get("access-control-allow-credentials")).toBe("true");
+    expect(exact.headers.get("access-control-allow-headers")?.split(", ")).toContain("prefer");
 
     const foreign = await handle.app.request(`${runtimeOrigin}/v1/projects`, {
       method: "OPTIONS",

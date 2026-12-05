@@ -5,6 +5,7 @@ import { workspaceResponseSchema } from "../../workspaces/dto";
 import { toExtensionWorkspace } from "../../workspaces/extension-workspace";
 import { rootProviderId } from "../../workspaces/workspace-provider-service";
 import type { ProjectsRouteDeps } from "../deps";
+import { recordNewProjectExtensionDefaults } from "../project-extension-setup";
 import { initializeProjectWorkspace, resolveInitialWorkspace, withFolderCreation } from "../project-folder";
 
 const response = {
@@ -69,7 +70,9 @@ export const bindEnvironmentHandler =
           await deps.accountService.withProjectMembership(id, async () => {
             if (await deps.projectService.get(id)) return;
             await deps.accountService.forgetLocalProject(id);
-            await deps.projectService.create({ id, name: input.name });
+            await deps.projectService.create({ id, name: input.name }, (project) =>
+              recordNewProjectExtensionDefaults(deps, project.id),
+            );
           });
         // Workspace provisioning owns paths and config. Shared workbench identity never
         // carries a default folder or another environment's workspace ID.
