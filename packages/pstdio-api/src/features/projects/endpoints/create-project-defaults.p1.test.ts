@@ -5,18 +5,18 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import * as defaultInstallQueue from "../../extensions/default-extension-install-queue";
-import * as defaultExtensions from "../../extensions/default-extensions";
+import * as provisioning from "../../workspaces/provision-coordinator";
 
 test("acknowledges a new local project for onboarding while its workspace is still initializing", async () => {
   const folder = await mkdtemp(join(tmpdir(), "early-project-setup-"));
   const handle = await createTestApp();
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
-  const installDefaults = defaultExtensions.installRepoDefaultExtensions;
-  const install = spyOn(defaultExtensions, "installRepoDefaultExtensions").mockImplementation(async (input) => {
+  const runProvisioning = provisioning.runWorkspaceProvisioning;
+  const provision = spyOn(provisioning, "runWorkspaceProvisioning").mockImplementation(async (...args) => {
     entered.resolve();
     await release.promise;
-    return installDefaults(input);
+    return runProvisioning(...args);
   });
   const request = async () =>
     handle.app.request("/v1/projects", {
@@ -40,11 +40,11 @@ test("acknowledges a new local project for onboarding while its workspace is sti
     expect(reopened.status).toBe(200);
     expect(await reopened.json()).toMatchObject({ id: project.id, created: false });
     expect(await handle.deps.workspaceService.getDefault(project.id)).toMatchObject({ initializing: false });
-    expect(install).toHaveBeenCalledTimes(1);
+    expect(provision).toHaveBeenCalledTimes(1);
   } finally {
     release.resolve();
     await Promise.allSettled([opening, reopening]);
-    install.mockRestore();
+    provision.mockRestore();
     await handle.close();
     await rm(folder, { recursive: true, force: true });
   }

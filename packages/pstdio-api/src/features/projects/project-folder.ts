@@ -98,7 +98,6 @@ const initializeLocalProjectWorkspace = async (
       const setupError = await extensionSetupError(setupExtensions);
       if (setupError) throw new Error(setupError);
     });
-    options.onSetupAvailable?.();
     const defaults = await traceSetupPhase("project.defaults", context, () =>
       resolveDefaultExtensionsConfig(process.env),
     );
@@ -125,6 +124,8 @@ const initializeLocalProjectWorkspace = async (
       await deps.workspaceService.updateProviderProjection(workspace.id, { provider_params_json: params });
     }
     deps.extensionRuntimeCatalog.invalidate({ projectId, reason: "runtime_refresh" });
+    // Onboarding reads its foundation inventory and Home as soon as the project is published.
+    options.onSetupAvailable?.();
     await traceSetupPhase("project.files", context, () => restoreProjectArtifacts(deps, projectId, workspace.id));
     const provisioned = await traceSetupPhase("project.provision", context, () =>
       runWorkspaceProvisioning(deps, { projectId, workspace, repoPath: rootPath }),

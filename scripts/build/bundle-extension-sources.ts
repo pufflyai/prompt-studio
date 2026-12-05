@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { BundledExtensionSources } from "pstdio-extensions/distribution";
+import type { BundledExtensionSources, ExtensionCatalog } from "pstdio-extensions/distribution";
 import { buildReleaseRuntimeArtifact } from "./release-runtime-artifact";
 
 import { extensionSourceGit, extensionSourceRevision } from "./extension-source-revision";
@@ -21,9 +21,7 @@ export const bundleExtensionSources = async (root: string) => {
   const repositoryData = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
   const repository = typeof repositoryData.repository === "string" ? repositoryData.repository : repositoryData.repository.url;
   const normalizeUrl = (url: string) => url.replace(/^git\+/, "").replace(/\.git\/?$/, "").replace(/\/$/, "");
-  const catalog = JSON.parse(await readFile(join(root, "packages/pstdio-api/files/extension-catalog.json"), "utf8")) as {
-    extensions: Array<{ installName: string; extensionId?: string; icon?: string; bundleSource?: boolean; origin: { url: string; path: string; ref: string } }>;
-  };
+  const catalog = JSON.parse(await readFile(join(root, "packages/pstdio-api/files/extension-catalog.json"), "utf8")) as ExtensionCatalog;
   const destination = join(root, "packages/pstdio/files/extension-sources");
   await rm(destination, { recursive: true, force: true });
   await mkdir(destination, { recursive: true });

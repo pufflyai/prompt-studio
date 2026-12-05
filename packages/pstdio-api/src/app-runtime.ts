@@ -189,7 +189,8 @@ export const createAppCloser = (input: {
       // A vacuum holds PGlite's only thread, so database cleanup stops before any other part waits on it.
       const deadRowCleanupStopped = traceShutdownPhase("dead_row_cleanup", () => input.stopDeadRowCleanup());
       deadRowCleanupStopped.catch(() => {});
-      await traceShutdownPhase("project_setup", input.drainProjectSetups);
+      const setupsStopped = traceShutdownPhase("project_setup", input.drainProjectSetups);
+      setupsStopped.catch(() => {});
       const hooksStopped = traceShutdownPhase("session_hooks", () => input.closeSessionHooks());
       // A session hook can wait for a child owned by its extension. Stop those children while hooks drain.
       const processesStopped = traceShutdownPhase("extension_processes", () => input.extensionProcessOwners.dispose());
@@ -237,6 +238,8 @@ export const createAppCloser = (input: {
         clearInterval(input.notificationWakeTimer);
         input.unsubscribeExtensionEvents();
         await installationsStopped;
+        // Provisioning hooks can wait on their extension-owned subprocesses and preparation.
+        await setupsStopped;
         await traceShutdownPhase("extension_runtime", () => input.extensionRuntime.dispose());
         await traceShutdownPhase("artifact_mounts", () => input.artifactMountWatch.dispose());
         await traceShutdownPhase("extension_scheduler", () => input.extensionScheduler.dispose());
@@ -250,7 +253,7 @@ export const createAppCloser = (input: {
         recordFailure(error);
       } finally {
         // A part that fails to stop must not leave PGlite open (lessons 0002 and 0014).
-        for (const result of await Promise.allSettled([hooksStopped, installationsStopped])) {
+        for (const result of await Promise.allSettled([hooksStopped, installationsStopped, setupsStopped])) {
           if (result.status === "rejected") recordFailure(result.reason);
         }
         await nativeDocumentsStopped.catch(recordFailure);
