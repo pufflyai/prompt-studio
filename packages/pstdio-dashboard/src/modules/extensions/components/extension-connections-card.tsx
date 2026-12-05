@@ -54,7 +54,12 @@ const ConnectionCredentialInput = (props: {
 };
 
 const activeConnection = (fixedOrigin: string | undefined, configured: ExtensionConnectionRecord | undefined) => {
-  if (!fixedOrigin || (configured && URL.parse(configured.baseUrl)?.origin === fixedOrigin)) return configured;
+  if (!fixedOrigin || !configured) return configured;
+  try {
+    if (new URL(configured.baseUrl).origin === fixedOrigin) return configured;
+  } catch {
+    return undefined;
+  }
 };
 
 const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {

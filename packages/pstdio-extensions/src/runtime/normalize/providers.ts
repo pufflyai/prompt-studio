@@ -72,7 +72,19 @@ const registerConnections = (ext: NormalizedExtension, source: LoadedExtensionSo
     if (!isRecord(connection) || typeof connection.id !== "string" || !isLocalizableString(connection.label)) continue;
     if (connection.scope !== undefined && connection.scope !== "project" && connection.scope !== "global") continue;
     if (!isValidConnectionTransport(connection)) continue;
-    const tokenHttp = connection.transport === "http" && connection.auth.type !== "oauth";
+    const auth = connection.auth;
+    if (auth?.type !== "bearer" && auth?.type !== "header" && auth?.type !== "oauth") {
+      runtime.diagnostics.push(
+        createDiagnostic({
+          code: "invalid_connection_auth",
+          message: `Connection "${connection.id}" must declare a supported authentication type.`,
+          extensionId: ext.id,
+          sourcePath: source.sourcePath,
+        }),
+      );
+      continue;
+    }
+    const tokenHttp = connection.transport === "http" && auth.type !== "oauth";
     const baseUrl = tokenHttp && "baseUrl" in connection ? connection.baseUrl : undefined;
     const origin = readExtensionConnectionOrigin(baseUrl);
     if (baseUrl !== undefined && !origin) {

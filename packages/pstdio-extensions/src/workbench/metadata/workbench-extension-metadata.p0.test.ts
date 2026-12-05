@@ -220,8 +220,15 @@ describe("createWorkbenchExtensionMetadata", () => {
       allowedTools: ["read_accounts"],
     });
     const invalid = defineConnection({ ...connection, id: "invalid", baseUrl: "https://control.example.test/v1" });
-    const runtime = normalizeExtensionSources([source(defineExtension({ connections: [connection, oauth, invalid] }))]);
+    const missingAuth = {
+      ...defineConnection({ ...connection, id: "missing-auth" }),
+      auth: undefined,
+    } as unknown as typeof connection;
+    const runtime = normalizeExtensionSources([
+      source(defineExtension({ connections: [connection, oauth, invalid, missingAuth] })),
+    ]);
     expect(runtime.diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_connection_origin" }));
+    expect(runtime.diagnostics).toContainEqual(expect.objectContaining({ code: "invalid_connection_auth" }));
     const metadata = createWorkbenchExtensionMetadata({ runtime, resolveWebview: () => null });
     expect(metadata.connections).toEqual([
       {

@@ -1,8 +1,28 @@
 import { describe, expect, mock, test } from "bun:test";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { contribution, createConnectionTestService } from "./extension-connection-service.test-fixture";
+import { authenticatedHeaders } from "./extension-connection-transport";
 
 describe("extension connection transport", () => {
+  test("reserves authority headers for fixed endpoint requests", () => {
+    const fixed = { ...contribution, baseUrl: "https://control.example.test" };
+    const request = {
+      method: "GET" as const,
+      path: "/v1/workspaces",
+      headers: {
+        Host: "placeholder",
+        Forwarded: "placeholder",
+        "X-Forwarded-Host": "placeholder",
+        Accept: "text/plain",
+      },
+    };
+    const { headers } = authenticatedHeaders(fixed, request, "test-token");
+    expect(Object.fromEntries(headers)).toEqual({ accept: "text/plain", authorization: "Bearer test-token" });
+    expect(() =>
+      authenticatedHeaders({ ...fixed, auth: { type: "header", headerName: "Host" } }, request, "test-token"),
+    ).toThrow("reserves");
+  });
+
   test("does not treat an empty allowed path prefix as access to every path", async () => {
     const fetchFn = mock(async () => new Response("ok"));
     const service = createConnectionTestService(fetchFn as unknown as typeof fetch, {

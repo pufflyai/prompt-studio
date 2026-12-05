@@ -9,6 +9,7 @@ import type {
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TIMEOUT_MS = 120_000;
 const MAX_REQUEST_BYTES = 1024 * 1024;
+const AUTHORITY_HEADERS = ["host", "forwarded", "x-forwarded-host", "x-original-host"];
 export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
 const pathAllowed = (pathname: string, prefixes: readonly string[]) =>
@@ -244,6 +245,13 @@ export const authenticatedHeaders = (
 ) => {
   const secretHeader = contribution.auth.type === "header" ? contribution.auth.headerName : "authorization";
   const headers = new Headers(request.headers);
+  if (contribution.baseUrl !== undefined) {
+    if (AUTHORITY_HEADERS.includes(secretHeader.toLowerCase())) {
+      throw new ConnectionInputError("The fixed endpoint reserves the configured credential header for routing.");
+    }
+    // The URL supplies the request authority. Headers must not override it.
+    for (const header of AUTHORITY_HEADERS) headers.delete(header);
+  }
   headers.delete("authorization");
   headers.delete(secretHeader);
   const prefix = contribution.auth.type === "header" ? contribution.auth.valuePrefix : undefined;
