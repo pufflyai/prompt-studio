@@ -34,6 +34,7 @@ export const diagnosticScope = (scope: ReturnType<typeof resolveBaseScope>, prof
     quarantineBunOs: scope.quarantineBunOs.filter(
       (os) => !compatibility && os.startsWith(diagnosticPlatform === "win32" ? "windows" : "macos"),
     ),
+    quarantineNativeUi: scope.quarantineNativeUi && diagnosticPlatform === "darwin",
     harnessMatrix: scope.harnessMatrix.filter(
       (row) =>
         diagnosticPlatform === "win32" && "os" in row && typeof row.os === "string" && row.os.startsWith("windows"),

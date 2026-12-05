@@ -18,6 +18,7 @@ import { sourceCoverageArtifacts } from "./source-coverage-artifacts";
 import { discoverTestFiles, priorityFromFile } from "./test-discovery";
 import { testPlanSource } from "./test-plan-source";
 import type { TestPriority } from "./test-policy";
+import { quarantineFiles } from "./test-quarantine";
 import { createTestRuns } from "./test-runs";
 import { selectCiTests, selectEditedTests } from "./test-selection";
 import { compatibleTestTimings, type TestTimingSnapshot } from "./test-timing-snapshot";
@@ -193,6 +194,9 @@ export const resolveBaseScope = (input: CiScopeInput) => {
     toolchainMatrix: production ? productionToolchainPlatforms(releaseChannel) : [],
     windows: production && clientMatrix.some((row) => row.platform === "win32"),
     quarantineBunOs: production ? quarantineBunHosts(releaseChannel) : [],
+    quarantineNativeUi:
+      production &&
+      quarantineFiles("playwright-ui", { platform: "darwin", arch: "arm64" }).some((file) => tests.includes(file)),
     harnessMatrix: production ? harnessCliLanes(releaseChannel) : [],
     componentChecks: componentMatrix.length > 0,
     databaseTests: matrices.databaseMatrix.length > 0,
