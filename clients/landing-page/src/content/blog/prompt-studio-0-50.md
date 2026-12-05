@@ -41,9 +41,9 @@ Enable **Agent Quotas** from the extension catalog to see remaining allowance in
 
 Use **Show all** to compare agents, then open a usage forecast. The clip uses sample quota readings.
 
-## Connect an extension by signing in
+## Add browser sign-in to an extension
 
-In **Project Settings → Extensions**, select an extension that supports browser sign-in and choose **Connect** in its **Connections** section. You can reconnect or disconnect from the same place. An extension’s scheduled commands can use the authorized REST or MCP connection on the host where you signed in. [OAuth settings](https://github.com/pufflyai/prompt-studio/pull/2576), [connection guide](https://github.com/pufflyai/prompt-studio/blob/d075131765153e7ede6fd0bb956a0be1038a6a8a/documentation/references/extensions/0003-command-and-process-api.md#browser-sign-in-for-oauth).
+Extension authors can declare OAuth connections for REST APIs and MCP servers. Prompt Studio handles browser sign-in, and scheduled commands can use the authorized connection on the host where the user signed in. [OAuth settings](https://github.com/pufflyai/prompt-studio/pull/2576), [connection guide](https://github.com/pufflyai/prompt-studio/blob/d075131765153e7ede6fd0bb956a0be1038a6a8a/documentation/references/extensions/0003-command-and-process-api.md#browser-sign-in-for-oauth).
 
 Add a connection to an extension’s `connections` array to give its commands access to a specific MCP tool after sign-in.
 
@@ -71,7 +71,7 @@ const crm = defineConnection({
 
 - Reopen saved conversations even when the agent CLI is unavailable. [Saved conversations](https://github.com/pufflyai/prompt-studio/pull/2580).
 - Start typing as soon as a new Markdown note opens, toggle a focused checkbox with Enter, and keep unsaved edits if the editor reconnects. [Editor focus](https://github.com/pufflyai/prompt-studio/pull/2554), [checkboxes](https://github.com/pufflyai/prompt-studio/pull/2640), [editor reconnect](https://github.com/pufflyai/prompt-studio/pull/2648).
-- Extension panels can start loading sooner. Project Planner opens large Timelines faster and shows ticket moves as soon as you drop them. [Panel loading](https://github.com/pufflyai/prompt-studio/pull/2527), [Timeline](https://github.com/pufflyai/prompt-studio/pull/2563).
+- Extension panels can start loading sooner. Project Planner opens large Timelines faster and shows ticket moves as soon as you drop them. [Panel loading](https://github.com/pufflyai/prompt-studio/pull/2527), [Timeline loading](https://github.com/pufflyai/prompt-studio/pull/2563), [ticket moves](https://github.com/pufflyai/prompt-studio/pull/2642).
 - Open UI Canvas designs as standalone pages and keep the live viewer when switching designs. [UI Canvas](https://github.com/pufflyai/prompt-studio/pull/2641).
 - Cloud projects keep conversations readable during sync, and the Cloud status popover shows overall progress and individual transfers in one list. [Cloud sync](https://github.com/pufflyai/prompt-studio/pull/2669).
 - Retry installing an extension folder after fixing its files. On Windows, extension backends run without opening console windows. [Retry installation](https://github.com/pufflyai/prompt-studio/pull/2557), [Windows consoles](https://github.com/pufflyai/prompt-studio/pull/2658).
