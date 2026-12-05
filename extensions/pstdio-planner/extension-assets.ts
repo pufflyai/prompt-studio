@@ -1,4 +1,4 @@
-import { defineTemplate, packageAsset } from "@pstdio/sdk/extensions";
+import { defineTemplate, l10n, packageAsset } from "@pstdio/sdk/extensions";
 
 export const plannerTemplateAssets = [
   { id: "prd", title: "PRD", type: "document", path: "templates/documents/prd.template.md" },
@@ -64,6 +64,13 @@ export const plannerTemplateAssets = [
     type: "prompt",
     path: "templates/prompts/refine-ticket.prompt.md",
   },
+  {
+    id: "adversarial-review",
+    title: "Adversarial review",
+    titleKey: "templates.adversarialReview.title",
+    type: "prompt",
+    path: "templates/prompts/adversarial-review.prompt.md",
+  },
   { id: "review-code", title: "Review code", type: "prompt", path: "templates/prompts/review-code.prompt.md" },
   {
     id: "commit-message",
@@ -82,7 +89,7 @@ export const plannerTemplateAssets = [
 export const plannerTemplates = plannerTemplateAssets.map((template) =>
   defineTemplate({
     id: template.id,
-    title: template.title,
+    title: "titleKey" in template ? l10n(template.titleKey, template.title) : template.title,
     type: template.type,
     source: packageAsset(`./${template.path}`, import.meta.url),
   }),

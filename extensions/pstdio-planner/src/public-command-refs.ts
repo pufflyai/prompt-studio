@@ -98,6 +98,14 @@ export const planner = {
     { ticket: string },
     { decision: "started"; attempt: PlannerAttempt; session: { id: string } }
   >("run-attempt"),
+  startAdversarialReview: plannerCommand<
+    { ticket: string; workspaceId: string; attemptId?: string },
+    { sessionId: string }
+  >("start-adversarial-review"),
+  readAdversarialReview: plannerCommand<
+    { sessionId: string },
+    { status: string; finished: boolean; findings: string | null }
+  >("read-adversarial-review"),
   runReview: plannerCommand<
     { workspaceId: string; expectedRevision?: number },
     { review: { id: string }; session: { id: string } }
