@@ -91,7 +91,12 @@ const installName = (entry: DefaultExtensionEntry) =>
 const findRecoveryEntry = (name: "pstdio-terminal" | "workspaces", defaultExtensions: DefaultExtensionEntry[]) => {
   const configured = defaultExtensions.filter((entry) => installName(entry) === name).at(-1);
   // Recover against the bundled catalog or the operator's explicitly configured defaults.
-  if (configured || process.env.PSTDIO_DEFAULT_EXTENSIONS || process.env.PSTDIO_EXTENSION_CATALOG?.trim())
+  if (
+    configured ||
+    process.env.PSTDIO_DEFAULT_EXTENSIONS ||
+    process.env.PSTDIO_SIGNED_EXTENSION_CATALOG?.trim() ||
+    process.env.PSTDIO_EXTENSION_CATALOG?.trim()
+  )
     return configured;
   return name;
 };
