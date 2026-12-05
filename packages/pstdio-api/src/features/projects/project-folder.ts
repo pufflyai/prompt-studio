@@ -127,11 +127,14 @@ const initializeLocalProjectWorkspace = async (
     // Onboarding reads its foundation inventory and Home as soon as the project is published.
     options.onSetupAvailable?.();
     await traceSetupPhase("project.files", context, () => restoreProjectArtifacts(deps, projectId, workspace.id));
-    const provisioned = await traceSetupPhase("project.provision", context, () =>
-      runWorkspaceProvisioning(deps, { projectId, workspace, repoPath: rootPath }),
+    return await traceSetupPhase("project.provision", context, () =>
+      runWorkspaceProvisioning(deps, {
+        projectId,
+        workspace,
+        repoPath: rootPath,
+        beforeReady: () => deps.extensionRuntimeCatalog.activate(projectId),
+      }),
     );
-    await deps.extensionRuntimeCatalog.activate(projectId);
-    return provisioned;
   } catch (error) {
     return (
       (await deps.workspaceService.setSetupError(

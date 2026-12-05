@@ -139,3 +139,39 @@ test("concurrent projects open with complete defaults after a held installation"
     else process.env.PSTDIO_DEFAULT_EXTENSIONS = previous.defaults;
   }
 });
+
+test("folder setup stays pending until extension activation has settled", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "project-activation-pending-"));
+  const handle = await createTestApp();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const activate = spyOn(handle.deps.extensionRuntimeCatalog, "activate").mockImplementation(async () => {
+    entered.resolve();
+    await release.promise;
+    throw new Error("Project tools did not activate");
+  });
+  const opening = handle.app.request("/v1/projects", {
+    method: "POST",
+    headers: { "content-type": "application/json", prefer: "respond-async" },
+    body: JSON.stringify({ initial_workspace: { provider_id: "pstdio.root", params: { path: folder } } }),
+  });
+  try {
+    const response = await opening;
+    expect(response.status).toBe(201);
+    const { id } = await response.json();
+    await entered.promise;
+    expect(await handle.deps.workspaceService.getDefault(id)).toMatchObject({ initializing: true });
+    release.resolve();
+    await handle.deps.projectService.drainSetups();
+    expect(await handle.deps.workspaceService.getDefault(id)).toMatchObject({
+      initializing: false,
+      setup_error: "Project tools did not activate",
+    });
+  } finally {
+    release.resolve();
+    await handle.deps.projectService.drainSetups();
+    activate.mockRestore();
+    await handle.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});

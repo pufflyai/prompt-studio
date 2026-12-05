@@ -238,14 +238,14 @@ export const createAppCloser = (input: {
         clearInterval(input.notificationWakeTimer);
         input.unsubscribeExtensionEvents();
         await installationsStopped;
-        // Provisioning hooks can wait on their extension-owned subprocesses and preparation.
-        await setupsStopped;
         await traceShutdownPhase("extension_runtime", () => input.extensionRuntime.dispose());
         await traceShutdownPhase("artifact_mounts", () => input.artifactMountWatch.dispose());
         await traceShutdownPhase("extension_scheduler", () => input.extensionScheduler.dispose());
         await processesStopped;
         // Workers call back into host storage, so they stop before the database closes.
         await stopBackendWorkers();
+        // Provisioning hooks may be waiting in a worker. Drain their project writes before closing storage.
+        await setupsStopped;
         await traceShutdownPhase("automation", () => input.automationService.close());
         await traceShutdownPhase("terminals", () => input.terminalSupervisor.dispose());
         await preparationStopped;
@@ -253,13 +253,14 @@ export const createAppCloser = (input: {
         recordFailure(error);
       } finally {
         // A part that fails to stop must not leave PGlite open (lessons 0002 and 0014).
-        for (const result of await Promise.allSettled([hooksStopped, installationsStopped, setupsStopped])) {
+        for (const result of await Promise.allSettled([hooksStopped, installationsStopped])) {
           if (result.status === "rejected") recordFailure(result.reason);
         }
         await nativeDocumentsStopped.catch(recordFailure);
         await deadRowCleanupStopped.catch(recordFailure);
         await processesStopped.catch(recordFailure);
         await stopBackendWorkers().catch(recordFailure);
+        await setupsStopped.catch(recordFailure);
         // Final hook/worker writes still need managed-policy authority. Drain account
         // work after those writers, while its startup reads can still use the database.
         await traceShutdownPhase("account", input.closeAccount).catch(recordFailure);
