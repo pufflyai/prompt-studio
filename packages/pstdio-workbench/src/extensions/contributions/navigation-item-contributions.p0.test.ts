@@ -116,3 +116,27 @@ test.each([
   const expectedResource = resourceScope === "project" ? undefined : animation;
   expect(resources).toEqual([expectedResource, expectedResource]);
 });
+
+test("an activity-enabled item renders a dot without custom refresh events", async () => {
+  const workbench = createWorkbench();
+  registerWorkbenchExtensionNavigationItems({
+    workbench,
+    metadata: {
+      navigationTrees: [],
+      navigationItems: [
+        {
+          id: "pstdio.lab.navigation-item.lab",
+          extensionId: "pstdio.lab",
+          owner: projectOwner,
+          slot: "content",
+          label: "Lab",
+          activityRefreshEvents: [],
+          action: { kind: "page", page: { extensionId: "pstdio.lab", kind: "page", id: "lab" } },
+        },
+      ],
+    },
+  });
+  const sections = await workbench.navigationTrees.getSections(projectOwner, "content");
+  expect(sections[0].nodes[0].endContent).toBeDefined();
+  await workbench.dispose();
+});
