@@ -46,9 +46,10 @@ const toNode = (workbench: WorkbenchModuleContext, item: NavigationItem): TreeNo
   icon: item.icon,
   canHide: true,
   canReorder: true,
-  endContent: item.activityRefreshEvents?.length
-    ? createElement(NavigationActivityDot, { workbench, itemId: item.id })
-    : undefined,
+  endContent:
+    item.activityRefreshEvents !== undefined
+      ? createElement(NavigationActivityDot, { workbench, itemId: item.id })
+      : undefined,
   target: toWorkbenchNavigationTarget(item.action as ExtensionNavigationTarget, { extensionId: item.extensionId }),
 });
 

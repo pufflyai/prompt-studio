@@ -218,6 +218,6 @@ To integrate a content viewer, call `await ctx.resources.observeChange?.(resourc
 
 The first observation sets a quiet baseline. Later acknowledgements advance the reader’s position monotonically. Each account owns its baselines in its personal sync space. Signed-out use has a local baseline. Use `client.resourceChanges.query`, `read` and `acknowledge` for programmatic access. A read or a list query alone leaves the baseline untouched.
 
-For a navigation item that reports aggregate activity, `client.resourceChanges.forNavigationItem(projectId, itemId)` checks whether any of its resources have a change since the current reader last saw them. The Sessions entry uses this query across the project’s non-archived conversations.
+For a navigation item that reports aggregate activity, `client.resourceChanges.forNavigationItem(projectId, itemId)` checks whether any of its resources have a change since the current reader last saw them.
 
 *Updated at: 2026-12-03*

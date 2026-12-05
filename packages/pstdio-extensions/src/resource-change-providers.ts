@@ -21,7 +21,8 @@ export const navigationChangeProvider = (runtime: ExtensionRuntime, itemId: stri
   const commandOwner = canonicalExtensionId(activity.browseHeads.extensionId ?? owner);
   if (commandOwner !== owner) return undefined;
   const browseHeads = `${owner}.command.${activity.browseHeads.id}`;
-  if (!runtime.commands.some((command) => command.id === browseHeads)) return undefined;
+  const command = runtime.commands.find((candidate) => candidate.id === browseHeads);
+  if (!command || command.mutating || command.stream || command.confirmation) return undefined;
   const resourceOwner = canonicalExtensionId(activity.resourceKind.extensionId ?? owner);
   const resource = resourceChangeProviders(runtime).find(
     ({ extensionId, type, provider }) =>

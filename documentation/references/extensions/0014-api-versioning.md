@@ -631,9 +631,10 @@ resource behind a navigation item changed since the current reader last saw it. 
 activity. These additions share the additive API 0.6.4 step. Older hosts omit both fields and show no navigation
 activity. A navigation contribution opts in with `activity.resourceKind` and its own
 `activity.browseHeads` command. The command accepts an optional opaque `cursor` and returns
-`{ heads, nextCursor }`, where each head identifies a resource of the declared kind and its
-channel positions. The resource kind and command must belong to the same extension. The
-optional `activity.refreshEvents` and `activity.refreshFields` narrow when the workbench reads
-another page. See [changed since last seen](../sdk/0002-resources.md#changed-since-last-seen).
+`{ heads, nextCursor }`. Return at most 50 `{ resource, stamp }` heads for resources the reader
+may see. Each resource identifies the request project with `projectId` and includes its canonical
+`extensionId`, `type`, and `id`. Return `nextCursor: null` after the last page. The resource
+kind and non-mutating command must belong to the same extension. The optional
+`activity.refreshEvents` and `activity.refreshFields` narrow when the workbench checks again. See [changed since last seen](../sdk/0002-resources.md#changed-since-last-seen).
 
 *Updated at: 2026-12-05*
