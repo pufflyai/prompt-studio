@@ -43,6 +43,7 @@ export {
 export { WorkbenchNotificationHost } from "./notifications/notification-host";
 export { WorkbenchRegion } from "./region/region";
 export { WorkbenchRegionTabs } from "./region/region-tabs";
+export { WorkbenchTabWindowContext } from "./region/tab-window-context";
 export { WorkbenchWidgetHost } from "./region/widget-host";
 export { WorkbenchDataTableView } from "./renderers/data-table/lazy-data-table-view";
 export type {

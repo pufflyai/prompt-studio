@@ -38,10 +38,8 @@ export const createLocalStoragePreferencePersistence = (
       return value !== null && typeof value === "object" ? structuredClone(value) : value;
     },
     setValue: (name, value, scope) => {
-      storage.setItem(
-        key,
-        JSON.stringify({ ...readValues(), [JSON.stringify([name, scope.scope, scope.scopeId])]: value }),
-      );
+      const property = JSON.stringify([name, scope.scope, scope.scopeId]);
+      storage.setItem(key, JSON.stringify({ ...readValues(), [property]: value }), property);
       publishPreferenceStorageChange(storage, key, { name, scope });
     },
     onDidChange: (listener) => observePreferenceStorage(storage, key, listener, events),
