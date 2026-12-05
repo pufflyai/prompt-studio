@@ -72,8 +72,9 @@ const integratedCheck = async (ctx: CommandContext, path: string, attempts: Atte
   };
 };
 
-// The ticket's revision may sit on prerequisite revisions that are not on the target yet. Those are
-// delivered by the same merge; a superseded or unrelated base is not replayed.
+// The ticket's revision may sit on prerequisite revisions that are not on the target yet, directly or
+// through Planner's combined dependency commit. Those are delivered by the same merge; a superseded or
+// unrelated base is not replayed.
 const readDeliveredStack = async (
   ctx: CommandContext,
   path: string,
@@ -90,12 +91,19 @@ const readDeliveredStack = async (
   ).filter((candidate) => candidate.ticketId !== ticket.id);
   const integrated = await integratedCheck(ctx, path, [attempt, ...prerequisites], mainline);
   const stack = [attempt];
-  let base = latest(attempt).baseSha;
-  while (!(await integrated(base))) {
+  const bases = [latest(attempt).baseSha];
+  const seen = new Set<string>();
+  for (const base of bases) {
+    if (seen.has(base) || (await integrated(base))) continue;
+    seen.add(base);
     const below = prerequisites.find((candidate) => latest(candidate).headSha === base && !stack.includes(candidate));
-    if (!below) break;
-    stack.push(below);
-    base = latest(below).baseSha;
+    if (below) {
+      stack.push(below);
+      bases.push(latest(below).baseSha);
+      continue;
+    }
+    const [, ...parents] = (await git(ctx, path, ["rev-list", "--parents", "-n", "1", base])).split(" ");
+    if (parents.length > 1) bases.push(...parents);
   }
   // update-stack merges other prerequisites into a submitted revision. Its patch then carries them.
   const carried: AttemptRecord[] = [];
@@ -109,6 +117,20 @@ const readDeliveredStack = async (
       }
   }
   return { stack, carried };
+};
+
+// A later revision can remove or rework prerequisite code. Only prerequisites whose own patch is
+// already in the merged tree were delivered.
+const containsPatch = async (ctx: GitContext, path: string, attempt: AttemptRecord, merge: string) => {
+  const { baseSha, headSha } = latest(attempt);
+  const applied = await ctx.process.run({
+    command: ["git", "-C", path, "merge-tree", "--write-tree", "--merge-base", baseSha, merge, headSha],
+  });
+  if (applied.exitCode > 1) throw new Error(applied.stderr.trim() || "Could not compare prerequisite changes.");
+  return (
+    applied.exitCode === 0 &&
+    applied.stdout.trim().split("\n")[0] === (await git(ctx, path, ["rev-parse", `${merge}^{tree}`]))
+  );
 };
 
 // Applying each submitted patch (base..head) to the target, oldest first, must give exactly the
@@ -199,16 +221,18 @@ export const recordDeliveryCommand = defineCommand({
         throw new Error(
           "The delivered changes differ from the submitted revisions. Submit the rebased revision for review instead.",
         );
-      await recordSubmittedMerge(ctx, attempt, merge, { rebasedSha: rebased });
+      const delivered = [attempt];
       for (const prerequisite of [...stack.slice(1), ...carried])
-        await recordSubmittedMerge(ctx, prerequisite, merge, { deliveredWith: attemptId(attempt) });
+        if (await containsPatch(ctx, path, prerequisite, merge)) delivered.push(prerequisite);
+      await recordSubmittedMerge(ctx, attempt, merge, { rebasedSha: rebased });
+      for (const prerequisite of delivered.slice(1)) await recordSubmittedMerge(ctx, prerequisite, merge);
       return {
         ticket: ticket.shorthand,
         workspaceId,
         submittedSha: latest(attempt).headSha,
         rebasedSha: rebased,
         mergeSha: merge,
-        deliveredTickets: [...stack, ...carried].map((value) => value.ticketShorthand),
+        deliveredTickets: delivered.map((value) => value.ticketShorthand),
       };
     });
   },

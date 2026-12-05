@@ -498,3 +498,76 @@ test("a local delivery accepts a clean dependent of a prerequisite whose deliver
     await f.cleanup();
   }
 }, 20_000);
+
+const twoPrerequisites = async () => {
+  const f = await stackSubmissionFixture();
+  await f.ticket("Pone");
+  await f.ticket("Ptwo");
+  await f.ticket("Alpha", ["Pone", "Ptwo"]);
+  await f.ticket("Child", ["Alpha"]);
+  await f.git("checkout", "-b", "pone");
+  const pone = await f.commit("pone.txt");
+  await f.git("checkout", "-b", "ptwo", f.base);
+  const ptwo = await f.commit("ptwo.txt");
+  await putSubmitted(f, "Pone", [revision(f.base, pone)]);
+  await putSubmitted(f, "Ptwo", [revision(f.base, ptwo)]);
+  return f;
+};
+
+const deliverRebased = async (f: Awaited<ReturnType<typeof stackSubmissionFixture>>, branch: string) => {
+  await f.git("checkout", "main");
+  await f.commit(`main-${branch}.txt`);
+  await f.git("checkout", "-b", `${branch}-rebased`, branch);
+  await f.git("rebase", "main");
+  const rebased = await f.git("rev-parse", "HEAD");
+  await f.git("checkout", "main");
+  await f.git("merge", "--no-ff", "--no-edit", `${branch}-rebased`);
+  return { rebased, merge: await f.git("rev-parse", "HEAD") };
+};
+
+test("a local delivery follows Planner's combined dependency base", async () => {
+  const f = await twoPrerequisites();
+  try {
+    // prepareDependencyBase combines unmerged prerequisites into one base commit.
+    await f.git("checkout", "-b", "alpha", f.base);
+    await f.git("merge", "--no-ff", "--no-edit", "pone");
+    await f.git("merge", "--no-ff", "--no-edit", "ptwo");
+    const combined = await f.git("rev-parse", "HEAD");
+    const alpha = await f.commit("alpha.txt");
+    await putSubmitted(f, "Alpha", [revision(combined, alpha)]);
+    const { rebased, merge } = await deliverRebased(f, "alpha");
+
+    const recorded = await recordDeliveryCommand.run(f.ctx, {
+      ticket: "Alpha",
+      rebasedSha: rebased,
+      mergeSha: merge,
+      target: "main",
+    });
+    expect(recorded.deliveredTickets.toSorted()).toEqual(["Alpha", "Pone", "Ptwo"]);
+  } finally {
+    await f.cleanup();
+  }
+}, 20_000);
+
+test("a local delivery does not record a prerequisite whose code the delivered revision removed", async () => {
+  const f = await twoPrerequisites();
+  try {
+    await f.git("checkout", "-b", "alpha", f.base);
+    await f.git("merge", "--no-ff", "--no-edit", "pone");
+    await f.git("rm", "-q", "pone.txt");
+    await f.git("commit", "-m", "remove pone");
+    const alpha = await f.commit("alpha.txt");
+    await putSubmitted(f, "Alpha", [revision(f.base, alpha)]);
+    const { rebased, merge } = await deliverRebased(f, "alpha");
+
+    const recorded = await recordDeliveryCommand.run(f.ctx, {
+      ticket: "Alpha",
+      rebasedSha: rebased,
+      mergeSha: merge,
+      target: "main",
+    });
+    expect(recorded.deliveredTickets).toEqual(["Alpha"]);
+  } finally {
+    await f.cleanup();
+  }
+}, 20_000);
