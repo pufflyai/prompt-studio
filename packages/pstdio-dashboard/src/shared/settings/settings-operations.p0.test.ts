@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { Settings, UpdateSettingsInput } from "@pstdio/sdk/api";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { getWorkbenchOperations } from "@pstdio/workbench";
+import { getWorkbenchOperations } from "../../workbench/model/registries/mutations/operations";
 import { createSettingsOperations } from "./settings-operations";
 
 const initial: Settings = {

@@ -1,8 +1,8 @@
 import { Button, Dialog, HStack, Portal, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage, SimpleCard, SimpleCardBody } from "@pstdio/ui";
-import { WorkbenchIcon } from "@pstdio/workbench/react";
 import { useRef, useSyncExternalStore } from "react";
 import type { DesktopActivity, DesktopActivityItem, DesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
+import { WorkbenchIcon } from "../../workbench/shell/shared/icon";
 import { type DesktopQuitChoice, getDesktopQuitDecision } from "./desktop-quit-decision";
 
 interface DesktopQuitConfirmationDialogProps {

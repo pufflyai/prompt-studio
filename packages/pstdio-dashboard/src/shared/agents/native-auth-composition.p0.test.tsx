@@ -1,16 +1,14 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
-import {
-  emptyWorkbenchExtensionMetadata,
-  type NativeChatHostProps,
-  registerWorkbenchExtensionContributions,
-} from "@pstdio/workbench/extensions";
-import { WorkbenchThemeProvider } from "@pstdio/workbench/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
 import i18n from "@/i18n/config";
+import { emptyWorkbenchExtensionMetadata } from "../../workbench/extension-host/contributions/extension-contributions";
+import { registerWorkbenchExtensionContributions } from "../../workbench/extension-host/host/workbench-extension-host";
+import { createWorkbench } from "../../workbench/model";
+import type { NativeChatHostProps } from "../../workbench/renderers/chat/native-chat-host";
+import { WorkbenchThemeProvider } from "../../workbench/shell/theme/workbench-theme-provider";
 import { useNativeHarnessAccount } from "./use-native-harness-account";
 
 const renderAccount = async (

@@ -1,13 +1,14 @@
 import { IconButton, Stack } from "@chakra-ui/react";
 import { contributionRefId } from "@pstdio/sdk/extensions";
 import { Tooltip } from "@pstdio/ui";
-import { runUserAction } from "@pstdio/workbench";
-import { useWorkbenchStore, WorkbenchIcon, type WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
 import { useEffect, useState } from "react";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { resolveLocalizableString } from "@/shared/extensions/extension-localization";
 import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { runUserAction, type WorkbenchPanelRenderInput } from "../../../workbench/model";
+import { WorkbenchIcon } from "../../../workbench/shell/shared/icon";
+import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
 
 const placementRank = { first: 0, default: 1, last: 2 } as const;
 

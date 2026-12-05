@@ -144,7 +144,7 @@ export const layerStyles = defineLayerStyles({
         ...dropDot,
         position: "relative",
         height: "12",
-        borderRadius: "full",
+        borderRadius: "pill",
         bg: "transparent",
         boxShadow: "none",
       },

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createWorkbench, matchesContextExpression, workbenchBreadcrumbLocationMenuPath } from "@pstdio/workbench";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import { createWorkbench, matchesContextExpression, workbenchBreadcrumbLocationMenuPath } from "../../workbench/model";
 import { registerCopyPageLink } from "./copy-page-link";
 import { createHeadersModule } from "./module";
 

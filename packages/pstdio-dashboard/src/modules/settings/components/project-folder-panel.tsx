@@ -1,8 +1,6 @@
 import { Button, Dialog, Stack } from "@chakra-ui/react";
 import { workbenchCommands } from "@pstdio/sdk/extensions";
 import { ParamEditor } from "@pstdio/ui/param-editor";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { useSettingsChanges } from "@pstdio/workbench/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getApiClient } from "@/lib/api";
@@ -12,6 +10,8 @@ import { useProjectNameOperations } from "@/shared/projects/project-name-operati
 import { useProjectSetupPending } from "@/shared/projects/project-setup-requests";
 import { ProjectSetupStatus } from "@/shared/projects/project-setup-status";
 import { useProject } from "@/shared/projects/use-project";
+import type { WorkbenchCore } from "../../../workbench/model";
+import { useSettingsChanges } from "../../../workbench/shell/settings/settings-page-context";
 
 export const ProjectFolderPanel = (props: { projectId?: string; workbench: WorkbenchCore }) => {
   const { projectId, workbench } = props;

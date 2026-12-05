@@ -1,12 +1,12 @@
-import type { WorkbenchModuleContribution } from "@pstdio/workbench";
 import { subscribeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
+import { createDashboardWorkspaces } from "@/shared/workspaces/dashboard-workspaces";
 import {
   configuredRelatedOpenings,
   configuredResourceOpener,
   openDashboardResource,
-} from "@/shared/workbench/resource-openers";
-import { createDashboardWorkspaces } from "@/shared/workspaces/dashboard-workspaces";
+} from "@/workbench/navigation/resource-openers";
+import type { WorkbenchModuleContribution } from "../../workbench/model";
 import { registerWorkspaceHostActions } from "./workspace-host-actions";
 import { watchOpenWorkspaceResource } from "./workspace-resource-sync";
 

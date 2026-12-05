@@ -7,7 +7,7 @@ import { TimelinePresentationProvider } from "./timeline-presentation";
 import { timelineInitialState } from "./timeline-query";
 
 const meta: CanvasMeta<typeof TimelineDisplayMenu> = {
-  title: "Extensions/Planner/Timeline display",
+  title: "Extensions/Project Planner/Timeline display",
   component: TimelineDisplayMenu,
   decorators: [
     (Story) => (

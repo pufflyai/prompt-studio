@@ -1,9 +1,9 @@
 import { Box, IconButton, Stack } from "@chakra-ui/react";
 import { AlertMessage, DeleteConfirmationModal, SettingsContentSkeleton } from "@pstdio/ui";
 import { CodeEditor } from "@pstdio/ui/diff";
-import { SettingsHeaderContent, useSettingsChanges } from "@pstdio/workbench/react";
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SettingsHeaderContent, useSettingsChanges } from "../../../workbench/shell/settings/settings-page-context";
 import type { ProjectTemplateAsset } from "../data/template-provider-api";
 import { useTemplateEditor } from "../data/use-templates";
 

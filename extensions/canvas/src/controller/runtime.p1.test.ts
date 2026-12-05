@@ -138,6 +138,46 @@ test("group rows follow measured height while saved manual positions and themes 
   }
 });
 
+test("theme choices reach the selected frame before animation or saving", () => {
+  const originalFrame = globalThis.requestAnimationFrame;
+  const originalCancel = globalThis.cancelAnimationFrame;
+  let scheduledFrames = 0;
+  globalThis.requestAnimationFrame = () => ++scheduledFrames;
+  globalThis.cancelAnimationFrame = () => {};
+  const items = ["selected", "sibling"].map((id) => ({
+    id,
+    name: id,
+    width: 640,
+    height: 240,
+    position: { x: 0, y: 0 },
+    preview,
+  }));
+  const initial = readLayout({ version: 1, themes: { sibling: "pstdio-dark" } }, items);
+  const saved: unknown[] = [];
+  const runtime = createCanvasRuntime({ id: "group", name: "Group", group: "", items }, initial, (change) =>
+    saved.push(change),
+  );
+  const observed: unknown[] = [];
+  runtime.subscribe(() => observed.push(runtime.get().themes));
+  try {
+    runtime.setTheme("selected", "windows-98");
+    runtime.setTheme("selected", "8-bit");
+
+    expect(observed).toEqual([
+      { selected: "windows-98", sibling: "pstdio-dark" },
+      { selected: "8-bit", sibling: "pstdio-dark" },
+    ]);
+    expect(scheduledFrames).toBe(0);
+    expect(saved).toEqual([]);
+    runtime.flush();
+    expect(saved).toEqual([{ themes: { selected: "8-bit" } }]);
+  } finally {
+    runtime.dispose();
+    globalThis.requestAnimationFrame = originalFrame;
+    globalThis.cancelAnimationFrame = originalCancel;
+  }
+});
+
 test("editable frames notify only when parameter availability changes", () => {
   const originalFrame = globalThis.requestAnimationFrame;
   const originalCancel = globalThis.cancelAnimationFrame;

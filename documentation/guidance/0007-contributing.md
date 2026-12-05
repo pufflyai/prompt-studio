@@ -45,7 +45,7 @@
 ## 5. Changesets
 
 1. Apply these rules to changes compared with `main`, not changes made earlier on the same branch.
-2. Changesets cover `pstdio`, `@pstdio/sdk`, `@pstdio/ui`, `@pstdio/workbench`, and every core extension.
+2. Changesets cover `pstdio`, `@pstdio/sdk`, `@pstdio/ui`, and every core extension.
 3. For changes under `packages/*` other than SDK, UI, or workbench, add a changeset for `pstdio` only.
 4. For SDK, UI, or workbench changes, include both `pstdio` and the changed package.
 5. For extension source or asset changes, include that extension. Extension-only changesets must not bump the host or other extensions.

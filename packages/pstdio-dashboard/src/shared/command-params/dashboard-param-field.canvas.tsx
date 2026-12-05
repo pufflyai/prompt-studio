@@ -1,7 +1,5 @@
 import { Button, Dialog, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "@pstdio/workbench";
-import type { CommandParamEntry, CommandParamValue } from "@pstdio/workbench/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -9,6 +7,11 @@ import {
   projectTemplateAssetsQueryKey,
 } from "@/modules/settings/data/template-provider-api";
 import { selectDashboardProject } from "@/shared/app/project-context";
+import { createWorkbench } from "../../workbench/model";
+import type {
+  CommandParamEntry,
+  CommandParamValue,
+} from "../../workbench/shell/command-palette/command-palette-params";
 import { ResourceParamField } from "./resource-param-field";
 import { TemplateParamField } from "./template-param-field";
 
@@ -123,7 +126,7 @@ const DashboardParamFieldsPreview = () => {
   );
 };
 const meta = {
-  title: "Product/Commands/Project parameters",
+  title: "UI V1/Product/Commands/Project parameters",
   component: DashboardParamFieldsPreview,
   fullscreen: true,
 } satisfies CanvasMeta<typeof DashboardParamFieldsPreview>;

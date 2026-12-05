@@ -56,7 +56,7 @@ const initialComments: StoryComment[] = [
   },
 ];
 const meta: CanvasMeta = {
-  title: "Design system/Components/Data display/Activity",
+  title: "UI V1/Design system/Components/Data display/Activity",
   fullscreen: true,
   decorators: [
     (Story) => (

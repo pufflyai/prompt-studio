@@ -52,7 +52,7 @@ const sampleItems: NotificationCenterItem[] = [
   },
 ];
 const meta: CanvasMeta<typeof NotificationCenter> = {
-  title: "Design system/Components/Feedback/Notification center",
+  title: "UI V1/Design system/Components/Feedback/Notification center",
   component: NotificationCenter,
   decorators: [
     (Story) => (

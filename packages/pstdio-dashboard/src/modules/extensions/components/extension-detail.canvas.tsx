@@ -114,7 +114,7 @@ const settings = [
   },
 ] as never;
 const meta: CanvasMeta<typeof ExtensionDetail> = {
-  title: "Product/Settings/Extensions/Installed extension",
+  title: "UI V1/Product/Settings/Extensions/Installed extension",
   component: ExtensionDetail,
   fullscreen: true,
   args: {

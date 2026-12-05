@@ -4,7 +4,7 @@ import { Check, X } from "lucide-react";
 import { useState } from "react";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { ListRow } from "../list-row/list-row";
-import { Checkbox } from "../primitives/checkbox";
+import { MenuSelectionCheck } from "../overlays/menu-selection-check";
 import { ScrollArea } from "../primitives/scroll-area";
 import { newRule, selectRuleValues } from "./collection-view-rules";
 import { RuleValueEditor, type RuleValueOption } from "./filter-rule-value";
@@ -59,30 +59,25 @@ export const FilterPickerValues = (props: FilterPickerValuesProps) => {
     return (
       <FilterValuePanel>
         <Stack gap="0">
-          {[true, false].map((value) => (
-            <ListRow
-              key={String(value)}
-              id={String(value)}
-              role="button"
-              variant="compact"
-              icon={<Icon as={value ? Check : X} boxSize="3" />}
-              label={value ? "Yes" : "No"}
-              endContent={
-                <Checkbox
-                  checked={
-                    Boolean(props.rule) &&
-                    typeof rule.value === "boolean" &&
-                    (rule.condition === "is-not" ? !rule.value : rule.value) === value
-                  }
-                  readOnly
-                  inputProps={{ tabIndex: -1, "aria-hidden": true }}
-                  pointerEvents="none"
-                  size="xs"
-                />
-              }
-              onActivate={() => onSelectRule(selectRuleValues(field, rule, value))}
-            />
-          ))}
+          {[true, false].map((value) => {
+            const selected =
+              Boolean(props.rule) &&
+              typeof rule.value === "boolean" &&
+              (rule.condition === "is-not" ? !rule.value : rule.value) === value;
+            return (
+              <ListRow
+                key={String(value)}
+                id={String(value)}
+                role="button"
+                aria-pressed={selected}
+                variant="compact"
+                icon={<Icon as={value ? Check : X} boxSize="3" />}
+                label={value ? "Yes" : "No"}
+                endContent={<MenuSelectionCheck selected={selected} />}
+                onActivate={() => onSelectRule(selectRuleValues(field, rule, value))}
+              />
+            );
+          })}
         </Stack>
       </FilterValuePanel>
     );

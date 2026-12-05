@@ -1,8 +1,6 @@
 import { Box, Center, Stack, Text } from "@chakra-ui/react";
 import type { LocalizableString } from "@pstdio/sdk/api";
 import { useUiScope } from "@pstdio/ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { useWebviewKeyboardShortcuts, useWebviewObservation } from "@pstdio/workbench/react";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import {
   createWebviewDiagnostics,
@@ -12,6 +10,9 @@ import {
 } from "pstdio-extensions/bridge/host";
 import { useState } from "react";
 import { buildApiUrl } from "@/lib/api";
+import type { WorkbenchCore } from "../../../workbench/model";
+import { useWebviewKeyboardShortcuts } from "../../../workbench/shell/keybindings/use-webview-keyboard-shortcuts";
+import { useWebviewObservation } from "../../../workbench/shell/resource-changes/webview-observation";
 import { WebviewLoading, type WebviewLoadingKind } from "./webview-loading";
 
 export type WebviewDescriptor = {

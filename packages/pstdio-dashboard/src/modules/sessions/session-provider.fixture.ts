@@ -1,11 +1,11 @@
 import { resolve } from "node:path";
 import { type ExtensionContextBase, type NavigationTarget, sessionBrowserId } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { registerWorkbenchExtensionContributions } from "@pstdio/workbench/extensions";
 import { loadExtensionSources, markHostContext, normalizeExtensionSources } from "pstdio-extensions";
 import { createWorkbenchExtensionMetadata } from "pstdio-extensions/workbench";
 import { buildDashboardWorkbenchWhenExpression } from "@/shared/extensions/workbench-extension-contributions";
+import { registerWorkbenchExtensionContributions } from "../../workbench/extension-host/host/workbench-extension-host";
+import type { WorkbenchCore } from "../../workbench/model";
 
 // Load the production declarations, rather than maintaining a second Sessions UI in tests.
 const loaded = await loadExtensionSources({

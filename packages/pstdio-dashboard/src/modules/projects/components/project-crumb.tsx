@@ -1,13 +1,13 @@
 import { Avatar, Button, HStack, Text } from "@chakra-ui/react";
 import { Tooltip } from "@pstdio/ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { useWorkbenchStore } from "@pstdio/workbench/react";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import {
   dashboardSelectedProjectIdContextKey,
   dashboardSelectedProjectNameContextKey,
 } from "@/shared/app/project-context";
 import { useProjectNameOperations } from "@/shared/projects/project-name-operations";
+import type { WorkbenchCore } from "../../../workbench/model";
+import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
 import { findDashboardProject } from "../data/project-data";
 
 export const projectButtonInteraction = {

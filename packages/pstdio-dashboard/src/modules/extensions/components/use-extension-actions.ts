@@ -1,7 +1,7 @@
-import { getWorkbenchOperations } from "@pstdio/workbench";
 import { useSyncExternalStore } from "react";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getProjectExtensionQueries } from "@/shared/extensions/project-extension-queries";
+import { getWorkbenchOperations } from "../../../workbench/model/registries/mutations/operations";
 import { getExtensionActions } from "./extension-actions";
 
 export const useExtensionActions = (projectId: string | undefined) => {

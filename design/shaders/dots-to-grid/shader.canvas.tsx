@@ -3,7 +3,7 @@ import config from "./default.json";
 
 export default {
   ...shaderCanvas("dots-to-grid", config),
-  title: "Design system/Components/Effects/Dots to grid",
+  title: "UI V1/Design system/Components/Effects/Dots to grid",
   save: { file: "default.json", key: "values" },
 };
 export const Preview = {};

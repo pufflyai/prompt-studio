@@ -5,7 +5,7 @@ import { ResourceListRenderer } from "@pstdio/ui/kanban-renderer";
 import { useState } from "react";
 
 export default {
-  title: "Product/Workspaces/Workspaces extension",
+  title: "Extensions/Workspaces/Workspaces extension",
   fullscreen: true,
   description:
     "The ordinary Workspaces extension owns presentation; native editors, trees and diff rendering stay shared.",

@@ -1,13 +1,13 @@
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
+import { dashboardCommandIds } from "@/shared/app/commands";
+import { createDashboardSessionResource } from "@/shared/app/resources";
+import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import type { WorkbenchModuleContext } from "../../workbench/model";
 import {
   type CommandFilesParamValue,
   createCommandFilesParamValue,
   isCommandFilesParamValue,
-} from "@pstdio/workbench/react";
-import { dashboardCommandIds } from "@/shared/app/commands";
-import { createDashboardSessionResource } from "@/shared/app/resources";
-import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+} from "../../workbench/shell/command-palette/command-palette-params";
 
 export type ExecuteDashboardExtensionCommand = (
   projectId: string,

@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { getWriter } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { receiveSettings } from "@/shared/settings/synced-settings";
+import { createWorkbench } from "../../workbench/model";
 import { createNotificationsModule } from "./module";
 
 afterEach(() => getWriter("settings")!.remove("global"));

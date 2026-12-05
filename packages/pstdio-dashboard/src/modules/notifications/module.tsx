@@ -1,5 +1,3 @@
-import type { Disposable, TreeNode, WorkbenchModuleContext, WorkbenchModuleContribution } from "@pstdio/workbench";
-import { workbenchCommandPaletteMenuPath } from "@pstdio/workbench";
 import { createCollectionSelection } from "@/lib/sync/collection-selection";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
@@ -10,7 +8,9 @@ import { getInstallationSettings, notificationsEnabled } from "@/shared/settings
 import {
   dashboardNavigationSections,
   registerDashboardNavigationContribution,
-} from "@/shared/workbench/dashboard-navigation-contribution";
+} from "@/workbench/navigation/dashboard-navigation-contribution";
+import type { Disposable, TreeNode, WorkbenchModuleContext, WorkbenchModuleContribution } from "../../workbench/model";
+import { workbenchCommandPaletteMenuPath } from "../../workbench/model";
 import { NotificationCenterWidget } from "./components/notification-center-widget";
 import { countPendingNotifications } from "./data/dashboard-notifications";
 

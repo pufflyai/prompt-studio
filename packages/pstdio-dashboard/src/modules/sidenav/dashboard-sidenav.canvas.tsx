@@ -1,21 +1,21 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
-import { createWorkbench, type WorkbenchCore, type WorkbenchModuleContext } from "@pstdio/workbench";
-import { Workbench } from "@pstdio/workbench/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { createHomeModule, dashboardHomePage } from "@/home-page.fixture";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
-import { openSessionsPage } from "@/shared/workbench/page-navigation";
-import { dashboardResourceParent } from "@/shared/workbench/resource-hierarchy";
+import { openSessionsPage } from "@/workbench/navigation/page-navigation";
+import { dashboardResourceParent } from "@/workbench/navigation/resource-hierarchy";
 import {
   openWorkspaceFixture,
   registerWorkspaceProviderViews,
   workspacePages,
 } from "@/workspaces-provider.test-support";
+import { createWorkbench, type WorkbenchCore, type WorkbenchModuleContext } from "../../workbench/model";
+import { Workbench } from "../../workbench/shell/workbench/workbench";
 import { createCommandPaletteModule } from "../command-palette/module";
 import { registerExtensionsPage } from "../extensions/extensions-page";
 import { createHeadersModule } from "../headers/module";
@@ -252,7 +252,7 @@ const openTicketPage = (workbench: WorkbenchCore) => {
 const openStartPage = (workbench: WorkbenchCore) =>
   void workbench.navigation.openTarget({ kind: "page", page: dashboardHomePage });
 const meta = {
-  title: "Product/Workbench/Navigation/Sidebar",
+  title: "UI V1/Product/Workbench/Navigation/Sidebar",
   fullscreen: true,
   decorators: [
     (Story) => (

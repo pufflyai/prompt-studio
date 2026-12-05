@@ -35,7 +35,7 @@ const QueuedEditHost = () => {
   );
 };
 const meta = {
-  title: "Design system/Patterns/Chat/Queued follow-up edit",
+  title: "UI V1/Design system/Patterns/Chat/Queued follow-up edit",
   component: QueuedEditHost,
 } satisfies CanvasMeta<typeof QueuedEditHost>;
 export default meta;

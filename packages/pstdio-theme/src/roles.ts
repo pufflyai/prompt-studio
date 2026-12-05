@@ -1,4 +1,5 @@
 import { contrast, mix, opaque, readable } from "./color";
+import { uiCoreGeometryTokens } from "./ui-core-geometry";
 import type { ThemeMode, VsCodeColorTheme } from "./vscode";
 
 /** Each role lists its source colors in precedence order. Component text stays local. */
@@ -134,8 +135,8 @@ export const createThemeTokens = (mode: ThemeMode, theme: VsCodeColorTheme) => {
   };
   for (const [tone, fallback] of Object.entries(
     mode === "dark"
-      ? { info: "#A8CBFE", warning: "#FDE68A", success: "#86EFAC", error: "#FDA4AF" }
-      : { info: "#0049A8", warning: "#78350F", success: "#166534", error: "#9F1239" },
+      ? { info: "#A8CBFE", warning: "#FDE68A", review: "#C6B3F5", success: "#86EFAC", error: "#FDA4AF" }
+      : { info: "#0049A8", warning: "#78350F", review: "#6746A3", success: "#166534", error: "#9F1239" },
   )) {
     const toneFg = roles[`fg.${tone}`] ?? fallback;
     defaults[`fg.${tone}`] = toneFg;
@@ -166,5 +167,5 @@ export const createThemeTokens = (mode: ThemeMode, theme: VsCodeColorTheme) => {
   const tokens: Record<string, string> = {};
   for (const [name, value] of Object.entries(colors)) tokens[`colors.vscode.${name}`] = value;
   for (const [role, value] of Object.entries(resolved)) tokens[`colors.${role}`] = value;
-  return tokens;
+  return { ...tokens, ...uiCoreGeometryTokens(theme.pstdio?.uiCore) };
 };

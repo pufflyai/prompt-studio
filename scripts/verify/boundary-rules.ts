@@ -21,6 +21,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "pstdio-sync": ["pstdio-sync-contracts", "storage-scale-fixture"],
   "pstdio-file-types": [],
   "pstdio-theme": [],
+  "@pstdio/ui-core": ["@pstdio/canvas", "base-themes", "pstdio-theme"],
   "pstdio-paths": [],
   "pstdio-logging": ["pstdio-paths"],
   "pstdio-db": [
@@ -76,33 +77,13 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-wt",
   ],
   "@pstdio/ui": ["@pstdio/canvas", "@pstdio/sdk", "pstdio-api-contracts", "pstdio-file-types", "pstdio-theme"],
-  "@pstdio/workbench": [
-    "@pstdio/canvas",
-    "@pstdio/sdk",
-    "@pstdio/ui",
-    "pstdio-api-contracts",
-    "pstdio-extensions",
-    "pstdio-sync-contracts",
-    "pstdio-sync",
-  ],
   "pstdio-dashboard": [
     "@pstdio/canvas",
     "@pstdio/sdk",
     "@pstdio/ui",
     "pstdio-api-contracts",
     "pstdio-extensions",
-    "@pstdio/workbench",
-  ],
-  // The testbench also declares the extensions its tests load from source,
-  // so changing one marks the testbench as affected.
-  "pstdio-extension-testbench": [
-    "@pstdio/sdk",
-    "@pstdio/ui",
-    "pstdio-api-contracts",
-    "pstdio-extensions",
-    "@pstdio/workbench",
-    "base-themes",
-    "planner",
+    "pstdio-sync",
   ],
   // e2e also declares the extensions it installs at runtime and the dashboard it serves,
   // so changing one marks e2e as affected.
@@ -112,7 +93,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "workspaces",
     "@pstdio/ui",
     "@pstdio/sdk",
-    "@pstdio/workbench",
     "pstdio",
     "pstdio-api",
     "pstdio-api-contracts",
@@ -149,7 +129,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "storage-scale-fixture",
     "pstdio-scripts",
   ],
-  "canvas-tests": ["@pstdio/ui", "@pstdio/workbench", "pstdio-dashboard"],
+  "canvas-tests": ["@pstdio/ui", "@pstdio/ui-core", "pstdio-dashboard"],
   "pstdio-scripts": ["pstdio-api-contracts", "pstdio-extensions", "pstdio-benchmarks"],
   "@pstdio/desktop": [
     "@pstdio/canvas",
@@ -167,7 +147,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-scripts",
   ],
   "@pstdio/landing-page": ["@pstdio/canvas", "@pstdio/ui"],
-  "design-studies": ["@pstdio/canvas", "@pstdio/ui"],
+  "design-studies": ["@pstdio/canvas", "@pstdio/ui", "@pstdio/ui-core"],
 };
 
 // Extensions may only consume the public authoring surface.
@@ -183,7 +163,11 @@ export const RELATIVE_ESCAPE_ALLOWLIST = ["packages/pstdio/src/_embed-manifest.g
 
 // Folders inside a package that must not reference a specifier, including subpaths and type imports.
 export const FORBIDDEN_FOLDER_SPECIFIERS: Record<string, { folder: string; specifiers: string[]; rule: string }> = {
-  "@pstdio/workbench": { folder: "src/core", specifiers: ["@pstdio/ui"], rule: "workbench core must not import" },
+  "pstdio-dashboard": {
+    folder: "src/workbench/model",
+    specifiers: ["@pstdio/ui", "@pstdio/ui-core", "@chakra-ui/react", "react"],
+    rule: "workbench core must not import",
+  },
 };
 
 // Private packages expose their internals through export entries. Each entry is a way
@@ -192,6 +176,8 @@ export const FORBIDDEN_FOLDER_SPECIFIERS: Record<string, { folder: string; speci
 export const DEFAULT_PRIVATE_EXPORT_LIMIT = 2;
 export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
   // These are ownership boundaries, not file-level escape hatches.
+  // Foundation, styles, independent renderer and engine entries, and the gallery theme preset (PS-1458).
+  "@pstdio/ui-core": 23,
   // Operator API, token verification and isolated service fixtures.
   "pstdio-account-manager": 3,
   // Root, records, text, relay, encryption, presence and append-only logs.

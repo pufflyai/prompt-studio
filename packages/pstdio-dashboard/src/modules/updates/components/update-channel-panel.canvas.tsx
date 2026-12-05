@@ -1,10 +1,11 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "@pstdio/workbench";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID, Workbench } from "@pstdio/workbench/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { receiveSettings } from "@/shared/settings/synced-settings";
+import { createWorkbench } from "../../../workbench/model";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "../../../workbench/shell/settings/settings-module";
+import { Workbench } from "../../../workbench/shell/workbench/workbench";
 import { createPerformanceModule } from "../../performance/module";
 import { createSettingsModule } from "../../settings/module";
 import { createUpdatesModule } from "../module";
@@ -12,7 +13,7 @@ import type { UpdateChannel, UpdateChannelBridge } from "../update-channel-bridg
 import { UpdateChannelContent } from "./update-channel-panel";
 
 const meta = {
-  title: "Product/Settings/Update channel",
+  title: "UI V1/Product/Settings/Update channel",
   component: UpdateChannelContent,
   args: {
     version: "0.41.0",

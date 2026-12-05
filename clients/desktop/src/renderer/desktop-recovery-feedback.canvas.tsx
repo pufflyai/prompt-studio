@@ -35,7 +35,7 @@ const RecoveryActionFeedback = () => {
   );
 };
 const meta = {
-  title: "Product/Desktop/Recovery action feedback",
+  title: "UI V1/Product/Desktop/Recovery action feedback",
   component: RecoveryActionFeedback,
 } satisfies CanvasMeta<typeof RecoveryActionFeedback>;
 export default meta;

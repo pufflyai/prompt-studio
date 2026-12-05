@@ -1,7 +1,8 @@
 import type { IssueAutomationTokenInput, ListAutomationTokensResponse } from "@pstdio/sdk/api";
 import type { AutomationClient } from "@pstdio/sdk/client";
-import { classifyApiWrite, operationSubject, type WorkbenchOperations } from "@pstdio/workbench";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@pstdio/workbench/react";
+import { classifyApiWrite } from "../../../workbench/model/registries/mutations/operation-failures";
+import { operationSubject, type WorkbenchOperations } from "../../../workbench/model/registries/mutations/operations";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "../../../workbench/shell/settings/settings-module";
 
 const issueDomain = "machine-token.issue";
 const revokeDomain = "machine-token.revoke";

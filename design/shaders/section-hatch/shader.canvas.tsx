@@ -3,7 +3,7 @@ import config from "./default.json";
 
 export default {
   ...shaderCanvas("section-hatch", config),
-  title: "Design system/Components/Effects/Section hatch",
+  title: "UI V1/Design system/Components/Effects/Section hatch",
   save: { file: "default.json", key: "values" },
 };
 export const Preview = {};

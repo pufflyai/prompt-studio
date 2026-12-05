@@ -196,7 +196,7 @@ const QueueHost = (props: QueueHostProps) => {
     </Box>
   );
 };
-const meta = { title: "Design system/Patterns/Chat/Queued conversation", component: QueueHost } satisfies CanvasMeta<
+const meta = { title: "UI V1/Design system/Patterns/Chat/Queued conversation", component: QueueHost } satisfies CanvasMeta<
   typeof QueueHost
 >;
 export default meta;

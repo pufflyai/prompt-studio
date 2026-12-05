@@ -1,4 +1,4 @@
-import type { CommandParamValue } from "@pstdio/workbench/react";
+import type { CommandParamValue } from "../../workbench/shell/command-palette/command-palette-params";
 
 // Command param values cross the dialog as plain strings; structured params
 // (harness/workspace) are JSON-encoded so the backend receives an object.

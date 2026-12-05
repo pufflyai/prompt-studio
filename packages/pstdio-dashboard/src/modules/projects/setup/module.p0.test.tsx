@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createWorkbench, type LayoutPersistenceAdapter, type WorkbenchLayout } from "@pstdio/workbench";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { setDashboardExtensionsReadyProject } from "@/shared/extensions/extension-readiness";
 import {
   emptyDashboardExtensionMetadata,
   setCachedDashboardExtensionMetadata,
 } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench, type LayoutPersistenceAdapter, type WorkbenchLayout } from "../../../workbench/model";
 import { createProjectOpeningModule } from "./module";
 import { createProjectSetupHandoff, type ProjectSetupHandoff } from "./project-setup-handoff";
 

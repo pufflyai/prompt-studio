@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { AccountStatus } from "@pstdio/sdk/client";
-import { getWorkbenchOperations } from "@pstdio/workbench";
 import { publishExtensionEvent, publishExtensionEventReset } from "@/shared/extensions/extension-webview-broadcast";
+import { getWorkbenchOperations } from "../workbench/model/registries/mutations/operations";
 import { getDashboardAccountStatusQuery, getDashboardScopedQueries } from "./scoped-queries";
 import { createRuntimeCollections } from "./sync/collections";
 

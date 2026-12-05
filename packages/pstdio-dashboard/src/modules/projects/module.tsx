@@ -1,14 +1,14 @@
-import {
-  standardResourceIcons,
-  type WorkbenchModuleContext,
-  type WorkbenchModuleContribution,
-  workbenchCommandPaletteMenuPath,
-} from "@pstdio/workbench";
 import { dashboardCommandIds, type SelectProjectInput } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import type { DashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { getProjectSetupRequests } from "@/shared/projects/project-setup-requests";
+import {
+  standardResourceIcons,
+  type WorkbenchModuleContext,
+  type WorkbenchModuleContribution,
+  workbenchCommandPaletteMenuPath,
+} from "../../workbench/model";
 import { CreateProjectWidget } from "./components/create-project-widget";
 import { ProjectFolderWidget } from "./components/project-folder-widget";
 import { ProjectPickerWidget } from "./components/project-picker-widget";

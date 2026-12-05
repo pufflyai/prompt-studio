@@ -1,9 +1,11 @@
+import { promptFontFamilies } from "pstdio-theme";
+
 export const fonts = {
   display: { value: "'Playfair Display', serif" },
-  brand: { value: "Onest, sans-serif" },
-  heading: { value: "Onest, sans-serif" },
-  label: { value: "Onest, sans-serif" },
-  body: { value: "Inter, sans-serif" },
+  brand: { value: promptFontFamilies.interface },
+  heading: { value: promptFontFamilies.interface },
+  label: { value: promptFontFamilies.interface },
+  body: { value: promptFontFamilies.body },
 };
 
 export const fontSizes = {

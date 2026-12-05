@@ -1,12 +1,12 @@
 import type { ListExtensionAppearanceResponse } from "@pstdio/sdk/api";
 import type { FileIconThemePreferenceOption, ThemePreferenceOption } from "@pstdio/ui";
-import type { Disposable, WorkbenchModuleContext } from "@pstdio/workbench";
 import { historicalContributionId } from "pstdio-api-contracts/extension-host";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import {
   localizeExtensionAppearance,
   type ResolvedWorkbenchExtensionAppearance,
 } from "@/shared/extensions/extension-localization";
+import type { Disposable, WorkbenchModuleContext } from "../../workbench/model";
 
 const appearanceAliases = (record: { extensionId: string; localId?: string }, kind: string) => {
   const previous =

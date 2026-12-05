@@ -5,7 +5,7 @@ import { LazyMarkdownEditor } from "./lazy-markdown-editor";
 import { MarkdownEditorSkeleton } from "./markdown-editor-skeleton";
 
 const meta: CanvasMeta<typeof LazyMarkdownEditor> = {
-  title: "Design system/Patterns/Editors/Lazy Markdown editor",
+  title: "UI V1/Design system/Patterns/Editors/Lazy Markdown editor",
   component: LazyMarkdownEditor,
   args: { defaultState: "# Ticket description\n\nThe editor loads when this view opens.", isEditable: true },
 };

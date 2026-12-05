@@ -4,7 +4,7 @@ import { useState } from "react";
 import { DisplaySortControl } from "./display-sort-control";
 
 const meta: CanvasMeta<typeof DisplaySortControl> = {
-  title: "Design system/Patterns/Collection view/Display sort control",
+  title: "UI V1/Design system/Patterns/Collection view/Display sort control",
   component: DisplaySortControl,
 };
 export default meta;

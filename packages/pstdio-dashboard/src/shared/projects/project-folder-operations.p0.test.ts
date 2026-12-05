@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { getWorkbenchOperations } from "@pstdio/workbench";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeCollections } from "@/lib/sync/collections";
+import { getWorkbenchOperations } from "../../workbench/model/registries/mutations/operations";
 import { getProjectFolderAssignments } from "./project-folder-operations";
 
 test("folder attachment and folder selection share admission and check the exact path", async () => {

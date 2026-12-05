@@ -8,7 +8,7 @@ import { Terminal } from "./terminal";
 import type { TerminalBridge } from "./types";
 
 const meta: CanvasMeta<typeof Terminal> = {
-  title: "Design system/Components/Media/Terminal",
+  title: "UI V1/Design system/Components/Media/Terminal",
   component: Terminal,
 };
 export default meta;

@@ -1,12 +1,12 @@
 import { Dialog } from "@chakra-ui/react";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
-import { useWorkbenchStore } from "@pstdio/workbench/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { getApiClient } from "@/lib/api";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import { FolderPicker } from "@/shared/filesystem/folder-picker";
 import { useProjectFolderAssignment } from "@/shared/projects/project-folder-operations";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
+import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
 import { findDashboardProject } from "../data/project-data";
 import { ProjectFolderChoice, type ProjectFolderMethod } from "./project-folder-choice";
 

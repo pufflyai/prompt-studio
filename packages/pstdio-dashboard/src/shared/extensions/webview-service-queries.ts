@@ -1,11 +1,11 @@
 import type { WebviewHostProps } from "@pstdio/sdk/extensions";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { createWebviewServiceQueryAdapter } from "@pstdio/workbench/extensions";
 import type { WebviewAccountQuery, WebviewPerformanceQuery } from "pstdio-api-contracts/extension-kernel";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
 import { dashboardQueryAuthority, getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import type { RuntimeCollections } from "@/lib/sync/collections";
 import type { getPerformanceDiagnosticsAdapter } from "@/shared/app/performance-diagnostics";
+import { createWebviewServiceQueryAdapter } from "../../workbench/extension-host/bridge/webview-service-queries";
+import type { WorkbenchCore } from "../../workbench/model";
 import { getAccountQuerySources } from "./account-queries";
 
 export const createDashboardWebviewServiceQueries = (input: {

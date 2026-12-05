@@ -10,7 +10,7 @@ import { getMessageOrigin, mergeReasoningToolOnlyMessages } from "./message-type
 
 const conversationMessages = rawConversationMessages as unknown as SessionMessage[];
 const meta: CanvasMeta<typeof ChatPrimitives.Root> = {
-  title: "Design system/Patterns/Chat/AI conversation",
+  title: "UI V1/Design system/Patterns/Chat/AI conversation",
   component: ChatPrimitives.Root,
 };
 export default meta;

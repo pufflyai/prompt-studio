@@ -7,7 +7,7 @@ import { HarnessParamInlineControls } from "./harness-param-inline-controls";
 import type { HarnessParamValues } from "./harness-param-values";
 
 export default {
-  title: "Design system/Patterns/Chat/Composer controls",
+  title: "UI V1/Design system/Patterns/Chat/Composer controls",
   description: "Existing compact harness/model and inline settings toolbar, shared by native chat hosts.",
 };
 

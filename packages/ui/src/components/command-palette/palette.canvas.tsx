@@ -182,7 +182,7 @@ const PaletteStory = (props: PaletteStoryProps) => {
   );
 };
 const meta: CanvasMeta<typeof PaletteStory> = {
-  title: "Design system/Components/Overlays/Palette/Overview",
+  title: "UI V1/Design system/Components/Overlays/Palette/Overview",
   component: PaletteStory,
   fullscreen: true,
 };

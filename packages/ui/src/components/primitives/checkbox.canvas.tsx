@@ -5,7 +5,7 @@ import { Checkbox } from "@/components/primitives/checkbox";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 
 const meta = {
-  title: "Design system/Components/Forms/Checkbox",
+  title: "UI V1/Design system/Components/Forms/Checkbox",
   component: Checkbox,
   decorators: [
     (Story: () => ReactNode) => (
@@ -16,7 +16,7 @@ const meta = {
   ],
 } satisfies CanvasMeta<typeof Checkbox>;
 export default {
-  title: "Design system/Components/Forms/Checkbox",
+  title: "UI V1/Design system/Components/Forms/Checkbox",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

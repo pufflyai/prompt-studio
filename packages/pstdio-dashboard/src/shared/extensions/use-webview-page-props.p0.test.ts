@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { createWorkbench, type WorkbenchPanelInstance } from "@pstdio/workbench";
 import { createElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { createWorkbench, type WorkbenchPanelInstance } from "../../workbench/model";
 import { useWebviewPageProps } from "./use-webview-page-props";
 
 test("a bound webview ignores unrelated page catalog changes and still follows its defaults", async () => {

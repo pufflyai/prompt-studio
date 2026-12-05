@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import { dashboardExtensionsPage } from "@/shared/app/resources";
 import { getProjectExtensionQueries } from "@/shared/extensions/project-extension-queries";
+import { createWorkbench } from "../../workbench/model";
 import { registerExtensionsPage } from "./extensions-page";
 
 const setup = () => {

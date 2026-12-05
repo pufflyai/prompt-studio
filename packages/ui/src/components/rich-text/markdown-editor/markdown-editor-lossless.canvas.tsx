@@ -48,7 +48,7 @@ const LosslessSourceStory = (props: { source?: string }) => {
   );
 };
 const meta: CanvasMeta<typeof MarkdownEditor> = {
-  title: "Design system/Patterns/Editors/Markdown editor/Source preservation",
+  title: "UI V1/Design system/Patterns/Editors/Markdown editor/Source preservation",
   component: MarkdownEditor,
 };
 export default meta;

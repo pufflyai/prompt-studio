@@ -1,0 +1,152 @@
+@import "./zipline.css";
+@import "./boombox.css";
+@import "./kiln.css";
+@import "./pigeon.css";
+@import "./scribble.css";
+.studio {
+  height: 100dvh;
+  box-sizing: border-box;
+  padding: 4px;
+  color: var(--ui-foreground);
+  background: var(--pstdio-editor-background);
+  font: 13px / 1.45 var(--pstdio-font-navigation, system-ui);
+  --studio-accent: var(--ui-ring);
+  --studio-surface: var(--pstdio-sidebar-background);
+  --studio-rule: var(--pstdio-border-subtle);
+  --studio-muted: var(--ui-muted-foreground);
+}
+.studio *,
+.studio *::before,
+.studio *::after {
+  box-sizing: border-box;
+}
+:where(.studio) :is(h1, h2, h3, p, figure, dl, dd) {
+  margin: 0;
+}
+:where(.studio) h1 {
+  font-size: clamp(24px, 3.2vw, 46px);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  font-weight: 650;
+}
+:where(.studio) h2 {
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+:where(.studio) h3 {
+  font-size: 14px;
+}
+.studio [data-slot="icon-button"] {
+  flex: none;
+}
+.studio [data-slot="button"] {
+  font: inherit;
+}
+.studio-scroll {
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  container-type: inline-size;
+}
+.studio-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  height: 40px;
+  border-bottom: 1px solid var(--studio-rule);
+  color: var(--studio-muted);
+  font-size: 12px;
+}
+.studio-bar strong {
+  color: var(--ui-foreground);
+}
+.studio-bar > :last-child:not(:nth-child(2)) {
+  margin-inline-start: auto;
+}
+.studio-section {
+  padding: 20px;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.studio-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.studio-stack {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.studio-micro {
+  font-size: 10px;
+  text-transform: uppercase;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  color: var(--studio-muted);
+}
+.studio-muted {
+  color: var(--studio-muted);
+}
+.studio-nav {
+  height: 100%;
+  padding: 16px 8px;
+  overflow: auto;
+}
+.studio-nav h2 {
+  padding: 4px 8px 18px;
+  font-size: 17px;
+}
+.studio-nav .studio-micro {
+  padding: 16px 8px 6px;
+}
+.studio .studio-nav-item {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  gap: 10px;
+  padding: 7px 10px;
+  height: auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.studio-nav-item small {
+  margin-inline-start: auto;
+  color: var(--studio-muted);
+}
+.studio .studio-nav-item[aria-pressed="true"],
+.studio .studio-nav-item:hover {
+  background: var(--pstdio-surface-selected);
+}
+.studio-chip {
+  font-size: 11px;
+  border: 1px solid var(--studio-rule);
+  border-radius: 4px;
+  padding: 2px 6px;
+  width: fit-content;
+}
+.studio-line {
+  border: 0;
+  border-top: 1px solid var(--studio-rule);
+  width: 100%;
+  margin: 2px 0;
+}
+.studio-empty {
+  color: var(--studio-muted);
+  padding: 24px;
+  text-align: center;
+}
+.studio :is(input, textarea, select):focus-visible {
+  outline-color: var(--ui-ring);
+}
+.studio-scrubber {
+  flex: 1;
+  min-inline-size: 0;
+}

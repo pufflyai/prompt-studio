@@ -2,10 +2,10 @@ import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { AutomationTokenRecord } from "@pstdio/sdk/api";
 import { AlertMessage, SettingsContentSkeleton } from "@pstdio/ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
-import { classifyApiWrite } from "@pstdio/workbench";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useActionError } from "@/shared/components/use-action-error";
+import { classifyApiWrite } from "../../../workbench/model/registries/mutations/operation-failures";
 import { useMachineTokens } from "../data/use-automation-tokens";
 
 interface MachineTokensPanelViewProps {

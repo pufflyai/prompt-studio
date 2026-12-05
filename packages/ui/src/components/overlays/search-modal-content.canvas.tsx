@@ -42,7 +42,7 @@ const ProjectListDialog = (props: { showSearch: boolean }) => {
   );
 };
 const meta = {
-  title: "Design system/Components/Overlays/Search modal",
+  title: "UI V1/Design system/Components/Overlays/Search modal",
   component: ProjectListDialog,
   fullscreen: true,
   args: { showSearch: true },

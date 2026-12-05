@@ -74,7 +74,7 @@ const TimelineSettingsPreview = () => {
 };
 
 export default {
-  title: "Extensions/Planner/Milestone settings",
+  title: "Extensions/Project Planner/Milestone settings",
   component: TimelineSettingsPreview,
 } satisfies CanvasMeta<typeof TimelineSettingsPreview>;
 

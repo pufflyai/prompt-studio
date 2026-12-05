@@ -1,7 +1,7 @@
 import { Dialog } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "@pstdio/workbench";
-import { WorkbenchKeyboardShortcutsPanel } from "@pstdio/workbench/react";
+import { createWorkbench } from "../../../workbench/model";
+import { WorkbenchKeyboardShortcutsPanel } from "../../../workbench/shell/keybindings/keyboard-shortcuts-panel";
 
 const workbench = createWorkbench();
 workbench.resources.registerKind({ kind: "note", label: "Notes", extensionId: "pstdio.notes" });
@@ -21,7 +21,7 @@ workbench.keybindings.registerKeybinding({
   action: { kind: "command", commandId: "sessions.open" },
 });
 const meta = {
-  title: "Product/Help/Keyboard shortcuts",
+  title: "UI V1/Product/Help/Keyboard shortcuts",
   component: WorkbenchKeyboardShortcutsPanel,
   args: { workbench },
   decorators: [

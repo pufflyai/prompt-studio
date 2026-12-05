@@ -6,7 +6,7 @@ import { TreeList } from "./tree-list";
 import type { TreeListSection } from "./tree-list.types";
 
 const meta: CanvasMeta<typeof TreeList> = {
-  title: "Design system/Components/Data display/Tree list/Move",
+  title: "UI V1/Design system/Components/Data display/Tree list/Move",
   component: TreeList,
 };
 export default meta;

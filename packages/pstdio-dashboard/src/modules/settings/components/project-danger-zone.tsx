@@ -1,8 +1,8 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage, DeleteConfirmationModal, SimpleCard, SimpleCardBody } from "@pstdio/ui";
-import { WorkbenchIcon } from "@pstdio/workbench/react";
 import { useEffect, useState } from "react";
 import { useActionError } from "@/shared/components/use-action-error";
+import { WorkbenchIcon } from "../../../workbench/shell/shared/icon";
 import { CloudProjectDeletionAction } from "../../projects/components/cloud-project-deletion";
 import { LocalProjectRemoval } from "../../projects/components/local-project-removal";
 import { useLocalProjectDeletion } from "../../projects/data/local-project-deletion";

@@ -54,7 +54,7 @@ const sampleDiffs: Diff[] = [
   },
 ];
 const meta: CanvasMeta<typeof DiffDrawer> = {
-  title: "Design system/Patterns/Diff/Diff panel/Overview",
+  title: "UI V1/Design system/Patterns/Diff/Diff panel/Overview",
   component: DiffDrawer,
   fullscreen: true,
   decorators: [

@@ -1,10 +1,11 @@
-import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@pstdio/workbench";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@pstdio/workbench/react";
 import { useSyncExternalStore } from "react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import type { SyncedRow } from "@/lib/sync/collections";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
+import { classifyApiWrite } from "../../workbench/model/registries/mutations/operation-failures";
+import { getWorkbenchOperations, operationSubject } from "../../workbench/model/registries/mutations/operations";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "../../workbench/shell/settings/settings-module";
 
 const domain = "project.rename";
 const subject = (id: string) => operationSubject("local-project", id);

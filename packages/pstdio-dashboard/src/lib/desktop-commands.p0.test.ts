@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createDashboardWorkbench } from "../workbench";
+import { createDashboardWorkbench } from "../workbench/create-dashboard-workbench";
 import { connectDesktopCommands } from "./desktop-commands";
 
 test("native commands use the workbench command handlers and unsubscribe on teardown", async () => {

@@ -1,7 +1,7 @@
-import { createWorkbenchStore, type WorkbenchCore } from "@pstdio/workbench";
 import { createCollectionSelection } from "@/lib/sync/collection-selection";
 import { getRuntimeCollections, isInitialCollectionsSyncComplete } from "@/lib/sync/collections";
 import type { DashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
+import { createWorkbenchStore, type WorkbenchCore } from "../../workbench/model";
 import { findDashboardProjectRow, listVisibleDashboardProjectIds } from "./data/project-data";
 import { closeProjectTab, openProjectTab, reconcileProjectTabs, reorderProjectTab } from "./desktop-project-tabs";
 import type { DesktopProjectTabs } from "./project-selection-sync";

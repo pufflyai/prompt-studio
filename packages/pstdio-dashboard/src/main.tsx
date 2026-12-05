@@ -3,8 +3,6 @@ import "@pstdio/ui/style.css";
 
 import { PstdioApiError } from "@pstdio/sdk/client";
 import { HostStorageProvider } from "@pstdio/ui";
-import { WorkbenchThemeProvider } from "@pstdio/workbench/react";
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { getApiClient } from "@/lib/api";
@@ -33,10 +31,12 @@ import { dashboardWorkbenchStorageNamespace } from "@/shared/app/dashboard-workb
 import { createDashboardPageLocationBrowser, readPageUrlProjectId } from "@/shared/app/page-location-browser";
 import { createDashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { BrowserSignInRequired } from "@/shared/components/browser-sign-in-required";
-import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
+import { DashboardWorkbenchView } from "@/workbench/integration/dashboard-workbench-view";
 import { DesktopProjectWorkbenches } from "./desktop-project-workbenches";
 import { DesktopTabWindow } from "./desktop-tab-window";
-import { createDashboardWorkbench } from "./workbench";
+import { createDashboardWorkbench } from "./workbench/create-dashboard-workbench";
+import type { WorkbenchStorageLike } from "./workbench/persistence/local-storage-persistence";
+import { WorkbenchThemeProvider } from "./workbench/shell/theme/workbench-theme-provider";
 import "./i18n";
 
 // `pst` and the desktop app open a login link with a single-use code in the fragment (ADR 0057).

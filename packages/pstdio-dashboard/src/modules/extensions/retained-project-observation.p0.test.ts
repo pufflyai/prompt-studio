@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@pstdio/workbench";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { emptyDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench } from "../../workbench/model";
 import { createExtensionsModule } from "./module";
 import { emptyAppearance, flushMicrotasks } from "./module-test-fixtures";
 

@@ -61,12 +61,12 @@ const reviewLinks: ResourceParam = {
   options: [{ id: "pr-42", name: "PR #42", icon: "code", href: "https://example.com/pr/42" }],
 };
 const meta = {
-  title: "Design system/Patterns/Parameter editor/Resource input",
+  title: "UI V1/Design system/Patterns/Parameter editor/Resource input",
   component: ParamEditor,
   fullscreen: true,
 } satisfies CanvasMeta<typeof ParamEditor>;
 export default {
-  title: "Design system/Patterns/Parameter editor/Resource input",
+  title: "UI V1/Design system/Patterns/Parameter editor/Resource input",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

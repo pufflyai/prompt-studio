@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
+import { createWorkbench } from "../../workbench/model";
 import { createUpdatesModule } from "./module";
 import type { UpdateChannel } from "./update-channel-bridge";
 

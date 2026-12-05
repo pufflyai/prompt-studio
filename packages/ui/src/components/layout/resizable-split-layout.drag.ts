@@ -13,6 +13,7 @@ interface ResizeStartHandlerInput {
   resizableSide: ResizableSplitSide;
   collapsed: boolean;
   collapsible: boolean;
+  reopenOnDrag: boolean;
   resolvedPanelSize: number;
   minSizePx: number;
   maxSizePx?: number;
@@ -39,6 +40,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     resizableSide,
     collapsed,
     collapsible,
+    reopenOnDrag,
     resolvedPanelSize,
     minSizePx,
     maxSizePx,
@@ -55,9 +57,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     setDragging,
   } = input;
   return (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || (collapsed && !collapsible) || cleanupDragRef.current) return;
-
-    event.preventDefault();
+    if (event.button !== 0 || (collapsed && !reopenOnDrag) || cleanupDragRef.current) return;
 
     const resizeHandle = event.currentTarget;
     const pointerId = event.pointerId;
@@ -69,11 +69,16 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
       contentMinSize: contentMinSizePx,
       separatorSize: getElementSize(separatorRef.current, axis.dimension),
     });
+    if (collapsed && bounds.maxSize === 0) return;
+    event.preventDefault();
+
     const startPointer = event[axis.pointerCoordinate];
-    const startSize = collapsed ? 0 : getElementSize(resizablePanelRef.current, axis.dimension) || lastSizeRef.current;
+    const startSize =
+      getElementSize(resizablePanelRef.current, axis.dimension) || (collapsed ? 0 : lastSizeRef.current);
     const previousCursor = document.body.style.cursor;
     const previousUserSelect = document.body.style.userSelect;
     let nextSize = startSize === 0 ? 0 : clamp(startSize, bounds.minSize, bounds.maxSize);
+    let previewSize = startSize;
     let nextCollapsed = collapsed;
     let animationFrame = 0;
     let moved = false;
@@ -88,7 +93,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
 
       animationFrame = window.requestAnimationFrame(() => {
         animationFrame = 0;
-        applyPanelSize(nextSize);
+        applyPanelSize(previewSize);
       });
     };
 
@@ -102,10 +107,11 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
         pointerDelta: moveEvent[axis.pointerCoordinate] - startPointer,
         minSize: bounds.minSize,
         maxSize: bounds.maxSize,
-        collapsible,
+        collapsible: collapsible || collapsed,
       });
       nextCollapsed = result.collapsed;
       nextSize = result.size;
+      previewSize = collapsed ? clamp(result.rawSize, 0, bounds.maxSize) : nextSize;
       schedulePanelSize();
     };
 
@@ -113,7 +119,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerEnd);
       window.removeEventListener("pointercancel", handlePointerEnd);
-      window.removeEventListener("blur", cleanup);
+      window.removeEventListener("blur", handleBlur);
       document.body.style.cursor = previousCursor;
       document.body.style.userSelect = previousUserSelect;
       if (resizeHandle.hasPointerCapture(pointerId)) resizeHandle.releasePointerCapture(pointerId);
@@ -123,8 +129,11 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
         animationFrame = 0;
       }
       cleanupDragRef.current = null;
-      if (!moved) {
-        // Resume opening without committing an intermediate size from a divider press.
+    };
+
+    const finish = (commit: boolean) => {
+      cleanup();
+      if (!moved || !commit || (collapsed && nextCollapsed)) {
         flushSync(() => setDragging(false));
         rootRef.current?.getBoundingClientRect();
         applyPanelSize(resolvedPanelSize);
@@ -136,15 +145,16 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
         flushSync(() => setCollapsed(true));
         resizablePanelRef.current?.getBoundingClientRect();
       } else {
-        setCollapsed(false);
+        if (collapsed) setCollapsed(false);
         commitPanelSize(nextSize);
       }
       setDragging(false);
     };
 
     const handlePointerEnd = (endEvent: PointerEvent) => {
-      if (endEvent.pointerId === pointerId) cleanup();
+      if (endEvent.pointerId === pointerId) finish(endEvent.type === "pointerup" || !collapsed);
     };
+    const handleBlur = () => finish(!collapsed);
 
     resizeHandle.setPointerCapture(pointerId);
     cleanupDragRef.current = cleanup;
@@ -157,6 +167,6 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerEnd);
     window.addEventListener("pointercancel", handlePointerEnd);
-    window.addEventListener("blur", cleanup, { once: true });
+    window.addEventListener("blur", handleBlur, { once: true });
   };
 };

@@ -1,7 +1,4 @@
 import { ErrorBoundary } from "@pstdio/ui";
-import type { WorkbenchCore, WorkbenchTabTarget } from "@pstdio/workbench";
-import { useWorkbenchStore, WorkbenchTabWindowContext } from "@pstdio/workbench/react";
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import { useEffect, useSyncExternalStore } from "react";
 import type { DesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
@@ -12,7 +9,12 @@ import { DesktopProjectTabs } from "@/modules/projects/components/desktop-projec
 import type { DesktopProjectTabsController } from "@/modules/projects/desktop-project-tabs-controller";
 import { DesktopUpgradeConfirmation, type DesktopUpgradeController } from "@/modules/updates/desktop-upgrade";
 import { getDashboardExtensionsReadyProjectId } from "@/shared/extensions/extension-readiness";
-import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
+import { DashboardWorkbenchView } from "@/workbench/integration/dashboard-workbench-view";
+import type { WorkbenchCore } from "./workbench/model";
+import type { WorkbenchTabTarget } from "./workbench/model/controllers/composition/open-workbench-tab";
+import type { WorkbenchStorageLike } from "./workbench/persistence/local-storage-persistence";
+import { WorkbenchTabWindowContext } from "./workbench/shell/region/tab-window-context";
+import { useWorkbenchStore } from "./workbench/shell/shared/use-workbench-store";
 
 interface DesktopProjectWorkbenchesProps {
   controller: DesktopProjectTabsController;

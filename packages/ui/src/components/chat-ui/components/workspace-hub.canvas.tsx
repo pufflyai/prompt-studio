@@ -4,7 +4,7 @@ import { ArrowUpRight, ChevronDown, GitBranch } from "lucide-react";
 import { ChatWorkspaceHub } from "./workspace-hub";
 
 const meta: CanvasMeta<typeof ChatWorkspaceHub> = {
-  title: "Design system/Patterns/Chat/Workspace hub",
+  title: "UI V1/Design system/Patterns/Chat/Workspace hub",
   component: ChatWorkspaceHub,
 };
 export default meta;

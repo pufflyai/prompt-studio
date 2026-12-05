@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { apiClientOptions } from "@/lib/api";
 import { releaseRuntimeCollections, retainRuntimeCollections } from "@/lib/sync/collections";
+import { createWorkbench } from "../../workbench/model";
 import { HarnessParamField } from "./harness-param-field";
 import {
   createMemoryRecentHarnessStorage,

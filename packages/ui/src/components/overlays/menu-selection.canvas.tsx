@@ -126,7 +126,7 @@ const SelectionMenus = () => {
   );
 };
 const meta = {
-  title: "Design system/Components/Overlays/Menu selection",
+  title: "UI V1/Design system/Components/Overlays/Menu selection",
   component: SelectionMenus,
   description:
     "Clipped dropdown labels reveal their complete text on hover or keyboard focus. Short labels need no tooltip; opening the menu dismisses its label tooltip. Saved versions demonstrates bounded scrolling and Home/End keyboard navigation with focused rows kept in view.",

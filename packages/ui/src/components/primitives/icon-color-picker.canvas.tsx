@@ -8,7 +8,7 @@ import { TagSwatch } from "./tag-swatch";
 
 type StoryFn = () => ReactNode;
 const meta = {
-  title: "Design system/Components/Forms/Icon color picker",
+  title: "UI V1/Design system/Components/Forms/Icon color picker",
   component: IconColorPicker,
   decorators: [
     (Story: StoryFn) => (
@@ -19,7 +19,7 @@ const meta = {
   ],
 };
 export default {
-  title: "Design system/Components/Forms/Icon color picker",
+  title: "UI V1/Design system/Components/Forms/Icon color picker",
   fullscreen: true,
 };
 const Default = {

@@ -27,7 +27,7 @@ function FormPreview(props: { children: ReactNode }) {
   );
 }
 const meta: CanvasMeta<typeof AutoBuildForm> = {
-  title: "Extensions/Planner/Auto Build/Form",
+  title: "Extensions/Project Planner/Auto Build form",
   component: AutoBuildForm,
   decorators: [
     (Story) => (

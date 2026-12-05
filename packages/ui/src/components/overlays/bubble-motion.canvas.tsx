@@ -22,7 +22,7 @@ const FloatingPanel = () => {
   );
 };
 const meta = {
-  title: "Design system/Components/Overlays/Bubble/Motion",
+  title: "UI V1/Design system/Components/Overlays/Bubble/Motion",
   component: FloatingPanel,
   fullscreen: true,
 } satisfies CanvasMeta<typeof FloatingPanel>;

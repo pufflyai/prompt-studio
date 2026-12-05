@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { EnvironmentProvider } from "@chakra-ui/react";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
-import { createWorkbench } from "@pstdio/workbench";
-import { WorkbenchThemeProvider } from "@pstdio/workbench/react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import i18n, { getDashboardLocalePreference, setDashboardLocalePreference } from "@/i18n/config";
-import { DashboardHostPreferences } from "@/shared/workbench/dashboard-host-preferences";
+import { DashboardHostPreferences } from "@/workbench/integration/dashboard-host-preferences";
+import { createWorkbench } from "../../../workbench/model";
+import { WorkbenchThemeProvider } from "../../../workbench/shell/theme/workbench-theme-provider";
 import { DashboardLanguageSetting } from "./dashboard-language-setting";
 
 test("the language setting offers system, English and Swedish and writes to the shared locale preference", async () => {

@@ -1,9 +1,9 @@
 import type { CloudProjectCatalog, CloudProjectCatalogEntry } from "@pstdio/sdk/client";
-import { type ResourceRef, standardResourceIcons } from "@pstdio/workbench";
 import { getCollection, type SyncedRow } from "@/lib/sync/collections";
 import { createDashboardResource } from "@/shared/app/resources";
 import { getProjectNameOperations } from "@/shared/projects/project-name-operations";
 import { isDefaultWorkspaceOnThisDevice } from "@/shared/workspaces/workspace-state";
+import { type ResourceRef, standardResourceIcons } from "../../../workbench/model";
 
 export interface DashboardProject {
   id: string;

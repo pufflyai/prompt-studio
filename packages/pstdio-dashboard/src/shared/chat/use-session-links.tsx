@@ -1,10 +1,10 @@
 import { AlertMessage } from "@pstdio/ui";
 import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import type { NativeChatHostProps } from "@pstdio/workbench/extensions";
 import { useState } from "react";
 import { asSyncedRows, eq, getCollection, useLiveQuery } from "@/lib/sync/collections";
 import { buildDashboardWorkspaceOptionsFromRows } from "@/shared/workspaces/workspace-options";
+import type { WorkbenchCore } from "../../workbench/model";
+import type { NativeChatHostProps } from "../../workbench/renderers/chat/native-chat-host";
 import { composeNativeChatLinks } from "./native-chat-links";
 import { createSessionLinkHandler } from "./session-link-handler";
 

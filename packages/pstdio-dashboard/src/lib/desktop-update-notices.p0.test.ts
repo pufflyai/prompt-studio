@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
+import { createWorkbench } from "../workbench/model";
 import { connectDesktopUpdateNotices } from "./desktop-update-notices";
 
 test("native update status goes to the active workbench and can be dismissed there", async () => {

@@ -63,5 +63,5 @@ export const readBuild = async (files: BuildFiles | undefined, options: { fresh?
   if (!exists) return { status: "missing" as const };
   const manifest = await readManifest(files, options.fresh ?? false);
   if (!supported(manifest?.format)) return { status: "unsupported" as const, format: manifest?.format };
-  return { status: "ready" as const, manifest: manifest as CanvasBuildManifest };
+  return { status: "ready" as const, manifest: manifest as CanvasBuildManifest & { rootOrder?: string[] } };
 };

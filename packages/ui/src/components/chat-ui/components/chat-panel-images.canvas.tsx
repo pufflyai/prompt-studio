@@ -5,7 +5,7 @@ import type { ChatLinkHandler } from "../links/chat-link";
 import { ChatPanel } from "./chat-panel";
 
 const meta: CanvasMeta<typeof ChatPanel> = {
-  title: "Design system/Patterns/Chat/Chat panel/Images",
+  title: "UI V1/Design system/Patterns/Chat/Chat panel/Images",
   component: ChatPanel,
 };
 export default meta;

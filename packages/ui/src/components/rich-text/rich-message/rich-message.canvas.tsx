@@ -118,7 +118,7 @@ print(list(fib(10)))
 \`\`\`
 `;
 const meta: CanvasMeta<typeof RichMessage> = {
-  title: "Design system/Patterns/Chat/Rich message",
+  title: "UI V1/Design system/Patterns/Chat/Rich message",
   component: RichMessage,
   args: {
     debug: false,

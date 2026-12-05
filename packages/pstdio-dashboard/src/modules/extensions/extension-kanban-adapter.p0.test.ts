@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { createWorkbench, getWorkbenchOperations } from "@pstdio/workbench";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import type { ResolvedWorkbenchExtensionMetadata } from "@/shared/extensions/extension-localization";
+import { createWorkbench } from "../../workbench/model";
+import { getWorkbenchOperations } from "../../workbench/model/registries/mutations/operations";
 import { createDashboardKanbanAdapter } from "./extension-kanban-adapter";
 import { metadata, response } from "./module-test-fixtures";
 

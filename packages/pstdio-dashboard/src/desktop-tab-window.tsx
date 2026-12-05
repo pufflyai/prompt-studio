@@ -1,11 +1,13 @@
 import { Center, Spinner, Text } from "@chakra-ui/react";
 import { EmptyState, WindowTitleBar } from "@pstdio/ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { useWorkbenchStore, Workbench, WorkbenchThemeProvider } from "@pstdio/workbench/react";
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import type { DesktopWindowTab } from "@/lib/desktop-windows-bridge";
 import { createDashboardParamFieldRenderer } from "@/shared/command-params/dashboard-param-field";
-import { DashboardHostPreferences } from "@/shared/workbench/dashboard-host-preferences";
+import { DashboardHostPreferences } from "@/workbench/integration/dashboard-host-preferences";
+import type { WorkbenchCore } from "./workbench/model";
+import type { WorkbenchStorageLike } from "./workbench/persistence/local-storage-persistence";
+import { useWorkbenchStore } from "./workbench/shell/shared/use-workbench-store";
+import { WorkbenchThemeProvider } from "./workbench/shell/theme/workbench-theme-provider";
+import { Workbench } from "./workbench/shell/workbench/workbench";
 
 interface DesktopTabWindowProps {
   workbench?: WorkbenchCore;

@@ -27,7 +27,7 @@ const ComposerFallbackStory = (props: ChatPanelProps) => {
   );
 };
 const meta = {
-  title: "Design system/Patterns/Chat/Composer fallback",
+  title: "UI V1/Design system/Patterns/Chat/Composer fallback",
   component: ChatPanel,
   render: (args) => <ComposerFallbackStory {...args} />,
   args: {

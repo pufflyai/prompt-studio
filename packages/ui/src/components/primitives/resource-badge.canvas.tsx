@@ -3,11 +3,11 @@ import { MissingResourceBadge, ResourceBadge } from "@/components/primitives/res
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 
 const meta: CanvasMeta<typeof ResourceBadge> = {
-  title: "Design system/Components/Data display/Resource badge",
+  title: "UI V1/Design system/Components/Data display/Resource badge",
   component: ResourceBadge,
 };
 export default {
-  title: "Design system/Components/Data display/Resource badge",
+  title: "UI V1/Design system/Components/Data display/Resource badge",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof ResourceBadge>;

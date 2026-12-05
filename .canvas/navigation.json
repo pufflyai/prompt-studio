@@ -1,0 +1,12 @@
+{
+  "rootOrder": [
+    "Foundation (UI Core)",
+    "Core Components",
+    "Recipes",
+    "Workbench",
+    "Website",
+    "Proposals",
+    "Extensions",
+    "UI V1"
+  ]
+}

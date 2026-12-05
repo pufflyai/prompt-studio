@@ -1,11 +1,6 @@
 import { Center, Text } from "@chakra-ui/react";
 import type { ResourceRef, StatusBarContext } from "@pstdio/sdk/extensions";
 import { getThemePreferenceMode, useThemePreference } from "@pstdio/ui";
-import type { WorkbenchCore, WorkbenchPanelInstance, WorkbenchTerminalController } from "@pstdio/workbench";
-import {
-  createExtensionWebviewHostCapabilities,
-  getBridgeWebviewHostEventPublisher,
-} from "@pstdio/workbench/extensions";
 import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
 import type { WebviewSizing } from "pstdio-extensions/bridge/contract";
@@ -17,6 +12,9 @@ import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getPerformanceDiagnosticsAdapter } from "@/shared/app/performance-diagnostics";
 import { useActionError } from "@/shared/components/use-action-error";
 import { getExtensionTranslationContext, resolveLocalizableString } from "@/shared/extensions/extension-localization";
+import { getBridgeWebviewHostEventPublisher } from "../../../workbench/extension-host/bridge/bridge-webview-renderer";
+import { createExtensionWebviewHostCapabilities } from "../../../workbench/extension-host/bridge/extension-webview-host-capabilities";
+import type { WorkbenchCore, WorkbenchPanelInstance, WorkbenchTerminalController } from "../../../workbench/model";
 import {
   type ExtensionCommandEvent,
   publishExtensionCommandEvent,

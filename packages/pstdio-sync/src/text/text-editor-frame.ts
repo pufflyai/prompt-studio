@@ -2,11 +2,10 @@ import * as Y from "yjs";
 import { textDocumentKeys } from "./text-document-keys";
 import { readTextDocumentSeed } from "./text-document-seed";
 export class TextEditorFrameError extends Error {
-  constructor(
-    public code: "invalid_frame" | "missing_history",
-    message: string,
-  ) {
+  code: "invalid_frame" | "missing_history";
+  constructor(code: TextEditorFrameError["code"], message: string) {
     super(message);
+    this.code = code;
   }
 }
 const roots = new Set<string>(Object.values(textDocumentKeys));

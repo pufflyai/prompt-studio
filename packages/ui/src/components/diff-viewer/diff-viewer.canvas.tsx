@@ -182,7 +182,7 @@ const DiffViewerStressStory = () => {
   );
 };
 const meta: CanvasMeta<typeof DiffViewer> = {
-  title: "Design system/Patterns/Diff/Diff viewer",
+  title: "UI V1/Design system/Patterns/Diff/Diff viewer",
   component: DiffViewer,
   fullscreen: true,
   decorators: [

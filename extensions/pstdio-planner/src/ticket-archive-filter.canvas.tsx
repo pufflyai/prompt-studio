@@ -4,7 +4,7 @@ import { type AttributeDescriptor, KanbanRenderer } from "@pstdio/ui/kanban-rend
 import { buildTicketAttributes } from "./data/mappers";
 
 const meta: CanvasMeta<typeof KanbanRenderer> = {
-  title: "Extensions/Planner/Tickets/Archive filter",
+  title: "Extensions/Project Planner/Ticket archive filter",
   component: KanbanRenderer,
   fullscreen: true,
 };

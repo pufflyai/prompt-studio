@@ -1,6 +1,5 @@
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { Checkbox, DeleteConfirmationModal } from "@pstdio/ui";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench";
 import type { AgentInfo } from "pstdio-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +15,7 @@ import {
   useUninstallProjectExtension,
   useUpdateProjectExtensionSetting,
 } from "@/shared/extensions/use-project-extensions";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
 import { useExtensionProcessEnvironment } from "../data/use-extension-process-environment";
 import type { ExtensionActionState } from "./extension-action-feedback";
 import { ExtensionDetail } from "./extension-detail";

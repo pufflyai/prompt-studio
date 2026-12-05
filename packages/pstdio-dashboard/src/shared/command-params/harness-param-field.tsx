@@ -8,8 +8,6 @@ import {
   harnessParamValuesEqual,
   resolveHarnessParamDefaults,
 } from "@pstdio/ui/param-editor";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { type CommandParamFieldProps, commandParamName } from "@pstdio/workbench/react";
 import { findAgentModel, resolveAgentModelParams } from "pstdio-api-contracts/agent-model-params";
 import { useEffect } from "react";
 import { resolveSynchronizedModel } from "@/shared/agents/agent-model-selection";
@@ -21,6 +19,9 @@ import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { ExtensionIcon } from "@/shared/components/extension-icon";
 import { WorkspaceAgentMenu } from "@/shared/components/workspace-agent-menu";
 import { useProject } from "@/shared/projects/use-project";
+import type { WorkbenchCore } from "../../workbench/model";
+import { commandParamName } from "../../workbench/shell/command-palette/command-param-descriptors";
+import type { CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
 import { changedHarnessParams } from "./harness-settings";
 import { parseParamRecord, serializeParamRecord } from "./param-field-shared";
 import {

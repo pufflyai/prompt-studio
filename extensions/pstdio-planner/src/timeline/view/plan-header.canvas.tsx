@@ -99,7 +99,7 @@ function HeaderStory(props: { filtered?: boolean; running?: boolean; obsoletePro
   );
 }
 const meta: CanvasMeta<typeof HeaderStory> = {
-  title: "Extensions/Planner/Timeline header",
+  title: "Extensions/Project Planner/Timeline header",
   component: HeaderStory,
   decorators: [
     (Story) => (

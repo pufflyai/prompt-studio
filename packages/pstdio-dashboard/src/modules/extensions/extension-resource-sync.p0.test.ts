@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
 import { viewDataEvents } from "@pstdio/sdk/extensions";
-import { createWorkbench, type ResourceRef } from "@pstdio/workbench";
 import { publishExtensionEvent, publishExtensionEventReset } from "@/shared/extensions/extension-webview-broadcast";
+import { createWorkbench, type ResourceRef } from "../../workbench/model";
 import { watchOpenExtensionResource } from "./extension-resource-sync";
 
 import { extensionId, openNoteWorkbench, page, projectId, settle } from "./extension-resource-sync.fixture";

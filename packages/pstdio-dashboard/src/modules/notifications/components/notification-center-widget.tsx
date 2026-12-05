@@ -1,9 +1,6 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
 import { NotificationCenter, type NotificationCenterAction, type NotificationCenterItem } from "@pstdio/ui";
-import { toWorkbenchNavigationTarget } from "@pstdio/workbench/extensions";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
-import { useWorkbenchStore } from "@pstdio/workbench/react";
 import type { Notification, NotificationAction } from "pstdio-api-contracts";
 import { useSyncExternalStore } from "react";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -15,6 +12,9 @@ import { executeExtensionCommand } from "@/shared/extensions/api";
 import { collectExtensionCommandNotifications } from "@/shared/extensions/command-outcome";
 import { publishExtensionCommandEvent } from "@/shared/extensions/extension-webview-broadcast";
 import { getNotificationStatusOperations } from "@/shared/notifications/notification-status-operations";
+import { toWorkbenchNavigationTarget } from "../../../workbench/extension-host/host/extension-navigation-target";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
+import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
 import { createDashboardNotifications, toWorkbenchResource } from "../data/dashboard-notifications";
 
 interface NotificationCenterWidgetProps {

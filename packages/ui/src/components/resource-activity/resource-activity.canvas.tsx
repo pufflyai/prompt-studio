@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Activity } from "../activity";
 import { RichMessage } from "../rich-text";
 export default {
-  title: "Components/Resource Activity",
+  title: "UI V1/Components/Resource Activity",
   description:
     "Chronological discussion with centered comment input text and bottom-aligned controls for multiline drafts.",
 };

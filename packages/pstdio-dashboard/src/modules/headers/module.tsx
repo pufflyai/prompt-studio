@@ -1,6 +1,6 @@
-import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "@pstdio/workbench";
-import { WorkbenchBreadcrumbView } from "@pstdio/workbench/react";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "../../workbench/model";
+import { WorkbenchBreadcrumbView } from "../../workbench/shell/breadcrumb/breadcrumb-view";
 import { registerCopyPageLink } from "./copy-page-link";
 
 const registerHeaders = (ctx: WorkbenchModuleContext) => {

@@ -145,7 +145,7 @@ const ModalViews = () => {
 };
 
 export default {
-  title: "Design system/Components/Overlays/Retained modal views",
+  title: "UI V1/Design system/Components/Overlays/Retained modal views",
   component: ModalViews,
   description: "Views inside a modal own popup visibility; a deeper modal retains its own popup focus owner.",
 } satisfies CanvasMeta<typeof ModalViews>;

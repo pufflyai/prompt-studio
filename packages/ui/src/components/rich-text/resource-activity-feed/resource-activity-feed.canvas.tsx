@@ -112,7 +112,7 @@ const feedFrame = (width: string) => (args: ComponentProps<typeof ResourceActivi
   </ScrollArea>
 );
 const meta = {
-  title: "Design system/Components/Data display/Resource activity feed",
+  title: "UI V1/Design system/Components/Data display/Resource activity feed",
   component: ResourceActivityFeed,
   fullscreen: true,
   render: feedFrame("820px"),
