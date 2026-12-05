@@ -56,7 +56,8 @@ const StatusSettingsStory = () => {
     </ChakraProvider>
   );
 };
-export default { title: "Extensions/Planner/Status settings", component: StatusSettingsStory } satisfies CanvasMeta<
-  typeof StatusSettingsStory
->;
+export default {
+  title: "Extensions/Project Planner/Status settings",
+  component: StatusSettingsStory,
+} satisfies CanvasMeta<typeof StatusSettingsStory>;
 export const Default = {};

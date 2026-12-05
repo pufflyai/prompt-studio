@@ -86,7 +86,7 @@ const TriggerToggles = () => {
 };
 
 export default {
-  title: "Design system/Components/Overlays/Trigger toggles",
+  title: "UI V1/Design system/Components/Overlays/Trigger toggles",
   component: TriggerToggles,
   description:
     "Click a trigger again to close its overlay. Clicking an outside input closes the menu and keeps input focus.",

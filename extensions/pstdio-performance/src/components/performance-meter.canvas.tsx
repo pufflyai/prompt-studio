@@ -10,7 +10,7 @@ import {
 } from "./performance-snapshot.fixtures";
 
 const meta = {
-  title: "Extensions/Performance/Status meter",
+  title: "Extensions/Prompt Studio Performance Monitoring/Status meter",
   component: PerformanceMeter,
   args: { snapshot: backendSnapshot },
   decorators: [

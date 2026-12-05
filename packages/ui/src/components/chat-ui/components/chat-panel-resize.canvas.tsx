@@ -111,7 +111,7 @@ function ResizingConversation() {
 }
 
 const meta = {
-  title: "Design system/Patterns/Chat/Chat panel resize",
+  title: "UI V1/Design system/Patterns/Chat/Chat panel resize",
   component: ResizingConversation,
   fullscreen: true,
 } satisfies CanvasMeta<typeof ResizingConversation>;

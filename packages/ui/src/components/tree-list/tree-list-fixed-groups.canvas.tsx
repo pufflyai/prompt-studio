@@ -1,7 +1,7 @@
 import { ScrollArea } from "../primitives/scroll-area";
 import { TreeList } from "./tree-list";
 
-export default { title: "Design system/Components/Data display/Tree list/Fixed resource groups" };
+export default { title: "UI V1/Design system/Components/Data display/Tree list/Fixed resource groups" };
 export const ResourceGroups = () => (
   <ScrollArea h="md">
     <TreeList

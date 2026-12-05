@@ -7,8 +7,8 @@ app, runtime, or packaging concerns. The source of truth for mechanical rules is
 layer-map change.
 
 Cross-package native editor integration tests live in `packages/e2e`. They may
-start the real `pstdio-api/app` host and use the public `@pstdio/workbench` session
-API. The workbench package itself does not depend on the API host.
+start the real `pstdio-api/app` host and use the dashboard’s native document session
+API. The dashboard model does not depend on the API host.
 
 ## Bundled presentation ownership
 
@@ -52,6 +52,14 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    `pstdio-theme` owns browser-free palette conversion for the extension runtime
    and UI importer. UI bundles its implementation and public types; it is not
    a published SDK contract.
+   `@pstdio/ui-core/theme` bundles the same conversion code and declarations for
+   Node and Bun. The `/runtime` entry applies the theme to a supplied element.
+   Both work independently of React. The package root and `/components` export
+   the React controls. Narrow recipe entries expose their own engine dependencies.
+   The host can load `/styles.css` for all recipes or `/base.css` for the
+   foundation. `/fonts.css` supplies the fonts separately for base-only surfaces.
+   The package is workspace-only until the coordinated UI SDK release. Its
+   Canvas gallery lives in `examples/gallery` and consumes the public entries.
    `pstdio-db` also consumes synchronization contracts for durable document state,
    current-record projections and encrypted record-stream persistence. Its development-only
    SDK dependency lets query conformance tests compare real SQL behavior with the
@@ -93,17 +101,16 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 2. **Public authoring SDK**
    `@pstdio/sdk` exposes extension and client authoring APIs. Runtime or host
    contracts shared with the API live below it in `pstdio-api-contracts`, not in
-   API packages. The SDK and workbench declare `pstdio-sync-contracts` as a build
-   dependency and inline its types and schemas into their public packages.
-   Workbench bundles `pstdio-sync/text` for its browser replica. It is a private
-   build dependency and is inlined into runtime and type output.
+   API packages. The SDK declares `pstdio-sync-contracts` as a build
+   dependency and inlines its types and schemas into the public package.
+   The dashboard imports `pstdio-sync/text` for its browser replica.
    The SDK's in-memory test storage also bundles `pstdio-sync`, so extension tests
    use the same grouped-write and conflict rules as the durable host.
 
 3. **Extension runtime**
    `pstdio-extensions` owns extension discovery, metadata normalization, bridge
-   contracts, and package artifacts. It must not depend on `@pstdio/workbench`;
-   workbench adapters for extension metadata belong in `@pstdio/workbench`.
+   contracts, and package artifacts. It must not depend on the dashboard;
+   workbench adapters for extension metadata belong in the dashboard extension host.
 
    [Accepted preparation ownership](../../adrs/0147-share-extension-preparation-and-retain-accepted-revisions.md)
    adds six private module contracts: `preparation-client` owns queue/lifecycle transport,
@@ -142,8 +149,7 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    declares it as a development dependency, without importing it. Pull request
    CI then runs those tests when the loaded package changes. `pstdio-api`
    declares `extension-lab`, `workspaces`, `pstdio-base-themes`, `pstdio-planner`,
-   `pstdio-skills` and `workbench-fixture`. `pstdio-extension-testbench` declares `pstdio-base-themes`
-   and `pstdio-planner`.
+   `pstdio-skills` and `workbench-fixture`.
 
 5. **Primitive UI**
    `@pstdio/ui` owns reusable React primitives, visual components, theme tokens,
@@ -157,15 +163,11 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    table and history helpers without importing the Bun host kernel. They must not own router wiring, React Query fetching policy, dashboard
    project/repo concepts, or host persistence policy.
 
-6. **Workbench**
-   `@pstdio/workbench` owns workbench core contracts, layout, renderers, storage
-   integration, and adapters from extension metadata into workbench modules. It is
-   published to npm as a self-contained bundle (its private workspace deps,
-   `pstdio-extensions`, `pstdio-api-contracts`, and `pstdio-sync-contracts`, are inlined at build time). Its
-   core API must not import `@pstdio/ui`, including type-only imports.
+6. **Dashboard Workbench**
+   The dashboard owns the workbench model, shell, native renderers, persistence and extension host. Its model runs without React or UI dependencies. See the [module map](../workbench/0001-overview.md).
 
 7. **Product apps and tests**
-   `pstdio-dashboard`, `pstdio-extension-testbench`, extensions, clients, and
+   `pstdio-dashboard`, extensions, clients, and
    `e2e` compose lower layers into product workflows. They must import workspace
    packages through declared package dependencies and package exports.
 
@@ -197,8 +199,7 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 
    The private `canvas-tests` package owns component browser interactions and
    their Canvas servers. It builds this repository's canvases with `pstdio-canvas build`
-   and type-checks every canvas file with its owner's settings. It declares `@pstdio/ui`,
-   `@pstdio/workbench`, and `pstdio-dashboard` as development dependencies.
+   and type-checks every canvas file with its owner's settings. It declares `@pstdio/ui`, `@pstdio/ui-core`, and `pstdio-dashboard` as development dependencies so their built entries are available to Canvas.
    Canvas sources stay with those owners. It does not depend on the API, database,
    CLI, or `e2e`. It uses `pstdio-benchmarks` for startup measurements and sample counts.
    App E2E never starts or builds Canvas.
@@ -281,8 +282,7 @@ access check must preserve that authority boundary. See the
   allowlists.
 - No imports from `clients/*`, by relative path or by package name.
 - tsconfig `paths`, including inherited ones, stay inside the package. A non-extension package may map a
-  declared workspace dependency to its source (the SDK and workbench builds bundle
-  their private dependencies). Extensions may not map anything outside their
+  declared workspace dependency to its source (the SDK build bundles its private dependencies). Extensions may not map anything outside their
   package, so they type-check against the released SDK they declare.
 - Every layer-map allowance matches a declared dependency. Remove an allowance
   when the package stops declaring it.
@@ -293,12 +293,12 @@ access check must preserve that authority boundary. See the
   append-only logs API. New module contracts require an explicit architecture
   change; internal files do not receive separate exports. The check fails when
   a limit is above the current count.
-- `@pstdio/workbench` `src/core` imports no `@pstdio/ui` specifier, including
+- The dashboard’s `src/workbench/model` excludes React, Chakra, UI and UI Core imports, including
   subpaths and type-only imports.
 - Every workspace package import must be declared in the importer's
   `package.json`.
 - Extensions consume host APIs only through `@pstdio/sdk` and `@pstdio/ui`. Additional workspace dependencies must be listed explicitly in the layer map.
-- The private `design-studies` workspace owns motion scenes, the shared kit in `design/motion/kit`, and shader renderers. Project-owned canvas files compile through `@pstdio/canvas`; UI Canvas supplies review controls and explicit version saves through the public extension API. The retired Lab extensions expose only read-only legacy preference exports. Production UI and host packages do not depend on the study renderers.
+- The private `design-studies` workspace owns motion scenes, the shared kit in `design/motion/kit`, shader renderers, and the `@pstdio/ui-core` foundation preview. Project-owned canvas files compile through `@pstdio/canvas`; UI Canvas supplies review controls and explicit version saves through the public extension API. The retired Lab extensions expose only read-only legacy preference exports. Production UI and host packages do not depend on the study renderers.
 - Extensions pin `@pstdio/ui` to an exact published version. The pin does not have to match an unreleased workspace version; extension dependency updates ship after the public package release.
 - Extensions resolve `@pstdio/sdk` and `@pstdio/ui` from npm, including development dependencies. `bunfig.toml` disables automatic workspace links for plain version ranges; explicit `workspace:` links in core packages still work. `verify:boundaries` checks `bun.lock` for registry entries under every extension in `extensions/`, `.pstdio/extensions/`, and `infra/local/extensions/`. A matching local version must never hide an unreleased API.
 - `@pstdio/ui` may not import or declare router or React Query dependencies.

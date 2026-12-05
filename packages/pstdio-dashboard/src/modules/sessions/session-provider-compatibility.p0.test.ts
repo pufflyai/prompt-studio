@@ -1,8 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
 import { contributionRefId, sessionBrowser, workbenchPages, workbenchPanels } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@pstdio/workbench";
 import { markHostContext } from "pstdio-extensions";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import { createWorkbench } from "../../workbench/model";
 import { createSessionsModule } from "./module";
 
 test("core keeps identity but no Sessions presentation when the provider is unavailable", () => {
@@ -148,7 +148,9 @@ const productionProvider = async () => {
 
 test("legacy switch and rename collect the actual provider's missing parameters", async () => {
   const { metadata } = await productionProvider();
-  const { registerWorkbenchExtensionContributions } = await import("@pstdio/workbench/extensions");
+  const { registerWorkbenchExtensionContributions } = await import(
+    "../../workbench/extension-host/host/workbench-extension-host"
+  );
   const wb = createWorkbench();
   const module = wb.registerModule(createSessionsModule());
   const calls: unknown[] = [];
@@ -206,7 +208,9 @@ test("legacy switch and rename collect the actual provider's missing parameters"
 
 test("legacy saved panel and page use the installed provider's title and New/Switch actions", async () => {
   const { metadata, runtime } = await productionProvider();
-  const { registerWorkbenchExtensionContributions } = await import("@pstdio/workbench/extensions");
+  const { registerWorkbenchExtensionContributions } = await import(
+    "../../workbench/extension-host/host/workbench-extension-host"
+  );
   const { createMemoryStorage, makeCommandContext } = await import("@pstdio/sdk/testing");
   const wb = createWorkbench();
   const module = wb.registerModule(createSessionsModule());
@@ -243,7 +247,7 @@ test("legacy saved panel and page use the installed provider's title and New/Swi
         placementId: "dashboard.session-bubble.project",
         instanceKey: "saved",
       },
-    } as import("@pstdio/workbench").WorkbenchPanelInstance;
+    } as import("../../workbench/model").WorkbenchPanelInstance;
     const tab = wb.modePlacements.getPlacement(workbenchPanels.projectSession)?.tab;
     const main = wb.pages.getPage(workbenchPages.session.id)?.main;
     expect(tab).toBeDefined();

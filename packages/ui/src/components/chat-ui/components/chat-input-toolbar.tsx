@@ -1,4 +1,5 @@
-import { Button, HStack } from "@chakra-ui/react";
+import { HStack } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import type { ReactNode } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import type { ChatInputAction } from "./chat-input-actions";
@@ -41,12 +42,23 @@ export const ChatInputToolbar = (props: ChatInputToolbarProps) => {
       </ScrollArea>
       {submitActions}
       {questionPrompt ? (
-        <Button size="xs" variant="ghost" disabled={skipDisabled} title={skipTitle} onClick={onSkip}>
+        <Button
+          data-size="xs"
+          className="pstdio-action-quiet"
+          disabled={skipDisabled}
+          title={skipTitle}
+          onClick={onSkip}
+        >
           Skip
         </Button>
       ) : null}
       {submitLabel && buttonAction !== "interrupt" ? (
-        <Button size="xs" variant="primary" disabled={buttonAction === "none"} onClick={() => runAction(buttonAction)}>
+        <Button
+          data-size="xs"
+          data-variant="solid"
+          disabled={buttonAction === "none"}
+          onClick={() => runAction(buttonAction)}
+        >
           {submitLabel}
         </Button>
       ) : (

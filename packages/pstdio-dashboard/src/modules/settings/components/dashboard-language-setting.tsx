@@ -1,8 +1,8 @@
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
-import type { WorkbenchCore } from "@pstdio/workbench";
 import { useTranslation } from "react-i18next";
 import { getDashboardLocalePreference } from "@/i18n/config";
 import { DASHBOARD_LOCALES, isDashboardLocalePreference } from "@/i18n/languages";
+import type { WorkbenchCore } from "../../../workbench/model";
 
 export const DashboardLanguageSetting = (props: { workbench: WorkbenchCore }) => {
   const { workbench } = props;

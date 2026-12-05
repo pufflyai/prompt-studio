@@ -7,7 +7,7 @@ A host can retain several `Workbench` instances and show one at a time. A hidden
 `createWorkbench()` starts active. A host with several workbenches creates background instances with `active: false`. On a switch, deactivate the previous instance before activating the next:
 
 ```ts
-import { createWorkbench } from "@pstdio/workbench";
+import { createWorkbench } from "@/workbench/model";
 
 const first = createWorkbench();
 const second = createWorkbench({ active: false });
@@ -16,7 +16,7 @@ first.activation.setActive(false);
 second.activation.setActive(true);
 ```
 
-Render each instance with `Workbench` from `@pstdio/workbench/react`. Keep those components mounted during a switch. The component hides its inactive surface and makes it inert. Only the active workbench handles shortcuts, forwards iframe keyboard events, publishes browser navigation, and applies the window theme. Background navigation updates its own location. Activating it publishes that location without remounting its views.
+Render each instance with `Workbench` from `shell/workbench/workbench`. Keep those components mounted during a switch. The component hides its inactive surface and makes it inert. Only the active workbench handles shortcuts, forwards iframe keyboard events, publishes browser navigation, and applies the window theme. Background navigation updates its own location. Activating it publishes that location without remounting its views.
 
 When several workbenches share window navigation, pass the same `pageLocationBrowser` object to each `createWorkbench` call. The shared adapter coordinates native Back and Forward with each owner's private history. Separate adapter objects represent separate navigation surfaces, even if their implementation uses the same browser window.
 

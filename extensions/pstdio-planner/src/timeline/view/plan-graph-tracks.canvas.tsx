@@ -118,7 +118,7 @@ function TrackGraphStory(props: { filter: ViewFilterGroup; selectedId?: string; 
   );
 }
 const meta: CanvasMeta<typeof TrackGraphStory> = {
-  title: "Extensions/Planner/Timeline graph/Tracks",
+  title: "Extensions/Project Planner/Timeline tracks",
   component: TrackGraphStory,
   decorators: [
     (Story) => (

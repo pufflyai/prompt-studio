@@ -1,6 +1,4 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "@pstdio/workbench";
-import { createWorkbenchResourceLinksModule, type ResourceLinksService } from "@pstdio/workbench/react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
@@ -10,6 +8,9 @@ import {
 } from "@/shared/extensions/extension-webview-broadcast";
 import { subscribeToResourceAnchorChanges } from "@/shared/extensions/resource-anchor-feed";
 import { subscribeToResourceRemovals } from "@/shared/extensions/resource-removal-feed";
+import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "../../workbench/model";
+import { createWorkbenchResourceLinksModule } from "../../workbench/shell/resource-links/resource-links-module";
+import type { ResourceLinksService } from "../../workbench/shell/resource-links/resource-links-types";
 import { getResourceLinkAuthority } from "./resource-link-authority";
 import { createResourceLinkDependencies } from "./resource-link-dependencies";
 import { linkableResource } from "./resource-link-identity";

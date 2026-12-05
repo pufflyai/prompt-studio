@@ -4,7 +4,7 @@ import { Check, FileText, Folder } from "lucide-react";
 import { ListRow } from "./list-row";
 
 const meta: CanvasMeta<typeof ListRow> = {
-  title: "Design system/Components/Data display/List row/Full width",
+  title: "UI V1/Design system/Components/Data display/List row/Full width",
   component: ListRow,
 };
 export default meta;

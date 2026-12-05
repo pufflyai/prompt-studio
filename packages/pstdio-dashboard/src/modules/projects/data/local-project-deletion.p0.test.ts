@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { PstdioApiError, PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { getWorkbenchOperations } from "@pstdio/workbench";
+import { getWorkbenchOperations } from "../../../workbench/model/registries/mutations/operations";
 import { createLocalProjectDeletion } from "./local-project-deletion";
 
 test("local deletion previews only its project and uses an exact read after a lost response", async () => {

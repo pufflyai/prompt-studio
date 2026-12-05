@@ -1,9 +1,11 @@
 import { Stack } from "@chakra-ui/react";
 import type { ExtensionSettingValueRecord } from "@pstdio/sdk/api";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
-import { CommandOptionStatus, type ExecuteOptionCommand, useCommandOptions } from "@pstdio/workbench/react";
 import { Fragment } from "react";
 import type { ExtensionStringResolver } from "@/shared/extensions/extension-localization";
+import type { ExecuteOptionCommand } from "../../../workbench/shell/command-palette/command-option-resolver";
+import { CommandOptionStatus } from "../../../workbench/shell/command-palette/command-option-status";
+import { useCommandOptions } from "../../../workbench/shell/command-palette/use-command-options";
 import {
   settingChangeValue,
   settingsToOptionValues,

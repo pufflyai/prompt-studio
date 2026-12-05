@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createWorkbenchStore } from "@pstdio/workbench";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
+import { createWorkbenchStore } from "../../../workbench/model";
 import { useCloudProjectChoice } from "./use-cloud-project-choice";
 import { defaultProjectFolder } from "./use-cloud-project-folder";
 

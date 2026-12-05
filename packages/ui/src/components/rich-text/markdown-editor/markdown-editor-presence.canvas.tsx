@@ -58,7 +58,7 @@ const PresenceScene = (props: { long?: boolean; narrow?: boolean }) => {
 };
 
 const meta = {
-  title: "Design system/Patterns/Editors/Markdown editor/Presence",
+  title: "UI V1/Design system/Patterns/Editors/Markdown editor/Presence",
   component: MarkdownEditor,
 } satisfies CanvasMeta<typeof MarkdownEditor>;
 export default meta;

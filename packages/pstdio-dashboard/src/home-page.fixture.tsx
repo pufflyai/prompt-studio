@@ -1,11 +1,11 @@
-import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "@pstdio/workbench";
+import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "./workbench/model";
 export const dashboardHomePage = { kind: "page", extensionId: "pstdio.home", id: "home" } as const;
 
 import {
   dashboardNavigationSections,
   registerDashboardNavigationContribution,
-} from "@/shared/workbench/dashboard-navigation-contribution";
-import { setDashboardSidenavSelection } from "@/shared/workbench/dashboard-sidenav";
+} from "@/workbench/navigation/dashboard-navigation-contribution";
+import { setDashboardSidenavSelection } from "@/workbench/navigation/dashboard-sidenav";
 
 const registerHomeWidget = (ctx: WorkbenchModuleContext) => {
   ctx.views.registerView(

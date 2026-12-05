@@ -4,14 +4,14 @@ import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 import { CopyButton } from "./copy-button";
 
 const meta: CanvasMeta<typeof CopyButton> = {
-  title: "Design system/Components/Forms/Copy button",
+  title: "UI V1/Design system/Components/Forms/Copy button",
   component: CopyButton,
   args: { text: "Build the tools that make your work easier." },
   description:
     "Copies exact text and briefly shows Copied or a retry message. Pass a function as text to read changing content at click time. Extension webviews must declare clipboard.write.",
 };
 export default {
-  title: "Design system/Components/Forms/Copy button",
+  title: "UI V1/Design system/Components/Forms/Copy button",
   description:
     "Copies exact text and briefly shows Copied or a retry message. Pass a function as text to read changing content at click time. Extension webviews must declare clipboard.write.",
   fullscreen: true,

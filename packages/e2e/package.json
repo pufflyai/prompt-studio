@@ -29,7 +29,6 @@
     "@playwright/test": "^1.60.0",
     "@pstdio/sdk": "workspace:*",
     "@pstdio/ui": "workspace:*",
-    "@pstdio/workbench": "workspace:*",
     "@tanstack/react-query": "^5.90.21",
     "@types/cmd-shim": "5.0.2",
     "@types/pg": "^8.18.0",

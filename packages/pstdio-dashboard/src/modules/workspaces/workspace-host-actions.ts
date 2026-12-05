@@ -1,4 +1,3 @@
-import type { ResourceRef, WorkbenchModuleContext } from "@pstdio/workbench";
 import { getApiClient } from "@/lib/api";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
@@ -6,6 +5,7 @@ import {
   createDashboardWorkspaceOptionResource,
   createDashboardWorkspaceOptions,
 } from "@/shared/workspaces/workspace-options";
+import type { ResourceRef, WorkbenchModuleContext } from "../../workbench/model";
 
 interface DesktopFiles {
   getAppInfo(): Promise<{ platform: string }>;

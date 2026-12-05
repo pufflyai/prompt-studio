@@ -11,7 +11,7 @@ import {
   windows,
 } from "./model";
 
-export default { title: "Extensions/Relay monitoring", fullscreen: true };
+export default { title: "Extensions/Relay monitoring/Monitor", fullscreen: true };
 // Synthetic observations exist only in this Canvas module; the shipped webview never imports it.
 const Preview = ({ stale = false, failing = false, connected = true }) => {
   const [range, setRange] = useState<WindowRange>("24h");

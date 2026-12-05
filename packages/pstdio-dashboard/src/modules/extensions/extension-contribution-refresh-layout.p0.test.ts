@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
+import { createWorkbench } from "../../workbench/model";
 import {
   captureExtensionContributionRefreshLayout,
   restoreExtensionContributionRefreshLayout,

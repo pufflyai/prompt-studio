@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createWorkbench, type ResourceRef } from "@pstdio/workbench";
 import { emptyDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench, type ResourceRef } from "../../workbench/model";
 import { registerExtensionResourceHierarchy } from "./extension-resource-hierarchy";
 
 describe("registerExtensionResourceHierarchy", () => {

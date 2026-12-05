@@ -1,8 +1,8 @@
-import { getWorkbenchOperations } from "@pstdio/workbench";
 import { useSyncExternalStore } from "react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
+import { getWorkbenchOperations } from "../../workbench/model/registries/mutations/operations";
 import { createProjectDefaultOperations, type ProjectDefaultPatch } from "./project-default-operations";
 
 export const getProjectDefaultOperations = createRuntimeState((owner) => {

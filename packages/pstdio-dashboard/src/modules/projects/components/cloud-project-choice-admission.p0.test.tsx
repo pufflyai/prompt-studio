@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
 import { accountEvents } from "@pstdio/sdk/extensions";
-import { createWorkbenchStore, getWorkbenchOperations } from "@pstdio/workbench";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -10,6 +8,9 @@ import { getDashboardAccountStatusQuery, getDashboardScopedQueries } from "@/lib
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
+import { createWorkbenchStore } from "../../../workbench/model";
+import { getWorkbenchOperations } from "../../../workbench/model/registries/mutations/operations";
 import { useCloudLocalRemoval } from "../data/cloud-local-removal";
 import { useCloudProjectDeletions } from "../data/cloud-project-deletion-operations";
 import { cloudCatalogKeyFor } from "../data/project-catalog";
@@ -1041,7 +1042,7 @@ test.each([true, false])("while sign-in is required, ordinary deletion follows l
       deletions: [],
     });
     const { renderToStaticMarkup } = await import("react-dom/server");
-    const { WorkbenchThemeProvider } = await import("@pstdio/workbench/react");
+    const { WorkbenchThemeProvider } = await import("../../../workbench/shell/theme/workbench-theme-provider");
     const { ProjectDangerZone } = await import("../../settings/components/project-danger-zone");
     const markup = renderToStaticMarkup(
       <QueryClientProvider client={client}>

@@ -1,13 +1,13 @@
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
+import { useTranslation } from "react-i18next";
 import {
   floatingSidePanelPreferences,
   getSidePanelBubblePanels,
   sidePanelBubblePreferences,
   type WorkbenchCore,
-} from "@pstdio/workbench";
-import { useWorkbenchStore } from "@pstdio/workbench/react";
-import { useTranslation } from "react-i18next";
+} from "../../../workbench/model";
+import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
 
 export const SidePanelBubbleSettings = (props: { workbench: WorkbenchCore }) => {
   "use no memo";

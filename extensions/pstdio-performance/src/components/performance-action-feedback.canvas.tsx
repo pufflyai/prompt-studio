@@ -43,7 +43,7 @@ const PerformanceActionFeedback = () => {
   );
 };
 const meta = {
-  title: "Extensions/Performance/Pending actions",
+  title: "Extensions/Prompt Studio Performance Monitoring/Pending actions",
   component: PerformanceActionFeedback,
 } satisfies CanvasMeta<typeof PerformanceActionFeedback>;
 export default meta;

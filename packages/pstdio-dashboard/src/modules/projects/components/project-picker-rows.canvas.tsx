@@ -1,7 +1,7 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { standardResourceIcons } from "@pstdio/workbench";
 import { createDashboardResource } from "@/shared/app/resources";
+import { standardResourceIcons } from "../../../workbench/model";
 import type { DashboardProject } from "../data/project-data";
 import { ProjectPickerRows, type ProjectPickerRowsProps } from "./project-picker-widget";
 
@@ -21,7 +21,7 @@ const projects = [
 ];
 const signedOut: ProjectPickerRowsProps["cloudState"] = () => ({ signedIn: false, cloud: false });
 const meta = {
-  title: "Product/Projects/Project picker rows",
+  title: "UI V1/Product/Projects/Project picker rows",
   component: ProjectPickerRows,
   decorators: [
     (Story) => (

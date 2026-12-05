@@ -62,7 +62,7 @@ function TicketResourceBadges(props: { resources: LinkedResource[] }) {
 }
 
 export default {
-  title: "Extensions/Planner/Tickets/Linked resources",
+  title: "Extensions/Project Planner/Linked ticket resources",
   description: "One linked-resource badge list for workspaces, PRs, and artifacts. Sample data only.",
 } satisfies CanvasMeta;
 

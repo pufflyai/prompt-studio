@@ -64,7 +64,7 @@ ci:
 dashboard-ui:
   - changed-files:
       - all-globs-to-any-file:
-          - "{packages/pstdio-dashboard,packages/pstdio-workbench,packages/ui}/src/**"
+          - "{packages/pstdio-dashboard,packages/ui}/src/**"
           - "!**/*.test.*"
           - "!**/*.fixture.*"
           - "!**/*.fixtures.*"

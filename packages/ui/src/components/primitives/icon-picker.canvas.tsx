@@ -13,11 +13,11 @@ const Picker = (props: { disabled?: boolean }) => {
     </Stack>
   );
 };
-const meta = { title: "Design system/Components/Forms/Icon picker", component: Picker } satisfies CanvasMeta<
+const meta = { title: "UI V1/Design system/Components/Forms/Icon picker", component: Picker } satisfies CanvasMeta<
   typeof Picker
 >;
 export default {
-  title: "Design system/Components/Forms/Icon picker",
+  title: "UI V1/Design system/Components/Forms/Icon picker",
   fullscreen: true,
 };
 const ChooseIcon: CanvasFrame<typeof meta> = {

@@ -60,9 +60,14 @@ export const collectInputs = (root: string, read: string[], canvases: CanvasEntr
   const packages = read.filter(inNodeModules).map((file) => join(packageFolder(file), "package.json"));
   const projectFiles = PROJECT_FILES.map((name) => join(root, name)).filter((file) => existsSync(file));
   return new Set(
-    [...sources, ...projectFiles, ...packages, ...resolutionFiles(root, sources), ...builderFiles()].map((file) =>
-      resolve(file),
-    ),
+    [
+      join(root, ".canvas/navigation.json"),
+      ...sources,
+      ...projectFiles,
+      ...packages,
+      ...resolutionFiles(root, sources),
+      ...builderFiles(),
+    ].map((file) => resolve(file)),
   );
 };
 

@@ -56,6 +56,15 @@ test("Home shows project ideas and reopens recently used resources", async ({ pa
   await homeFrame(page)
     .getByRole("img", { name: "Release checklist example interface", exact: true })
     .evaluate((image: HTMLImageElement) => image.decode());
+  const carousel = homeFrame(page).getByLabel("Home page ideas", { exact: true });
+  const projectViewport = page.viewportSize()!;
+  for (const width of [375, projectViewport.width]) {
+    await page.setViewportSize({ width, height: projectViewport.height });
+    const viewport = await carousel.locator('[data-slot="carousel-viewport"]').boundingBox();
+    const nextIdea = await carousel.getByRole("button", { name: "Next idea" }).boundingBox();
+    expect(nextIdea!.y).toBeGreaterThanOrEqual(viewport!.y + viewport!.height);
+    expect(nextIdea!.x + nextIdea!.width).toBeLessThanOrEqual(width);
+  }
   // The selected idea must start real work and open the resulting conversation.
   const building = page.waitForResponse(
     (response) =>
@@ -75,7 +84,7 @@ test("Home shows project ideas and reopens recently used resources", async ({ pa
   expect(await created.json()).toMatchObject({ project_id: project.id, title: "Build Home: Release checklist" });
   await expect(page.getByRole("tab", { name: "Build Home: Release checklist", exact: true })).toBeVisible();
   // Exploration must start a project-aware conversation rather than launch a preset build.
-  await homeFrame(page).getByRole("button", { name: "Show Something different", exact: true }).click();
+  await homeFrame(page).getByRole("tab", { name: "Show Something different", exact: true }).click();
   const different = homeFrame(page).getByRole("article", { name: "Something different", exact: true });
   await expect(different.getByRole("img", { name: "Question mark", exact: true })).toBeVisible();
   const exploring = page.waitForResponse(

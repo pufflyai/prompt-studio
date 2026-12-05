@@ -40,7 +40,7 @@ const LinkedBadgeList = () => {
   );
 };
 const meta = {
-  title: "Design system/Patterns/Kanban renderer/Collection badge list",
+  title: "UI V1/Design system/Patterns/Kanban renderer/Collection badge list",
   fullscreen: true,
 } satisfies CanvasMeta;
 export default meta;

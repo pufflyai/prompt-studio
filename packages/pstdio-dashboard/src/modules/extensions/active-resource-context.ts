@@ -1,16 +1,16 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
 import {
+  dashboardActiveResourceIdContextKey,
+  dashboardActiveResourceKindContextKey,
+  dashboardActiveResourceMetadataContextKey,
+} from "@/shared/extensions/workbench-extension-contributions";
+import {
   type WorkbenchModuleContext,
   workbenchResourceIdContextKey,
   workbenchResourceMetadataContextKey,
   workbenchResourceOwnerContextKey,
   workbenchResourceTypeContextKey,
-} from "@pstdio/workbench";
-import {
-  dashboardActiveResourceIdContextKey,
-  dashboardActiveResourceKindContextKey,
-  dashboardActiveResourceMetadataContextKey,
-} from "@/shared/extensions/workbench-extension-contributions";
+} from "../../workbench/model";
 
 const isContextPrimitive = (value: unknown) =>
   typeof value === "string" || typeof value === "number" || typeof value === "boolean";

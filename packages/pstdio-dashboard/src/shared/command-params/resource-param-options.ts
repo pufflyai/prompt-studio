@@ -1,5 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type { ResourceBrowseEntry, ResourceRef } from "@pstdio/workbench";
+import type { ResourceBrowseEntry, ResourceRef } from "../../workbench/model";
 export interface ResourceParamOption {
   id: string;
   name: string;

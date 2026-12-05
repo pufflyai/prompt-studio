@@ -6,8 +6,6 @@ import type {
   WorkbenchExtensionAutomationRecord,
 } from "@pstdio/sdk/api";
 import { AlertMessage, Switch } from "@pstdio/ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import type { ExecuteOptionCommand } from "@pstdio/workbench/react";
 import { Blocks, SlidersHorizontal, Timer } from "lucide-react";
 import type { AgentInfo } from "pstdio-api-contracts";
 import { type ReactNode, useState } from "react";
@@ -16,6 +14,8 @@ import { getRuntimeCollections } from "@/lib/sync/collections";
 import { PageContentLayout } from "@/shared/components/page-content-layout";
 import { createExtensionStringResolver } from "@/shared/extensions/extension-localization";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
+import type { WorkbenchCore } from "../../../workbench/model";
+import type { ExecuteOptionCommand } from "../../../workbench/shell/command-palette/command-option-resolver";
 import { ExtensionActionFeedback, type ExtensionActionState } from "./extension-action-feedback";
 import { ExtensionContributions } from "./extension-contributions";
 import { ExtensionDeleteSection } from "./extension-delete-section";

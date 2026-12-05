@@ -1,11 +1,11 @@
-import type { TreeNode, WorkbenchModuleContext, WorkbenchModuleContribution } from "@pstdio/workbench";
 import { readRuntimeConfig } from "@/lib/api";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardHelpMenuPath } from "@/shared/app/menu-paths";
 import {
   dashboardNavigationSections,
   registerDashboardNavigationContribution,
-} from "@/shared/workbench/dashboard-navigation-contribution";
+} from "@/workbench/navigation/dashboard-navigation-contribution";
+import type { TreeNode, WorkbenchModuleContext, WorkbenchModuleContribution } from "../../workbench/model";
 
 const GITHUB_DOCS_URL = "https://github.com/pufflyai/prompt-studio";
 const DISCORD_URL = "https://discord.gg/3RxwUEk8fW";

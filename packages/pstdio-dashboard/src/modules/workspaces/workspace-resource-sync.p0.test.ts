@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { getCollection, getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { registerWorkspaceProviderViews, workspacePages } from "@/workspaces-provider.test-support";
+import { createWorkbench } from "../../workbench/model";
 
 import { createWorkspacesModule } from "./module";
 

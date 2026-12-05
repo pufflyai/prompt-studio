@@ -5,11 +5,11 @@ import { LogoLoader } from "@/components/primitives/logo-loader";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 
 const meta: CanvasMeta<typeof LoadingState> = {
-  title: "Design system/Components/Feedback/Loading state",
+  title: "UI V1/Design system/Components/Feedback/Loading state",
   component: LoadingState,
 };
 export default {
-  title: "Design system/Components/Feedback/Loading state",
+  title: "UI V1/Design system/Components/Feedback/Loading state",
   description:
     "Page, panel and dialog loading: the animated logo centered in an empty state, muted. Inline progress in rows and buttons keeps the small spinner.",
   fullscreen: true,

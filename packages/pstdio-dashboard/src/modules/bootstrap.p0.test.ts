@@ -1,9 +1,4 @@
 import { describe, expect, mock, test } from "bun:test";
-import {
-  createWorkbench,
-  type PersistedWorkbenchPageLocation,
-  type WorkbenchPageLocationBrowser,
-} from "@pstdio/workbench";
 import { createHomeModule, dashboardHomePage } from "@/home-page.fixture";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
@@ -14,7 +9,12 @@ import {
   setDashboardExtensionsRegisteredProject,
 } from "@/shared/extensions/extension-readiness";
 import { clearCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
-import { resolveDashboardPersistenceScope } from "@/shared/workbench/dashboard-persistence-scope";
+import { resolveDashboardPersistenceScope } from "@/workbench/integration/dashboard-persistence-scope";
+import {
+  createWorkbench,
+  type PersistedWorkbenchPageLocation,
+  type WorkbenchPageLocationBrowser,
+} from "../workbench/model";
 import { createBootstrapModule } from "./bootstrap";
 import { createExtensionsModule } from "./extensions/module";
 import { emptyAppearance, flushMicrotasks, metadata } from "./extensions/module-test-fixtures";

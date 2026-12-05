@@ -8,8 +8,9 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join, posix, resolve } from "node:path";
-import { readRuntimeToken, waitForRuntimeDescriptor } from "./desktop-runtime-startup";
+import { resolveExtensionPreview, watchExtensionPreview } from "./isolated-extension-preview";
 import { resolveCredentialMounts, writeCredentialComposeFile, writeExtraCaContext } from "./isolated-host-files";
+import { readRuntimeToken, waitForRuntimeDescriptor, waitForSeededProject } from "./isolated-startup";
 import { resolveIsolatedUser } from "./isolated-user";
 import { seedLargeProject } from "./seed-large-project";
 import { resolveWorkingTreeDefaultExtensions } from "./working-tree-extensions";
@@ -29,7 +30,6 @@ const PROJECT_PREFIX = "pstdio-cmp";
 const SERVICE = "prompt-studio";
 const CONTAINER_DASHBOARD_PORT = 5173;
 const CONTAINER_API_PORT = 19841;
-const SEEDED_PROJECT_NAME = "project";
 const ISOLATED_BROWSER_HOST = "127.0.0.1";
 const WINDOWS_CONTAINER_WORKTREE = "/workspace/prompt-studio";
 const WINDOWS_CONTAINER_GIT_COMMON_DIR = "/workspace/git-common";
@@ -40,6 +40,7 @@ const usage = `Usage:
   bun run dev:isolated -- --down                # tear the stack down (incl. volumes)
   bun run dev:isolated -- --logs                # follow logs
   bun run dev:isolated -- --desktop             # unified runtime for Electron development
+  bun run dev:isolated -- --extension <folder>  # open the dashboard and watch extension source
   bun run dev:isolated -- --large               # also seed large connected projects
 
 Multiple instances: each --name produces an independent stack with its own ports,
@@ -248,78 +249,13 @@ const createComposeServiceMonitor = (
   };
 };
 
-const STILL_WAITING_EVERY_MS = 30_000;
-// Once the API answers, the container's own setup creates the demo project within seconds.
-const PROJECT_AFTER_API_MS = 5 * 60_000;
-const REJECTED_TOKEN_LIMIT = 30;
-const DOCKER_FAILURE_LIMIT = 5;
-
-type ProjectAnswer = { project?: { id: string; name: string }; status?: number };
-
-/** One request for the demo project; a container that is still booting answers nothing. */
-const askForProject = async (apiPort: number, token: string | undefined): Promise<ProjectAnswer> => {
-  try {
-    const response = await fetch(`http://127.0.0.1:${apiPort}/v1/projects`, {
-      headers: token ? { authorization: `Bearer ${token}` } : undefined,
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) return { status: response.status };
-    const projects = (await response.json()) as Array<{ id: string; name: string }>;
-    return {
-      status: response.status,
-      project: projects.find((entry) => entry.name === SEEDED_PROJECT_NAME) ?? projects[0],
-    };
-  } catch {
-    return {};
-  }
-};
-
-// A cold start installs and validates every extension before the API answers, which can take
-// several minutes, so the wait has no fixed limit while the container runs and the API has not
-// answered. `token` is read on every attempt: the desktop runtime may replace a descriptor left
-// by an earlier container.
-const waitForSeededProject = async (
-  apiPort: number,
-  token: () => string | undefined,
-  monitor: ReturnType<typeof createComposeServiceMonitor>,
-) => {
-  const started = Date.now();
-  let lastNotice = started;
-  let answeredAt: number | undefined;
-  let rejected = 0;
-  let dockerFailures = 0;
-  const running = () => {
-    try {
-      const result = monitor.isContainerRunning();
-      dockerFailures = 0;
-      return result;
-    } catch (error) {
-      // A briefly busy Docker daemon must not end a start that is otherwise healthy.
-      if (++dockerFailures >= DOCKER_FAILURE_LIMIT) throw error;
-      return true;
-    }
-  };
-  while (running()) {
-    const { project, status } = await askForProject(apiPort, token());
-    if (project) return project;
-    rejected = status === 401 || status === 403 ? rejected + 1 : 0;
-    if (rejected >= REJECTED_TOKEN_LIMIT)
-      throw new Error(`The isolated API keeps rejecting its token (HTTP ${status}).`);
-    if (status === 200) answeredAt ??= Date.now();
-    if (answeredAt !== undefined && Date.now() - answeredAt > PROJECT_AFTER_API_MS)
-      throw new Error(
-        `The isolated API answered, but no project appeared within ${PROJECT_AFTER_API_MS / 60_000} minutes.\n${monitor.readContainerLogs()}`,
-      );
-    if (Date.now() - lastNotice >= STILL_WAITING_EVERY_MS) {
-      lastNotice = Date.now();
-      process.stdout.write(
-        `Still starting after ${Math.round((lastNotice - started) / 1_000)} s; follow it with --logs.\n`,
-      );
-    }
-    await Bun.sleep(1_000);
-  }
-
-  throw new Error(`The isolated container stopped before the demo project was ready.\n${monitor.readContainerLogs()}`);
+const extensionPreviewFromArgs = (args: string[], repoRoot: string) => {
+  const source = parseFlagValue(args, "--extension");
+  if ((source !== undefined || args.includes("--extension")) && (!source || source.startsWith("--")))
+    throw new Error("--extension needs a folder");
+  return source
+    ? resolveExtensionPreview(repoRoot, process.platform === "win32" ? WINDOWS_CONTAINER_WORKTREE : repoRoot, source)
+    : undefined;
 };
 
 const main = async () => {
@@ -347,6 +283,7 @@ const main = async () => {
     return;
   }
 
+  const preview = extensionPreviewFromArgs(args, repoRoot);
   const hostPorts = await reserveHostPorts();
   mkdirSync(pstdioHome, { recursive: true });
   const stackDirectory = resolveStackDirectory(repoRoot, projectName);
@@ -356,7 +293,10 @@ const main = async () => {
     process.env.HOME ?? process.env.USERPROFILE ?? "",
     process.env.PSTDIO_ISOLATED_AGENT_CREDENTIALS !== "0",
   );
-  writeCredentialComposeFile(join(stackDirectory, CREDENTIALS_COMPOSE_FILE), credentials.mounted);
+  writeCredentialComposeFile(join(stackDirectory, CREDENTIALS_COMPOSE_FILE), [
+    ...credentials.mounted,
+    ...(preview?.mount ? [preview.mount] : []),
+  ]);
   for (const missing of credentials.missing)
     process.stdout.write(`Not mounted, file is missing: ${missing}. Sign that agent in on the host or in the stack.\n`);
   // The API listens on every container interface, so it needs a token. The desktop flow's runtime
@@ -393,6 +333,18 @@ const main = async () => {
       process.stdout.write(
         `Large:     ${project.project}: ${project.tickets} tickets, ${project.workspaces} workspaces, ${project.sessions} sessions, ${project.links} links ${project.url}\n`,
       );
+  }
+  if (preview) {
+    watchExtensionPreview(preview, {
+      compose: [...composeFiles(repoRoot, projectName), "-p", projectName],
+      service: SERVICE,
+      cwd: repoRoot,
+      env: {
+        ...composeEnv(repoRoot, projectName, hostPorts, desktopMode, apiToken),
+        PSTDIO_API_TOKEN: token,
+        PSTDIO_API_URL: `http://127.0.0.1:${containerPorts.api}`,
+      },
+    });
   }
 };
 

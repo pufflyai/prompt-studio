@@ -4,7 +4,7 @@ import { useState } from "react";
 import { KanbanRendererBoard, type KanbanRendererBoardColumn } from "./kanban-renderer-board";
 
 const meta: CanvasMeta = {
-  title: "Design system/Patterns/Kanban renderer/Column scrolling",
+  title: "UI V1/Design system/Patterns/Kanban renderer/Column scrolling",
 };
 export default meta;
 const items = Array.from({ length: 60 }, (_, index) => ({

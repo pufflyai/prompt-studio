@@ -1,7 +1,7 @@
 import { contributionRefId, sessionBrowser, workbenchCommands } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
-import { seedChatBrowserDraft } from "@pstdio/workbench/extensions";
 import { dashboardChatDraftScope, dashboardChatDraftStorage } from "@/shared/app/chat-draft-storage";
+import { seedChatBrowserDraft } from "../../workbench/extension-host/contributions/seed-chat-browser-draft";
+import type { WorkbenchModuleContext } from "../../workbench/model";
 
 export const registerOpenSessionDraft = (ctx: WorkbenchModuleContext) =>
   ctx.commands.registerCommand<{ text: string; label?: string }>(

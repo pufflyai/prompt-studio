@@ -1,4 +1,4 @@
-import type { WorkbenchCore } from "@pstdio/workbench";
+import type { WorkbenchCore } from "./workbench/model";
 
 export const registerHomePage = (workbench: WorkbenchCore) =>
   workbench.pages.registerPage({

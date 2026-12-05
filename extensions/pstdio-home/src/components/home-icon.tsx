@@ -1,16 +1,7 @@
-import { Icon } from "@chakra-ui/react";
 import { resolveIconComponent } from "@pstdio/ui";
 
-export const HomeIcon = (props: { name: string; size?: number }) => {
-  const { name, size } = props;
-  const boxSize = size === undefined ? "4" : `${size}px`;
-  if (name.startsWith("data:image/svg+xml;base64,")) {
-    return (
-      <Icon boxSize={boxSize} colorScheme="light" _dark={{ colorScheme: "dark" }} aria-hidden="true" asChild>
-        <img src={name} alt="" />
-      </Icon>
-    );
-  }
-  const component = resolveIconComponent(name);
-  return component ? <Icon as={component} boxSize={boxSize} aria-hidden="true" /> : null;
+export const HomeIcon = ({ name, size = 16 }: { name: string; size?: number }) => {
+  if (name.startsWith("data:image/svg+xml;base64,")) return <img src={name} width={size} height={size} alt="" />;
+  const Glyph = resolveIconComponent(name);
+  return Glyph ? <Glyph width={size} height={size} aria-hidden="true" /> : null;
 };

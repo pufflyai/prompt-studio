@@ -1,6 +1,9 @@
-import type { Disposable, WorkbenchModuleContext } from "@pstdio/workbench";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
-import { dashboardResourceParent, normalizeExtensionHierarchyReference } from "@/shared/workbench/resource-hierarchy";
+import {
+  dashboardResourceParent,
+  normalizeExtensionHierarchyReference,
+} from "@/workbench/navigation/resource-hierarchy";
+import type { Disposable, WorkbenchModuleContext } from "../../workbench/model";
 
 export const registerExtensionResourceHierarchy = (
   ctx: WorkbenchModuleContext,

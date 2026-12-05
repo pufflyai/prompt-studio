@@ -2,7 +2,7 @@ import { Button, Stack, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import { PlannerReadError } from "./planner-read-error";
 
-export default { title: "Extensions/Planner/Read recovery" };
+export default { title: "Extensions/Project Planner/Read recovery" };
 export const Recovery = () => {
   const [error, setError] = useState<Error | undefined>(() => new Error("Planner could not refresh this project."));
   return (

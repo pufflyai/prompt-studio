@@ -10,7 +10,7 @@ const selectionModes = [
   { value: "multi_select", label: "Multiple" },
 ];
 const meta = {
-  title: "Design system/Components/Forms/Segmented control",
+  title: "UI V1/Design system/Components/Forms/Segmented control",
   component: SegmentedControl,
   decorators: [
     (Story: StoryFn) => (
@@ -21,7 +21,7 @@ const meta = {
   ],
 };
 export default {
-  title: "Design system/Components/Forms/Segmented control",
+  title: "UI V1/Design system/Components/Forms/Segmented control",
   fullscreen: true,
 };
 const Default = {

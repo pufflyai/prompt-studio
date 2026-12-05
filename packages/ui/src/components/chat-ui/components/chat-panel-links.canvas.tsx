@@ -92,7 +92,7 @@ const EditableLinkMessage = () => {
   );
 };
 const meta = {
-  title: "Design system/Patterns/Chat/Chat panel/Links",
+  title: "UI V1/Design system/Patterns/Chat/Chat panel/Links",
   component: LinkConversation,
   fullscreen: true,
   decorators: [

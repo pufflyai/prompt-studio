@@ -9,8 +9,7 @@ export interface TestPackage {
 // Source-only overrides: package scripts never decide how a planned run executes.
 const bunFlags = (owner: string) => {
   const flags = ["--silent"];
-  if (["pstdio-dashboard", "@pstdio/ui", "@pstdio/workbench", "pstdio-extension-testbench", "pstdio"].includes(owner))
-    flags.push("--conditions", "production");
+  if (["pstdio-dashboard", "@pstdio/ui", "pstdio"].includes(owner)) flags.push("--conditions", "production");
   if (owner === "pstdio-extensions") flags.push("--conditions", "source");
   if (owner === "pstdio-dashboard") flags.push("--tsconfig-override", "tsconfig.app.json");
   if (owner === "pstdio-wt") flags.push("--timeout", "30000");

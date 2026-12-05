@@ -1,8 +1,9 @@
-import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@pstdio/workbench";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import { classifyApiWrite } from "../../../workbench/model/registries/mutations/operation-failures";
+import { getWorkbenchOperations, operationSubject } from "../../../workbench/model/registries/mutations/operations";
 
 interface ProjectReceipt {
   id: string;

@@ -115,3 +115,12 @@ test("canvas code imports the same @pstdio/canvas as the frame runtime", async (
   const code = Object.values(manifest.frames.modules).map((module) => moduleCode(out, module.file));
   expect(code.some((text) => text.includes("project copy"))).toBe(false);
 });
+
+test("the project can set the order of its canvas folders after its first build", async () => {
+  const root = project();
+  await buildCanvases({ root });
+  writeProjectFiles(root, { ".canvas/navigation.json": JSON.stringify({ rootOrder: ["Layout", "Components"] }) });
+  const result = await buildCanvases({ root });
+  expect(result.built).toBe(true);
+  expect(result.manifest.rootOrder).toEqual(["Layout", "Components"]);
+});

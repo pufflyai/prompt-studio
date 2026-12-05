@@ -1,17 +1,18 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "@pstdio/workbench";
-import { Workbench, WorkbenchThemeProvider } from "@pstdio/workbench/react";
 import { useState } from "react";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
+import { createWorkbench } from "../../../workbench/model";
+import { WorkbenchThemeProvider } from "../../../workbench/shell/theme/workbench-theme-provider";
+import { Workbench } from "../../../workbench/shell/workbench/workbench";
 import { createHeadersModule } from "../../headers/module";
 import { ProjectStoryFixture } from "../data/project-story-fixture";
 import { createProjectsModule } from "../module";
 import { BrowserAppHeader } from "./browser-app-header";
 
 export default {
-  title: "Product/Projects/Web app header",
+  title: "UI V1/Product/Projects/Web app header",
   description:
     "Project selection and panel controls stay above all workbench panels, matching the desktop shell. Page history and breadcrumbs stay with Main.",
   fullscreen: true,

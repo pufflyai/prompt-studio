@@ -1,5 +1,5 @@
 import type { NavigationTargetPage } from "@pstdio/sdk/extensions";
-import type { ResourceRef } from "@pstdio/workbench";
+import type { ResourceRef } from "../../workbench/model";
 import {
   type DashboardExtensionMetadata,
   getCachedDashboardExtensionMetadata,

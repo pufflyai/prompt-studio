@@ -41,6 +41,8 @@ export interface CanvasEntry {
 export interface CanvasBuildManifest {
   format: 1 | typeof MANIFEST_FORMAT;
   builtAt: string;
+  /** Optional project-defined order for the top-level navigation groups. */
+  rootOrder?: string[];
   canvases: CanvasEntry[];
   frames: FrameManifest;
   /** Source files the build read, relative to the project root, with their modification times. */

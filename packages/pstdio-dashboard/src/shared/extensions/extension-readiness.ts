@@ -1,5 +1,5 @@
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
 import { logExtensionHostDiagnostic } from "pstdio-extensions/bridge/host";
+import type { WorkbenchModuleContext } from "../../workbench/model";
 
 const dashboardExtensionsReadyProjectIdContextKey = "dashboard.extensions.readyProjectId";
 const dashboardExtensionsRegisteredProjectIdContextKey = "dashboard.extensions.registeredProjectId";

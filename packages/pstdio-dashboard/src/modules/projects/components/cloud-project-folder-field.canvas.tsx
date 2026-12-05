@@ -3,7 +3,7 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { CloudProjectFolderField } from "./cloud-project-choice";
 
 const meta = {
-  title: "Product/Projects/Cloud project folder",
+  title: "UI V1/Product/Projects/Cloud project folder",
   component: CloudProjectFolderField,
   decorators: [
     (Story) => (

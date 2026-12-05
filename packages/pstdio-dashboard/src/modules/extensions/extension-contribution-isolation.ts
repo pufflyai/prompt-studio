@@ -1,5 +1,5 @@
-import type { Disposable } from "@pstdio/workbench";
 import type { ResolvedWorkbenchExtensionMetadata } from "@/shared/extensions/extension-localization";
+import type { Disposable } from "../../workbench/model";
 
 type ExtensionContributionList = readonly { extensionId?: string }[];
 

@@ -58,6 +58,19 @@ const focusedRegionBounds = (target: HTMLElement, item: HTMLElement) => {
   return region.getBoundingClientRect();
 };
 
+const paintMovedItems = (
+  items: ReadonlyMap<string, HTMLElement>,
+  positions: Layout["positions"],
+  moved: Set<string>,
+) => {
+  for (const id of moved) {
+    const item = items.get(id);
+    const position = positions[id];
+    if (item && position) item.style.transform = `translate(${position.x}px, ${position.y}px)`;
+  }
+  moved.clear();
+};
+
 export const createCanvasRuntime = (
   canvas: CanvasDefinition,
   initial: Layout,
@@ -82,6 +95,9 @@ export const createCanvasRuntime = (
   let cameraDirty = true;
   let framing: { kind: "all" } | { kind: "item"; id: string } | undefined;
   let measuredViewport = { width: 0, height: 0 };
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
   const paint = () => {
     frame = 0;
     if (stage && cameraDirty) {
@@ -89,13 +105,8 @@ export const createCanvasRuntime = (
       stage.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
       cameraDirty = false;
     }
-    for (const id of moved) {
-      const position = layout.positions[id];
-      const item = items.get(id);
-      if (item && position) item.style.transform = `translate(${position.x}px, ${position.y}px)`;
-    }
-    moved.clear();
-    for (const listener of listeners) listener();
+    paintMovedItems(items, layout.positions, moved);
+    notify();
   };
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(paint);
@@ -109,18 +120,18 @@ export const createCanvasRuntime = (
       save(structuredClone(patch));
     }
   };
-  const changed = () => {
+  const scheduleSave = () => {
     dirty = true;
     clearTimeout(timer);
     timer = setTimeout(flush, 300);
-    schedule();
   };
   const camera = (next: Camera, retainFraming = false) => {
     if (!retainFraming) framing = undefined;
     layout = { ...layout, camera: boundedCamera(next) };
     cameraDirty = true;
     changes.camera = layout.camera;
-    changed();
+    scheduleSave();
+    schedule();
   };
   const viewport = () => ({ width: shell?.clientWidth ?? 1, height: shell?.clientHeight ?? 1 });
   const reframe = () => {
@@ -208,13 +219,15 @@ export const createCanvasRuntime = (
       };
       changes.positions = { ...changes.positions, [id]: layout.positions[id] };
       moved.add(id);
-      changed();
+      scheduleSave();
+      schedule();
     },
     setTheme: (id: string, theme: FrameTheme) => {
-      if (!layout.positions[id]) return;
+      if (!layout.positions[id] || layout.themes[id] === theme) return;
       layout = { ...layout, themes: { ...layout.themes, [id]: theme } };
       changes.themes = { ...changes.themes, [id]: theme };
-      changed();
+      scheduleSave();
+      notify();
     },
     fit: () => {
       if (!canvas.items.length) return;

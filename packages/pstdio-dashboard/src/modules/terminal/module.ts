@@ -1,7 +1,7 @@
-import type { WorkbenchModuleContribution } from "@pstdio/workbench";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { openDashboardTerminalSession } from "@/shared/terminal/api-terminal-session-opener";
 import { createDashboardWorkspaceOptions } from "@/shared/workspaces/workspace-options";
+import type { WorkbenchModuleContribution } from "../../workbench/model";
 
 /** Shared native PTY transport and compatibility for the former host command. */
 export const createTerminalModule = () =>

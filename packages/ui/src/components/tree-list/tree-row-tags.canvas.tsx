@@ -6,7 +6,7 @@ import type { TreeListSection } from "./tree-list.types";
 import { TreeRowTags } from "./tree-row-tags";
 
 export default {
-  title: "Design system/Components/Data display/Tree list/Row tags",
+  title: "UI V1/Design system/Components/Data display/Tree list/Row tags",
   description: "Tags between a row's label and its count badge. Synthetic data only.",
 };
 

@@ -30,7 +30,7 @@ const StreamingMessage = () => {
   );
 };
 const meta = {
-  title: "Design system/Patterns/Editors/Rich message/Streaming motion",
+  title: "UI V1/Design system/Patterns/Editors/Rich message/Streaming motion",
   component: StreamingMessage,
 } satisfies CanvasMeta<typeof StreamingMessage>;
 export default meta;

@@ -25,7 +25,7 @@ const RefreshingRowMenu = () => {
   );
 };
 export default {
-  title: "Design system/Components/Data display/Data table/Menu refresh",
+  title: "UI V1/Design system/Components/Data display/Data table/Menu refresh",
   component: RefreshingRowMenu,
 } satisfies CanvasMeta<typeof RefreshingRowMenu>;
 export const KeepsOpenDuringRefresh: CanvasFrame<typeof RefreshingRowMenu> = {

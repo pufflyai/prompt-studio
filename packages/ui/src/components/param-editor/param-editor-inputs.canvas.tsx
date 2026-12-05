@@ -45,11 +45,11 @@ const InputPreview = (props: { fixture: ParamEditorInputFixture }) => {
   );
 };
 const meta = {
-  title: "Design system/Patterns/Parameter editor/Inputs",
+  title: "UI V1/Design system/Patterns/Parameter editor/Inputs",
   fullscreen: true,
 } satisfies CanvasMeta;
 export default {
-  title: "Design system/Patterns/Parameter editor/Inputs",
+  title: "UI V1/Design system/Patterns/Parameter editor/Inputs",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

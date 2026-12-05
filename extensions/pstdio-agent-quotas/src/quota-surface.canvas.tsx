@@ -83,7 +83,9 @@ const Preview = ({ state }: PreviewProps) => (
   </ChakraProvider>
 );
 
-export default { title: "Extensions/Agent quotas", component: Preview } satisfies CanvasMeta<typeof Preview>;
+export default { title: "Extensions/Agent Quotas/Quota overview", component: Preview } satisfies CanvasMeta<
+  typeof Preview
+>;
 
 export const Overview: CanvasFrame<PreviewProps> = {
   name: "Popover overview and detailed view",

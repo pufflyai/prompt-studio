@@ -117,3 +117,6 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 export default { title: "Components/Card", component: Card } satisfies CanvasMeta<typeof Card>;
 export const Long: CanvasFrame<typeof Card> = { args: { title: "A much longer heading" } };
 ```
+
+
+To set the order of top-level canvas folders, add `.canvas/navigation.json` at the project root with a `rootOrder` array of folder names. Unlisted folders follow in alphabetical order.

@@ -95,7 +95,7 @@ export const FramePreview = (props: FramePreviewProps) => {
     runtime.editable.set(item.id, Object.keys(parameters.controls).length > 0);
   }, [runtime, item.id, parameters]);
   useEffect(() => () => runtime.editable.set(item.id, false), [runtime, item.id]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!ready || sentTheme.current === themeKey) return;
     sentTheme.current = themeKey;
     postFrame(frame.current, { nonce: nonce.current, type: "theme", theme });

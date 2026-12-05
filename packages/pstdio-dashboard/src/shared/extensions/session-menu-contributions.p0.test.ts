@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { resourceContextMenuPath } from "@pstdio/workbench";
+import { resourceContextMenuPath } from "../../workbench/model";
 import { buildDashboardExtensionMenuRegistrations } from "./workbench-extension-contributions";
 import { extensionLabMetadata } from "./workbench-extension-metadata.fixture";
 

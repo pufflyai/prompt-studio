@@ -1,4 +1,4 @@
-import type { WorkbenchPageLocationBrowser } from "@pstdio/workbench";
+import type { WorkbenchPageLocationBrowser } from "../../workbench/model";
 
 interface DashboardPageLocationWindow {
   location: { pathname: string; search: string };

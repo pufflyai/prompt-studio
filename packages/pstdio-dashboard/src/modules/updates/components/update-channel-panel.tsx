@@ -1,12 +1,12 @@
 import { Stack, Text } from "@chakra-ui/react";
 import { AlertMessage, SettingsContentSkeleton } from "@pstdio/ui";
 import { ParamEditorRow, type ReadOnlyParam, type SelectionParam } from "@pstdio/ui/param-editor";
-import { getWorkbenchOperations } from "@pstdio/workbench";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@pstdio/workbench/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
+import { getWorkbenchOperations } from "../../../workbench/model/registries/mutations/operations";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "../../../workbench/shell/settings/settings-module";
 import type { UpdateChannel, UpdateChannelBridge } from "../update-channel-bridge";
 
 import { changeUpdateChannel, projectUpdateChannel } from "../update-channel-operation";

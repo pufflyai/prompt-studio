@@ -1,9 +1,9 @@
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench";
-import { seedChatBrowserDraft } from "@pstdio/workbench/extensions";
 import type { ExtensionUpgradeReview, ExtensionUpgradeReviewFile } from "pstdio-api-contracts";
 import { getApiClient } from "@/lib/api";
 import { dashboardChatDraftScope, dashboardChatDraftStorage } from "@/shared/app/chat-draft-storage";
+import { seedChatBrowserDraft } from "../../../workbench/extension-host/contributions/seed-chat-browser-draft";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
 
 const maxPromptBytes = 96 * 1024;
 const maxFiles = 12;

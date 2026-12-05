@@ -179,7 +179,7 @@ Harnesses can supply optional `watchCommandState`. Install it before reading and
 
 `createQueryLifecycleFixture` from `@pstdio/sdk/testing` provides a finite source with real subscribe/read separation, read counts, observed signals and a held child. Connect its `descriptor` to a scoped query or a native adapter. `holdNext()` exposes `entered` and `release()`; the held child deliberately remains entered after abort. Always release/close it during cleanup.
 
-Use it to check duplicate readers, loaded-empty values, a 100-hint burst during a held read, stale completion, final release and authority retirement. The [SDK query contracts](../../../packages/sdk/src/extensions/scoped-query.p0.test.ts) cover scoped lifecycle behavior. The [native adapter contract](../../../packages/pstdio-workbench/src/core/registries/views/query-lifecycle-contract.p0.test.ts) exercises its actual owner with this public fixture.
+Use it to check duplicate readers, loaded-empty values, a 100-hint burst during a held read, stale completion, final release and authority retirement. The [SDK query contracts](../../../packages/sdk/src/extensions/scoped-query.p0.test.ts) cover scoped lifecycle behavior. The [native adapter contract](../../../packages/pstdio-dashboard/src/workbench/model/registries/views/query-lifecycle-contract.p0.test.ts) exercises its actual owner with this public fixture.
 
 ### Reuse the fixture across projects
 
@@ -214,7 +214,7 @@ Use this setup first with two projects, then with ten. Subscribe only the select
 - Use `holdNext()` before a change to delay an actual child, then switch projects or retire the account. Release the held child and verify its old result cannot publish into the new identity. Keep accepted writes with the document's real command/editing owner; a query fixture does not simulate durable save acknowledgement.
 - In the ten-project run, record `root.inspect()` alongside each source's read/subscriber counts. Retained owner count follows the configured inactive bound; only selected observations stay active. Lower the bound in a separate eviction check, reacquire disposed handles from their descriptors and verify the evicted project performs an initial read.
 
-Connect the same fixture pattern to the extension's own view or native adapter. For document previews, commit/cancel, pending saves and shared history, use the supported editing owner; [command-editing contracts](../../../packages/pstdio-workbench/src/extensions/bridge/webview-command-editing.p0.test.ts) show the shared five-view boundary without depending on an example application's test suite. An actual offline/restart or cross-user check still needs the host and authenticated participants that the feature supports.
+Connect the same fixture pattern to the extension's own view or native adapter. For document previews, commit/cancel, pending saves and shared history, use the supported editing owner; [command-editing contracts](../../../packages/pstdio-dashboard/src/workbench/extension-host/bridge/webview-command-editing.p0.test.ts) show the shared five-view boundary without depending on an example application's test suite. An actual offline/restart or cross-user check still needs the host and authenticated participants that the feature supports.
 
 Record topology and actual counts in qualification evidence. Two iframes are not two users, a page reload is not an app restart, and JavaScript heap is not process physical footprint. Query owner counts do not establish whole-app native memory or idle-work budgets.
 

@@ -53,7 +53,7 @@ const DraftTransactionsScene = () => {
 };
 
 const meta = {
-  title: "Design system/Components/Data display/Data table/Draft transactions",
+  title: "UI V1/Design system/Components/Data display/Data table/Draft transactions",
   component: DataTable,
 } satisfies CanvasMeta<typeof DataTable>;
 export default meta;

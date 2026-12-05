@@ -1,8 +1,8 @@
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { subscribeDashboardData } from "@/shared/sync/dashboard-rows";
-import { setResourceBreadcrumb } from "@/shared/workbench/resource-sync";
 import { createDashboardWorkspaces } from "@/shared/workspaces/dashboard-workspaces";
+import { setResourceBreadcrumb } from "@/workbench/navigation/resource-sync";
+import type { WorkbenchModuleContext } from "../../workbench/model";
 
 const fileAvailability = (metadata: Record<string, unknown> | undefined) =>
   JSON.stringify([metadata?.workspaceProviderState, metadata?.workspacePath]);

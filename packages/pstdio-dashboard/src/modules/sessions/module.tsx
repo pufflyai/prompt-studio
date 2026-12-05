@@ -1,4 +1,4 @@
-import type { WorkbenchModuleContribution } from "@pstdio/workbench";
+import type { WorkbenchModuleContribution } from "../../workbench/model";
 import { registerOpenSessionDraft } from "./open-session-draft";
 import { registerSessionProviderCompatibility } from "./session-provider-compatibility";
 import { registerSessionResourceRetention } from "./session-resource-retention";

@@ -3,7 +3,7 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { TerminalSessionNotice } from "./terminal-session-notice";
 
 const meta = {
-  title: "Design system/Components/Media/Terminal session feedback",
+  title: "UI V1/Design system/Components/Media/Terminal session feedback",
   component: TerminalSessionNotice,
   render: (args) => (
     <Box position="relative" width="full" maxWidth="2xl" height="xs" bg="bg.subtle">

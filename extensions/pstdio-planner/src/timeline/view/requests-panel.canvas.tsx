@@ -144,7 +144,7 @@ const row: PlanRow = {
   target: ticketTarget({ id: "ticket", shorthand: "PS-32", title: "Ship the preview" }),
 };
 const meta: CanvasMeta<typeof RequestsPanel> = {
-  title: "Extensions/Planner/Needs attention",
+  title: "Extensions/Project Planner/Needs attention",
   component: RequestsPanel,
   decorators: [
     (Story) => (

@@ -1,30 +1,25 @@
-import { HStack, IconButton } from "@chakra-ui/react";
 import { Tooltip } from "@pstdio/ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronsUpDown } from "lucide-react";
 import { dashboardCommandIds } from "@/shared/app/commands";
-import { ProjectCrumb, projectButtonInteraction } from "./project-crumb";
+import type { WorkbenchCore } from "../../../workbench/model";
+import { ProjectCrumb } from "./project-crumb";
 
 export const ProjectHeader = ({ workbench }: { workbench: WorkbenchCore }) => {
   return (
-    <HStack gap="xs" h="full" minW="0" w="full">
-      <HStack gap="2xs" flexShrink={0} minW="0">
-        <ProjectCrumb workbench={workbench} />
-        <Tooltip content="Switch project">
-          <IconButton
-            variant="ghost"
-            size="xs"
-            flexShrink={0}
-            aria-label="Switch project"
-            onClick={() => {
-              void workbench.commands.executeCommand(dashboardCommandIds.openProjects);
-            }}
-            {...projectButtonInteraction}
-          >
-            <ChevronsUpDown size={14} />
-          </IconButton>
-        </Tooltip>
-      </HStack>
-    </HStack>
+    <div className="workbench-project-picker">
+      <ProjectCrumb workbench={workbench} />
+      <Tooltip content="Switch project">
+        <Button
+          className="workbench-panel-toggle pstdio-action-quiet"
+          aria-label="Switch project"
+          onClick={() => {
+            void workbench.commands.executeCommand(dashboardCommandIds.openProjects);
+          }}
+        >
+          <ChevronsUpDown size={14} />
+        </Button>
+      </Tooltip>
+    </div>
   );
 };

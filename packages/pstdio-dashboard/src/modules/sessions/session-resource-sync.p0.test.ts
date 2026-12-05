@@ -1,9 +1,9 @@
 import { expect, mock, test } from "bun:test";
 import { sessionBrowser } from "@pstdio/sdk/extensions";
-import { createWorkbench, type WorkbenchModuleContext } from "@pstdio/workbench";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { localizeExtensionMetadata } from "@/shared/extensions/extension-localization";
+import { createWorkbench, type WorkbenchModuleContext } from "../../workbench/model";
 import { watchOpenExtensionResource } from "../extensions/extension-resource-sync";
 import { registerSessionResourceSync } from "./session-resource-sync";
 

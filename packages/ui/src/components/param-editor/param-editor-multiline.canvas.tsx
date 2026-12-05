@@ -41,12 +41,12 @@ const MultilinePreview = (props: { readOnly?: boolean; grouped?: boolean; varian
   );
 };
 const meta = {
-  title: "Design system/Patterns/Parameter editor/Multiline text",
+  title: "UI V1/Design system/Patterns/Parameter editor/Multiline text",
   component: MultilinePreview,
   fullscreen: true,
 } satisfies CanvasMeta<typeof MultilinePreview>;
 export default {
-  title: "Design system/Patterns/Parameter editor/Multiline text",
+  title: "UI V1/Design system/Patterns/Parameter editor/Multiline text",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

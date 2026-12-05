@@ -54,6 +54,7 @@ test("adding a tool keeps the other empty panel open", async () => {
     phase("signed in; open project");
     await page.goto(`${started.baseUrl}/projects/${project.id}/`);
     await expect(homePage(page)).toBeVisible();
+    await expect(page.locator('[data-core-workbench] [data-workbench-panel="main"]')).toBeVisible();
     await expect(
       page.locator('[data-workbench-panel="main"]').getByLabel("Available tabs", { exact: true }),
     ).toHaveCount(0);

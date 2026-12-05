@@ -1,7 +1,7 @@
 import { dirname, join, resolve } from "node:path";
 import ts from "typescript";
 
-const PACKAGES = ["sdk", "ui", "pstdio-workbench"];
+const PACKAGES = ["sdk", "ui"];
 
 const exportNames = (program: ts.Program, file: string) => {
   const checker = program.getTypeChecker();

@@ -57,7 +57,7 @@ Run `bun run --cwd packages/canvas-tests test` in the isolated Docker tools cont
 
 ```sh
 bun run --cwd packages/canvas-tests build:previews
-bun run --cwd packages/canvas-tests test:browser -- src/ui/pstdio-workbench/critical-workbench.p1.spec.ts
+bun run --cwd packages/canvas-tests test:browser -- src/ui/pstdio-dashboard/critical-workbench.p1.spec.ts
 ```
 
 Rendering alone does not prove editing, validation, persistence, accessibility, or visual fidelity. Report unavailable physical-device checks separately.

@@ -1,7 +1,6 @@
 import { Stack, Text } from "@chakra-ui/react";
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { LoadingState } from "@pstdio/ui";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
@@ -15,6 +14,7 @@ import {
   useProjectExtensions,
   useSetExtensionAutomationEnabled,
 } from "@/shared/extensions/use-project-extensions";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
 import { AvailableExtensionDetail } from "./available-extension-detail";
 import { marketplaceActionKey } from "./extension-actions";
 import { ExtensionDetailContainer } from "./extension-detail-container";

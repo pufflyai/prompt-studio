@@ -1,11 +1,13 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
-import { getKeybindingSteps, type WorkbenchCore } from "@pstdio/workbench";
-import { useSettingsChanges, useShortcutCatalog, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@pstdio/workbench/react";
 import { normalizeHotkey, parseHotkey } from "@tanstack/hotkeys";
 import { isShortcutInputKey, withNamedKeyCase } from "pstdio-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { getKeybindingSteps, type WorkbenchCore } from "../../../workbench/model";
+import { useShortcutCatalog } from "../../../workbench/shell/keybindings/use-shortcut-catalog";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "../../../workbench/shell/settings/settings-module";
+import { useSettingsChanges } from "../../../workbench/shell/settings/settings-page-context";
 
 const directShortcuts = (workbench: WorkbenchCore, catalog: ReturnType<WorkbenchCore["keyboard"]["catalog"]>) => {
   const defaults = new Map<string, string>();

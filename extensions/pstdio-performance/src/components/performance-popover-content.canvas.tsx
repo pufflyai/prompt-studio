@@ -17,7 +17,7 @@ import {
 } from "./performance-snapshot.fixtures";
 
 const meta = {
-  title: "Extensions/Performance/Popover",
+  title: "Extensions/Prompt Studio Performance Monitoring/Popover",
   component: PerformancePopoverContent,
   args: {
     onCopy: () => undefined,

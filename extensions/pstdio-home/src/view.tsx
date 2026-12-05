@@ -1,5 +1,4 @@
-import "@pstdio/ui/style.css";
-import { Button, Stack, Text } from "@chakra-ui/react";
+import "./home.css";
 import {
   createWebviewClient,
   defineExtensionView,
@@ -7,10 +6,18 @@ import {
   workbenchCommands,
 } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { AlertMessage, ChakraProvider, psTheme, ScrollArea } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 import { Activity, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./commands";
+import { HomeNotice } from "./components/home-notice";
 import { HomePromptCarousel } from "./components/home-prompt-carousel";
 import { HomeWelcome } from "./components/home-welcome";
 import { ProjectSetupStatus } from "./components/project-setup-status";
@@ -60,33 +67,12 @@ export const HomeApp = (props: AppProps) => {
     }
   };
   return (
-    <Stack
-      w="full"
-      maxW="2xl"
-      mx="auto"
-      px={{ base: "md", md: "lg" }}
-      pt="4xl"
-      pb="3xl"
-      gap="2xl"
-      position="relative"
-      data-testid="start-page"
-    >
+    <main className="project-home" data-testid="start-page">
       {showLoadError && (
-        <AlertMessage
-          size="sm"
-          status="error"
-          title="Could not load project home"
-          position="absolute"
-          bottom="xs"
-          insetInline="sm"
-          zIndex="docked"
-          onClose={() => setDismissedLoadError(loadError)}
-        >
-          <Stack>
-            <Text>{String(loadError)}</Text>
-            <Button onClick={() => refresh()}>Retry</Button>
-          </Stack>
-        </AlertMessage>
+        <HomeNotice title="Could not load project home" onClose={() => setDismissedLoadError(loadError)}>
+          <p>{String(loadError)}</p>
+          <Button onClick={refresh}>Retry</Button>
+        </HomeNotice>
       )}
       {!showLoadError && (data?.setupError || actionError?.id === "retry") && (
         <ProjectSetupStatus
@@ -111,7 +97,7 @@ export const HomeApp = (props: AppProps) => {
           await client.commands["build-home"]({ idea });
         }}
       />
-    </Stack>
+    </main>
   );
 };
 
@@ -126,13 +112,18 @@ const View = (props: AppProps) => {
   const hostProps = useSyncExternalStore(context.propsStore.subscribe, context.propsStore.get, context.propsStore.get);
   const visible = useSyncExternalStore(subscribeVisibility, isVisible, () => true);
   return (
-    <ChakraProvider value={psTheme}>
-      <Activity mode={visible ? "visible" : "hidden"}>
-        <ScrollArea h="full">
-          <HomeApp key={hostProps.projectId} context={context} />
-        </ScrollArea>
-      </Activity>
-    </ChakraProvider>
+    <Activity mode={visible ? "visible" : "hidden"}>
+      <ScrollArea className="home-scroll">
+        <ScrollAreaViewport>
+          <ScrollAreaContent>
+            <HomeApp key={hostProps.projectId} context={context} />
+          </ScrollAreaContent>
+        </ScrollAreaViewport>
+        <ScrollAreaScrollbar>
+          <ScrollAreaThumb />
+        </ScrollAreaScrollbar>
+      </ScrollArea>
+    </Activity>
   );
 };
 export default defineExtensionView<HostProps>({

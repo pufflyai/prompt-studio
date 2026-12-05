@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import type { AccountStatus } from "@pstdio/sdk/client";
 import { workbenchCommands } from "@pstdio/sdk/extensions";
-import { createWorkbench, type WorkbenchCore } from "@pstdio/workbench";
 import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
 import {
   dashboardQueryAuthority,
@@ -9,6 +8,7 @@ import {
   getDashboardScopedQueries,
 } from "@/lib/scoped-queries";
 import { createRuntimeCollections } from "@/lib/sync/collections";
+import { createWorkbench, type WorkbenchCore } from "../../workbench/model";
 import { publishExtensionEvent, subscribeToExtensionEventFeed } from "./extension-webview-broadcast";
 import { createDashboardWebviewCommandQueries } from "./webview-command-queries";
 

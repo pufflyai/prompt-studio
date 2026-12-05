@@ -11,14 +11,25 @@ const expectResizedPanelReopen = async (page: Page, label: string, openName: str
   const handle = page.getByRole("separator", { name: label, exact: true, includeHidden: true });
   const dimensions = () =>
     handle.evaluate((element) => {
-      const frame = document.getElementById(element.getAttribute("aria-controls")!.split(" ")[0])!;
+      const frame = element.ownerDocument.getElementById(element.getAttribute("aria-controls")!)!;
       return {
         outer: frame.getBoundingClientRect().width,
-        inner: frame.querySelector("[data-split-panel-content]")!.getBoundingClientRect().width,
+        inner: frame.firstElementChild!.getBoundingClientRect().width,
       };
     });
   const settle = () =>
-    expect.poll(() => handle.evaluate((element) => element.parentElement!.getAnimations().length)).toBe(0);
+    expect
+      .poll(() =>
+        handle.evaluate(
+          (element) =>
+            element
+              .parentElement!.getAnimations({ subtree: true })
+              .filter(
+                (animation) => animation instanceof CSSTransition && animation.transitionProperty === "flex-basis",
+              ).length,
+        ),
+      )
+      .toBe(0);
   const dragBy = async (delta: number) => {
     const box = (await handle.boundingBox())!;
     const x = box.x + box.width / 2;
@@ -34,7 +45,7 @@ const expectResizedPanelReopen = async (page: Page, label: string, openName: str
   await settle();
   const resized = await dimensions();
   await dragBy((20 - resized.outer) * direction);
-  await expect(handle).toBeHidden();
+  await expect(handle).toHaveAttribute("aria-valuenow", "0");
   await open.click();
   await expect(handle).toBeVisible();
   await settle();
@@ -50,13 +61,13 @@ export const expectPackagedPanelMotion = async (page: Page) => {
   const panel = page.getByTestId("workbench-side-panel-attached");
   await expect(panel).toBeVisible();
   await expect
-    .poll(() => panel.evaluate((element) => element.closest("[data-dragging]")!.getAnimations().length))
+    .poll(() => panel.evaluate((element) => element.closest("[data-dock-content]")!.getAnimations().length))
     .toBe(0);
   const closing = await panel.evaluate(async (element) => {
-    const root = element.closest("[data-dragging]")!;
-    const frame = element.closest("[data-collapsed]")!;
+    const root = element.closest("[data-dock-boundary]")!;
+    const frame = element.closest("[data-dock-content]")!;
     (document.querySelector('[aria-label="Hide Side Panel"]') as HTMLElement).click();
-    while (root.getAttribute("data-collapsed") !== "true") await new Promise(requestAnimationFrame);
+    while (root.getAttribute("data-dock-open") !== "false") await new Promise(requestAnimationFrame);
     return {
       width: frame.getBoundingClientRect().width,
       visibility: getComputedStyle(frame).visibility,
@@ -67,9 +78,12 @@ export const expectPackagedPanelMotion = async (page: Page) => {
   expect(closing.visibility).toBe("visible");
   expect(closing.inert).toBe(true);
   await expect(panel).not.toBeVisible();
-  expect(await panel.evaluate((element) => element.closest("[data-collapsed]")!.getBoundingClientRect().width)).toBe(0);
-  const separator = page.getByRole("separator", { name: "Resize Side Panel", includeHidden: true });
-  expect(await separator.evaluate((element) => element.getBoundingClientRect().width)).toBe(0);
+  expect(await panel.evaluate((element) => element.closest("[data-dock-content]")!.getBoundingClientRect().width)).toBe(
+    0,
+  );
+  const separator = page.getByRole("separator", { name: "Resize Side Panel" });
+  await expect(separator).toBeVisible();
+  await expect(separator).toHaveAttribute("aria-valuenow", "0");
   await expectResizedPanelReopen(page, "Resize sidenav", "Show Sidenav", 1);
   await expectResizedPanelReopen(page, "Resize Side Panel", "Show Side Panel", -1);
 };

@@ -94,7 +94,7 @@ const MenuExample = () => {
   );
 };
 const meta = {
-  title: "Design system/Components/Navigation/Window title bar",
+  title: "UI V1/Design system/Components/Navigation/Window title bar",
   component: WindowTitleBar,
   args: { platform: "darwin" },
   description:

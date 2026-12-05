@@ -43,7 +43,7 @@ export const documentPresenceSlotRecipe = defineSlotRecipe({
       alignItems: "center",
       flexShrink: 0,
       maxW: "full",
-      borderRadius: "full",
+      borderRadius: "none",
       color: "fg",
       fontFamily: "body",
       fontSize: "xs",

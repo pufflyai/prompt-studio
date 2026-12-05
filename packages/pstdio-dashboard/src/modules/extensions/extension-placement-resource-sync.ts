@@ -1,11 +1,11 @@
 import { matchesQueryDependency, resourceKey, viewDataEvents } from "@pstdio/sdk/extensions";
-import type { ResourceRef, WorkbenchModuleContext } from "@pstdio/workbench";
 import {
   subscribeToExtensionEventFeed,
   subscribeToExtensionEventReset,
 } from "@/shared/extensions/extension-webview-broadcast";
 import { canonicalDashboardResource } from "@/shared/extensions/resource-identity";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import type { ResourceRef, WorkbenchModuleContext } from "../../workbench/model";
 import type { ExecuteDashboardExtensionCommand } from "./extension-command-handler";
 import { toDashboardExtensionResource } from "./extension-kanban-adapter";
 import {

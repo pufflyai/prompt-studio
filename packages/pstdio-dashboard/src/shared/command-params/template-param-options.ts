@@ -1,5 +1,5 @@
-import type { CommandParamEntry } from "@pstdio/workbench/react";
 import type { ProjectTemplateAsset } from "@/modules/settings/data/template-provider-api";
+import type { CommandParamEntry } from "../../workbench/shell/command-palette/command-palette-params";
 
 export const buildTemplateParamOptions = (
   templates: ProjectTemplateAsset[],

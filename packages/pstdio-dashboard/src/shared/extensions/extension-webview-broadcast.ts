@@ -1,8 +1,8 @@
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
 import type { QueryChangeEnvelope } from "@pstdio/sdk/extensions";
-import type { FileRendererRefreshEnvelope } from "@pstdio/workbench";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { createRuntimeFeed, createRuntimeState } from "@/lib/sync/runtime-state";
+import type { FileRendererRefreshEnvelope } from "../../workbench/model";
 
 export interface ExtensionCommandEvent {
   commandId: string;

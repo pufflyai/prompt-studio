@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { TreeNode } from "@pstdio/sdk/extensions";
 import extension from "../extension";
 import { canvasPage, canvasPanel, canvasView, homePage } from "./navigation";
+import { canvasTree } from "./navigation-tree";
 import { resolveCanvasCommand } from "./resource";
 import { testContext, testManifest } from "./test-build";
 
@@ -56,4 +57,9 @@ test("resolving a restored canvas replaces its stale resource icon", async () =>
     id: "src/foundations.canvas.tsx",
     icon: "gallery-thumbnails",
   });
+});
+
+test("navigation honors the project's top-level folder order", () => {
+  const roots = canvasTree("project", testManifest().canvases, ["Design System"]);
+  expect(roots.map((node) => node.label)).toEqual(["Design System", "Components"]);
 });

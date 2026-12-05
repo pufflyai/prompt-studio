@@ -1,15 +1,16 @@
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "@pstdio/workbench";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID, Workbench } from "@pstdio/workbench/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { receiveSettings } from "@/shared/settings/synced-settings";
+import { createWorkbench } from "../../../workbench/model";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "../../../workbench/shell/settings/settings-module";
+import { Workbench } from "../../../workbench/shell/workbench/workbench";
 import { createSettingsModule } from "../module";
 import { BetaFeaturesContent } from "./beta-features-panel";
 
 const meta = {
-  title: "Product/Settings/Beta features",
+  title: "UI V1/Product/Settings/Beta features",
   component: BetaFeaturesContent,
   args: { onChange: () => undefined, onRetry: () => undefined },
 } satisfies CanvasMeta<typeof BetaFeaturesContent>;

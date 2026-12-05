@@ -4,7 +4,7 @@ import { SessionIndicator } from "../primitives/session-indicator";
 import { KanbanRendererCard } from "./kanban-renderer-card";
 
 const meta: CanvasMeta<typeof KanbanRendererCard> = {
-  title: "Design system/Patterns/Kanban renderer/Card gestures",
+  title: "UI V1/Design system/Patterns/Kanban renderer/Card gestures",
   component: KanbanRendererCard,
 };
 export default meta;

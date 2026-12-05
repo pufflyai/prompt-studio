@@ -6,7 +6,7 @@ import { ListRow } from "../list-row/list-row";
 import { DropIndicator } from "./drop-indicator";
 
 const meta = {
-  title: "Design system/Components/Feedback/Drop indicator",
+  title: "UI V1/Design system/Components/Feedback/Drop indicator",
   component: DropIndicator,
   render: (args) => (
     <Box position="relative" w="64" h="12" layerStyle="tabDropZone">
@@ -15,7 +15,7 @@ const meta = {
   ),
 } satisfies CanvasMeta<typeof DropIndicator>;
 export default {
-  title: "Design system/Components/Feedback/Drop indicator",
+  title: "UI V1/Design system/Components/Feedback/Drop indicator",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

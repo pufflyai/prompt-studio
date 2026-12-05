@@ -87,7 +87,7 @@ function TimelineGraphStory(props: {
   );
 }
 const meta: CanvasMeta<typeof TimelineGraphStory> = {
-  title: "Extensions/Planner/Timeline graph/Overview",
+  title: "Extensions/Project Planner/Timeline graph",
   component: TimelineGraphStory,
   decorators: [
     (Story) => (

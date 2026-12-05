@@ -1,7 +1,5 @@
 import { Box, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { EmptyState, ListRow, SearchModalContent } from "@pstdio/ui";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
-import { useWorkbenchStore, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@pstdio/workbench/react";
 import { Cloud, Folder, Plus, Search, Settings } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +7,9 @@ import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import { useProjectNameOperations } from "@/shared/projects/project-name-operations";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "../../../workbench/shell/settings/settings-module";
+import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
 import { type ProjectCloudState, useCloudProjectStates } from "../data/cloud-project-states";
 import { useLocalProjectDeletion } from "../data/local-project-deletion";
 import { useCloudProjectCatalog } from "../data/project-catalog";

@@ -124,11 +124,11 @@ const HarnessParamEditorStory = (props: {
   );
 };
 const meta: CanvasMeta<typeof HarnessParamEditorStory> = {
-  title: "Design system/Patterns/Parameter editor/Harness run options",
+  title: "UI V1/Design system/Patterns/Parameter editor/Harness run options",
   component: HarnessParamEditorStory,
 };
 export default {
-  title: "Design system/Patterns/Parameter editor/Harness run options",
+  title: "UI V1/Design system/Patterns/Parameter editor/Harness run options",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof HarnessParamEditorStory>;

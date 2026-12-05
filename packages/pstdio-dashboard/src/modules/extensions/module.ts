@@ -3,16 +3,6 @@ import type {
   ListExtensionAppearanceResponse,
 } from "@pstdio/sdk/api";
 import { type PageLocation, viewDataEvents } from "@pstdio/sdk/extensions";
-import {
-  batchWorkbenchChanges,
-  type Disposable,
-  type WorkbenchModuleContext,
-  type WorkbenchModuleContribution,
-} from "@pstdio/workbench";
-import {
-  createWorkbenchExtensionChatRendererOwners,
-  createWorkbenchExtensionTerminalRendererOwners,
-} from "@pstdio/workbench/extensions";
 import { logExtensionHostDiagnostic } from "pstdio-extensions/bridge/host";
 import i18n from "@/i18n";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
@@ -43,6 +33,14 @@ import {
   emptyDashboardExtensionMetadata,
   setCachedDashboardExtensionMetadata,
 } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbenchExtensionChatRendererOwners } from "../../workbench/extension-host/contributions/chat-renderer-contributions";
+import { createWorkbenchExtensionTerminalRendererOwners } from "../../workbench/extension-host/contributions/terminal-renderer-contributions";
+import {
+  batchWorkbenchChanges,
+  type Disposable,
+  type WorkbenchModuleContext,
+  type WorkbenchModuleContribution,
+} from "../../workbench/model";
 import { syncActiveResourceContext } from "./active-resource-context";
 import { registerDashboardActivityRail } from "./extension-activity-rail";
 import { registerExtensionAppearance, resolveExtensionAppearancePreferences } from "./extension-appearance";

@@ -1,4 +1,5 @@
-import { Box, Flex, Input } from "@chakra-ui/react";
+import { Box, Flex } from "@chakra-ui/react";
+import { Input } from "@ui-sdk/react/input";
 import { type ReactNode, useRef, useState } from "react";
 import type { TreeListInlineInput } from "./tree-list.types";
 
@@ -61,13 +62,13 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
       <Input
         ref={inputRef}
         autoFocus
-        size="xs"
+        data-size="sm"
         value={value}
         aria-label={input.ariaLabel}
         aria-invalid={Boolean(error) || undefined}
         placeholder={input.placeholder}
         title={error}
-        onChange={(event) => setValue(event.currentTarget.value)}
+        onValueChange={setValue}
         onBlur={() => {
           if (!submittingRef.current) input.onCancel?.();
         }}

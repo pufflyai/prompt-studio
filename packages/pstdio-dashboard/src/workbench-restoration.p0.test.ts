@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type { WorkbenchPageLocationBrowser } from "@pstdio/workbench";
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import { getCollection, getWriter, markInitialCollectionsSyncComplete } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
@@ -10,12 +8,17 @@ import {
   getDashboardExtensionsReadyProjectId,
   subscribeDashboardExtensionsReadyProject,
 } from "@/shared/extensions/extension-readiness";
-import { openSessionsPage } from "@/shared/workbench/page-navigation";
+import { openSessionsPage } from "@/workbench/navigation/page-navigation";
 import { openWorkspaceFixture, registerWorkspaceProviderViews } from "@/workspaces-provider.test-support";
 import { registerHomePage } from "./home-page.test-support";
 import { flushMicrotasks } from "./modules/extensions/module-test-fixtures";
 import { registerSessionProvider } from "./modules/sessions/session-provider.fixture";
-import { createDashboardWorkbench as createWorkbench, dashboardWorkbenchStorageNamespace } from "./workbench";
+import {
+  createDashboardWorkbench as createWorkbench,
+  dashboardWorkbenchStorageNamespace,
+} from "./workbench/create-dashboard-workbench";
+import type { WorkbenchPageLocationBrowser } from "./workbench/model";
+import type { WorkbenchStorageLike } from "./workbench/persistence/local-storage-persistence";
 
 const workbenches = new Set<ReturnType<typeof createWorkbench>>();
 const disposeWorkbench = async (workbench: ReturnType<typeof createWorkbench>) => {

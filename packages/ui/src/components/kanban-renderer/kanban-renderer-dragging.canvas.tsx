@@ -5,7 +5,7 @@ import { KanbanRenderer } from "./kanban-renderer";
 import type { AttributeDescriptor, KanbanRendererRow } from "./types";
 
 const meta: CanvasMeta = {
-  title: "Design system/Patterns/Kanban renderer/Dragging",
+  title: "UI V1/Design system/Patterns/Kanban renderer/Dragging",
   fullscreen: true,
 };
 export default meta;

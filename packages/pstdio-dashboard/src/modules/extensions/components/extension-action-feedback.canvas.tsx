@@ -5,7 +5,7 @@ import { ExtensionActionButton } from "./extension-action-button";
 import type { ExtensionActionState } from "./extension-action-feedback";
 import { ExtensionUpgradeProgress } from "./extension-upgrade-progress";
 
-export default { title: "ProjectSettings/Extension action feedback" };
+export default { title: "UI V1/ProjectSettings/Extension action feedback" };
 const feedbackError = (status: ExtensionActionState["status"], conflict: boolean) => {
   if (status !== "error") return undefined;
   return conflict ? "This extension has local changes and could not be updated." : "Registry unavailable";

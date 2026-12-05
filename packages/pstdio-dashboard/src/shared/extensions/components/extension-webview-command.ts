@@ -1,11 +1,11 @@
 import type { PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
-import type { WorkbenchCore } from "@pstdio/workbench";
+import type { ExtensionWebviewHostAdapters } from "../../../workbench/extension-host/bridge/extension-webview-host-adapters";
+import { runWorkbenchWebviewCommandOperation } from "../../../workbench/extension-host/bridge/webview-command-operations";
 import {
   createExtensionSlot,
-  type ExtensionWebviewHostAdapters,
   executeWorkbenchExtensionCommandResponse,
-  runWorkbenchWebviewCommandOperation,
-} from "@pstdio/workbench/extensions";
+} from "../../../workbench/extension-host/host/workbench-extension-command";
+import type { WorkbenchCore } from "../../../workbench/model";
 
 interface ExtensionCommandInput {
   commandId: string;

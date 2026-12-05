@@ -3,7 +3,7 @@ import { ResourceActionMenu } from "@pstdio/ui";
 import { useState } from "react";
 
 export default {
-  title: "Product/Sessions/Session actions",
+  title: "UI V1/Product/Sessions/Session actions",
   description: "Copy a saved session reference to share with another agent.",
 };
 

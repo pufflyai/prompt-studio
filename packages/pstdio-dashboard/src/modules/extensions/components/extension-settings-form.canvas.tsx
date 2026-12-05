@@ -1,7 +1,7 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ExtensionSettingValueRecord } from "@pstdio/sdk/api";
-import type { ExecuteOptionCommand } from "@pstdio/workbench/react";
+import type { ExecuteOptionCommand } from "../../../workbench/shell/command-palette/command-option-resolver";
 import { ExtensionSettingsForm } from "./extension-settings-form";
 
 // Mirrors the Planner's settings: two toggles, a number, and a branch dropdown whose
@@ -51,7 +51,7 @@ const listBranches: ExecuteOptionCommand = async () => [
   { branch: "origin/hotfix" },
 ];
 const meta: CanvasMeta<typeof ExtensionSettingsForm> = {
-  title: "Product/Settings/Extensions/Settings form",
+  title: "UI V1/Product/Settings/Extensions/Settings form",
   component: ExtensionSettingsForm,
   decorators: [
     (Story) => (

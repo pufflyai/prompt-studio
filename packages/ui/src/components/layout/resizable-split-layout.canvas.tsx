@@ -37,7 +37,7 @@ const PanelCard = (props: PanelCardProps) => {
   );
 };
 const meta = {
-  title: "Design system/Components/Layout/Resizable split layout/Overview",
+  title: "UI V1/Design system/Components/Layout/Resizable split layout/Overview",
   component: ResizableSplitLayout,
   fullscreen: true,
   args: {
@@ -135,6 +135,7 @@ const PanelShell = () => (
       <Box flex="1" minH="0" minW="0" py="panel-gap" pr="panel-gap">
         <ResizableSplitLayout
           resizableSide="right"
+          reopenOnDrag
           defaultSizePx={320}
           minSizePx={240}
           maxSizePx={560}
@@ -143,6 +144,7 @@ const PanelShell = () => (
           resizablePanel={<PanelCard title="Side Panel" description="project · chat" />}
           contentPanel={
             <ResizableSplitLayout
+              reopenOnDrag
               defaultSizePx={240}
               minSizePx={160}
               maxSizePx={480}
@@ -160,6 +162,7 @@ const PanelShell = () => (
                     flex="1"
                     minH="0"
                     resizableSide="bottom"
+                    reopenOnDrag
                     defaultSizePx={200}
                     minSizePx={96}
                     maxSizePx={480}
@@ -180,6 +183,7 @@ const PanelShell = () => (
 );
 export const WorkbenchShell: Story = {
   id: "components-layout-resizable-split-layout--workbench-shell",
+  description: "Drag any divider toward its edge to close the panel. Drag the divider inward to open and size it.",
   render: () => <PanelShell />,
 };
 export const LineSeparator: Story = {

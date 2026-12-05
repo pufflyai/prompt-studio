@@ -43,7 +43,7 @@ const DelayedEnableComposer = (props: { autoFocus?: boolean; lockedOnMount?: boo
   );
 };
 const meta: CanvasMeta<typeof DelayedEnableComposer> = {
-  title: "Design system/Patterns/Chat/Chat input/Delayed enable",
+  title: "UI V1/Design system/Patterns/Chat/Chat input/Delayed enable",
   component: DelayedEnableComposer,
 };
 export default meta;
