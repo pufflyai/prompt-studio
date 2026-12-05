@@ -813,5 +813,39 @@
       "Received signal 11 SI_KERNEL",
       "Possibly a General Protection Fault"
     ]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/runtime-lifecycle.p1.test.ts",
+    "name": "packaged runtime lifecycle > shows readable automation activity and protects it until quit is confirmed",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1438",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47502273164/job/145623774936",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47450800739/job/145459182167",
+      "https://github.com/pufflyai/prompt-studio/pull/2752#issuecomment-7437110978"
+    ],
+    "removalCriteria": "Diagnose the Darwin arm64 lifecycle workflow variance during local extension enable. The unchanged test and covered runtime, scheduler and extension code passed dry-run candidate 78dd2c61089cf0e3b7f496609d1fac9b0e2bc615 in 9133.88 ms, then exceeded its 30000 ms case allowance in local review run-sKqota at source 84bed9b6b73c5f621daa948e64f0321a2467864c after 33484.24 ms. Prior dry-run candidate 8dec8befdb937796f2213d2cb9c15f07a4a22278 also passed in 8561.79 ms. Restore this exact case after a cause repair and first-attempt native Darwin arm64 evidence through its owning packaged CLI runner, preserving the original 30000 ms allowance, annual schedule catch-up workload, readable activity labels, quit confirmation, forced shutdown and descriptor cleanup assertions. The quarantine-only Worker supervisor keeps the original scenario in an ordinary Bun main-thread subprocess and drains it before teardown, with a separate finite 120000 ms functional cleanup allowance under 0004.3.4. Remove this isolation when restoring stable coverage. Other cases and platforms remain stable. Late body errors, including ECONNRESET, child failures, setup or cleanup failures, differently failing cases, skipped cases, retries and missing or incomplete execution remain blocking.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/runtime-lifecycle.p1.test.ts",
+    "name": "packaged runtime lifecycle > starts a detached port-zero runtime, reuses it, and closes it cleanly",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1438",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47502273164/job/145623774936",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47450800739/job/145459182167",
+      "https://github.com/pufflyai/prompt-studio/pull/2752#issuecomment-7437236820"
+    ],
+    "removalCriteria": "Diagnose the first authenticated runtime readiness connection reset after detached port-zero startup on Darwin arm64. The unchanged test and covered runtime code passed dry-run candidate 78dd2c61089cf0e3b7f496609d1fac9b0e2bc615 in 1964.90 ms and local review run-sKqota at source 84bed9b6b73c5f621daa948e64f0321a2467864c in 15430.81 ms. Its first post-extraction attempt at the same product source rejected the original readiness request with ECONNRESET after 1412.18 ms; the extracted helper and case body preserve the original ASTs. Prior dry-run candidate 8dec8befdb937796f2213d2cb9c15f07a4a22278 also passed in 940.84 ms. Restore this exact case after a cause repair and first-attempt native Darwin arm64 proof through its owning packaged CLI runner, preserving the original 30000 ms allowance, cold detached port-zero launch, authenticated readiness, process identity reuse and clean close assertions. This case remains direct because its body rejects before the deadline. Match only ECONNRESET at the first assertAuthenticatedReady callsite, not later resets, timeouts, other failures or other platforms. Setup, cleanup, child errors, skipped cases, retries, incomplete or missing reports remain blocking.",
+    "failureMessageIncludes": [
+      "TypeError: ECONNRESET: The socket connection was closed unexpectedly.",
+      "at src/packaged/runtime-lifecycle-scenario.fixture.ts:114:26",
+      "at src/packaged/runtime-lifecycle.p1.test.ts:56:13"
+    ]
   }
 ]
