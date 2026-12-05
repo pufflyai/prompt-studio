@@ -34,7 +34,6 @@ export { createFileRendererRegistry } from "../registries/renderers/file-rendere
 export type {
   AttributeDescriptor,
   AttributeDisplayDescriptor,
-  AttributeKind,
   AttributesSource,
   AttributeType,
   BoardColumnAction,
