@@ -45,7 +45,7 @@ export const claimSubmittedChatMessages = (
     if (echo) claims.set(chatMessageIdentity(echo), item.message.id);
   }
   for (const item of pending) {
-    if (item.direct) continue;
+    if (item.direct || (item.queue && !item.accepted && !item.echoed && !item.failure)) continue;
     const echo = messages.find((message) => {
       const owner = claims.get(chatMessageIdentity(message));
       return (!owner || owner === item.message.id) && matchesSubmittedChatMessage(item, message);

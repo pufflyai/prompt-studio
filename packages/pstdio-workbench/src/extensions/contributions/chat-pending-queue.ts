@@ -29,7 +29,7 @@ const claimQueuedReceipt = (
   echoed: boolean,
 ) => {
   claims.set(request.id, item.message.id);
-  if (!echoed) receipts.set(request.id, item);
+  if (!echoed) receipts.set(request.id, { ...item, echoed: true });
 };
 
 /** Queue receipts can disappear before their canonical history arrives. */

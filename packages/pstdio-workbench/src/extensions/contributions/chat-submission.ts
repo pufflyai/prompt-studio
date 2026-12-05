@@ -4,7 +4,7 @@ import type { QueuedSteeringResult } from "pstdio-api-contracts";
 import { discardPendingChatSubmission, isUnresolvedChatSubmission } from "./chat-draft-restoration";
 import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatPendingSubmission, createChatPendingSubmission } from "./chat-pending-submission";
-import { hasDeliveredChatMessage } from "./chat-submission-identity";
+import { chatMessageIdentity, hasDeliveredChatMessage } from "./chat-submission-identity";
 
 type Submit = Extract<ChatRendererAction, { type: "submit" }>;
 type DirectDelivery = Exclude<QueuedSteeringResult, { status: "rejected" }>;
@@ -177,13 +177,18 @@ export const createChatSubmissionRunner = (input: {
         }
         const queued = current.pending?.find((item) => item.message.id === pending?.message.id && item.queue);
         if (queued && !queued.echoed) {
-          // The row stays so a late queue entry can still claim it.
+          // Existing transcript messages cannot confirm a rejected write. A subsequent queue receipt can.
+          const knownMessages = new Set(queued.knownMessages);
+          for (const message of current.conversation.messages ?? []) {
+            knownMessages.add(message.id);
+            knownMessages.add(chatMessageIdentity(message));
+          }
           const returned = returnInput();
           source.publish({
             sending: false,
             pending: current.pending?.map((item) =>
               item === queued
-                ? { ...item, failure: error instanceof Error ? error.message : String(error), returned }
+                ? { ...item, knownMessages, failure: error instanceof Error ? error.message : String(error), returned }
                 : item,
             ),
           });
