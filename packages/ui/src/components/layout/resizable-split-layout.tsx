@@ -1,5 +1,5 @@
 import { type ConditionalValue, Flex, type FlexProps, useSlotRecipe } from "@chakra-ui/react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   FALLBACK_ROOT_SIZE,
   getResizableSplitAxis,
@@ -95,6 +95,14 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
   }, [defaultSizePx]);
 
   useEffect(() => () => cleanupDragRef.current?.(), []);
+
+  // Fullscreen and mode changes can hide or reconfigure a divider while it owns a pointer.
+  useLayoutEffect(() => {
+    if (!cleanupDragRef.current) return;
+    cleanupDragRef.current();
+    rootRef.current?.style.setProperty("--split-size", `${resolvedPanelSize}px`);
+    setDragging(false);
+  }, [collapsed, collapsible, reopenOnDrag, resizable, resizableSide, resolvedPanelSize]);
 
   const applyPanelSize = (size: number) => {
     // Keep the retained size owned by React so dragging closed cannot overwrite it.

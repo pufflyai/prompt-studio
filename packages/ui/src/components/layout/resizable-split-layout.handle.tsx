@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Tooltip } from "@/components/primitives/tooltip";
 import type { getResizableSplitAxis } from "@/components/layout/resizable-split-layout.geometry";
 
 // Two separators share one behaviour. The "gap" separator sits between panel
@@ -19,6 +20,10 @@ export type ResizableSplitSeparator = "gap" | "line";
 
 const HOVER_DELAY_MS = 250;
 const GRIP_DOTS = [0, 1, 2];
+const inwardDirection = {
+  width: { 1: "right", "-1": "left" },
+  height: { 1: "down", "-1": "up" },
+} as const;
 
 const resolveHandleLayout = (vertical: boolean) => {
   if (vertical) {
@@ -121,6 +126,7 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
   const [hovered, setHovered] = useState(false);
   const hoverTimerRef = useRef(0);
   const active = hovered || dragging;
+  const openHint = `Drag ${inwardDirection[axis.dimension][axis.deltaDirection]} to open`;
   const visibility = hidden ? { "aria-hidden": true, tabIndex: -1 } : { tabIndex: 0 };
 
   useEffect(() => () => window.clearTimeout(hoverTimerRef.current), []);
@@ -134,7 +140,7 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
     setHovered(false);
   };
 
-  return (
+  const handle = (
     <Box
       css={css}
       ref={separatorRef}
@@ -143,6 +149,7 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
       inert={hidden}
       role="separator"
       aria-label={resizeLabel}
+      aria-description={atClosedEdge ? openHint : undefined}
       aria-orientation={axis.separatorOrientation}
       aria-controls={`${resizablePanelId} ${contentPanelId}`}
       aria-valuemin={collapsible || resolvedPanelSize === 0 ? 0 : Math.round(bounds.minSize)}
@@ -170,4 +177,5 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
       <ResizeHandleBar active={active} layout={layout} />
     </Box>
   );
+  return <Tooltip content={atClosedEdge ? `${resizeLabel}. ${openHint}.` : resizeLabel}>{handle}</Tooltip>;
 };

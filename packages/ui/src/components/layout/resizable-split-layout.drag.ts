@@ -120,6 +120,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
       window.removeEventListener("pointerup", handlePointerEnd);
       window.removeEventListener("pointercancel", handlePointerEnd);
       window.removeEventListener("blur", handleBlur);
+      window.removeEventListener("keydown", handleKeyDown, true);
       document.body.style.cursor = previousCursor;
       document.body.style.userSelect = previousUserSelect;
       if (resizeHandle.hasPointerCapture(pointerId)) resizeHandle.releasePointerCapture(pointerId);
@@ -155,6 +156,12 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
       if (endEvent.pointerId === pointerId) finish(endEvent.type === "pointerup" || !collapsed);
     };
     const handleBlur = () => finish(!collapsed);
+    const handleKeyDown = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key !== "Escape") return;
+      keyEvent.preventDefault();
+      keyEvent.stopPropagation();
+      finish(false);
+    };
 
     resizeHandle.setPointerCapture(pointerId);
     cleanupDragRef.current = cleanup;
@@ -168,5 +175,6 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     window.addEventListener("pointerup", handlePointerEnd);
     window.addEventListener("pointercancel", handlePointerEnd);
     window.addEventListener("blur", handleBlur, { once: true });
+    window.addEventListener("keydown", handleKeyDown, true);
   };
 };

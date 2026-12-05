@@ -85,3 +85,40 @@ test("reopen Side when the navigation divider shares its edge", async ({ page })
   await expect(preview.getByRole("button", { name: "Hide Side Panel" })).toBeVisible();
   await expect(preview.getByRole("button", { name: "Show Sidenav" })).toBeVisible();
 });
+
+test("preview the retained Side view after closing it from floating mode", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#DetachedSide",
+  );
+  const draft = preview.getByRole("textbox", { name: "Retained draft" }).last();
+  await draft.fill("Keep this floating draft");
+  await preview.getByRole("button", { name: "Close Side Panel", exact: true }).click();
+  const divider = preview.getByRole("separator", { name: "Resize Side Panel", exact: true });
+  await expect(divider).toHaveAttribute("aria-valuenow", "0");
+  await startDividerDrag(page, divider, -350, 0);
+  const attached = preview.locator("[data-split-panel-content] [data-workbench-side-panel-host]");
+  const attachedDraft = attached.locator('input[aria-label="Retained draft"]');
+  await expect(attachedDraft).toBeVisible();
+  await expect(attachedDraft).toHaveValue("Keep this floating draft");
+  await page.mouse.up();
+});
+
+test("cancel a closed divider drag with Escape or Main fullscreen", async ({ page }) => {
+  const preview = await openCanvasPreview(page, bottomTabs);
+  await preview.getByRole("button", { name: "Hide Sidenav" }).click();
+  const divider = preview.getByRole("separator", { name: "Resize sidenav", exact: true });
+  await expect(divider).toHaveAttribute("aria-valuenow", "0");
+
+  await startDividerDrag(page, divider, 240, 0);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(divider).toHaveAttribute("aria-valuenow", "0");
+
+  await startDividerDrag(page, divider, 240, 0);
+  await page.keyboard.press("Alt+Shift+Z");
+  await expect(divider).toBeHidden();
+  await page.mouse.up();
+  await page.keyboard.press("Alt+Shift+Z");
+  await expect(divider).toHaveAttribute("aria-valuenow", "0");
+});

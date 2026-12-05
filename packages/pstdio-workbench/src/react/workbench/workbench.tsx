@@ -137,15 +137,16 @@ const WorkbenchContent = (props: WorkbenchProps) => {
     hasSideHeaderWidgets || hasSidePanelHeader ? (
       <WorkbenchSidePanelRegionHeader workbench={workbench} hasSideHeader={hasSideHeaderWidgets} />
     ) : undefined;
-  // The host's current parent is read in the effect, not during render: React Compiler skips
-  // components that read refs or the DOM while rendering. A closed Side Panel leaves the host where it is.
+  // Keep the live host in the attached slot while closed so an edge drag can reveal it immediately.
+  // Fullscreen overlays are temporary, so preserve the current slot while they hide Side.
   useLayoutEffect(() => {
     if (!sidePanelHost) return;
     let slot: HTMLElement | null = attachedSidePanelSlot;
     if (presentedSideMode === "floating") slot = floatingSidePanelSlot;
-    else if (presentedSideMode === "closed") slot = sidePanelHost.parentElement ?? attachedSidePanelSlot;
+    else if (fullscreen.active && presentedSideMode === "closed")
+      slot = sidePanelHost.parentElement ?? attachedSidePanelSlot;
     movePanelHost(sidePanelHost, slot);
-  }, [sidePanelHost, presentedSideMode, attachedSidePanelSlot, floatingSidePanelSlot]);
+  }, [sidePanelHost, presentedSideMode, attachedSidePanelSlot, floatingSidePanelSlot, fullscreen.active]);
 
   const contentWithMainPanel = (
     <WorkbenchBody
