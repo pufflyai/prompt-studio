@@ -571,3 +571,65 @@ test("a local delivery does not record a prerequisite whose code the delivered r
     await f.cleanup();
   }
 }, 20_000);
+
+// Root was rebased and merged earlier without a record; Parent was submitted on Root's old head.
+const unrecordedRootDelivery = async (mainEdit: string) => {
+  const f = await stackSubmissionFixture();
+  await f.ticket("Root");
+  await f.ticket("Parent", ["Root"]);
+  await f.ticket("Child", ["Parent"]);
+  await Bun.write(`${f.path}/root.txt`, "a\nb\nc\nd\ne\nf\ng\n");
+  await f.git("add", "root.txt");
+  await f.git("commit", "-m", "file");
+  const base = await f.git("rev-parse", "HEAD");
+  await f.git("checkout", "-b", "root");
+  await Bun.write(`${f.path}/root.txt`, "a\nROOT\nc\nd\ne\nf\ng\n");
+  await f.git("commit", "-am", "root");
+  const root = await f.git("rev-parse", "HEAD");
+  await f.git("checkout", "-b", "parent");
+  const parent = await f.commit("parent.txt");
+  await putSubmitted(f, "Root", [revision(base, root)]);
+  await putSubmitted(f, "Parent", [revision(root, parent)]);
+  await f.git("checkout", "main");
+  await f.commit("main-update.txt");
+  await f.git("checkout", "-b", "root-rebased", "root");
+  await f.git("rebase", "main");
+  await f.git("checkout", "main");
+  await f.git("merge", "--no-ff", "--no-edit", "root-rebased");
+  await Bun.write(`${f.path}/root.txt`, mainEdit);
+  await f.git("commit", "-am", "main edit");
+  await f.git("checkout", "-b", "parent-rebased", "parent");
+  await f.git("rebase", "--onto", "main", root);
+  const rebased = await f.git("rev-parse", "HEAD");
+  await f.git("checkout", "main");
+  await f.git("merge", "--no-ff", "--no-edit", "parent-rebased");
+  return { f, rebased, merge: await f.git("rev-parse", "HEAD") };
+};
+
+test("a local delivery records an earlier unrecorded prerequisite merge found on the target", async () => {
+  const { f, rebased, merge } = await unrecordedRootDelivery("a\nROOT\nc\nd\ne\nf\nG\n");
+  try {
+    const recorded = await recordDeliveryCommand.run(f.ctx, {
+      ticket: "Parent",
+      rebasedSha: rebased,
+      mergeSha: merge,
+      target: "main",
+    });
+    expect(recorded.deliveredTickets).toEqual(["Parent", "Root"]);
+    expect(await attemptReadinessCommand.run(f.ctx, { ticket: "Child", base: merge })).toMatchObject({ mode: "main" });
+  } finally {
+    await f.cleanup();
+  }
+}, 20_000);
+
+test("a local delivery names a prerequisite whose changes no longer apply to the target", async () => {
+  const { f, rebased, merge } = await unrecordedRootDelivery("a\nROOT and main\nc\nd\ne\nf\ng\n");
+  try {
+    await expectProcessFailure(
+      recordDeliveryCommand.run(f.ctx, { ticket: "Parent", rebasedSha: rebased, mergeSha: merge, target: "main" }),
+      "prerequisite Root do not apply",
+    );
+  } finally {
+    await f.cleanup();
+  }
+}, 20_000);

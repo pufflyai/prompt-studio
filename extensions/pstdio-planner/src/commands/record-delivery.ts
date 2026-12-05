@@ -4,9 +4,10 @@ import { recordSubmittedMerge } from "../data/attempt-merges";
 import { readTicketAttempts, readWorkspaceEvents } from "../data/attempt-queries";
 import { readRetiredWorkspaceIds } from "../data/attempt-retirement";
 import { attemptSelectionsCollection } from "../data/attempt-storage";
-import type { AttemptRecord } from "../data/attempt-types";
+import type { AttemptRecord, TicketAttemptSelection } from "../data/attempt-types";
 import { findTicket } from "../data/resolve";
 import { readTicketDependencyClosure } from "../data/ticket-dependency-reads";
+import { inBatches } from "../data/ticket-selection";
 import type { Ticket } from "../data/types";
 import { withWriteGuard } from "../data/write-guard";
 
@@ -43,12 +44,14 @@ const reaches = async (ctx: GitContext, path: string, ancestor: string, descenda
 // Several attempts per ticket are possible; readiness uses the selected one, or every unretired one.
 const readSubmittedAttempts = async (ctx: CommandContext, ticketIds: string[]) => {
   const attempts = (await readTicketAttempts(ctx.storage, ticketIds)).filter((attempt) => attempt.revisions.length);
-  const [selections, retired] = await Promise.all([
-    Promise.all(ticketIds.map((id) => attemptSelectionsCollection(ctx.storage).get(id))),
-    readRetiredWorkspaceIds(ctx.storage, attempts.map(attemptId)),
-  ]);
+  const selections: TicketAttemptSelection[] = [];
+  await inBatches(ticketIds, async (id) => {
+    const selection = await attemptSelectionsCollection(ctx.storage).get(id);
+    if (selection) selections.push(selection);
+  });
+  const retired = await readRetiredWorkspaceIds(ctx.storage, attempts.map(attemptId));
   return attempts.filter((attempt) => {
-    const selection = selections.find((value) => value?.ticketId === attempt.ticketId);
+    const selection = selections.find((value) => value.ticketId === attempt.ticketId);
     return !retired.has(attemptId(attempt)) && (!selection || attemptId(attempt) === selectedAttemptId(selection));
   });
 };
@@ -93,6 +96,8 @@ const readDeliveredStack = async (
   const stack = [attempt];
   const bases = [latest(attempt).baseSha];
   const seen = new Set<string>();
+  // Each combined dependency commit adds one prerequisite, so the closure bounds how many it can nest.
+  let combined = prerequisites.length;
   for (const base of bases) {
     if (seen.has(base) || (await integrated(base))) continue;
     seen.add(base);
@@ -102,6 +107,7 @@ const readDeliveredStack = async (
       bases.push(latest(below).baseSha);
       continue;
     }
+    if (combined-- <= 0) continue;
     const [, ...parents] = (await git(ctx, path, ["rev-list", "--parents", "-n", "1", base])).split(" ");
     if (parents.length > 1) bases.push(...parents);
   }
@@ -135,6 +141,7 @@ const containsPatch = async (ctx: GitContext, path: string, attempt: AttemptReco
 
 // Applying each submitted patch (base..head) to the target, oldest first, must give exactly the
 // merged tree. Moved lines, binary content, superseded code and merge-time edits all change it.
+// Returns the revision whose patch no longer applies, or whether the final tree matches.
 const verifyDeliveredTree = async (
   ctx: GitContext,
   path: string,
@@ -159,7 +166,7 @@ const verifyDeliveredTree = async (
       ],
     });
     if (replayed.exitCode > 1) throw new Error(replayed.stderr.trim() || "Could not replay the submitted changes.");
-    if (replayed.exitCode === 1) return false;
+    if (replayed.exitCode === 1) return stack[stack.length - 1 - index]!;
     tree = replayed.stdout.trim().split("\n")[0]!;
     if (index < stack.length - 1)
       onto = await git(ctx, path, [
@@ -217,7 +224,12 @@ export const recordDeliveryCommand = defineCommand({
       const attempt = await readDeliveredAttempt(ctx, ticket.id);
       if (attempt.workspaceId !== workspaceId) throw new Error("The ticket's submitted attempt changed. Try again.");
       const { stack, carried } = await readDeliveredStack(ctx, path, ticket, attempt, mainline);
-      if (!(await verifyDeliveredTree(ctx, path, stack, mainline, merge)))
+      const verified = await verifyDeliveredTree(ctx, path, stack, mainline, merge);
+      if (typeof verified === "object" && verified !== attempt)
+        throw new Error(
+          `The submitted changes of prerequisite ${verified.ticketShorthand} do not apply to the target. If it was already merged, record its delivery first.`,
+        );
+      if (verified !== true)
         throw new Error(
           "The delivered changes differ from the submitted revisions. Submit the rebased revision for review instead.",
         );
