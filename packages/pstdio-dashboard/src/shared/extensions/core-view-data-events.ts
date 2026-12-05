@@ -1,13 +1,32 @@
 import { viewDataEvents } from "@pstdio/sdk/extensions";
+import type { SessionChangePositions } from "pstdio-api-contracts";
 import { getRuntimeCollections, type SyncedRow } from "@/lib/sync/collections";
 import { type ExtensionRefreshEvent, publishExtensionEvent } from "./extension-webview-broadcast";
 import { subscribeToResourceAnchorChanges } from "./resource-anchor-feed";
 
 const projectOf = (row: SyncedRow | undefined) => (typeof row?.project_id === "string" ? row.project_id : undefined);
 
-const changedScope = (key: string, value: SyncedRow | undefined, previousValue: SyncedRow | undefined) => {
+const sameChangePositions = (previous: SessionChangePositions | undefined, next: SessionChangePositions | undefined) =>
+  previous?.input?.id === next?.input?.id &&
+  previous?.input?.position === next?.input?.position &&
+  previous?.reply?.id === next?.reply?.id &&
+  previous?.reply?.position === next?.reply?.position &&
+  previous?.reply?.textDigest === next?.reply?.textDigest;
+
+const changedScope = (
+  key: string,
+  value: SyncedRow | undefined,
+  previousValue: SyncedRow | undefined,
+  sessions: boolean,
+) => {
   const changedFields = [...new Set([...Object.keys(previousValue ?? {}), ...Object.keys(value ?? {})])].filter(
-    (field) => !Object.is(previousValue?.[field], value?.[field]),
+    (field) =>
+      sessions && field === "change_positions"
+        ? !sameChangePositions(
+            previousValue?.[field] as SessionChangePositions | undefined,
+            value?.[field] as SessionChangePositions | undefined,
+          )
+        : !Object.is(previousValue?.[field], value?.[field]),
   );
   const membership = !value || !previousValue || projectOf(value) !== projectOf(previousValue);
   return { resourceIds: [key], changedFields, membership, changes: [{ resourceId: key, changedFields, membership }] };
@@ -91,7 +110,7 @@ export const subscribeCoreViewDataEvents = (publish?: (event: ExtensionRefreshEv
   const unsubscribe = owner.subscribeCollections((change) => {
     if (!change) return;
     for (const { key, value, previousValue } of change.changes) {
-      const scope = changedScope(key, value, previousValue);
+      const scope = changedScope(key, value, previousValue, change.table === "sessions");
       for (const row of [previousValue, value]) {
         if (!row) continue;
         switch (change.table) {

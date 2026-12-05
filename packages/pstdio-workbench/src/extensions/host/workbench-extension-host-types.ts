@@ -38,9 +38,12 @@ export interface WorkbenchExtensionHostMenuRegistration
   menuItems: Array<{ menuItem: MenuItem; menuPath: MenuPath }>;
 }
 
+type SdkResourceChanges = import("@pstdio/sdk/client").PstdioClient["resourceChanges"];
+
 export interface RegisterWorkbenchExtensionContributionsInput extends ChatCommandTransport {
   queries?: ScopedQueryClient;
-  resourceChanges?: import("@pstdio/sdk/client").PstdioClient["resourceChanges"];
+  resourceChanges?: Omit<SdkResourceChanges, "forNavigationItem"> &
+    Partial<Pick<SdkResourceChanges, "forNavigationItem">>;
   resourceActivity?: Omit<
     import("../../core/registries/resources/resource-activity").ResourceActivityBinding,
     "capabilities"

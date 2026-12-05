@@ -622,4 +622,19 @@ Panel pages can set `main.fixedTabs` to keep their declared static slots open. E
 the additive API 0.6.3 step, after the released API 0.6.2 in 0.50.0. Older hosts ignore the folder and give the
 project a managed folder.
 
-*Updated at: 2026-12-01*
+## Navigation activity (API 0.6.4)
+
+`client.resourceChanges.forNavigationItem(projectId, itemId)` in `@pstdio/sdk/client` reports whether any
+resource behind a navigation item changed since the current reader last saw it. Workbench metadata from
+`@pstdio/sdk/api` adds the optional `navigationItems[].activityRefreshEvents` and
+`navigationItems[].activityRefreshFields`, which name the events and changed row fields that refresh the item's
+activity. These additions share the additive API 0.6.4 step. Older hosts omit both fields and show no navigation
+activity. A navigation contribution opts in with `activity.resourceKind` and its own
+`activity.browseHeads` command. The command accepts an optional opaque `cursor` and returns
+`{ heads, nextCursor }`. Return at most 50 `{ resource, stamp }` heads for resources the reader
+may see. Each resource identifies the request project with `projectId` and includes its canonical
+`extensionId`, `type`, and `id`. Return `nextCursor: null` after the last page. The resource
+kind and non-mutating command must belong to the same extension. The optional
+`activity.refreshEvents` and `activity.refreshFields` narrow when the workbench checks again. See [changed since last seen](../sdk/0002-resources.md#changed-since-last-seen).
+
+*Updated at: 2026-12-05*

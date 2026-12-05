@@ -506,3 +506,43 @@ describe("createWorkbenchExtensionMetadata pages", () => {
     ]);
   });
 });
+
+test("an extension navigation item can opt into activity for its own resource kind", () => {
+  const heads = defineCommand({ id: "heads", title: "Read note changes", async run() {} });
+  const browse = defineCommand({ id: "browse", title: "Browse changed notes", async run() {} });
+  const notes = defineResourceKind({ id: "notes", changes: { heads: heads.ref, read: heads.ref } });
+  const nav = defineNavigationItem({
+    id: "notes",
+    owner: workbenchModes.project,
+    label: "Notes",
+    action: { kind: "command", target: { command: browse.ref } },
+    activity: {
+      resourceKind: notes.ref,
+      browseHeads: browse.ref,
+      refreshEvents: ["pstdio.lab.notes-changed"],
+      refreshFields: ["title"],
+    },
+  });
+  const foreign = defineNavigationItem({
+    id: "foreign",
+    owner: nav.owner,
+    label: "Foreign",
+    action: nav.action,
+    activity: { ...nav.activity, resourceKind: { ...notes.ref, extensionId: "outside" } },
+  });
+  const runtime = normalizeExtensionSources([
+    source(
+      defineExtension({
+        commands: [heads, browse],
+        resourceKinds: [notes],
+        navigationItems: [nav, foreign],
+      }),
+    ),
+  ]);
+  const metadata = createWorkbenchExtensionMetadata({ runtime, resolveWebview: () => null });
+  expect(metadata.navigationItems).toMatchObject([
+    { label: "Notes", activityRefreshEvents: ["pstdio.lab.notes-changed"], activityRefreshFields: ["title"] },
+    { id: "pstdio.lab.navigation-item.foreign" },
+  ]);
+  expect(metadata.navigationItems[1].activityRefreshEvents).toBeUndefined();
+});
