@@ -1,6 +1,7 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
 import { readAttempt } from "../data/attempt-storage";
 import { autoBuildDispatches, autoBuildDispatchPages } from "../data/auto-build-dispatches";
+import { readAutoBuildMode } from "../data/auto-build-mode";
 import { plannerWorkMode } from "../data/planner-work-mode";
 import { withWriteGuard } from "../data/write-guard";
 import {
@@ -22,12 +23,18 @@ export const dispatchCommand = defineCommand({
   mutating: true,
   params: {
     ticket: params.text({ required: true }),
+    expectedAction: params.text({ label: "Expected Planner action" }),
+    requireAutoBuildOff: params.boolean({ label: "Require Auto Build to be off" }),
     base: params.text({ label: "Root target branch" }),
     workspaceId: params.text({ label: "Existing ticket workspace" }),
     // The CLI fills this from PSTDIO_SESSION_ID when an agent session runs the command.
     sessionId: params.text({ label: "Dispatching session" }),
   },
-  async run(ctx, { ticket, sessionId, ...input }) {
+  async run(ctx, { ticket, sessionId, expectedAction, requireAutoBuildOff, ...input }) {
+    async function guardDecision(action: string) {
+      if (expectedAction && action !== expectedAction) return "action-changed";
+      if (requireAutoBuildOff && (await readAutoBuildMode(ctx)).enabled) return "auto-build-active";
+    }
     return withWriteGuard(ctx, "attempt-launch", async () => {
       const mode = await plannerWorkMode(ctx);
       const query = { base: input.base, ticket, limit: 1 };
@@ -38,10 +45,14 @@ export const dispatchCommand = defineCommand({
           decision: "wait" as const,
           reason: capacity.running >= capacity.limit ? "capacity-full" : "ticket-not-ready",
         };
+      const blocked = await guardDecision(candidate.action);
+      if (blocked) return { decision: "wait" as const, reason: blocked };
       const targetWorkspaceId = await dispatchWorkspaceId(ctx, candidate, input.workspaceId);
       if (!(await hasDeviceWorkspaceCapacity(ctx, targetWorkspaceId)))
         return { decision: "wait" as const, reason: "device-capacity-full" };
       const beforeDispatch = async (baseHeadSha?: string) => {
+        const blocked = await guardDecision(candidate.action);
+        if (blocked) throw new Error(blocked);
         const next = await readNextTickets(ctx, await plannerWorkMode(ctx), query);
         await requireDeviceWorkspaceCapacity(ctx, targetWorkspaceId);
         const latest = next.tickets.find(({ id }) => id === candidate.id);

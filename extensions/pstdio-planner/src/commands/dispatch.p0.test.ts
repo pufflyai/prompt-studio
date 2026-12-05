@@ -12,6 +12,10 @@ test("dispatch starts a ready ticket without Auto Build and records the dispatch
   const next = await nextTicketsCommand.run(ctx, {});
   expect(next.enabled).toBe(false);
   expect(next.tickets.map(({ id }) => id)).toEqual([first.id, second.id]);
+  expect(await dispatchCommand.run(ctx, { ticket: first.id, expectedAction: "repair" })).toEqual({
+    decision: "wait",
+    reason: "action-changed",
+  });
   const started = await dispatchCommand.run(ctx, { ticket: first.id, sessionId: "caller" });
   expect(started).toMatchObject({ decision: "started", dispatchedBy: "caller" });
   expect(await dispatchCommand.run(ctx, { ticket: second.id })).toEqual({

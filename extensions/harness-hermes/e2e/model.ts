@@ -7,6 +7,7 @@ export function startTestModel() {
     async fetch(request) {
       if (request.method === "GET")
         return Response.json({ object: "list", data: [{ id: "hermes-e2e", object: "model" }] });
+      if (new URL(request.url).pathname !== "/v1/chat/completions") return new Response(null, { status: 404 });
       const input = (await request.json()) as {
         messages?: Array<{ role: string; content: unknown }>;
         model: string;
@@ -25,7 +26,7 @@ export function startTestModel() {
         ]);
       }
       const nonce = [...history.matchAll(/Remember (hermes-[a-f0-9-]+)/g)].at(-1)?.[1];
-      const ticket = JSON.stringify(input.messages).match(/Release-check-[a-f0-9-]+/)?.[0];
+      const ticket = JSON.stringify(input.messages ?? []).match(/Release-check-[a-f0-9-]+/)?.[0];
       let text = `${input.model} remembers ${nonce ?? "nothing"}`;
       if (history.includes("Select ready work"))
         text = JSON.stringify({ dispatch: [], summary: `${input.model} checked ready tickets.` });

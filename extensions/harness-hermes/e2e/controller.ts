@@ -31,11 +31,13 @@ export async function startController(root: string, modelPort: number) {
     model: "cloud-e2e",
     credentialPolicy: "hermes-model",
   });
-  // This isolated controller serves a test-only, local model on the Docker host.
-  Object.assign(manifest.spec, { network: { mode: "unrestricted" } });
+  // The model fixture is the only allowed destination. Its Docker bridge address is private.
+  Object.assign(manifest.spec.network.allow[0]!, { allowPrivate: true });
+  const { EGRESS_IMAGE } = await import(join(pcRoot, "packages/server/src/testing/managed-pi-fixture.ts"));
   const server = await startPocketCoderServer(
     loadConfig({
       POCKETCODER_ISSUER_CA_FILE: caPath,
+      POCKETCODER_EGRESS_IMAGE: EGRESS_IMAGE,
       POCKETCODER_HTTP: "127.0.0.1:19844",
       POCKETCODER_AGENT_HTTP: "0.0.0.0:19845",
       POCKETCODER_WORKSPACE_SERVER_URL: "http://host.docker.internal:19845",
