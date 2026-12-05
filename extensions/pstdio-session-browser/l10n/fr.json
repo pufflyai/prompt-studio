@@ -19,6 +19,7 @@
   "actions.interruptResponse": "Interrompre la réponse",
   "commands.stop": "Arrêter la conversation",
   "commands.switchOptions": "Rechercher des conversations",
+  "commands.browseChangeHeads": "Parcourir les positions de lecture des conversations",
   "actions.rename": "Renommer la conversation",
   "actions.archive": "Archiver la conversation",
   "actions.delete": "Supprimer la conversation",
