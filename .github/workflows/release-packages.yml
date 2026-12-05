@@ -138,6 +138,7 @@ jobs:
       tag: ${{ steps.verify.outputs.tag || needs.prepare_patch.outputs.tag || steps.stable.outputs.tag || steps.nightly.outputs.tag }}
       commit: ${{ steps.verify.outputs.commit || needs.prepare_patch.outputs.commit || steps.stable.outputs.commit || steps.nightly.outputs.commit }}
       previous_tag: ${{ steps.verify.outputs.previous_tag || needs.prepare_patch.outputs.previous_tag || steps.stable.outputs.previous_tag }}
+      windows_previous_tag: ${{ steps.verify.outputs.windows_previous_tag }}
       harness_smoke: ${{ steps.harness_smoke.outputs.required }}
       harness_smoke_baseline: ${{ steps.harness_smoke.outputs.baseline }}
       source_sha: ${{ steps.verify.outputs.source_sha || (inputs.channel == 'patch' && inputs.source_sha || (steps.channel.outputs.channel == 'nightly' && github.sha || steps.stable.outputs.commit)) }}
@@ -184,6 +185,9 @@ jobs:
           test "$(git show -s --format=%s HEAD)" = "Version Packages"
           VERSION=$(bun -e 'console.log((await Bun.file("packages/pstdio/package.json").json()).version)')
           PREVIOUS_TAG=$(gh release view --json tagName --jq .tagName)
+          # Extension-only version PRs keep the host version, which may already be published.
+          # Only Squirrel needs an older host; other upgrade checks retain the latest stable.
+          WINDOWS_PREVIOUS_TAG=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName | bun scripts/release/select-verification-baseline.ts "$VERSION")
           {
             echo "release=true"
             echo "version=$VERSION"
@@ -191,6 +195,7 @@ jobs:
             echo "commit=$CANDIDATE_SHA"
             echo "source_sha=$(git rev-parse HEAD^)"
             echo "previous_tag=$PREVIOUS_TAG"
+            echo "windows_previous_tag=$WINDOWS_PREVIOUS_TAG"
           } >> "$GITHUB_OUTPUT"
 
       # Only an unpublished release reaches this step, so moving its tag affects nothing users see.
@@ -415,7 +420,7 @@ jobs:
       actions: read
     uses: ./.github/workflows/verify-windows-update.yml
     with:
-      previous-tag: ${{ needs.plan.outputs.previous_tag }}
+      previous-tag: ${{ needs.plan.outputs.windows_previous_tag || needs.plan.outputs.previous_tag }}
       candidate-ref: ${{ needs.plan.outputs.commit }}
 
   # Full production validation gates stable, patch and verify candidates. Nightlies publish after

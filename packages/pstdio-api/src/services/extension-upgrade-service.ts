@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { GitUnavailableError, isGitAvailable } from "pstdio-wt";
 import type { ExtensionRelease } from "../app-config";
 import { findBundledExtensionSource } from "../features/extensions/bundled-extension-source";
@@ -14,11 +14,20 @@ import {
   toExtensionEnableInput,
 } from "../features/extensions/install-extension-source";
 import { compatibilityError } from "../features/extensions/project-extension-instance";
+import { expectedSourceCommit } from "../features/extensions/release-source-commit";
+import { isVerifiedSignedCatalog } from "../features/extensions/signed-catalog-cache";
 import type { BundledReleaseTarget, RegistryReleaseTarget } from "../features/extensions/warm-extension-release";
 import { createExtensionMarketplacePreview } from "./extension-marketplace-preview";
 import type { createExtensionService } from "./extension-service";
 import { createExtensionSourceInstaller } from "./extension-source-installer";
 import { parseExtensionSourceRef, resolveExtensionReleaseCommit } from "./extension-source-ref";
+import {
+  catalogUpgradeInput,
+  installedCatalogEntry,
+  releaseRefFor,
+  type UpgradeDestination,
+  upgradeRef,
+} from "./extension-upgrade-input";
 import { findLocalProvider, localUpgradeFingerprint, type UpgradeInstance } from "./extension-upgrade-local-provider";
 import { createExtensionUpgradeReviewService } from "./extension-upgrade-review-service";
 import { ExtensionUpgradeUnavailableError } from "./extension-upgrade-unavailable-error";
@@ -45,7 +54,7 @@ export type ExtensionUpgradeServiceDeps = {
   prefetchRegistryRelease?: (target: RegistryReleaseTarget) => void;
   prefetchBundledRelease?: (target: BundledReleaseTarget) => void;
   installExtensionSource?: (input: InstallExtensionSourceInput) => ReturnType<typeof installExtensionSourceDefault>;
-  catalog?: ExtensionCatalog;
+  catalog?: ExtensionCatalog | (() => Promise<ExtensionCatalog>);
   release: ExtensionRelease | null;
   resolveReleaseCommit?: (originUrl: string, releaseRef: string, sourcePath: string) => Promise<string>;
   workspaceService: WorkspaceService;
@@ -53,17 +62,11 @@ export type ExtensionUpgradeServiceDeps = {
 
 type UpgradeSource = {
   install_name: string;
+  extension_id?: string;
   manifest_json?: unknown;
   source_ref: string | null;
   source_kind?: string;
   version?: string | null;
-};
-
-type UpgradeDestination = {
-  installedSourcePath: string;
-  upgradeFromVersion: string | null;
-  upgradeBase: NonNullable<InstallExtensionSourceInput["upgradeBase"]>;
-  repoPath?: string;
 };
 
 const recordedOriginInput = (input: {
@@ -82,7 +85,7 @@ const recordedOriginInput = (input: {
     ref: input.hostReleaseRef,
     hostReleaseRef: input.hostReleaseRef,
     ...(input.origin.url.startsWith("https:") ? { expectedIdentity: input.identity } : {}),
-    originSource: { kind: "release", origin: { kind: "git", ...input.origin, ref: input.hostReleaseRef } },
+    originSource: { kind: "release", origin: { kind: "git", ...input.origin, ref: "{hostRelease}" } },
     reuseInstalledDependencies: true,
   }) satisfies InstallExtensionSourceInput;
 
@@ -108,6 +111,11 @@ const matchesCatalogOrigin = (
   source: ReturnType<typeof parseExtensionSourceRef>,
 ) => !entry || !source || (entry.origin.url === source.url && entry.origin.path === source.path);
 
+const recordedGitCatalogEntry = (
+  entry: ExtensionCatalogEntry | undefined,
+  parsed: ReturnType<typeof parseExtensionSourceRef>,
+) => (parsed && matchesCatalogOrigin(entry, parsed) ? entry : undefined);
+
 /** Retired host extension folders and the catalog extension that adopts their projects. */
 const retiredHostFolders = new Map([["extensions/git-workspaces", "pstdio.workspaces"]]);
 const repositoryKey = (url: string) =>
@@ -132,15 +140,6 @@ const upgradableOrigin = (
   parsed: ReturnType<typeof parseExtensionSourceRef>,
 ) => matchesCatalogOrigin(entry, parsed) && !isRetiredHostSource(catalog, parsed);
 
-const upgradeRef = (entry: ExtensionCatalogEntry | undefined, release: ExtensionRelease | null) =>
-  entry && entry.origin.ref !== "{hostRelease}" ? entry.origin.ref : release?.ref;
-
-const releaseRefFor = (entry: ExtensionCatalogEntry, release: ExtensionRelease | null) => {
-  const ref = upgradeRef(entry, release);
-  if (ref !== undefined) return ref;
-  throw new ExtensionUpgradeUnavailableError("This extension requires a Prompt Studio host release ref.");
-};
-
 const releaseCommitKey = (origin: { url: string; path: string }, ref: string) =>
   `${origin.url}\0${origin.path}\0${ref}`;
 
@@ -160,19 +159,26 @@ const createReleaseCommitCache = (resolveCommit: typeof resolveExtensionReleaseC
   };
   return {
     get,
-    invalidate: (origin: { url: string; path: string }, ref: string) => commits.delete(releaseCommitKey(origin, ref)),
+    invalidate(origin: { url: string; path: string }) {
+      const prefix = releaseCommitKey(origin, "");
+      for (const key of commits.keys()) if (key.startsWith(prefix)) commits.delete(key);
+    },
   };
 };
 
 export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps) => {
   const install = deps.installExtensionSource ?? installExtensionSourceDefault;
   const registry = createRegistryExtensionSource(deps, install);
-  const catalog = deps.catalog ? Promise.resolve(deps.catalog) : getExtensionCatalog();
+  const configuredCatalog = deps.catalog;
+  const catalog =
+    typeof configuredCatalog === "function"
+      ? configuredCatalog
+      : () => (configuredCatalog ? Promise.resolve(configuredCatalog) : getExtensionCatalog());
   const separateLocalProvider = (projectId: string, current: UpgradeInstance) =>
     findLocalProvider(catalog, deps.extensionService, projectId, current);
   const publishedAlternative = createPublishedExtensionAlternative(catalog, deps.release);
   const releaseCommits = createReleaseCommitCache(deps.resolveReleaseCommit ?? resolveExtensionReleaseCommit);
-  const catalogEntry = async (installName: string) => selectExtensionCatalogEntry(await catalog, installName);
+  const catalogEntry = async (installName: string) => selectExtensionCatalogEntry(await catalog(), installName);
   const catalogReleaseRef = (entry: ExtensionCatalogEntry) => releaseRefFor(entry, deps.release);
   // A Git install from the catalog's own repository and folder is host-managed, so it moves
   // to the registry. Any other Git or local source stays under its owner's control.
@@ -181,79 +187,69 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     parsed: ReturnType<typeof parseExtensionSourceRef>,
     version: string | null | undefined,
   ) => {
-    if (!entry || !parsed || !version || !matchesCatalogOrigin(entry, parsed)) return false;
-    return registry.canUpgradeCatalog(entry, version);
+    const recorded = recordedGitCatalogEntry(entry, parsed);
+    if (!recorded || !version) return false;
+    return registry.canUpgradeCatalog(recorded, version);
   };
   const canUpgradeGitSource = async (
     source: UpgradeSource,
     parsed: ReturnType<typeof parseExtensionSourceRef>,
     origin: { url: string; path: string },
     releaseRef: string,
+    expected?: string,
   ) => {
     const bundled = await findBundledExtensionSource(origin, releaseRef);
     if (bundled && source.version && Bun.semver.order(bundled.version, source.version) < 0) return false;
-    if (parsed?.commit === (bundled?.commit ?? releaseRef.toLowerCase())) return false;
+    if (parsed?.commit === (expected ?? bundled?.commit ?? releaseRef.toLowerCase())) return false;
     if (bundled?.descriptor && parsed)
       deps.prefetchBundledRelease?.({ origin, ref: releaseRef, sha256: bundled.descriptor.sha256 });
     if (!bundled && deps.release?.source !== "workspace" && !(await isGitAvailable())) return false;
-    if (!parsed) return compatibilityError(source) !== null;
+    if (!parsed) return registry.matches(source) || compatibilityError(source) !== null;
     try {
-      return parsed.commit !== (await releaseCommits.get(parsed, releaseRef));
+      return parsed.commit !== (expected ?? (await releaseCommits.get(parsed, releaseRef)));
     } catch (error) {
       // Keep the recovery action available when the release ref cannot be checked yet.
       return !(error instanceof GitUnavailableError);
     }
   };
-  const canUpgrade = async (source: UpgradeSource) => {
-    if (registry.matches(source)) return registry.canUpgrade(source);
-    const entry = await catalogEntry(source.install_name);
+  const signedRegistryEntry = (source: UpgradeSource, selected?: ExtensionCatalog, entry?: ExtensionCatalogEntry) =>
+    selected &&
+    isVerifiedSignedCatalog(selected) &&
+    entry?.extensionId === source.extension_id &&
+    registry.fromHostRegistry(source)
+      ? entry
+      : undefined;
+  const canUpgradeCatalogSource = async (
+    source: UpgradeSource,
+    selected: ExtensionCatalog,
+    entry?: ExtensionCatalogEntry,
+  ) => {
     const parsed = parseExtensionSourceRef(source.source_ref);
-    if (deps.release?.source === "registry") return canMoveToRegistry(entry, parsed, source.version);
+    const configuredRef = entry?.origin.ref ?? "{hostRelease}";
+    if (deps.release?.source === "registry" && configuredRef === "{hostRelease}")
+      return canMoveToRegistry(entry, parsed, source.version);
     const origin = parsed ?? entry?.origin;
     const releaseRef = upgradeRef(entry, deps.release);
-    if (!origin || !releaseRef || !upgradableOrigin(await catalog, entry, parsed)) return false;
+    if (!origin || !releaseRef || !upgradableOrigin(selected, entry, parsed)) return false;
     if (deps.release?.source === "workspace" && entry?.origin.ref === "{hostRelease}" && compatibilityError(source))
       return true;
-    return canUpgradeGitSource(source, parsed, origin, releaseRef);
+    return canUpgradeGitSource(source, parsed, origin, releaseRef, entry && expectedSourceCommit(entry.origin));
+  };
+  const canUpgrade = async (source: UpgradeSource, snapshot?: ExtensionCatalog) => {
+    if (registry.isCustom(source)) return registry.canUpgrade(source);
+    const selected = snapshot ?? (await catalog());
+    const entry = installedCatalogEntry(selected, source);
+    if (entry === null) return false;
+    const pinned = signedRegistryEntry(source, selected, entry);
+    if (pinned) return canUpgradeGitSource(source, null, pinned.origin, pinned.origin.ref, pinned.origin.ref);
+    if (registry.matches(source)) return registry.canUpgrade(source);
+    return canUpgradeCatalogSource(source, selected, entry);
   };
   const requireCatalogEntry = async (installName: string) => {
     const entry = await catalogEntry(installName);
     if (!entry) throw new ExtensionUpgradeUnavailableError(`No catalog entry for extension: ${installName}`);
     catalogReleaseRef(entry);
     return entry;
-  };
-
-  const catalogUpgradeInput = async (
-    installName: string,
-    identity: string,
-    destination: UpgradeDestination,
-  ): Promise<InstallExtensionSourceInput> => {
-    const entry = await requireCatalogEntry(installName);
-    const options = {
-      installName,
-      ...destination,
-      force: true,
-      retainBackup: true,
-    };
-    if (deps.release?.source === "registry" && entry.extensionId) {
-      return {
-        ...options,
-        source: entry.extensionId,
-        registrySource: { url: deps.release.ref.slice(4), id: entry.extensionId },
-      };
-    }
-    const workspaceSource = deps.release?.source === "workspace" && entry.origin.ref === "{hostRelease}";
-    const source =
-      workspaceSource && deps.release?.source === "workspace"
-        ? join(deps.release.root, entry.origin.path)
-        : installName;
-    return {
-      source,
-      ...options,
-      ...(workspaceSource ? { skipInstall: true } : { hostReleaseRef: deps.release?.ref }),
-      ...(!workspaceSource && entry.origin.url.startsWith("https:") ? { expectedIdentity: identity } : {}),
-      reuseInstalledDependencies: true,
-    };
   };
 
   const prepareMarketplaceExtensionSource = createExtensionMarketplacePreview({
@@ -280,13 +276,16 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
   ): Promise<InstallExtensionSourceInput> => {
     const { installedSource } = existing;
     await deps.extensionService.assertInstalledSourceChoice(installedSource.id);
-    const entry = await catalogEntry(installedSource.install_name);
+    const selected = registry.isCustom(installedSource) ? undefined : await catalog();
+    const entry = selected && installedCatalogEntry(selected, installedSource);
+    if (entry === null)
+      throw new ExtensionUpgradeUnavailableError("Multiple catalog entries match the installed Git origin.");
     const parsed = parseExtensionSourceRef(installedSource.source_ref);
-    const registrySource = await registry.upgradeTarget(
-      installedSource,
-      parsed && matchesCatalogOrigin(entry, parsed) ? entry : undefined,
-    );
-    if (!registrySource && !(await canUpgrade(installedSource)))
+    const pinned = signedRegistryEntry(installedSource, selected, entry);
+    const registrySource = pinned
+      ? undefined
+      : await registry.upgradeTarget(installedSource, recordedGitCatalogEntry(entry, parsed));
+    if (!registrySource && !(await canUpgrade(installedSource, selected)))
       throw new ExtensionUpgradeUnavailableError("This extension is already up to date.");
     const destination = await extensionUpgradeDestination(deps, projectId, installedSource, repoPath);
     if (registrySource)
@@ -298,7 +297,14 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
         force: true,
         retainBackup: true,
       };
-    if (entry) return catalogUpgradeInput(installedSource.install_name, installedSource.extension_id, destination);
+    if (entry)
+      return catalogUpgradeInput(
+        deps.release,
+        entry,
+        installedSource.install_name,
+        installedSource.extension_id,
+        destination,
+      );
     if (parsed && deps.release?.ref)
       return recordedOriginInput({
         installName: installedSource.install_name,
@@ -311,14 +317,12 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
   };
 
   const registerInstalledUpgrade = async (source: InstalledSource, installed: Awaited<ReturnType<typeof install>>) => {
-    const entry = await catalogEntry(source.install_name);
+    const origin = parseExtensionSourceRef(installed.source.ref ?? null);
     const installedSource = await deps.extensionService.registerInstalledSource({
       installName: installed.installName,
       ...toExtensionEnableInput(installed),
     });
-    const installedOrigin = parseExtensionSourceRef(installedSource.source_ref);
-    const releaseRef = entry ? catalogReleaseRef(entry) : deps.release?.ref;
-    if (installedOrigin && releaseRef) releaseCommits.invalidate(installedOrigin, releaseRef);
+    if (origin) releaseCommits.invalidate(origin);
 
     return {
       changed: source.source_hash !== installed.sourceHash,
@@ -350,6 +354,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
 
   return {
     canUpgrade,
+    getCatalog: catalog,
     enabled: true,
     installSource,
     prepareMarketplaceExtensionSource,

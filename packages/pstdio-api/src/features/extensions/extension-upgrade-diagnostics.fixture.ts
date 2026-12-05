@@ -51,14 +51,6 @@ const upgradeInstall = async (root: string, source: string) => {
       url: source === "foreign-catalog" ? "https://extensions.example.test/repo" : performanceEntry.origin.url,
       ref: named ? configuredRef : performanceEntry.origin.ref,
     };
-    if (named || source === "foreign-catalog") {
-      process.env.PSTDIO_EXTENSION_CATALOG = join(root, "catalog.json");
-      await writeFile(
-        process.env.PSTDIO_EXTENSION_CATALOG,
-        JSON.stringify({ version: 1, extensions: [{ ...performanceEntry, origin }] }),
-      );
-    }
-
     const repo = join(root, "repo");
     const extensionPath = join(repo, origin.path);
     writeExtension(extensionPath, "performance");
@@ -72,6 +64,19 @@ const upgradeInstall = async (root: string, source: string) => {
     const upgradedCommit =
       source === "named-override" ? await commitCapture(repo, extensionPath, "override") : newCommit;
     if (source === "named-override") git(repo, "tag", "override", upgradedCommit);
+    // Install the previous published release before configuring the catalog for the incoming release.
+    if (named)
+      sharedCheckout = await createSharedNamedSourceCheckout([performanceEntry.installName], {
+        hostReleaseRef: oldCommit,
+      });
+    if (named || source === "foreign-catalog") {
+      process.env.PSTDIO_EXTENSION_CATALOG = join(root, "catalog.json");
+      await writeFile(
+        process.env.PSTDIO_EXTENSION_CATALOG,
+        JSON.stringify({ version: 1, extensions: [{ ...performanceEntry, origin }] }),
+      );
+    }
+
     handle = await createTestApp({
       databasePath: ":memory:",
       storageRoot: join(root, "storage"),
@@ -83,17 +88,13 @@ const upgradeInstall = async (root: string, source: string) => {
     await mkdir(projectPath);
     await deps.workspaceService.ensureDefault({ project_id: project.id, root_path: projectPath, name: "Project" });
 
-    // The named cases start with a trusted checkout prepared in the shared worker.
-    if (named)
-      sharedCheckout = await createSharedNamedSourceCheckout([performanceEntry.installName], { ref: oldCommit });
     const installed = await installExtensionSource({
       source: performanceEntry.installName,
       installName,
       hostReleaseRef: source === "arbitrary-ref" ? newCommit : oldCommit,
       ...(sharedCheckout
         ? { prepareNamedSource: sharedCheckout.prepareNamedSource }
-        : { originSource: { kind: "git", origin } }),
-      ref: oldCommit,
+        : { originSource: { kind: source === "host-release" ? "release" : "git", origin }, ref: oldCommit }),
       skipInstall: true,
     });
     // The commits have identical dependency inputs, so the upgrade can reuse the empty dependency directory.
