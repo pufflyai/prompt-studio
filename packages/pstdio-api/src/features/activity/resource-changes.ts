@@ -86,9 +86,12 @@ export const createResourceChanges = (deps: ExtensionsRouteDeps, projectId: stri
       // A repeated cursor would walk the same pages forever.
       const visited = new Set<string>();
       do {
-        if (cursor) visited.add(cursor);
+        if (cursor !== null) {
+          if (visited.has(cursor)) throw new Error("Navigation activity provider repeated a cursor.");
+          visited.add(cursor);
+        }
         signal?.throwIfAborted();
-        const page = navigationHeadsPage.parse(await run(provider.browseHeads, cursor ? { cursor } : {}));
+        const page = navigationHeadsPage.parse(await run(provider.browseHeads, cursor === null ? {} : { cursor }));
         const heads = page.heads.flatMap((head) => {
           const { resource } = head;
           return resource.projectId === projectId &&
@@ -99,7 +102,7 @@ export const createResourceChanges = (deps: ExtensionsRouteDeps, projectId: stri
         });
         changed = heads.length > 0 && (await store.query(heads)).some((head) => head.changedSinceSeen);
         cursor = page.nextCursor;
-      } while (!changed && cursor && !visited.has(cursor));
+      } while (!changed && cursor !== null);
       signal?.throwIfAborted();
       if (store.principal !== (await principal())) throw new Error("Reader changed.");
       if ((await deps.extensionRuntimeCatalog.get(projectId)).runtime !== runtime)
