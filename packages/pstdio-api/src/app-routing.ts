@@ -95,7 +95,7 @@ const registerSecureTransport = (app: OpenAPIHono<AppBindings>, security: Runtim
       if (!origin || origin !== expectedOrigin) return c.json({ error: "Forbidden" }, 403);
       c.header("access-control-allow-origin", origin);
       c.header("access-control-allow-credentials", "true");
-      c.header("access-control-allow-headers", "content-type");
+      c.header("access-control-allow-headers", "content-type, prefer");
       c.header("access-control-allow-methods", "GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS");
       c.header("vary", "Origin");
       return c.body(null, 204);
