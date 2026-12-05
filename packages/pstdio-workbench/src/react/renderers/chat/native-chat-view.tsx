@@ -264,7 +264,14 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
               />
             }
             actions={<NativeChatControls {...controlProps} />}
-            composerHeader={<NativeChatComposerHeader state={state} session={session} />}
+            composerHeader={
+              <NativeChatComposerHeader
+                state={state}
+                session={session}
+                unresolved={unresolved}
+                startingSession={props.resource?.type === "session-draft"}
+              />
+            }
             conversationNotices={<NativeChatNotices host={host} state={state} />}
             {...nativeChatAttachmentHandlers(conversation.readOnly, upload)}
             attachmentActions={

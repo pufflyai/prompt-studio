@@ -19,9 +19,6 @@ const deliverDirectly = async (send: DirectChatSubmission, record: (result: Dire
   return {};
 };
 
-const deliveryMessage = (delivery?: DirectDelivery) =>
-  delivery?.status === "uncertain" ? { error: delivery.message } : {};
-
 const acceptPendingDelivery = (
   current: ChatPendingSubmission[] | undefined,
   id: string | undefined,
@@ -121,7 +118,6 @@ export const createChatSubmissionRunner = (input: {
             (!pending?.queue && result.snapshot.messages !== undefined && result.snapshot.streaming === false));
         source.publish({
           sending: false,
-          ...deliveryMessage(delivery),
           pending: acceptPendingDelivery(current.pending, pending?.message.id, terminal, delivery?.deliveryId),
         });
         if (!action.questionResponse && source.read().edits === submittedEdits) source.changeDraft({ text: "" });

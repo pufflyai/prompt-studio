@@ -48,9 +48,8 @@ export const createChatPendingSubmission = (
 export type ChatPendingSubmission = ReturnType<typeof createChatPendingSubmission>;
 
 const failedSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[] => {
-  // The composer recovery holds an unconfirmed direct draft without adding a transcript copy.
-  if (item.direct) return [];
-  return [item.unresolved ? item.message : { ...item.message, delivery: "unsent" }];
+  if (item.direct || item.unresolved) return [];
+  return [{ ...item.message, delivery: "unsent" }];
 };
 
 const pendingSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[] => {

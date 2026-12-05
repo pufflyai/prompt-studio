@@ -103,7 +103,7 @@ test("an uncertain response with a saved delivery ID keeps one message and clear
   await pending;
   expect(session.getSnapshot().messages.map(({ id }) => id)).toEqual([deliveryId]);
   expect(session.getSnapshot().draft).toEqual({ text: "", attachments: [], values: {} });
-  expect(session.getSnapshot().error).toBe(message);
+  expect(session.getSnapshot().error).toBeUndefined();
   expect(session.hasUnresolvedSubmission()).toBe(false);
   await session.dispose();
 });

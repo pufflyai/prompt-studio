@@ -2,7 +2,11 @@ import type { ChatDraft, ChatRendererAction, ChatRendererSnapshot, ControlValueM
 import type { SessionMessage } from "@pstdio/ui/chat-ui";
 import { chatRendererSnapshotSchema } from "pstdio-api-contracts";
 import { type ChatActionOperations, executeChatAction, trackChatActionExecution } from "./chat-action-operations";
-import { createChatDraftRestoration, hasUnresolvedChatSubmission } from "./chat-draft-restoration";
+import {
+  createChatDraftRestoration,
+  hasUnresolvedChatSubmission,
+  type RestoreRetainedChatSubmission,
+} from "./chat-draft-restoration";
 import { createChatEventReader } from "./chat-event-reader";
 import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatQueryContext, createChatFiniteRead } from "./chat-finite-read";
@@ -20,7 +24,7 @@ export interface ChatSessionInput {
   trackSubmission?: TrackChatSubmission;
   hasRetainedSubmission?: () => boolean;
   subscribeSubmissions?: (listener: () => void) => () => void;
-  inspectResources?: () => void;
+  restoreRetainedSubmission?: RestoreRetainedChatSubmission;
   queryContext?: ChatQueryContext;
   onIdle?(): void;
   captureSaveDraft?(): (draft: ChatDraft) => Promise<unknown>;
@@ -322,12 +326,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     },
     ...createChatSubmissionHandoff(() => state.pending, publish),
     storedDraft: drafts.storedDraft,
-    ...createChatDraftRestoration({
-      ...input,
-      active: () => !retired,
-      read: readState,
-      publish,
-    }),
+    ...createChatDraftRestoration({ ...input, active: () => !retired, read: readState, publish }, drafts.change),
     run,
     reconnect() {
       finite.query.invalidate();

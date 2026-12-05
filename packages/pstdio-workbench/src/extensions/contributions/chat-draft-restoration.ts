@@ -1,3 +1,5 @@
+import type { ChatDraft } from "@pstdio/sdk/extensions";
+import { returnFailedChatInput } from "./chat-failed-submission";
 import type { ChatPendingSubmission } from "./chat-pending-submission";
 
 export const hasUnresolvedChatSubmission = (pending?: ChatPendingSubmission[]) =>
@@ -15,20 +17,40 @@ export const discardPendingChatSubmission = (
   if (attempt) input.publish({ pending: pending?.filter((item) => item !== attempt) });
 };
 
-export const createChatDraftRestoration = (input: {
-  active: () => boolean;
-  hasRetainedSubmission?: () => boolean;
-  subscribeSubmissions?: (listener: () => void) => () => void;
-  inspectResources?: () => void;
-  read: () => { pending?: ChatPendingSubmission[] };
-  publish: (update: { pending?: ChatPendingSubmission[] }) => void;
-}) => ({
+type RetainedMessage = Pick<ChatDraft, "text" | "attachments">;
+
+export type RestoreRetainedChatSubmission = (receive: (message: RetainedMessage) => boolean) => Promise<boolean>;
+
+export const createChatDraftRestoration = (
+  input: {
+    active: () => boolean;
+    hasRetainedSubmission?: () => boolean;
+    subscribeSubmissions?: (listener: () => void) => () => void;
+    restoreRetainedSubmission?: RestoreRetainedChatSubmission;
+    read: () => { draft: ChatDraft; pending?: ChatPendingSubmission[] };
+    publish: (update: { pending?: ChatPendingSubmission[] }) => void;
+  },
+  changeDraft: (draft: ChatDraft) => void,
+) => ({
   hasUnresolvedSubmission: () =>
     Boolean(input.hasRetainedSubmission?.()) || hasUnresolvedChatSubmission(input.read().pending),
   subscribeSubmissions: input.subscribeSubmissions ?? (() => () => {}),
-  inspectResources: input.inspectResources,
-  discardUnresolvedSubmission(id: string) {
-    if (input.active()) discardPendingChatSubmission(input, id);
+  async resumeSending() {
+    if (!input.active()) return;
+    const attempt = input.read().pending?.find((item) => item.unresolved?.recovery.isRetained());
+    if (attempt?.unresolved) {
+      // The failed send already returned the text. Leave any edits made since then in place.
+      attempt.unresolved.recovery.discard();
+      discardPendingChatSubmission(input, attempt.message.id);
+      return;
+    }
+    await input.restoreRetainedSubmission?.((message) => {
+      if (!input.active()) return false;
+      const { draft } = input.read();
+      const restored = returnFailedChatInput(draft, message);
+      if (restored !== draft) changeDraft(restored);
+      return true;
+    });
   },
   dismissSubmission(id: string) {
     if (!input.active()) return;
