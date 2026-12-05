@@ -34,7 +34,7 @@ const expectResizedPanelReopen = async (page: Page, label: string, openName: str
   await settle();
   const resized = await dimensions();
   await dragBy((20 - resized.outer) * direction);
-  await expect(handle).toBeHidden();
+  await expect(handle).toHaveAttribute("aria-valuenow", "0");
   await open.click();
   await expect(handle).toBeVisible();
   await settle();
@@ -68,8 +68,9 @@ export const expectPackagedPanelMotion = async (page: Page) => {
   expect(closing.inert).toBe(true);
   await expect(panel).not.toBeVisible();
   expect(await panel.evaluate((element) => element.closest("[data-collapsed]")!.getBoundingClientRect().width)).toBe(0);
-  const separator = page.getByRole("separator", { name: "Resize Side Panel", includeHidden: true });
-  expect(await separator.evaluate((element) => element.getBoundingClientRect().width)).toBe(0);
+  const separator = page.getByRole("separator", { name: "Resize Side Panel" });
+  await expect(separator).toBeVisible();
+  await expect(separator).toHaveAttribute("aria-valuenow", "0");
   await expectResizedPanelReopen(page, "Resize sidenav", "Show Sidenav", 1);
   await expectResizedPanelReopen(page, "Resize Side Panel", "Show Side Panel", -1);
 };

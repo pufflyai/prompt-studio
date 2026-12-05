@@ -62,13 +62,14 @@ interface WorkbenchAttachedSidePanelLayoutProps {
   contentMinSizePx: number;
   header: ReactNode;
   onAttachedSlotChange: (slot: HTMLDivElement | null) => void;
-  onCollapse: () => void;
+  onReopenPreview?: () => (() => void) | undefined;
 }
 
 export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePanelLayoutProps) => {
-  const { workbench, attached, contentPanel, contentMinSizePx, header, onAttachedSlotChange, onCollapse } = props;
+  const { workbench, attached, contentPanel, contentMinSizePx, header, onAttachedSlotChange, onReopenPreview } = props;
   const position = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().side);
   const policy = usePanelPolicy(workbench, "side");
+  const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
   const persistedSize = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.side.size);
   const modeSettings = useWorkbenchModeRegionSettings(workbench, "side");
   const size = modeSettings?.size ?? workbench.layout.getRegionSize("side");
@@ -92,12 +93,12 @@ export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePan
         maxSizePx={size?.maxPx}
         resizable={policy.resizable}
         collapsible={policy.canClose && collapsible}
+        reopenOnDrag={!fullscreen && !policy.open && policy.canOpen}
+        onReopenPreview={onReopenPreview}
         onSizeChange={(width) => workbench.shell.setRegionSize("side", width)}
         contentMinSizePx={contentMinSizePx}
         resizeLabel="Resize Side Panel"
-        onCollapsedChange={(collapsed) => {
-          if (attached && collapsed) onCollapse();
-        }}
+        onCollapsedChange={(collapsed) => workbench.shell.setRegionOpen("side", !collapsed)}
       />
     </WorkbenchPanelDropFrame>
   );

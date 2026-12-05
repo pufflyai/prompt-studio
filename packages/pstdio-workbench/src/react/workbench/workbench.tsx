@@ -26,6 +26,7 @@ import { installWorkbenchTreeRenderer } from "../renderers/tree/install-tree-ren
 import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ViewActivityContext } from "../shared/view-activity-context";
+import { previewRetainedSidePanel } from "../side-panel/preview-retained-side-panel";
 import { WorkbenchFloatingSidePanel } from "../side-panel/side-panel";
 import { useWorkbenchFileIconThemePreferences } from "../theme/use-workbench-file-icon-theme-preferences";
 import { useWorkbenchThemePreferences } from "../theme/use-workbench-theme-preferences";
@@ -144,8 +145,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
     hasSideHeaderWidgets || hasSidePanelHeader ? (
       <WorkbenchSidePanelRegionHeader workbench={workbench} hasSideHeader={hasSideHeaderWidgets} />
     ) : undefined;
-  // The host's current parent is read in the effect, not during render: React Compiler skips
-  // components that read refs or the DOM while rendering. A closed Side Panel leaves the host where it is.
+  // Ordinary hiding keeps connected webviews in their last slot. Only an explicit move reparents them.
   useLayoutEffect(() => {
     if (!sidePanelHost) return;
     let slot: HTMLElement | null = attachedSidePanelSlot;
@@ -179,11 +179,17 @@ const WorkbenchContent = (props: WorkbenchProps) => {
             sideHeader={sideHeader}
             contentMinSizePx={CONTENT_MIN_SIZE_PX}
             onAttachedSlotChange={setAttachedSidePanelSlot}
+            onReopenPreview={() => {
+              if (sidePanelHost && attachedSidePanelSlot) {
+                return previewRetainedSidePanel(sidePanelHost, attachedSidePanelSlot);
+              }
+            }}
           />
         }
         collapsed={fullscreen.active || !showSidenav || !sidenavOpen}
         resizable={sidenavPolicy.resizable}
         collapsible={sidenavPolicy.canClose && sidenavCollapsible}
+        reopenOnDrag={!fullscreen.active && showSidenav && sidenavPolicy.canOpen}
         defaultSizePx={sidenavSize.defaultPx}
         minSizePx={sidenavSize.minPx}
         maxSizePx={sidenavSize.maxPx}

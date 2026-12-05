@@ -139,7 +139,7 @@ test("resizes, drag-closes, and restores the live Secondary Panel", async ({ pag
   expect(await terminalNode!.evaluate((element) => element.isConnected)).toBe(true);
   await dragPanelToRawSize(page, separator, 72);
 
-  await expect(separator).not.toBeVisible();
+  await expect(separator).toHaveAttribute("aria-valuenow", "0");
   await expect(page.getByRole("button", { name: "Show Bottom Panel" })).toBeVisible();
   expect(await mainNode!.evaluate((element) => element.isConnected)).toBe(true);
   expect(await secondaryNode!.evaluate((element) => element.isConnected)).toBe(true);
