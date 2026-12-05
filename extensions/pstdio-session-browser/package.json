@@ -7,7 +7,7 @@
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.6.0"
+    "pstdio": "^0.6.6"
   },
   "pstdio": {
     "scope": "user"

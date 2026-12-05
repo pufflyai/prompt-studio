@@ -4,7 +4,7 @@
 
 New conversations show **Pending** until their first turn starts. Empty saved conversations use the same indicator; completed turns keep their completed status.
 
-The **Sessions** entry in project navigation shows a **New activity** dot when any session in the project has unseen conversation activity. The dot clears when the last unseen change is viewed or its session leaves the list.
+The **Sessions** entry in project navigation shows a **New activity** dot when a conversation has new activity since you last viewed it. The dot clears when the last unseen change is viewed or its session leaves the list.
 
 Choose **Copy session ID** from a saved session's menu to share its full Prompt Studio ID with another agent. This includes failed sessions. `pst pstdio.session-browser copy-id --session-id <id>` returns the same reference for agent callers.
 

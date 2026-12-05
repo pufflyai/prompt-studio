@@ -157,6 +157,7 @@ export const changeHeads = defineCommand({
 
 export const browseChangeHeads = defineCommand({
   id: "browse-change-heads",
+  readOnly: true,
   title: l10n("commands.browseChangeHeads", "Browse session change positions"),
   params: { cursor: params.text() },
   async run(ctx, { cursor }) {
