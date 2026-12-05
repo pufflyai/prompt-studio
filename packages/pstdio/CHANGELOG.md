@@ -1,5 +1,13 @@
 # pstdio
 
+## 0.50.2-nightly.20261205030213
+
+_2026-12-05_
+
+### Patch Changes
+
+- Nightly build of main.
+
 ## 0.50.1
 
 _2026-12-03_

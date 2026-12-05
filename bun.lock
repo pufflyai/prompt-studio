@@ -123,7 +123,7 @@
     },
     "clients/desktop": {
       "name": "@pstdio/desktop",
-      "version": "0.50.1",
+      "version": "0.50.2-nightly.20261205030213",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "11.14.0",
@@ -349,7 +349,7 @@
     },
     "extensions/pstdio-agent-quotas": {
       "name": "agent-quotas",
-      "version": "0.3.0",
+      "version": "0.3.1-nightly.20261205030213",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "^11.0.0",
@@ -690,7 +690,7 @@
     },
     "packages/canvas": {
       "name": "@pstdio/canvas",
-      "version": "0.50.1",
+      "version": "0.50.2-nightly.20261205030213",
       "bin": {
         "pstdio-canvas": "./bin/pstdio-canvas.ts",
       },
@@ -784,7 +784,7 @@
     },
     "packages/pstdio": {
       "name": "pstdio",
-      "version": "0.50.1",
+      "version": "0.50.2-nightly.20261205030213",
       "bin": {
         "pstdio": "./bin/pstdio.cjs",
         "pst": "./bin/pstdio.cjs",
@@ -811,12 +811,12 @@
         "typescript": "6.0.2",
       },
       "optionalDependencies": {
-        "@pstdio/cli-darwin-arm64": "0.50.1",
-        "@pstdio/cli-darwin-x64": "0.50.1",
-        "@pstdio/cli-linux-arm64": "0.50.1",
-        "@pstdio/cli-linux-x64": "0.50.1",
-        "@pstdio/cli-win-arm64": "0.50.1",
-        "@pstdio/cli-win-x64": "0.50.1",
+        "@pstdio/cli-darwin-arm64": "0.50.2-nightly.20261205030213",
+        "@pstdio/cli-darwin-x64": "0.50.2-nightly.20261205030213",
+        "@pstdio/cli-linux-arm64": "0.50.2-nightly.20261205030213",
+        "@pstdio/cli-linux-x64": "0.50.2-nightly.20261205030213",
+        "@pstdio/cli-win-arm64": "0.50.2-nightly.20261205030213",
+        "@pstdio/cli-win-x64": "0.50.2-nightly.20261205030213",
       },
     },
     "packages/pstdio-api": {
@@ -1086,7 +1086,7 @@
     },
     "packages/pstdio-workbench": {
       "name": "@pstdio/workbench",
-      "version": "0.50.1",
+      "version": "0.50.2-nightly.20261205030213",
       "dependencies": {
         "@dnd-kit/core": "^6.3.1",
         "@pstdio/sdk": "workspace:^",
@@ -1143,7 +1143,7 @@
     },
     "packages/sdk": {
       "name": "@pstdio/sdk",
-      "version": "0.50.1",
+      "version": "0.50.2-nightly.20261205030213",
       "dependencies": {
         "@noble/hashes": "^2.4.0",
         "@tanstack/query-core": "5.90.20",
@@ -1184,7 +1184,7 @@
     },
     "packages/ui": {
       "name": "@pstdio/ui",
-      "version": "0.50.1",
+      "version": "0.50.2-nightly.20261205030213",
       "dependencies": {
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^10.0.0",

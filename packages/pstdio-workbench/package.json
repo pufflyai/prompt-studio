@@ -1,6 +1,6 @@
 {
   "name": "@pstdio/workbench",
-  "version": "0.50.1",
+  "version": "0.50.2-nightly.20261205030213",
   "repository": {
     "type": "git",
     "url": "https://github.com/pufflyai/prompt-studio"
