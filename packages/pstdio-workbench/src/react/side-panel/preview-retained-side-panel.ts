@@ -2,7 +2,7 @@ import { movePanelHost } from "../region/move-panel-host";
 
 export const previewRetainedSidePanel = (host: HTMLDivElement, slot: HTMLDivElement) => {
   if (host.parentElement === slot) return;
-  if (slot.moveBefore || !host.querySelector("iframe")) {
+  if (typeof slot.moveBefore === "function" || !host.querySelector("iframe")) {
     movePanelHost(host, slot);
     return;
   }
