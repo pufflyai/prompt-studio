@@ -147,7 +147,12 @@ test("a local delivery refuses changes made in the merge commit or an unrelated 
     await f.git("commit", "--no-edit");
     const amended = await f.git("rev-parse", "HEAD");
     await expectProcessFailure(
-      recordDeliveryCommand.run(f.ctx, { ticket: "Parent", rebasedSha: f.rebased, mergeSha: amended, target: amended }),
+      recordDeliveryCommand.run(f.ctx, {
+        ticket: "Parent",
+        rebasedSha: f.rebased,
+        mergeSha: amended,
+        target: "amended",
+      }),
       "differ from the submitted revision",
     );
 
@@ -162,7 +167,7 @@ test("a local delivery refuses changes made in the merge commit or an unrelated 
         ticket: "Parent",
         rebasedSha: f.rebased,
         mergeSha: unrelated,
-        target: unrelated,
+        target: "unrelated",
       }),
       "does not merge the rebased revision",
     );
@@ -175,13 +180,13 @@ test("a local delivery compares binary content", async () => {
   const f = await stackSubmissionFixture();
   try {
     await f.git("checkout", "-b", "binary");
-    await Bun.write(`${f.path}/image.bin`, new Uint8Array([0, 1, 2, 3]));
+    await Bun.write(`${f.path}/image.bin`, new Uint8Array([0, 0x80, 0xff]));
     await f.git("add", "image.bin");
     await f.git("commit", "-m", "binary");
     const submitted = await f.git("rev-parse", "HEAD");
     await putAttempt(f.storage, { ...f.attempt, revisions: [revision(f.base, submitted)] });
     await f.git("checkout", "-b", "binary-changed", f.base);
-    await Bun.write(`${f.path}/image.bin`, new Uint8Array([0, 9, 9, 3]));
+    await Bun.write(`${f.path}/image.bin`, new Uint8Array([0, 0x81, 0xfe]));
     await f.git("add", "image.bin");
     await f.git("commit", "-m", "binary");
     const changed = await f.git("rev-parse", "HEAD");
@@ -192,6 +197,115 @@ test("a local delivery compares binary content", async () => {
     await expectProcessFailure(
       recordDeliveryCommand.run(f.ctx, { ticket: "Child", rebasedSha: changed, mergeSha: merge, target: "main" }),
       "differ from the submitted revision",
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("a local delivery refuses a reviewed line moved elsewhere in the file", async () => {
+  const f = await stackSubmissionFixture();
+  try {
+    const lines = Array.from({ length: 12 }, (_, index) => `line ${index}`);
+    const write = (content: string[]) => Bun.write(`${f.path}/guard.txt`, `${content.join("\n")}\n`);
+    await write(lines);
+    await f.git("add", "guard.txt");
+    await f.git("commit", "-m", "lines");
+    const base = await f.git("rev-parse", "HEAD");
+    await f.git("checkout", "-b", "reviewed");
+    await write([...lines.slice(0, 2), "CHECK", ...lines.slice(2)]);
+    await f.git("commit", "-am", "check");
+    await putAttempt(f.storage, { ...f.attempt, revisions: [revision(base, await f.git("rev-parse", "HEAD"))] });
+    await f.git("checkout", "-b", "moved", base);
+    await write([...lines.slice(0, 10), "CHECK", ...lines.slice(10)]);
+    await f.git("commit", "-am", "check");
+    const moved = await f.git("rev-parse", "HEAD");
+    await f.git("checkout", "main");
+    await f.commit("main-update.txt");
+    await f.git("merge", "--no-ff", "--no-edit", "moved");
+    await expectProcessFailure(
+      recordDeliveryCommand.run(f.ctx, {
+        ticket: "Child",
+        rebasedSha: moved,
+        mergeSha: await f.git("rev-parse", "HEAD"),
+        target: "main",
+      }),
+      "differ from the submitted revision",
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("one local merge delivers a rebased chain of stacked prerequisites", async () => {
+  const f = await rebasedLocalDelivery();
+  try {
+    // Root <- Parent <- Child: Parent was submitted on Root's unmerged revision.
+    await f.ticket("Root");
+    const parent = (await readAttempt(f.storage, "parent"))!;
+    await putTicket(f.storage, {
+      id: "Parent",
+      shorthand: "Parent",
+      title: "Parent",
+      content: "Parent",
+      statusId: "done",
+      dependsOn: ["Root"],
+      archived: false,
+      sortOrder: 0,
+      createdAt: parent.createdAt,
+      updatedAt: parent.createdAt,
+    });
+    await f.git("checkout", "-b", "root", f.base);
+    const root = await f.commit("root.txt");
+    await f.git("checkout", "-b", "stacked-parent");
+    const stacked = await f.commit("stacked-parent.txt");
+    await putAttempt(f.storage, {
+      ...parent,
+      workspaceId: "root",
+      workspaceShorthand: "Root_A1",
+      ticketId: "Root",
+      ticketShorthand: "Root",
+      revisions: [revision(f.base, root)],
+    });
+    await putAttempt(f.storage, { ...parent, revisions: [revision(root, stacked)] });
+    await f.git("checkout", "-b", "stacked-rebased");
+    await f.git("rebase", "main");
+    const rebased = await f.git("rev-parse", "HEAD");
+    await f.git("checkout", "main");
+    await f.git("merge", "--no-ff", "--no-edit", "stacked-rebased");
+    const merge = await f.git("rev-parse", "HEAD");
+    await f.git("checkout", "child");
+    expect(await attemptReadinessCommand.run(f.ctx, { ticket: "Child", base: merge })).toMatchObject({
+      mode: "stacked",
+    });
+
+    const recorded = await recordDeliveryCommand.run(f.ctx, {
+      ticket: "Parent",
+      rebasedSha: rebased,
+      mergeSha: merge,
+      target: "main",
+    });
+    expect(recorded.deliveredTickets).toEqual(["Parent", "Root"]);
+    expect(await attemptReadinessCommand.run(f.ctx, { ticket: "Child", base: merge })).toMatchObject({
+      mode: "main",
+      dependencyAttemptIds: [],
+    });
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("automation cannot record a delivery", async () => {
+  const f = await rebasedLocalDelivery();
+  try {
+    await expectProcessFailure(
+      recordDeliveryCommand.run({ ...f.ctx, source: "automation" } as typeof f.ctx, {
+        ticket: "Parent",
+        rebasedSha: f.rebased,
+        mergeSha: f.merge,
+        target: "main",
+      }),
+      "Automation cannot record",
     );
   } finally {
     await f.cleanup();
