@@ -198,6 +198,12 @@ export default defineExtension({
       label: l10n("sessions.title", "Sessions"),
       icon: "messages-circle",
       action: { kind: "page", page: sessions.ref },
+      activity: {
+        resourceKind: workbenchResourceKinds.session,
+        browseHeads: browseChangeHeads.ref,
+        refreshEvents: [viewDataEvents.sessionsChanged],
+        refreshFields: ["change_positions", "archived"],
+      },
     }),
   ],
   navigationTrees: [
