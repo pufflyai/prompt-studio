@@ -62,6 +62,7 @@ interface WorkbenchAttachedSidePanelLayoutProps {
   contentMinSizePx: number;
   header: ReactNode;
   onAttachedSlotChange: (slot: HTMLDivElement | null) => void;
+  onReopenPreview: () => void;
 }
 
 export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePanelLayoutProps) => {
