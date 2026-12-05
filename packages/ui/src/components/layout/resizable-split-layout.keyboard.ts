@@ -34,7 +34,6 @@ export const createResizeKeyDownHandler = (options: ResizeKeyboardOptions) => {
       if (!reopenOnDrag || maxSize === 0 || (event.key !== inwardKey && event.key !== "End")) return;
       event.preventDefault();
       setCollapsed(false);
-      commitSize(getSize());
     };
   }
   return (event: KeyboardEvent<HTMLDivElement>) => {

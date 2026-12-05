@@ -193,7 +193,8 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
         bounds={bounds}
         collapsed={collapsed}
         collapsible={collapsible}
-        reopenOnDrag={canReopen}
+        reopenOnDrag={reopenOnDrag}
+        spaceConstrained={collapsed && reopenOnDrag && !canReopen}
         contentPanel={contentPanel}
         contentPanelId={contentPanelId}
         contentPanelRef={contentPanelRef}

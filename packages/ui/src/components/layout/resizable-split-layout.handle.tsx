@@ -88,6 +88,7 @@ interface ResizeHandleProps {
   axis: ReturnType<typeof getResizableSplitAxis>;
   bounds: { minSize: number; maxSize: number };
   hidden: boolean;
+  spaceConstrained: boolean;
   collapsible: boolean;
   contentPanelId: string;
   dragging: boolean;
@@ -108,6 +109,7 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
     axis,
     bounds,
     hidden,
+    spaceConstrained,
     collapsible,
     contentPanelId,
     dragging,
@@ -144,9 +146,11 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
     <Box
       css={css}
       ref={separatorRef}
-      data-collapsed={hidden}
+      data-collapsed={hidden && !spaceConstrained}
       data-closed-edge={atClosedEdge || undefined}
       inert={hidden}
+      // Measure the closed grip even when it cannot fit, without reserving space in the split.
+      style={spaceConstrained ? { position: "absolute", visibility: "hidden", pointerEvents: "none" } : undefined}
       role="separator"
       aria-label={resizeLabel}
       aria-description={atClosedEdge ? openHint : undefined}
