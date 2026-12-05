@@ -57,9 +57,14 @@ test("Home shows project ideas and reopens recently used resources", async ({ pa
     .getByRole("img", { name: "Release checklist example interface", exact: true })
     .evaluate((image: HTMLImageElement) => image.decode());
   const carousel = homeFrame(page).getByLabel("Home page ideas", { exact: true });
-  const viewport = await carousel.locator('[data-slot="carousel-viewport"]').boundingBox();
-  const nextIdea = await carousel.getByRole("button", { name: "Next idea" }).boundingBox();
-  expect(nextIdea!.y).toBeGreaterThanOrEqual(viewport!.y + viewport!.height);
+  const projectViewport = page.viewportSize()!;
+  for (const width of [375, projectViewport.width]) {
+    await page.setViewportSize({ width, height: projectViewport.height });
+    const viewport = await carousel.locator('[data-slot="carousel-viewport"]').boundingBox();
+    const nextIdea = await carousel.getByRole("button", { name: "Next idea" }).boundingBox();
+    expect(nextIdea!.y).toBeGreaterThanOrEqual(viewport!.y + viewport!.height);
+    expect(nextIdea!.x + nextIdea!.width).toBeLessThanOrEqual(width);
+  }
   // The selected idea must start real work and open the resulting conversation.
   const building = page.waitForResponse(
     (response) =>
