@@ -26,7 +26,6 @@ type ProvisionInput<W extends ProvisionWorkspace> = {
   projectId: string;
   workspace: W;
   repoPath: string;
-  beforeReady?: () => Promise<unknown>;
 };
 const isReadyLocalWorkspace = (
   workspace: ProvisionWorkspace & { provider_state: string; deleted_at?: string | null },
@@ -73,7 +72,6 @@ export const runWorkspaceProvisioning = async <W extends ProvisionWorkspace>(
     await deps.workspaceService.setInitializing(workspace.id, true);
     try {
       const { payload, error } = await provisionWorkspaceFiles(deps, { ...input, workspace: current }, hooks);
-      if (!error) await input.beforeReady?.();
       const result = await deps.workspaceService.setSetupError(workspace.id, error);
       if (!error) hooks.fireReadyAsync(deps, projectId, workspaceEvents.ready, payload);
       return (result ?? current) as W;

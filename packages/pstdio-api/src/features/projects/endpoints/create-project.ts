@@ -42,6 +42,10 @@ export const createProjectRoute = createRoute({
       description: "Invalid project folder.",
       content: { "application/json": { schema: z.object({ error: z.string() }) } },
     },
+    503: {
+      description: "The application is shutting down.",
+      content: { "application/json": { schema: z.object({ error: z.string() }) } },
+    },
     201: {
       description: "Project created. An early response can indicate that workspace setup is still pending.",
       content: {
@@ -175,6 +179,24 @@ const openOrCreateProject = async (
   });
 };
 
+const openProjectWithEarlyReceipt = async (
+  deps: ProjectsRouteDeps,
+  context: Parameters<AppRouteHandler<typeof createProjectRoute>>[0],
+  input: ReturnType<typeof createProjectBodySchema.parse>,
+  initial: Awaited<ReturnType<typeof resolveInitialWorkspace>>,
+) => {
+  const available = Promise.withResolvers<ReturnType<typeof toProjectResponse>>();
+  // Keep the folder lock and project work lease until initialization finishes.
+  const opening = deps.projectService.trackSetup(() =>
+    openOrCreateProject(deps, context, input, initial, available.resolve),
+  );
+  if (!opening) return context.json({ error: "Prompt Studio is shutting down." }, 503);
+  return Promise.race([
+    opening,
+    available.promise.then((project) => context.json({ ...project, created: true, setupPending: true }, 201)),
+  ]);
+};
+
 export const createProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<typeof createProjectRoute> => {
   return (c) =>
     traceSetupPhase("project.create", {}, async () => {
@@ -186,18 +208,8 @@ export const createProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<t
         return c.json({ error: error instanceof Error ? error.message : String(error) }, 400);
       }
       try {
-        if (initial.path && !input.teamAccountId && c.req.header("prefer") === "respond-async") {
-          const available = Promise.withResolvers<ReturnType<typeof toProjectResponse>>();
-          // Keep the folder lock and project work lease until initialization finishes.
-          const opening = openOrCreateProject(deps, c, input, initial, available.resolve);
-          return await Promise.race([
-            opening,
-            available.promise.then((project) => {
-              deps.projectService.trackSetup(opening);
-              return c.json({ ...project, created: true, setupPending: true }, 201);
-            }),
-          ]);
-        }
+        if (initial.path && !input.teamAccountId && c.req.header("prefer") === "respond-async")
+          return await openProjectWithEarlyReceipt(deps, c, input, initial);
         return await openOrCreateProject(deps, c, input, initial);
       } catch (error) {
         if (error instanceof InvalidWorkspaceParamsError || error instanceof AccountRequestError)

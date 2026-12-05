@@ -160,9 +160,13 @@ test("folder setup stays pending until extension activation has settled", async 
     expect(response.status).toBe(201);
     const { id } = await response.json();
     await entered.promise;
-    expect(await handle.deps.workspaceService.getDefault(id)).toMatchObject({ initializing: true });
+    const status = () => handle.app.request(`/v1/projects/${id}`).then((response) => response.json());
+    // Project hooks use the default workspace after filesystem provisioning releases its lease.
+    expect(await handle.deps.workspaceService.getDefault(id)).toMatchObject({ initializing: false });
+    expect(await status()).toMatchObject({ setupPending: true });
     release.resolve();
     await handle.deps.projectService.drainSetups();
+    expect(await status()).not.toHaveProperty("setupPending");
     expect(await handle.deps.workspaceService.getDefault(id)).toMatchObject({
       initializing: false,
       setup_error: "Project tools did not activate",

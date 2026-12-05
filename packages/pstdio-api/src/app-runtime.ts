@@ -344,7 +344,7 @@ export const startAppLifecycle = async (input: {
   input.deps.extensionInstallations.start();
   const close = createAppCloser({
     ...input,
-    drainProjectSetups: input.deps.projectService.drainSetups,
+    drainProjectSetups: input.deps.projectService.stopSetups,
     closeBackendWorkers,
     closeAccount: () => input.deps.accountService.close(),
     // Imports stop while their session and file dependencies are still available.

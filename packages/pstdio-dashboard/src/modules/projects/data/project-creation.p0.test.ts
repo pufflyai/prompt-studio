@@ -49,7 +49,7 @@ test("keeps a failed folder setup available for retry instead of opening it as r
 
 test("previews an acknowledged project for onboarding while preserving a later setup failure", async () => {
   const originalFetch = globalThis.fetch;
-  const checkWorkspace = Promise.withResolvers<Response>();
+  const checkProject = Promise.withResolvers<Response>();
   let checks = 0;
   Object.defineProperty(globalThis, "__PSTDIO_CONFIG__", {
     configurable: true,
@@ -63,8 +63,11 @@ test("previews an acknowledged project for onboarding while preserving a later s
       expect(request.headers.get("prefer")).toBe("respond-async");
       return Response.json({ id: "project", name: "Notes", created: true, setupPending: true }, { status: 201 });
     }
+    if (pathname === "/v1/projects/project") {
+      if (++checks === 1) return checkProject.promise;
+      return Response.json({ id: "project" });
+    }
     if (pathname !== "/v1/workspaces") return new Response(null, { status: 404 });
-    if (++checks === 1) return checkWorkspace.promise;
     return Response.json([{ is_default: true, setup_error: "Could not set up the folder", root_path: "/notes" }]);
   }, originalFetch);
   try {
@@ -77,9 +80,7 @@ test("previews an acknowledged project for onboarding while preserving a later s
       setupPending: true,
     });
     expect(creation.read().pending[0]?.intent).toBe("/notes");
-    checkWorkspace.resolve(
-      Response.json([{ is_default: true, initializing: true, provider_state: "ready", root_path: "/notes" }]),
-    );
+    checkProject.resolve(Response.json({ id: "project", setupPending: true }));
     await expect(opening).rejects.toThrow("Could not set up the folder");
     expect(checks).toBe(2);
     expect(creation.read().recovery[0]?.draft).toMatchObject({

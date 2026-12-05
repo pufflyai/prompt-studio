@@ -37,6 +37,20 @@ export const getProjectCreation = createRuntimeState((owner) => {
     if (!Object.keys(scope).length) authorityGeneration++;
   });
 
+  // Workspace provisioning can finish before the project-opened hooks complete.
+  const waitForProjectSetup = async (id: string, signal: AbortSignal) => {
+    const deadline = Date.now() + 60_000;
+    for (;;) {
+      const status = await request<Pick<ProjectReceipt, "setupPending">>(`/v1/projects/${encodeURIComponent(id)}`, {
+        signal,
+      });
+      signal.throwIfAborted();
+      if (!status.setupPending) return;
+      if (Date.now() >= deadline) throw new Error("The project folder is not ready. Open it again to retry setup.");
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  };
+
   const open = async (
     path: string,
     team?: TeamProjectInput,
@@ -104,18 +118,10 @@ export const getProjectCreation = createRuntimeState((owner) => {
         return project;
       },
       async reconcile(project, signal) {
-        const readHome = async () => {
-          const workspaces = await api.workspaces.list(project.id, { signal });
-          signal.throwIfAborted();
-          return workspaces.find((workspace) => workspace.is_default);
-        };
-        let home = await readHome();
-        const deadline = Date.now() + 60_000;
-        while (project.setupPending && home?.initializing && !home.setup_error && Date.now() < deadline) {
-          await new Promise((resolve) => setTimeout(resolve, 250));
-          signal.throwIfAborted();
-          home = await readHome();
-        }
+        if (project.setupPending) await waitForProjectSetup(project.id, signal);
+        const workspaces = await api.workspaces.list(project.id, { signal });
+        signal.throwIfAborted();
+        const home = workspaces.find((workspace) => workspace.is_default);
         draft.setupFailed = Boolean(
           home?.setup_error || home?.provider_state === "failed" || home?.provider_state === "provider_missing",
         );

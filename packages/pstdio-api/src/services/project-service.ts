@@ -15,10 +15,17 @@ export const createProjectService = (deps: ProjectServiceDeps) => {
   const work = deps.work ?? createProjectWork();
   const initializing = new Map<string, { published: boolean }>();
   const pendingSetups = new Set<Promise<unknown>>();
-  const trackSetup = (task: Promise<unknown>) => {
+  let acceptingSetups = true;
+  const trackSetup = <T>(run: () => Promise<T>) => {
+    if (!acceptingSetups) return undefined;
+    const task = run();
     pendingSetups.add(task);
     const cleanup = () => pendingSetups.delete(task);
     void task.then(cleanup, cleanup);
+    return task;
+  };
+  const drainSetups = async () => {
+    await Promise.allSettled(pendingSetups);
   };
   const get = async (id: string) => (!work.canRead(id) ? null : db.get(id));
   const publish = <T extends { id: string } | null>(project: T) => {
@@ -79,8 +86,11 @@ export const createProjectService = (deps: ProjectServiceDeps) => {
     setDefaults,
     delete: (id: string) => deleteProject(id),
     trackSetup,
-    drainSetups: async () => {
-      await Promise.allSettled(pendingSetups);
+    isSettingUp: (id: string) => initializing.has(id),
+    drainSetups,
+    stopSetups: () => {
+      acceptingSetups = false;
+      return drainSetups();
     },
     work,
   };
