@@ -4,9 +4,9 @@ import { recordSubmittedMerge } from "../data/attempt-merges";
 import { readTicketAttempts } from "../data/attempt-queries";
 import { readRetiredWorkspaceIds } from "../data/attempt-retirement";
 import { attemptSelectionsCollection } from "../data/attempt-storage";
-import type { AttemptRecord } from "../data/attempt-types";
+import type { AttemptRecord, AttemptRevision } from "../data/attempt-types";
 import { findTicket } from "../data/resolve";
-import { normalizeTicketDependencies } from "../data/ticket-dependencies";
+import { readTicketDependencyClosure } from "../data/ticket-dependency-reads";
 import type { Ticket } from "../data/types";
 import { withWriteGuard } from "../data/write-guard";
 
@@ -32,6 +32,11 @@ const resolveTargetBranch = async (ctx: GitContext, path: string, name: string) 
   }
   throw new Error(`The target branch ${name} does not exist in the project repository.`);
 };
+
+// Old revision heads may no longer exist locally; they then deliver nothing.
+const reaches = async (ctx: GitContext, path: string, ancestor: string, descendant: string) =>
+  (await ctx.process.run({ command: ["git", "-C", path, "merge-base", "--is-ancestor", ancestor, descendant] }))
+    .exitCode === 0;
 
 const isAncestor = async (ctx: GitContext, path: string, ancestor: string, descendant: string) => {
   const result = await ctx.process.run({
@@ -59,50 +64,49 @@ const readSubmittedAttempt = async (ctx: CommandContext, ticketId: string) => {
   return candidates[0]!;
 };
 
-// A revision stacked on an undelivered prerequisite carries that prerequisite's changes too.
-// Follow submitted bases back to the target so one merge can deliver the whole chain.
-const readDeliveryChain = async (ctx: CommandContext, path: string, ticket: Ticket, mainline: string) => {
-  const chain: AttemptRecord[] = [];
-  const seen = new Set<string>();
-  let current: Ticket | undefined = ticket;
-  while (current) {
-    seen.add(current.id);
-    const attempt = await readSubmittedAttempt(ctx, current.id);
-    chain.push(attempt);
-    const base = attempt.revisions.at(-1)!.baseSha;
-    if (await isAncestor(ctx, path, base, mainline)) return chain;
-    let next: Ticket | undefined;
-    for (const ref of normalizeTicketDependencies(current.dependsOn)) {
-      const dependency = await findTicket(ctx, ref);
-      if (!dependency || seen.has(dependency.id)) continue;
-      const submitted = await readSubmittedAttempt(ctx, dependency.id).catch(() => null);
-      if (submitted?.revisions.at(-1)?.headSha === base) {
-        next = dependency;
-        break;
-      }
-    }
-    if (!next)
-      throw new Error(
-        `${current.shorthand} was submitted on ${base}, which is neither on the target nor a prerequisite's submitted revision.`,
-      );
-    current = next;
+// The delivered revision can carry prerequisite code, either stacked below its base or merged in by
+// update-stack. Record every prerequisite whose current submission it delivers, and refuse base
+// commits that no submitted revision accounts for.
+const readDeliveredPrerequisites = async (
+  ctx: CommandContext,
+  path: string,
+  ticket: Ticket,
+  submitted: AttemptRevision,
+  mainline: string,
+) => {
+  const { tickets } = await readTicketDependencyClosure(ctx, ticket.id, ticket);
+  const delivered: AttemptRecord[] = [];
+  const submittedHeads: string[] = [];
+  for (const prerequisite of tickets) {
+    if (prerequisite.id === ticket.id) continue;
+    const attempt = await readSubmittedAttempt(ctx, prerequisite.id).catch(() => null);
+    if (!attempt) continue;
+    for (const revision of attempt.revisions)
+      if (await reaches(ctx, path, revision.headSha, submitted.headSha)) submittedHeads.push(revision.headSha);
+    const latest = attempt.revisions.at(-1)!.headSha;
+    if ((await reaches(ctx, path, latest, submitted.headSha)) && !(await reaches(ctx, path, latest, mainline)))
+      delivered.push(attempt);
   }
-  return chain;
+  const unaccounted = await git(ctx, path, [
+    "rev-list",
+    "--max-count=1",
+    submitted.baseSha,
+    "--not",
+    mainline,
+    ...submittedHeads,
+  ]);
+  if (unaccounted)
+    throw new Error(
+      `${ticket.shorthand} was submitted on ${submitted.baseSha}, which contains commits that are neither on the target nor in a prerequisite's submitted revision.`,
+    );
+  return delivered;
 };
 
-// Replaying the reviewed changes onto the target must give exactly the merged tree. Moved lines,
+// Merging the submitted revision into the target must give exactly the merged tree. Moved lines,
 // binary content and edits made while resolving the merge all change the tree.
-const verifyDeliveredTree = async (
-  ctx: GitContext,
-  path: string,
-  chain: AttemptRecord[],
-  mainline: string,
-  merge: string,
-) => {
-  const base = chain.at(-1)!.revisions.at(-1)!.baseSha;
-  const head = chain[0]!.revisions.at(-1)!.headSha;
+const verifyDeliveredTree = async (ctx: GitContext, path: string, head: string, mainline: string, merge: string) => {
   const replayed = await ctx.process.run({
-    command: ["git", "-C", path, "merge-tree", "--write-tree", "--merge-base", base, mainline, head],
+    command: ["git", "-C", path, "merge-tree", "--write-tree", mainline, head],
   });
   if (replayed.exitCode > 1) throw new Error(replayed.stderr.trim() || "Could not replay the submitted changes.");
   const merged = await git(ctx, path, ["rev-parse", `${merge}^{tree}`]);
@@ -148,9 +152,11 @@ export const recordDeliveryCommand = defineCommand({
           "The merge commit does not merge the rebased revision into the target. Merge the rebased branch with git merge --no-ff and pass that merge commit.",
         );
       // Re-read inside the guard: a revision submitted meanwhile must not be recorded as delivered.
-      const chain = await readDeliveryChain(ctx, path, ticket, mainline);
-      if (chain[0]!.workspaceId !== workspaceId) throw new Error("The ticket's submitted attempt changed. Try again.");
-      await verifyDeliveredTree(ctx, path, chain, mainline, merge);
+      const attempt = await readSubmittedAttempt(ctx, ticket.id);
+      if (attempt.workspaceId !== workspaceId) throw new Error("The ticket's submitted attempt changed. Try again.");
+      const submitted = attempt.revisions.at(-1)!;
+      await verifyDeliveredTree(ctx, path, submitted.headSha, mainline, merge);
+      const chain = [attempt, ...(await readDeliveredPrerequisites(ctx, path, ticket, submitted, mainline))];
       for (const attempt of chain)
         await recordSubmittedMerge(ctx, attempt, merge, {
           rebasedSha: rebased,
@@ -161,7 +167,7 @@ export const recordDeliveryCommand = defineCommand({
       return {
         ticket: ticket.shorthand,
         workspaceId,
-        submittedSha: chain[0]!.revisions.at(-1)!.headSha,
+        submittedSha: submitted.headSha,
         rebasedSha: rebased,
         mergeSha: merge,
         deliveredTickets: chain.map((attempt) => attempt.ticketShorthand),
