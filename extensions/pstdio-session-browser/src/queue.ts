@@ -91,7 +91,7 @@ export const queueAction = async (sessions: QueueApi, sessionId: string, action:
         expectedRevision: revision,
         expectedRunStartedAt: runStartedAt,
       });
-      if (result.status !== "accepted") throw new Error(result.message);
+      if (result.status === "rejected") throw new Error(result.message);
       break;
     }
   }

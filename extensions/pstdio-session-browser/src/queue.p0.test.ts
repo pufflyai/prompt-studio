@@ -254,3 +254,24 @@ test("moving an anchor during the wait preserves the captured drop edge", async 
   );
   expect(moved).toBe(false);
 });
+
+test("steering leaves an unconfirmed saved request in its delivery state", async () => {
+  const outcome = await queueAction(
+    {
+      steerQueuedFollowUp: async () => ({
+        status: "uncertain",
+        deliveryId: "held",
+        message: "Internal delivery state",
+      }),
+    },
+    "s",
+    {
+      type: "queue",
+      operation: "steer",
+      item: { id: "queued", position: 1, revision: "revision", prompt: "Next", activeRunStartedAt: "run" },
+      values: {},
+      attachments: [],
+    },
+  );
+  expect(outcome).toBeUndefined();
+});
