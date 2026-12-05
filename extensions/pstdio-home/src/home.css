@@ -74,6 +74,13 @@
 .home-idea-body p {
   color: var(--ui-muted-foreground);
 }
+.home-section > [data-slot="carousel"] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  max-width: none;
+  gap: var(--ui-spacing);
+}
 .home-carousel-controls,
 .home-carousel-controls > div {
   display: flex;
