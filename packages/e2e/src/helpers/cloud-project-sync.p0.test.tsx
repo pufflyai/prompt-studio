@@ -26,6 +26,10 @@ const account: AccountStatus = {
 const synced = { state: "synced", offlineReady: true } as ProjectSyncStatus;
 const cloudData = (sync: ProjectSyncStatus): CloudData => ({
   account,
+  owningTeamId: undefined,
+  owningTeamName: undefined,
+  projectRelay: true,
+  canManageProject: true,
   sync,
   signingIn: false,
   devices: [],
