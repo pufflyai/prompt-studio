@@ -4,7 +4,7 @@ import type { QueuedSteeringResult } from "pstdio-api-contracts";
 import { discardPendingChatSubmission, isUnresolvedChatSubmission } from "./chat-draft-restoration";
 import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatPendingSubmission, createChatPendingSubmission } from "./chat-pending-submission";
-import { matchesSubmittedChatMessage } from "./chat-submission-identity";
+import { hasDeliveredChatMessage } from "./chat-submission-identity";
 
 type Submit = Extract<ChatRendererAction, { type: "submit" }>;
 type DirectDelivery = Exclude<QueuedSteeringResult, { status: "rejected" }>;
@@ -145,7 +145,10 @@ export const createChatSubmissionRunner = (input: {
           delivery?.status === "uncertain"
             ? acknowledged?.find((item) => item.message.id === pending?.message.id)
             : undefined;
-        if (held && !current.conversation.messages?.some((message) => matchesSubmittedChatMessage(held, message))) {
+        if (
+          held?.deliveryId &&
+          !hasDeliveredChatMessage(current.conversation.messages ?? [], held.deliveryId, held.attachments)
+        ) {
           const returned = returnInput();
           source.publish({
             sending: false,

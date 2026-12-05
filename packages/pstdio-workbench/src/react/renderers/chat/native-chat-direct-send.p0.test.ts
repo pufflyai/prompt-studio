@@ -12,6 +12,15 @@ const activeRun = {
 } satisfies ChatRendererSnapshot;
 const draft = { text: "A correction", values: {}, attachments: [{ id: "file", name: "Context.txt" }] };
 
+const nativeEcho = (id: string) => ({
+  id,
+  role: "user" as const,
+  parts: [
+    { type: "text" as const, text: draft.text },
+    { type: "file" as const, fileId: "file", url: "/file" },
+  ],
+});
+
 const directSendFixture = (steer: NonNullable<NativeChatHostServices["steer"]>) => {
   const session = createChatSession({
     initial: activeRun,
@@ -89,14 +98,14 @@ test("a rejected direct send returns the draft and is unavailable for an ended o
   await session.dispose();
 });
 
-test("an uncertain response with a saved delivery ID keeps one message and clears the draft", async () => {
+test("a complete echo before an uncertain response keeps one message and clears the draft", async () => {
   const response = Promise.withResolvers<QueuedSteeringResult>();
   const { session, handlers } = directSendFixture(() => response.promise);
   const pending = handlers().onSubmitNow!(draft.text, []);
   const deliveryId = "retained-delivery";
   session.accept({
     revision: 1,
-    snapshot: { messages: [{ id: deliveryId, role: "user", parts: [{ type: "text", text: draft.text }] }] },
+    snapshot: { messages: [nativeEcho(deliveryId)] },
   });
   const message = "Delivery has not been confirmed. The saved message is retained.";
   response.resolve({ status: "uncertain", deliveryId, message });
@@ -126,6 +135,9 @@ test("an unconfirmed direct send retains editable text without claiming delivery
     revision: 1,
     snapshot: { messages: [{ id: deliveryId, role: "user", parts: [{ type: "text", text: draft.text }] }] },
   });
+  expect(session.hasUnresolvedSubmission()).toBe(true);
+  expect(session.getSnapshot().draft).toEqual(draft);
+  session.accept({ revision: 2, snapshot: { messages: [nativeEcho(deliveryId)] } });
   expect(session.hasUnresolvedSubmission()).toBe(false);
   expect(session.getSnapshot().draft).toEqual({ text: "", attachments: [], values: {} });
   expect(session.getSnapshot().messages).toHaveLength(1);

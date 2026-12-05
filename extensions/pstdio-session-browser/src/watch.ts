@@ -75,6 +75,24 @@ const displayConversation = (
   };
 };
 
+const hasHeldDelivery = (queued: Awaited<ReturnType<typeof readQueue>> | undefined) =>
+  queued?.queue?.requests.some((request) => request.steeringDelivery);
+
+const canPatchTranscript = (
+  path: string,
+  canonicalDisplay: boolean,
+  messages: SessionMessage[],
+  displayed: ReturnType<typeof displayConversation>,
+  priorQueue: ReturnType<typeof displayConversation>["queuedFollowUps"] | undefined,
+) =>
+  path !== "/messages" &&
+  canonicalDisplay &&
+  displayed.messages &&
+  matchesCanonicalMessages(messages, displayed.messages) &&
+  (!priorQueue ||
+    (priorQueue.length === displayed.queuedFollowUps.length &&
+      priorQueue.every(({ id }, index) => id === displayed.queuedFollowUps[index]?.id)));
+
 const writeFrames = async (ctx: CommandContext, id: string, revision: number, event: ChatWatchUpdate) => {
   for (const frame of diagnosticChatFrames(id, { revision, ...event })) {
     if (ctx.signal.aborted) return;
@@ -158,26 +176,12 @@ export const watchConversation = async (ctx: CommandContext, resource?: Resource
     }
     const next = applySessionMessagePatch(messages, data);
     if (next === messages) return;
-    // A held steering request leaves the queue in the same frame that introduces its transcript entry.
-    const priorQueue = queued?.queue?.requests.some((request) => request.steeringDelivery)
-      ? display().queuedFollowUps
-      : undefined;
+    const priorQueue = hasHeldDelivery(queued) ? display().queuedFollowUps : undefined;
     messages = next;
     if (data.path === "/messages") hasTranscript = true;
-    // The native owner already holds history. Forward indexes only while queue projection leaves
-    // the transcript unchanged; reconnect snapshots and projected/reordered queues re-establish it.
+    // Index patches cannot represent a change to the queue and transcript in the same frame.
     const displayed = display();
-    const queueUnchanged =
-      !priorQueue ||
-      (priorQueue.length === displayed.queuedFollowUps.length &&
-        priorQueue.every((request, index) => request.id === displayed.queuedFollowUps[index]?.id));
-    if (
-      queueUnchanged &&
-      data.path !== "/messages" &&
-      canonicalDisplay &&
-      displayed.messages &&
-      matchesCanonicalMessages(messages, displayed.messages)
-    ) {
+    if (canPatchTranscript(data.path, canonicalDisplay, messages, displayed, priorQueue)) {
       const send = observation();
       writeEvent({
         patch: {

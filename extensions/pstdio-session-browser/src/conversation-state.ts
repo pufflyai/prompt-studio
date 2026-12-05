@@ -20,16 +20,18 @@ export const conversationState = (
 ) => {
   const prefix = `queued-prompt-${sessionId}-`;
   const messages = input.filter((message) => !message.id.startsWith(prefix));
-  const known = new Set(messages.map((message) => message.id));
-  const handoffs = new Map<string, SessionMessage>();
+  const incompleteDeliveries = new Set<string>();
   const queuedFollowUps: ChatQueuedRequest[] = [];
   for (const message of input) {
     if (!message.id.startsWith(prefix)) continue;
     const position = Number(message.id.slice(prefix.length));
     const request = queue?.requests.find((entry) => entry.queuePosition === position);
     if (request?.steeringDelivery) {
-      handoffs.set(request.steeringDelivery.id, message);
-      if (known.has(request.steeringDelivery.id)) continue;
+      const deliveryId = request.steeringDelivery.id;
+      const echoes = messages.filter((message) => message.id === deliveryId && message.role === "user");
+      const fileIds = new Set(echoes[0]?.parts.flatMap((part) => (part.type === "file" ? [part.fileId] : [])));
+      if (echoes.length === 1 && request.attachments.every(({ file_id }) => fileIds.has(file_id))) continue;
+      if (echoes.length) incompleteDeliveries.add(deliveryId);
     }
     queuedFollowUps.push({
       id: message.id,
@@ -59,17 +61,8 @@ export const conversationState = (
         })),
     });
   }
-  const displayed = messages.map((message) => {
-    const handoff = handoffs.get(message.id);
-    if (!handoff) return message;
-    const knownFiles = new Set(
-      message.parts.filter((part) => part.type === "file").map((part) => part.fileId ?? part.url),
-    );
-    const missing = handoff.parts.filter((part) => part.type === "file" && !knownFiles.has(part.fileId ?? part.url));
-    return missing.length ? { ...message, parts: [...message.parts, ...missing] } : message;
-  });
   return {
-    messages: displayed,
+    messages: messages.filter((message) => !incompleteDeliveries.has(message.id)),
     queuedFollowUps,
     queueReadOnly: !queue || Boolean(queue.readOnly),
     queueSteeringUnavailableReason: steeringReason(remote, queue) ?? null,

@@ -2,8 +2,18 @@ import type { SessionMessage } from "@pstdio/ui/chat-ui";
 import type { ChatPendingSubmission } from "./chat-pending-submission";
 
 export const chatMessageIdentity = (message: SessionMessage) => message.animationKey ?? message.id;
-export const matchesSubmittedChatMessage = (item: ChatPendingSubmission, message: SessionMessage) => {
-  if (item.direct) return message.role === "user" && item.deliveryId === message.id;
+export const hasDeliveredChatMessage = (
+  messages: SessionMessage[],
+  deliveryId: string,
+  attachments: ReadonlyArray<{ id: string }> = [],
+) => {
+  const matching = messages.filter((message) => message.id === deliveryId && message.role === "user");
+  if (matching.length !== 1) return false;
+  const files = new Set(matching[0].parts.flatMap((part) => (part.type === "file" ? [part.fileId] : [])));
+  return attachments.every(({ id }) => files.has(id));
+};
+
+const matchesSubmittedChatMessage = (item: ChatPendingSubmission, message: SessionMessage) => {
   return (
     message.role === "user" &&
     !item.knownMessages.has(message.id) &&
@@ -29,8 +39,9 @@ export const claimSubmittedChatMessages = (
 ) => {
   // Exact delivery receipts take precedence over other submissions that happen to use the same text.
   for (const item of pending) {
-    if (!item.direct || !item.deliveryId) continue;
-    const echo = messages.find((message) => matchesSubmittedChatMessage(item, message));
+    if (!item.direct || !item.deliveryId || !hasDeliveredChatMessage(messages, item.deliveryId, item.attachments))
+      continue;
+    const echo = messages.find((message) => message.role === "user" && message.id === item.deliveryId);
     if (echo) claims.set(chatMessageIdentity(echo), item.message.id);
   }
   for (const item of pending) {

@@ -1,7 +1,7 @@
 import type { ChatQueuedRequest } from "@pstdio/sdk/extensions";
 import type { SessionMessage } from "@pstdio/ui/chat-ui";
 import type { ChatPendingSubmission } from "./chat-pending-submission";
-import { chatMessageIdentity } from "./chat-submission-identity";
+import { chatMessageIdentity, hasDeliveredChatMessage } from "./chat-submission-identity";
 
 const matchesQueuedRequest = (item: ChatPendingSubmission, request: ChatQueuedRequest) =>
   !item.knownQueued.has(request.id) &&
@@ -65,11 +65,10 @@ export const createPendingChatQueuePresentation = (messageClaims: Map<string, st
   const present = (saved: ChatQueuedRequest[], pending: ChatPendingSubmission[], messages: SessionMessage[]) => {
     const echoed = new Set(messages.map((message) => messageClaims.get(chatMessageIdentity(message))));
     for (const [id, item] of receipts) if (echoed.has(item.message.id)) receipts.delete(id);
-    const confirmed = new Set(messages.filter((message) => message.role === "user").map(({ id }) => id));
     const items = saved.filter(
-      ({ steeringDelivery }) =>
+      ({ steeringDelivery, attachments }) =>
         !steeringDelivery ||
-        (!confirmed.has(steeringDelivery.id) &&
+        (!hasDeliveredChatMessage(messages, steeringDelivery.id, attachments) &&
           !pending.some((item) => item.uncertainDelivery && item.deliveryId === steeringDelivery.id)),
     );
     const waiting: ChatPendingSubmission[] = [];

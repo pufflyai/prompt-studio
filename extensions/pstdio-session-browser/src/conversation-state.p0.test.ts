@@ -102,7 +102,7 @@ test("accepted steering uses its native delivery identity exactly once", () => {
   expect(state.queuedFollowUps).toEqual([]);
 });
 
-test("steering handoff keeps attachments until native confirmation includes them", () => {
+test("an incomplete native echo leaves the sent files in the held queue entry", () => {
   const file = { type: "file" as const, fileId: "A", filename: "A.txt", url: "/A" };
   const state = conversationState(
     "s",
@@ -127,8 +127,8 @@ test("steering handoff keeps attachments until native confirmation includes them
       ],
     },
   );
-  expect(state.messages).toHaveLength(1);
-  expect(state.messages[0].parts).toContainEqual(file);
+  expect(state.messages).toEqual([]);
+  expect(state.queuedFollowUps).toMatchObject([{ attachments: [{ id: "A", url: "/A" }] }]);
 });
 
 test("a held send stays in the queue until its native message arrives", () => {
