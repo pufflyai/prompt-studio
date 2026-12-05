@@ -549,7 +549,7 @@ test("a local delivery follows Planner's combined dependency base", async () => 
   }
 }, 20_000);
 
-test("a local delivery does not record a prerequisite whose code the delivered revision removed", async () => {
+test("a local delivery records a prerequisite whose code the delivered revision reworked, like a plain merge", async () => {
   const f = await twoPrerequisites();
   try {
     await f.git("checkout", "-b", "alpha", f.base);
@@ -566,7 +566,7 @@ test("a local delivery does not record a prerequisite whose code the delivered r
       mergeSha: merge,
       target: "main",
     });
-    expect(recorded.deliveredTickets).toEqual(["Alpha"]);
+    expect(recorded.deliveredTickets.toSorted()).toEqual(["Alpha", "Pone"]);
   } finally {
     await f.cleanup();
   }
@@ -628,6 +628,66 @@ test("a local delivery names a prerequisite whose changes no longer apply to the
     await expectProcessFailure(
       recordDeliveryCommand.run(f.ctx, { ticket: "Parent", rebasedSha: rebased, mergeSha: merge, target: "main" }),
       "prerequisite Root do not apply",
+    );
+  } finally {
+    await f.cleanup();
+  }
+}, 20_000);
+
+test("a stack delivery records a prerequisite whose lines the dependent changed", async () => {
+  const f = await stackSubmissionFixture();
+  try {
+    await f.ticket("Root");
+    await f.ticket("Parent", ["Root"]);
+    await f.ticket("Child", ["Parent", "Root"]);
+    await f.git("checkout", "-b", "root");
+    await Bun.write(`${f.path}/f.txt`, "return 1\n");
+    await f.git("add", "f.txt");
+    await f.git("commit", "-m", "root");
+    const root = await f.git("rev-parse", "HEAD");
+    await f.git("checkout", "-b", "parent");
+    await Bun.write(`${f.path}/f.txt`, "return 2\n");
+    await f.git("commit", "-am", "parent");
+    const parent = await f.git("rev-parse", "HEAD");
+    await putSubmitted(f, "Root", [revision(f.base, root)]);
+    await putSubmitted(f, "Parent", [revision(root, parent)]);
+    const { rebased, merge } = await deliverRebased(f, "parent");
+
+    const recorded = await recordDeliveryCommand.run(f.ctx, {
+      ticket: "Parent",
+      rebasedSha: rebased,
+      mergeSha: merge,
+      target: "main",
+    });
+    expect(recorded.deliveredTickets).toEqual(["Parent", "Root"]);
+    expect(await attemptReadinessCommand.run(f.ctx, { ticket: "Child", base: merge })).toMatchObject({
+      mode: "main",
+      dependencyAttemptIds: [],
+    });
+  } finally {
+    await f.cleanup();
+  }
+}, 20_000);
+
+test("a local delivery refuses a rebased revision that does not carry the submitted changes", async () => {
+  const f = await rebasedLocalDelivery();
+  try {
+    // The merge commit itself carries Parent's change; the merged branch is unrelated and cancelled out.
+    await f.git("checkout", "-b", "unrelated", "main~1");
+    const unrelated = await f.commit("unrelated.txt");
+    await f.git("checkout", "-b", "forged", "main~1");
+    await f.git("merge", "--no-ff", "--no-commit", "unrelated");
+    await f.git("rm", "-q", "-f", "unrelated.txt");
+    await f.git("checkout", f.rebased, "--", "parent.txt");
+    await f.git("commit", "--no-edit");
+    await expectProcessFailure(
+      recordDeliveryCommand.run(f.ctx, {
+        ticket: "Parent",
+        rebasedSha: unrelated,
+        mergeSha: await f.git("rev-parse", "HEAD"),
+        target: "forged",
+      }),
+      "does not carry exactly the submitted changes",
     );
   } finally {
     await f.cleanup();

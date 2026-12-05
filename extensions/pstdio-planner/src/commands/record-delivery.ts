@@ -14,6 +14,7 @@ import { withWriteGuard } from "../data/write-guard";
 type GitContext = Pick<CommandContext, "process">;
 
 const latest = (attempt: AttemptRecord) => attempt.revisions.at(-1)!;
+const firstLine = (output: string) => output.trim().split("\n")[0];
 
 const git = async (ctx: GitContext, path: string, args: string[]) => {
   const result = await ctx.process.run({ command: ["git", "-C", path, ...args] });
@@ -125,18 +126,14 @@ const readDeliveredStack = async (
   return { stack, carried };
 };
 
-// A later revision can remove or rework prerequisite code. Only prerequisites whose own patch is
-// already in the merged tree were delivered.
-const containsPatch = async (ctx: GitContext, path: string, attempt: AttemptRecord, merge: string) => {
-  const { baseSha, headSha } = latest(attempt);
-  const applied = await ctx.process.run({
-    command: ["git", "-C", path, "merge-tree", "--write-tree", "--merge-base", baseSha, merge, headSha],
+// The rebased revision is the evidence the record keeps. Merging it into the target must give the
+// merged tree exactly, so it carries the submitted changes and nothing else.
+const mergesUnchanged = async (ctx: GitContext, path: string, mainline: string, rebased: string, merge: string) => {
+  const merged = await ctx.process.run({
+    command: ["git", "-C", path, "merge-tree", "--write-tree", mainline, rebased],
   });
-  if (applied.exitCode > 1) throw new Error(applied.stderr.trim() || "Could not compare prerequisite changes.");
-  return (
-    applied.exitCode === 0 &&
-    applied.stdout.trim().split("\n")[0] === (await git(ctx, path, ["rev-parse", `${merge}^{tree}`]))
-  );
+  if (merged.exitCode > 1) throw new Error(merged.stderr.trim() || "Could not merge the rebased revision.");
+  return merged.exitCode === 0 && firstLine(merged.stdout) === (await git(ctx, path, ["rev-parse", `${merge}^{tree}`]));
 };
 
 // Applying each submitted patch (base..head) to the target, oldest first, must give exactly the
@@ -188,7 +185,7 @@ const verifyDeliveredTree = async (
 const requireDelivered = (verified: AttemptRecord | boolean, attempt: AttemptRecord) => {
   if (typeof verified === "object" && verified !== attempt)
     throw new Error(
-      `The submitted changes of prerequisite ${verified.ticketShorthand} do not apply to the target. If it was already merged, record its delivery first.`,
+      `The submitted changes of prerequisite ${verified.ticketShorthand} do not apply to the target. If it was merged earlier, record its delivery first; otherwise submit the rebased revision for review.`,
     );
   if (verified !== true)
     throw new Error(
@@ -236,9 +233,13 @@ export const recordDeliveryCommand = defineCommand({
       if (attempt.workspaceId !== workspaceId) throw new Error("The ticket's submitted attempt changed. Try again.");
       const { stack, carried } = await readDeliveredStack(ctx, path, ticket, attempt, mainline);
       requireDelivered(await verifyDeliveredTree(ctx, path, stack, mainline, merge), attempt);
-      const delivered = [attempt];
-      for (const prerequisite of [...stack.slice(1), ...carried])
-        if (await containsPatch(ctx, path, prerequisite, merge)) delivered.push(prerequisite);
+      if (!(await mergesUnchanged(ctx, path, mainline, rebased, merge)))
+        throw new Error(
+          "The rebased revision does not carry exactly the submitted changes. Pass the rebased branch head that the merge brought in.",
+        );
+      // Like a plain merge, delivering a revision delivers the prerequisite history it is built on, even
+      // where the ticket's reviewed changes rework that prerequisite's code.
+      const delivered = [attempt, ...stack.slice(1), ...carried];
       await recordSubmittedMerge(ctx, attempt, merge, { rebasedSha: rebased });
       for (const prerequisite of delivered.slice(1)) await recordSubmittedMerge(ctx, prerequisite, merge);
       return {
