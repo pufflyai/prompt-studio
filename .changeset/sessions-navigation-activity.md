@@ -4,4 +4,4 @@
 "pstdio": patch
 ---
 
-Show a New activity dot on the Sessions navigation entry while any session in the project has unseen activity.
+Let extension navigation entries show a New activity dot when their resources have unseen changes.
