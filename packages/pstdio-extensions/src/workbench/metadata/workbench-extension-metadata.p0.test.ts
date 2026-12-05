@@ -204,6 +204,7 @@ describe("createWorkbenchExtensionMetadata", () => {
     const connection = defineConnection({
       id: "control-plane",
       label: "Control plane",
+      baseUrl: "https://control.example.test",
       scope: "global",
       transport: "http",
       auth: { type: "bearer" },
@@ -226,6 +227,7 @@ describe("createWorkbenchExtensionMetadata", () => {
         localId: "control-plane",
         extensionId: "pstdio.lab",
         label: "Control plane",
+        baseUrl: "https://control.example.test",
         authType: "bearer",
         supportsCheck: true,
         scope: "global",

@@ -1,4 +1,5 @@
 import type {
+  DeclaredExtensionConnection,
   ExtensionConnectionRequest,
   HttpExtensionConnection,
   JsonValue,
@@ -205,6 +206,20 @@ export const validateSharedOrigin = (value: string) => {
   throw new ConnectionInputError("Use an HTTPS or loopback HTTP server origin without a path, query, or fragment.");
 };
 
+export const fixedConnectionOrigin = (contribution: DeclaredExtensionConnection) => {
+  if ("baseUrl" in contribution && contribution.baseUrl !== undefined)
+    return validateSharedOrigin(contribution.baseUrl);
+};
+
+export const matchesConnectionOrigin = (contribution: DeclaredExtensionConnection, baseUrl: string) => {
+  try {
+    const fixed = fixedConnectionOrigin(contribution);
+    return fixed === undefined || new URL(baseUrl).origin === fixed;
+  } catch {
+    return false;
+  }
+};
+
 export const resolveRequestUrl = (
   contribution: HttpExtensionConnection,
   baseUrl: string,
@@ -229,8 +244,10 @@ export const authenticatedHeaders = (
   const headers = new Headers(request.headers);
   headers.delete("authorization");
   headers.delete(secretHeader);
-  headers.set(secretHeader, contribution.auth.type === "header" ? secret : `Bearer ${secret}`);
-  return { headers, secretHeader };
+  const prefix = contribution.auth.type === "header" ? contribution.auth.valuePrefix : undefined;
+  const token = prefix && secret.startsWith(prefix) ? secret.slice(prefix.length) : secret;
+  headers.set(secretHeader, contribution.auth.type === "header" ? `${prefix ?? ""}${token}` : `Bearer ${secret}`);
+  return { headers, secretHeader, token };
 };
 
 export const serializeRequestBody = (request: ExtensionConnectionRequest, headers: Headers) => {

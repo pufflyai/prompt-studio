@@ -308,6 +308,7 @@ export const createWorkbenchExtensionMetadata = (
     extensionId: record.extensionId,
     label: record.contribution.label,
     authType: record.contribution.auth.type,
+    ...("baseUrl" in record.contribution && { baseUrl: record.contribution.baseUrl }),
     supportsCheck:
       record.contribution.auth.type !== "oauth" &&
       record.contribution.transport === "http" &&

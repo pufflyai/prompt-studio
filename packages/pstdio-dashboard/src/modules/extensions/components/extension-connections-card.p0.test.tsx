@@ -1,0 +1,44 @@
+import { expect, test } from "bun:test";
+import { ChakraProvider, psTheme } from "@pstdio/ui";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderToStaticMarkup } from "react-dom/server";
+import "@/i18n/config";
+import { type ConnectionDefinition, getExtensionConnectionOperations } from "../data/use-extension-connections";
+import { ExtensionConnectionsCard } from "./extension-connections-card";
+
+const definition: ConnectionDefinition = {
+  id: "fixture.connection.analytics",
+  localId: "analytics",
+  extensionId: "fixture",
+  label: "Analytics",
+  authType: "bearer",
+  supportsCheck: false,
+};
+
+const renderConnection = (connection: ConnectionDefinition, configured: boolean) => {
+  const client = new QueryClient();
+  const projectId = "fixture-project";
+  client.setQueryData(["extension-connections", getExtensionConnectionOperations().authority(), projectId], {
+    connections: configured
+      ? [{ extensionId: connection.extensionId, connectionId: connection.localId, configured }]
+      : [],
+  });
+  return renderToStaticMarkup(
+    <ChakraProvider value={psTheme}>
+      <QueryClientProvider client={client}>
+        <ExtensionConnectionsCard projectId={projectId} definitions={[connection]} />
+      </QueryClientProvider>
+    </ChakraProvider>,
+  );
+};
+
+test("a fixed endpoint shows only the token input and masks a saved token", () => {
+  const fixed = { ...definition, baseUrl: "https://analytics.example.test" };
+  const saved = renderConnection(fixed, true);
+  expect(saved).toContain('aria-label="API token"');
+  expect(saved).toContain('placeholder="****"');
+  expect(saved).toMatch(/<input[^>]*type="password"[^>]*value=""/);
+  expect(saved).not.toContain('placeholder="https://"');
+  expect(renderConnection(fixed, false)).not.toContain('placeholder="****"');
+  expect(renderConnection(definition, true)).toContain('placeholder="https://"');
+});
