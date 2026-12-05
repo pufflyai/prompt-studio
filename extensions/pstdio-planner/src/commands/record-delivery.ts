@@ -1,16 +1,18 @@
 import { type CommandContext, defineCommand, params } from "@pstdio/sdk/extensions";
 import { attemptId, selectedAttemptId } from "../data/attempt-identity";
 import { recordSubmittedMerge } from "../data/attempt-merges";
-import { readTicketAttempts } from "../data/attempt-queries";
+import { readTicketAttempts, readWorkspaceEvents } from "../data/attempt-queries";
 import { readRetiredWorkspaceIds } from "../data/attempt-retirement";
 import { attemptSelectionsCollection } from "../data/attempt-storage";
-import type { AttemptRecord, AttemptRevision } from "../data/attempt-types";
+import type { AttemptRecord } from "../data/attempt-types";
 import { findTicket } from "../data/resolve";
 import { readTicketDependencyClosure } from "../data/ticket-dependency-reads";
 import type { Ticket } from "../data/types";
 import { withWriteGuard } from "../data/write-guard";
 
 type GitContext = Pick<CommandContext, "process">;
+
+const latest = (attempt: AttemptRecord) => attempt.revisions.at(-1)!;
 
 const git = async (ctx: GitContext, path: string, args: string[]) => {
   const result = await ctx.process.run({ command: ["git", "-C", path, ...args] });
@@ -33,87 +35,125 @@ const resolveTargetBranch = async (ctx: GitContext, path: string, name: string) 
   throw new Error(`The target branch ${name} does not exist in the project repository.`);
 };
 
-// Old revision heads may no longer exist locally; they then deliver nothing.
+// A commit missing from this repository is not contained anywhere.
 const reaches = async (ctx: GitContext, path: string, ancestor: string, descendant: string) =>
   (await ctx.process.run({ command: ["git", "-C", path, "merge-base", "--is-ancestor", ancestor, descendant] }))
     .exitCode === 0;
 
-const isAncestor = async (ctx: GitContext, path: string, ancestor: string, descendant: string) => {
-  const result = await ctx.process.run({
-    command: ["git", "-C", path, "merge-base", "--is-ancestor", ancestor, descendant],
-  });
-  if (result.exitCode === 0) return true;
-  if (result.exitCode === 1) return false;
-  throw new Error(result.stderr.trim() || "Could not compare delivery commits.");
-};
-
-const readSubmittedAttempt = async (ctx: CommandContext, ticketId: string) => {
-  const attempts = (await readTicketAttempts(ctx.storage, [ticketId])).filter(
-    (attempt) => attempt.ticketId === ticketId && attempt.revisions.length,
-  );
-  const [selection, retired] = await Promise.all([
-    attemptSelectionsCollection(ctx.storage).get(ticketId),
+// Several attempts per ticket are possible; readiness uses the selected one, or every unretired one.
+const readSubmittedAttempts = async (ctx: CommandContext, ticketIds: string[]) => {
+  const attempts = (await readTicketAttempts(ctx.storage, ticketIds)).filter((attempt) => attempt.revisions.length);
+  const [selections, retired] = await Promise.all([
+    Promise.all(ticketIds.map((id) => attemptSelectionsCollection(ctx.storage).get(id))),
     readRetiredWorkspaceIds(ctx.storage, attempts.map(attemptId)),
   ]);
-  const candidates = attempts.filter(
-    (attempt) =>
-      !retired.has(attemptId(attempt)) && (!selection || attemptId(attempt) === selectedAttemptId(selection)),
-  );
+  return attempts.filter((attempt) => {
+    const selection = selections.find((value) => value?.ticketId === attempt.ticketId);
+    return !retired.has(attemptId(attempt)) && (!selection || attemptId(attempt) === selectedAttemptId(selection));
+  });
+};
+
+const readDeliveredAttempt = async (ctx: CommandContext, ticketId: string) => {
+  const candidates = await readSubmittedAttempts(ctx, [ticketId]);
   if (candidates.length === 0) throw new Error("The ticket has no submitted revision to deliver.");
   if (candidates.length > 1) throw new Error("The ticket has several submitted attempts. Select one first.");
   return candidates[0]!;
 };
 
-// The delivered revision can carry prerequisite code, either stacked below its base or merged in by
-// update-stack. Record every prerequisite whose current submission it delivers, and refuse base
-// commits that no submitted revision accounts for.
-const readDeliveredPrerequisites = async (
+// Readiness treats a head as integrated when it, or a merge recorded for it, is on the target.
+const integratedCheck = async (ctx: CommandContext, path: string, attempts: AttemptRecord[], mainline: string) => {
+  const events = await readWorkspaceEvents(ctx.storage, attempts.map(attemptId), "attempt_merged");
+  return async (head: string) => {
+    if (await reaches(ctx, path, head, mainline)) return true;
+    for (const event of events)
+      if (event.metadata.headSha === head && event.commitSha && (await reaches(ctx, path, event.commitSha, mainline)))
+        return true;
+    return false;
+  };
+};
+
+// The ticket's revision may sit on prerequisite revisions that are not on the target yet. Those are
+// delivered by the same merge; a superseded or unrelated base is not replayed.
+const readDeliveredStack = async (
   ctx: CommandContext,
   path: string,
   ticket: Ticket,
-  submitted: AttemptRevision,
+  attempt: AttemptRecord,
   mainline: string,
 ) => {
   const { tickets } = await readTicketDependencyClosure(ctx, ticket.id, ticket);
-  const delivered: AttemptRecord[] = [];
-  const submittedHeads: string[] = [];
-  for (const prerequisite of tickets) {
-    if (prerequisite.id === ticket.id) continue;
-    const attempt = await readSubmittedAttempt(ctx, prerequisite.id).catch(() => null);
-    if (!attempt) continue;
-    for (const revision of attempt.revisions)
-      if (await reaches(ctx, path, revision.headSha, submitted.headSha)) submittedHeads.push(revision.headSha);
-    const latest = attempt.revisions.at(-1)!.headSha;
-    if ((await reaches(ctx, path, latest, submitted.headSha)) && !(await reaches(ctx, path, latest, mainline)))
-      delivered.push(attempt);
+  const prerequisites = (
+    await readSubmittedAttempts(
+      ctx,
+      tickets.filter(({ id }) => id !== ticket.id).map(({ id }) => id),
+    )
+  ).filter((candidate) => candidate.ticketId !== ticket.id);
+  const integrated = await integratedCheck(ctx, path, [attempt, ...prerequisites], mainline);
+  const stack = [attempt];
+  let base = latest(attempt).baseSha;
+  while (!(await integrated(base))) {
+    const below = prerequisites.find((candidate) => latest(candidate).headSha === base && !stack.includes(candidate));
+    if (!below) break;
+    stack.push(below);
+    base = latest(below).baseSha;
   }
-  const unaccounted = await git(ctx, path, [
-    "rev-list",
-    "--max-count=1",
-    submitted.baseSha,
-    "--not",
-    mainline,
-    ...submittedHeads,
-  ]);
-  if (unaccounted)
-    throw new Error(
-      `${ticket.shorthand} was submitted on ${submitted.baseSha}, which contains commits that are neither on the target nor in a prerequisite's submitted revision.`,
-    );
-  return delivered;
+  // update-stack merges other prerequisites into a submitted revision. Its patch then carries them.
+  const carried: AttemptRecord[] = [];
+  for (const candidate of prerequisites) {
+    const head = latest(candidate).headSha;
+    if (stack.includes(candidate) || (await integrated(head))) continue;
+    for (const revision of stack.map(latest))
+      if ((await reaches(ctx, path, head, revision.headSha)) && !(await reaches(ctx, path, head, revision.baseSha))) {
+        carried.push(candidate);
+        break;
+      }
+  }
+  return { stack, carried };
 };
 
-// Merging the submitted revision into the target must give exactly the merged tree. Moved lines,
-// binary content and edits made while resolving the merge all change the tree.
-const verifyDeliveredTree = async (ctx: GitContext, path: string, head: string, mainline: string, merge: string) => {
-  const replayed = await ctx.process.run({
-    command: ["git", "-C", path, "merge-tree", "--write-tree", mainline, head],
-  });
-  if (replayed.exitCode > 1) throw new Error(replayed.stderr.trim() || "Could not replay the submitted changes.");
-  const merged = await git(ctx, path, ["rev-parse", `${merge}^{tree}`]);
-  if (replayed.exitCode === 1 || replayed.stdout.trim().split("\n")[0] !== merged)
-    throw new Error(
-      "The delivered changes differ from the submitted revision. Submit the rebased revision for review instead.",
-    );
+// Applying each submitted patch (base..head) to the target, oldest first, must give exactly the
+// merged tree. Moved lines, binary content, superseded code and merge-time edits all change it.
+const verifyDeliveredTree = async (
+  ctx: GitContext,
+  path: string,
+  stack: AttemptRecord[],
+  mainline: string,
+  merge: string,
+) => {
+  let onto = mainline;
+  let tree = "";
+  for (const [index, revision] of stack.map(latest).reverse().entries()) {
+    const replayed = await ctx.process.run({
+      command: [
+        "git",
+        "-C",
+        path,
+        "merge-tree",
+        "--write-tree",
+        "--merge-base",
+        revision.baseSha,
+        onto,
+        revision.headSha,
+      ],
+    });
+    if (replayed.exitCode > 1) throw new Error(replayed.stderr.trim() || "Could not replay the submitted changes.");
+    if (replayed.exitCode === 1) return false;
+    tree = replayed.stdout.trim().split("\n")[0]!;
+    if (index < stack.length - 1)
+      onto = await git(ctx, path, [
+        "-c",
+        "user.name=Planner",
+        "-c",
+        "user.email=planner@example.invalid",
+        "commit-tree",
+        tree,
+        "-p",
+        onto,
+        "-m",
+        "Replay submitted revision",
+      ]);
+  }
+  return tree === (await git(ctx, path, ["rev-parse", `${merge}^{tree}`]));
 };
 
 const deliveryParams = {
@@ -136,7 +176,7 @@ export const recordDeliveryCommand = defineCommand({
       throw new Error("Automation cannot record a delivery.");
     const ticket = await findTicket(ctx, input.ticket);
     if (!ticket) throw new Error(`Unknown ticket "${input.ticket}"`);
-    const { workspaceId } = await readSubmittedAttempt(ctx, ticket.id);
+    const { workspaceId } = await readDeliveredAttempt(ctx, ticket.id);
     return withWriteGuard(ctx, `attempt:${workspaceId}`, async () => {
       const home = await ctx.workspaces.getDefault();
       if (!home?.root_path) throw new Error("The project has no Git folder.");
@@ -144,33 +184,31 @@ export const recordDeliveryCommand = defineCommand({
       const target = await resolveTargetBranch(ctx, path, input.target);
       const rebased = await resolveCommit(ctx, path, input.rebasedSha, "rebased revision");
       const merge = await resolveCommit(ctx, path, input.mergeSha, "merge commit");
-      if (!(await isAncestor(ctx, path, merge, target)))
+      if (!(await reaches(ctx, path, merge, target)))
         throw new Error(`The merge commit is not reachable from the target ${input.target}.`);
       const [, mainline, ...merged] = (await git(ctx, path, ["rev-list", "--parents", "-n", "1", merge])).split(" ");
-      if (!mainline || !merged.includes(rebased) || (await isAncestor(ctx, path, rebased, mainline)))
+      if (!mainline || !merged.includes(rebased) || (await reaches(ctx, path, rebased, mainline)))
         throw new Error(
           "The merge commit does not merge the rebased revision into the target. Merge the rebased branch with git merge --no-ff and pass that merge commit.",
         );
       // Re-read inside the guard: a revision submitted meanwhile must not be recorded as delivered.
-      const attempt = await readSubmittedAttempt(ctx, ticket.id);
+      const attempt = await readDeliveredAttempt(ctx, ticket.id);
       if (attempt.workspaceId !== workspaceId) throw new Error("The ticket's submitted attempt changed. Try again.");
-      const submitted = attempt.revisions.at(-1)!;
-      await verifyDeliveredTree(ctx, path, submitted.headSha, mainline, merge);
-      const chain = [attempt, ...(await readDeliveredPrerequisites(ctx, path, ticket, submitted, mainline))];
-      for (const attempt of chain)
-        await recordSubmittedMerge(ctx, attempt, merge, {
-          rebasedSha: rebased,
-          target: input.target,
-          targetSha: target,
-          local: true,
-        });
+      const { stack, carried } = await readDeliveredStack(ctx, path, ticket, attempt, mainline);
+      if (!(await verifyDeliveredTree(ctx, path, stack, mainline, merge)))
+        throw new Error(
+          "The delivered changes differ from the submitted revisions. Submit the rebased revision for review instead.",
+        );
+      await recordSubmittedMerge(ctx, attempt, merge, { rebasedSha: rebased });
+      for (const prerequisite of [...stack.slice(1), ...carried])
+        await recordSubmittedMerge(ctx, prerequisite, merge, { deliveredWith: attemptId(attempt) });
       return {
         ticket: ticket.shorthand,
         workspaceId,
-        submittedSha: submitted.headSha,
+        submittedSha: latest(attempt).headSha,
         rebasedSha: rebased,
         mergeSha: merge,
-        deliveredTickets: chain.map((attempt) => attempt.ticketShorthand),
+        deliveredTickets: [...stack, ...carried].map((value) => value.ticketShorthand),
       };
     });
   },

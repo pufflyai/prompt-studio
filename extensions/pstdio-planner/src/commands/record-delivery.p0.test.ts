@@ -415,3 +415,86 @@ test("a local delivery accepts a stack on an earlier revision of a prerequisite 
     await f.cleanup();
   }
 }, 20_000);
+
+test("a local delivery refuses code from a superseded prerequisite revision", async () => {
+  const f = await stackSubmissionFixture();
+  try {
+    await f.ticket("Root");
+    await f.ticket("Parent", ["Root"]);
+    await f.git("checkout", "-b", "root-first");
+    const first = await f.commit("debug-superseded.txt");
+    await f.git("checkout", "-b", "parent");
+    const parent = await f.commit("parent.txt");
+    await f.git("checkout", "-b", "root-second", f.base);
+    const second = await f.commit("root.txt");
+    await putSubmitted(f, "Root", [revision(f.base, first), revision(f.base, second)]);
+    await putSubmitted(f, "Parent", [revision(first, parent)]);
+    await f.git("checkout", "main");
+    await f.git("merge", "--no-ff", "--no-edit", "root-second");
+    await f.git("checkout", "-b", "parent-rebased", "parent");
+    await f.git("rebase", "main");
+    const rebased = await f.git("rev-parse", "HEAD");
+    await f.git("checkout", "main");
+    await f.git("merge", "--no-ff", "--no-edit", "parent-rebased");
+    await expectProcessFailure(
+      recordDeliveryCommand.run(f.ctx, {
+        ticket: "Parent",
+        rebasedSha: rebased,
+        mergeSha: await f.git("rev-parse", "HEAD"),
+        target: "main",
+      }),
+      "differ from the submitted revision",
+    );
+  } finally {
+    await f.cleanup();
+  }
+}, 20_000);
+
+test("a local delivery accepts a clean dependent of a prerequisite whose delivery resolved a conflict", async () => {
+  const f = await stackSubmissionFixture();
+  try {
+    await f.ticket("Root");
+    await f.ticket("Parent", ["Root"]);
+    await f.ticket("Child", ["Parent"]);
+    await Bun.write(`${f.path}/shared.txt`, "original");
+    await f.git("add", "shared.txt");
+    await f.git("commit", "-m", "shared");
+    const base = await f.git("rev-parse", "HEAD");
+    await f.git("checkout", "-b", "root-first");
+    await Bun.write(`${f.path}/shared.txt`, "root");
+    await f.git("commit", "-am", "root");
+    const first = await f.git("rev-parse", "HEAD");
+    await f.git("checkout", "-b", "parent");
+    const parent = await f.commit("parent.txt");
+    await f.git("checkout", "main");
+    await Bun.write(`${f.path}/shared.txt`, "main");
+    await f.git("commit", "-am", "main");
+    await f.git("checkout", "-b", "root-second");
+    await Bun.write(`${f.path}/shared.txt`, "main and root");
+    await f.git("commit", "-am", "root resolved");
+    const second = await f.git("rev-parse", "HEAD");
+    await putSubmitted(f, "Root", [revision(base, first), revision(base, second)]);
+    await putSubmitted(f, "Parent", [revision(first, parent)]);
+    await f.git("checkout", "main");
+    await f.git("merge", "--no-ff", "--no-edit", "root-second");
+    await f.git("checkout", "-b", "parent-rebased", "parent");
+    await f.git("rebase", "--onto", "main", first);
+    const rebased = await f.git("rev-parse", "HEAD");
+    await f.git("checkout", "main");
+    await f.git("merge", "--no-ff", "--no-edit", "parent-rebased");
+    const merge = await f.git("rev-parse", "HEAD");
+
+    const recorded = await recordDeliveryCommand.run(f.ctx, {
+      ticket: "Parent",
+      rebasedSha: rebased,
+      mergeSha: merge,
+      target: "main",
+    });
+    expect(recorded.deliveredTickets).toEqual(["Parent"]);
+    expect(await attemptReadinessCommand.run(f.ctx, { ticket: "Child", base: merge })).toMatchObject({
+      mode: "main",
+    });
+  } finally {
+    await f.cleanup();
+  }
+}, 20_000);
