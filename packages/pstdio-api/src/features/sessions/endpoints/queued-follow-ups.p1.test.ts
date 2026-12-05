@@ -151,12 +151,11 @@ test("a long reorder is one revision-guarded change and a stale removal preserve
       }),
     });
     expect(response.status).toBe(200);
-    expect((await queue.listPendingBySession(session.id)).map((entry) => [entry.prompt, entry.model])).toEqual([
-      ["B", "B"],
-      ["C", "C"],
-      ["D", "D"],
-      ["A", "A"],
-    ]);
+    expect(
+      (await queue.listPendingBySession(session.id)).map((entry) => [entry.prompt, entry.model, entry.revision]),
+    ).toEqual(
+      [entries[1], entries[2], entries[3], entries[0]].map((entry) => [entry.prompt, entry.model, entry.revision]),
+    );
     const stale = await handle.app.request(`${path}/${source.queue_position}?expectedRevision=${source.revision}`, {
       method: "DELETE",
     });

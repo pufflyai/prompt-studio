@@ -11,9 +11,12 @@ export const createChatPendingSubmission = (
   queued: ChatQueuedRequest[],
   queue: boolean,
   sequence = 0,
+  direct = false,
 ) => ({
   sequence,
   queue,
+  direct,
+  deliveryId: undefined as string | undefined,
   failure: undefined as string | undefined,
   unresolved: undefined as UnresolvedSubmissionError | undefined,
   failureDismissed: false,
@@ -44,8 +47,19 @@ export const createChatPendingSubmission = (
 });
 export type ChatPendingSubmission = ReturnType<typeof createChatPendingSubmission>;
 
-const failedSubmissionMessage = (item: ChatPendingSubmission): SessionMessage =>
-  item.unresolved ? item.message : { ...item.message, delivery: "unsent" };
+const failedSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[] => {
+  // The composer recovery holds an unconfirmed direct draft without adding a transcript copy.
+  if (item.direct) return [];
+  return [item.unresolved ? item.message : { ...item.message, delivery: "unsent" }];
+};
+
+const pendingSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[] => {
+  if (item.direct) {
+    // The stream may already show the held delivery while its request is still in flight.
+    return item.deliveryId ? [item.message] : [];
+  }
+  return [item.message, { id: `${item.message.id}-loading`, role: "assistant", parts: [{ type: "loading" }] }];
+};
 
 /** Presentation is separate from canonical indexes so live patches never address optimistic rows. */
 export const createChatSubmissionPresentation = () => {
@@ -98,7 +112,7 @@ export const createChatSubmissionPresentation = () => {
     const waiting: ChatPendingSubmission[] = [...queue.pending];
     for (const item of [...queue.transcript, ...queue.pending.filter((item) => item.failure)]) {
       if (item.failure) {
-        present.push(failedSubmissionMessage(item));
+        present.push(...failedSubmissionMessages(item));
         continue;
       }
       const accepted = canonical.find(
@@ -113,11 +127,7 @@ export const createChatSubmissionPresentation = () => {
         if (!item.accepted) waiting.push(item);
       } else {
         waiting.push(item);
-        present.push(item.message, {
-          id: `${item.message.id}-loading`,
-          role: "assistant",
-          parts: [{ type: "loading" }],
-        });
+        present.push(...pendingSubmissionMessages(item));
       }
     }
     previous = present;

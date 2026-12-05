@@ -1,15 +1,17 @@
 import { IconButton, type IconButtonProps, Kbd } from "@chakra-ui/react";
 import { ArrowUp, Pause } from "lucide-react";
+import { PaletteShortcut } from "@/components/command-palette/palette-shortcut";
 import { Tooltip } from "@/components/primitives/tooltip";
 
 export interface SendButtonProps extends IconButtonProps {
   shortcut?: string;
+  directShortcut?: boolean;
   title?: string;
   canInterrupt: boolean;
 }
 
 export const SendButton = (props: SendButtonProps) => {
-  const { title, shortcut, canInterrupt, ...rest } = props;
+  const { title, shortcut, directShortcut, canInterrupt, ...rest } = props;
   const ariaLabel = rest["aria-label"] ?? title;
 
   const icon = canInterrupt ? (
@@ -35,6 +37,11 @@ export const SendButton = (props: SendButtonProps) => {
     const tooltipContent = shortcut ? (
       <>
         {title} <Kbd fontSize="xs">{shortcut}</Kbd>
+        {directShortcut && (
+          <div>
+            Send directly <PaletteShortcut binding="Mod+Enter" />
+          </div>
+        )}
       </>
     ) : (
       title

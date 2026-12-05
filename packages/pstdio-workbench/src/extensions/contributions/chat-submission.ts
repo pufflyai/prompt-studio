@@ -1,12 +1,37 @@
 import type { ChatDraft, ChatRendererAction, ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import { UnresolvedSubmissionError } from "@pstdio/ui";
+import type { QueuedSteeringResult } from "pstdio-api-contracts";
 import { discardPendingChatSubmission } from "./chat-draft-restoration";
 import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatPendingSubmission, createChatPendingSubmission } from "./chat-pending-submission";
 
 type Submit = Extract<ChatRendererAction, { type: "submit" }>;
+type DirectDelivery = Exclude<QueuedSteeringResult, { status: "rejected" }>;
+export type DirectChatSubmission = () => Promise<QueuedSteeringResult>;
 type Handler = (action: ChatRendererAction) => Promise<unknown>;
 export type TrackChatSubmission = <T>(action: Submit, execute: () => Promise<T>, discard: () => void) => Promise<T>;
+
+const deliverDirectly = async (send: DirectChatSubmission, record: (result: DirectDelivery) => void) => {
+  const result = await send();
+  if (result.status === "rejected") throw new Error(result.message);
+  // The server has saved both accepted and uncertain deliveries under this exact ID.
+  record(result);
+  return {};
+};
+
+const deliveryMessage = (delivery?: DirectDelivery) =>
+  delivery?.status === "uncertain" ? { error: delivery.message } : {};
+
+const acceptPendingDelivery = (
+  current: ChatPendingSubmission[] | undefined,
+  id: string | undefined,
+  terminal: boolean | undefined,
+  deliveryId: string | undefined,
+) =>
+  current?.flatMap((item) => {
+    if (item.message.id !== id) return [item];
+    return terminal ? [] : [{ ...item, accepted: true, deliveryId }];
+  });
 
 const withoutSentAttachments = (draft: ChatDraft, sentAttachments: ChatDraft["attachments"]) => {
   const sent = new Set(sentAttachments.map((attachment) => attachment.id));
@@ -38,12 +63,17 @@ export const createChatSubmissionRunner = (input: {
   fail(error: unknown): void;
   trackSubmission?: TrackChatSubmission;
 }) => {
-  let submission: Promise<void> | undefined;
+  let submission: Promise<undefined> | undefined;
   let sequence = 0;
-  return (action: Submit, handler: Handler, invocation?: Pick<typeof input, "execute" | "changeDraft">) => {
+  return (
+    action: Submit,
+    handler: Handler,
+    invocation?: Pick<typeof input, "execute" | "changeDraft"> & { directSend?: DirectChatSubmission },
+  ) => {
     if (submission) return submission;
     const source = { ...input, ...invocation };
     const before = source.read();
+    const directSend = source.directSend;
     const retained = before.pending?.find((item) => item.unresolved?.recovery.isRetained());
     if (retained) return Promise.reject(retained.unresolved);
     sequence = Math.max(sequence, ...(before.pending ?? []).map((item) => item.sequence));
@@ -52,8 +82,9 @@ export const createChatSubmissionRunner = (input: {
           action,
           before.conversation.messages ?? [],
           before.conversation.queuedFollowUps ?? [],
-          Boolean(before.conversation.streaming),
+          Boolean(before.conversation.streaming) && !directSend,
           ++sequence,
+          Boolean(directSend),
         )
       : undefined;
     // Sending a returned message again replaces its failed copy.
@@ -69,7 +100,11 @@ export const createChatSubmissionRunner = (input: {
     source.publish({ sending: true, pending: [...(kept ?? []), ...(pending ? [pending] : [])] });
     transferSentAttachments(source.read().draft, pending, source.changeDraft);
     const submittedEdits = source.read().edits;
-    const execute = () => source.execute(action, handler);
+    let delivery: DirectDelivery | undefined;
+    const record = (result: DirectDelivery) => {
+      delivery = result;
+    };
+    const execute = () => source.execute(action, directSend ? () => deliverDirectly(directSend, record) : handler);
     const discard = () => {
       if (pending && source.read().active !== false) discardPendingChatSubmission(source, pending.message.id);
     };
@@ -86,12 +121,11 @@ export const createChatSubmissionRunner = (input: {
             (!pending?.queue && result.snapshot.messages !== undefined && result.snapshot.streaming === false));
         source.publish({
           sending: false,
-          pending: current.pending?.flatMap((item) => {
-            if (item.message.id !== pending?.message.id) return [item];
-            return terminal ? [] : [{ ...item, accepted: true }];
-          }),
+          ...deliveryMessage(delivery),
+          pending: acceptPendingDelivery(current.pending, pending?.message.id, terminal, delivery?.deliveryId),
         });
         if (!action.questionResponse && source.read().edits === submittedEdits) source.changeDraft({ text: "" });
+        return undefined;
       })
       .catch((error) => {
         const current = source.read();

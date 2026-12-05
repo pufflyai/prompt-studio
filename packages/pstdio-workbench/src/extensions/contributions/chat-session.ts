@@ -11,7 +11,7 @@ import { createChatSessionDraft } from "./chat-session-draft";
 import { watchChatSession } from "./chat-session-watch";
 import { createChatSnapshot } from "./chat-snapshot";
 import { createChatProjection } from "./chat-stream-paint";
-import { createChatSubmissionRunner, type TrackChatSubmission } from "./chat-submission";
+import { createChatSubmissionRunner, type DirectChatSubmission, type TrackChatSubmission } from "./chat-submission";
 import { createChatSubmissionHandoff } from "./chat-submission-handoff";
 
 export interface ChatSessionInput {
@@ -273,7 +273,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     changeDraft: drafts.change,
     fail,
   });
-  const run = (action: ChatRendererAction, handler = input.action) => {
+  const run = (action: ChatRendererAction, handler = input.action, directSend?: DirectChatSubmission) => {
     if (retired) return Promise.reject(new Error("Chat authority is closed"));
     const work = input.captureWork?.() ?? (<T>(run: () => Promise<T>) => run());
     const release = pin();
@@ -286,7 +286,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     };
     const running = work<Awaited<ReturnType<typeof execute>> | undefined>(() =>
       action.type === "submit"
-        ? submit(action, handler, { execute: admittedExecute, changeDraft: admittedChange }).then(() => undefined)
+        ? submit(action, handler, { execute: admittedExecute, changeDraft: admittedChange, directSend })
         : trackChatActionExecution(
             input.actionOperations,
             action,

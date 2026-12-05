@@ -17,7 +17,7 @@ interface QueuedFollowUpRowProps {
   editing: boolean;
   readOnly?: boolean;
   onEdit?: (item: QueuedFollowUp) => void;
-  onRemove?: (id: string) => void;
+  onRemove?: (id: string, item: QueuedFollowUp) => void;
 }
 const QueuedFollowUpText = (props: {
   item: QueuedFollowUp;
@@ -26,7 +26,6 @@ const QueuedFollowUpText = (props: {
 }) => {
   const { item, destination, unavailableReason } = props;
   const details = [
-    item.sending ? "Sending…" : null,
     item.model,
     ...Object.values(item.params ?? {}).map(String),
     ...(item.attachments?.map((attachment) => attachment.name) ?? []),
@@ -72,7 +71,6 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
       data-combine-target={destination === "combine" && !unavailableReason}
       data-queued-follow-up-id={item.id}
       data-read-only={readOnly || undefined}
-      aria-busy={item.sending || undefined}
       onPointerEnter={reveal}
       onPointerLeave={() => {
         exit.current = setTimeout(() => setHovered(false), 150);
@@ -130,7 +128,7 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
             variant="destructive-ghost"
             onClick={(event) => {
               event.stopPropagation();
-              onRemove(item.id);
+              onRemove(item.id, item);
             }}
           >
             <Trash2 size={14} />
