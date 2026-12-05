@@ -77,6 +77,7 @@ export const runReviewCommand = defineCommand({
         startedAt: timestamp,
         completedAt: null,
         supersedesReviewId: null,
+        ...(commandParams.harness ? { harness: commandParams.harness } : {}),
       };
       const anchors: ResourceAnchor[] = [
         {

@@ -67,6 +67,8 @@ const setup = async (attempt: AttemptRecord, statuses: Record<string, string>) =
   return { storage, ctx, followups, sessions };
 };
 
+const reviewHarness = { harnessId: "codex", model: "example-model", params: { effort: "high" } };
+
 describe("reconcileAttemptCommand", () => {
   test("resumes the same implementation session once after a disconnect", async () => {
     const fixture = await setup(baseAttempt("implementing"), { "implementation-1": "disconnected" });
@@ -121,6 +123,7 @@ describe("reconcileAttemptCommand", () => {
         ],
       },
     ];
+    attempt.revisions[0]!.reviews[0]!.harness = reviewHarness;
     const fixture = await setup(attempt, { "review-session-1": "disconnected" });
 
     const result = await reconcileAttemptCommand.run(fixture.ctx, commandParamsFor(fixture.ctx));
@@ -131,7 +134,7 @@ describe("reconcileAttemptCommand", () => {
       expect.objectContaining({ id: "review-1", state: "disconnected" }),
       expect.objectContaining({ sessionId: "review-retry-1", state: "started", supersedesReviewId: "review-1" }),
     ]);
-    expect(fixture.sessions).toEqual([expect.objectContaining({ originalSessionId: "review-session-1" })]);
+    expect(fixture.sessions).toMatchObject([{ originalSessionId: "review-session-1", harness: reviewHarness }]);
   });
 
   test("reattaches one retry session when persistence fails after launch", async () => {

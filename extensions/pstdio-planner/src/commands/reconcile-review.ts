@@ -122,6 +122,7 @@ const retryReview = async (ctx: CommandContext, attempt: AttemptRecord, review: 
   const session = await ctx.sessions.create({
     workspaceId: attempt.workspaceId,
     originalSessionId: review.sessionId ?? undefined,
+    harness: review.harness,
     title: `Retry review: ${attempt.ticketShorthand} revision ${revision.revision}`,
     anchors,
     prompt: await renderOwnedTemplate(ctx, "review-code", {

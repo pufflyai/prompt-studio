@@ -64,6 +64,12 @@ export const plannerTemplateAssets = [
     type: "prompt",
     path: "templates/prompts/refine-ticket.prompt.md",
   },
+  {
+    id: "adversarial-review",
+    title: "Adversarial review",
+    type: "prompt",
+    path: "templates/prompts/adversarial-review.prompt.md",
+  },
   { id: "review-code", title: "Review code", type: "prompt", path: "templates/prompts/review-code.prompt.md" },
   {
     id: "commit-message",
