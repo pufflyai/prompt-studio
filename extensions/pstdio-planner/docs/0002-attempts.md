@@ -102,7 +102,7 @@ A prerequisite can also reach the target outside Planner, for example by rebasin
 pst pstdio.planner record-delivery --ticket <prerequisite> --rebased-sha <rebased-head> --merge-sha <merge-commit> --target <branch>
 ```
 
-Planner checks that the merge commit is reachable from the target, that it merges the rebased revision into the target, and that the rebased changes match the submitted revision's changes. No pull request is needed. When conflict resolution changed the reviewed patch, the command refuses: submit the rebased revision for review instead. Once recorded, `attempt-readiness` and `update-stack` treat the prerequisite as integrated, so a dependent workspace can move its base to the target without replaying the old branch. Dependency links stay unchanged.
+Planner checks that the merge commit is reachable from the target, that it merges the rebased revision into the target, and that the changes the merge adds to the target match the submitted revision's changes. No pull request is needed. Automations cannot record a delivery. When conflict resolution in the rebase or the merge changed the reviewed patch, the command refuses: submit the rebased revision for review instead. Once recorded, `attempt-readiness` and `update-stack` treat the prerequisite as integrated, so a dependent workspace can move its base to the target without replaying the old branch. Dependency links stay unchanged.
 
 Answering a review request does not change Git. After an answer, the owner must check the actual files and dependency commits. If the same missing-code blocker remains, repair the stack before resuming implementation rather than repeating the request.
 

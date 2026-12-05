@@ -136,3 +136,64 @@ test("a local delivery needs a target-reachable merge of the reviewed changes", 
     await f.cleanup();
   }
 });
+
+test("a local delivery refuses changes made in the merge commit or an unrelated merge", async () => {
+  const f = await rebasedLocalDelivery();
+  try {
+    await f.git("checkout", "-b", "amended", "main~1");
+    await f.git("merge", "--no-ff", "--no-commit", f.rebased);
+    await Bun.write(`${f.path}/merge-edit.txt`, "merge-edit.txt");
+    await f.git("add", "merge-edit.txt");
+    await f.git("commit", "--no-edit");
+    const amended = await f.git("rev-parse", "HEAD");
+    await expectProcessFailure(
+      recordDeliveryCommand.run(f.ctx, { ticket: "Parent", rebasedSha: f.rebased, mergeSha: amended, target: amended }),
+      "differ from the submitted revision",
+    );
+
+    await f.git("checkout", "-b", "unrelated", "main");
+    await f.git("checkout", "-b", "side");
+    await f.commit("side.txt");
+    await f.git("checkout", "unrelated");
+    await f.git("merge", "--no-ff", "--no-edit", "side");
+    const unrelated = await f.git("rev-parse", "HEAD");
+    await expectProcessFailure(
+      recordDeliveryCommand.run(f.ctx, {
+        ticket: "Parent",
+        rebasedSha: f.rebased,
+        mergeSha: unrelated,
+        target: unrelated,
+      }),
+      "does not merge the rebased revision",
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("a local delivery compares binary content", async () => {
+  const f = await stackSubmissionFixture();
+  try {
+    await f.git("checkout", "-b", "binary");
+    await Bun.write(`${f.path}/image.bin`, new Uint8Array([0, 1, 2, 3]));
+    await f.git("add", "image.bin");
+    await f.git("commit", "-m", "binary");
+    const submitted = await f.git("rev-parse", "HEAD");
+    await putAttempt(f.storage, { ...f.attempt, revisions: [revision(f.base, submitted)] });
+    await f.git("checkout", "-b", "binary-changed", f.base);
+    await Bun.write(`${f.path}/image.bin`, new Uint8Array([0, 9, 9, 3]));
+    await f.git("add", "image.bin");
+    await f.git("commit", "-m", "binary");
+    const changed = await f.git("rev-parse", "HEAD");
+    await f.git("checkout", "main");
+    await f.commit("main-update.txt");
+    await f.git("merge", "--no-ff", "--no-edit", "binary-changed");
+    const merge = await f.git("rev-parse", "HEAD");
+    await expectProcessFailure(
+      recordDeliveryCommand.run(f.ctx, { ticket: "Child", rebasedSha: changed, mergeSha: merge, target: "main" }),
+      "differ from the submitted revision",
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
