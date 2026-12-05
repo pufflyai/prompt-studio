@@ -622,10 +622,10 @@ Panel pages can set `main.fixedTabs` to keep their declared static slots open. E
 the additive API 0.6.3 step, after the released API 0.6.2 in 0.50.0. Older hosts ignore the folder and give the
 project a managed folder.
 
-*Updated at: 2026-12-01*
-
 ## Queue drop placement (API 0.6.4)
 
 Native chat queue move actions can include an optional `placement` of `before` or `after`
 relative to `target`. This identifies the intended drop edge when the saved queue order
 changes during a drag. Existing providers and older hosts can use `direction` and `steps`.
+
+*Updated at: 2026-12-05*
