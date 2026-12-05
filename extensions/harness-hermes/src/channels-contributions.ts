@@ -101,6 +101,14 @@ async function queryChannels(ctx: ExtensionContextBase): Promise<ControlsQueryRe
       defaultValue: supervision.instructions,
     },
     {
+      id: "projectNotes",
+      name: "Project memory",
+      description: "Facts to retain across conversations and Hermes instances.",
+      type: "text",
+      singleLine: false,
+      defaultValue: supervision.projectNotes,
+    },
+    {
       id: "intervalMinutes",
       name: "Check every (minutes)",
       type: "number",
@@ -115,6 +123,7 @@ async function queryChannels(ctx: ExtensionContextBase): Promise<ControlsQueryRe
       values: {
         supervise: supervision.enabled,
         instructions: supervision.instructions,
+        projectNotes: supervision.projectNotes,
         intervalMinutes: supervision.intervalMinutes,
       },
     };
@@ -192,6 +201,7 @@ async function queryChannels(ctx: ExtensionContextBase): Promise<ControlsQueryRe
     values: {
       supervise: supervision.enabled,
       instructions: supervision.instructions,
+      projectNotes: supervision.projectNotes,
       intervalMinutes: supervision.intervalMinutes,
       allowedUsers: state.allowedUsers,
       homeChannel: state.homeChannel,
@@ -237,11 +247,13 @@ async function applySupervision(ctx: ExtensionContextBase, values: Record<string
   const current = await readSupervision(ctx);
   const next = {
     enabled: values.supervise === true,
+    projectNotes: typeof values.projectNotes === "string" ? values.projectNotes : current.projectNotes,
     instructions: typeof values.instructions === "string" ? values.instructions : current.instructions,
     intervalMinutes: typeof values.intervalMinutes === "number" ? values.intervalMinutes : current.intervalMinutes,
   };
   if (
     next.enabled === current.enabled &&
+    next.projectNotes === current.projectNotes &&
     next.instructions === current.instructions &&
     next.intervalMinutes === current.intervalMinutes
   )

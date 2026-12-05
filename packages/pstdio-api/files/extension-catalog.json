@@ -131,7 +131,7 @@
     {
       "installName": "harness-hermes",
       "displayName": "Hermes",
-      "description": "Hermes Agent for Prompt Studio: the Hermes harness, a project page with Hermes's Activity and sessions, Slack, and project supervision by Hermes.",
+      "description": "Run the project Supervisor and Hermes sessions on a local gateway, a remote server or Prompt Studio Cloud.",
       "origin": {
         "kind": "git",
         "url": "https://github.com/pufflyai/prompt-studio",
@@ -141,7 +141,7 @@
       "publisher": "pstdio",
       "default": false,
       "extensionId": "pstdio.harness-hermes",
-      "icon": "Feather"
+      "icon": "./assets/icon.svg"
     },
     {
       "installName": "harness-copilot",

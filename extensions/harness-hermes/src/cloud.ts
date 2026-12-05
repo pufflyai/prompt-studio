@@ -3,12 +3,13 @@ import {
   type ExtensionConnectionRequest,
   type ExtensionConnectionsApi,
   type JsonValue,
+  l10n,
 } from "@pstdio/sdk/extensions";
 import type { HermesServerTransport } from "./remote";
 
 export const cloudController = defineConnection({
   id: "pocketcoder",
-  label: "Prompt Studio Cloud (PocketCoder)",
+  label: l10n("connection.cloud", "Prompt Studio Cloud (PocketCoder)"),
   transport: "http",
   auth: { type: "bearer" },
   allowedMethods: ["GET", "POST"],

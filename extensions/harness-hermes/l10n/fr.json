@@ -1,0 +1,10 @@
+{
+  "hermes.title": "Superviseur",
+  "connection.server": "Hermes distant",
+  "connection.local": "Passerelle Hermes locale",
+  "connection.cloud": "Prompt Studio Cloud (PocketCoder)",
+  "harness.hermes": "Hermes",
+  "params.target": "Exécuter sur",
+  "views.channels": "Hermes",
+  "resourceKinds.hermes.label": "Hermes"
+}

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 import { join, resolve } from "node:path";
+import { openSupervisor } from "./browser";
 import { startController } from "./controller";
-import { startTestModel } from "./model";
+import { startTestModel, waitingModels } from "./model";
 
 const ext = resolve(import.meta.dir, "..");
 const scratch = await mkdtemp("/workspace/hermes-live-");
@@ -17,7 +19,7 @@ const portProbe = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() 
 const apiPort = portProbe.port;
 portProbe.stop();
 const api = `http://127.0.0.1:${apiPort}`;
-const apiKey = crypto.randomUUID();
+let apiKey: string = crypto.randomUUID();
 const key = crypto.randomUUID();
 const env = {
   ...process.env,
@@ -37,6 +39,8 @@ let server: ReturnType<typeof Bun.spawn> | undefined;
 let controller: Awaited<ReturnType<typeof startController>> | undefined;
 let tls: ReturnType<typeof Bun.serve> | undefined;
 let projectId: string;
+const ticketTitle = `Release-check-${crypto.randomUUID()}`;
+let dashboard: Awaited<ReturnType<typeof openSupervisor>>;
 async function command(command: string[], cwd = project) {
   const child = Bun.spawn(command, { cwd, env, stdout: "pipe", stderr: "pipe" });
   const [out, err, code] = await Promise.all([
@@ -124,7 +128,10 @@ async function startGateway(name: string, port: number) {
   return url;
 }
 async function exercise(target: string, expected: string) {
-  const connection = JSON.parse(await hermes("instance", "connect", "--target", target));
+  await dashboard.connect(
+    { local: "Local Hermes", server: "Remote Hermes", cloud: "Prompt Studio Cloud" }[target] ?? target,
+  );
+  const connection = JSON.parse(await hermes("read"));
   assert.equal(connection.target, target);
   const nonce = `hermes-${crypto.randomUUID()}`;
   const args = ["--conversation", `e2e-${nonce}`];
@@ -139,6 +146,16 @@ async function exercise(target: string, expected: string) {
     return page.activity.some(
       (row: { replyToId: string; body: string }) =>
         row.replyToId === post.entryId && row.body.includes(`${expected} remembers ${activityNonce}`),
+    );
+  });
+  const projectQuestion = JSON.parse(
+    await hermes("activity", "post", "--message", "Which release-check ticket is on the project board?"),
+  );
+  await waitReady(`${target} project ticket context`, async () => {
+    const page = JSON.parse(await hermes("read"));
+    return page.activity.some(
+      (row: { replyToId: string; body: string }) =>
+        row.replyToId === projectQuestion.entryId && row.body.includes(ticketTitle),
     );
   });
   const sessionNonce = `hermes-${crypto.randomUUID()}`;
@@ -164,7 +181,15 @@ async function exercise(target: string, expected: string) {
   await waitReady(`${target} session`, () => replied(1));
   await pst("sessions", "follow-up", "--id", sessionId, "--prompt", "What did I ask you to remember?");
   await waitReady(`${target} session follow-up`, () => replied(2));
-  console.log(`PASS ${target} · installed Supervisor · authenticated gateway · first turn and follow-up`);
+  await pst("sessions", "follow-up", "--id", sessionId, "--prompt", "Wait for the cancellation probe");
+  await waitReady(`${target} running turn`, async () => waitingModels.has(expected));
+  await pst("sessions", "stop", "--id", sessionId);
+  await waitReady(`${target} cancellation`, async () =>
+    /Status:\s+cancelled/i.test(await pst("sessions", "view", "--id", sessionId)),
+  );
+  console.log(
+    `PASS ${target} · installed Supervisor · authenticated gateway · Activity reply · session follow-up and cancellation`,
+  );
 }
 
 try {
@@ -189,17 +214,28 @@ try {
     `subjectAltName=IP:${hostIp}`,
   ]);
   const log = Bun.file(join(scratch, "host.log"));
-  server = Bun.spawn([cli, "serve", "--foreground", "--port", String(apiPort), "--host", "127.0.0.1"], {
-    env,
-    cwd: project,
-    stdout: log,
-    stderr: log,
-  });
+  server = Bun.spawn(
+    [cli, "serve", "--foreground", "--owner", "persistent", "--port", String(apiPort), "--host", "127.0.0.1"],
+    {
+      env,
+      cwd: project,
+      stdout: log,
+      stderr: log,
+    },
+  );
   await waitReady("Prompt Studio", async () => (await fetch(`${api}/healthz`)).ok);
+  const descriptor = await Bun.file(join(env.PSTDIO_HOME, "runtime.json")).json();
+  assert.equal(descriptor.pid, server.pid);
+  apiKey = descriptor.token;
+  env.PSTDIO_API_TOKEN = apiKey;
   await pst("projects", "create", "Hermes connection test", "--path", project);
   projectId = (await Bun.file(join(project, ".pstdio/config.json")).json()).project_id;
+  const plannerPath = join(ext, "..", "pstdio-planner");
+  await pst("extensions", "add", existsSync(plannerPath) ? plannerPath : "pstdio.planner");
+  await pst("pstdio.planner", "create-ticket", "--title", ticketTitle);
   await pst("extensions", "add", ext);
   await pst("extensions", "check");
+  dashboard = await openSupervisor(api, apiKey, projectId);
   for (const target of (process.env.HERMES_E2E_TARGETS ?? "local,server,cloud").split(",")) {
     try {
       if (target === "local") {
@@ -240,7 +276,7 @@ try {
           }
           if (status.state === "ready") break;
           if (!["queued", "provisioning", "connected"].includes(status.state) || Date.now() > deadline)
-            throw new Error("Cloud deployment: " + JSON.stringify(status));
+            throw new Error(`Cloud deployment: ${JSON.stringify(status)}`);
           await Bun.sleep(1000);
         }
         await exercise(target, "cloud-e2e");
@@ -259,6 +295,7 @@ try {
     await hermes("cloud", "stop").catch(() => {});
     await controller.close();
   }
+  await dashboard?.close();
   server?.kill("SIGKILL");
   await server?.exited;
   tls?.stop(true);

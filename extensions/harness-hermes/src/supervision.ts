@@ -4,6 +4,7 @@ import { hermesResource } from "./page/resource";
 
 const defaults = {
   enabled: false,
+  projectNotes: "",
   instructions: "Dispatch ready tickets within the project limits and report blocked work.",
   intervalMinutes: 60,
 };
@@ -26,9 +27,10 @@ export async function saveSupervision(ctx: ExtensionContextBase, config: Config)
 }
 
 const planner = commandRef.forExtension({ publisher: "pstdio", name: "planner" });
-const nextTickets = planner<
+export const nextTickets = planner<
   { limit: number },
   {
+    enabled: boolean;
     tickets: Array<{ ticket: string; title: string; action: string }>;
     capacity: { limit: number; running: number };
     waiting: unknown[];
@@ -47,6 +49,7 @@ const wake = defineCommand({
     if (!config.enabled) return { state: "off" };
     const next = await ctx.commands.execute(nextTickets, { params: { limit: 20 } });
     if (!next.ok) throw new Error(next.reason ?? "Could not read the project's Planner.");
+    if (next.value.enabled) return { state: "paused", reason: "Planner Auto Build is active" };
     const { capacity, tickets, waiting } = next.value;
     if ((!tickets.length && !waiting.length) || capacity.running >= capacity.limit) return { state: "sleeping" };
     const answer = await askHermes(ctx, {
@@ -55,6 +58,7 @@ const wake = defineCommand({
       message: [
         `You supervise project ${ctx.project.name}. Reason for this check: ${reason}.`,
         `Standing instructions: ${config.instructions}`,
+        `Project notes: ${config.projectNotes}`,
         "Select ready work from the Planner snapshot. Reply as JSON with dispatch (an array of ticket numbers) and summary (a sentence for the person). Prompt Studio rechecks eligibility and dispatches the selected tickets.",
         JSON.stringify({ capacity, tickets, waiting: waiting.slice(0, 20) }),
       ].join("\n"),
@@ -109,12 +113,14 @@ const configure = defineCommand({
   params: {
     enabled: params.boolean({ required: true }),
     instructions: params.text(),
+    projectNotes: params.text(),
     intervalMinutes: params.number(),
   },
   async run(ctx, input) {
     const current = await readSupervision(ctx);
     await saveSupervision(ctx, {
       enabled: input.enabled,
+      projectNotes: input.projectNotes ?? current.projectNotes,
       instructions: input.instructions ?? current.instructions,
       intervalMinutes: input.intervalMinutes ?? current.intervalMinutes,
     });

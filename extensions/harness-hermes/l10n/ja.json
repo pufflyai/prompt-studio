@@ -1,0 +1,10 @@
+{
+  "hermes.title": "スーパーバイザー",
+  "connection.server": "リモートの Hermes",
+  "connection.local": "ローカルの Hermes ゲートウェイ",
+  "connection.cloud": "Prompt Studio Cloud（PocketCoder）",
+  "harness.hermes": "Hermes",
+  "params.target": "実行先",
+  "views.channels": "Hermes",
+  "resourceKinds.hermes.label": "Hermes"
+}

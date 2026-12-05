@@ -76,3 +76,48 @@ test("stopping a Hermes API run asks the server to stop it", async () => {
   expect(await session.done).toEqual({ status: "cancelled" });
   expect(paths).toEqual(["/v1/runs", "/v1/runs/run_2/stop"]);
 });
+
+test("a dropped stream resumes from the last sequence without duplicating text", async () => {
+  const paths: string[] = [];
+  const chat = conversation();
+  const session = await startServerTurn(
+    {
+      async request() {
+        return { status: 200, body: { run_id: "resumable" } };
+      },
+      async *events(path) {
+        paths.push(path);
+        yield sse([{ event: "message.delta", seq: 0, delta: "hello" }]);
+        if (paths.length === 1) throw new Error("stream deadline");
+        yield sse([
+          { event: "message.delta", seq: 1, delta: " again" },
+          { event: "run.completed", seq: 2, output: "hello again" },
+        ]);
+      },
+    },
+    { prompt: "greet", sessionId: "test", events: chat.events },
+  );
+  expect(await session.done).toEqual({ status: "completed" });
+  expect(paths).toEqual(["/v1/runs/resumable/events", "/v1/runs/resumable/events?last_seq=0"]);
+  expect(chat.messages[1]?.parts[0]).toMatchObject({ type: "text", text: "hello again" });
+});
+test("a rejected stop leaves the actual result visible", async () => {
+  const chat = conversation();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const session = await startServerTurn(
+    {
+      async request(path) {
+        return path.endsWith("/stop") ? { status: 403, body: {} } : { status: 200, body: { run_id: "continues" } };
+      },
+      async *events() {
+        await promise;
+        yield sse([{ event: "run.completed", output: "ended normally" }]);
+      },
+    },
+    { prompt: "continue", sessionId: "test", events: chat.events },
+  );
+  await expect(session.stop()).rejects.toThrow("HTTP 403");
+  resolve();
+  expect(await session.done).toEqual({ status: "completed" });
+  expect(chat.messages[1]?.parts[0]).toMatchObject({ type: "text", text: "ended normally" });
+});

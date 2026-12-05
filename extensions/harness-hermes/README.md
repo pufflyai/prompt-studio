@@ -25,7 +25,7 @@ bun cloud/template.ts "$HERMES_IMAGE_DIGEST_REF" "$RUNTIME_DIGEST" "$VERSION" "$
 
 Use the published registry digest for the image and the descriptor's `runtime.digest` for the runtime. The model endpoint accepts OpenAI-compatible chat completions. A fixed-scope PocketCoder runtime issuer delivers the expiring model bearer. The service reads the current lease for every inference request. Register the manifest through the controller's template publication API. The operator configures restricted egress to the model endpoint.
 
-Grant the project controller key access to `pstdio-hermes` with `templates:read`, `workspaces:create`, `workspaces:read`, `workspaces:cancel`, and `services:relay`. The template publisher and model issuer use separate credentials. Deploy uses the controller's active template by default. A repeated deploy reconnects to the project's live workspace. The template expires after 24 hours, or after eight idle hours. Stopping or expiring it discards the gateway's local files. Prompt Studio retains its Activity and session transcripts.
+Grant the project controller key access to `pstdio-hermes` with `templates:read`, `workspaces:create`, `workspaces:read`, `workspaces:cancel`, and `services:relay`. The template publisher and model issuer use separate credentials. Deploy uses the controller's active template by default. A repeated deploy reconnects to the project's live workspace. Project memory in Supervisor settings is shared across instances. Replies in existing Activity threads include their recent messages after redeployment. The template expires after 24 hours, or after eight idle hours. Stopping or expiring it discards the gateway's local files. Prompt Studio retains its Activity and session transcripts.
 
 ```sh
 pst pstdio.harness-hermes cloud deploy
@@ -35,7 +35,7 @@ pst pstdio.harness-hermes ask --conversation release --message "Which tickets ar
 pst pstdio.harness-hermes cloud stop
 ```
 
-Use `--target local` or `--target server` to connect another instance. Enable scheduled supervision and set standing instructions in the extension settings. Planner supplies ticket context and checks readiness and capacity again when Supervisor requests a dispatch.
+Use `--target local` or `--target server` to connect another instance. Enable scheduled supervision and set standing instructions in the extension settings. Supervisor defers automatic dispatch while Planner Auto Build is active. Planner supplies ticket context and checks readiness and capacity again when Supervisor requests a dispatch.
 
 ## Cloud workspace integration tests
 

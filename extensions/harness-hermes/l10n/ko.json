@@ -1,0 +1,10 @@
+{
+  "hermes.title": "감독자",
+  "connection.server": "원격 Hermes",
+  "connection.local": "로컬 Hermes 게이트웨이",
+  "connection.cloud": "Prompt Studio Cloud (PocketCoder)",
+  "harness.hermes": "Hermes",
+  "params.target": "실행 위치",
+  "views.channels": "Hermes",
+  "resourceKinds.hermes.label": "Hermes"
+}

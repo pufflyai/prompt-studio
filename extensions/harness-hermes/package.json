@@ -2,7 +2,7 @@
   "name": "harness-hermes",
   "version": "0.0.0",
   "displayName": "Hermes",
-  "description": "Hermes Agent for Prompt Studio: the Hermes harness, a project page with Hermes's Activity and sessions, Slack, and project events pushed to Hermes.",
+  "description": "Run the project Supervisor and Hermes sessions on a local gateway, a remote server or Prompt Studio Cloud.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
@@ -34,5 +34,5 @@
     "@types/react-dom": "^19.0.0",
     "typescript": "6.0.2"
   },
-  "icon": "Feather"
+  "icon": "./assets/icon.svg"
 }

@@ -26,6 +26,14 @@ const skill = (id: string, title: string) =>
 
 export default defineExtension({
   defaultLocale: "en",
+  translations: {
+    es: packageAsset("./l10n/es.json", import.meta.url),
+    fr: packageAsset("./l10n/fr.json", import.meta.url),
+    ja: packageAsset("./l10n/ja.json", import.meta.url),
+    ko: packageAsset("./l10n/ko.json", import.meta.url),
+    "zh-Hans": packageAsset("./l10n/zh-Hans.json", import.meta.url),
+    "zh-Hant": packageAsset("./l10n/zh-Hant.json", import.meta.url),
+  },
   connections: [localGateway, hermesServer, cloudController],
   harnesses: [defineHarness(createHermesHarness())],
   views: [...pageContributions.views, ...channelContributions.views],
