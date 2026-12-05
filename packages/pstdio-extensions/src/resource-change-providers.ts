@@ -1,4 +1,4 @@
-import { viewDataEvents } from "pstdio-api-contracts/extension-kernel";
+import { sessionBrowserId, viewDataEvents } from "pstdio-api-contracts/extension-kernel";
 import type { ExtensionRuntime } from "./types/runtime";
 import { refreshEventIds } from "./workbench/metadata/workbench-extension-metadata-normalizers";
 
@@ -6,10 +6,25 @@ import { refreshEventIds } from "./workbench/metadata/workbench-extension-metada
 const sessions = {
   extensionId: "pstdio",
   type: "session",
-  provider: "pstdio.session-browser",
+  provider: sessionBrowserId,
   heads: "change-heads",
   read: "read-change",
   refreshEvents: [viewDataEvents.sessionsChanged.id],
+};
+
+export const navigationChangeProvider = (runtime: ExtensionRuntime, itemId: string) => {
+  if (itemId !== `${sessionBrowserId}.navigation-item.sessions`) return undefined;
+  const heads = `${sessionBrowserId}.command.browse-change-heads`;
+  if (
+    !runtime.navigationItems.some((item) => item.id === itemId) ||
+    !runtime.commands.some((command) => command.id === heads)
+  )
+    return undefined;
+  const resource = resourceChangeProviders(runtime).find(
+    ({ extensionId, type }) => extensionId === sessions.extensionId && type === sessions.type,
+  );
+  // Only new conversation positions, archiving and list membership can change the Sessions entry.
+  return resource && { ...resource, browseHeads: heads, refreshFields: ["change_positions", "archived"] };
 };
 
 export const resourceChangeProviders = (runtime: ExtensionRuntime) => {
