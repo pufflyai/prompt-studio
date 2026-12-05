@@ -1,4 +1,4 @@
-import { defineCommand, l10n, params, workbenchPages } from "@pstdio/sdk/extensions";
+import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { collectRun, startCollection, waitForCollection } from "./collection";
 import { connectionApi } from "./connection";
 import { changed, checkAccess, projectRoot, runDeps } from "./context";
@@ -7,7 +7,6 @@ import { isBusy, listEnvironments, stopEnvironment } from "./environments";
 import { notifyRunChange } from "./events";
 import { collectRunLog } from "./run-log";
 import { awaitRun, cancelRun, listRuns, readRun, startRun } from "./runs";
-import { sessionResource } from "./session-link";
 import { readSettings } from "./settings";
 import { waitForRunSetup } from "./setup-claims";
 import { createTrackedEnvironment } from "./workspace-creation";
@@ -189,19 +188,6 @@ export const cancelRunCommand = defineCommand({
   },
 });
 
-export const openSession = defineCommand({
-  id: "runs.open-session",
-  title: l10n("remote-testing.open-the-session-that-started-this-run", "Open the session that started this run"),
-  params: runParams,
-  async run(ctx, input) {
-    const record = await readRun(ctx.storage, runOf(input));
-    const resource = record.sessionId ? await sessionResource(ctx, record.sessionId) : null;
-    if (!resource) throw new Error("This run was not started from a Prompt Studio session.");
-    ctx.navigation.open({ kind: "page", page: workbenchPages.session, resource });
-    return { sessionId: resource.id };
-  },
-});
-
 export const listEnvironmentsCommand = defineCommand({
   id: "environments.list",
   title: l10n("remote-testing.list-remote-test-environments", "List remote test environments"),
@@ -273,29 +259,6 @@ export const stopEnvironmentCommand = defineCommand({
   },
 });
 
-export const stopAllEnvironments = defineCommand({
-  id: "environments.stop-all",
-  title: l10n("remote-testing.stop-all-test-environments", "Stop all test environments"),
-  mutating: true,
-  async run(ctx) {
-    const { api } = await runDeps(ctx);
-    const stopped = await Promise.all(
-      (await listEnvironments(api, ctx.projectId)).map((item) => stopEnvironment(api, item.id)),
-    );
-    await ctx.events.emit(changed, {});
-    return { stopped: stopped.length };
-  },
-});
-
-export const refresh = defineCommand({
-  id: "refresh",
-  title: l10n("remote-testing.refresh-remote-tests", "Refresh remote tests"),
-  async run(ctx) {
-    await ctx.events.emit(changed, {});
-    return {};
-  },
-});
-
 export const commands = [
   cleanupEnvironmentCommand,
   recoverEnvironmentCleanup,
@@ -306,10 +269,7 @@ export const commands = [
   collectRunLog,
   listRunsCommand,
   cancelRunCommand,
-  openSession,
   listEnvironmentsCommand,
   createEnvironmentCommand,
   stopEnvironmentCommand,
-  stopAllEnvironments,
-  refresh,
 ];

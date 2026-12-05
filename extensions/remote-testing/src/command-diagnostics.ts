@@ -50,7 +50,7 @@ const failureKinds = [
 ] as const;
 type FailureKind = (typeof failureKinds)[number];
 
-const runRowCommands = new Set(["runs.show", "runs.cancel", "runs.open-session"]);
+const runRowCommands = new Set(["runs.show", "runs.cancel"]);
 
 export function commandFailureDetails(command: string, event: FailureEvent) {
   const { params } = event;

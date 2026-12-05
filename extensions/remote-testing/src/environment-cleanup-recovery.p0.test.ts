@@ -8,11 +8,11 @@ import {
   enqueueEnvironmentCleanup,
   recoverEnvironmentCleanup,
   rememberEnvironmentCleanup,
+  resumeEnvironmentCleanups,
 } from "./environment-cleanup";
 import { activeRun, claimEnvironment, releaseEnvironment } from "./environments";
 import { unfinishedRuns } from "./run-recovery";
 import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
-import { runsView } from "./workbench";
 
 test.each(["network", "server"])("failed-launch cleanup recovers a temporary stop failure (%s)", async (failure) => {
   const store = createMemoryStorage();
@@ -111,30 +111,26 @@ async function recoveryFixture() {
       },
     },
   });
-  const query = () => {
-    if (runsView.body.kind !== "dataTable") throw new Error("Expected a table");
-    return runsView.body.query(ctx);
-  };
-  return { ctx, store, jobs, queued, query, stops: () => stops };
+  return { ctx, store, jobs, queued, stops: () => stops };
 }
 
-test("opening Runs recovers interrupted failed-launch cleanup without a saved run", async () => {
+test("recovery resumes interrupted failed-launch cleanup without a saved run", async () => {
   const f = await recoveryFixture();
   const input = { environmentId: "env", runId: "owner", stop: true };
   await enqueueEnvironmentCleanup(f.ctx, input);
   f.jobs.get("job-0")!.status = "failed";
   f.jobs.get("job-0")!.error = { code: "host_restarted", message: "Host restarted", retryable: true };
-  await f.query();
+  await resumeEnvironmentCleanups(f.ctx);
   expect(f.jobs.size).toBe(2);
   expect(f.queued.at(-1)!.input.params).toEqual(input);
   const admissions = f.queued.length;
-  await f.query();
+  await resumeEnvironmentCleanups(f.ctx);
   expect(f.queued).toHaveLength(admissions);
   await cleanupEnvironmentCommand.run(f.ctx, input);
   expect(f.stops()).toBe(1);
   expect(await activeRun(f.store, "env")).toBeNull();
   f.jobs.get("job-1")!.status = "succeeded";
-  await f.query();
+  await resumeEnvironmentCleanups(f.ctx);
   expect(f.queued).toHaveLength(admissions);
 });
 
@@ -143,12 +139,12 @@ test("durable cleanup reconciles after a non-retryable host failure and retains 
   await enqueueEnvironmentCleanup(f.ctx, { environmentId: "env", runId: "owner", stop: true });
   f.jobs.get("job-0")!.status = "failed";
   f.jobs.get("job-0")!.error = { code: "command_failed", message: "Sign in again", retryable: false };
-  await f.query();
+  await resumeEnvironmentCleanups(f.ctx);
   expect(f.jobs.size).toBe(2);
   expect(f.jobs.get("job-0")!.error).toMatchObject({ code: "command_failed", retryable: false });
   expect(f.jobs.get("job-1")!.status).toBe("queued");
   const admissions = f.queued.length;
-  await f.query();
+  await resumeEnvironmentCleanups(f.ctx);
   expect(f.queued).toHaveLength(admissions);
   expect(f.stops()).toBe(0);
 });
@@ -227,7 +223,7 @@ test("canceled setup queues cleanup before reading its canceled host storage", a
   expect(await activeRun(f.store, "env")).toBeNull();
 });
 
-test("opening a saved timeout resumes its independent workspace cleanup", async () => {
+test("recovery resumes a saved timeout's independent workspace cleanup", async () => {
   const f = await recoveryFixture();
   const input = { environmentId: "env", runId: "owner", stop: true };
   await rememberEnvironmentCleanup(f.store, input);
@@ -251,8 +247,7 @@ test("opening a saved timeout resumes its independent workspace cleanup", async 
       tail: "",
     },
   });
-  const table = await f.query();
-  expect(table.rows[0]?.values.status).toBe("timed_out");
+  await resumeEnvironmentCleanups(f.ctx);
   expect(f.queued).toHaveLength(1);
   expect(f.queued[0]?.input.params).toEqual(input);
   expect(await activeRun(f.store, "env")).toBe("owner");

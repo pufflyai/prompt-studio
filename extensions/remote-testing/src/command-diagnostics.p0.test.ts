@@ -53,7 +53,6 @@ test("reports the explicit preview workspace and filters helper output", async (
 test.each([
   "runs.cancel",
   "runs.show",
-  "runs.open-session",
 ])("%s takes its run ID from the table row, ignoring its session resource", async (id) => {
   expect(await failureLog(id, { rowId: target }, {}, session)).toMatchObject({ runId: target, workspaceId: null });
 });
@@ -63,7 +62,10 @@ test("environment Stop takes its workspace ID from the table row and ignores unr
     workspaceId: target,
     runId: null,
   });
-  expect(await failureLog("refresh", { rowId: target }, {}, session)).toMatchObject({ workspaceId: null, runId: null });
+  expect(await failureLog("runs.list", { rowId: target }, {}, session)).toMatchObject({
+    workspaceId: null,
+    runId: null,
+  });
 });
 
 test("an invalid explicit target cannot be attributed to the fallback workspace, and Stop all has no single target", async () => {
