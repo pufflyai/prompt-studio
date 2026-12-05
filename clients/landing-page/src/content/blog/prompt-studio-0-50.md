@@ -33,7 +33,7 @@ Quote the retry rule from the ticket and ask what the customer should see.
 
 ## Check agent quotas
 
-Enable **Agent Quotas** from the extension catalog to see remaining allowance in the status bar for agents that report usage. Open the widget for reset times, or choose **Detailed view** to see how quickly you’ve been using your allowance and how long it’s projected to last. With 0.50.1, the widget follows the active session’s agent. [Agent Quotas](https://github.com/pufflyai/prompt-studio/pull/2571), [session-aware quota view](https://github.com/pufflyai/prompt-studio/pull/2674).
+Enable **Agent Quotas** from the extension catalog to see remaining allowance in the status bar for agents that report usage. The readout follows the active session’s agent. Open it for reset times, or choose **Detailed view** to see how quickly you’ve been using your allowance and how long it’s projected to last. [Agent Quotas](https://github.com/pufflyai/prompt-studio/pull/2571), [session-aware quota view](https://github.com/pufflyai/prompt-studio/pull/2674).
 
 ![Expanding Agent Quotas to compare agents and opening the usage forecast for Codex](../../../../../documentation/images/prompt-studio-0-50-quotas-light.gif)
 
@@ -73,7 +73,7 @@ const crm = defineConnection({
 - Start typing as soon as a new Markdown note opens, toggle a focused checkbox with Enter, and keep unsaved edits if the editor reconnects. [Editor focus](https://github.com/pufflyai/prompt-studio/pull/2554), [checkboxes](https://github.com/pufflyai/prompt-studio/pull/2640), [editor reconnect](https://github.com/pufflyai/prompt-studio/pull/2648).
 - Extension panels can start loading sooner. Project Planner opens large Timelines faster and shows ticket moves as soon as you drop them. [Panel loading](https://github.com/pufflyai/prompt-studio/pull/2527), [Timeline](https://github.com/pufflyai/prompt-studio/pull/2563).
 - Open UI Canvas designs as standalone pages and keep the live viewer when switching designs. [UI Canvas](https://github.com/pufflyai/prompt-studio/pull/2641).
-- In 0.50.1, Cloud projects keep conversations readable during sync, and the Cloud status popover shows overall progress and individual transfers in one list. [Cloud sync](https://github.com/pufflyai/prompt-studio/pull/2669).
+- Cloud projects keep conversations readable during sync, and the Cloud status popover shows overall progress and individual transfers in one list. [Cloud sync](https://github.com/pufflyai/prompt-studio/pull/2669).
 - Retry installing an extension folder after fixing its files. On Windows, extension backends run without opening console windows. [Retry installation](https://github.com/pufflyai/prompt-studio/pull/2557), [Windows consoles](https://github.com/pufflyai/prompt-studio/pull/2658).
 - Local projects with unsent edits upgrade to the 0.49 storage format faster. Older projects can also reopen and save edits when their extension records diverged. [Upgrade speed](https://github.com/pufflyai/prompt-studio/pull/2595), [older project recovery](https://github.com/pufflyai/prompt-studio/pull/2637).
 
