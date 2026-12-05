@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { createWebviewClient, type GuestHost } from "@pstdio/sdk/extensions";
-import { createExtensionWebviewHostCapabilities } from "@pstdio/workbench/extensions";
 import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { dashboardQueryAuthority, getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { useCloudProjectStates } from "@/modules/projects/data/cloud-project-states";
+import { createExtensionWebviewHostCapabilities } from "../../workbench/extension-host/bridge/extension-webview-host-capabilities";
 import { createDashboardWebviewServiceQueries } from "./webview-service-queries";
 
 test("native project picker and a service guest share one identity-fenced project-sync read", async () => {

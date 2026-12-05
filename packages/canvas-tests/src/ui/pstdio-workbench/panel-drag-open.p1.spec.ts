@@ -11,7 +11,7 @@ const startDividerDrag = async (page: Page, divider: Locator, dx: number, dy: nu
   await page.mouse.move(x + dx, y + dy, { steps: 6 });
 };
 
-const bottomTabs = "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#BottomTabs";
+const bottomTabs = "packages/pstdio-dashboard/src/workbench/shell/region/panel-arrangement.canvas.tsx#BottomTabs";
 
 test("reopen the navigation, side, and bottom panels from their closed dividers", async ({ page }) => {
   const preview = await openCanvasPreview(page, bottomTabs);

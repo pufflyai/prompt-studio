@@ -3,7 +3,6 @@ import type {
   WorkbenchExtensionMetadata as DashboardExtensionMetadata,
   ListExtensionAppearanceResponse,
 } from "@pstdio/sdk/api";
-import { createWorkbench } from "@pstdio/workbench";
 import i18n from "@/i18n";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
@@ -12,6 +11,7 @@ import {
   getCachedDashboardExtensionMetadata,
   subscribeDashboardExtensionMetadata,
 } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench } from "../../workbench/model";
 import { createExtensionsModule } from "./module";
 import { emptyAppearance, flushMicrotasks, metadataWithResourceExtension } from "./module-test-fixtures";
 

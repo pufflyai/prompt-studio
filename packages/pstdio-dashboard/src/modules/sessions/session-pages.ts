@@ -1,5 +1,5 @@
 import { sessionBrowser, workbenchPages, workbenchPanels } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
+import type { WorkbenchModuleContext } from "../../workbench/model";
 
 /** Deprecated URL definitions use the installed provider's renderer and draft identity. */
 import { sessionProviderTab } from "./session-provider-tab";

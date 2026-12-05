@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { EnvironmentProvider } from "@chakra-ui/react";
-import { createWorkbench } from "@pstdio/workbench";
-import { WorkbenchThemeProvider } from "@pstdio/workbench/react";
 import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import { createWorkbench } from "../../workbench/model";
+import { WorkbenchThemeProvider } from "../../workbench/shell/theme/workbench-theme-provider";
 import { createHeadersModule } from "./module";
 
 test("navigation shows breadcrumbs for both tabbed and standalone pages", async () => {

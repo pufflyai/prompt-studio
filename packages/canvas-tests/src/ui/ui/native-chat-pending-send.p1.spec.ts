@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const frame = "packages/pstdio-workbench/src/react/renderers/chat/native-chat.canvas.tsx#PendingSend";
+const frame = "packages/pstdio-dashboard/src/workbench/renderers/chat/native-chat.canvas.tsx#PendingSend";
 
 for (const outcome of ["Accept send", "Reject send"] as const) {
   test(`the composer keeps the next draft while a send waits to settle (${outcome})`, async ({ page }) => {

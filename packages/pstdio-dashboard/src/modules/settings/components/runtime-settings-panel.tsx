@@ -9,9 +9,9 @@ import {
   Switch,
 } from "@pstdio/ui";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
-import { useSettingsChanges } from "@pstdio/workbench/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSettingsChanges } from "../../../workbench/shell/settings/settings-page-context";
 import { useSettings, useUpdateSettings } from "../data/use-settings";
 import { ProjectDefaultsCard } from "./project-defaults-card";
 

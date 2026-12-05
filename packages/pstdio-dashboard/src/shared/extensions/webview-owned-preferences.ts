@@ -1,5 +1,5 @@
-import type { PreferenceScopeRef, PreferenceValue } from "@pstdio/workbench";
 import { getApiClient, getRuntimeApiClient } from "@/lib/api";
+import type { PreferenceScopeRef, PreferenceValue } from "../../workbench/model";
 import { persistWebviewPreference } from "./webview-preference-writes";
 
 const webviewScope = (scope?: PreferenceScopeRef) => {

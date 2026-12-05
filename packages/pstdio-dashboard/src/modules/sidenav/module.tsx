@@ -1,9 +1,9 @@
-import type { TreeViewSection, WorkbenchModuleContext, WorkbenchModuleContribution } from "@pstdio/workbench";
 import {
   dashboardNavigationSections,
   registerDashboardNavigationContribution,
-} from "@/shared/workbench/dashboard-navigation-contribution";
-import { registerDashboardSidenav } from "@/shared/workbench/dashboard-sidenav";
+} from "@/workbench/navigation/dashboard-navigation-contribution";
+import { registerDashboardSidenav } from "@/workbench/navigation/dashboard-sidenav";
+import type { TreeViewSection, WorkbenchModuleContext, WorkbenchModuleContribution } from "../../workbench/model";
 
 // The row runs the command that owns Mod+P, so keyboard hints show that chord.
 const SEARCH_COMMAND_ID = "workbench.toggleCommandPalette";

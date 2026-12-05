@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("native chat errors remain in alerts and Retry restores the conversation", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/renderers/chat/native-chat.canvas.tsx#ConversationFailure",
+    "packages/pstdio-dashboard/src/workbench/renderers/chat/native-chat.canvas.tsx#ConversationFailure",
   );
   const alert = preview.getByRole("alert");
   await expect(alert).toContainText("The conversation connection was lost.");

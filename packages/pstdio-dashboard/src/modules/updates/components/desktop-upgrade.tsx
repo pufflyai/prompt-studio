@@ -1,6 +1,6 @@
 import { Button, Dialog, Portal } from "@chakra-ui/react";
-import { WorkbenchIcon } from "@pstdio/workbench/react";
 import { useRef } from "react";
+import { WorkbenchIcon } from "../../../workbench/shell/shared/icon";
 
 interface UpgradeConfirmationProps {
   version: string;

@@ -1,12 +1,10 @@
-import type { Disposable, WorkbenchModuleContext } from "@pstdio/workbench";
-import {
-  type createWorkbenchExtensionChatRendererOwners,
-  type createWorkbenchExtensionTerminalRendererOwners,
-  reconcileBridgeWebviewHostEventPublishers,
-} from "@pstdio/workbench/extensions";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import type { ResolvedWorkbenchExtensionMetadata } from "@/shared/extensions/extension-localization";
 import { emptyDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { reconcileBridgeWebviewHostEventPublishers } from "../../workbench/extension-host/bridge/bridge-webview-renderer";
+import { type createWorkbenchExtensionChatRendererOwners } from "../../workbench/extension-host/contributions/chat-renderer-contributions";
+import { type createWorkbenchExtensionTerminalRendererOwners } from "../../workbench/extension-host/contributions/terminal-renderer-contributions";
+import type { Disposable, WorkbenchModuleContext } from "../../workbench/model";
 import type { ExecuteDashboardExtensionCommand } from "./extension-command-handler";
 import { omitExtensionMetadata, registerHealthyExtensions } from "./extension-contribution-isolation";
 import { disposeExtensionContributions, registerExtensionContributions } from "./extension-contribution-registration";

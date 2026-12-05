@@ -1,13 +1,11 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "@pstdio/workbench";
-import {
-  createWorkbenchSettingsModule,
-  createWorkbenchTerminalModule,
-  Workbench,
-  WorkbenchThemeProvider,
-} from "@pstdio/workbench/react";
 import { useState } from "react";
+import { createWorkbench } from "../../../workbench/model";
+import { createWorkbenchSettingsModule } from "../../../workbench/shell/settings/settings-module";
+import { createWorkbenchTerminalModule } from "../../../workbench/shell/terminal/terminal-module";
+import { WorkbenchThemeProvider } from "../../../workbench/shell/theme/workbench-theme-provider";
+import { Workbench } from "../../../workbench/shell/workbench/workbench";
 import { ProjectStoryFixture } from "../data/project-story-fixture";
 import { DesktopProjectTabsController } from "../desktop-project-tabs-controller";
 import { createProjectsModule } from "../module";

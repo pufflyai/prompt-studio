@@ -1,10 +1,10 @@
 import { Stack } from "@chakra-ui/react";
 import { useThemePreference } from "@pstdio/ui";
 import { ParamEditorRow, type SelectionParam } from "@pstdio/ui/param-editor";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { openRelatedResourcesPreference } from "@pstdio/workbench/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { WorkbenchCore } from "../../../workbench/model";
+import { openRelatedResourcesPreference } from "../../../workbench/shell/resource-links/related-resource-previews";
 import { DashboardLanguageSetting } from "./dashboard-language-setting";
 import { SidePanelBubbleSettings } from "./side-panel-bubble-settings";
 

@@ -1,11 +1,4 @@
 import { accountEvents } from "@pstdio/sdk/extensions";
-import type { Disposable, WorkbenchModuleContext } from "@pstdio/workbench";
-import {
-  fileRendererRefreshEnvelopeFromCommand,
-  type RegisterWorkbenchExtensionContributionsInput,
-  registerWorkbenchExtensionContributions,
-  toWorkbenchWhenExpression,
-} from "@pstdio/workbench/extensions";
 import { createElement } from "react";
 import { buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
@@ -33,8 +26,15 @@ import {
   buildDashboardWorkbenchWhenExpression,
   dashboardMenuTargetsById,
 } from "@/shared/extensions/workbench-extension-contributions";
-import { configuredRelatedOpenings } from "@/shared/workbench/resource-openers";
 import { workspaceTreeSources } from "@/shared/workspaces/workspace-files-source";
+import { configuredRelatedOpenings } from "@/workbench/navigation/resource-openers";
+import { fileRendererRefreshEnvelopeFromCommand } from "../../workbench/extension-host/contributions/file-renderer-contributions";
+import {
+  type RegisterWorkbenchExtensionContributionsInput,
+  registerWorkbenchExtensionContributions,
+} from "../../workbench/extension-host/host/workbench-extension-host";
+import { toWorkbenchWhenExpression } from "../../workbench/extension-host/host/workbench-extension-metadata-ref";
+import type { Disposable, WorkbenchModuleContext } from "../../workbench/model";
 import { ExtensionViewWidget } from "./components/extension-view-widget";
 import { createSharedTableViews } from "./extension-board-views";
 import {

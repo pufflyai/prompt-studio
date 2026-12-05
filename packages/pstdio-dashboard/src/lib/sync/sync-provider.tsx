@@ -1,8 +1,8 @@
-import { WorkbenchConnectionProvider } from "@pstdio/workbench/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { apiClientOptions } from "@/lib/api";
 import { getDashboardQueryClient } from "@/lib/query-client";
+import { WorkbenchConnectionProvider } from "../../workbench/renderers/workbench-connection-provider";
 import { getRuntimeCollections, releaseRuntimeCollections, retainRuntimeCollections } from "./collections";
 import { startSync } from "./sync-client";
 

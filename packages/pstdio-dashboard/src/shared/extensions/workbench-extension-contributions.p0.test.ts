@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { createRuntimeCollections } from "@/lib/sync/collections";
 import {
   matchesContextExpression,
   resourceContextMenuPath,
   workbenchCommandPaletteMenuPath,
   workbenchTopHeaderTrailingMenuPath,
-} from "@pstdio/workbench";
-import { createRuntimeCollections } from "@/lib/sync/collections";
+} from "../../workbench/model";
 import {
   buildDashboardExtensionMenuRegistrations,
   buildDashboardWorkbenchWhenExpression,

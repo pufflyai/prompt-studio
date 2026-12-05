@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("keeps the reading position when hiding, reopening or selecting a session again", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/renderers/chat/native-chat.canvas.tsx#ReopenSession",
+    "packages/pstdio-dashboard/src/workbench/renderers/chat/native-chat.canvas.tsx#ReopenSession",
   );
   const latest = preview.getByText(/^Response 24\./);
   const jump = preview.getByRole("button", { name: "Scroll to latest message" });
@@ -42,7 +42,7 @@ test("keeps the reading position when hiding, reopening or selecting a session a
 test("preserves reading position when hidden during a keyboard scroll", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/renderers/chat/native-chat.canvas.tsx#ReopenSession",
+    "packages/pstdio-dashboard/src/workbench/renderers/chat/native-chat.canvas.tsx#ReopenSession",
   );
   const latest = preview.getByText(/^Response 24\./);
   const jump = preview.getByRole("button", { name: "Scroll to latest message" });

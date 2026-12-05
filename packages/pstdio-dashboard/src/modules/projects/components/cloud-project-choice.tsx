@@ -1,8 +1,8 @@
 import { Button, Dialog, Field, HStack, Input, Spinner, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
 import { useState } from "react";
 import { FolderPicker } from "@/shared/filesystem/folder-picker";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
 import { CloudProjectDeletionAction } from "./cloud-project-deletion";
 import { LocalProjectRemoval } from "./local-project-removal";
 import { useCloudProjectChoice } from "./use-cloud-project-choice";

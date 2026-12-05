@@ -1,11 +1,11 @@
 import type { WorkspaceProviderDescriptor } from "@pstdio/sdk/api";
+import { workspaceProviderParamSchema } from "@/shared/workspaces/workspace-provider-param-schema";
 import {
   buildCommandParamInitialValues,
-  type CommandParamFieldProps,
   type CommandParamValue,
   normalizeCommandParamValues,
-} from "@pstdio/workbench/react";
-import { workspaceProviderParamSchema } from "@/shared/workspaces/workspace-provider-param-schema";
+} from "../../workbench/shell/command-palette/command-palette-params";
+import { type CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
 import { parseParamRecord, serializeParamRecord } from "./param-field-shared";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

@@ -1,7 +1,7 @@
 import { Dialog } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "@pstdio/workbench";
-import { WorkbenchKeyboardShortcutsPanel } from "@pstdio/workbench/react";
+import { createWorkbench } from "../../../workbench/model";
+import { WorkbenchKeyboardShortcutsPanel } from "../../../workbench/shell/keybindings/keyboard-shortcuts-panel";
 
 const workbench = createWorkbench();
 workbench.resources.registerKind({ kind: "note", label: "Notes", extensionId: "pstdio.notes" });

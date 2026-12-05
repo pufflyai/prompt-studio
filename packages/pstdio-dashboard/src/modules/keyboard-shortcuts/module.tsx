@@ -1,8 +1,8 @@
-import type { WorkbenchModuleContribution } from "@pstdio/workbench";
-import { workbenchCommandPaletteMenuPath } from "@pstdio/workbench";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardHelpMenuPath } from "@/shared/app/menu-paths";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import type { WorkbenchModuleContribution } from "../../workbench/model";
+import { workbenchCommandPaletteMenuPath } from "../../workbench/model";
 import { KeyboardShortcutsWidget } from "./components/keyboard-shortcuts-widget";
 
 export const DASHBOARD_HELP_SHORTCUT_KEYBINDING = "Mod+/";

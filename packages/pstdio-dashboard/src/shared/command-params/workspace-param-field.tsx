@@ -1,13 +1,5 @@
 import { Text } from "@chakra-ui/react";
 import type { WorkspaceProviderDescriptor } from "@pstdio/sdk/api";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import {
-  type CommandParamFieldProps,
-  type CommandParamValue,
-  commandParamName,
-  normalizeCommandParamValues,
-  useCommandOptions,
-} from "@pstdio/workbench/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
@@ -15,6 +7,14 @@ import { executeExtensionCommandValue } from "@/shared/extensions/api";
 import { WorkspaceProviderFields } from "@/shared/workspaces/workspace-provider-fields";
 import { workspaceProviderParamSchema } from "@/shared/workspaces/workspace-provider-param-schema";
 import { workspaceProvidersQueryOptions } from "@/shared/workspaces/workspace-providers";
+import type { WorkbenchCore } from "../../workbench/model";
+import {
+  type CommandParamValue,
+  normalizeCommandParamValues,
+} from "../../workbench/shell/command-palette/command-palette-params";
+import { commandParamName } from "../../workbench/shell/command-palette/command-param-descriptors";
+import { type CommandParamFieldProps } from "../../workbench/shell/command-palette/command-params-dialog";
+import { useCommandOptions } from "../../workbench/shell/command-palette/use-command-options";
 import {
   changeWorkspaceParamValue,
   defaultWorkspaceValues,

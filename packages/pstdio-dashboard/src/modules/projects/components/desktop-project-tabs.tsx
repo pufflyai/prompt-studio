@@ -1,13 +1,15 @@
 import { Box, IconButton } from "@chakra-ui/react";
 import { Tooltip, WindowTabs, WindowTitleBar } from "@pstdio/ui";
-import { runUserAction, type WorkbenchCore } from "@pstdio/workbench";
-import { useWorkbenchStore, WorkbenchFullscreenToggle, WorkbenchPanelToggles } from "@pstdio/workbench/react";
 import { AppWindow, Folder, Plus } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import { useProjectNameOperations } from "@/shared/projects/project-name-operations";
+import { runUserAction, type WorkbenchCore } from "../../../workbench/model";
+import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
+import { FullscreenControls as WorkbenchFullscreenToggle } from "../../../workbench/shell/workbench/fullscreen-controls";
+import { WorkbenchPanelToggles } from "../../../workbench/shell/workbench/workbench-panel-toggles";
 import { findDashboardProjectRow } from "../data/project-data";
 import type { DesktopProjectTabsController } from "../desktop-project-tabs-controller";
 

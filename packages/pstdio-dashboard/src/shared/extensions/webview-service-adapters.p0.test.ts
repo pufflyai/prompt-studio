@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import type { Notification } from "@pstdio/sdk/api";
-import { getWorkbenchOperations } from "@pstdio/workbench";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeCollections } from "@/lib/sync/collections";
 import { getNotificationStatusOperations } from "@/shared/notifications/notification-status-operations";
+import { getWorkbenchOperations } from "../../workbench/model/registries/mutations/operations";
 import { createDashboardWebviewNotificationsAdapter } from "./webview-service-adapters";
 
 test("dashboard notification adapters resolve an empty dedupe key by presence", async () => {

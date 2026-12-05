@@ -1,5 +1,4 @@
 import type { SavedExtensionSignIn, WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@pstdio/workbench";
 import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { getRuntimeApiClient } from "@/lib/api";
@@ -7,6 +6,8 @@ import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import { classifyApiWrite } from "../../../workbench/model/registries/mutations/operation-failures";
+import { getWorkbenchOperations, operationSubject } from "../../../workbench/model/registries/mutations/operations";
 
 export type ConnectionDefinition = NonNullable<WorkbenchExtensionMetadata["connections"]>[number];
 type ConnectionTarget = Pick<ConnectionDefinition, "extensionId" | "localId" | "scope">;

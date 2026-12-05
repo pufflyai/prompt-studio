@@ -1,4 +1,4 @@
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
+import type { WorkbenchStorageLike } from "../../workbench/persistence/local-storage-persistence";
 import { resolveDashboardStorage } from "./dashboard-storage";
 import { dashboardProjectSelectionStorageKey } from "./dashboard-workbench-storage-keys";
 

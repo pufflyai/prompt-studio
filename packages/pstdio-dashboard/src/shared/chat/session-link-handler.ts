@@ -1,8 +1,6 @@
 import { PstdioApiError } from "@pstdio/sdk/client";
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { type ChatLinkCandidate, type ChatLinkHandler, isGuessedChatLink, parseChatLink } from "@pstdio/ui/chat-ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { toWorkbenchNavigationTarget } from "@pstdio/workbench/extensions";
 import { defaultPageResourceCodec, parseWorkbenchPageUrl, serializeWorkbenchPageUrl } from "pstdio-api-contracts";
 import {
   type ResourceLinkSource,
@@ -14,9 +12,6 @@ import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { executeExtensionCommand } from "@/shared/extensions/api";
 import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
-import { beginDashboardNavigation } from "@/shared/workbench/navigation-request";
-import { openProjectPageUrl } from "@/shared/workbench/open-project-page-url";
-import { resolveDashboardResourceOpening } from "@/shared/workbench/resource-openers";
 import { workspaceFileQueryOptions, workspaceFolderQueryOptions } from "@/shared/workspaces/workspace-file-query";
 import { workspaceFileResource } from "@/shared/workspaces/workspace-file-resource";
 import { workspaceLinkPath } from "@/shared/workspaces/workspace-link-path";
@@ -24,6 +19,11 @@ import {
   createDashboardWorkspaceOptionResource,
   type DashboardWorkspaceOption,
 } from "@/shared/workspaces/workspace-options";
+import { openProjectPageUrl } from "@/workbench/integration/open-project-page-url";
+import { beginDashboardNavigation } from "@/workbench/navigation/navigation-request";
+import { resolveDashboardResourceOpening } from "@/workbench/navigation/resource-openers";
+import { toWorkbenchNavigationTarget } from "../../workbench/extension-host/host/extension-navigation-target";
+import type { WorkbenchCore } from "../../workbench/model";
 import { resolveResourcePath, withSourcePosition } from "./resource-path-resolution";
 
 interface SessionLinkHandlerInput {

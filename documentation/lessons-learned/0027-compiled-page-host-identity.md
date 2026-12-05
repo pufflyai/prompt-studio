@@ -27,4 +27,4 @@
 - [Page return regression](../../packages/canvas-tests/src/ui/pstdio-workbench/page-return.p1.spec.ts)
   received two Home views before the fix and one afterward; it also preserves draft
   state before expiry and verifies a fresh view after expiry.
-- [Host ownership](../../packages/pstdio-workbench/src/react/region/panel-view-hosts.tsx).
+- [Host ownership](../../packages/pstdio-dashboard/src/workbench/shell/region/panel-view-hosts.tsx).

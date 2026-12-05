@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("scrolling appends sibling sessions, retains keyboard focus, and retries inline", async ({ page }) => {
   const frame = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/renderers/tree/tree-pagination.canvas.tsx#InfiniteHistory",
+    "packages/pstdio-dashboard/src/workbench/renderers/tree/tree-pagination.canvas.tsx#InfiniteHistory",
   );
   const requests = frame.getByLabel("Page requests");
   await expect(requests).toHaveText("0");
@@ -48,7 +48,7 @@ test("scrolling appends sibling sessions, retains keyboard focus, and retries in
 test("collapsed workspace groups do not fetch and search cancels held history pages", async ({ page }) => {
   const frame = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/renderers/tree/tree-pagination.canvas.tsx#InfiniteHistory",
+    "packages/pstdio-dashboard/src/workbench/renderers/tree/tree-pagination.canvas.tsx#InfiniteHistory",
   );
   await frame.getByRole("button", { name: "Toggle workspace group", exact: true }).click();
   const group = frame.getByRole("option", { name: "Sessions", exact: true });

@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const canvas = "packages/pstdio-workbench/src/react/renderers/tree/tree-connection-loss.canvas.tsx";
+const canvas = "packages/pstdio-dashboard/src/workbench/renderers/tree/tree-connection-loss.canvas.tsx";
 
 // Critical: an initial dropped page response must recover without blocking navigation on a Retry banner.
 test("an initial connection failure stays quiet and recovers automatically", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/renderers/renderer-connection-recovery.canvas.tsx#InitialConnectionFailure",
+    "packages/pstdio-dashboard/src/workbench/renderers/renderer-connection-recovery.canvas.tsx#InitialConnectionFailure",
   );
   await expect(preview.getByText(/^Read attempts [1-9]/)).toBeVisible();
   await expect(preview.getByText("Could not connect to the backend.", { exact: true })).toHaveCount(0);
@@ -64,7 +64,7 @@ test("catalog pages retry quietly only while displayed", async ({ page }) => {
 test("an empty view can retry after dismissing its error details", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/renderers/renderer-read-notice.canvas.tsx#InitialFailure",
+    "packages/pstdio-dashboard/src/workbench/renderers/renderer-read-notice.canvas.tsx#InitialFailure",
   );
   const retry = preview.getByRole("button", { name: "Retry", exact: true });
   const alert = preview.getByRole("alert");

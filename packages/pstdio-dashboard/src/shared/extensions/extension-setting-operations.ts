@@ -1,11 +1,12 @@
 import type { ExtensionSettingDefinitionRecord, ExtensionSettingValueRecord } from "@pstdio/sdk/api";
 import { PstdioApiError } from "@pstdio/sdk/client";
-import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@pstdio/workbench";
 import { hashKey } from "@tanstack/react-query";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import { classifyApiWrite } from "../../workbench/model/registries/mutations/operation-failures";
+import { getWorkbenchOperations, operationSubject } from "../../workbench/model/registries/mutations/operations";
 
 export interface ExtensionSettingTarget {
   projectId?: string;

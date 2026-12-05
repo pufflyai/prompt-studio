@@ -1,24 +1,26 @@
-# Overview
+# Dashboard Workbench
 
-`@pstdio/workbench` is for people who build a host app on the workbench, not for extension authors. Extensions use `@pstdio/sdk/extensions` instead.
+The dashboard owns the project shell. Each open project has a headless model, a React shell and its own persistence scope. The browser and desktop use the same composition entry. Extensions contribute views and actions through the public SDK.
 
-The package supplies the headless application model and the React shell that Prompt Studio itself runs on. Its registries and layout controllers are host APIs. Extension authors should read the [Extension API](../extensions/0001-api.md) reference, starting with [Workbench composition](../extensions/0008-contextual-workbench-composition.md) and [Modes and layout](../extensions/0009-modes-and-layout.md).
+| Dashboard source | Owns |
+| --- | --- |
+| [create-dashboard-workbench.tsx](../../../packages/pstdio-dashboard/src/workbench/create-dashboard-workbench.tsx) | Project startup, module registration and teardown |
+| [model](../../../packages/pstdio-dashboard/src/workbench/model) | Placement identity, navigation transactions, commands and view lifetime |
+| [shell](../../../packages/pstdio-dashboard/src/workbench/shell) | Regions, panels, tabs, menus and focus |
+| [renderers](../../../packages/pstdio-dashboard/src/workbench/renderers) | Native views for contributed content |
+| [extension-host](../../../packages/pstdio-dashboard/src/workbench/extension-host) | Registration and webview bridges |
+| [persistence](../../../packages/pstdio-dashboard/src/workbench/persistence) | Browser storage adapters and existing saved-layout formats |
+| [navigation](../../../packages/pstdio-dashboard/src/workbench/navigation) and [integration](../../../packages/pstdio-dashboard/src/workbench/integration) | Dashboard routes, host preferences and project scope |
 
-## Install
-
-```sh
-bun add @pstdio/workbench
-```
-
-The React integration needs the peer dependencies `react` and `react-dom` (19), `@chakra-ui/react` (3), and `@emotion/react` (11). The root, `storage`, and `webview-runtime` entries load without React. The [package guide](../../../packages/pstdio-workbench/README.md) covers setup.
+Product features live in dashboard modules. The headless model runs without React. Use the existing extension runtime for guest HTML and scripts. For extension authoring, see [Workbench composition](../extensions/0008-contextual-workbench-composition.md).
 
 ## Pages
 
-- [API](0002-api.md) covers package entry points, core services, panel registration, composition queries, resources, modes, persistence, and extension placement.
+- [API](0002-api.md) covers core services, panel registration, composition queries, resources, modes, persistence, and extension placement.
 - [Contribution ownership](0003-contribution-ownership.md) explains module and extension attribution, lifecycle, and instance ownership.
 - [Navigation](0004-navigation.md) explains explicit targets, canonical locations, breadcrumbs, and history.
 
-Runnable examples live in the workbench's Canvas stories under `packages/pstdio-workbench/src/examples`. Start with the [panels and pages stories](../../../packages/pstdio-workbench/src/examples/api/api.canvas.tsx).
+Runnable examples live in the workbench's Canvas stories under `packages/pstdio-dashboard/src/workbench/examples`. Start with the [panels and pages stories](../../../packages/pstdio-dashboard/src/workbench/examples/api/api.canvas.tsx).
 
 ## Tabs
 
@@ -138,6 +140,6 @@ available. Fullscreen uses its temporary Side overlay without changing the saved
 The hidden launcher is inert and outside the accessibility tree. Panel content stays
 mounted while closed, so minimizing and reopening preserves drafts. See the
 [menu selection story](../../../packages/ui/src/components/overlays/menu-selection.canvas.tsx)
-and [Side Panel stories](../../../packages/pstdio-workbench/src/examples/side-panel/side-panel.canvas.tsx).
+and [Side Panel stories](../../../packages/pstdio-dashboard/src/workbench/examples/side-panel/side-panel.canvas.tsx).
 
 *Updated at: 2026-11-23*

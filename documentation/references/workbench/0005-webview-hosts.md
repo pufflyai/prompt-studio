@@ -7,8 +7,7 @@ Workbench hosts share capability validation and response shapes. Supply service 
 
 ## Create capabilities
 
-Import `createExtensionWebviewHostCapabilities` and `ExtensionWebviewHostAdapters` from
-`@pstdio/workbench/extensions`. The factory provides every supported host capability name.
+The dashboard’s `workbench/extension-host/bridge` module supplies `createExtensionWebviewHostCapabilities` and `ExtensionWebviewHostAdapters`. The factory provides every supported host capability name.
 Each handler validates its parameters before invoking its service. The factory wraps results
 such as `{ outcome }`, `{ location }`, and `{ name, value }` consistently.
 
@@ -17,8 +16,7 @@ placement, preferences, notification display and terminal. Extension contributio
 adds project-aware command execution, files and artifact reads. Pass additional services using
 `createWebviewHostAdapters`; do not build or override a capability registry.
 
-The dashboard binds HTTP-backed services. The testbench binds its preview services through the
-same contribution registration. Services without a backing implementation stay undefined.
+The dashboard binds HTTP-backed services. Services without a backing implementation stay undefined.
 Their handlers throw `WebviewHostCapabilityError` with `code: "unsupported"` and
 `data: { capability }`. Invalid parameters use `code: "invalid_params"` with validation issues.
 

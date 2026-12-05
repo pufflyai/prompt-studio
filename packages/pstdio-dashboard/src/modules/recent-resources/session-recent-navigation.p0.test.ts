@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { sessionBrowser, workbenchCommands, workbenchPages } from "@pstdio/sdk/extensions";
-import { createWorkbench, type PreferenceValue } from "@pstdio/workbench";
-import { createWorkbenchWebviewHostAdapters } from "@pstdio/workbench/extensions";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
+import { createWorkbenchWebviewHostAdapters } from "../../workbench/extension-host/bridge/webview-host-capabilities";
+import { createWorkbench, type PreferenceValue } from "../../workbench/model";
 import { createSessionsModule } from "../sessions/module";
 import { registerSessionProvider } from "../sessions/session-provider.fixture";
 import { createRecentResourcesModule } from "./module";

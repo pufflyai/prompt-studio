@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { createWebviewClient, type GuestHost, type PerformanceSnapshot } from "@pstdio/sdk/extensions";
-import { createExtensionWebviewHostCapabilities, createWebviewServiceQueryAdapter } from "@pstdio/workbench/extensions";
 import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createExtensionWebviewHostCapabilities } from "../../workbench/extension-host/bridge/extension-webview-host-capabilities";
+import { createWebviewServiceQueryAdapter } from "../../workbench/extension-host/bridge/webview-service-queries";
 import { createPerformanceHost } from "./performance-host";
 import { createPerformanceMonitoringController } from "./performance-monitoring-controller";
 import { createPerformanceDiagnosticsAdapter } from "./performance-service";

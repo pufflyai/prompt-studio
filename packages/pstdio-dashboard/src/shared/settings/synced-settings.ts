@@ -1,9 +1,9 @@
 import type { Settings } from "@pstdio/sdk/api";
-import { getWorkbenchOperations } from "@pstdio/workbench";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
+import { getWorkbenchOperations } from "../../workbench/model/registries/mutations/operations";
 import { createSettingsOperations } from "./settings-operations";
 
 export const readConfirmedSettings = (owner = getRuntimeCollections()) =>

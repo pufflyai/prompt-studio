@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@pstdio/workbench";
 import { createHomeModule, dashboardHomePage } from "@/home-page.fixture";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { createDashboardSessionResource } from "@/shared/app/resources";
-import { navigateDashboardPage, openSessionsPage } from "@/shared/workbench/page-navigation";
+import { navigateDashboardPage, openSessionsPage } from "@/workbench/navigation/page-navigation";
+import { createWorkbench } from "../../workbench/model";
 import { createWorkspacesModule } from "../workspaces/module";
 import { createSessionsModule } from "./module";
 import { registerSessionProvider } from "./session-provider.fixture";

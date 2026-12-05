@@ -7,10 +7,10 @@ import {
   resourceKey,
   workbenchCommands,
 } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "@pstdio/workbench";
 import { resolveEventReferenceId, viewDataEvents } from "pstdio-api-contracts/extension-kernel";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
 import { canonicalDashboardPageTarget, canonicalDashboardResource } from "@/shared/extensions/resource-identity";
+import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "../../workbench/model";
 
 interface RecentResource {
   resource: ResourceRef;

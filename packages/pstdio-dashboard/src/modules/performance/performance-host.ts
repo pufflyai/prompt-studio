@@ -1,4 +1,3 @@
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import {
   PERFORMANCE_LIMITS,
   type PerformanceRecordingExport,
@@ -8,6 +7,7 @@ import {
   type SlowFrameReport,
   type SlowFrameSource,
 } from "pstdio-api-contracts/performance-diagnostics";
+import type { WorkbenchStorageLike } from "../../workbench/persistence/local-storage-persistence";
 
 // Where measurements come from and where the switch is saved. Desktop owns both
 // in Electron main; a browser tab owns its slow frames and a local preference.

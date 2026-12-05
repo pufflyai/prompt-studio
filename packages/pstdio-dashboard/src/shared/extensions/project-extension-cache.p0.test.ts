@@ -5,8 +5,8 @@ import type {
   WorkbenchExtensionAutomationRecord,
 } from "@pstdio/sdk/api";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { emptyWorkbenchExtensionMetadata } from "@pstdio/workbench/extensions";
 import { QueryClient } from "@tanstack/react-query";
+import { emptyWorkbenchExtensionMetadata } from "../../workbench/extension-host/contributions/extension-contributions";
 import { createProjectExtensionCache } from "./project-extension-cache";
 import { getProjectExtensionQueries } from "./project-extension-queries";
 

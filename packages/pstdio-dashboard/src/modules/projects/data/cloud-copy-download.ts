@@ -5,13 +5,14 @@ import type {
   ProjectCopyDevice,
   ProjectSyncStatus,
 } from "@pstdio/sdk/client";
-import { classifyApiWrite, getWorkbenchOperations } from "@pstdio/workbench";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardAccountStatusQuery, getDashboardScopedQueries } from "@/lib/scoped-queries";
 import type { RuntimeCollections } from "@/lib/sync/collections";
 import { createRuntimeFeed, createRuntimeState } from "@/lib/sync/runtime-state";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
+import { classifyApiWrite } from "../../../workbench/model/registries/mutations/operation-failures";
+import { getWorkbenchOperations } from "../../../workbench/model/registries/mutations/operations";
 
 import { cloudCatalogKeyFor, cloudProjectDeletionKey } from "./project-catalog";
 import {

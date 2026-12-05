@@ -1,6 +1,5 @@
 ---
 "pstdio": patch
-"@pstdio/workbench": patch
 "extension-lab": patch
 ---
 

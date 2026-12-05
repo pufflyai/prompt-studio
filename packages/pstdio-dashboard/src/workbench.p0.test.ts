@@ -4,7 +4,7 @@ import { dashboardHomePage } from "@/home-page.fixture";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { registerHomePage } from "./home-page.test-support";
 import { registerSessionProvider } from "./modules/sessions/session-provider.fixture";
-import { createDashboardWorkbench } from "./workbench";
+import { createDashboardWorkbench } from "./workbench/create-dashboard-workbench";
 
 describe("createDashboardWorkbench", () => {
   test("starts the eligible Side Panel closed", () => {

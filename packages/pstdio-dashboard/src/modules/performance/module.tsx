@@ -1,7 +1,7 @@
-import type { SettingsRegistry, WorkbenchModuleContribution } from "@pstdio/workbench";
 import { reactRenderOverlay } from "@/react-scan-bootstrap";
 import { resolveDashboardStorage } from "@/shared/app/dashboard-storage";
 import { registerPerformanceDiagnostics } from "@/shared/app/performance-diagnostics";
+import type { SettingsRegistry, WorkbenchModuleContribution } from "../../workbench/model";
 import { createPerformanceHost } from "./performance-host";
 import {
   createPerformanceMonitoringController,

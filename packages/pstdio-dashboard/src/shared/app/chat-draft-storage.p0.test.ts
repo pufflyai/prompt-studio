@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
+import type { WorkbenchStorageLike } from "../../workbench/persistence/local-storage-persistence";
 import { dashboardChatDraftScope, dashboardChatDraftStorage, keepDashboardChatDraftsIn } from "./chat-draft-storage";
 
 afterEach(() => keepDashboardChatDraftsIn(undefined));

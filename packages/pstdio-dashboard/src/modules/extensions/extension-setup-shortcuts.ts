@@ -1,6 +1,6 @@
-import type { Disposable, Keybinding, WorkbenchModuleContributionContext } from "@pstdio/workbench";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import type { ResolvedWorkbenchExtensionMetadata } from "@/shared/extensions/extension-localization";
+import type { Disposable, Keybinding, WorkbenchModuleContributionContext } from "../../workbench/model";
 
 type SetupMetadata = Pick<ResolvedWorkbenchExtensionMetadata, "extensions" | "harnesses" | "themes" | "skills">;
 

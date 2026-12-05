@@ -71,7 +71,7 @@ test("terminal and reveal use the live scoped target instead of caller path meta
 });
 
 test("command navigation opens the explicit clicked workspace when another workspace is active", async () => {
-  const { createWorkbench } = await import("@pstdio/workbench");
+  const { createWorkbench } = await import("../../workbench/model");
   const { registerWorkspaceHostActions } = await import("./workspace-host-actions");
   const { dashboardCommandIds } = await import("@/shared/app/commands");
   const workbench = createWorkbench();

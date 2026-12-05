@@ -1,10 +1,10 @@
 import { describe, expect, spyOn, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { getWriter } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { receiveSettings } from "@/shared/settings/synced-settings";
+import { createWorkbench } from "../../workbench/model";
 import { createNotificationsModule, DASHBOARD_NOTIFICATIONS_KEYBINDING } from "./module";
 
 describe("createNotificationsModule", () => {

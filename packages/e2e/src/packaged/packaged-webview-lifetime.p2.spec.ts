@@ -11,7 +11,7 @@ test.use({ channel: PROVISIONED_CHROMIUM.channel });
 test("built settings frames own independent captures through replacement and disposal", async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), "webview-lifetime-"));
   try {
-    const fixture = join(import.meta.dirname, "../../../pstdio-workbench/src/react/settings");
+    const fixture = join(import.meta.dirname, "../../../pstdio-dashboard/src/workbench/shell/settings");
     // Ignore the package's development aliases so this consumes built exports.
     const tsconfig = join(root, "tsconfig.json");
     writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { jsx: "react-jsx" } }));

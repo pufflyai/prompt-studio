@@ -1,9 +1,8 @@
-import { standardResourceIcons } from "@pstdio/workbench";
 import type { ResourceRef as ExtensionResourceRef, Notification, NotificationAction } from "pstdio-api-contracts";
 import { getIndexedRows, type SyncedRow } from "@/lib/sync/collections";
 import { createDashboardResource, createDashboardSessionResource } from "@/shared/app/resources";
-
 import { getNotificationStatusOperations } from "@/shared/notifications/notification-status-operations";
+import { standardResourceIcons } from "../../../workbench/model";
 
 const pendingStatuses = new Set(["open", "read"]);
 const priorityOrder = { urgent: 0, high: 1, normal: 2, low: 3 } as const;

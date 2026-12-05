@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { createDashboardSessionResource } from "@/shared/app/resources";
-import { openSessionsPage } from "@/shared/workbench/page-navigation";
+import { openSessionsPage } from "@/workbench/navigation/page-navigation";
+import { createWorkbench } from "../../../workbench/model";
 import { createWorkspacesModule } from "../../workspaces/module";
 import { createSessionsModule } from "../module";
 import { registerSessionProvider } from "../session-provider.fixture";

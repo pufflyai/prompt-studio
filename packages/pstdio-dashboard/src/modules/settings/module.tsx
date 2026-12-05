@@ -1,19 +1,22 @@
+import { subscribeCollections } from "@/lib/sync/collections";
+import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
+import { machineTokensEnabled } from "@/shared/settings/synced-settings";
+import { toDisposables } from "@/workbench/integration/disposable";
+import {
+  dashboardNavigationSections,
+  registerDashboardNavigationContribution,
+} from "@/workbench/navigation/dashboard-navigation-contribution";
 import {
   type Disposable,
   standardResourceIcons,
   type WorkbenchModuleContext,
   type WorkbenchModuleContribution,
   workbenchCommandPaletteMenuPath,
-} from "@pstdio/workbench";
-import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@pstdio/workbench/react";
-import { subscribeCollections } from "@/lib/sync/collections";
-import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
-import { machineTokensEnabled } from "@/shared/settings/synced-settings";
+} from "../../workbench/model";
 import {
-  dashboardNavigationSections,
-  registerDashboardNavigationContribution,
-} from "@/shared/workbench/dashboard-navigation-contribution";
-import { toDisposables } from "@/shared/workbench/disposable";
+  createWorkbenchSettingsModule,
+  WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
+} from "../../workbench/shell/settings/settings-module";
 import {
   dashboardSettingsDefaultPanel,
   machineTokensSettingsPanel,

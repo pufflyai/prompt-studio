@@ -1,15 +1,15 @@
 import { expect, spyOn, test } from "bun:test";
 import { type ResourceRef, sessionBrowser } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
-import { createWorkbench } from "@pstdio/workbench";
 import { parsePageUrl } from "pstdio-api-contracts";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { registerSessionProvider } from "@/modules/sessions/session-provider.fixture";
 import { createWorkspacesModule } from "@/modules/workspaces/module";
 import { selectDashboardProject } from "@/shared/app/project-context";
-import { openDashboardResource } from "@/shared/workbench/resource-openers";
 import { buildDashboardWorkspaceOptionsFromRows } from "@/shared/workspaces/workspace-options";
+import { openDashboardResource } from "@/workbench/navigation/resource-openers";
 import { registerWorkspaceProviderViews, workspacePages } from "@/workspaces-provider.test-support";
+import type { WorkbenchModuleContext } from "../../workbench/model";
+import { createWorkbench } from "../../workbench/model";
 import { createSessionLinkHandler } from "./session-link-handler";
 
 const openingResponse = async (request: Request) => {

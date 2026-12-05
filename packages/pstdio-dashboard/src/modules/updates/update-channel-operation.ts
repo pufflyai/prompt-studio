@@ -1,4 +1,5 @@
-import { type OperationSourceCommand, operationSubject, type WorkbenchOperations } from "@pstdio/workbench";
+import { type OperationSourceCommand } from "../../workbench/model/registries/mutations/operation-types";
+import { operationSubject, type WorkbenchOperations } from "../../workbench/model/registries/mutations/operations";
 import type { UpdateChannel, UpdateChannelBridge } from "./update-channel-bridge";
 
 const domain = "desktop.update-channel";

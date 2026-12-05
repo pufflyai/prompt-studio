@@ -1,12 +1,12 @@
 import { Box } from "@chakra-ui/react";
-import { createWorkbench } from "@pstdio/workbench";
+import { useState } from "react";
+import { createWorkbench } from "../../../workbench/model";
 import {
   createWorkbenchSettingsModule,
   WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
-  Workbench,
-  WorkbenchThemeProvider,
-} from "@pstdio/workbench/react";
-import { useState } from "react";
+} from "../../../workbench/shell/settings/settings-module";
+import { WorkbenchThemeProvider } from "../../../workbench/shell/theme/workbench-theme-provider";
+import { Workbench } from "../../../workbench/shell/workbench/workbench";
 import { KeyboardShortcutsSettingsPanel } from "./keyboard-shortcuts-settings-panel";
 
 export default { title: "UI V1/Product/Settings/Keyboard shortcuts", fullscreen: true };

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const canvas = "packages/pstdio-workbench/src/react/notifications/error-feedback.canvas.tsx";
+const canvas = "packages/pstdio-dashboard/src/workbench/shell/notifications/error-feedback.canvas.tsx";
 
 test("dismissing an action error leaves its controls in place", async ({ page }) => {
   const preview = await openCanvasPreview(page, `${canvas}#SystemAndActionErrors`);
@@ -21,7 +21,7 @@ test("dismissing an action error leaves its controls in place", async ({ page })
 test("reset-only settings keep values and the reset action available after an error", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/renderers/controls/controls-view.canvas.tsx#ResetFailure",
+    "packages/pstdio-dashboard/src/workbench/renderers/controls/controls-view.canvas.tsx#ResetFailure",
   );
   const reset = preview.getByRole("button", { name: "Reset to defaults" });
   const field = preview.getByText("Device name", { exact: true });

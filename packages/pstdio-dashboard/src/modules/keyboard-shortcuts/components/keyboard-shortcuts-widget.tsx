@@ -1,13 +1,11 @@
-import {
-  useWorkbenchStore,
-  WorkbenchKeyboardShortcutsPanel,
-  type WorkbenchPanelRenderInput,
-} from "@pstdio/workbench/react";
 import { useSyncExternalStore } from "react";
 import {
   getCachedDashboardExtensionMetadata,
   subscribeDashboardExtensionMetadata,
 } from "@/shared/extensions/workbench-extension-contributions";
+import { type WorkbenchPanelRenderInput } from "../../../workbench/model";
+import { WorkbenchKeyboardShortcutsPanel } from "../../../workbench/shell/keybindings/keyboard-shortcuts-panel";
+import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
 export const KeyboardShortcutsWidget = (props: { input: WorkbenchPanelRenderInput }) => {
   const { input } = props;
   const projectId = useWorkbenchStore(input.workbench.pages.store, (state) => state.projectId);

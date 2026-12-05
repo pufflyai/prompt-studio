@@ -5,7 +5,13 @@ created: "2026-08-18T17:03:48.668Z"
 
 # Extension conformance and regression coverage
 
-Extension Lab, the extension testbench, packaged smoke checks, Canvas, and Playwright form one vertical conformance suite. Tests follow user-visible invariants across the SDK, extension normalization, workbench, and dashboard.
+Extension Lab, the isolated dashboard, packaged smoke checks, Canvas, and Playwright form one vertical conformance suite. Tests follow user-visible invariants across the SDK, extension normalization, workbench, and dashboard.
+
+## Preview an extension from source
+
+Run `bun run dev:isolated -- --name planner-preview --extension ./extensions/pstdio-planner` to install Planner in a disposable project and watch its source. Open the printed project URL. The watcher reports command and contribution diagnostics in the terminal. Add `--large` to populate the stack with sample tickets, files and sessions. Stop the watcher with Ctrl+C and remove the named stack with `bun run dev:isolated -- --name planner-preview --down`.
+
+Use Canvas to try visual states and `@pstdio/sdk/testing` for command tests with in-memory resources.
 
 ## Fixture matrix
 

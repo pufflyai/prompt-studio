@@ -1,7 +1,7 @@
-import type { WorkbenchCore, WorkbenchPanelInstance } from "@pstdio/workbench";
-import { resolveWebviewPageProps } from "@pstdio/workbench/extensions";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
+import { resolveWebviewPageProps } from "../../workbench/extension-host/bridge/webview-page-props";
+import type { WorkbenchCore, WorkbenchPanelInstance } from "../../workbench/model";
 
 const selectPageProps = (workbench?: WorkbenchCore, placement?: WorkbenchPanelInstance) => {
   let source = workbench?.pages.store.getState();

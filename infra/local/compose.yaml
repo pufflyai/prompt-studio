@@ -45,7 +45,7 @@ services:
         fi
 
         bun install --frozen-lockfile
-        bunx lerna run build --scope @pstdio/workbench --include-dependencies
+        bunx lerna run build --scope @pstdio/ui --scope pstdio-extensions --include-dependencies
         bun run pstdio:local:add-dev --install-dir /home/bun/.local/bin --api-url "$$api_url"
 
         if [ "$$PSTDIO_DESKTOP_FLOW" = "1" ]; then

@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { createServer } from "node:net";
 import { join, posix, resolve } from "node:path";
 import { readRuntimeToken, waitForRuntimeDescriptor } from "./desktop-runtime-startup";
+import { resolveExtensionPreview } from "./isolated-extension-preview";
 import { resolveCredentialMounts, writeCredentialComposeFile, writeExtraCaContext } from "./isolated-host-files";
 import { resolveIsolatedUser } from "./isolated-user";
 import { seedLargeProject } from "./seed-large-project";
@@ -40,6 +41,7 @@ const usage = `Usage:
   bun run dev:isolated -- --down                # tear the stack down (incl. volumes)
   bun run dev:isolated -- --logs                # follow logs
   bun run dev:isolated -- --desktop             # unified runtime for Electron development
+  bun run dev:isolated -- --extension <folder>  # open the dashboard and watch extension source
   bun run dev:isolated -- --large               # also seed large connected projects
 
 Multiple instances: each --name produces an independent stack with its own ports,
@@ -347,6 +349,12 @@ const main = async () => {
     return;
   }
 
+  const source = parseFlagValue(args, "--extension");
+  if (args.includes("--extension") && (!source || source.startsWith("--")))
+    throw new Error("--extension needs a folder");
+  const preview = source
+    ? resolveExtensionPreview(repoRoot, process.platform === "win32" ? WINDOWS_CONTAINER_WORKTREE : repoRoot, source)
+    : undefined;
   const hostPorts = await reserveHostPorts();
   mkdirSync(pstdioHome, { recursive: true });
   const stackDirectory = resolveStackDirectory(repoRoot, projectName);
@@ -356,7 +364,10 @@ const main = async () => {
     process.env.HOME ?? process.env.USERPROFILE ?? "",
     process.env.PSTDIO_ISOLATED_AGENT_CREDENTIALS !== "0",
   );
-  writeCredentialComposeFile(join(stackDirectory, CREDENTIALS_COMPOSE_FILE), credentials.mounted);
+  writeCredentialComposeFile(join(stackDirectory, CREDENTIALS_COMPOSE_FILE), [
+    ...credentials.mounted,
+    ...(preview?.mount ? [preview.mount] : []),
+  ]);
   for (const missing of credentials.missing)
     process.stdout.write(`Not mounted, file is missing: ${missing}. Sign that agent in on the host or in the stack.\n`);
   // The API listens on every container interface, so it needs a token. The desktop flow's runtime
@@ -393,6 +404,44 @@ const main = async () => {
       process.stdout.write(
         `Large:     ${project.project}: ${project.tickets} tickets, ${project.workspaces} workspaces, ${project.sessions} sessions, ${project.links} links ${project.url}\n`,
       );
+  }
+  if (preview) {
+    // Compose forwards the token from the process environment without putting it in the command line.
+    const result = spawnSync(
+      "docker",
+      [
+        "compose",
+        ...composeFiles(repoRoot, projectName),
+        "-p",
+        projectName,
+        "exec",
+        "-T",
+        "-w",
+        "/workspace/project",
+        "-e",
+        "PSTDIO_API_TOKEN",
+        "-e",
+        "PSTDIO_API_URL",
+        SERVICE,
+        "/home/bun/.local/bin/pstdio",
+        "extensions",
+        "dev",
+        preview.path,
+        "--name",
+        preview.name,
+      ],
+      {
+        cwd: repoRoot,
+        env: {
+          ...composeEnv(repoRoot, projectName, hostPorts, desktopMode, apiToken),
+          PSTDIO_API_TOKEN: token,
+          PSTDIO_API_URL: `http://127.0.0.1:${containerPorts.api}`,
+        },
+        stdio: "inherit",
+      },
+    );
+    if (result.error) throw result.error;
+    if (result.status !== 0) process.exitCode = result.status ?? 1;
   }
 };
 

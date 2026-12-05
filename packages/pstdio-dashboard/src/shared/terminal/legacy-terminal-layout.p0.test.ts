@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createWorkbench, type WorkbenchLayout } from "@pstdio/workbench";
-import { createWorkbenchTerminalModule, openWorkbenchTerminal } from "@pstdio/workbench/react";
+import { createWorkbench, type WorkbenchLayout } from "../../workbench/model";
+import { createWorkbenchTerminalModule, openWorkbenchTerminal } from "../../workbench/shell/terminal/terminal-module";
 import { migrateLegacyTerminalLayout } from "./legacy-terminal-layout";
 
 const page = { kind: "page" as const, extensionId: "test", id: "home" };

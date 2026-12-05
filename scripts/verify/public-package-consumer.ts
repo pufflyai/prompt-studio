@@ -6,7 +6,6 @@ import { freshInstallArgs } from "./fresh-install";
 import { verifyMonacoPackageAssets } from "./monaco-package-assets";
 import { verifyProviderPackageConsumer } from "./provider-package-consumer";
 import { writeStoragePackageConsumer } from "./storage-package-consumer";
-import { writeWorkbenchPackageConsumer } from "./workbench-package-consumer";
 
 const run = (cwd: string, args: string[]) => {
   const result = Bun.spawnSync(["bun", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
@@ -28,7 +27,6 @@ const nativeEntries: Record<string, readonly string[]> = {
     "./testing",
     "./data",
   ],
-  "@pstdio/workbench": [".", "./storage", "./webview-runtime"],
 };
 
 // CSS files and subpath patterns (such as `./monaco/*`) are not importable type entries.
@@ -63,7 +61,7 @@ const consumerDependencies = (packages: { path: string; archive: string }[], rea
   return { dependencies, overrides, imports };
 };
 
-const writeConsumerTypecheckConfig = (directory: string, react: boolean, workbenchConsumer: string | undefined) => {
+const writeConsumerTypecheckConfig = (directory: string, react: boolean) => {
   writeFileSync(
     join(directory, "tsconfig.json"),
     JSON.stringify({
@@ -82,7 +80,6 @@ const writeConsumerTypecheckConfig = (directory: string, react: boolean, workben
         "consumer.ts",
         "storage-consumer.ts",
         "composition-consumer.ts",
-        ...(workbenchConsumer ? [workbenchConsumer] : []),
         "performance-example/*.ts",
         "performance-example/*.tsx",
       ],
@@ -156,27 +153,6 @@ const consumePanelTarget = (target: CompoundPanel) => {
 };
 void consumePanelTarget;
 ` +
-      (imports.includes("@pstdio/workbench")
-        ? `
-import { createWorkbench } from "@pstdio/workbench";
-const headerWorkbench = createWorkbench();
-headerWorkbench.modes.registerMode({ id: "legacy", activate() {}, regionSettings: { main: { alwaysShowTabs: false } } });
-headerWorkbench.modes.registerMode({ id: "native", activate() {}, regionSettings: { main: { showHeader: false } } });
-headerWorkbench.views.registerView({ id: "content", title: "Content", body: { kind: "react", render: () => null } });
-for (const presentation of [undefined, "page", "tabs"] as const) {
-  const id = presentation ?? "legacy";
-  const page = { kind: "page", extensionId: "consumer", id } as const;
-  headerWorkbench.pages.registerPage({ id, ref: page, title: id, path: id, modeId: presentation ? "native" : "legacy",
-    main: { kind: "view", presentation, view: { kind: "view", id: "content" }, cardinality: "one" }, slots: [] });
-  headerWorkbench.pageLocations.setProject("consumer");
-  headerWorkbench.pageLocations.navigate({ kind: "page", page });
-  if (headerWorkbench.shell.getPanelPolicy("main").showHeader !== (presentation === "tabs")) {
-    throw new Error("Page headers lost the legacy or explicit presentation policy");
-  }
-}
-headerWorkbench.dispose();
-`
-        : "") +
       (react && imports.includes("@pstdio/ui")
         ? `
 import { createElement } from "react";
@@ -253,35 +229,18 @@ const viewBar = createElement(CollectionViewBar, {
 });
 void [filtered, viewBar];
 `
-        : "") +
-      (react && imports.includes("@pstdio/workbench/react")
-        ? `
-import type { ReactAttributeDescriptor, ReactBoardColumnConfig } from "@pstdio/workbench/react";
-const invalidAttribute: ReactAttributeDescriptor = {
-  id: "title", label: "Title", type: { kind: "string" },
-  // @ts-expect-error React cell callbacks must return React nodes.
-  render: () => ({ invalid: true }),
-};
-const invalidColumn: ReactBoardColumnConfig = {
-  // @ts-expect-error React column icons must be components.
-  actions: [{ id: "create", label: "Create", icon: "plus" }],
-};
-void [invalidAttribute, invalidColumn];
-`
         : ""),
   );
   writeStoragePackageConsumer(directory);
   writeCompositionPackageConsumer(directory);
-  const workbenchConsumer = writeWorkbenchPackageConsumer(directory, react, Object.keys(overrides));
   if (react && dependencies["@pstdio/ui"]) {
     cpSync(join(directory, "node_modules/@pstdio/ui/examples/performance"), join(directory, "performance-example"), {
       recursive: true,
     });
   }
-  writeConsumerTypecheckConfig(directory, react, workbenchConsumer);
+  writeConsumerTypecheckConfig(directory, react);
   run(directory, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.json"]);
   run(directory, ["check", "-p", "tsconfig.json"]);
-  if (workbenchConsumer) run(directory, [workbenchConsumer]);
   run(directory, ["composition-consumer.ts"]);
   if (react) {
     writeFileSync(
@@ -307,7 +266,7 @@ export default defineConfig({ build: { lib: { entry: ${JSON.stringify(dependenci
   );
 };
 
-export const verifyPublicPackages = (repoRoot: string, packageNames = ["sdk", "ui", "pstdio-workbench", "canvas"]) => {
+export const verifyPublicPackages = (repoRoot: string, packageNames = ["sdk", "ui", "canvas"]) => {
   const root = mkdtempSync(join(tmpdir(), "pstdio-public-packages-"));
   try {
     const packages = packageNames.map((name) => {

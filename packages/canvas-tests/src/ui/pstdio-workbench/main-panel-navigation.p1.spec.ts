@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("the navigation header moves Main and preserves its live content", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#HeaderlessWebview",
+    "packages/pstdio-dashboard/src/workbench/shell/region/panel-arrangement.canvas.tsx#HeaderlessWebview",
   );
   const main = preview.locator('[data-workbench-panel="main"]');
   const nav = preview.locator('[data-workbench-region="nav"][data-workbench-panel-drag="main"]');

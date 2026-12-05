@@ -1,4 +1,4 @@
-import type { Disposable, WorkbenchModuleContribution } from "@pstdio/workbench";
+import type { Disposable, WorkbenchModuleContribution } from "../../workbench/model";
 import { UpdateChannelPanel } from "./components/update-channel-panel";
 import { hasUpdateChannelBridge } from "./update-channel-bridge";
 

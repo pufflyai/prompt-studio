@@ -1,5 +1,5 @@
 import { matchesQueryDependency, type QueryChangeEnvelope, type ResourceRef } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
+import type { WorkbenchModuleContext } from "../../workbench/model";
 
 export const createResourceLinkDependencies = (ctx: WorkbenchModuleContext, source: ResourceRef) => {
   const resolvedOwners = new Set<string>();

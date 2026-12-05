@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("leaving during preview loading starts a fresh working preview on return", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/react/workbench/preview-load-return.canvas.tsx#LoadingPreviewReturn",
+    "packages/pstdio-dashboard/src/workbench/shell/workbench/preview-load-return.canvas.tsx#LoadingPreviewReturn",
   );
   const guest = preview.frameLocator('iframe[title="Loading preview"]');
   await preview.getByRole("button", { name: "Canvas", exact: true }).click();

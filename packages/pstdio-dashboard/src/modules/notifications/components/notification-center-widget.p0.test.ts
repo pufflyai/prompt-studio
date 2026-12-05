@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
 import { subscribeToExtensionEventFeed } from "@/shared/extensions/extension-webview-broadcast";
+import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
 import { surfaceNotificationCommandResponse } from "./notification-center-widget";
 
 describe("NotificationCenterWidget", () => {

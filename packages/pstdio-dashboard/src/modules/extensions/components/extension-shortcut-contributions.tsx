@@ -1,9 +1,10 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { ListRow, PaletteShortcut } from "@pstdio/ui";
-import { getKeybindingSteps, type WorkbenchCore } from "@pstdio/workbench";
-import { useShortcutCatalog, WorkbenchShortcutKeys } from "@pstdio/workbench/react";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
+import { getKeybindingSteps, type WorkbenchCore } from "../../../workbench/model";
+import { WorkbenchShortcutKeys } from "../../../workbench/shell/keybindings/shortcut-keys";
+import { useShortcutCatalog } from "../../../workbench/shell/keybindings/use-shortcut-catalog";
 
 const EffectiveShortcuts = (props: { workbench: WorkbenchCore; extensionId: string }) => {
   const { workbench, extensionId } = props;
