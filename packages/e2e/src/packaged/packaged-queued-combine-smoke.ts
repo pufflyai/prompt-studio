@@ -11,9 +11,12 @@ const startQueuedDrag = async (page: Page, source: Locator) => {
   await expect(source).toHaveAttribute("data-drag-source", "true");
 };
 
-const dropQueuedRow = async (page: Page, destination: Locator, target: "before" | "combine") => {
+const dropPosition = { before: 0.125, combine: 0.5, after: 0.875 } as const;
+type DropTarget = keyof typeof dropPosition;
+
+const dropQueuedRow = async (page: Page, destination: Locator, target: DropTarget) => {
   const box = (await destination.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height * (target === "combine" ? 0.5 : 0.125), {
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * dropPosition[target], {
     steps: 5,
   });
   if (target === "combine") await expect(destination).toHaveAttribute("data-combine-target", "true");
@@ -21,7 +24,7 @@ const dropQueuedRow = async (page: Page, destination: Locator, target: "before" 
   await page.mouse.up();
 };
 
-const dragQueuedRow = async (page: Page, source: Locator, destination: Locator, target: "before" | "combine") => {
+const dragQueuedRow = async (page: Page, source: Locator, destination: Locator, target: DropTarget) => {
   await startQueuedDrag(page, source);
   await dropQueuedRow(page, destination, target);
 };
