@@ -82,6 +82,10 @@
   max-width: none;
   gap: var(--ui-spacing);
 }
+.home-section [data-slot="carousel-content"] {
+  /* biome-ignore lint/complexity/noImportantStyles: Override SDK inline overshoot so resizing mid-spring measures the full scroll range. */
+  translate: none !important;
+}
 .home-carousel-controls,
 .home-carousel-controls > div {
   display: flex;

@@ -136,6 +136,39 @@ test("Home shows project ideas and reopens recently used resources", async ({ pa
   await expect(homeFrame(page).getByText("Recently Used", { exact: true })).toBeVisible();
 });
 
+test("Home keeps the selected idea visible when the dashboard resizes during paging", async ({ page, request }) => {
+  const response = await request.post("/v1/projects", { data: folderProjectInput({ name: "Resize Home" }) });
+  expect(response.ok()).toBe(true);
+  const { id } = await response.json();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1280, height: 950 });
+  await page.goto(`/projects/${id}`);
+  const carousel = homeFrame(page).getByRole("region", { name: "Home page ideas" });
+  const next = carousel.getByRole("button", { name: "Next idea" });
+  for (const [width, title] of [
+    [375, "Virtual office"],
+    [1280, "Something different"],
+    [375, "Release checklist"],
+  ] as const) {
+    await next.press("Enter");
+    await page.setViewportSize({ width, height: 950 });
+    await expect(carousel.getByRole("tab", { name: `Show ${title}` })).toHaveAttribute("aria-selected", "true");
+    const slide = carousel.getByRole("article", { name: title });
+    await expect
+      .poll(() =>
+        slide.evaluate((article) => {
+          const viewport = article.closest('[data-slot="carousel-viewport"]')!;
+          return Math.abs(article.getBoundingClientRect().left - viewport.getBoundingClientRect().left);
+        }),
+      )
+      .toBeLessThan(3);
+    await expect(next).toBeEnabled();
+  }
+  expect(errors).toEqual([]);
+});
+
 // Critical risk: a failed primary action must explain recovery without shifting the Home content.
 test("Home anchors build failures to the selected idea and allows retry", async ({ page, request }) => {
   const created = await request.post("/v1/projects", {
