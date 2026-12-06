@@ -1,6 +1,6 @@
 {
   "name": "@pstdio/ui",
-  "version": "0.50.1",
+  "version": "0.51.0-nightly.20261206030243",
   "repository": {
     "type": "git",
     "url": "https://github.com/pufflyai/prompt-studio"

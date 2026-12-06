@@ -1,5 +1,13 @@
 # harness-claude-code
 
+## 0.48.4-nightly.20261206030243
+
+_2026-12-06_
+
+### Patch Changes
+
+- 216732f: Find the installed private Claude Code executable even if the harness checked for it before it became available.
+
 ## 0.48.3
 
 _2026-12-03_

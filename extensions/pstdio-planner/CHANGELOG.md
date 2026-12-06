@@ -1,5 +1,13 @@
 # pstdio-planner
 
+## 0.49.3-nightly.20261206030243
+
+_2026-12-06_
+
+### Patch Changes
+
+- 414a16e: Follow repository rules that require an independent review or a ready PR before handing off a ticket.
+
 ## 0.49.2
 
 _2026-12-03_
