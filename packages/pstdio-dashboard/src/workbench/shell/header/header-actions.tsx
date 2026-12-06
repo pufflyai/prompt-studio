@@ -1,5 +1,7 @@
-import { Button, HStack, IconButton } from "@chakra-ui/react";
-import { ListRow, ScopedMenu as Menu, Portal, Tooltip } from "@pstdio/ui";
+import { Portal, useUiScopeViewActivity } from "@pstdio/ui";
+import { IconButton } from "@pstdio/ui-core/workbench";
+import { Button } from "@ui-sdk/react/button";
+import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuSeparator, MenuTrigger } from "@ui-sdk/react/menu";
 import { Fragment } from "react";
 import {
   getAnchorResource,
@@ -38,42 +40,32 @@ const WorkbenchInlineHeaderAction = (props: {
   const { controlSize, item, onSelect, iconOnly } = props;
   const onClick = () => onSelect(item);
 
-  if (iconOnly)
+  if (iconOnly || (item.group !== "primary" && item.icon)) {
     return (
-      <Tooltip content={item.label}>
-        <IconButton
-          aria-label={item.label}
-          size={controlSize}
-          variant="ghost"
-          disabled={item.disabled}
-          onClick={onClick}
-        >
-          <WorkbenchIcon name={item.icon ?? "Circle"} size={14} />
-        </IconButton>
-      </Tooltip>
-    );
-
-  if (item.group === "primary" || !item.icon) {
-    return (
-      <Button
-        key={item.id}
-        size={controlSize}
-        variant={item.group === "primary" ? "primary" : "subtle"}
+      <IconButton
+        className="workbench-header-icon"
+        data-size={controlSize}
+        data-variant="ghost"
+        aria-label={item.label}
         disabled={item.disabled}
+        focusableWhenDisabled={false}
         onClick={onClick}
       >
-        {item.icon ? <WorkbenchIcon name={item.icon} size={14} /> : null}
-        {item.label}
-      </Button>
+        <WorkbenchIcon name={item.icon ?? "Circle"} size={iconOnly ? 14 : 16} />
+      </IconButton>
     );
   }
-
   return (
-    <Tooltip key={item.id} content={item.label}>
-      <IconButton size={controlSize} variant="ghost" aria-label={item.label} disabled={item.disabled} onClick={onClick}>
-        <WorkbenchIcon name={item.icon} size={16} />
-      </IconButton>
-    </Tooltip>
+    <Button
+      className="workbench-header-command"
+      data-size={controlSize}
+      data-variant={item.group === "primary" ? "solid" : "subtle"}
+      disabled={item.disabled}
+      onClick={onClick}
+    >
+      {item.icon ? <WorkbenchIcon name={item.icon} size={14} /> : null}
+      {item.label}
+    </Button>
   );
 };
 
@@ -94,6 +86,7 @@ export const useWorkbenchHeaderItems = (
 
 export const WorkbenchHeaderActions = (props: WorkbenchHeaderActionsProps) => {
   const { controlSize = "xs", menuPath, workbench, placement } = props;
+  const { revision } = useUiScopeViewActivity();
   const { commands, resource, items } = useWorkbenchHeaderItems(workbench, menuPath, placement);
   const filtered = props.itemIds ? items.filter((item) => props.itemIds!.includes(item.id)) : items;
   const { inlineItems, overflowItems } = resolveWorkbenchHeaderActionGroups(filtered);
@@ -115,7 +108,8 @@ export const WorkbenchHeaderActions = (props: WorkbenchHeaderActionsProps) => {
   if (items.length === 0) return null;
 
   return (
-    <HStack flexShrink={0} gap="2xs" minW="0">
+    // A retained view must dismiss its open menus and tooltips when the user leaves it.
+    <div key={revision} className="workbench-header-actions">
       {inlineItems.map((item) => (
         <WorkbenchInlineHeaderAction
           key={item.id}
@@ -126,41 +120,36 @@ export const WorkbenchHeaderActions = (props: WorkbenchHeaderActionsProps) => {
         />
       ))}
       {overflowItems.length > 0 ? (
-        <Menu.Root>
-          <Menu.Trigger asChild>
-            <IconButton
-              size={controlSize}
-              variant="ghost"
-              aria-label={resolveWorkbenchHeaderOverflowLabel(overflowItems)}
-            >
-              <WorkbenchIcon name="MoreHorizontal" size={16} />
-            </IconButton>
-          </Menu.Trigger>
+        <Menu>
+          <MenuTrigger
+            render={<Button />}
+            className="workbench-header-icon"
+            data-size={controlSize}
+            data-variant="ghost"
+            aria-label={resolveWorkbenchHeaderOverflowLabel(overflowItems)}
+          >
+            <WorkbenchIcon name="MoreHorizontal" size={16} />
+          </MenuTrigger>
           <Portal>
-            <Menu.Positioner>
-              <Menu.Content minW="220px" bg="bg">
-                {overflowItems.map((item) => (
-                  <Fragment key={item.id}>
-                    {item.separatorBefore ? <Menu.Separator /> : null}
-                    <Menu.Item value={item.id} disabled={item.disabled} asChild>
-                      <ListRow
-                        asChild
-                        variant="full-width"
-                        id={item.id}
-                        label={item.label}
-                        icon={item.icon ? <WorkbenchIcon name={item.icon} size={16} /> : undefined}
-                        disabled={item.disabled}
-                        endContent={createMenuEndContent({ disabledReason: item.disabledReason })}
-                        onActivate={() => onSelect(item)}
-                      />
-                    </Menu.Item>
-                  </Fragment>
-                ))}
-              </Menu.Content>
-            </Menu.Positioner>
+            <MenuContent className="workbench-header-overflow" align="end">
+              {overflowItems.map((item) => (
+                <Fragment key={item.id}>
+                  {item.separatorBefore && <MenuSeparator />}
+                  <MenuItem value={item.id} disabled={item.disabled} onSelect={() => onSelect(item)}>
+                    {item.icon && (
+                      <MenuItemIcon>
+                        <WorkbenchIcon name={item.icon} size={16} />
+                      </MenuItemIcon>
+                    )}
+                    {item.label}
+                    {createMenuEndContent({ disabledReason: item.disabledReason })}
+                  </MenuItem>
+                </Fragment>
+              ))}
+            </MenuContent>
           </Portal>
-        </Menu.Root>
+        </Menu>
       ) : null}
-    </HStack>
+    </div>
   );
 };

@@ -1,5 +1,5 @@
-import { IconButton } from "@chakra-ui/react";
 import { ResourceActionMenu } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import type { WorkbenchCore } from "../../model";
 import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
 import { useBreadcrumbPlacement } from "../breadcrumb/use-breadcrumb-placement";
@@ -33,9 +33,14 @@ export const WorkbenchBreadcrumbActions = (props: { workbench: WorkbenchCore }) 
   const label = resource ? `Actions for ${resourceLabel}` : "Page actions";
   return (
     <ResourceActionMenu actions={actions} positioning={{ placement: "bottom-start" }}>
-      <IconButton size="xs" variant="ghost" aria-label={label} data-workbench-breadcrumb-resource-actions="">
+      <Button
+        className="workbench-header-icon"
+        data-variant="ghost"
+        aria-label={label}
+        data-workbench-breadcrumb-resource-actions=""
+      >
         <WorkbenchIcon name="ChevronDown" size={14} />
-      </IconButton>
+      </Button>
     </ResourceActionMenu>
   );
 };

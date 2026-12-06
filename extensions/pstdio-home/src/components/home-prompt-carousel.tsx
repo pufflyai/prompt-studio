@@ -8,12 +8,11 @@ import {
   CarouselPrevious,
   CarouselViewport,
 } from "@ui-sdk/react/carousel";
-import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { useState } from "react";
 import { type HomeIdeaId, homeIdeas } from "../home-ideas";
 import { HomeIcon } from "./home-icon";
+import { HomeIdeaAction } from "./home-idea-action";
 import { HomeIdeaPreview } from "./home-idea-preview";
-import { HomeNotice } from "./home-notice";
 
 export const HomePromptCarousel = ({ onBuild }: { onBuild: (idea: HomeIdeaId) => Promise<void> }) => {
   const [page, setPage] = useState(1);
@@ -48,41 +47,22 @@ export const HomePromptCarousel = ({ onBuild }: { onBuild: (idea: HomeIdeaId) =>
           <CarouselContent>
             {homeIdeas.map((idea) => (
               <CarouselItem key={idea.id}>
-                <article aria-label={idea.title} className="home-idea">
-                  <HomeIdeaPreview idea={idea} />
-                  <div className="home-idea-body">
-                    <h3>{idea.title}</h3>
-                    <p>{idea.description}</p>
-                    <Popover
-                      open={error?.idea === idea.id}
-                      onOpenChange={(open) => {
-                        if (!open && error?.idea === idea.id) setError(undefined);
-                      }}
-                    >
-                      <PopoverTrigger
-                        data-variant="solid"
-                        disabled={Boolean(pending)}
-                        aria-busy={pending === idea.id}
-                        onClick={() => void build(idea.id)}
-                      >
-                        {idea.kind === "explore" ? "Get ideas" : "Build this!"}
-                      </PopoverTrigger>
-                      <PopoverContent
-                        align="start"
-                        aria-label={idea.kind === "explore" ? "Could not explore ideas" : "Could not start building"}
-                      >
-                        {error?.idea === idea.id && (
-                          <HomeNotice
-                            title={idea.kind === "explore" ? "Could not explore ideas" : "Could not start building"}
-                            onClose={() => setError(undefined)}
-                          >
-                            {error.message}
-                          </HomeNotice>
-                        )}
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-                </article>
+                {({ inView }) => (
+                  <article aria-label={idea.title} className="home-idea">
+                    <HomeIdeaPreview idea={idea} />
+                    <div className="home-idea-body">
+                      <h3>{idea.title}</h3>
+                      <p>{idea.description}</p>
+                      <HomeIdeaAction
+                        idea={idea}
+                        pending={pending}
+                        error={inView && error?.idea === idea.id ? error.message : undefined}
+                        onBuild={() => void build(idea.id)}
+                        onDismiss={() => setError(undefined)}
+                      />
+                    </div>
+                  </article>
+                )}
               </CarouselItem>
             ))}
           </CarouselContent>

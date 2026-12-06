@@ -1,5 +1,5 @@
-import { Box, HStack, IconButton } from "@chakra-ui/react";
-import { ResourceContextMenu, Tooltip } from "@pstdio/ui";
+import { ResourceContextMenu } from "@pstdio/ui";
+import { IconButton } from "@pstdio/ui-core/workbench";
 import type { WorkbenchCore } from "../../model";
 import { workbenchTopHeaderLeadingMenuPath, workbenchTopHeaderTrailingMenuPath } from "../../model";
 import { isSingleViewPage } from "../../model/registries/pages/page-main";
@@ -31,30 +31,28 @@ const WorkbenchNavigationControls = (props: { workbench: WorkbenchCore }) => {
   const history = useWorkbenchStore(workbench.pageLocations.historyStore, (state) => state);
 
   return (
-    <HStack gap="2xs" flexShrink={0}>
-      <Tooltip content="Navigate back">
-        <IconButton
-          size="xs"
-          variant="ghost"
-          aria-label="Navigate back"
-          disabled={!history.canGoBack}
-          onClick={() => workbench.pageLocations.goBack()}
-        >
-          <WorkbenchIcon name="ArrowLeft" size={14} />
-        </IconButton>
-      </Tooltip>
-      <Tooltip content="Navigate forward">
-        <IconButton
-          size="xs"
-          variant="ghost"
-          aria-label="Navigate forward"
-          disabled={!history.canGoForward}
-          onClick={() => workbench.pageLocations.goForward()}
-        >
-          <WorkbenchIcon name="ArrowRight" size={14} />
-        </IconButton>
-      </Tooltip>
-    </HStack>
+    <div className="workbench-header-actions">
+      <IconButton
+        className="workbench-header-icon"
+        focusableWhenDisabled={false}
+        data-variant="ghost"
+        aria-label="Navigate back"
+        disabled={!history.canGoBack}
+        onClick={() => workbench.pageLocations.goBack()}
+      >
+        <WorkbenchIcon name="ArrowLeft" size={14} />
+      </IconButton>
+      <IconButton
+        className="workbench-header-icon"
+        focusableWhenDisabled={false}
+        data-variant="ghost"
+        aria-label="Navigate forward"
+        disabled={!history.canGoForward}
+        onClick={() => workbench.pageLocations.goForward()}
+      >
+        <WorkbenchIcon name="ArrowRight" size={14} />
+      </IconButton>
+    </div>
   );
 };
 
@@ -63,16 +61,16 @@ const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; 
   return (
     <>
       {!hasNav ? (
-        <Box h="full" minW="0" maxW="60%" overflow="hidden">
+        <div className="workbench-nav-slot workbench-nav-identity">
           <WorkbenchBreadcrumbView workbench={workbench} />
-        </Box>
+        </div>
       ) : null}
-      <HStack data-workbench-breadcrumb-action-slot="" flexShrink={0} gap="2xs" h="6" justifyContent="center" minW="6">
+      <div className="workbench-header-actions" data-workbench-breadcrumb-action-slot="">
         <WorkbenchBreadcrumbActions workbench={workbench} />
-      </HStack>
-      <Box flex={hasMainHeader ? "1" : "0"} h="full" minW="0" overflow="hidden">
+      </div>
+      <div className="workbench-nav-slot" style={{ flex: hasMainHeader ? 1 : 0 }}>
         <WorkbenchRegion workbench={workbench} region="main-header" title="Main header" />
-      </Box>
+      </div>
       <WorkbenchHeaderActions workbench={workbench} menuPath={workbenchTopHeaderTrailingMenuPath} />
     </>
   );
@@ -82,9 +80,9 @@ const MainPageControls = (props: { workbench: WorkbenchCore; tabbed: boolean; fi
   const { workbench, tabbed, fillsHeader } = props;
   if (tabbed && fillsHeader) return null;
   return (
-    <Box flex="1" minW="0" h="full">
+    <div className="workbench-nav-page-controls">
       {!tabbed ? <WorkbenchContentHeader workbench={workbench} panel="main" inlinePage /> : null}
-    </Box>
+    </div>
   );
 };
 
@@ -128,23 +126,19 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
         borderColor="border.subtle"
         overflowY="hidden"
       >
-        <Box display={chrome !== undefined || fullscreen ? "none" : "contents"}>
+        <div className="workbench-nav-defaults" hidden={chrome !== undefined || fullscreen}>
           <WorkbenchHeaderActions workbench={workbench} menuPath={workbenchTopHeaderLeadingMenuPath} />
           <WorkbenchNavigationControls workbench={workbench} />
-        </Box>
-        <Box
-          display={hasNav && !fullscreen ? "block" : "none"}
-          flex={chrome ? "1" : undefined}
-          h="full"
-          minW="0"
-          maxW={chrome ? undefined : "60%"}
-          overflow="hidden"
+        </div>
+        <div
+          className={chrome ? "workbench-nav-slot workbench-nav-fill" : "workbench-nav-slot workbench-nav-identity"}
+          hidden={!hasNav || fullscreen}
         >
           <WorkbenchRegion workbench={workbench} region="nav" title="Nav Chrome" />
-        </Box>
-        <Box display={chrome !== undefined || fullscreen ? "none" : "contents"}>
+        </div>
+        <div className="workbench-nav-defaults" hidden={chrome !== undefined || fullscreen}>
           <MainHeaderIdentity workbench={workbench} hasNav={hasNav} hasMainHeader={hasMainHeader} />
-        </Box>
+        </div>
         <MainPageControls workbench={workbench} tabbed={tabbed} fillsHeader={navFillsHeader} />
         <WorkbenchPresence workbench={workbench} />
         {panelControls && !fullscreen ? <WorkbenchPanelToggles workbench={workbench} /> : null}

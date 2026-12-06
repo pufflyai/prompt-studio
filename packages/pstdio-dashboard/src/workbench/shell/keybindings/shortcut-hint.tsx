@@ -1,4 +1,3 @@
-import { HStack } from "@chakra-ui/react";
 import { PaletteShortcut } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import type { NavigationTarget, WorkbenchCoreContributionContext } from "../../model";
@@ -18,10 +17,10 @@ const ResolvedShortcutHint = (props: ShortcutHintProps) => {
   const hint = useActionShortcutHint(workbench, action, includeLayers);
   if (!hint) return children;
   return (
-    <HStack gap="xs">
+    <span className="workbench-shortcut-hint">
       {children}
       <PaletteShortcut binding={hint.split(" → ")} />
-    </HStack>
+    </span>
   );
 };
 

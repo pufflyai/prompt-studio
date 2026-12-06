@@ -1,6 +1,4 @@
-import { HStack } from "@chakra-ui/react";
-import { Tooltip } from "@pstdio/ui";
-import { Button } from "@ui-sdk/react/button";
+import { IconButton } from "@pstdio/ui-core/workbench";
 import type { WorkbenchCore, WorkbenchShellOpenRegion } from "../../model";
 import { resolveArrangement } from "../../model/registries/layout/panel-positions";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
@@ -53,40 +51,35 @@ export const WorkbenchPanelToggles = (props: {
   const panels = useWorkbenchPanelToggles(workbench).filter(({ region }) => !regions || regions.includes(region));
   if (!panels.length) return null;
   return (
-    <HStack
-      role="group"
+    <fieldset
+      className="workbench-header-actions"
       aria-label={regions?.length === 1 && regions[0] === "sidenav" ? "Sidenav controls" : "Panel controls"}
-      gap="2xs"
-      flexShrink={0}
     >
       {panels.map(({ region, label, icon, policy, position }) => {
         const action = `${policy.open ? "Hide" : "Show"} ${label}`;
         const commandId = region === "sidenav" ? "workbench.toggleSideBar" : `workbench.keyboard.toggle.${region}`;
         return (
-          <Tooltip
+          <IconButton
             key={region}
-            content={
+            tooltip={
               <WorkbenchShortcutHint workbench={workbench} action={{ kind: "command", commandId }}>
                 {action}
               </WorkbenchShortcutHint>
             }
+            className="workbench-panel-toggle"
+            data-variant="ghost"
+            aria-label={action}
+            aria-pressed={policy.canToggle ? policy.open : undefined}
+            onClick={() => workbench.shell.setRegionOpen(region as WorkbenchShellOpenRegion, !policy.open)}
           >
-            <Button
-              className="workbench-panel-toggle"
-              data-variant="ghost"
-              aria-label={action}
-              aria-pressed={policy.canToggle ? policy.open : undefined}
-              onClick={() => workbench.shell.setRegionOpen(region as WorkbenchShellOpenRegion, !policy.open)}
-            >
-              <WorkbenchIcon
-                name={icon}
-                size={14}
-                layerStyle={region === "sidenav" && position === "right" ? "mirroredIcon" : undefined}
-              />
-            </Button>
-          </Tooltip>
+            <WorkbenchIcon
+              name={icon}
+              size={14}
+              layerStyle={region === "sidenav" && position === "right" ? "mirroredIcon" : undefined}
+            />
+          </IconButton>
         );
       })}
-    </HStack>
+    </fieldset>
   );
 };

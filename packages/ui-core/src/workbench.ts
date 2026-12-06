@@ -1,3 +1,4 @@
+export { IconButton } from "./components/icon-button";
 export { NavigationTrack } from "./components/navigation-track";
 export type { WorkbenchDock } from "./recipes/workbench/dock-layout";
 export type { DockPosition, WorkbenchRegionId } from "./recipes/workbench/docking";

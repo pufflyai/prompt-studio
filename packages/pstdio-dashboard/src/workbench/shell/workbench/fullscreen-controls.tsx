@@ -1,5 +1,4 @@
-import { Tooltip } from "@pstdio/ui";
-import { Button } from "@ui-sdk/react/button";
+import { IconButton } from "@pstdio/ui-core/workbench";
 import { useLayoutEffect, useRef } from "react";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
@@ -21,8 +20,8 @@ export const FullscreenControls = (props: { workbench: WorkbenchCore }) => {
   if (!active && (!allowed || !hasMain)) return null;
   const label = active ? "Exit Main fullscreen" : "Enter Main fullscreen";
   return (
-    <Tooltip
-      content={
+    <IconButton
+      tooltip={
         <WorkbenchShortcutHint
           workbench={workbench}
           action={{ kind: "command", commandId: "workbench.toggleMainFullscreen" }}
@@ -30,18 +29,15 @@ export const FullscreenControls = (props: { workbench: WorkbenchCore }) => {
           {label}
         </WorkbenchShortcutHint>
       }
+      ref={exitRef}
+      className="workbench-panel-toggle"
+      data-variant="ghost"
+      aria-label={label}
+      aria-pressed={active}
+      onClick={() => workbench.commands.executeCommand("workbench.toggleMainFullscreen")}
     >
-      <Button
-        ref={exitRef}
-        className="workbench-panel-toggle"
-        data-variant="ghost"
-        aria-label={label}
-        aria-pressed={active}
-        onClick={() => workbench.commands.executeCommand("workbench.toggleMainFullscreen")}
-      >
-        <WorkbenchIcon name={active ? "Minimize" : "Maximize"} size={14} />
-      </Button>
-    </Tooltip>
+      <WorkbenchIcon name={active ? "Minimize" : "Maximize"} size={14} />
+    </IconButton>
   );
 };
 
