@@ -3,8 +3,15 @@ import { expect, type Locator, type Page } from "@playwright/test";
 export const expectPackagedCollapsedMessage = async (page: Page, editor: Locator) => {
   const viewport = page.viewportSize()!;
   await page.setViewportSize({ width: 600, height: 800 });
-  const prompt =
-    "Please review the release checklist and explain each remaining risk. Include the current status, the responsible owner, the next action, and the validation evidence for every item. Keep the summary useful for someone who has not read the source code.";
+  // At this width the SDK stacks the docks, so chat can use the entire viewport.
+  const prompt = [
+    "Please review the release checklist and explain each remaining risk.",
+    "Include the current status, the responsible owner, the next action, and the validation evidence for every item.",
+    "Keep the summary useful for someone who has not read the source code.",
+    "Describe how to reproduce each issue, which parts of the dashboard it affects, and how someone can verify the fix.",
+    "For every open question, identify the person who can answer it and the evidence they need to make a decision.",
+    "Close with the steps for testing the packaged release on a fresh machine and for restoring the previous version if a check fails.",
+  ].join(" ");
   await editor.fill(prompt);
   await editor.press("Enter");
   // Read the saved turn after it replaces the temporary submission in the conversation.
