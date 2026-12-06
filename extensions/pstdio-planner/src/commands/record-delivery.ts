@@ -1,4 +1,4 @@
-import { type CommandContext, defineCommand, params } from "@pstdio/sdk/extensions";
+import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { attemptId, selectedAttemptId } from "../data/attempt-identity";
 import { recordSubmittedMerge } from "../data/attempt-merges";
 import { readTicketAttempts, readWorkspaceEvents } from "../data/attempt-queries";
@@ -136,7 +136,27 @@ const mergesUnchanged = async (ctx: GitContext, path: string, mainline: string, 
   return merged.exitCode === 0 && firstLine(merged.stdout) === (await git(ctx, path, ["rev-parse", `${merge}^{tree}`]));
 };
 
-// Applying each submitted patch (base..head) to the target, oldest first, must give exactly the
+// Discovery order is not dependency order: a combined base can reach a shared prerequisite before
+// another one stacked on it. Replay each revision after every collected revision it is built on.
+const replayOrder = async (ctx: GitContext, path: string, stack: AttemptRecord[]) => {
+  const below = new Map<AttemptRecord, AttemptRecord[]>();
+  for (const attempt of stack) {
+    const others: AttemptRecord[] = [];
+    for (const other of stack)
+      if (other !== attempt && (await reaches(ctx, path, latest(other).headSha, latest(attempt).baseSha)))
+        others.push(other);
+    below.set(attempt, others);
+  }
+  const pending = stack.toReversed();
+  const order: AttemptRecord[] = [];
+  while (pending.length) {
+    const ready = pending.findIndex((attempt) => below.get(attempt)!.every((other) => order.includes(other)));
+    order.push(...pending.splice(Math.max(ready, 0), 1));
+  }
+  return order;
+};
+
+// Applying each submitted patch (base..head) to the target in dependency order must give exactly the
 // merged tree. Moved lines, binary content, superseded code and merge-time edits all change it.
 // Returns the revision whose patch no longer applies, or whether the final tree matches.
 const verifyDeliveredTree = async (
@@ -146,9 +166,11 @@ const verifyDeliveredTree = async (
   mainline: string,
   merge: string,
 ) => {
+  const ordered = await replayOrder(ctx, path, stack);
   let onto = mainline;
   let tree = "";
-  for (const [index, revision] of stack.map(latest).reverse().entries()) {
+  for (const [index, attempt] of ordered.entries()) {
+    const revision = latest(attempt);
     const replayed = await ctx.process.run({
       command: [
         "git",
@@ -163,9 +185,9 @@ const verifyDeliveredTree = async (
       ],
     });
     if (replayed.exitCode > 1) throw new Error(replayed.stderr.trim() || "Could not replay the submitted changes.");
-    if (replayed.exitCode === 1) return stack[stack.length - 1 - index]!;
-    tree = replayed.stdout.trim().split("\n")[0]!;
-    if (index < stack.length - 1)
+    if (replayed.exitCode === 1) return attempt;
+    tree = firstLine(replayed.stdout)!;
+    if (index < ordered.length - 1)
       onto = await git(ctx, path, [
         "-c",
         "user.name=Planner",
@@ -200,15 +222,15 @@ const requireDelivered = (verified: AttemptRecord | boolean, attempt: AttemptRec
 };
 
 const deliveryParams = {
-  ticket: params.text({ label: "Ticket", required: true }),
-  rebasedSha: params.text({ label: "Rebased revision", required: true }),
-  mergeSha: params.text({ label: "Merge commit", required: true }),
-  target: params.text({ label: "Target branch", required: true }),
+  ticket: params.text({ label: l10n("commands.recordDelivery.ticket", "Ticket"), required: true }),
+  rebasedSha: params.text({ label: l10n("commands.recordDelivery.rebasedSha", "Rebased revision"), required: true }),
+  mergeSha: params.text({ label: l10n("commands.recordDelivery.mergeSha", "Merge commit"), required: true }),
+  target: params.text({ label: l10n("commands.recordDelivery.target", "Target branch"), required: true }),
 };
 
 export const recordDeliveryCommand = defineCommand({
   id: "record-delivery",
-  title: "Record local delivery",
+  title: l10n("commands.recordDelivery.title", "Record local delivery"),
   cli: {
     description: "Record that a ticket's submitted revision was rebased and merged into the target without a PR.",
   },

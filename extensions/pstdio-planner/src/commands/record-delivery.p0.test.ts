@@ -549,6 +549,49 @@ test("a local delivery follows Planner's combined dependency base", async () => 
   }
 }, 20_000);
 
+test("a local delivery replays prerequisites that share a base in dependency order", async () => {
+  const f = await stackSubmissionFixture();
+  try {
+    // Z and X are stacked on Y, and Z edits a file only Y creates. The combined base reaches Y through
+    // X before it reaches Z, so discovery order alone would replay Z before Y.
+    await f.ticket("Yone");
+    await f.ticket("Zone", ["Yone"]);
+    await f.ticket("Wone");
+    await f.ticket("Xone", ["Yone"]);
+    await f.ticket("Alpha", ["Zone", "Wone", "Xone"]);
+    await f.git("checkout", "-b", "yone", f.base);
+    const yone = await f.commit("y.txt");
+    await f.git("checkout", "-b", "zone");
+    await Bun.write(`${f.path}/y.txt`, "changed by Z");
+    await f.git("commit", "-am", "z");
+    const zone = await f.git("rev-parse", "HEAD");
+    await f.git("checkout", "-b", "wone", f.base);
+    const wone = await f.commit("w.txt");
+    await f.git("checkout", "-b", "xone", "yone");
+    const xone = await f.commit("x.txt");
+    await putSubmitted(f, "Yone", [revision(f.base, yone)]);
+    await putSubmitted(f, "Zone", [revision(yone, zone)]);
+    await putSubmitted(f, "Wone", [revision(f.base, wone)]);
+    await putSubmitted(f, "Xone", [revision(yone, xone)]);
+    await f.git("checkout", "-b", "alpha", f.base);
+    for (const branch of ["yone", "zone", "wone", "xone"]) await f.git("merge", "--no-ff", "--no-edit", branch);
+    const combined = await f.git("rev-parse", "HEAD");
+    const alpha = await f.commit("alpha.txt");
+    await putSubmitted(f, "Alpha", [revision(combined, alpha)]);
+    const { rebased, merge } = await deliverRebased(f, "alpha");
+
+    const recorded = await recordDeliveryCommand.run(f.ctx, {
+      ticket: "Alpha",
+      rebasedSha: rebased,
+      mergeSha: merge,
+      target: "main",
+    });
+    expect(recorded.deliveredTickets.toSorted()).toEqual(["Alpha", "Wone", "Xone", "Yone", "Zone"]);
+  } finally {
+    await f.cleanup();
+  }
+}, 20_000);
+
 test("a local delivery records a prerequisite whose code the delivered revision reworked, like a plain merge", async () => {
   const f = await twoPrerequisites();
   try {
