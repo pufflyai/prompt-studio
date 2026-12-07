@@ -1,12 +1,41 @@
-import { Button, HStack, Icon, Text, useRecipe } from "@chakra-ui/react";
-import { AlertMessage, psTheme, ScrollArea } from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, TriangleAlert } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { Button } from "@ui-sdk/react/button";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
+import { ArrowLeft, ArrowRight, TriangleAlert, X } from "lucide-react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type extensions, harnessChoices } from "./catalog";
 import { HarnessChoices, WorkChoices } from "./choices";
 import type { OnboardingHarness, OnboardingInfo, OnboardingState, OnboardingWorkArea, UpdateOnboarding } from "./types";
+
+const SetupError = ({
+  title,
+  children,
+  placement,
+  onDismiss,
+}: {
+  title: string;
+  children?: ReactNode;
+  placement: "load" | "save";
+  onDismiss(): void;
+}) => (
+  <div className="onboarding-error" data-placement={placement} role="alert">
+    <TriangleAlert size={16} aria-hidden />
+    <div>
+      <strong>{title}</strong>
+      {children ? <p>{children}</p> : null}
+    </div>
+    <Button data-size="2xs" data-variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
+      <X size={14} aria-hidden />
+    </Button>
+  </div>
+);
 
 interface OnboardingLoadErrorProps {
   error: Error;
@@ -20,36 +49,18 @@ export const OnboardingLoadError = (props: OnboardingLoadErrorProps) => {
   const [dismissed, setDismissed] = useState<Error>();
   return (
     <>
-      <header style={{ paddingInline: "var(--pstdio-space-xl)", paddingBlock: "var(--pstdio-space-lg)" }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            width: "100%",
-            justifyContent: "space-between",
-            gap: "var(--pstdio-space-lg)",
-          }}
-        >
-          <Text textStyle="heading/dialog">{t("onboarding.chooseHarnesses")}</Text>
-          <Button size="sm" variant="ghost" onClick={onSkip}>
-            {t("onboarding.skip")}
-          </Button>
-        </div>
+      <header className="onboarding-header">
+        <h1>{t("onboarding.chooseHarnesses")}</h1>
+        <Button data-size="sm" data-variant="ghost" onClick={onSkip}>
+          {t("onboarding.skip")}
+        </Button>
       </header>
-      <div style={{ flex: "1", padding: "var(--pstdio-space-xl)", position: "relative" }}>
-        <Button loading={retry.isPending} onClick={() => retry.mutate()}>
+      <div className="onboarding-load-error">
+        <Button disabled={retry.isPending} aria-busy={retry.isPending || undefined} onClick={() => retry.mutate()}>
           {t("retry")}
         </Button>
         {error !== dismissed ? (
-          <AlertMessage
-            size="sm"
-            status="error"
-            title={error.message}
-            position="absolute"
-            top="3xl"
-            insetInline="md"
-            onClose={() => setDismissed(error)}
-          />
+          <SetupError title={error.message} placement="load" onDismiss={() => setDismissed(error)} />
         ) : null}
       </div>
     </>
@@ -71,14 +82,13 @@ const StepHeading = (props: { text: string; viewport: RefObject<HTMLDivElement |
     viewport.current?.scrollTo({ top: 0 });
   }, [viewport]);
   return (
-    <Text textStyle="heading/dialog" as="h1" ref={title} tabIndex={-1} outline="none">
+    <h1 ref={title} tabIndex={-1}>
       {text}
-    </Text>
+    </h1>
   );
 };
 export const Onboarding = (props: OnboardingProps) => {
   const { info, update, onComplete } = props;
-  const button = useRecipe({ recipe: psTheme.getRecipe("button") });
   const { t } = useTranslation("common");
   const [step, setStep] = useState<"harnesses" | "work">("harnesses");
   const [harnesses, setHarnesses] = useState(
@@ -108,41 +118,20 @@ export const Onboarding = (props: OnboardingProps) => {
   };
   return (
     <>
-      <header style={{ paddingInline: "var(--pstdio-space-xl)", paddingBlock: "var(--pstdio-space-lg)" }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            width: "100%",
-            justifyContent: "space-between",
-            gap: "var(--pstdio-space-lg)",
-          }}
-        >
-          <StepHeading
-            key={step}
-            viewport={viewport}
-            text={step === "harnesses" ? t("onboarding.chooseHarnesses") : t("onboarding.chooseWork")}
-          />
-          <Button size="sm" variant="ghost" disabled={saving} onClick={() => void save({ step: "skip" })}>
-            {t("onboarding.skip")}
-          </Button>
-        </div>
+      <header className="onboarding-header">
+        <StepHeading
+          key={step}
+          viewport={viewport}
+          text={step === "harnesses" ? t("onboarding.chooseHarnesses") : t("onboarding.chooseWork")}
+        />
+        <Button data-size="sm" data-variant="ghost" disabled={saving} onClick={() => void save({ step: "skip" })}>
+          {t("onboarding.skip")}
+        </Button>
       </header>
-      <div style={{ flex: "1", padding: 0, minHeight: 0 }}>
-        <ScrollArea h="full" viewportRef={viewport}>
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              padding: "var(--pstdio-space-xl)",
-              gap: "var(--pstdio-space-2xl)",
-            }}
-          >
-            {step === "work" && (
-              <Text textStyle="paragraph/S/regular" color="fg.muted">
-                {t("onboarding.subtitle")}
-              </Text>
-            )}
+      <ScrollArea className="onboarding-scroll">
+        <ScrollAreaViewport ref={viewport}>
+          <ScrollAreaContent className="onboarding-content">
+            {step === "work" && <p className="onboarding-subtitle">{t("onboarding.subtitle")}</p>}
             {step === "harnesses" ? (
               <HarnessChoices
                 icons={props.harnessIcons}
@@ -162,53 +151,38 @@ export const Onboarding = (props: OnboardingProps) => {
                 onChange={setWorkAreas}
               />
             )}
-          </div>
-        </ScrollArea>
-      </div>
-      <footer
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "flex-end",
-          padding: "var(--pstdio-space-xl)",
-          gap: "var(--pstdio-space-xl)",
-          position: "relative",
-        }}
-      >
+          </ScrollAreaContent>
+        </ScrollAreaViewport>
+        <ScrollAreaScrollbar orientation="vertical">
+          <ScrollAreaThumb />
+        </ScrollAreaScrollbar>
+      </ScrollArea>
+      <footer className="onboarding-footer">
         {error && (
-          <AlertMessage
-            size="sm"
-            status="error"
-            title={t("onboarding.saveError")}
-            position="absolute"
-            bottom="100%"
-            insetInline="sm"
-            zIndex="docked"
-            onClose={() => setError(undefined)}
-          >
+          <SetupError title={t("onboarding.saveError")} placement="save" onDismiss={() => setError(undefined)}>
             {error}
-          </AlertMessage>
+          </SetupError>
         )}
         {step === "work" && (
-          <Button size="sm" variant="ghost" disabled={saving} onClick={() => setStep("harnesses")}>
+          <Button data-size="sm" data-variant="ghost" disabled={saving} onClick={() => setStep("harnesses")}>
             <ArrowLeft />
             {t("onboarding.back")}
           </Button>
         )}
         {step === "harnesses" && !harnesses.length ? (
-          <HStack role="alert" gap="xs" color="fg.warning" flex="1" minW="0" alignItems="flex-start">
-            <Icon boxSize="icon-xs" flexShrink="0" mt="3xs">
-              <TriangleAlert />
-            </Icon>
-            <Text textStyle="paragraph/S/regular">{t("onboarding.noHarness")}</Text>
-          </HStack>
+          <div className="onboarding-warning" role="alert">
+            <TriangleAlert size={14} aria-hidden />
+            <p>{t("onboarding.noHarness")}</p>
+          </div>
         ) : (
           <div style={{ flex: "1" }} />
         )}
         <Button
-          size="sm"
-          css={button({ variant: "primary", size: "sm" })}
-          loading={saving}
+          className="onboarding-submit"
+          data-size="sm"
+          data-variant="primary"
+          disabled={saving}
+          aria-busy={saving || undefined}
           onClick={() =>
             void save(step === "harnesses" ? { step: "harnesses", harnesses } : { step: "complete", workAreas })
           }

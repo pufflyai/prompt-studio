@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { useState } from "react";
 import { resolveExtensionChoices } from "./catalog";
 import { Onboarding, OnboardingLoadError } from "./onboarding";
@@ -20,17 +19,7 @@ export const OnboardingPreview = (props: {
   if (complete) return <p>Workspace</p>;
   return (
     <SetupProvider>
-      <Box
-        w="2xl"
-        h="xl"
-        maxW="100vw"
-        maxH="100dvh"
-        display="flex"
-        flexDirection="column"
-        bg="bg"
-        borderRadius="md"
-        borderWidth="1px"
-      >
+      <div className="onboarding-surface onboarding-preview">
         {props.loading && <SetupLoading onSkip={() => setComplete(true)} />}
         {!props.loading && loadError && (
           <OnboardingLoadError
@@ -56,7 +45,7 @@ export const OnboardingPreview = (props: {
             onComplete={() => setComplete(true)}
           />
         )}
-      </Box>
+      </div>
     </SetupProvider>
   );
 };

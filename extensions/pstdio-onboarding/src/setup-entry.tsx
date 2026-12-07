@@ -30,8 +30,6 @@ const Setup = ({ client }: { client: SetupClient }) => {
         onComplete={close}
       />
     );
-  return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>{content}</div>
-  );
+  return <div className="onboarding-surface">{content}</div>;
 };
 export default createSetupView(Setup);

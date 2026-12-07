@@ -1,26 +1,21 @@
-import { Icon } from "@chakra-ui/react";
-import { resolveIconComponent } from "@pstdio/ui";
-import { ToolCase } from "lucide-react";
+import { icons, ToolCase } from "lucide-react";
 
 interface ExtensionIconProps {
   name?: string;
   size?: "xs" | "sm" | "md";
 }
 
-export const ExtensionIcon = (props: ExtensionIconProps) => {
-  const { name, size = "sm" } = props;
-  const boxSize = { xs: "icon-xs", sm: "5", md: "6" }[size];
+export const ExtensionIcon = ({ name, size = "sm" }: ExtensionIconProps) => {
+  const length = { xs: 14, sm: 20, md: 24 }[size];
   if (name?.startsWith("data:image/svg+xml;base64,")) {
-    return (
-      <Icon boxSize={boxSize} colorScheme="light" _dark={{ colorScheme: "dark" }} asChild>
-        <img src={name} alt="" />
-      </Icon>
-    );
+    return <img className="onboarding-extension-icon" src={name} width={length} height={length} alt="" />;
   }
-  const Glyph = (name && resolveIconComponent(name)) || ToolCase;
-  return (
-    <Icon boxSize={boxSize}>
-      <Glyph />
-    </Icon>
-  );
+  const key = name
+    ?.replace(/Icon$/, "")
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join("");
+  const Glyph = key && Object.hasOwn(icons, key) ? icons[key as keyof typeof icons] : ToolCase;
+  return <Glyph size={length} aria-hidden />;
 };

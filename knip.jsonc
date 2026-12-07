@@ -394,7 +394,8 @@
     },
     "extensions/pstdio-onboarding": {
       "entry": ["package.json", "extension.ts", "src/**/*.test.{ts,tsx}", "src/**/*.canvas.tsx", "src/setup-entry.tsx"],
-      "project": ["*.ts", "src/**/*.{ts,tsx}"]
+      "project": ["*.ts", "src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@fontsource/inter", "@fontsource/onest"]
     },
     "extensions/pstdio-workspaces": {
       "entry": [

@@ -1,6 +1,6 @@
-import { Icon, Stack, Text } from "@chakra-ui/react";
-import { Checkbox, SimpleCard, SimpleCardBody } from "@pstdio/ui";
-import type { ReactNode } from "react";
+import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
+import { Check } from "lucide-react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { extensions, harnessChoices, workChoices } from "./catalog";
 import { ExtensionIcon } from "./extension-icon";
@@ -15,28 +15,19 @@ interface ChoiceCardProps {
 }
 const ChoiceCard = (props: ChoiceCardProps) => {
   const { label, icon, checked, disabled, onChange } = props;
+  const id = useId();
   return (
-    <SimpleCard variant="action">
-      <SimpleCardBody asChild>
-        <Checkbox
-          size="sm"
-          w="full"
-          alignItems="center"
-          gap="xs"
-          checked={checked}
-          disabled={disabled}
-          onCheckedChange={({ checked }) => onChange(checked === true)}
-          inputProps={{ "aria-label": label }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)", minWidth: 0 }}>
-            {icon}
-            <Text textStyle="label/M/regular" whiteSpace="nowrap">
-              {label}
-            </Text>
-          </div>
-        </Checkbox>
-      </SimpleCardBody>
-    </SimpleCard>
+    <label className="onboarding-choice" htmlFor={id} data-disabled={disabled || undefined}>
+      <Checkbox id={id} checked={checked} disabled={disabled} onCheckedChange={(checked) => onChange(checked === true)}>
+        <CheckboxIndicator>
+          <Check size={14} aria-hidden />
+        </CheckboxIndicator>
+      </Checkbox>
+      <span className="onboarding-choice-label">
+        {icon}
+        <span>{label}</span>
+      </span>
+    </label>
   );
 };
 const toggle = <T extends string>(selected: T[], id: T, checked: boolean) =>
@@ -65,10 +56,8 @@ export const HarnessChoices = (props: HarnessChoicesProps) => {
         if (platform === "darwin") label = t("onboarding.onThisMac");
         if (!existing) label = t("onboarding.available");
         return (
-          <Stack key={String(existing)} gap="xs" role="group" aria-label={label}>
-            <Text textStyle="label/S/medium" color="fg.muted">
-              {label}
-            </Text>
+          <fieldset key={String(existing)} className="onboarding-choice-section">
+            <legend>{label}</legend>
             {choices.map((choice) => (
               <ChoiceCard
                 key={choice.id}
@@ -79,7 +68,7 @@ export const HarnessChoices = (props: HarnessChoicesProps) => {
                 onChange={(checked) => onChange(toggle(selected, choice.id, checked))}
               />
             ))}
-          </Stack>
+          </fieldset>
         );
       })}
     </div>
@@ -103,23 +92,23 @@ export const WorkChoices = (props: {
   ];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-3xl)" }}>
-      <Stack gap="xs" role="group" aria-label={t("onboarding.workAreas")}>
+      <fieldset className="onboarding-choice-section" aria-label={t("onboarding.workAreas")}>
         {workChoices.map((choice) => (
           <ChoiceCard
             key={choice.id}
             label={t(`onboarding.${choice.key}`)}
             icon={
-              <Icon boxSize="icon-xs" color="fg.muted">
+              <span className="onboarding-work-icon" aria-hidden>
                 <choice.icon />
-              </Icon>
+              </span>
             }
             checked={selected.includes(choice.id)}
             disabled={disabled}
             onChange={(checked) => onChange(toggle(selected, choice.id, checked))}
           />
         ))}
-      </Stack>
-      <Stack gap="xs" role="region" aria-label={t("onboarding.extensions")}>
+      </fieldset>
+      <section className="onboarding-extensions" aria-label={t("onboarding.extensions")}>
         {[true, false].map((existing) => {
           const group = names.filter((name) => installed.includes(`pstdio.${name}`) === existing);
           if (!group.length) return null;
@@ -128,31 +117,24 @@ export const WorkChoices = (props: {
               key={String(existing)}
               style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}
             >
-              <Text textStyle="label/S/medium" color="fg.muted">
+              <p className="onboarding-extension-group">
                 {t(existing ? "onboarding.installed" : "onboarding.extensions")}
-              </Text>
-              <SimpleCard>
-                <SimpleCardBody>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
-                    {group.map((name) => {
-                      const entry = choices[name];
-                      return (
-                        <div
-                          key={name}
-                          style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}
-                        >
-                          <ExtensionIcon name={entry.icon} size="xs" />
-                          <Text textStyle="label/S/regular">{entry.name}</Text>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </SimpleCardBody>
-              </SimpleCard>
+              </p>
+              <div className="onboarding-extension-list">
+                {group.map((name) => {
+                  const entry = choices[name];
+                  return (
+                    <div key={name} style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
+                      <ExtensionIcon name={entry.icon} size="xs" />
+                      <span>{entry.name}</span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           );
         })}
-      </Stack>
+      </section>
     </div>
   );
 };

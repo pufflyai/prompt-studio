@@ -1,5 +1,5 @@
-import "@pstdio/ui/style.css";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
+import "@ui-sdk/core/web.css";
+import "./onboarding.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
 import { type ReactNode, useState } from "react";
@@ -31,10 +31,8 @@ export const SetupProvider = ({ children, language = "en" }: { children: ReactNo
     return instance;
   });
   return (
-    <ChakraProvider value={psTheme}>
-      <I18nextProvider i18n={i18n}>
-        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-      </I18nextProvider>
-    </ChakraProvider>
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </I18nextProvider>
   );
 };
