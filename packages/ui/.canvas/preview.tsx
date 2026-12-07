@@ -1,4 +1,5 @@
 import "../src/ui-foundation.css";
+import "@/theme";
 import { ChakraProvider } from "@chakra-ui/react";
 import type { CanvasPreview } from "@pstdio/canvas";
 import { chartForestTheme } from "@/theme/custom/chart-theme.canvas-fixture";

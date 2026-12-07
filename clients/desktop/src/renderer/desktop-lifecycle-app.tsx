@@ -61,7 +61,7 @@ const RecoveryState = (props: {
         role="alert"
         title="Prompt Studio needs attention"
         description={state.error.message}
-        icon={<RecoveryIcon className="desktop-recovery-error" aria-hidden="true" />}
+        icon={RecoveryIcon && <RecoveryIcon className="desktop-recovery-error" aria-hidden="true" />}
       >
         <div className="desktop-recovery-actions">
           {availableActions.has("retry") && (

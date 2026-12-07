@@ -30,7 +30,8 @@ const moduleInputs = async (entry: string) => {
 
 test("root UI consumers load the shared theme without optional canvas or timeline modules", async () => {
   const inputs = Object.keys(await moduleInputs("src/index.ts"));
-  expect(inputs.some((path) => path.endsWith("src/theme/theme.ts"))).toBe(true);
+  expect(inputs.some((path) => path.endsWith("src/utils/theme-preference.tsx"))).toBe(true);
+  expect(inputs.some((path) => path.endsWith("src/theme/theme.ts"))).toBe(false);
   expect(inputs.filter((path) => /\/(canvas|dependency-timeline)(\/|\.ts)/.test(path))).toEqual([]);
 });
 
