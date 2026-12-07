@@ -16,7 +16,8 @@ const folderCopyCatalogName = JSON.stringify(["pstdio.folder-recovery", "catalog
  * encrypted folder chunks, which can include `.env` files and `.git`. Emptying the catalog
  * lets relay cleanup reclaim them after its grace period. The pass waits for the project's
  * connection like other owners and retries until it succeeds once per start. A device still
- * running 0.50 republishes its catalog; the next start empties it again.
+ * running 0.50 republishes its catalog; the next start empties it again. Each device can only
+ * empty its own account's catalog. Remove this owner once no supported version can still write one.
  */
 export const retireFolderCopies = (input: {
   config: RelayWorkbench;
@@ -34,6 +35,8 @@ export const retireFolderCopies = (input: {
     projectId: config.workbenchId,
     access: input.access,
     signal,
+    // Only the start and reconnect passes matter; other documents' changes do not.
+    acceptsChange: () => false,
     synchronize: async (attempt) => {
       if (retired) return;
       const { personal } = await fetchNativeSyncSpaces({ ...config, credential: config.renewalGrant, signal: attempt });

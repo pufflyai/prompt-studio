@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createSyncSpace, openState, sealUpdate } from "pstdio-sync/encryption";
-import { createDocumentRelay } from "pstdio-sync/relay";
+import { createDocumentRelay, createLiveConnection } from "pstdio-sync/relay";
 import * as Y from "yjs";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { retireFolderCopies } from "./folder-copy-retirement";
@@ -28,7 +28,13 @@ test("a project's old Cloud folder copy catalog is emptied on the relay, retryin
     catalog.getMap("sources").set('["laptop","source"]', { deviceId: "laptop", sourceId: "source" });
     await relay.update(await sealUpdate(space, documentId, Y.encodeStateAsUpdate(catalog), []));
 
-    // A team connection has no token until its live lease is ready.
+    // The project's live channel is shared and ready, but a team pass gets no token until its lease renews.
+    const live = createLiveConnection({
+      origin: peer.origin,
+      projectId,
+      access: async () => ({ token: "laptop", expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+      signal: controller.signal,
+    });
     let requests = 0;
     const owner = retireFolderCopies({
       config: {
@@ -43,6 +49,7 @@ test("a project's old Cloud folder copy catalog is emptied on the relay, retryin
         if (++requests === 1) throw new Error("Team Cloud connection is renewing");
         return { token: "laptop", expiresAt: new Date(Date.now() + 60_000).toISOString() };
       },
+      live,
       signal: controller.signal,
     });
     const end = Date.now() + 20_000;
