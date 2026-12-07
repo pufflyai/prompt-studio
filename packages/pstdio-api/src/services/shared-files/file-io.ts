@@ -9,6 +9,7 @@ import {
   filesystemIdentity,
   observeArtifactParentWrite,
 } from "pstdio-extensions";
+import { apiLogger } from "../../lib/logger";
 import type { createAssetTransferService } from "../asset-transfer-service";
 import { blobHash } from "./file-state";
 import { isLocalOnlyName } from "./file-tree";
@@ -77,20 +78,28 @@ export const createFileProjectionIO = (input: {
   };
   const unchanged = async (path: string, expected: FileIdentity) =>
     sameFile((await source(path)) ?? absentFile, expected);
+  // Named by time and the folder's path, so a person can tell the copies apart.
+  const keepGitFolder = async (path: string, mountPath: string) => {
+    const name = `${new Date().toISOString().replace(/[:.]/g, "-")}-${mountPath.replaceAll("/", "_").slice(-60)}`;
+    const kept = await scratch.resolveForWrite(`.publishers/pstdio-shared-files/kept/${name}`);
+    await mkdir(dirname(kept.operationPath), { recursive: true });
+    await rename(path, kept.operationPath);
+    apiLogger.warn(
+      { event: "shared-files.git-folder-kept", path: mountPath, keptAt: kept.operationPath },
+      "A deleted synced folder held a .git folder; it was kept on this device",
+    );
+    return true;
+  };
   // Local-only entries never sync, so nothing else would ever remove them and the folder could not go.
-  // They go only when nothing else remains. Git history may exist only on this device, so a folder
-  // holding a `.git` moves whole to a local folder that never syncs instead of being deleted.
-  const removeFolder = async (path: string) => {
+  // They go only when nothing else remains. Git history may exist only on this device, so a `.git` is
+  // never deleted: its folder moves to a local folder that never syncs, after the rebuildable entries go.
+  const removeFolder = async (path: string, mountPath: string) => {
     if ((await lstat(path)).isDirectory()) {
       const names = await readdir(path);
       if (names.length > 0 && names.every(isLocalOnlyName)) {
-        if (names.some((name) => name.toLowerCase() === ".git")) {
-          const kept = await scratch.resolveForWrite(`.publishers/pstdio-shared-files/kept/${crypto.randomUUID()}`);
-          await mkdir(dirname(kept.operationPath), { recursive: true });
-          await rename(path, kept.operationPath);
-          return true;
-        }
-        for (const name of names) await rm(join(path, name), { recursive: true, force: true });
+        const git = names.filter((name) => name.toLowerCase() === ".git");
+        for (const name of names) if (!git.includes(name)) await rm(join(path, name), { recursive: true, force: true });
+        if (git.length > 0) return keepGitFolder(path, mountPath);
       }
     }
     try {
@@ -114,7 +123,7 @@ export const createFileProjectionIO = (input: {
     const parentWrite = input.onWrite && observeArtifactParentWrite(join(input.root, path));
     if (expected.kind === "file") {
       await rm(removal.operationPath, { recursive: true, force: true });
-    } else if (!(await removeFolder(removal.operationPath))) return false;
+    } else if (!(await removeFolder(removal.operationPath, path))) return false;
     if (parentWrite) parentWrites.push(parentWrite());
     return true;
   };

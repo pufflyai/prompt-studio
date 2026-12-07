@@ -365,12 +365,15 @@ test("dependency and version-control folders stay on this device instead of sync
   // also when the `.git` sits below the deleted folder.
   await mount.writeText("proj/code/readme.md", "synced");
   await mkdir(f.pathFor("documents/proj/code/.git"), { recursive: true });
+  await mkdir(f.pathFor("documents/proj/code/node_modules/dep"), { recursive: true });
   await writeFile(f.pathFor("documents/proj/code/.git/HEAD"), "ref: refs/heads/main");
   await mount.refresh();
   await mount.delete("proj");
   expect(existsSync(f.pathFor("documents/proj"))).toBe(false);
   const kept = f.pathFor(".publishers/pstdio-shared-files/kept");
   const [copy] = await readdir(kept);
+  expect(copy).toEndWith("-documents_proj_code");
+  expect(await readdir(join(kept, copy!))).toEqual([".git"]);
   expect(await readFile(join(kept, copy!, ".git/HEAD"), "utf8")).toBe("ref: refs/heads/main");
   // The path is free again, so a file can take it.
   await mount.writeText("proj", "now a file");
