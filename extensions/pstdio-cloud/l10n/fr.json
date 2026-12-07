@@ -42,7 +42,6 @@
   "settings.open": "Paramètres Cloud",
   "actions.retry": "Réessayer",
   "project.title": "Ce projet",
-  "project.scope": "Le cloud synchronise le dossier .pstdio du projet : notes, tableaux et autres données des extensions. Les autres fichiers du dossier du projet, comme le code source, restent sur chaque appareil.",
   "project.merge": "La synchronisation fusionne les copies. Si les deux copies ont modifié la même chose, une modification est conservée.",
   "project.sync": "Synchroniser avec Cloud",
   "project.makeLocal": "Rendre ce projet local",
