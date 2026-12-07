@@ -1,6 +1,6 @@
-import { resolveSessionIndicatorIcon } from "@pstdio/ui";
 import { Button } from "@ui-sdk/react/button";
 import type { RecentProjectResource } from "../recent-resources";
+import { resolveRecentSessionIcon } from "../recent-session-status";
 import { HomeIcon as WorkbenchIcon } from "./home-icon";
 
 interface StartRecentListProps {
@@ -17,7 +17,7 @@ export const StartRecentList = (props: StartRecentListProps) => {
       <h2>Recently Used</h2>
       <ul className="home-recent">
         {resources.map((resource) => {
-          const Status = resolveSessionIndicatorIcon(resource.status);
+          const Status = resolveRecentSessionIcon(resource.status);
           return (
             <li key={resource.id}>
               <Button aria-label={resource.title} title={resource.title} onClick={() => onOpen(resource)}>

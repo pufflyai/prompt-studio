@@ -1,12 +1,12 @@
 import type { NavigationTarget, ResourceRef, workbenchCommands } from "@pstdio/sdk/extensions";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { type SessionCompletionStatus, sessionCompletionStatuses } from "@pstdio/ui";
+import { isRecentSessionStatus, type RecentSessionStatus } from "./recent-session-status";
 
 export interface RecentProjectResource {
   id: string;
   title: string;
   icon: string;
-  status?: SessionCompletionStatus;
+  status?: RecentSessionStatus;
   resource: ResourceRef;
   target: NavigationTarget;
 }
@@ -20,9 +20,7 @@ export const recentProjectResources = (
       id: resourceKey(resource),
       title: resource.label || resource.shorthand || resource.id,
       icon: resource.icon ?? "file",
-      ...(resource.type === "session" && sessionCompletionStatuses.includes(status as SessionCompletionStatus)
-        ? { status: status as SessionCompletionStatus }
-        : {}),
+      ...(resource.type === "session" && isRecentSessionStatus(status) ? { status } : {}),
       resource,
       target,
     };
