@@ -28,7 +28,6 @@ import {
 import { getActivePlacement } from "../../model/registries/layout/layout-operations";
 import { isPlacementEligibleForRegion } from "../../model/registries/layout/panel-widget-eligibility";
 import { resolvePageContent } from "../../model/registries/pages/page-content";
-import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
 import { resolvePanelMenuRegionState } from "../panel-menu/panel-menu-placements";
 import { useOpenPlacementIds } from "../shared/use-open-placement-ids";
 import { useWorkbenchStore } from "../shared/use-workbench-store";

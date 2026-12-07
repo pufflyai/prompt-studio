@@ -5,7 +5,6 @@ import { getActiveLocationPlacement } from "./layout-operations";
 import type {
   RegisteredWidgetContribution,
   WorkbenchLayout,
-  WorkbenchPanelRegion,
   WorkbenchRegion,
   WorkbenchWidgetPlacement,
 } from "./layout-types";
