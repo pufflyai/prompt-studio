@@ -93,7 +93,7 @@ export function Inputs() {
           Disabled
         </Switch>
       </HStack>
-      <RadioGroup defaultValue="one" size="sm">
+      <RadioGroup defaultValue="one">
         <HStack>
           <Radio value="one">One</Radio>
           <Radio value="two">Two</Radio>

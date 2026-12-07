@@ -56,7 +56,7 @@ const RecoveryState = (props: {
     void feedback.run(action, execute);
   };
   return (
-    <ScrollArea width="full" maxHeight="full" viewportProps={{ maxHeight: "full" }}>
+    <ScrollArea style={{ width: "100%", maxHeight: "100%" }} viewportProps={{ style: { maxHeight: "100%" } }}>
       <EmptyState
         role="alert"
         title="Prompt Studio needs attention"

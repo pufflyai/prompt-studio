@@ -21,7 +21,7 @@ test("desktop recovery uses a persistent empty state with the available actions"
       />
     </ChakraProvider>,
   );
-  expect(html.includes('class="chakra-empty-state__root')).toBe(true);
+  expect(html).toContain('class="pstdio-empty-state');
   expect(html).toContain('role="alert"');
   expect(html).toContain("The runtime closed unexpectedly.");
   expect(html).toContain(">Retry</button>");
@@ -40,7 +40,7 @@ test("slow startup describes the current phase and offers a diagnostics action i
     );
   expect(render(false)).not.toContain('aria-label="Copy diagnostics"');
   const html = render(true);
-  expect(html.includes('class="chakra-empty-state__root')).toBe(true);
+  expect(html).toContain('class="pstdio-empty-state');
   expect(html).toContain('role="status"');
   expect(html).toContain("This is taking longer than usual");
   expect(html).toContain("Updating your local data…");

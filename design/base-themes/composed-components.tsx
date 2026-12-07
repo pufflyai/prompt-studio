@@ -35,7 +35,7 @@ export function ComposedComponents() {
         <Editable.Preview />
         <Editable.Input />
       </Editable.Root>
-      <ScrollArea height="24" borderWidth="1px" borderColor="border.subtle">
+      <ScrollArea style={{ height: "6rem", border: "var(--pstdio-border-width) solid var(--ui-border)" }}>
         <Stack gap="xs" p="xs">
           {Array.from({ length: 8 }, (_, index) => (
             <Text key={index}>Scrollable item {index + 1}</Text>
