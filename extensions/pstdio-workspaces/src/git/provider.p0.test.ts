@@ -85,6 +85,24 @@ test("Git creation persists a cleanup reference before checkout and resolves an 
 });
 test("guarded merge cleanup keeps ignored drafts and deletes only the recorded source", async () => {
   const f = await fixture();
+  Object.assign(f.ctx.process, {
+    spawn({ command, cwd }: { command: string[]; cwd: string }) {
+      const child = Bun.spawn(command, { cwd, stdin: "pipe", stdout: "ignore", stderr: "pipe" });
+      return {
+        started: Promise.resolve(),
+        exited: child.exited.then((code) => ({ code })),
+        async write(data: string) {
+          child.stdin.write(data);
+        },
+        async end() {
+          await child.stdin.end();
+        },
+        async *events() {
+          for await (const data of child.stderr) yield { type: "stderr", data };
+        },
+      };
+    },
+  });
   writeFileSync(join(f.root, ".gitignore"), "*.draft\n");
   await f.git("add", ".gitignore");
   await f.git("commit", "-m", "Ignore drafts");
@@ -96,7 +114,7 @@ test("guarded merge cleanup keeps ignored drafts and deletes only the recorded s
   const draft = join(f.target, "keep.draft");
   const cleanup = {
     ...input,
-    authorizeRemoval: async () => ({ state: "present" as const, ignoredPaths: [] }),
+    authorizeRemoval: async () => ({ state: "present" as const, ignoredPaths: [], gitExcludesFile: "" }),
   };
   writeFileSync(draft, "Keep this draft");
   await expect(gitWorkspace.removeMergedCheckout(f.ctx, cleanup)).rejects.toThrow("ignored files");
@@ -108,7 +126,14 @@ test("guarded merge cleanup keeps ignored drafts and deletes only the recorded s
   expect(await f.git("rev-parse", sourceBranch)).toBe(sourceRevision);
   const targetRef = "refs/heads/main";
   const mergeRevision = await f.git("rev-parse", targetRef);
-  await gitWorkspace.removeMergedSource(f.ctx, { ...input, sourceBranch, sourceRevision, targetRef, mergeRevision });
+  await gitWorkspace.removeMergedSource(f.ctx, {
+    ...input,
+    sourceBranch,
+    sourceRevision,
+    targetRef,
+    mergeRevision,
+    gitHooksPath: join(f.root, ".git", "hooks"),
+  });
   expect(await f.git("branch", "--list", sourceBranch)).toBe("");
   expect(await f.git("rev-parse", targetRef)).toBe(mergeRevision);
 });
