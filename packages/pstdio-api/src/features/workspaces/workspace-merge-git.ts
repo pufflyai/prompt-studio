@@ -111,21 +111,27 @@ const protectIgnoredPaths = async (repo: string, before: string, tree: string) =
     throw new WorkspaceMergeError("The merge would overwrite ignored files in the target checkout.");
 };
 
+// The verification files belong to the real checkout, not the scratch worktree.
+const verificationFileSettings = new Set(["gpg.ssh.allowedsignersfile", "gpg.ssh.revocationfile"]);
+
 const effectiveMergeSettings = async (repo: string) => {
   const pattern =
-    "^(merge\\.|filter\\.|user\\.|diff\\.renames|core\\.(autocrlf|eol|filemode|symlinks|ignorecase|attributesfile|precomposeunicode)$)";
+    "^(merge\\.|filter\\.|user\\.|gpg\\.|diff\\.renames|core\\.(autocrlf|eol|filemode|symlinks|ignorecase|attributesfile|precomposeunicode)$)";
   const config = await gitBytes(repo, ["config", "--null", "--get-regexp", pattern]).catch((error: unknown) => {
     if (error instanceof GitError && error.exitCode === 1) return Buffer.alloc(0);
     throw error;
   });
-  return config
-    .toString()
-    .split("\0")
-    .filter(Boolean)
-    .map((entry) => {
+  const entries = config.toString().split("\0").filter(Boolean);
+  return Promise.all(
+    entries.map(async (entry) => {
       const split = entry.indexOf("\n");
-      return split < 0 ? ([entry, "true"] as const) : ([entry.slice(0, split), entry.slice(split + 1)] as const);
-    });
+      if (split < 0) return [entry, "true"] as const;
+      const key = entry.slice(0, split);
+      const value = entry.slice(split + 1);
+      if (!value || !verificationFileSettings.has(key.toLowerCase())) return [key, value] as const;
+      return [key, resolve(repo, await git(repo, ["config", "--path", "--get", key]))] as const;
+    }),
+  );
 };
 
 const computeNativeSquash = async (repo: string, prepared: PreparedMerge, mergeOptions?: string) => {
@@ -198,12 +204,13 @@ const computeNativeSquash = async (repo: string, prepared: PreparedMerge, mergeO
 const stageSquash = async (repo: string, prepared: PreparedMerge, verifyCheckout: () => Promise<void>) => {
   const { before, sourceSha, targetRef } = prepared;
   const branch = targetRef.slice("refs/heads/".length);
-  const [mergeOptions, fastForward] = await Promise.all([
+  const [mergeOptions, fastForward, verifySignatures] = await Promise.all([
     configured(repo, `branch.${branch}.mergeOptions`),
     configured(repo, "merge.ff"),
+    configured(repo, "merge.verifySignatures", "bool"),
   ]);
   let tree =
-    mergeOptions || fastForward
+    mergeOptions || fastForward || verifySignatures === "true"
       ? undefined
       : await git(repo, ["merge-tree", "--write-tree", before, sourceSha]).catch((error: unknown) => {
           if (!(error instanceof GitError)) throw error;
@@ -219,44 +226,60 @@ const stageSquash = async (repo: string, prepared: PreparedMerge, verifyCheckout
   return tree;
 };
 
+const nonInteractiveCommit = { GIT_EDITOR: ":" };
+
 const writeMergeCommit = async (repo: string, prepared: PreparedMerge, stagedTree: string, message: string) => {
   const temporary = await mkdtemp(join(tmpdir(), "pstdio-git-merge-"));
   const file = join(temporary, "COMMIT_EDITMSG");
   const env = { GIT_INDEX_FILE: join(temporary, "index") };
   try {
     await git(repo, ["read-tree", stagedTree], { env });
-    await runHook(repo, "post-merge", ["1"], env).catch(() => {});
-    await runHook(repo, "pre-commit", [], env);
-    await writeFile(file, message, { mode: 0o600 });
-    await runHook(repo, "prepare-commit-msg", [file, "message"], env);
-    await runHook(repo, "commit-msg", [file], env);
-    const tree = await git(repo, ["write-tree"], { env });
-    if (tree === (await git(repo, ["rev-parse", `${prepared.before}^{tree}`])))
-      throw new WorkspaceMergeError("The squash has no changes to commit.");
-    const sign = await configured(repo, "commit.gpgSign", "bool");
-    const commitSha = await git(repo, [
-      "commit-tree",
-      tree,
-      "-p",
-      prepared.before,
-      "-F",
-      file,
-      ...(sign === "true" ? ["-S"] : []),
-    ]);
-    await verifyWorkspaceMergeMarker(repo, { ...prepared, commitSha });
-    return { commitSha, tree };
+    try {
+      await runHook(repo, "post-merge", ["1"], env).catch(() => {});
+      const commitEnv = { ...env, ...nonInteractiveCommit };
+      await runHook(repo, "pre-commit", [], commitEnv);
+      await writeFile(file, message, { mode: 0o600 });
+      await runHook(repo, "prepare-commit-msg", [file, "message"], commitEnv);
+      await runHook(repo, "commit-msg", [file], commitEnv);
+      const tree = await git(repo, ["write-tree"], { env });
+      if (tree === (await git(repo, ["rev-parse", `${prepared.before}^{tree}`])))
+        throw new WorkspaceMergeError("The squash has no changes to commit.");
+      const sign = await configured(repo, "commit.gpgSign", "bool");
+      const commitSha = await git(repo, [
+        "commit-tree",
+        tree,
+        "-p",
+        prepared.before,
+        "-F",
+        file,
+        ...(sign === "true" ? ["-S"] : []),
+      ]);
+      await verifyWorkspaceMergeMarker(repo, { ...prepared, commitSha });
+      return { ok: true, commitSha, tree } as const;
+    } catch (error) {
+      const tree = await git(repo, ["write-tree"], { env }).catch(() => undefined);
+      return { ok: false, error, tree } as const;
+    }
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
 };
 
-const restoreStagedSquash = async (repo: string, before: string, stagedTree?: string) => {
-  if (stagedTree === undefined) return;
+const restoreStagedSquash = async (repo: string, before: string, stagedTree?: string, hookTree = stagedTree) => {
+  if (stagedTree === undefined || hookTree === undefined) return;
   // Avoid overwriting changes made independently of the squash.
   if ((await git(repo, ["write-tree"])) !== stagedTree)
     throw new WorkspaceMergeError("The target index changed during the merge.");
-  await protectIgnoredPaths(repo, stagedTree, before);
-  await git(repo, ["read-tree", "-m", "-u", stagedTree, before]);
+  await protectIgnoredPaths(repo, hookTree, before);
+  // A hook can stage its own edits in the private index before rejecting the commit.
+  // Git's two-tree reset then protects changes that were never staged by the merge.
+  if (hookTree !== stagedTree) {
+    await git(repo, ["read-tree", "-m", "-i", stagedTree, hookTree]);
+    await git(repo, ["update-index", "--refresh"]).catch((error: unknown) => {
+      if (!(error instanceof GitError) || error.exitCode !== 1) throw error;
+    });
+  }
+  await git(repo, ["read-tree", "-m", "-u", hookTree, before]);
 };
 
 export const mergeWorkspaceCommit = async (
@@ -296,9 +319,12 @@ export const mergeWorkspaceCommit = async (
   const message = `${subject}\n\nPstdio-Merge: ${operation} ${sourceSha}\n`;
   let commitSha: string | undefined;
   let stagedTree: string | undefined;
+  let hookTree: string | undefined;
   try {
     stagedTree = await stageSquash(repo, prepared, verifyCheckout);
     const candidate = await writeMergeCommit(repo, prepared, stagedTree, message);
+    hookTree = candidate.tree;
+    if (!candidate.ok) throw candidate.error;
     commitSha = candidate.commitSha;
     await receipt.prepareCommit({ ...prepared, commitSha });
     if (!(await targetUnchanged()) || (await workInProgress(repo)))
@@ -324,7 +350,7 @@ export const mergeWorkspaceCommit = async (
         cause: error,
       });
     await receipt.discard(operation, commitSha);
-    await restoreStagedSquash(repo, before, stagedTree).catch(() => {
+    await restoreStagedSquash(repo, before, stagedTree, hookTree).catch(() => {
       throw new WorkspaceMergeError(
         "Git could not complete the squash merge. Inspect staged changes before retrying.",
         {
@@ -335,7 +361,7 @@ export const mergeWorkspaceCommit = async (
     const reason = "Git could not complete the squash merge. Resolve the Git error before retrying.";
     throw new WorkspaceMergeError(error instanceof WorkspaceMergeError ? error.message : reason, { cause: error });
   }
-  await runHook(repo, "post-commit").catch(() => {});
+  await runHook(repo, "post-commit", [], nonInteractiveCommit).catch(() => {});
   return { ...prepared, commitSha };
 };
 

@@ -41,32 +41,27 @@ export const removeMergedWorktree = async (
   const rootPath = current.root_path;
   const checkWorkspace = async () => {
     if (await git(ownedPath, ["status", "--porcelain"])) throw new Error("The workspace has uncommitted changes.");
-    const ignored = (
-      await gitBytes(ownedPath, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"])
-    ).toString();
-    if (ignored) {
-      const expected = join(relative(ownedPath, rootPath), ".pstdio", "config.json").replaceAll("\\", "/");
-      const projectDir = (await deps.workspaceService.getDefault(current.project_id))?.root_path;
-      if (
-        ignored !== `${expected}\0` ||
-        !(await isGeneratedWorkspaceConfig(rootPath, projectDir, current.id, current.project_id))
-      )
-        throw new Error("The workspace has ignored files.");
-    }
     if (
       (await git(ownedPath, ["symbolic-ref", "-q", "HEAD"]).catch(() => undefined)) !== branchRef ||
       (await git(repo, ["rev-parse", "--verify", branchRef])) !== sourceSha
     )
       throw new Error("The workspace branch changed after the merge.");
+    const expected = join(relative(ownedPath, rootPath), ".pstdio", "config.json").replaceAll("\\", "/");
+    const projectDir = (await deps.workspaceService.getDefault(current.project_id))?.root_path;
+    const generated = await isGeneratedWorkspaceConfig(rootPath, projectDir, current.id, current.project_id);
+    const ignored = (
+      await gitBytes(ownedPath, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"])
+    ).toString();
+    if (ignored && (ignored !== `${expected}\0` || !generated)) throw new Error("The workspace has ignored files.");
   };
   await checkWorkspace();
   await cancelWorkspaceSessions(deps, workspace.id);
-  await checkWorkspace();
-
-  // Git refuses to remove a worktree with changes. Never persist an ordinary
-  // provider delete intent because its recovery is allowed to force removal.
   if (!(await workspaceMergeOnTarget(repo, merged)))
     throw new Error("The squash commit is no longer on the target branch.");
+
+  // Check ignored work after the other cleanup operations. Git checks tracked
+  // and untracked changes again as part of its non-forced removal.
+  await checkWorkspace();
   await git(repo, ["worktree", "remove", ownedPath]);
   const checkouts = await git(repo, ["worktree", "list", "--porcelain"]);
   if (checkouts.split("\n").includes(`branch ${branchRef}`)) {
