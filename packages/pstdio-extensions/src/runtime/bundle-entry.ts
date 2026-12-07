@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isPackagedRuntime } from "pstdio-paths";
 import { runPreparationBundle } from "./preparation-command";
 import { createExtensionProcessEnvironment } from "./process-environment";
-import { revisionSnapshotPath } from "./revision-snapshot-path";
+import { type RevisionSnapshot, revisionSnapshotPath } from "./revision-snapshot-path";
 
 const RUNTIME_BUNDLE_SUFFIX = ".pstdio-runtime-bundle.mjs";
 const sourceFilePattern = /\.(?:[cm]js|[jt]sx?)$/;
@@ -67,13 +67,13 @@ const preserveImportMetaUrlPlugin = (packagePath: string) => {
   };
 };
 
-const frozenAbsoluteImportsPlugin = (snapshotRoot: string) => ({
+const frozenAbsoluteImportsPlugin = (snapshot: RevisionSnapshot) => ({
   name: "pstdio-freeze-absolute-imports",
   setup(build: Bun.PluginBuilder) {
     build.onResolve({ filter: /^(?:file:|\/|[A-Za-z]:[\\/]|\\\\)/ }, (args) => {
       const path = args.path.startsWith("file:") ? fileURLToPath(args.path) : args.path;
-      if (!isAbsolute(path) || isInside(snapshotRoot, path)) return;
-      return { path: revisionSnapshotPath(snapshotRoot, Bun.resolveSync(path, args.resolveDir)) };
+      if (!isAbsolute(path) || isInside(snapshot.root, path)) return;
+      return { path: revisionSnapshotPath(snapshot, Bun.resolveSync(path, args.resolveDir)) };
     });
   },
 });
@@ -86,11 +86,11 @@ export interface BundleJob {
   outDir: string;
   bundlePath: string;
   preserveRoot: string;
-  snapshotRoot?: string;
+  snapshot?: RevisionSnapshot;
 }
 
 /** Runs in the bundler child. Bun evaluates macros while it builds, so this never runs in the host. */
-export const buildEntryHere = async ({ entryPath, outDir, bundlePath, preserveRoot, snapshotRoot }: BundleJob) => {
+export const buildEntryHere = async ({ entryPath, outDir, bundlePath, preserveRoot, snapshot }: BundleJob) => {
   const result = await Bun.build({
     entrypoints: [entryPath],
     target: "bun",
@@ -102,7 +102,7 @@ export const buildEntryHere = async ({ entryPath, outDir, bundlePath, preserveRo
     naming: `[name].${process.pid}-${randomUUID()}.pstdio-runtime-bundle.[ext]`,
     plugins: [
       preserveImportMetaUrlPlugin(preserveRoot),
-      ...(snapshotRoot ? [frozenAbsoluteImportsPlugin(snapshotRoot)] : []),
+      ...(snapshot ? [frozenAbsoluteImportsPlugin(snapshot)] : []),
     ],
   });
 
@@ -140,14 +140,14 @@ const buildEntry = async (job: BundleJob) => {
   return job.bundlePath;
 };
 
-export const bundleEntry = (entryPath: string, packagePath: string, outDir: string, snapshotRoot?: string) => {
+export const bundleEntry = (entryPath: string, packagePath: string, outDir: string, snapshot?: RevisionSnapshot) => {
   const bundlePath = join(outDir, `${basename(entryPath, extname(entryPath))}${RUNTIME_BUNDLE_SUFFIX}`);
   const pending = pendingBundles.get(bundlePath);
   if (pending) return pending;
 
   // A build can expose its output before it finishes. Join the pending build before checking
   // the cache, so another loader cannot import an unfinished bundle.
-  const job = { entryPath, outDir, bundlePath, preserveRoot: snapshotRoot ?? packagePath, snapshotRoot };
+  const job = { entryPath, outDir, bundlePath, preserveRoot: snapshot?.root ?? packagePath, snapshot };
   const build = buildEntry(job).finally(() => {
     pendingBundles.delete(bundlePath);
   });

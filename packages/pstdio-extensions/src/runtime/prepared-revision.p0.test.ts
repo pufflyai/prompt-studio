@@ -1,7 +1,16 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { extensionLoadKey, loadExtensionPackage } from "./loader";
@@ -10,6 +19,7 @@ import {
   acceptedRevisionPath,
   acceptPreparedRevision,
   inspectExtensionLoadKey,
+  preparedCacheRoot,
   prepareExtensionRevision,
   readAcceptedRevision,
 } from "./prepared-revision";
@@ -186,6 +196,60 @@ test("managed agent executables resolve from the immutable revision after depend
   });
   expect(await loaded!.definition.commands![0].run({} as never, {})).toBe("managed original");
 });
+
+const nestedAgentFixture = () => {
+  const shallow = fixture();
+  // Installs and working trees can live deep below the user's home folder.
+  const source = join(dirname(shallow), ...Array.from({ length: 6 }, () => "nested-extension-directory"), "source");
+  mkdirSync(dirname(source), { recursive: true });
+  renameSync(shallow, source);
+  const manifest = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
+  manifest.dependencies = { "managed-agent": "1.0.0" };
+  writeFileSync(join(source, "package.json"), JSON.stringify(manifest));
+  const dependency = join(source, "node_modules", "managed-agent");
+  mkdirSync(dependency, { recursive: true });
+  writeFileSync(
+    join(dependency, "package.json"),
+    JSON.stringify({ name: "managed-agent", version: "1.0.0", main: "index.cjs" }),
+  );
+  writeFileSync(join(dependency, "index.cjs"), "module.exports = __dirname;");
+  writeFileSync(
+    join(source, "extension.ts"),
+    `import { createRequire } from "node:module"; const require = createRequire(import.meta.url); export default { commands: [{ id: "value", ref: { kind: "command", id: "value" }, title: "Value", run: async () => require("managed-agent") }] };`,
+  );
+  return { source, dependency };
+};
+
+test("a prepared revision keeps a short location however deep its source is", async () => {
+  const { source } = nestedAgentFixture();
+  const revision = await prepareExtensionRevision(source);
+  const location = relative(preparedCacheRoot(), revision.packagePath).split(sep);
+  expect(location).toEqual(["revisions", revision.id, expect.stringMatching(/^[a-f0-9]{8}$/), "tree"]);
+  expect(revision.id).toMatch(/^[a-f0-9]{16}$/);
+  const loaded = await loadExtensionPackage({ path: source }, [], {
+    preparedRevision: revision,
+    immutableAssets: true,
+  });
+  expect(await loaded!.definition.commands![0].run({} as never, {})).toBe(
+    join(revision.packagePath, "node_modules", "managed-agent"),
+  );
+});
+
+// Windows cannot start a program whose path exceeds MAX_PATH unless the caller opts into long paths,
+// and bundled agent CLIs relaunch themselves through their own plain executable path.
+test.skipIf(process.platform !== "win32")(
+  "a dependency's executable starts from a prepared revision of a deeply nested extension",
+  async () => {
+    const { source, dependency } = nestedAgentFixture();
+    linkSync(process.execPath, join(dependency, "agent.exe"));
+    const revision = await prepareExtensionRevision(source);
+    const executable = join(revision.packagePath, "node_modules", "managed-agent", "agent.exe");
+    expect(join(dependency, "agent.exe").length + preparedCacheRoot().length).toBeGreaterThan(260);
+    const result = Bun.spawnSync([executable, "--version"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString().trim()).toBe(Bun.version);
+  },
+);
 
 for (const resolution of ["computed import", "package imports alias"])
   test(`accepted revisions retain dependencies reached through ${resolution}`, async () => {

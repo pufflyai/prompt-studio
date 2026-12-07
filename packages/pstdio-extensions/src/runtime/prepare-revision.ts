@@ -11,7 +11,7 @@ import {
   preparationHostIdentity,
   preparedCacheRoot,
   preparedRevisionState,
-  revisionDigest,
+  revisionId,
   runsOnThisHost,
 } from "./prepared-revision";
 import { copyRevisionCompilerInputs } from "./revision-compiler-inputs";
@@ -23,7 +23,7 @@ import {
   hashRevisionDependenciesAsync,
   hashRevisionSource,
 } from "./revision-dependencies";
-import { revisionSnapshotPath } from "./revision-snapshot-path";
+import { revisionSnapshot, revisionSnapshotPath } from "./revision-snapshot-path";
 
 const readRevisionInputs = (sourcePath: string, apiProvider?: ExtensionApiProvider) => {
   const read = readPackageManifest(sourcePath, { apiProvider });
@@ -41,7 +41,7 @@ const identifyRevisionInputs = (
 ) => {
   const sourceHash = hashExtensionSource(sourcePath, read.dependencies.readSource);
   const contentKey = `${hashRevisionSource(sourcePath, undefined, read.dependencies.readSource)}:${dependencyHash}`;
-  const id = revisionDigest(`${contentKey}:${preparationHostIdentity()}`);
+  const id = revisionId(`${contentKey}:${preparationHostIdentity()}`);
   // Every input that can change the accepted runtime also changes its live load identity.
   const loadKey = id;
   return { ...read, sourceHash, loadKey, id, contentKey };
@@ -65,6 +65,14 @@ export const inspectRevisionLoadKeyAsync = async (sourcePath: string) => {
     return `manifest-${JSON.stringify(error instanceof Error ? error.message : error)}`;
   }
 };
+function* snapshotInputs(sourcePath: string, dependencies: ReturnType<typeof collectRevisionDependencies>) {
+  yield realpathSync(sourcePath);
+  for (const [path, entry] of dependencies) {
+    yield path;
+    yield* entry.bindings.keys();
+  }
+  yield* dependencies.compilerInputs.keys();
+}
 export const prepareRevision = async (
   sourcePath: string,
   apiProvider?: ExtensionApiProvider,
@@ -83,17 +91,19 @@ export const prepareRevision = async (
   } catch {}
   // Unique immutable paths also keep Bun's resolver from retaining a replaced package's exports.
   // Partial directories are never described or accepted and can be removed by cache maintenance.
-  const generationRoot = join(root, crypto.randomUUID());
-  const packagePath = revisionSnapshotPath(generationRoot, realpathSync(sourcePath));
+  // A short name keeps dependency executables within Windows' path limit; see revisionSnapshot.
+  const generationRoot = join(root, crypto.randomUUID().slice(0, 8));
+  const snapshot = revisionSnapshot(generationRoot, snapshotInputs(sourcePath, inputs.dependencies));
+  const packagePath = revisionSnapshotPath(snapshot, realpathSync(sourcePath));
   try {
     await copyRevisionSource(sourcePath, packagePath);
-    await copyRevisionDependencies(inputs.dependencies, sourcePath, packagePath, generationRoot);
-    copyRevisionCompilerInputs(inputs.dependencies.compilerInputs, generationRoot);
+    await copyRevisionDependencies(inputs.dependencies, sourcePath, packagePath, snapshot);
+    copyRevisionCompilerInputs(inputs.dependencies.compilerInputs, snapshot);
     const entryPath = await bundleEntry(
       join(packagePath, relative(sourcePath, inputs.entryPath)),
       packagePath,
       packagePath,
-      generationRoot,
+      snapshot,
     );
     const after = await inspectRevisionInputsAsync(sourcePath, apiProvider);
     if (after.id !== inputs.id) throw new Error("Extension changed while preparing its revision.");

@@ -299,7 +299,7 @@ test("extension commands can import a public package with incidental CSS", async
 test("a prepared copy imports dependencies that find their own file through __filename", async () => {
   const snapshotRoot = mkdtempSync(join(tmpdir(), "extension-bundle-snapshot-"));
   // Prepared revisions nest the package below the snapshot root.
-  const packagePath = join(snapshotRoot, "fs", "2f", "staging", "harness");
+  const packagePath = join(snapshotRoot, "tree");
   const dependency = join(packagePath, "node_modules", "runtime-artifacts");
   mkdirSync(dependency, { recursive: true });
   writeFileSync(join(dependency, "package.json"), '{"name":"runtime-artifacts","type":"module","main":"index.js"}');
@@ -321,7 +321,7 @@ test("a prepared copy imports dependencies that find their own file through __fi
     ].join("\n"),
   );
   try {
-    const bundlePath = await bundleEntry(entry, packagePath, join(snapshotRoot, "out"), snapshotRoot);
+    const bundlePath = await bundleEntry(entry, packagePath, join(snapshotRoot, "out"), { root: snapshotRoot });
     const loaded = await import(bundlePath);
     // Each file keeps its own location, so a dependency can find files next to it.
     expect(loaded.default).toEqual({ dependencyFile: ["function", join(dependency, "index.js")], ownFile: entry });

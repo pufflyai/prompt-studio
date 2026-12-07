@@ -14,6 +14,7 @@ import {
   preparedCacheRoot,
   retainPreparedRevision,
   revisionDigest,
+  revisionId,
 } from "pstdio-extensions/prepared-cache";
 import { copyExtensionSource } from "./copy-extension-source";
 
@@ -59,7 +60,7 @@ export const exportPreparedReleaseBundle = async (revision: PreparedExtensionRev
 };
 
 const warmedRevisionId = (descriptor: ExtensionReleaseBundle) =>
-  revisionDigest(`warmed-release:${descriptor.sha256}:${preparationHostIdentity()}`);
+  revisionId(`warmed-release:${descriptor.sha256}:${preparationHostIdentity()}`);
 const revisionRoot = (id: string) => join(preparedCacheRoot(), "revisions", id);
 const warmedMetadata = (root: string) => join(root, "warmed-release.json");
 const warmedSource = (root: string) => join(root, "editable-source");
@@ -107,7 +108,7 @@ export const importPreparedReleaseBundle = async (
   const host = preparationHostIdentity();
   const id = warmOnly
     ? warmedRevisionId(bundle.descriptor)
-    : revisionDigest(`release:${bundle.descriptor.sha256}:${host}`);
+    : revisionId(`release:${bundle.descriptor.sha256}:${host}`);
   const root = revisionRoot(id);
   const packagePath = join(root, "package");
   const entryPath = join(packagePath, ".pstdio-release-runtime.mjs");
