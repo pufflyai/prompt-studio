@@ -24,6 +24,7 @@ import { checkMergedPullRequestsCommand } from "./check-merged-pull-requests";
 import { cleanupBoardCommand } from "./cleanup-board";
 import { createTicketCommand } from "./create-ticket";
 import { cleanupDeletedTicketCommand, deleteTicketCommand } from "./delete-ticket";
+import { detachTicketFileCliCommand } from "./detach-ticket-file";
 import { documentLinkCommand } from "./document-link";
 import { getTicketCommand } from "./get-ticket";
 import { getTicketContentCommand } from "./get-ticket-content";
@@ -219,6 +220,7 @@ export const plannerCommands = [
   saveTicketCommand,
   pullTicketCommand,
   listTicketFilesCommand,
+  detachTicketFileCliCommand,
   listTicketTemplatesCommand,
   implementTicketCommand,
   ticketWorkspacesCommand,
