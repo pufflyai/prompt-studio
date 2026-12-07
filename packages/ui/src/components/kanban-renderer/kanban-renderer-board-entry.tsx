@@ -1,4 +1,3 @@
-import { Badge, Box, HStack, Icon, Text } from "@chakra-ui/react";
 import { ChevronRight } from "lucide-react";
 import type { DragEvent, KeyboardEvent } from "react";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
@@ -19,9 +18,9 @@ interface BoardEntryProps {
   dropTarget: boolean;
   onToggle: () => void;
   onFocus: () => void;
-  onKeyboard: (event: KeyboardEvent<HTMLDivElement>, index: number) => void;
-  onDragOver: (event: DragEvent<HTMLDivElement>) => void;
-  onDrop: (event: DragEvent<HTMLDivElement>) => void;
+  onKeyboard: (event: KeyboardEvent<HTMLElement>, index: number) => void;
+  onDragOver: (event: DragEvent<HTMLElement>) => void;
+  onDrop: (event: DragEvent<HTMLElement>) => void;
   onDragStart: (itemId: string) => (event: DragEvent<HTMLDivElement>) => void;
   onDragEnd: () => void;
 }
@@ -51,55 +50,35 @@ export const BoardEntry = (props: BoardEntryProps) => {
   const { item, group } = entry;
   if (group)
     return (
-      <HStack
-        role="button"
-        tabIndex={0}
+      <button
+        type="button"
         aria-expanded={!collapsed}
         data-board-key={entry.key}
         data-board-pan-ignore
-        px="xs"
-        py="2xs"
-        gap="2xs"
-        cursor="pointer"
-        borderRadius="sm"
-        bg={dropTarget ? undefined : "transparent"}
-        layerStyle={dropTarget ? "dropTarget" : undefined}
-        _hover={dropTarget ? undefined : { bg: "bg.hover" }}
+        className="pstdio-kanban-group-header"
+        data-drop-target={dropTarget || undefined}
         onFocus={onFocus}
         onClick={onToggle}
-        onKeyDown={(event) => {
-          onKeyboard(event, index);
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            event.currentTarget.click();
-          }
-        }}
+        onKeyDown={(event) => onKeyboard(event, index)}
         onDragOver={onDragOver}
         onDrop={onDrop}
       >
-        <Icon
-          as={ChevronRight}
-          boxSize="14px"
-          color="fg.muted"
-          transform={collapsed ? "rotate(0deg)" : "rotate(90deg)"}
-        />
-        <Text textStyle="label/S/medium" color="fg.muted">
-          {group.label}
-        </Text>
-        <Badge variant="number" colorPalette="gray" size="sm">
-          {group.count ?? group.items.length}
-        </Badge>
-      </HStack>
+        <ChevronRight size={14} className="pstdio-kanban-group-chevron" aria-hidden />
+        <span className="pstdio-kanban-group-label">{group.label}</span>
+        <span className="pstdio-kanban-count">{group.count ?? group.items.length}</span>
+      </button>
     );
   if (!item) return null;
   const { cardProps, contextMenuActions } = resolveBoardItem(item);
   return (
     <ResourceContextMenu actions={contextMenuActions}>
-      <Box
+      {/* biome-ignore lint/a11y/useSemanticElements: Cards contain interactive badges and handle keyboard activation on this container. */}
+      <div
         data-board-key={entry.key}
         tabIndex={0}
         role="button"
         aria-label={cardProps.title}
+        className="pstdio-kanban-card-trigger"
         onFocusCapture={onFocus}
         onKeyDown={(event) => {
           onKeyboard(event, index);
@@ -118,7 +97,7 @@ export const BoardEntry = (props: BoardEntryProps) => {
           onDragStart={onDragStart(item.id)}
           onDragEnd={onDragEnd}
         />
-      </Box>
+      </div>
     </ResourceContextMenu>
   );
 };

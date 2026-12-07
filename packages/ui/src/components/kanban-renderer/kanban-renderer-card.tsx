@@ -1,10 +1,10 @@
-import { Stack, Text, Wrap } from "@chakra-ui/react";
 import { type DragEventHandler, type MouseEvent, type ReactNode, useRef } from "react";
 import type { WorkspaceBadgeProps } from "@/components/primitives/workspace-badge";
 import { WorkspaceBadge } from "@/components/primitives/workspace-badge";
 import { HighlightedText } from "../collection-view/highlighted-text";
 import { KanbanRendererAttributeBadge } from "./kanban-renderer-attribute-badge";
 import type { AttributeBadge } from "./kanban-renderer-helpers";
+import "./kanban-board.css";
 
 export interface KanbanRendererCardProps {
   eyebrow?: string;
@@ -40,8 +40,6 @@ export const KanbanRendererCard = (props: KanbanRendererCardProps) => {
 
   const pointerStartedOnControl = useRef(false);
   const hasBadges = badges.length > 0 || customSlots.length > 0;
-  const clickCursor = onClick ? "pointer" : "default";
-  const cursor = draggable ? "grab" : clickCursor;
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
     const startedOnControl = pointerStartedOnControl.current;
     pointerStartedOnControl.current = false;
@@ -52,17 +50,11 @@ export const KanbanRendererCard = (props: KanbanRendererCardProps) => {
   };
 
   return (
-    <Stack
-      gap="xs"
-      padding="compact"
-      borderRadius="compact"
-      borderWidth="1px"
-      borderColor={isSelected ? "border.accent" : "border"}
-      width="100%"
-      background="bg"
-      transition="border-color 0.2s ease-in-out, background 0.2s ease-in-out"
-      _hover={{ borderColor: isSelected ? "border.accent" : "border.accent-light" }}
-      cursor={cursor}
+    // biome-ignore lint/a11y/noStaticElementInteractions: The containing BoardEntry owns activation and focus.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: BoardEntry handles keyboard activation and permits nested badge buttons.
+    <div
+      className="pstdio-kanban-card"
+      data-clickable={Boolean(onClick) || undefined}
       draggable={draggable}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
@@ -84,30 +76,32 @@ export const KanbanRendererCard = (props: KanbanRendererCardProps) => {
       data-board-pan-ignore
     >
       {eyebrow || workspaceBadge ? (
-        <div className="pstdio-row" style={{ minWidth: 0, gap: "var(--pstdio-space-xs)" }}>
+        <div className="pstdio-kanban-card-meta">
           {eyebrow ? (
-            <Text textStyle="label/XS" color="fg.muted" fontFamily="mono" truncate>
+            <span className="pstdio-kanban-card-eyebrow">
               <HighlightedText text={eyebrow} query={highlight} />
-            </Text>
+            </span>
           ) : null}
-          <div className="pstdio-row" style={{ marginLeft: "auto" }}>
-            {workspaceBadge ? <WorkspaceBadge {...workspaceBadge} /> : null}
-          </div>
+          {workspaceBadge ? (
+            <div className="pstdio-kanban-card-workspace">
+              <WorkspaceBadge {...workspaceBadge} />
+            </div>
+          ) : null}
         </div>
       ) : null}
 
-      <Text textStyle="paragraph/S/regular" minW="0" overflowWrap="anywhere">
+      <div className="pstdio-kanban-card-title">
         <HighlightedText text={title} query={highlight} />
-      </Text>
+      </div>
 
       {hasBadges && (
-        <Wrap gap="2xs">
+        <div className="pstdio-kanban-card-badges">
           {badges.map((badge) => (
             <KanbanRendererAttributeBadge key={badge.attributeId} badge={badge} onChange={onBadgeChange} />
           ))}
           {customSlots}
-        </Wrap>
+        </div>
       )}
-    </Stack>
+    </div>
   );
 };

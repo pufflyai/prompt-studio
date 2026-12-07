@@ -1,9 +1,8 @@
-import { Badge, HStack, Icon, IconButton, Spacer, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { MoreHorizontal, Plus } from "lucide-react";
-import { ListRow } from "@/components/list-row/list-row";
+import { ResourceActionMenu } from "@/components/overlays/resource-action-menu";
 import { getIconComponent } from "@/components/primitives/icon-options";
 import { Tooltip } from "@/components/primitives/tooltip";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import type { KanbanRendererBoardColumn } from "./kanban-renderer-board";
 
 interface ColumnHeaderProps {
@@ -14,63 +13,48 @@ interface ColumnHeaderProps {
 
 export const ColumnHeader = (props: ColumnHeaderProps) => {
   const { column, onCreateStart, onColumnAction } = props;
-  const recipe = useSlotRecipe({ key: "kanbanBoardColumn" });
-  const styles = recipe();
+  const StatusIcon = getIconComponent(column.icon);
+  const color = `var(--pstdio-tag-${column.color ?? "gray"}, var(--ui-muted-foreground))`;
 
   return (
-    <HStack css={styles.header} minH="1.5rem" gap="2xs" alignItems="center" colorPalette={column.color ?? "gray"}>
-      <Icon
-        data-testid="column-status-icon"
-        as={getIconComponent(column.icon)}
-        boxSize="0.875rem"
-        color="colorPalette.solid"
-        flexShrink={0}
-      />
-      <Text textStyle="label/S/medium">{column.label}</Text>
-
-      <Badge variant="number" size="xs" colorPalette="gray">
+    <div className="pstdio-kanban-column-header">
+      <span className="pstdio-kanban-column-icon" data-testid="column-status-icon" style={{ color }} aria-hidden>
+        <StatusIcon />
+      </span>
+      <span className="pstdio-kanban-column-label">{column.label}</span>
+      <span className="pstdio-kanban-count">
         {column.count ?? (column.totalCount ? `${column.items.length} of ${column.totalCount}` : column.items.length)}
-      </Badge>
+      </span>
 
-      <Spacer />
-
-      {column.canCreate && onCreateStart && (
-        <Tooltip content={column.createLabel ?? "Create new row"}>
-          <IconButton
-            size="2xs"
-            variant="outline"
-            onClick={() => onCreateStart(column.id)}
-            aria-label={column.createLabel ?? "Create row"}
+      <div className="pstdio-kanban-column-actions">
+        {column.canCreate && onCreateStart && (
+          <Tooltip content={column.createLabel ?? "Create new row"}>
+            <Button
+              data-variant="outline"
+              data-size="2xs"
+              onClick={() => onCreateStart(column.id)}
+              aria-label={column.createLabel ?? "Create row"}
+            >
+              <Plus size={12} aria-hidden />
+            </Button>
+          </Tooltip>
+        )}
+        {column.actions.length > 0 && (
+          <ResourceActionMenu
+            contentMinWidth="180px"
+            actions={column.actions.map((action) => ({
+              key: action.id,
+              label: action.label,
+              icon: <action.icon size={16} />,
+              onSelect: () => void onColumnAction?.(column.id, action.id),
+            }))}
           >
-            <Icon as={Plus} boxSize="12px" />
-          </IconButton>
-        </Tooltip>
-      )}
-
-      {column.actions.length > 0 && (
-        <Menu.Root>
-          <Menu.Trigger asChild>
-            <IconButton size="2xs" variant="ghost" aria-label={`Column actions for ${column.label}`}>
-              <Icon as={MoreHorizontal} boxSize="12px" />
-            </IconButton>
-          </Menu.Trigger>
-          <Menu.Positioner>
-            <Menu.Content minW="180px" bg="bg">
-              {column.actions.map((action) => (
-                <Menu.Item key={action.id} value={action.id} asChild>
-                  <ListRow
-                    asChild
-                    variant="full-width"
-                    label={action.label}
-                    icon={<Icon as={action.icon} boxSize="16px" />}
-                    onActivate={() => onColumnAction?.(column.id, action.id)}
-                  />
-                </Menu.Item>
-              ))}
-            </Menu.Content>
-          </Menu.Positioner>
-        </Menu.Root>
-      )}
-    </HStack>
+            <Button data-variant="ghost" data-size="2xs" aria-label={`Column actions for ${column.label}`}>
+              <MoreHorizontal size={12} aria-hidden />
+            </Button>
+          </ResourceActionMenu>
+        )}
+      </div>
+    </div>
   );
 };

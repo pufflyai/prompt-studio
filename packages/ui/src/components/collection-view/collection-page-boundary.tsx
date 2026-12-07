@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
 
 interface CollectionPageBoundaryProps {
@@ -26,26 +25,26 @@ export const CollectionPageBoundary = (props: CollectionPageBoundaryProps) => {
   }, [canLoadMore, loading]);
 
   return (
-    <Box
-      position="relative"
-      minH="1px"
-      role={loading ? "status" : undefined}
-      aria-label={loading ? loadingLabel : undefined}
+    <div
+      style={{ position: "relative", minHeight: 1 }}
+      {...(loading ? { role: "status", "aria-label": loadingLabel } : {})}
     >
-      <Box
+      <div
         ref={boundary}
         aria-hidden="true"
-        pointerEvents="none"
-        position="absolute"
-        bottom={reservePlaceholderSpace ? "100%" : "0"}
-        insetInline="0"
-        height="64px"
+        style={{
+          position: "absolute",
+          insetInline: 0,
+          bottom: reservePlaceholderSpace ? "100%" : 0,
+          height: 64,
+          pointerEvents: "none",
+        }}
       />
       {(loading || reservePlaceholderSpace) && (
-        <Box aria-hidden="true" visibility={loading ? undefined : "hidden"}>
+        <div aria-hidden="true" style={{ visibility: loading ? undefined : "hidden" }}>
           {placeholder}
-        </Box>
+        </div>
       )}
-    </Box>
+    </div>
   );
 };

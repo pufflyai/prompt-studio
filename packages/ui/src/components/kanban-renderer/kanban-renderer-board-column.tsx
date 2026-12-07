@@ -1,7 +1,12 @@
-import { Box, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
 import { defaultRangeExtractor } from "@tanstack/react-virtual";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 import { type DragEvent, type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
-import { ScrollArea } from "@/components/primitives/scroll-area";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import { CollectionPageBoundary } from "../collection-view/collection-page-boundary";
 import type { KanbanRendererBoardColumn } from "./kanban-renderer-board";
@@ -20,15 +25,13 @@ interface BoardColumnCardsProps {
   onDragStart: (itemId: string) => (event: DragEvent<HTMLDivElement>) => void;
   onDragEnd: () => void;
   onDragTarget: () => void;
-  onDrop: (event: DragEvent<HTMLDivElement>, beforeItemId?: string, groupKey?: string) => void;
+  onDrop: (event: DragEvent<HTMLElement>, beforeItemId?: string, groupKey?: string) => void;
 }
 
 export const BoardColumnCards = (props: BoardColumnCardsProps) => {
   const { column, selectedItemId, draggedKey, revealedItemId, onDragStart, onDragEnd, onDragTarget, onDrop } = props;
   // With no aggregate count, populated columns can still request the next page.
   const hasMoreCards = column.count ? column.count > column.items.length : column.items.length > 0;
-  const recipe = useSlotRecipe({ key: "kanbanBoardColumn" });
-  const styles = recipe();
   const viewport = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
     if (target) setFocusTarget(null);
   }, [focusTarget, virtualize]);
 
-  const handleKeyboard = (event: KeyboardEvent<HTMLDivElement>, index: number) => {
+  const handleKeyboard = (event: KeyboardEvent<HTMLElement>, index: number) => {
     if (event.target !== event.currentTarget) return;
     let target = index;
     if (event.key === "ArrowDown") target = Math.min(index + 1, entries.length - 1);
@@ -103,7 +106,7 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
     if (virtualize) virtualizer.scrollToIndex(target, { align: "auto" });
     setFocusTarget(entries[target].key);
   };
-  const dragOver = (event: DragEvent<HTMLDivElement>, key: string, card: boolean) => {
+  const dragOver = (event: DragEvent<HTMLElement>, key: string, card: boolean) => {
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = "move";
@@ -115,80 +118,72 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
     : entries.map((entry, index) => ({ entry, index, start: undefined }));
 
   return (
-    <ScrollArea
-      flex="1"
-      minH="0"
-      size="xs"
-      viewportRef={viewport}
-      viewportProps={{
-        ...{ "data-board-column-viewport": column.id },
-        "aria-label": column.label,
-      }}
-      verticalScrollbarProps={{ css: styles.scrollbar }}
-    >
-      {column.items.length === 0 && column.totalCount ? (
-        <Stack css={styles.empty} alignItems="center" gap="2xs" paddingY="xl" textAlign="center">
-          <Text textStyle="label/S/regular" color="fg.muted">
-            No matching cards
-          </Text>
-          <Text textStyle="label/XS" color="fg.subtle">
-            {column.totalCount} {column.totalCount === 1 ? "card" : "cards"} hidden by search
-          </Text>
-        </Stack>
-      ) : null}
-      <Box position={virtualize ? "relative" : undefined} height={virtualize ? `${totalSize}px` : undefined}>
-        {renderedEntries.map(({ entry, index, start }) => {
-          const { item, group } = entry;
-          const groupKey = group?.key ?? entry.groupKey;
-          const drop = (event: DragEvent<HTMLDivElement>) => {
-            setDropKey(null);
-            onDrop(event, item?.id, groupKey);
-          };
-          return (
-            <Box
-              key={entry.key}
-              data-index={index}
-              ref={start === undefined ? undefined : virtualizer.measureElement}
-              position={start === undefined ? undefined : "absolute"}
-              top={start === undefined ? undefined : `${start}px`}
-              left={start === undefined ? undefined : "0"}
-              width="full"
-              css={styles.entry}
-              data-column-id={column.id}
-              data-group-key={groupKey}
-            >
-              <BoardEntry
-                entry={entry}
-                index={index}
-                selectedItemId={selectedItemId}
-                collapsed={Boolean(group && collapsed[group.key])}
-                dropTarget={dropKey === entry.key}
-                onFocus={() => setFocusedKey(entry.key)}
-                onKeyboard={handleKeyboard}
-                onToggle={() => {
-                  if (group) setCollapsed((current) => ({ ...current, [group.key]: !current[group.key] }));
-                }}
-                onDragOver={(event) => dragOver(event, entry.key, Boolean(item))}
-                onDrop={drop}
-                onDragStart={onDragStart}
-                onDragEnd={onDragEnd}
-              />
-            </Box>
-          );
-        })}
-      </Box>
-      {props.onLoadMore && !draggedKey && hasMoreCards ? (
-        <CollectionPageBoundary
-          key={props.loadedPage}
-          loading={props.loadingMore}
-          onLoadMore={props.onLoadMore}
-          placeholder={
-            <Box css={styles.entry}>
-              <KanbanCardSkeleton />
-            </Box>
-          }
-        />
-      ) : null}
+    <ScrollArea className="pstdio-kanban-column-scroll">
+      <ScrollAreaViewport ref={viewport} data-board-column-viewport={column.id} aria-label={column.label}>
+        <ScrollAreaContent>
+          {column.items.length === 0 && column.totalCount ? (
+            <div className="pstdio-kanban-column-empty">
+              <div>No matching cards</div>
+              <div>
+                {column.totalCount} {column.totalCount === 1 ? "card" : "cards"} hidden by search
+              </div>
+            </div>
+          ) : null}
+          <div style={virtualize ? { position: "relative", height: totalSize } : undefined}>
+            {renderedEntries.map(({ entry, index, start }) => {
+              const { item, group } = entry;
+              const groupKey = group?.key ?? entry.groupKey;
+              const drop = (event: DragEvent<HTMLElement>) => {
+                setDropKey(null);
+                onDrop(event, item?.id, groupKey);
+              };
+              return (
+                <div
+                  key={entry.key}
+                  data-index={index}
+                  ref={start === undefined ? undefined : virtualizer.measureElement}
+                  style={start === undefined ? undefined : { position: "absolute", top: start }}
+                  className="pstdio-kanban-entry"
+                  data-column-id={column.id}
+                  data-group-key={groupKey}
+                >
+                  <BoardEntry
+                    entry={entry}
+                    index={index}
+                    selectedItemId={selectedItemId}
+                    collapsed={Boolean(group && collapsed[group.key])}
+                    dropTarget={dropKey === entry.key}
+                    onFocus={() => setFocusedKey(entry.key)}
+                    onKeyboard={handleKeyboard}
+                    onToggle={() => {
+                      if (group) setCollapsed((current) => ({ ...current, [group.key]: !current[group.key] }));
+                    }}
+                    onDragOver={(event) => dragOver(event, entry.key, Boolean(item))}
+                    onDrop={drop}
+                    onDragStart={onDragStart}
+                    onDragEnd={onDragEnd}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          {props.onLoadMore && !draggedKey && hasMoreCards ? (
+            <CollectionPageBoundary
+              key={props.loadedPage}
+              loading={props.loadingMore}
+              onLoadMore={props.onLoadMore}
+              placeholder={
+                <div className="pstdio-kanban-entry">
+                  <KanbanCardSkeleton />
+                </div>
+              }
+            />
+          ) : null}
+        </ScrollAreaContent>
+      </ScrollAreaViewport>
+      <ScrollAreaScrollbar orientation="vertical">
+        <ScrollAreaThumb />
+      </ScrollAreaScrollbar>
     </ScrollArea>
   );
 };

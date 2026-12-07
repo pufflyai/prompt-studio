@@ -22,7 +22,6 @@ import { editableSlotRecipe } from "./recipes/editable";
 import { folderPickerSlotRecipe } from "./recipes/folder-picker";
 import { fieldsetSlotRecipe } from "./recipes/form";
 import { inputRecipe } from "./recipes/input";
-import { kanbanBoardColumnSlotRecipe } from "./recipes/kanban-board-column";
 import { kbdRecipe } from "./recipes/kbd";
 import { keyboardBubbleSlotRecipe } from "./recipes/keyboard-bubble";
 import { keyframeTimelineRecipe } from "./recipes/keyframe-timeline";
@@ -111,7 +110,6 @@ const config = defineConfig({
       dashboard: dashboardRecipe,
       chart: chartRecipe,
       dataTable: dataTableRecipe,
-      kanbanBoardColumn: kanbanBoardColumnSlotRecipe,
       stickyUserMessage: stickyUserMessageRecipe,
       scrollArea: scrollAreaSlotRecipe,
       queuedFollowUp: queuedFollowUpRecipe,

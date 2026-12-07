@@ -7,7 +7,7 @@ interface BoardPan {
 }
 
 const interactiveTarget =
-  'button, a, input, textarea, select, [role="button"], [role="menu"], [contenteditable]:not([contenteditable="false"]), [data-board-pan-ignore], [data-scope="scroll-area"][data-part="scrollbar"]';
+  'button, a, input, textarea, select, [role="button"], [role="menu"], [contenteditable]:not([contenteditable="false"]), [data-board-pan-ignore], [data-slot="scroll-area-scrollbar"]';
 
 export const useBoardPan = () => {
   const pan = useRef<BoardPan | null>(null);
@@ -23,8 +23,7 @@ export const useBoardPan = () => {
   };
 
   return {
-    cursor: isPanning ? "grabbing" : "grab",
-    userSelect: isPanning ? "none" : undefined,
+    "data-panning": isPanning || undefined,
     onPointerDownCapture: (event: PointerEvent<HTMLDivElement>) => {
       // Leave touch scrolling and card/control gestures with their existing owners.
       if (event.pointerType !== "mouse" || event.button !== 0 || !event.isPrimary) return;
