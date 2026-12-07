@@ -33,7 +33,8 @@ export const mergeWorkspace = async (
   if (result.cleanup.status === "succeeded") deps.log(`Deleted workspace ${workspaceShorthand}.`);
   if (result.event.status === "failed") {
     deps.log(`Git merged event dispatch failed: ${result.event.error}`);
-    deps.log(`To replay the hooks: pst workspaces merge --id ${workspace.id} --replay-commit ${result.commitSha}`);
+    if (result.event.replayable !== false)
+      deps.log(`To replay the hooks: pst workspaces merge --id ${workspace.id} --replay-commit ${result.commitSha}`);
   }
   if (result.cleanup.status === "failed") {
     throw new Error(

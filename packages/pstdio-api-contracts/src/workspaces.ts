@@ -228,7 +228,7 @@ export type MergeWorkspaceInput = z.infer<typeof mergeWorkspaceInputSchema>;
 const mergeEffectSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("skipped") }),
   z.object({ status: z.literal("succeeded") }),
-  z.object({ status: z.literal("failed"), error: z.string() }),
+  z.object({ status: z.literal("failed"), error: z.string(), replayable: z.boolean().optional() }),
 ]);
 export const mergeWorkspaceResponseSchema = z.object({
   repo: z.string(),
