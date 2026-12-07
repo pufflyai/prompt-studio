@@ -31,7 +31,7 @@ export const createWorkbenchAccess = (input: RelayWorkbench, runtime: AbortSigna
       throw new Error("Team Cloud connection is renewing");
     return socketLease;
   };
-  return Object.assign(access, { connect, close: () => owner.abort() });
+  return Object.assign(access, { connect, discard: renew.discard, close: () => owner.abort() });
 };
 
 const closeWorkbenchOwners = (
@@ -114,6 +114,7 @@ export const createWorkbenchUpdates = (input: WorkbenchUpdateInput) => {
           origin: connection.relayOrigin,
           projectId: id,
           access: workbenchAccess.connect,
+          discardAccess: workbenchAccess.discard,
           restartSyncOnRenewal: !!connection.userId,
           signal: signal,
           onError: (error) => {

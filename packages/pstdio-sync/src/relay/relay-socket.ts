@@ -18,7 +18,10 @@ export interface RelaySocketInput {
   /** Deadlines for a socket that never becomes ready and for a peer that never answers a close. */
   timeouts?: { accessMs?: number; readyMs?: number; closeMs?: number; probeMs?: number; staleMs?: number };
   onDisconnected?: (reason: "renewal" | "offline") => void;
-  onHandshakeError?: (access: { token: string; expiresAt: string }, signal: AbortSignal) => Promise<void>;
+  /** Probes a refused upgrade and resolves its HTTP status when known. */
+  onHandshakeError?: (access: { token: string; expiresAt: string }, signal: AbortSignal) => Promise<number | void>;
+  /** The relay refused an upgrade: the next access read must not reuse the refused token. */
+  discardAccess?: () => void;
   /** Runs when the connection opens or closes, or a synchronization run ends. */
   onStatusChange?: () => void;
   onReady?: () => void;
@@ -136,17 +139,21 @@ export const openRelaySocket = async (
     connection,
     // Probe only an upgrade the relay refused, not one closed locally, and never longer than the deadline:
     // the relay that stalled the upgrade can stall the probe too.
-    () =>
-      failed
-        ? undefined
-        : input.onHandshakeError?.(
-            access,
-            AbortSignal.any([
-              hooks.attemptSignal(),
-              probe.signal,
-              AbortSignal.timeout(input.timeouts?.probeMs ?? probeTimeoutMs),
-            ]),
-          ),
+    async () => {
+      if (failed) return;
+      try {
+        const signal = AbortSignal.any([
+          hooks.attemptSignal(),
+          probe.signal,
+          AbortSignal.timeout(input.timeouts?.probeMs ?? probeTimeoutMs),
+        ]);
+        const status = await input.onHandshakeError?.(access, signal);
+        if (status) reason = `Relay refused the live connection (HTTP ${status})`;
+      } finally {
+        // A restart renews access; so does a refused upgrade. The relay may no longer accept this token.
+        input.discardAccess?.();
+      }
+    },
     () => {
       fail();
       closed.resolve();

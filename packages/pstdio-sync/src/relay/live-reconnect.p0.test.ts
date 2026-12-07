@@ -160,3 +160,54 @@ test("a live socket whose upgrade never gets an answer is replaced without probi
     relay.stop();
   }
 });
+
+test("a relay that closes before the lease ends and refuses the old token gets a renewed token", async () => {
+  let current: { close(code: number): void } | undefined;
+  const refused = new Set<string>();
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request, server) {
+      const token = request.headers.get("authorization")?.replace("Bearer ", "") ?? "";
+      if (refused.has(token)) return new Response(null, { status: 401 });
+      if (server.upgrade(request)) return;
+      return new Response(null, { status: 426 });
+    },
+    websocket: {
+      open(socket) {
+        current = socket;
+        socket.send(JSON.stringify({ type: "ready", protocolVersion: liveProtocolVersion }));
+      },
+      message() {},
+    },
+  });
+  const controller = new AbortController();
+  const errors: unknown[] = [];
+  let issued = 0;
+  let cached: { token: string; expiresAt: string } | undefined;
+  const live = createLiveConnection({
+    origin: server.url.origin,
+    projectId: "project",
+    signal: controller.signal,
+    // Like relay access, the token is reused until it expires unless the connection discards it.
+    access: async () => {
+      cached ??= { token: `token-${++issued}`, expiresAt: new Date(Date.now() + 60_000).toISOString() };
+      return cached;
+    },
+    discardAccess: () => {
+      cached = undefined;
+    },
+    onError: (error) => errors.push(error),
+  });
+  try {
+    await until(() => live.status().connected);
+    refused.add("token-1");
+    current!.close(1008);
+    await until(() => live.status().connected && issued === 2, 10_000);
+    expect(errors.map(String).join("\n")).toContain("HTTP 401");
+  } finally {
+    controller.abort();
+    await live.done;
+    await server.stop(true);
+  }
+}, 15_000);

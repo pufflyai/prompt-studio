@@ -58,7 +58,7 @@ export const createRelayAccess = (input: {
       ...(typeof body.canPublish === "boolean" && { canPublish: body.canPublish }),
     };
   };
-  return async () => {
+  const read = async () => {
     input.signal.throwIfAborted();
     if (access && Date.now() < Date.parse(access.expiresAt)) return access;
     renewing ??= renew();
@@ -69,4 +69,9 @@ export const createRelayAccess = (input: {
       renewing = undefined;
     }
   };
+  /** Forget cached access the relay refused, so the next read renews it. */
+  const discard = () => {
+    access = undefined;
+  };
+  return Object.assign(read, { discard });
 };

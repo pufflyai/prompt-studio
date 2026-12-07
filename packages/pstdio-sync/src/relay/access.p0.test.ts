@@ -51,3 +51,28 @@ test("a rejected device credential reports denial; an unavailable manager does n
     await manager.stop(true);
   }
 });
+
+test("discarded access is renewed on the next read", async () => {
+  let issued = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => Response.json({ token: `token-${++issued}`, expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+  });
+  const controller = new AbortController();
+  const access = createRelayAccess({
+    managerOrigin: server.url.origin,
+    workbenchId: "workbench",
+    renewalGrant: "grant",
+    signal: controller.signal,
+  });
+  try {
+    expect((await access()).token).toBe("token-1");
+    expect((await access()).token).toBe("token-1");
+    access.discard();
+    expect((await access()).token).toBe("token-2");
+  } finally {
+    controller.abort();
+    await server.stop(true);
+  }
+});
