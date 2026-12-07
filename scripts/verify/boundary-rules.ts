@@ -80,7 +80,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "@pstdio/canvas",
     "@pstdio/sdk",
     "@pstdio/ui",
-    "@pstdio/ui-core",
     "pstdio-api-contracts",
     "pstdio-extensions",
     "pstdio-sync-contracts",
