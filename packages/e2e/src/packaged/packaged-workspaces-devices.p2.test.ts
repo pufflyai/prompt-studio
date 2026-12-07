@@ -258,7 +258,8 @@ test(
         }, projectId);
         await signInBrowser(page, runtime.descriptor, `/projects/${projectId}/extensions/pstdio.workspaces/workspaces`);
         progress("browser signed in");
-        await expectUI(page.getByTestId("resource-list-renderer")).toBeVisible();
+        // Both freshly connected devices can still be applying their initial sync.
+        await expectUI(page.getByTestId("resource-list-renderer")).toBeVisible({ timeout: 15_000 });
         progress("workspaces collection visible");
         return page;
       })();
