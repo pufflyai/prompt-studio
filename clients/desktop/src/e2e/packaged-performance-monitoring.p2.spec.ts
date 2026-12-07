@@ -35,7 +35,7 @@ test("keeps performance measurements live when switching and closing project tab
     app = launched.app;
     // Critical: the production bootstrap must instrument the workbench before React starts.
     await openPerformanceDetails(app.page);
-    const highlighting = performanceDetails(app.page).getByRole("checkbox", { name: "Highlight React renders" });
+    const highlighting = performanceDetails(app.page).getByRole("switch", { name: "Highlight React renders" });
     await expect(highlighting).toBeEnabled();
     await expect(highlighting).not.toBeChecked();
     await performanceDetails(app.page).getByText("Highlight React renders", { exact: true }).click();
