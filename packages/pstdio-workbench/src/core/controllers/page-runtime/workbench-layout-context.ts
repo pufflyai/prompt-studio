@@ -1,4 +1,4 @@
-import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import type { WorkbenchRegion, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
 import { createDisposable } from "../../shared/disposable";
@@ -18,6 +18,23 @@ export const createPageLayoutCacheHandlers = (cache: ReturnType<typeof createWor
 });
 
 const caches = new WeakMap<WorkbenchCore, ReturnType<typeof createWorkbenchLayoutCache>>();
+
+export const captureCachedWorkbenchPlacement = (core: WorkbenchCore, region: WorkbenchRegion, widgetId: string) => {
+  const cache = caches.get(core);
+  if (!cache) return;
+  const pages = getWorkbenchPageRegistryInternals(core.pages);
+  const scopeOf = (state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>) => {
+    const context = pageLayoutContext(state);
+    if (region === "main") return cache.pageMainScope(context, state.pages[context.pageId ?? ""]);
+    if (context.modeId) return cache.modeScope(context.projectId, context.modeId);
+  };
+  const scope = scopeOf(pages.getPublishingState());
+  if (!scope) return;
+  return {
+    getPlacement: () => cache.cachedPlacement(scope, widgetId),
+    isLeavingOwner: () => scopeOf(pages.getPublishingState()) !== scope,
+  };
+};
 
 /** Query the same owners that restoration uses, without publishing navigation. */
 export const getWorkbenchPanelLayout = (

@@ -37,9 +37,9 @@ import { verifyPackagedWebviewDisposal } from "./packaged-webview-retention";
 test.afterEach(stopPendingTestProcesses);
 test.afterAll(stopPendingTestProcesses);
 
-const verifyAssetResponses = async (responses: Map<BrowserResponse, Promise<number> | undefined>) => {
-  expect(responses.size).toBeGreaterThanOrEqual(3);
-  for (const response of responses.keys()) {
+const verifyAssetResponses = async (responses: BrowserResponse[]) => {
+  expect(responses.length).toBeGreaterThanOrEqual(3);
+  for (const response of responses) {
     if (response.status() !== 307) {
       expect(response.status()).toBe(200);
       continue;
@@ -55,11 +55,21 @@ const verifyAssetResponses = async (responses: Map<BrowserResponse, Promise<numb
     expect(asset?.resource).toBe("assets");
     expect(asset?.rest).toHaveLength(1);
     expect(asset?.rest[0]).toMatch(/^[\w.-]+\.css$/);
-    const final = [...responses.keys()].find((r) => r.request().redirectedFrom() === response.request());
-    expect(final?.url() === target.href).toBe(true);
-    expect(final?.status()).toBe(200);
-    expect(final?.headers()["content-type"]).toContain("text/css");
-    expect(await responses.get(final!)).toBeGreaterThan(0);
+    const request = response.request();
+    const final = responses.find((r) => r.request().redirectedFrom() === request);
+    const failure = request.redirectedTo()?.failure()?.errorText ?? request.failure()?.errorText;
+    const aborted = failure === "NS_BINDING_ABORTED" || failure === "net::ERR_ABORTED";
+    if (final || !aborted) {
+      expect(final?.url() === target.href).toBe(true);
+      expect(final?.status()).toBe(200);
+      expect(final?.headers()["content-type"]).toContain("text/css");
+    }
+
+    // The browser can discard the iframe before following the redirect or retaining the CSS body.
+    const stylesheet = await fetch(target, { redirect: "error" });
+    expect(stylesheet.status).toBe(200);
+    expect(stylesheet.headers.get("content-type")).toContain("text/css");
+    expect((await stylesheet.arrayBuffer()).byteLength).toBeGreaterThan(0);
   }
 };
 
@@ -179,22 +189,11 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
     const page = await context.newPage();
     page.setDefaultTimeout(10_000);
     page.setDefaultNavigationTimeout(10_000);
-    const extensionAssets = new Map<BrowserResponse, Promise<number> | undefined>();
+    const extensionAssets: BrowserResponse[] = [];
     const authenticationFailures: string[] = [];
     page.on("response", (response) => {
       const pathname = new URL(response.url()).pathname;
-      if (pathname.startsWith("/v1/extensions/")) {
-        const css = response.headers()["content-type"]?.startsWith("text/css") && response.request().redirectedFrom();
-        extensionAssets.set(
-          response,
-          css
-            ? response.body().then(
-                (body) => body.length,
-                () => -1,
-              )
-            : undefined,
-        );
-      }
+      if (pathname.startsWith("/v1/extensions/")) extensionAssets.push(response);
       if (pathname.startsWith("/v1/") && [401, 403].includes(response.status())) {
         authenticationFailures.push(`${response.status()} ${pathname}`);
       }

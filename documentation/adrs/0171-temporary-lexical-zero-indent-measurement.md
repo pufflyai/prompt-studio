@@ -2,7 +2,7 @@
 
 Proposed: 2026-11-29
 
-Status: Accepted; implementation qualification is pending.
+Status: Superseded.
 
 ## Intended behavior
 
@@ -26,4 +26,4 @@ The patch addresses one measured unnecessary operation. It does not establish th
 
 ## Removal
 
-Remove the patch and its registration when an upstream release implements equivalent zero-indent behavior, this repository adopts that release, and the same indentation, theme, typing, lossless and collaboration checks pass against it. Confirm the host bundle uses that release and the cold Notes workload retains its approved behavior and budget. Keep the patch pinned until those conditions are met.
+Lexical 0.41.0 clears zero indentation before computing the inherited base. Lexical 0.45.0 resolves custom indentation through CSS at the indented element, preserving theme overrides without a synchronous style read. The workspace upgrades the editor packages to 0.45.0 together and removes the 0.40.0 patch. Keep the cold Notes measurements and editor regressions as evidence for their respective behavior and performance contracts.

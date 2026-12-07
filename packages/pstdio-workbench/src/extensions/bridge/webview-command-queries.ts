@@ -2,6 +2,7 @@ import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
 import type { WebviewCommandQueryDefinition, WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
 import type { WorkbenchCore } from "../../core";
+import { subscribeWebviewViewer, type WebviewFrameVisibility } from "./wait-for-webview-viewer";
 import { getWebviewCommandQueryContext } from "./webview-command-query-context";
 import { getWebviewCommandQuerySources } from "./webview-command-query-source";
 import { serveWebviewQuery } from "./webview-query-members";
@@ -34,24 +35,53 @@ export const createWebviewCommandQueryAdapter = (input: {
   extensionId: string;
   events: HostEventPublisher;
   workbench?: WorkbenchCore;
-  requireCurrent(): void;
-  captureRead(command: WebviewCommandQueryDefinition["command"]): (signal: AbortSignal) => Promise<unknown>;
+  frameVisibility?: WebviewFrameVisibility;
+  requireCurrent(request: WebviewCommandQueryRequest, requireReadOnly?: true): void;
+  prepare?(request: WebviewCommandQueryRequest, signal: AbortSignal, requireReadOnly?: true): Promise<void> | undefined;
+  observeWhile?(request: WebviewCommandQueryRequest, requireReadOnly?: true): (() => boolean) | undefined;
+  isBackgroundRead?(commandId: string): boolean;
+  captureRead(
+    command: WebviewCommandQueryDefinition["command"],
+    requireReadOnly?: true,
+  ): (signal: AbortSignal) => Promise<unknown>;
 }) => {
   const root = getWebviewCommandQuerySources(input.queries);
   const { owner, projectId, extensionId, events } = input;
   const context = input.workbench ? getWebviewCommandQueryContext(input.workbench) : undefined;
   if (context) root.bindContext(context);
   return {
-    seeds: () => ({ owner, values: root.seeds(owner, context?.id) }),
+    seeds: () => ({ owner, values: root.seeds(owner, context?.id, input.isBackgroundRead) }),
     async request(request: WebviewCommandQueryRequest) {
+      const requireReadOnly =
+        request.operation !== "close" && input.isBackgroundRead?.(request.command.commandId) ? true : undefined;
+      const isFrameCurrent = events.captureConnection();
+      const assertConnected = () => {
+        if (!isFrameCurrent()) throw new Error("The calling webview is no longer connected");
+      };
+      const { workbench, frameVisibility } = input;
+      const isObserving = request.operation !== "close" && input.observeWhile?.(request, requireReadOnly);
       return serveWebviewQuery({
         channel: "commands.query",
         owner,
         events,
         request,
+        observation:
+          workbench && isObserving
+            ? {
+                isActive: isObserving,
+                subscribe: (listener) => subscribeWebviewViewer(workbench, listener, frameVisibility),
+              }
+            : undefined,
+        prepare:
+          input.prepare &&
+          ((signal) => {
+            assertConnected();
+            return input.prepare?.(request, signal, requireReadOnly);
+          }),
         requireCurrent() {
+          assertConnected();
           context?.assertCurrent(projectId);
-          input.requireCurrent();
+          input.requireCurrent(request, requireReadOnly);
         },
         subscribeClose: (close) => subscribeCore(context, close),
         source() {
@@ -68,7 +98,8 @@ export const createWebviewCommandQueryAdapter = (input: {
             extensionId,
             definition,
             context: sourceContext(command.commandId, context),
-            read: captureRead(context, projectId, command.commandId, input.captureRead(command)),
+            requireReadOnly,
+            read: captureRead(context, projectId, command.commandId, input.captureRead(command, requireReadOnly)),
           });
         },
       });

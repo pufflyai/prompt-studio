@@ -54,3 +54,23 @@ describe("createHostEventPublisher", () => {
     expect(disconnects).toBe(1);
   });
 });
+
+test("a captured connection ends as soon as its browsing context is replaced", () => {
+  const events = createHostEventPublisher();
+  let current = true;
+  events.bind(
+    () => {},
+    () => current,
+  );
+  const original = events.captureConnection();
+  expect(original()).toBe(true);
+  current = false;
+  expect(original()).toBe(false);
+  events.unbind();
+  events.bind(
+    () => {},
+    () => true,
+  );
+  expect(original()).toBe(false);
+  expect(events.captureConnection()()).toBe(true);
+});

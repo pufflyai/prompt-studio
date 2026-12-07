@@ -8,6 +8,7 @@ import {
   createNavigationRegistry,
   type NavigationInvocationContext,
 } from "./registries/navigation/navigation-registry";
+import { authorizeResourceReopen } from "./registries/resources/resource-reopen";
 import type { WorkbenchCore } from "./workbench-core-types";
 
 export const revealPanelRegion = (core: WorkbenchCore, region: WorkbenchRegion) => {
@@ -55,7 +56,9 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
               previewSource: sidePreviewSource(core, context),
               onCommit: context?.onNavigationCommit,
             }).commit();
-          const result = core.pageLocations.navigate(resolved.target);
+          const resource =
+            resolved.target.resource && authorizeResourceReopen(core.resources, resolved.target.resource);
+          const result = core.pageLocations.navigate(resource ? { ...resolved.target, resource } : resolved.target);
           if (!result.ok) throw new Error(result.diagnostic.message);
           return result;
         },
