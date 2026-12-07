@@ -28,6 +28,7 @@ const fixture = async () => {
   let account = status("first");
   let held: Promise<Response> | undefined;
   const entered = Promise.withResolvers<void>();
+  let nextCall: ReturnType<typeof Promise.withResolvers<void>> | undefined;
   const calls: { path: string; body: unknown }[] = [];
   const server = Bun.serve({
     port: 0,
@@ -36,6 +37,8 @@ const fixture = async () => {
       if (!path.includes("/commands/")) return Response.json(account);
       calls.push({ path, body: await request.json() });
       entered.resolve();
+      nextCall?.resolve();
+      nextCall = undefined;
       if (held) return held;
       return Response.json({
         commandId: "example.tool.command.read",
@@ -78,7 +81,7 @@ const fixture = async () => {
       resource: { extensionId: "example.tool", type: "note", id: "document" },
       ...options,
     });
-    const request = (operation: "read" | "refresh" = "read", commandId = "example.tool.command.read") =>
+    const request = (operation: "observe" | "read" | "refresh" = "read", commandId = "example.tool.command.read") =>
       adapter.request({
         owner: adapter.seeds().owner,
         requestId: crypto.randomUUID(),
@@ -94,8 +97,12 @@ const fixture = async () => {
     core,
     frame,
     entered: entered.promise,
-    hold: (response: Promise<Response>) => {
+    hold: (response: Promise<Response> | undefined) => {
       held = response;
+    },
+    waitForNextCall() {
+      nextCall = Promise.withResolvers<void>();
+      return nextCall.promise;
     },
     changeAccount: async () => {
       account = status("second");
@@ -174,8 +181,10 @@ test("dashboard built-in queries use each actual core's command and retire its p
   }
 });
 
-test("an undeclared query waits while its pinned page is away", async () => {
+test("an undeclared query waits while its pinned page is away and preserves admitted data", async () => {
   const f = await fixture();
+  const held = Promise.withResolvers<Response>();
+  const value = { title: "first" };
   const workbench = f.core();
   const page = (id: string) => ({ kind: "page" as const, extensionId: "example.tool", id });
   const resource = { extensionId: "example.tool", type: "note", id: "document", projectId: "project" };
@@ -208,6 +217,7 @@ test("an undeclared query waits while its pinned page is away", async () => {
     expect(workbench.pageLocations.navigate({ kind: "page", page: page("home") }).ok).toBe(true);
     expect(workbench.viewers.captureContext(placement.placementIdentity).isViewerCurrent?.()).toBe(true);
     expect(workbench.viewers.isViewerPresented(placement.placementIdentity!)).toBe(false);
+    f.hold(held.promise);
     const waiting = frame.request();
     void waiting.catch(() => {});
     await turn();
@@ -218,9 +228,32 @@ test("an undeclared query waits while its pinned page is away", async () => {
     await turn();
     expect(f.calls).toHaveLength(0);
     expect(open().ok).toBe(true);
-    expect((await waiting)?.data).toEqual({ title: "first" });
+    await f.entered;
+    expect(workbench.pageLocations.navigate({ kind: "page", page: page("home") }).ok).toBe(true);
+    held.resolve(
+      Response.json({
+        commandId: "example.tool.command.read",
+        extensionId: "example.tool",
+        eventIds: [],
+        outcome: { ok: true, status: "success", value },
+      }),
+    );
+    expect((await waiting)?.data).toEqual(value);
     expect(f.calls).toHaveLength(1);
+
+    expect(open().ok).toBe(true);
+    f.hold(undefined);
+    expect((await frame.request("observe"))?.data).toEqual(value);
+    expect(workbench.pageLocations.navigate({ kind: "page", page: page("home") }).ok).toBe(true);
+    const refreshed = f.waitForNextCall();
+    publishExtensionEvent({ id: "example.tool.event.changed", projectId: "project" }, f.runtime);
+    await turn();
+    expect(f.calls).toHaveLength(1);
+    expect(open().ok).toBe(true);
+    await refreshed;
+    expect(f.calls).toHaveLength(2);
   } finally {
+    held.resolve(Response.json({}));
     await f.dispose();
   }
 });

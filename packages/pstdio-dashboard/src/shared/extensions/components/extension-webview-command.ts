@@ -38,7 +38,8 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
   const { commandId, executeExtensionCommand, metadata, params, workspaceId, resource, slot, workbench } = input;
   const isRead = isWorkbenchWebviewReadCommand(commandId, input.declarations);
   const isViewerCurrent =
-    input.isViewerCurrent ?? (isRead ? workbench?.viewers.captureContext(input.placement).isViewerCurrent : undefined);
+    input.isViewerCurrent ??
+    (isRead ? workbench?.viewers.captureDataContext(input.placement).isViewerCurrent : undefined);
   if (isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
   const isExtensionCommand = commandId.includes(".command.");
   if (!isExtensionCommand && workbench?.commands.getCommand(commandId)) {

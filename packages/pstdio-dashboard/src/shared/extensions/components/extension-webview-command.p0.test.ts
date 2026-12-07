@@ -202,7 +202,7 @@ test("applies extension navigation once and preserves the webview response", asy
   expect(result).toBe(response);
 });
 
-test("a read from a frame without a placement cannot surface after a project switch", async () => {
+test("switching projects revokes reads from a frame without a placement even after returning", async () => {
   const workbench = createWorkbench();
   const projectId = "project";
   const extensionId = "example.notes";
@@ -234,6 +234,7 @@ test("a read from a frame without a placement cannot surface after a project swi
     const pending = adapters.executeCommand({ commandId }, undefined);
     await started.promise;
     workbench.pageLocations.setProject("other");
+    workbench.pageLocations.setProject(projectId);
     finished.resolve();
     await expect(pending).rejects.toThrow("no longer open");
     expect(outcomes).toEqual([false]);

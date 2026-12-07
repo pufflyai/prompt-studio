@@ -258,7 +258,10 @@ export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore
   };
   const controller: WorkbenchViewerController = {
     captureContext: (identity) => captureContext(captures.capture, identity),
-    captureDataContext: (identity) => captureContext(dataCaptures.capture, identity),
+    captureDataContext(identity) {
+      const context = captureContext(dataCaptures.capture, identity);
+      return identity ? context : { ...context, isViewerCurrent: dataCaptures.captureProject() };
+    },
     isViewerPresented(identity) {
       const core = resolveCore();
       const source = currentViewerSource(core, identity);

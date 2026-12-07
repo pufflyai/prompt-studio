@@ -25,6 +25,7 @@ export const serveWebviewQuery = async (input: {
   request: { owner: string; requestId: string; operation: "observe" | "read" | "refresh" | "close" };
   requireCurrent(): void;
   prepare?(signal: AbortSignal): Promise<void> | undefined;
+  observation?: { isActive(): boolean; subscribe(listener: () => void): () => void };
   source(): WebviewQuerySource;
   subscribeClose?(close: () => void): () => void;
 }) => {
@@ -43,7 +44,8 @@ export const serveWebviewQuery = async (input: {
   const assertOpen = () => {
     if (closed) throw new Error("Retained query request is closed");
   };
-  let stop = () => {};
+  let observing: { active: boolean; release(): void } | undefined;
+  let stopPresentation = () => {};
   let stopAuthority = () => {};
   const settled = Promise.withResolvers<WebviewCommandQuerySnapshot>();
   void settled.promise.catch(() => {});
@@ -55,7 +57,8 @@ export const serveWebviewQuery = async (input: {
       if (members.get(key) === member) members.delete(key);
       runQueryCallbacks([
         () => admission?.abort(),
-        stop,
+        () => observing?.release(),
+        stopPresentation,
         stopAuthority,
         () => settled.reject(new Error("Retained query request is closed")),
       ]);
@@ -73,8 +76,8 @@ export const serveWebviewQuery = async (input: {
     }
     input.requireCurrent();
     const source = input.source();
-    const changed = () => {
-      if (closed) return;
+    const isCurrent = () => {
+      if (closed) return false;
       try {
         input.requireCurrent();
       } catch {
@@ -94,8 +97,12 @@ export const serveWebviewQuery = async (input: {
         } finally {
           member.close();
         }
-        return;
+        return false;
       }
+      return true;
+    };
+    const changed = () => {
+      if (!isCurrent()) return;
       const snapshot = source.snapshot();
       if (request.operation === "observe") {
         try {
@@ -109,12 +116,26 @@ export const serveWebviewQuery = async (input: {
       )
         settled.resolve(snapshot);
     };
+    const updateObservation = () => {
+      if (!isCurrent()) return;
+      const active = input.observation?.isActive() !== false;
+      const previous = observing;
+      if (previous?.active === active) return;
+      const next = { active, release: () => {} };
+      observing = next;
+      // Keep the projection alive while suspending automatic reads from a parked viewer.
+      const release = active ? source.observe(changed) : source.query.subscribe(changed, { automatic: false });
+      previous?.release();
+      if (closed || observing !== next) release();
+      else next.release = release;
+      changed();
+    };
     if (request.operation === "refresh") source.query.invalidate();
     assertOpen();
     input.requireCurrent();
-    stop = source.observe(changed);
-    if (closed) stop();
-    else changed();
+    stopPresentation = input.observation?.subscribe(updateObservation) ?? (() => {});
+    if (closed) stopPresentation();
+    else updateObservation();
     if (request.operation === "observe") {
       assertOpen();
       return source.snapshot();

@@ -27,11 +27,14 @@ export const createViewerCaptures = (
 ) => {
   const leases = new Map<string, CaptureLease>();
   let nextGeneration = 0;
+  let projectScope: { projectId: string | undefined } | undefined;
   const subscriptions: (() => void)[] = [];
   const reconcile = () => {
     const core = resolveCore();
+    const { projectId } = core.pages.store.getState();
+    if (projectScope && projectScope.projectId !== projectId) projectScope = { projectId };
     for (const [key, lease] of leases) {
-      const sameProject = lease.projectId === core.pages.store.getState().projectId;
+      const sameProject = lease.projectId === projectId;
       const retained = !lease.parked || lease.isRetained?.() === true;
       const source = sameProject && retained && resolveSource(core, lease.identity);
       if (source) {
@@ -59,21 +62,30 @@ export const createViewerCaptures = (
       leases.delete(key);
     }
   };
+  const watch = (core: WorkbenchCore) => {
+    if (subscriptions.length) return;
+    const removal = core.resources.onDidRemove(reconcile);
+    subscriptions.push(
+      () => removal.dispose(),
+      observeWorkbenchStoreTransitions(core.layout.store, reconcile),
+      observeWorkbenchStoreTransitions(core.pages.store, reconcile),
+    );
+  };
   return {
+    captureProject() {
+      const core = resolveCore();
+      projectScope ??= { projectId: core.pages.store.getState().projectId };
+      watch(core);
+      const captured = projectScope;
+      return () => captured === projectScope;
+    },
     capture(identity: PlacementIdentity) {
       const core = resolveCore();
       const source = resolveSource(core, identity);
       const key = placementIdentityKey(identity);
       let lease = leases.get(key);
       if (!source && !lease?.isRetained?.()) return undefined;
-      if (!subscriptions.length) {
-        const removal = core.resources.onDidRemove(reconcile);
-        subscriptions.push(
-          () => removal.dispose(),
-          observeWorkbenchStoreTransitions(core.layout.store, reconcile),
-          observeWorkbenchStoreTransitions(core.pages.store, reconcile),
-        );
-      }
+      watch(core);
       if (!lease && source) {
         lease = {
           generation: ++nextGeneration,
@@ -100,6 +112,7 @@ export const createViewerCaptures = (
       );
     },
     dispose() {
+      projectScope = undefined;
       for (const lease of leases.values()) lease.current = false;
       leases.clear();
       for (const unsubscribe of subscriptions) unsubscribe();

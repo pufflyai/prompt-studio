@@ -100,6 +100,33 @@ test("a deferred write returns its value without leaving the tab selected after 
   }
 });
 
+test("disposing a workbench rejects a command still waiting for its viewer", async () => {
+  const { w, openMain, other } = createResourceViewerFixture({ tabs: true });
+  const cancellation = new AbortController();
+  try {
+    await openMain("pinned");
+    const adapters = createWorkbenchWebviewHostAdapters({
+      workbench: w,
+      placement: w.layout.getActivePanel("main")!,
+      projectId: "project",
+      isBackgroundRead: () => false,
+      async executeCommand() {
+        return "saved";
+      },
+    });
+    other();
+    const pending = adapters
+      .executeCommand({ commandId: "example.readers.command.write" }, cancellation.signal)
+      .catch((error: Error) => error.message);
+    await w.dispose();
+    const result = await Promise.race([pending, new Promise((resolve) => setImmediate(() => resolve("waiting")))]);
+    expect(result).toBe("The calling viewer is no longer open");
+  } finally {
+    cancellation.abort();
+    await w.dispose();
+  }
+});
+
 test("leaving a loading preview releases its cancelled view before returning", async () => {
   const { w, open, navigate } = modePanelFixture();
   open("loading-canvas", "main");
@@ -200,7 +227,11 @@ test("closing the current static tab revokes reads even if another contextual pa
     },
   ]);
   const navigate = (parent: string) =>
-    w.pageLocations.navigate({ kind: "page", page: pageRef("reader"), parent: { page: pageRef(parent) } });
+    w.pageLocations.navigate({
+      kind: "page",
+      page: pageRef("reader"),
+      parent: { kind: "page", page: pageRef(parent) },
+    });
   try {
     expect(navigate("alpha").ok).toBe(true);
     const placement = w.layout

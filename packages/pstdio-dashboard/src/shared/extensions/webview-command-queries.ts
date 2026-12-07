@@ -50,19 +50,13 @@ export const createDashboardWebviewCommandQueries = (input: {
   const reader = createDashboardCommandQueryReader({ runtime, projectId, queryScope, resource, workbench, slot });
   const awaitingPresentation = new WeakSet<AbortSignal>();
   const retained = () => data?.isViewerCurrent?.() !== false;
-  const isCurrent = (request: WebviewCommandQueryRequest, requireReadOnly?: true) => {
-    if (
-      requireReadOnly ||
-      (request.operation !== "close" && request.command.commandId === workbenchCommands.recentResources.id)
-    )
-      return retained();
-    return (
-      retained() &&
-      data?.isViewerParked?.() !== true &&
-      (captured?.isViewerCurrent?.() !== false ||
-        (identity !== undefined && workbench?.viewers.isViewerPresented(identity)))
-    );
-  };
+  const canReadInBackground = (request: WebviewCommandQueryRequest, requireReadOnly?: true) =>
+    requireReadOnly === true ||
+    (request.operation !== "close" && request.command.commandId === workbenchCommands.recentResources.id);
+  const hasViewerInLayout = () =>
+    data?.isViewerParked?.() !== true &&
+    (captured?.isViewerCurrent?.() !== false ||
+      (identity !== undefined && workbench?.viewers.isViewerPresented(identity) === true));
   const assertProject = () => {
     reader.assertAuthority();
     if (workbench && workbench.pages.store.getState().projectId !== projectId)
@@ -79,16 +73,19 @@ export const createDashboardWebviewCommandQueries = (input: {
     captureRead: reader.captureRead,
     prepare(request, signal, requireReadOnly) {
       assertProject();
-      if (!workbench || !identity || !retained()) return;
+      if (!workbench || !identity || !retained() || canReadInBackground(request, requireReadOnly)) return;
       // The viewer may return and leave again before a waiting request resumes.
       const needsPresentation = awaitingPresentation.has(signal) && !workbench.viewers.isViewerPresented(identity);
-      if (!needsPresentation && isCurrent(request, requireReadOnly)) return;
+      if (!needsPresentation && hasViewerInLayout()) return;
       awaitingPresentation.add(signal);
       return waitForWebviewViewer(workbench, identity, retained, signal);
     },
-    requireCurrent(request, requireReadOnly) {
+    observeWhile(request, requireReadOnly) {
+      if (identity && !canReadInBackground(request, requireReadOnly)) return hasViewerInLayout;
+    },
+    requireCurrent() {
       assertProject();
-      if (!isCurrent(request, requireReadOnly)) throw new Error("The calling viewer is no longer open");
+      if (!retained()) throw new Error("The calling viewer is no longer open");
     },
   });
 };

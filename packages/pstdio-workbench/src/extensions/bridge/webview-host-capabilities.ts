@@ -110,6 +110,7 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
     executeCommand: async (request, signal) => {
       const isFrameCurrent = hostEvents?.captureConnection();
       const isRetained = () =>
+        !isWorkbenchRetiring(workbench) &&
         invokingProjectId === workbench.pages.store.getState().projectId &&
         isFrameCurrent?.() !== false &&
         data?.isViewerCurrent?.() !== false &&
