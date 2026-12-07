@@ -61,13 +61,13 @@ export const Breadcrumb = ({
 }: {
   items: BreadcrumbItem[];
   label: string;
-  onNavigate: (index: number) => void;
+  onNavigate?: (index: number) => void;
   collapseMiddle?: boolean;
   labelMaxWidth?: string;
   currentRef?: Ref<HTMLSpanElement>;
 }) => {
   const last = items.length - 1;
-  const hidden = collapseMiddle && items.length > 3 ? items.slice(1, last) : [];
+  const hidden = onNavigate && collapseMiddle && items.length > 3 ? items.slice(1, last) : [];
   const width = { maxInlineSize: labelMaxWidth };
   return (
     <nav aria-label={label}>
@@ -92,7 +92,7 @@ export const Breadcrumb = ({
                       <MenuItem
                         key={hiddenIndex}
                         value={String(hiddenIndex)}
-                        onSelect={() => onNavigate(hiddenIndex + 1)}
+                        onSelect={() => onNavigate?.(hiddenIndex + 1)}
                       >
                         {icon} {label}
                       </MenuItem>
@@ -105,9 +105,15 @@ export const Breadcrumb = ({
           return (
             <li key={index} css={node}>
               {index > 0 && <Separator />}
-              {index === last ? (
+              {index === last || !onNavigate ? (
                 <TruncatedLabel
-                  render={<span ref={currentRef} aria-current="page" css={[labelStyle, width]} />}
+                  render={
+                    <span
+                      ref={currentRef}
+                      aria-current={index === last ? "page" : undefined}
+                      css={[labelStyle, width]}
+                    />
+                  }
                   tabIndex={labelMaxWidth ? 0 : -1}
                   label={text}
                   start={icon}

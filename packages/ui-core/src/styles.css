@@ -1,9 +1,11 @@
 @import "./fonts.css";
 @import "./tokens.css";
 @import "./recipes.css";
+@import "./param-editor.css";
 @import "./list-row.css";
 @import "./search-dialog.css";
 @import "./settings-menu.css";
+@import "./workbench-dialog.css";
 @import "./nested-tree-navigation.css";
 @import "./collection-action-bar.css";
 @import "./browser-modal.css";

@@ -10,45 +10,37 @@ const openTrayMenu = async (page: Page, tray: Locator) => {
   await page.mouse.click(box.x + box.width * 0.8, box.y + box.height / 2, { button: "right" });
 };
 
-test("dragging an entire panel repositions its tabs together and Escape cancels a second move", async ({ page }) => {
+test("docked panels move during the drag and Escape restores the original arrangement", async ({ page }) => {
   const frame = await openCanvasPreview(page, release);
   const side = frame.getByRole("region", { name: "Side panel", exact: true });
   const main = frame.getByRole("region", { name: "Main panel", exact: true });
+  const draft = side.getByRole("textbox", { name: "Message", exact: true });
   const grip = frame.getByRole("button", { name: "Move Side panel", exact: true });
-  const start = async () => {
-    const rect = (await grip.boundingBox())!;
-    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  const boundary = frame.locator('[data-dock-boundary="side"]');
+  const begin = async (target: Locator, fraction: number, edge: "left" | "right") => {
+    const source = (await target.boundingBox())!;
+    const layout = (await boundary.boundingBox())!;
+    const y = source.y + source.height / 2;
+    const x = edge === "left" ? layout.x + 8 : layout.x + layout.width - 8;
+    await page.mouse.move(source.x + source.width * fraction, y);
     await page.mouse.down();
-    await page.mouse.move(rect.x - 12, rect.y + rect.height + 8, { steps: 4 });
+    await page.mouse.move(x, y, { steps: 10 });
   };
-  await side.getByRole("textbox", { name: "Message" }).fill("Keep this draft");
-  await start();
-  const left = frame.getByRole("button", { name: "Move side panel to left", exact: true });
-  await expect(left).toBeVisible();
-  const indicator = await left.evaluate((el) => {
-    const marker = getComputedStyle(el, "::after");
-    return [marker.width, marker.height];
-  });
-  expect(indicator).toEqual(["6px", "48px"]);
-  const target = (await left.boundingBox())!;
-  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
-  await expect(left).toHaveAttribute("data-active", "true");
+  const rect = (el: Locator) => el.evaluate((e) => e.getBoundingClientRect().toJSON());
+  const sideIsLeft = async () => (await rect(side)).right <= (await rect(main)).left;
+  await draft.fill("Keep this draft");
+  await begin(grip, 0.5, "left");
+  await expect.poll(sideIsLeft).toBe(true);
+  await expect(draft).toHaveValue("Keep this draft");
   await page.mouse.up();
-  const rect = (el: typeof side) => el.evaluate((e) => e.getBoundingClientRect().toJSON());
-  expect((await rect(side)).right).toBeLessThanOrEqual((await rect(main)).left);
-  await expect(side.getByRole("textbox", { name: "Message" })).toHaveValue("Keep this draft");
-  const tray = (await side.locator("[data-tab-tray]").boundingBox())!;
-  // The trailing space after the tab actions is a whole-panel drag handle.
-  await page.mouse.move(tray.x + tray.width * 0.8, tray.y + tray.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(tray.x + tray.width * 0.8, tray.y + tray.height + 16, { steps: 4 });
-  await expect(frame.locator("[data-panel-drag-overlay]")).toBeVisible();
+  await expect.poll(sideIsLeft).toBe(true);
+
+  await begin(side.locator("[data-tab-tray]"), 0.8, "right");
+  await expect.poll(sideIsLeft).toBe(false);
   await page.keyboard.press("Escape");
   await page.mouse.up();
-  await expect(frame.locator("[data-panel-drag-overlay]")).toHaveCount(0);
-  expect((await rect(side)).right).toBeLessThanOrEqual((await rect(main)).left);
-  const nav = frame.getByRole("navigation", { name: "Project navigation" });
-  await expect(nav.getByRole("heading")).toHaveCount(0);
+  await expect.poll(sideIsLeft).toBe(true);
+  await expect(draft).toHaveValue("Keep this draft");
 });
 
 test("keyboard docking and floating preserve the live Side panel", async ({ page }) => {
@@ -73,6 +65,104 @@ test("keyboard docking and floating preserve the live Side panel", async ({ page
   await expect(frame.locator("[data-floating-panel]")).toHaveCount(0);
   await expect(draft).toHaveValue("Ready for review");
   await expect(frame.getByRole("separator", { name: "Resize Side panel" })).toBeVisible();
+});
+
+test("docks on the same edge share one resize handle when a panel is closed", async ({ page }) => {
+  const frame = await openCanvasPreview(page, release);
+  const side = frame.getByRole("region", { name: "Side panel", exact: true });
+  const sideHandle = frame.getByRole("separator", { name: "Resize Side panel", exact: true });
+  const nav = frame.getByRole("navigation", { name: "Project navigation" });
+  const navHandle = frame.getByRole("separator", { name: "Resize navigation", exact: true });
+  await sideHandle.press("Enter");
+  await expect(side).toBeHidden();
+  await expect(sideHandle).toBeVisible();
+
+  const header = (await nav.locator("header").boundingBox())!;
+  const workspace = (await frame.locator("[data-workbench-dock-layout]").boundingBox())!;
+  await page.mouse.move(header.x + 2, header.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(workspace.x + workspace.width - 8, workspace.y + workspace.height / 2, { steps: 10 });
+  await expect(navHandle).toBeVisible();
+  await expect(sideHandle).toBeHidden();
+  await page.mouse.up();
+  await expect(sideHandle).toBeHidden();
+
+  const originalWidth = (await nav.boundingBox())!.width;
+  await navHandle.press("ArrowLeft");
+  await expect.poll(async () => (await nav.boundingBox())!.width).toBeGreaterThan(originalWidth);
+  await frame.getByRole("button", { name: "Show Side panel", exact: true }).click();
+  await expect(side).toBeVisible();
+  await expect(sideHandle).toBeVisible();
+  await expect(navHandle).toBeVisible();
+  expect((await sideHandle.boundingBox())!.x).toBeLessThan((await side.boundingBox())!.x);
+  expect((await navHandle.boundingBox())!.x).toBeGreaterThan((await side.boundingBox())!.x);
+
+  await navHandle.press("Enter");
+  await expect(nav).toBeHidden();
+  await expect(sideHandle).toBeVisible();
+  await sideHandle.press("Enter");
+  await expect(side).toBeHidden();
+  await expect(navHandle).toBeVisible();
+  await expect(sideHandle).toBeHidden();
+  await navHandle.press("Enter");
+  await expect(nav).toBeVisible();
+
+  const canvas = page.frameLocator("[data-verification-host]").locator(`[data-canvas-item="${release}"] iframe`);
+  await canvas.evaluate((el) => el.style.setProperty("width", "720px", "important"));
+  await expect(navHandle).toHaveAttribute("aria-orientation", "horizontal");
+  await expect(sideHandle).toBeHidden();
+  await expect(frame.getByRole("separator", { name: "Resize Bottom panel", exact: true })).toBeHidden();
+});
+
+test("Marmalade moves Main and the tool rail using their Workbench headers", async ({ page }) => {
+  const frame = await openCanvasPreview(page, showcase("Marmalade"));
+  const main = frame.getByRole("region", { name: "Drawing document", exact: true });
+  const inspector = frame.getByRole("region", { name: "Inspector", exact: true });
+  const rail = frame.getByRole("navigation", { name: "Drawing tools", exact: true });
+  const dragRight = async (header: Locator) => {
+    const source = (await header.boundingBox())!;
+    const workspace = (await frame.locator("[data-workbench-dock-layout]").boundingBox())!;
+    await page.mouse.move(source.x + source.width * 0.8, source.y + source.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(workspace.x + workspace.width - 8, workspace.y + workspace.height / 2, { steps: 10 });
+  };
+  const mainOnRight = async () => (await main.boundingBox())!.x > (await inspector.boundingBox())!.x;
+  await dragRight(main.locator("[data-panel-handle]"));
+  await expect.poll(mainOnRight).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect.poll(mainOnRight).toBe(false);
+  await dragRight(main.locator("[data-panel-handle]"));
+  await page.mouse.up();
+  await expect.poll(mainOnRight).toBe(true);
+  await expect(main.getByRole("button", { name: "Canvas layer: Title", exact: true })).toBeVisible();
+  await dragRight(rail.locator("[data-panel-handle]"));
+  const railOnRight = async () => (await rail.boundingBox())!.x > (await main.boundingBox())!.x;
+  await expect.poll(railOnRight).toBe(true);
+  await page.mouse.up();
+  await expect.poll(railOnRight).toBe(true);
+});
+
+test("Marmalade Settings opens from navigation and keeps the selected layer in Main", async ({ page }) => {
+  const frame = await openCanvasPreview(page, showcase("Marmalade"));
+  const settings = frame.getByRole("navigation", { name: "Drawing tools" }).getByRole("button", { name: "Settings" });
+  await settings.press("Enter");
+  const dialog = frame.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(dialog).toBeVisible();
+  const offset = await dialog.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return Math.hypot(rect.left + rect.width / 2 - innerWidth / 2, rect.top + rect.height / 2 - innerHeight / 2);
+  });
+  expect(offset).toBeLessThan(1);
+  await dialog.getByRole("switch", { name: "Show inspector" }).click();
+  await dialog.getByRole("button", { name: "Close settings" }).press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(settings).toBeFocused();
+  await expect(frame.getByRole("region", { name: "Inspector", exact: true })).toBeHidden();
+  await expect(frame.getByRole("button", { name: "Canvas layer: Title", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 test("Boombox plays the selected track in its fixed player", async ({ page }) => {
@@ -246,32 +336,86 @@ test("Default workspace opens its Side panel from the bubble, snaps, moves freel
     expect(marker).toEqual(["1", "2px", "2px"]);
   }
   const options = panel.locator("[data-tab-tray]");
-  await openTrayMenu(page, options);
+  await panel.getByRole("button", { name: "Move Side panel", exact: true }).press("Shift+F10");
   await frame.getByRole("menuitem", { name: "Move freely", exact: true }).click();
-  const tray = (await panel.locator("[data-tab-tray]").boundingBox())!;
   const start = (await panel.boundingBox())!;
-  const x = tray.x + tray.width * 0.66;
+  const tray = (await options.boundingBox())!;
+  const attach = panel.getByRole("button", { name: "Reattach Side panel", exact: true });
+  const attachBox = (await attach.boundingBox())!;
+  expect(attachBox.y).toBeGreaterThanOrEqual(tray.y);
+  expect(attachBox.y + attachBox.height).toBeLessThanOrEqual(tray.y + tray.height);
+  const x = tray.x + tray.width * 0.6;
   const y = tray.y + tray.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x - 70, y - 45, { steps: 6 });
   await page.mouse.up();
-  expect(await panel.boundingBox()).toEqual(start);
-  const handle = (await panel.getByRole("button", { name: "Move Side panel" }).boundingBox())!;
-  const hx = handle.x + handle.width / 2;
-  const hy = handle.y + handle.height / 2;
-  await page.mouse.move(hx, hy);
-  await page.mouse.down();
-  await page.mouse.move(hx - 70, hy - 45, { steps: 6 });
-  await page.mouse.up();
   const end = (await panel.boundingBox())!;
   expect(end.x).toBeLessThan(start.x - 45);
   expect(end.y).toBeLessThan(start.y - 20);
-  await openTrayMenu(page, options);
-  await frame.getByRole("menuitem", { name: "Reattach Side panel", exact: true }).click();
+  await panel.getByRole("group", { name: "Side panel header" }).press("Tab");
+  await expect(attach).toBeFocused();
+  await expect(frame.getByRole("tooltip").filter({ hasText: "Reattach Side panel" })).toBeVisible();
+  await attach.press("Enter");
   await expect(panel).toHaveCount(0);
   await expect(draft).toHaveValue("Keep the review draft");
 });
+
+for (const edge of ["left", "right"] as const) {
+  test(`squeezing the floating Side panel attaches it on the ${edge}`, async ({ page }) => {
+    const frame = await openCanvasPreview(page, release);
+    const draft = frame.getByRole("textbox", { name: "Message", exact: true });
+    await draft.fill("Keep this draft when attaching");
+    await frame.getByRole("button", { name: "Hide Side panel" }).click();
+    const bubble = frame.getByRole("button", { name: "Open Side panel", exact: true });
+    if (edge === "left") {
+      await bubble.press("Alt+Shift+ArrowLeft");
+      await bubble.press("Alt+Shift+ArrowLeft");
+    }
+    await bubble.click();
+    const panel = frame.locator("[data-floating-panel]");
+    await expect(panel).toHaveAttribute("data-alignment", edge);
+    if (edge === "right") {
+      await panel.getByRole("button", { name: "Move Side panel", exact: true }).press("Shift+F10");
+      await frame.getByRole("menuitem", { name: "Move freely", exact: true }).click();
+    }
+    const corner = edge === "left" ? "right" : "left";
+    const handle = panel.getByRole("button", { name: `Resize floating Side panel from top ${corner}` });
+    const dragInward = async (delta: number) => {
+      const box = (await handle.boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + (edge === "left" ? -delta : delta), y, { steps: 8 });
+    };
+
+    await dragInward(32);
+    await page.mouse.up();
+    await expect(panel).toBeVisible();
+    await expect(panel).not.toHaveAttribute("data-attach-edge");
+    const width = (await panel.boundingBox())!.width;
+    const layoutWidth = await panel.evaluate((element) => element.getBoundingClientRect().width);
+    const squeeze = (layoutWidth - 320 + 40) * (width / layoutWidth);
+    await dragInward(squeeze);
+    await expect(panel).toHaveAttribute("data-attach-edge", edge);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(panel).not.toHaveAttribute("data-attach-edge");
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(width);
+
+    await dragInward(squeeze);
+    await page.mouse.up();
+    await expect(panel).toHaveCount(0);
+    const side = frame.getByRole("region", { name: "Side panel", exact: true });
+    const main = frame.getByRole("region", { name: "Main panel", exact: true });
+    const sideX = (await side.boundingBox())!.x;
+    const mainX = (await main.boundingBox())!.x;
+    expect(sideX < mainX).toBe(edge === "left");
+    await expect(draft).toHaveValue("Keep this draft when attaching");
+    await expect(frame.getByRole("button", { name: "Move Side panel", exact: true })).toBeFocused();
+  });
+}
 
 test("bubble and panel drags share snap positions and Escape restores the previous placement", async ({ page }) => {
   const frame = await openCanvasPreview(page, release);
@@ -286,7 +430,7 @@ test("bubble and panel drags share snap positions and Escape restores the previo
     await page.mouse.move(x, y, { steps: 6 });
   };
   await begin(bubble, 0.5, workspace.x + workspace.width * 0.1);
-  await expect(frame.locator('[data-snap-surface="bubble"] span').first()).toHaveAttribute("data-selected", "true");
+  await expect(bubble).toHaveAttribute("data-alignment", "left");
   await page.mouse.up();
   await expect(bubble).toHaveAttribute("data-alignment", "left");
   await bubble.click();
@@ -294,11 +438,10 @@ test("bubble and panel drags share snap positions and Escape restores the previo
   await expect(panel).toHaveAttribute("data-alignment", "left");
   const handle = panel.getByRole("button", { name: "Move Side panel" });
   await begin(handle, 0.5, workspace.x + workspace.width * 0.9);
-  await expect(frame.locator('[data-snap-surface="panel"] span').last()).toHaveAttribute("data-selected", "true");
+  await expect(panel).toHaveAttribute("data-alignment", "right");
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect(panel).toHaveAttribute("data-alignment", "left");
-  await expect(frame.locator("[data-snap-surface]")).toHaveCount(0);
   await begin(handle, 0.5, workspace.x + workspace.width * 0.9);
   await page.mouse.up();
   await expect(panel).toHaveAttribute("data-alignment", "right");

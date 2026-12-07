@@ -40,6 +40,11 @@ fieldset.pstdio-diagram-actions {
     transparent var(--pstdio-border-width)
   );
   background-size: var(--pstdio-diagram-grid) var(--pstdio-diagram-grid);
+
+  &[data-background="plain"] {
+    background-color: var(--pstdio-editor-background);
+    background-image: none;
+  }
 }
 
 .pstdio-drawing > .pstdio-diagram-viewport {
@@ -60,6 +65,17 @@ fieldset.pstdio-diagram-actions {
   }
   &:focus-visible {
     outline: var(--pstdio-focus-width) solid var(--ui-ring);
+  }
+}
+
+.pstdio-diagram-viewport[data-fill] {
+  block-size: 100%;
+  min-block-size: 0;
+  border: 0;
+  border-radius: 0;
+
+  & > .pstdio-diagram-frame {
+    block-size: 100%;
   }
 }
 

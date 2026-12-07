@@ -1,0 +1,23 @@
+.pstdio-workbench-dialog[data-slot="dialog-content"] {
+  --pstdio-workbench-dialog-width: var(--pstdio-content-width);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  inline-size: min(var(--pstdio-workbench-dialog-width), calc(100dvw - var(--pstdio-space-xl) * 2));
+  max-block-size: calc(100dvh - var(--pstdio-space-xl) * 2);
+  padding: 0;
+  overflow: hidden;
+
+  &[data-size="compact"] {
+    --pstdio-workbench-dialog-width: calc(var(--pstdio-board-column-width) * 2);
+  }
+
+  &[data-has-footer] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  & [data-slot="dialog-title"] {
+    margin: 0;
+    font-size: var(--ui-font-size);
+  }
+}

@@ -31,7 +31,8 @@ export const defaults = {
   bottom: { position: "bottom", size: 240, minSize: 128, positions: ["top", "bottom"] },
   activity: { position: "left", size: 48, minSize: 48, positions: ["left", "right", "top", "bottom"] },
 } as const;
-export const opposite = (edge: DockPosition) => (edge === "top" ? "bottom" : "top");
+const opposingEdges = { top: "bottom", bottom: "top", left: "right", right: "left" } as const;
+export const opposite = (edge: Exclude<DockPosition, "floating">) => opposingEdges[edge];
 
 export const splitSize = (dock: WorkbenchDock, id: DockId, narrow: boolean) => {
   const size = dock.size ?? defaults[id].size;
@@ -74,6 +75,27 @@ export const visiblePosition = (edge: DockPosition, stacked: boolean) => {
   return edge;
 };
 
+const dockOrder = ["activity", "navigation", "side", "bottom"] as const;
+
+interface DockSplit {
+  edge: DockPosition;
+  visible: boolean;
+  hideHandle: boolean;
+  resizable: boolean;
+}
+
+export const resolveDockSplits = <T extends DockSplit>(resolve: (id: DockId) => T) => {
+  const occupied = new Set<DockPosition>();
+  return dockOrder.map((id) => {
+    const split = resolve(id);
+    // An open panel separates its inner divider from the dividers outside it.
+    if (split.visible) occupied.delete(split.edge);
+    const hideHandle = split.hideHandle || occupied.has(split.edge);
+    if (split.resizable && !hideHandle) occupied.add(split.edge);
+    return { ...split, id, hideHandle };
+  });
+};
+
 export const useDockLayout = (
   docks: Record<DockId, WorkbenchDock | undefined>,
   mode: WorkbenchMode | undefined,
@@ -88,15 +110,20 @@ export const useDockLayout = (
   };
   const presented = fullscreen && mode?.canFullscreen !== false;
   const visible = (id: DockId) => Boolean(!presented && docks[id] && (docks[id]?.visible ?? visibility[id] ?? true));
+  const mainTargets = () => {
+    const targets = new Map<DockPosition, DockId>();
+    // Prefer the nearest dock when several occupy the same edge.
+    for (const id of dockOrder.toReversed()) {
+      const edge = position(id);
+      if (!visible(id) || edge === "floating" || settings(id).movable === false) continue;
+      const positions: readonly DockPosition[] = docks[id]?.positions ?? defaults[id].positions;
+      if (positions.includes(opposite(edge)) && !targets.has(edge)) targets.set(edge, id);
+    }
+    return targets;
+  };
   const destinations = (id: WorkbenchRegionId): readonly DockPosition[] => {
     if (settings(id).movable === false || presented) return [];
-    if (id === "main") {
-      if (settings("bottom").movable === false || !visible("bottom") || !["top", "bottom"].includes(position("bottom")))
-        return [];
-      return (docks.bottom?.positions ?? defaults.bottom.positions)
-        .filter((edge) => (edge === "top" || edge === "bottom") && edge !== position("bottom"))
-        .map(opposite);
-    }
+    if (id === "main") return [...mainTargets().keys()];
     const available = docks[id]?.positions ?? defaults[id].positions;
     return available.filter((edge) =>
       edge === "floating" ? id === "side" && settings(id).floatable !== false : edge !== position(id),
@@ -121,10 +148,10 @@ export const useDockLayout = (
     if (settings(id).canOpen === false || settings(id).acceptsTabs === false) return;
     return tabEdges(id, position(id), dock.positions, settings(id).movable !== false);
   };
-  const splitPolicy = (id: DockId) => {
+  const splitPolicy = (id: DockId, edge = position(id)) => {
     const dock = docks[id];
     const policy = settings(id);
-    const floating = position(id) === "floating";
+    const floating = edge === "floating";
     return {
       resizable: policy.resizable !== false && dock?.resizable !== false && !floating,
       collapsible: policy.canClose !== false && policy.collapsible !== false && dock?.collapsible !== false,
@@ -134,6 +161,7 @@ export const useDockLayout = (
     };
   };
   return {
+    mainTarget: (edge: DockPosition) => mainTargets().get(edge),
     settings,
     position,
     presented,

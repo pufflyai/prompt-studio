@@ -1,14 +1,6 @@
 /** @jsxImportSource @emotion/react */
 import { createResizableController, Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/react/resizable";
-import {
-  type CSSProperties,
-  type ReactNode,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PixelResizeHandle } from "./pixel-resize-handle";
 import { separator, split } from "./styles";
 import type { TabDockEdge } from "./tab-destination";
@@ -27,9 +19,75 @@ export const useStackedWorkbench = () =>
     () => false,
   );
 
+export const WorkbenchResizeHandle = ({
+  label,
+  position,
+  closed,
+  disabled,
+  hidden,
+}: {
+  label: string;
+  position?: "before" | "after";
+  closed?: boolean;
+  disabled?: boolean;
+  hidden?: boolean;
+}) => (
+  <ResizableHandle
+    disabled={disabled}
+    style={hidden ? { display: "none" } : undefined}
+    aria-label={label}
+    data-closed={closed || undefined}
+    data-position={position}
+    css={separator}
+  >
+    {!disabled && !hidden && (
+      <>
+        <span aria-hidden="true" data-part="grip">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span aria-hidden="true" data-part="bar" />
+      </>
+    )}
+  </ResizableHandle>
+);
+
+export const WorkbenchSectionSplit = ({
+  label,
+  handle,
+  primary,
+  secondary,
+  secondarySize = 40,
+}: {
+  label: string;
+  handle: string;
+  primary: ReactNode;
+  secondary: ReactNode;
+  secondarySize?: number;
+}) => {
+  const [layout, setLayout] = useState<number[]>();
+  return (
+    <Resizable
+      css={split}
+      aria-label={label}
+      orientation="vertical"
+      layout={layout ?? [100 - secondarySize, secondarySize]}
+      onLayoutChange={(next, { reason }) => {
+        // A temporary viewport constraint must not overwrite the user's proportions.
+        if (reason !== "resize") setLayout(next);
+      }}
+    >
+      <ResizablePanel minSize="72px">{primary}</ResizablePanel>
+      <WorkbenchResizeHandle label={handle} />
+      <ResizablePanel minSize="72px">{secondary}</ResizablePanel>
+    </Resizable>
+  );
+};
+
 interface SplitProps {
   boundary: string;
-  closedOffset?: number;
+  previewing?: boolean;
   tabEdges?: readonly string[];
   highlightedEdge?: TabDockEdge;
   label: string;
@@ -53,7 +111,7 @@ interface SplitProps {
 
 export const WorkbenchSplit = ({
   boundary,
-  closedOffset = 0,
+  previewing,
   tabEdges,
   highlightedEdge,
   label,
@@ -87,21 +145,24 @@ export const WorkbenchSplit = ({
   const tracksSize = Boolean(onSizeChange);
   const group = useRef<HTMLDivElement>(null);
   const [startsAhead] = useState(ahead);
-  // React reordering a keyed panel reloads any iframe it contains. Keep the React
-  // slots fixed for pixel docks and move their DOM nodes without detaching them.
+  const keepsPanelOrder = tracksSize || (typeof HTMLElement !== "undefined" && "moveBefore" in HTMLElement.prototype);
+  // Keep the live panel nodes connected as the divider reverses.
   useLayoutEffect(() => {
     const root = group.current;
-    if (!tracksSize || !root) return;
+    if (!keepsPanelOrder || !root) return;
     const dock = root.querySelector<HTMLElement>(":scope > [data-dock-content]");
-    const handle = root.querySelector<HTMLElement>(":scope > [role=separator]");
-    if (!dock || !handle || (root.firstElementChild === dock) === ahead) return;
-    const before = ahead ? root.firstElementChild : null;
-    for (const element of ahead ? [dock, handle] : [handle, dock]) {
+    const primary = root.querySelector<HTMLElement>(':scope > [data-slot="resizable-panel"]:not([data-dock-content])');
+    if (!dock || !primary) return;
+    const first = ahead ? dock : primary;
+    const last = ahead ? primary : dock;
+    const move = (element: HTMLElement, before: Element | null) => {
       if (root.moveBefore) root.moveBefore(element, before);
       else root.insertBefore(element, before);
-    }
-  }, [tracksSize, ahead]);
-  const renderAhead = tracksSize ? startsAhead : ahead;
+    };
+    if (root.firstElementChild !== first) move(first, root.firstElementChild);
+    if (root.lastElementChild !== last) move(last, null);
+  }, [keepsPanelOrder, ahead]);
+  const renderAhead = keepsPanelOrder ? startsAhead : ahead;
   const [initialLayout] = useState(() => {
     if (visible) return undefined;
     return ahead ? [0, 100] : [100, 0];
@@ -183,11 +244,6 @@ export const WorkbenchSplit = ({
   return (
     <Resizable
       ref={group}
-      style={
-        {
-          "--workbench-handle-offset": `calc(${ahead ? closedOffset : -closedOffset} * var(--pstdio-space-xs))`,
-        } as CSSProperties
-      }
       css={split}
       data-pixel-dock={tracksSize || undefined}
       data-dock-boundary={boundary}
@@ -200,7 +256,7 @@ export const WorkbenchSplit = ({
       defaultLayout={initialLayout}
       onLayoutChange={(next, details) => {
         // Controlled visibility writes can run while the primitive is reconciling a new panel order.
-        if (tracksSize || details.reason === "imperative" || details.reason === "resize") return;
+        if (tracksSize || previewing || details.reason === "imperative" || details.reason === "resize") return;
         const open = next[index] > 0;
         if (open !== visible) onVisibleChange(open);
       }}

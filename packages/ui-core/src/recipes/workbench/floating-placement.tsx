@@ -85,6 +85,7 @@ export const useFloatingPlacement = () => {
     moveFreely,
     drag,
     preview,
+    panelPreview: preview?.surface === "panel" ? preview : undefined,
     keyboard,
   };
 };
@@ -157,7 +158,11 @@ export const SidePanelBubble = ({
       title={`Open ${label}`}
       ref={placement.bubble}
       data-side-panel-bubble=""
-      data-alignment={placement.alignment}
+      data-alignment={
+        placement.preview?.surface === "bubble"
+          ? (placement.preview.target ?? placement.alignment)
+          : placement.alignment
+      }
       css={bubbleStyle}
       style={left === undefined ? undefined : { left, right: "auto", transform: "none" }}
       onPointerDown={(event) => placement.drag(event, event.currentTarget, "bubble")}
@@ -180,14 +185,6 @@ export const SidePanelBubble = ({
   );
 };
 
-export const SnapIndicators = ({ preview }: { preview: Preview | undefined }) =>
-  !preview?.target ? null : (
-    <div aria-hidden="true" data-snap-surface={preview.surface} css={snapStyle}>
-      {alignments.map((edge) => (
-        <span key={edge} data-selected={preview.target === edge || undefined} />
-      ))}
-    </div>
-  );
 const bubbleStyle = {
   position: "absolute",
   bottom: 24,
@@ -207,21 +204,4 @@ const bubbleStyle = {
   touchAction: "none",
   "&[data-alignment=left]": { left: 24, right: "auto" },
   "&[data-alignment=center]": { left: "50%", right: "auto", transform: "translateX(-50%)" },
-} as const;
-const snapStyle = {
-  position: "absolute",
-  zIndex: 6,
-  pointerEvents: "none",
-  insetInline: 8,
-  bottom: 8,
-  display: "flex",
-  justifyContent: "space-between",
-  "& span": {
-    width: 48,
-    height: 6,
-    borderRadius: 999,
-    background: "color-mix(in srgb, var(--pstdio-drop-muted) 40%, transparent)",
-  },
-  "&[data-snap-surface=bubble]": { insetInline: 45, bottom: 45, "& span": { width: 6 } },
-  "& span[data-selected]": { background: "var(--pstdio-drop)" },
 } as const;

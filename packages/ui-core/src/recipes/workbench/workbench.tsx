@@ -5,6 +5,7 @@ import {
   type DockId,
   defaults,
   opposite,
+  resolveDockSplits,
   useDockLayout,
   useDockSizes,
   visiblePosition,
@@ -12,13 +13,14 @@ import {
 } from "./dock-layout";
 import { type DockPosition, panelDragHandle, usePanelDocking, type WorkbenchRegionId } from "./docking";
 import { FloatingPanel } from "./floating-panel";
-import { FloatingPlacementActions, SidePanelBubble, SnapIndicators, useFloatingPlacement } from "./floating-placement";
-import { DockPositionContext, type WorkbenchMode } from "./mode";
+import { FloatingPlacementActions, SidePanelBubble, useFloatingPlacement } from "./floating-placement";
+import { DockPositionContext, type WorkbenchMode, type WorkbenchRegionSettings } from "./mode";
 import { useStackedWorkbench, WorkbenchSplit } from "./split";
 import type { WorkbenchTabDestination } from "./tab-destination";
 
 export interface WorkbenchProps {
   main: ReactNode;
+  titleBar?: ReactNode;
   tabDrop?: WorkbenchTabDestination;
   /** Integrate a host-owned tab drag system at the dock boundary. */
   renderDockBoundary?: (id: DockId, split: ReactNode) => ReactNode;
@@ -33,14 +35,51 @@ export interface WorkbenchProps {
   label?: string;
 }
 
+const ownTarget = (target: EventTarget, root: HTMLElement | null) =>
+  target instanceof Element && target.closest("[data-core-workbench]") === root ? target : null;
+
 const panelMenuTarget = (event: MouseEvent | KeyboardEvent, root: HTMLElement | null) => {
-  const target = event.target;
-  if (event.defaultPrevented || !(target instanceof Element) || target.closest("[data-core-workbench]") !== root)
-    return;
+  const target = ownTarget(event.target, root);
+  if (event.defaultPrevented || !target) return;
   const anchor = panelDragHandle(target);
   if (!anchor) return;
-  const id = anchor.closest<HTMLElement>("[data-dock-region]")?.dataset.dockRegion as WorkbenchRegionId | undefined;
+  const region = anchor.closest<HTMLElement>("[data-dock-region]")?.dataset.dockRegion;
+  const id = (region ?? (anchor.matches("[data-floating-panel-header]") ? "side" : undefined)) as
+    | WorkbenchRegionId
+    | undefined;
   if (id) return { id, anchor };
+};
+
+const resolveAttachEdge = (positions: readonly DockPosition[], lastEdge: DockPosition, movable?: boolean) => {
+  if (movable === false) return;
+  const attached = positions.filter((edge) => edge !== "floating");
+  return attached.find((edge) => edge === lastEdge) ?? attached[0];
+};
+
+const isCloseable = (dock: WorkbenchDock | undefined, settings: WorkbenchRegionSettings) =>
+  settings.canClose !== false && (dock?.onVisibleChange || dock?.collapsible !== false);
+
+const permitsFloating = (
+  dock: WorkbenchDock | undefined,
+  presented: boolean | undefined,
+  policy: WorkbenchRegionSettings,
+) =>
+  Boolean(
+    dock &&
+      !presented &&
+      policy.movable !== false &&
+      policy.floatable !== false &&
+      (dock.positions ?? defaults.side.positions).includes("floating"),
+  );
+
+const launcherLabel = (
+  dock: WorkbenchDock | undefined,
+  policy: WorkbenchRegionSettings,
+  canFloat: boolean,
+  visible: boolean,
+) => {
+  if (canFloat && !visible && policy.canOpen !== false && policy.canClose !== false && dock?.bubble !== false)
+    return dock?.label;
 };
 
 const useSidePanelHost = (isFloating: boolean, hasSide: boolean) => {
@@ -62,30 +101,41 @@ const useSidePanelHost = (isFloating: boolean, hasSide: boolean) => {
   return { sideHost, attachedSlot, floatingSlot };
 };
 
-const closedHandleOffsets = (
-  { position, visible, splitPolicy }: Pick<ReturnType<typeof useDockLayout>, "position" | "visible" | "splitPolicy">,
+const usePanelArrangement = (
+  docks: Parameters<typeof useDockLayout>[0],
+  mode: WorkbenchMode | undefined,
+  fullscreen: boolean | undefined,
   stacked: boolean,
+  placeFloating: (point: { x: number; y: number }) => void,
 ) => {
-  // Closed handles share the boundary with Main. Give each visible handle on the
-  // same edge its own hit area without changing the size of the primary content.
-  const closedOffsets = new Map<DockId, number>();
-  const edgeCounts = new Map<DockPosition, number>();
-  for (const id of ["activity", "navigation", "side", "bottom"] as const) {
-    const edge = visiblePosition(position(id), stacked && id !== "activity");
-    if (splitPolicy(id).hideHandle) continue;
-    if (visible(id)) {
-      edgeCounts.delete(edge);
-    } else {
-      const count = edgeCounts.get(edge) ?? 0;
-      closedOffsets.set(id, count);
-      edgeCounts.set(edge, count + 1);
-    }
-  }
-  return closedOffsets;
+  const layout = useDockLayout(docks, mode, fullscreen);
+  const targetDock = (region: WorkbenchRegionId, edge: DockPosition) =>
+    region === "main" ? layout.mainTarget(edge) : region;
+  const movePanel = (region: WorkbenchRegionId, edge: DockPosition, point?: { x: number; y: number }) => {
+    if (edge === "floating" && point) placeFloating(point);
+    const dock = targetDock(region, edge);
+    if (dock) layout.setPosition(dock, region === "main" && edge !== "floating" ? opposite(edge) : edge);
+  };
+  const drag = usePanelDocking({
+    destinations: layout.destinations,
+    currentPosition: layout.position,
+    physicalEdge: (id, edge) => visiblePosition(edge, stacked && targetDock(id, edge) !== "activity"),
+    commit: movePanel,
+    mode,
+  });
+  const draft = drag.move;
+  const movingDock = draft?.target && targetDock(draft.id, draft.target);
+  const renderedPosition = (id: DockId) => {
+    if (draft?.target && movingDock === id && layout.destinations(draft.id).includes(draft.target))
+      return draft.id === "main" && draft.target !== "floating" ? opposite(draft.target) : draft.target;
+    return layout.position(id);
+  };
+  return { ...layout, drag, renderedPosition, movePanel };
 };
 
 export const Workbench = ({
   main,
+  titleBar,
   tabDrop,
   renderDockBoundary,
   mode,
@@ -114,38 +164,45 @@ export const Workbench = ({
     setVisible,
     onSplitVisibility,
     splitPolicy,
-  } = useDockLayout(docks, mode, fullscreen);
-  const movePanel = (region: WorkbenchRegionId, edge: DockPosition, point?: { x: number; y: number }) => {
-    if (edge === "floating" && point) placement.moveFreely(point);
-    setPosition(region === "main" ? "bottom" : region, region === "main" ? opposite(edge) : edge);
-  };
-  const drag = usePanelDocking(destinations, movePanel, mode);
-  const sidePosition = position("side");
+    drag,
+    movePanel,
+    renderedPosition,
+  } = usePanelArrangement(docks, mode, fullscreen, stacked, placement.moveFreely);
+  const draft = drag.move;
+  const previewEdge = (id: DockId) => (tabDrop?.pane === id ? tabDrop.edge : undefined);
+  const dockPosition = renderedPosition;
+  const sidePosition = dockPosition("side");
   const isFloating = sidePosition === "floating";
   const { sideHost, attachedSlot, floatingSlot } = useSidePanelHost(isFloating, Boolean(side));
-  const closedOffsets = closedHandleOffsets({ position, visible, splitPolicy }, stacked);
-  const docked = (id: DockId, primary: ReactNode) => {
-    // Keep the primary subtree mounted when a page adds or removes an optional dock.
-    const dock: WorkbenchDock = docks[id] ?? { label: id, content: null };
-    const edge = position(id);
+  const splits = resolveDockSplits((id) => {
+    const edge = dockPosition(id);
     const horizontal = edge === "left" || edge === "right";
     const narrow = stacked && horizontal && id !== "activity";
-    const open = visible(id);
+    const tabPreviewEdge = previewEdge(id);
+    return {
+      ...splitPolicy(id, edge),
+      edge: visiblePosition(edge, narrow),
+      narrow,
+      highlightedEdge: tabPreviewEdge,
+      visible: visible(id) && edge !== "floating",
+    };
+  });
+  const docked = (primary: ReactNode, { id, edge, narrow, ...splitProps }: (typeof splits)[number]) => {
+    // Keep the primary subtree mounted when a page adds or removes an optional dock.
+    const dock: WorkbenchDock = docks[id] ?? { label: id, content: null };
     let content = docks[id] && drag.wrap(id, dock.label, dock.content);
     if (id === "side") content = <div ref={attachedSlot} style={slotStyle} />;
     const split = (
       <WorkbenchSplit
         boundary={id}
-        closedOffset={closedOffsets.get(id)}
-        highlightedEdge={tabDrop?.pane === id ? tabDrop.edge : undefined}
-        {...splitPolicy(id)}
+        {...splitProps}
+        previewing={Boolean(draft)}
         label={`Layout for ${dock.label}`}
         handle={`Resize ${dock.label}`}
         position={edge === "left" || edge === "top" ? "before" : "after"}
-        orientation={horizontal && !narrow ? "horizontal" : "vertical"}
+        orientation={edge === "left" || edge === "right" ? "horizontal" : "vertical"}
         {...dimensions(dock, id, narrow)}
         onEmpty={() => setVisible(id, false)}
-        visible={open && edge !== "floating"}
         onVisibleChange={(next) => onSplitVisibility(id, next)}
         primary={primary}
         secondary={content}
@@ -154,22 +211,16 @@ export const Workbench = ({
     return renderDockBoundary ? renderDockBoundary(id, split) : split;
   };
   const width = side?.floatingWidth ?? 448;
+  const floatingPreview = placement.panelPreview;
+  const committedSidePosition = position("side");
   useLayoutEffect(() => {
-    if (!isFloating) attachedEdge.current = sidePosition;
-  }, [isFloating, sidePosition]);
+    if (committedSidePosition !== "floating") attachedEdge.current = committedSidePosition;
+  }, [committedSidePosition]);
   const sidePositions: readonly DockPosition[] = side?.positions ?? defaults.side.positions;
-  const canFloat =
-    side &&
-    !presented &&
-    settings("side").movable !== false &&
-    settings("side").floatable !== false &&
-    sidePositions.includes("floating");
-  const showBubble =
-    canFloat &&
-    settings("side").canOpen !== false &&
-    settings("side").canClose !== false &&
-    side.bubble !== false &&
-    !visible("side");
+  const canFloat = permitsFloating(side, presented, settings("side"));
+  const bubbleLabel = launcherLabel(side, settings("side"), canFloat, visible("side") || Boolean(previewEdge("side")));
+  const showBubble = bubbleLabel !== undefined;
+  const canClose = (id: DockId) => isCloseable(docks[id], settings(id));
   const openBubble = () => {
     setVisible("side", true);
     setPosition("side", "floating");
@@ -183,12 +234,14 @@ export const Workbench = ({
     if (previouslyFloating.current && showBubble) placement.bubble.current?.focus({ preventScroll: true });
     previouslyFloating.current = floating;
   }, [floating, showBubble, placement.bubble]);
-  const reattach = () => {
-    const edge = sidePositions.includes(attachedEdge.current)
-      ? attachedEdge.current
-      : sidePositions.find((p) => p !== "floating");
-    if (edge) setPosition("side", edge);
+  const attachEdge = resolveAttachEdge(sidePositions, attachedEdge.current, settings("side").movable);
+  const attachSide = (edge: Exclude<DockPosition, "floating">) => {
+    setPosition("side", edge);
+    requestAnimationFrame(() =>
+      sideHost?.querySelector<HTMLButtonElement>("[data-move-panel]")?.focus({ preventScroll: true }),
+    );
   };
+  const reattach = attachEdge ? () => attachSide(attachEdge) : undefined;
   const [menuRegion, setMenuRegion] = useState<WorkbenchRegionId | "bubble">("bubble");
   const actionsFor = (id: WorkbenchRegionId) => {
     const actions = destinations(id)
@@ -197,11 +250,7 @@ export const Workbench = ({
         label: `Dock ${edge}`,
         run: () => movePanel(id, edge),
       }));
-    if (
-      id !== "main" &&
-      settings(id).canClose !== false &&
-      (docks[id]?.onVisibleChange || docks[id]?.collapsible !== false)
-    ) {
+    if (id !== "main" && canClose(id)) {
       actions.push({ label: "Close panel", run: () => setVisible(id, false) });
     }
     return actions;
@@ -218,21 +267,23 @@ export const Workbench = ({
   return (
     <DockPositionContext.Provider
       value={{
-        activity: position("activity"),
+        activity: renderedPosition("activity"),
         side: visiblePosition(sidePosition, stacked),
-        navigation: visiblePosition(position("navigation"), stacked),
-        bottom: visiblePosition(position("bottom"), stacked),
+        navigation: visiblePosition(renderedPosition("navigation"), stacked),
+        bottom: visiblePosition(dockPosition("bottom"), stacked),
       }}
     >
       <section
         aria-label={label}
         data-core-workbench
+        data-panel-dragging={draft?.pointer || undefined}
         ref={drag.root}
         onPointerDownCapture={(event) => {
-          const target = event.target;
+          const target = ownTarget(event.target, drag.root.current);
+          if (!target) return;
           const panel = placement.panel.current;
-          if (floating && panel && target instanceof Element && panel.contains(target)) {
-            if (canFloat && target.closest("[data-move-panel=side]")) placement.drag(event, panel, "panel");
+          if (floating && panel?.contains(target)) {
+            if (canFloat && panelDragHandle(target)) placement.drag(event, panel, "panel");
             return;
           }
           drag.pointer(event);
@@ -240,15 +291,15 @@ export const Workbench = ({
         onContextMenu={openMenu}
         onKeyDown={(event) => {
           if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) return openMenu(event);
-          if (floating && (event.target as Element).closest("[data-move-panel=side]")) placement.keyboard(event);
+          const target = ownTarget(event.target, drag.root.current);
+          if (floating && target?.matches("[data-move-panel=side], [data-floating-panel-header]"))
+            placement.keyboard(event);
         }}
-        css={layoutStyle}
+        css={[layoutStyle, Boolean(titleBar) && { gridTemplateRows: "auto minmax(0,1fr) auto" }]}
       >
-        <div css={{ position: "relative", minWidth: 0, minHeight: 0 }}>
-          {docked(
-            "activity",
-            docked("navigation", docked("side", docked("bottom", drag.wrap("main", "Main panel", main)))),
-          )}
+        {titleBar}
+        <div data-workbench-dock-layout="" css={{ position: "relative", minWidth: 0, minHeight: 0 }}>
+          {splits.reduceRight<ReactNode>(docked, drag.wrap("main", "Main panel", main))}
           {side && (
             <FloatingPanel
               visible={floating}
@@ -257,26 +308,29 @@ export const Workbench = ({
               minWidth={side.minSize ?? defaults.side.minSize}
               maxWidth={side.maxSize}
               resizable={settings("side").resizable !== false && side.resizable !== false}
+              showHeader={settings("side").showHeader !== false}
+              movable={Boolean(canFloat)}
+              onAttach={reattach}
+              attachOnResize={{ edges: destinations("side"), attach: attachSide }}
+              onClose={canClose("side") ? () => setVisible("side", false) : undefined}
               panelRef={placement.panel}
-              alignment={placement.alignment}
+              contentRef={floatingSlot}
+              alignment={floatingPreview?.target ?? placement.alignment}
               origin={placement.origin}
-              preview={placement.preview?.surface === "panel" ? placement.preview.point : undefined}
+              preview={draft?.point ?? floatingPreview?.point}
               size={floatingSize}
               onResize={setFloatingSize}
               onMove={placement.moveFreely}
-            >
-              <div ref={floatingSlot} style={slotStyle} />
-            </FloatingPanel>
+            />
           )}
-          {showBubble && (
+          {bubbleLabel !== undefined && (
             <SidePanelBubble
               placement={placement}
-              label={side.label}
+              label={bubbleLabel}
               onMenu={() => setMenuRegion("bubble")}
               onOpen={openBubble}
             />
           )}
-          <SnapIndicators preview={placement.preview} />
         </div>
         {!presented && status}
         {sideHost && side && createPortal(drag.wrap("side", side.label, side.content), sideHost)}
@@ -286,9 +340,9 @@ export const Workbench = ({
           floating={menuRegion === "side" && floating}
           bubble={menuRegion === "bubble"}
           onFloat={menuRegion === "side" && canFloat ? () => setPosition("side", "floating") : undefined}
-          onAttach={sidePositions.some((edge) => edge !== "floating") ? reattach : undefined}
+          onAttach={reattach}
         />
-        {drag.overlay}
+        {drag.status}
       </section>
     </DockPositionContext.Provider>
   );
@@ -305,4 +359,5 @@ const layoutStyle = {
   minWidth: 0,
   minHeight: 0,
   overflow: "clip",
+  "&[data-panel-dragging]": { cursor: "grabbing" },
 } as const;

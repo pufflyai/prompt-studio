@@ -204,6 +204,7 @@
     [data-slot="input"]:not([type="range"], [type="color"], [type="hidden"]),
     [data-slot="input-group"],
     [data-slot="number-input-control"],
+    [data-slot="color-picker-input"],
     [data-slot="combobox-trigger"],
     [data-slot="select-trigger"],
     button[data-slot="popover-trigger"]
@@ -548,9 +549,21 @@
 }
 
 .pstdio-color-editor-trigger {
+  --pstdio-color-swatch-inset: var(--pstdio-space-2xs);
+  --pstdio-color-swatch-size: calc(
+    var(--pstdio-effective-control-height) -
+    2 *
+    (var(--pstdio-border-width) + var(--pstdio-color-swatch-inset))
+  );
+  box-sizing: border-box;
   display: grid;
   place-items: center;
-  padding-inline: var(--pstdio-space-xs);
+  padding: var(--pstdio-color-swatch-inset) var(--pstdio-space-xs);
+
+  & > [data-slot="color-picker-swatch"] {
+    inline-size: var(--pstdio-color-swatch-size);
+    block-size: var(--pstdio-color-swatch-size);
+  }
 }
 
 .pstdio-color-editor-panel {

@@ -5,9 +5,11 @@ import {
   NavigationTrack,
   Panel,
   readDraggedTreeNodeId,
+  WorkbenchIconButton,
+  WorkbenchToolbar,
   writeDraggedTreeNodeId,
 } from "@pstdio/ui-core/workbench";
-import { MessageSquare, Pin } from "lucide-react";
+import { MessageSquare, Pin, Search } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { WorkbenchScroll } from "./workbench-content";
 import type { Resource } from "./workbench-model";
@@ -15,10 +17,11 @@ import type { Resource } from "./workbench-model";
 interface WorkbenchNavigationProps {
   resources: Resource[];
   onOpenSession: (id: string) => void;
+  onBrowse: () => void;
   children: ReactNode;
 }
 
-export const WorkbenchNavigation = ({ resources, onOpenSession, children }: WorkbenchNavigationProps) => {
+export const WorkbenchNavigation = ({ resources, onOpenSession, onBrowse, children }: WorkbenchNavigationProps) => {
   const [sessionsOpen, setSessionsOpen] = useState(false);
   const [pinned, setPinned] = useState<string[]>([]);
   const [overPinTarget, setOverPinTarget] = useState(false);
@@ -41,6 +44,13 @@ export const WorkbenchNavigation = ({ resources, onOpenSession, children }: Work
     <Panel
       navigation
       aria-label="Project navigation"
+      header={
+        <WorkbenchToolbar bordered>
+          <WorkbenchIconButton aria-label="Search" onClick={onBrowse}>
+            <Search aria-hidden="true" />
+          </WorkbenchIconButton>
+        </WorkbenchToolbar>
+      }
       onKeyDown={(event) => {
         if (sessionsOpen && event.key === "Escape" && !event.defaultPrevented) {
           event.preventDefault();

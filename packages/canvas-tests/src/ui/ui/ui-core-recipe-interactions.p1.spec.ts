@@ -90,6 +90,68 @@ test("drawing handles resize the shape in place by pointer and keyboard", async 
   await expect(canvas.getByRole("button", { name: "Studio release", exact: true })).toBeFocused();
 });
 
+test("Marmalade edits the selected text in place and preserves it when editing is canceled", async ({ page }) => {
+  const frame = await openCanvasPreview(
+    page,
+    "packages/ui-core/examples/gallery/showcases/marmalade.canvas.tsx#Marmalade",
+  );
+  const canvas = frame.getByRole("region", { name: "Drawing canvas", exact: true });
+  const title = canvas.getByRole("button", { name: "Canvas layer: Title", exact: true });
+  const credit = canvas.getByRole("button", { name: "Canvas layer: Credit", exact: true });
+  const editor = canvas.getByRole("textbox", { name: "Edit Title", exact: true });
+  await title.click();
+  await expect(editor).toBeFocused();
+  await expect(frame.getByRole("treeitem", { name: "Title", exact: true, selected: true })).toBeVisible();
+  await page.keyboard.type("Ocean study");
+  await editor.press("Enter");
+  await expect(title).toHaveText("Ocean study");
+  await expect(credit).toContainText("Katsushika Hokusai");
+  await title.click();
+  await page.keyboard.type("Discard");
+  await editor.press("Escape");
+  await expect(title).toHaveText("Ocean study");
+  await expect(canvas.getByRole("group", { name: "Move Title" })).toBeFocused();
+  await page.keyboard.type("Second draft");
+  await expect(editor).toHaveValue("Second draft");
+  await editor.press("Enter");
+  await expect(title).toHaveText("Second draft");
+});
+
+test("Marmalade previews effects on the selected layer and applies them as one edit", async ({ page }) => {
+  const frame = await openCanvasPreview(
+    page,
+    "packages/ui-core/examples/gallery/showcases/marmalade.canvas.tsx#Marmalade",
+  );
+  const title = frame.locator('[aria-label="Canvas layer: Title"] .marmalade-artwork-text');
+  const credit = frame.locator('[aria-label="Canvas layer: Credit"] .marmalade-artwork-text');
+  const effects = frame.getByRole("button", { name: "Layer effects", exact: true });
+  const dialog = frame.getByRole("dialog", { name: "Layer effects", exact: true });
+  const glow = dialog.getByRole("switch", { name: "Glow", exact: true });
+  await effects.click();
+  await glow.click();
+  await expect(title).not.toHaveCSS("text-shadow", "none");
+  await expect(credit).toHaveCSS("text-shadow", "none");
+  await dialog.getByRole("slider", { name: "Glow size (px)", exact: true }).press("ArrowRight");
+  await expect(dialog.getByRole("textbox", { name: "Glow size (px)", exact: true })).toHaveValue("13");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(title).toHaveCSS("text-shadow", "none");
+  await expect(effects).toBeFocused();
+
+  await effects.click();
+  await expect(glow).not.toBeChecked();
+  await glow.click();
+  await dialog.getByRole("tab", { name: "Outline", exact: true }).click();
+  await dialog.getByRole("switch", { name: "Outline", exact: true }).click();
+  await dialog.getByRole("button", { name: "Apply effects", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(title).not.toHaveCSS("text-shadow", "none");
+  await expect(title).toHaveCSS("-webkit-text-stroke-width", "2px");
+  await frame.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(title).toHaveCSS("text-shadow", "none");
+  await expect(title).toHaveCSS("-webkit-text-stroke-width", "0px");
+});
+
 test("anchor buttons have keyboard tooltips and quality selection honors reduced motion", async ({ page }) => {
   const frame = await openCanvasPreview(page, `${gallery}#ParameterAuthoring`);
   const anchor = frame.getByRole("group", { name: "Anchor", exact: true });

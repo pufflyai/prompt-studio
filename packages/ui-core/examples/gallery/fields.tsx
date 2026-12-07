@@ -13,6 +13,7 @@ import {
   NumberInputDecrement,
   NumberInputGroup,
   NumberInputIncrement,
+  ParamEditorField,
   Select,
   SelectContent,
   SelectItem,
@@ -118,23 +119,34 @@ export const Choice = ({
   values,
   icons,
   onValueChange,
+  inline,
 }: ChoiceItemsProps & {
   label: string;
   onValueChange?: (value: string | null) => void;
-}) => (
-  <Select defaultValue={values[0]} onValueChange={onValueChange}>
-    <div css={stack}>
-      <SelectLabel>{label}</SelectLabel>
-      <SelectTrigger>
-        {icons && <SelectValueIcon />}
-        <SelectValue />
-      </SelectTrigger>
-    </div>
-    <SelectContent>
-      <ChoiceItems values={values} icons={icons} />
-    </SelectContent>
-  </Select>
-);
+  inline?: boolean;
+}) => {
+  const trigger = (
+    <SelectTrigger>
+      {icons && <SelectValueIcon />}
+      <SelectValue />
+    </SelectTrigger>
+  );
+  return (
+    <Select defaultValue={values[0]} onValueChange={onValueChange}>
+      {inline ? (
+        <ParamEditorField label={label}>{trigger}</ParamEditorField>
+      ) : (
+        <div css={stack}>
+          <SelectLabel>{label}</SelectLabel>
+          {trigger}
+        </div>
+      )}
+      <SelectContent>
+        <ChoiceItems values={values} icons={icons} />
+      </SelectContent>
+    </Select>
+  );
+};
 
 export const TextField = ({ label, initial }: { label: string; initial?: string }) => (
   <Field>

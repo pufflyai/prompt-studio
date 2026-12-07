@@ -16,6 +16,7 @@ type ColorEditorProps = Pick<
   "value" | "defaultValue" | "onValueChange" | "onValueCommit" | "readOnly" | "disabled" | "format" | "style"
 > & {
   label: string;
+  inputId?: string;
   size?: "xs" | "sm";
   popover?: Omit<ComponentProps<typeof Popover>, "children">;
   popoverContentRef?: Ref<HTMLDivElement>;
@@ -23,6 +24,7 @@ type ColorEditorProps = Pick<
 
 export const ColorEditor = ({
   label,
+  inputId,
   readOnly,
   disabled,
   size,
@@ -33,7 +35,7 @@ export const ColorEditor = ({
   <ColorPicker {...props} className="pstdio-color-editor" aria-label={label} readOnly={readOnly} disabled={disabled}>
     <Popover {...popover}>
       <div className="pstdio-color-editor-control">
-        <ColorPickerInput aria-label={label} data-size={size} />
+        <ColorPickerInput id={inputId} aria-label={label} data-size={size} />
         {readOnly || disabled ? (
           <ColorPickerSwatch />
         ) : (

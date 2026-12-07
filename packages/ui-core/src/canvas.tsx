@@ -5,7 +5,13 @@ import { useId, useRef, useState } from "react";
 import { DrawingLayer } from "./recipes/canvas/drawing-layer";
 import { CanvasViewport, type CanvasViewportHandle, canvasBounds } from "./recipes/canvas/viewport";
 
-export { CanvasViewport, type CanvasViewportHandle, type CanvasViewportProps } from "./recipes/canvas/viewport";
+export {
+  CanvasItem,
+  CanvasResizeHandle,
+  CanvasViewport,
+  type CanvasViewportHandle,
+  type CanvasViewportProps,
+} from "./recipes/canvas/viewport";
 
 export interface CanvasShape {
   id: string;
@@ -166,3 +172,4 @@ export const DiagramCanvas = ({
     </div>
   );
 };
+export { CanvasTextInput } from "./recipes/canvas/text-input";

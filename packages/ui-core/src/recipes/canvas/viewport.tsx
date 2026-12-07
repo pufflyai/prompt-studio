@@ -13,7 +13,14 @@ import {
 } from "@ui-sdk/core";
 import { Button } from "@ui-sdk/react/button";
 import { createParts, usePart, usePrimitive } from "@ui-sdk/react/primitive";
-import { type ReactNode, type Ref, useImperativeHandle, useLayoutEffect, useRef } from "react";
+import {
+  type ComponentPropsWithRef,
+  type ReactNode,
+  type Ref,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { Bubble } from "../../components/bubble";
 import { IconButton } from "../../components/icon-button";
 
@@ -45,6 +52,7 @@ interface ViewportOptions {
   onMove?: (positions: Record<string, Point>) => void;
   onResize?: (boxes: Record<string, ResizeBox>) => void;
   itemLabel?: (id: string) => string | undefined;
+  panOnPointerDown?: boolean;
 }
 
 const initialViewport = { x: 0, y: 0, zoom: 1 };
@@ -66,6 +74,7 @@ const primitive = definePrimitive({
     boxes: "value",
     onResize: "callback",
     itemLabel: "callback",
+    panOnPointerDown: "boolean",
   },
   state: (options: ViewportOptions) => ({
     viewport: initialViewport,
@@ -101,6 +110,9 @@ const primitive = definePrimitive({
     };
     return {
       viewport,
+      panFromSurface: (event: PointerEvent) => {
+        if (context.options().panOnPointerDown !== false) viewport.pointerdown(event);
+      },
       resize,
       positionOf,
       pointOf: (port: string) => context.options().pointOf?.(port, positionOf),
@@ -132,7 +144,7 @@ const primitive = definePrimitive({
       on: {
         wheel: (event, { api }) => api.viewport.wheel(event),
         pointerdown: (event, { el, api }) => {
-          if (event.target === el) api.viewport.pointerdown(event);
+          if (event.target === el) api.panFromSurface(event);
         },
         keydown: (event, { el, api }) => {
           if (event.target === el) api.viewport.keydown(event);
@@ -223,44 +235,74 @@ const parts = createParts(primitive, {
   draft: "path",
   wire: "path",
 });
-export const CanvasItem = parts.Item;
-export const CanvasResizeHandle = parts.ResizeHandle;
+export const CanvasItem = (props: ComponentPropsWithRef<"div"> & { value: string }) => <parts.Item {...props} />;
+export const CanvasResizeHandle = (
+  props: ComponentPropsWithRef<"button"> & { id: string; box: string; handle: ResizeHandle },
+) => <parts.ResizeHandle {...props} />;
 export const CanvasPort = parts.Port;
 export const CanvasDraftWire = parts.Draft;
 export const CanvasWire = parts.Wire;
 export interface CanvasViewportHandle {
   visible: () => CanvasRect;
+  toCanvas: (x: number, y: number) => Point;
+  zoomBy: (factor: number, at?: Point) => void;
+  fit: () => void;
 }
 
 export interface CanvasViewportProps extends ViewportOptions {
   label: string;
+  fill?: boolean;
+  background?: "grid" | "plain";
   fitBounds?: CanvasRect;
   ref?: Ref<CanvasViewportHandle>;
+  surfaceProps?: Pick<
+    ComponentPropsWithRef<"div">,
+    "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onKeyDown"
+  >;
   children: (toCanvas: (x: number, y: number) => Point) => ReactNode;
 }
 
-export const CanvasViewport = ({ label, children, fitBounds, ref, ...options }: CanvasViewportProps) => {
+export const CanvasViewport = ({
+  label,
+  children,
+  fitBounds,
+  fill,
+  background = "grid",
+  ref,
+  surfaceProps,
+  ...options
+}: CanvasViewportProps) => {
   const handle = usePrimitive(primitive, options);
   const { viewport } = handle.api;
-  useImperativeHandle(ref, () => ({ visible: viewport.visible }), [viewport]);
   const surface = useRef<HTMLDivElement>(null);
-  const fitted = useRef(false);
+  const lastFit = useRef<ReturnType<typeof viewport.get>>(null);
   const fit = () => {
     if (fitBounds) viewport.fit(fitBounds, fitOptions);
     else viewport.setViewport(initialViewport);
+    lastFit.current = viewport.get();
   };
+  useImperativeHandle(ref, () => ({
+    visible: viewport.visible,
+    toCanvas: viewport.toCanvas,
+    zoomBy: viewport.zoomBy,
+    fit,
+  }));
   useLayoutEffect(() => {
     const element = surface.current;
-    if (fitted.current || !fitBounds || !element) return;
+    if ((!fill && lastFit.current) || !fitBounds || !element) return;
     const observer = new ResizeObserver(() => {
       if (!element.clientWidth || !element.clientHeight) return;
-      fitted.current = true;
+      const previous = lastFit.current;
+      const current = viewport.get();
+      // Fill the available pane as the workbench opens, then preserve manual pan and zoom.
+      if (previous && (previous.x !== current.x || previous.y !== current.y || previous.zoom !== current.zoom)) return;
       viewport.fit(fitBounds, fitOptions);
-      observer.disconnect();
+      lastFit.current = viewport.get();
+      if (!fill) observer.disconnect();
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [fitBounds, viewport]);
+  }, [fill, fitBounds, viewport]);
   const frame = usePart(
     handle,
     "root",
@@ -271,11 +313,12 @@ export const CanvasViewport = ({ label, children, fitBounds, ref, ...options }: 
       className: "pstdio-diagram-frame",
       tabIndex: 0,
       "aria-label": label,
+      ...surfaceProps,
       children: <parts.World className="pstdio-diagram-world">{children(viewport.toCanvas)}</parts.World>,
     },
   );
   return (
-    <div className="pstdio-diagram-viewport">
+    <div className="pstdio-diagram-viewport" data-fill={fill || undefined} data-background={background}>
       {frame}
       <Bubble className="pstdio-diagram-zoom" role="group" aria-label="Canvas zoom">
         <IconButton className="pstdio-action-quiet" onClick={() => viewport.zoomBy(0.8)} aria-label="Zoom out">

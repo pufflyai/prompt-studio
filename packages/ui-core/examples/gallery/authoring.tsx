@@ -3,9 +3,12 @@ import {
   AnchorGrid,
   type AnchorPosition,
   Button,
-  Field,
-  FieldLabel,
+  CompactNumberField,
   Input,
+  ParamEditor,
+  ParamEditorColorField,
+  ParamEditorField,
+  ParamEditorGroup,
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
@@ -14,10 +17,11 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
+  Textarea,
 } from "@pstdio/ui-core/components";
 import { Bug, Check, Circle, CircleCheck, Clock, Eye, Github, type LucideIcon, Sparkles } from "lucide-react";
 import { useState } from "react";
-import { Choice, ChoiceItems, ColorExample, NotesField, NumericExample, SliderExample, TextField } from "./fields";
+import { Choice, ChoiceItems, ColorExample, NumericExample, SliderExample } from "./fields";
 import { Badge, muted, row, Sample, stack, well } from "./layout";
 
 const statusIcons = { "In progress": Clock, "To do": Circle, Done: CircleCheck };
@@ -47,25 +51,44 @@ const MultiChoice = ({
   </Select>
 );
 
-const ParameterEditor = () => (
-  <Sample title="Parameter editor" wide>
-    <Choice label="Model" values={["Balanced", "Fast", "Deep"]} />
-    <MultiChoice
-      label="Output channels"
-      values={["Chat", "Summary", "Artifact", "Timeline"]}
-      initial={["Chat", "Summary"]}
-    />
-    <NumericExample label="Temperature" initial={0.4} max={1} step={0.1} />
-    <NotesField label="Instructions" initial="Summarize the selected workspace changes." />
-    <Field>
-      <FieldLabel>Release date</FieldLabel>
-      <Input type="date" defaultValue="2026-07-01" />
-    </Field>
-    <ColorExample label="Accent color" />
-    <Choice label="Review state" values={["Review", "Draft", "Approved"]} />
-    <TextField label="Seed" initial="release-07" />
-  </Sample>
-);
+const ParameterEditor = () => {
+  const [temperature, setTemperature] = useState(0.4);
+  return (
+    <Sample title="Parameter editor" wide>
+      <ParamEditor>
+        <ParamEditorGroup label="Generation">
+          <Choice label="Model" values={["Balanced", "Fast", "Deep"]} inline />
+          <MultiChoice
+            label="Output channels"
+            values={["Chat", "Summary", "Artifact", "Timeline"]}
+            initial={["Chat", "Summary"]}
+          />
+          <CompactNumberField
+            label="Temperature"
+            value={temperature}
+            min={0}
+            max={1}
+            step={0.1}
+            onCommit={setTemperature}
+          />
+          <ParamEditorField label="Instructions" layout="stacked">
+            <Textarea defaultValue="Summarize the selected workspace changes." rows={1} placeholder="Write a note…" />
+          </ParamEditorField>
+        </ParamEditorGroup>
+        <ParamEditorGroup label="Publication">
+          <ParamEditorField label="Release date">
+            <Input type="date" defaultValue="2026-07-01" />
+          </ParamEditorField>
+          <ParamEditorColorField label="Accent color" defaultValue="#0C8CE9" />
+          <Choice label="Review state" values={["Review", "Draft", "Approved"]} inline />
+          <ParamEditorField label="Seed" layout="stacked">
+            <Input defaultValue="release-07" />
+          </ParamEditorField>
+        </ParamEditorGroup>
+      </ParamEditor>
+    </Sample>
+  );
+};
 
 const ControlAuthoring = () => {
   const [anchor, setAnchor] = useState<AnchorPosition>("center");

@@ -91,3 +91,17 @@
     flex-shrink: 0;
   }
 }
+
+.pstdio-settings-dialog {
+  & .pstdio-settings-menu {
+    padding-block: var(--pstdio-space-lg);
+  }
+
+  & .pstdio-settings-menu section {
+    margin-block-start: 0;
+  }
+
+  & .pstdio-settings-menu section + section {
+    margin-block-start: var(--pstdio-space-xl);
+  }
+}

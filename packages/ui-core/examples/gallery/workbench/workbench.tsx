@@ -226,7 +226,11 @@ export const WorkbenchExample = () => {
             visible: navigationOpen,
             onVisibleChange: showNavigation,
             content: (
-              <WorkbenchNavigation resources={resources} onOpenSession={(id) => open(id, "main")}>
+              <WorkbenchNavigation
+                resources={resources}
+                onOpenSession={(id) => open(id, "main")}
+                onBrowse={() => setBrowserOpen(true)}
+              >
                 <ResourceTree
                   resources={resources}
                   active={layout.panes.main.active}

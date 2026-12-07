@@ -13,7 +13,7 @@ import {
 } from "@pstdio/ui-core/components";
 import { applyTheme } from "@pstdio/ui-core/runtime";
 import { resolveTheme } from "@pstdio/ui-core/theme";
-import { Panel } from "@pstdio/ui-core/workbench";
+import { Panel, WorkbenchViewport } from "@pstdio/ui-core/workbench";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useLayoutEffect } from "react";
 import { resolveGalleryTheme } from "../gallery-theme";
@@ -21,6 +21,7 @@ import { resolveGalleryTheme } from "../gallery-theme";
 const palettes = {
   Boombox: ["dark", "#121510", "#1a1e17", "#e7ebd8", "#c5e85b"],
   Kiln: ["dark", "#22252a", "#292d32", "#eceef0", "#f7b279"],
+  Marmalade: ["dark", "#1a2228", "#252f36", "#e8eeed", "#81cbbf"],
   Pigeon: ["light", "#fdfcf9", "#f4f3ec", "#262c2b", "#286455"],
   Scribble: ["light", "#fcfaf4", "#f3eee1", "#3b372d", "#866747"],
   Zipline: ["dark", "#181921", "#20212c", "#e9e9f2", "#ac9bff"],
@@ -49,10 +50,11 @@ export const Studio = ({ name, theme, children }: { name: StudioName; theme: Can
         : resolveGalleryTheme(theme);
     applyTheme(document.documentElement, appearance);
   }, [name, theme]);
+  const Surface = name === "Marmalade" ? WorkbenchViewport : "main";
   return (
-    <main className="studio" data-studio={name} aria-label={`${name} workspace`}>
+    <Surface className="studio" data-studio={name} aria-label={`${name} workspace`}>
       {children}
-    </main>
+    </Surface>
   );
 };
 export const Bar = ({ icon: Icon, name, children }: { icon: LucideIcon; name: string; children?: ReactNode }) => (

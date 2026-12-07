@@ -1,0 +1,68 @@
+.marmalade-stage {
+  min-block-size: 0;
+  block-size: 100%;
+}
+.marmalade-stage[data-tool="hand"] .pstdio-drawing-item,
+.marmalade-stage[data-tool="zoom"] .pstdio-drawing-item,
+.marmalade-stage[data-tool="brush"] .pstdio-drawing-item,
+.marmalade-stage[data-tool="rectangle"] .pstdio-drawing-item,
+.marmalade-stage[data-tool="ellipse"] .pstdio-drawing-item,
+.marmalade-stage[data-tool="text"] .pstdio-drawing-item:not([data-kind="text"]) {
+  pointer-events: none;
+}
+.marmalade-stage[data-tool="zoom"] .pstdio-diagram-frame {
+  cursor: zoom-in;
+}
+.marmalade-stage[data-tool="text"] .pstdio-diagram-frame {
+  cursor: text;
+}
+.marmalade-stage:is([data-tool="rectangle"], [data-tool="ellipse"], [data-tool="brush"]) .pstdio-diagram-frame {
+  cursor: crosshair;
+}
+.marmalade-draft {
+  position: absolute;
+  opacity: 0.55;
+}
+.marmalade-layer-content,
+.marmalade-layer-content > :is(img, svg) {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+.marmalade-layer-content > svg {
+  overflow: visible;
+}
+.studio .marmalade-artwork {
+  position: relative;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  cursor: inherit;
+  text-align: start;
+}
+.marmalade-artwork > .marmalade-layer-content {
+  position: absolute;
+  inset: 0;
+}
+.marmalade-artwork-text,
+.studio .marmalade-text-input[data-slot="input"] {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  text-align: start;
+  font-family: sans-serif;
+  font-weight: normal;
+  line-height: 1.15;
+  white-space: pre;
+}
+.studio .marmalade-text-input[data-slot="input"] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  outline: var(--pstdio-focus-width) solid var(--ui-ring);
+}
+.marmalade-stage [data-kind="text"] .marmalade-artwork {
+  cursor: text;
+}

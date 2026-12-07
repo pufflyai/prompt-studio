@@ -29,7 +29,7 @@ export type SettingsMenuField = SettingControl & {
 };
 
 export interface SettingsMenuProps {
-  title: string;
+  title?: string;
   description?: string;
   groups: readonly { id: string; title: string; fields: readonly SettingsMenuField[] }[];
 }
@@ -99,10 +99,12 @@ const SettingRow = ({ field }: { field: SettingsMenuField }) => {
 
 export const SettingsMenu = ({ title, description, groups }: SettingsMenuProps) => (
   <div className="pstdio-settings-menu">
-    <header>
-      <h1>{title}</h1>
-      {description && <p>{description}</p>}
-    </header>
+    {(title || description) && (
+      <header>
+        {title && <h1>{title}</h1>}
+        {description && <p>{description}</p>}
+      </header>
+    )}
     {groups.map((group) => (
       <section key={group.id} aria-label={group.title}>
         <h2>{group.title}</h2>
