@@ -42,6 +42,7 @@ const resolveMergeEventContext = async (
     workspaceSnapshot.allowLiveWorkspace &&
     current?.project_id === projectId &&
     !current.deleted_at &&
+    current.provider_state === "ready" &&
     current.root_path === snapshot.root_path &&
     current.branch === snapshot.branch &&
     current.execution_kind === "local";

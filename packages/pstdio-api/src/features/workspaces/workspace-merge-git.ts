@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { copyFile, lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { GitError, git, gitBytes } from "pstdio-wt";
@@ -227,7 +227,7 @@ const stageSquash = async (repo: string, prepared: PreparedMerge, verifyCheckout
 
 const nonInteractiveCommit = { GIT_EDITOR: ":" };
 
-const writeMergeCommit = async (repo: string, prepared: PreparedMerge, stagedTree: string, message: string) => {
+const writeMergeCommit = async (repo: string, prepared: PreparedMerge, stagedTree: string, subject: string) => {
   const temporary = await mkdtemp(join(tmpdir(), "pstdio-git-merge-"));
   const file = join(temporary, "COMMIT_EDITMSG");
   const env = { GIT_INDEX_FILE: join(temporary, "index") };
@@ -237,9 +237,12 @@ const writeMergeCommit = async (repo: string, prepared: PreparedMerge, stagedTre
       await runHook(repo, "post-merge", ["1"], env).catch(() => {});
       const commitEnv = { ...env, ...nonInteractiveCommit };
       await runHook(repo, "pre-commit", [], commitEnv);
-      await writeFile(file, message, { mode: 0o600 });
+      await writeFile(file, `${subject}\n`, { mode: 0o600 });
       await runHook(repo, "prepare-commit-msg", [file, "message"], commitEnv);
       await runHook(repo, "commit-msg", [file], commitEnv);
+      const message = (await readFile(file, "utf8")).trimEnd();
+      if (!message) throw new WorkspaceMergeError("The Git commit message is empty.");
+      await writeFile(file, `${message}\n\nPstdio-Merge: ${prepared.operation} ${prepared.sourceSha}\n`);
       const tree = await git(repo, ["write-tree"], { env });
       if (tree === (await git(repo, ["rev-parse", `${prepared.before}^{tree}`])))
         throw new WorkspaceMergeError("The squash has no changes to commit.");
@@ -291,7 +294,8 @@ export const mergeWorkspaceCommit = async (
 ) => {
   if (await workInProgress(repo))
     throw new WorkspaceMergeError("Finish the Git operation already in progress before merging.");
-  if (await git(repo, ["status", "--porcelain"])) throw new WorkspaceMergeError("Branch has uncommitted changes");
+  if (await git(repo, ["status", "--porcelain", "--untracked-files=all"]))
+    throw new WorkspaceMergeError("Branch has uncommitted changes");
   const sourceSha = await git(repo, ["rev-parse", "--verify", `refs/heads/${branch}^{commit}`]);
   const targetRef = await git(repo, ["symbolic-ref", "HEAD"]);
   const before = await git(repo, ["rev-parse", targetRef]);
@@ -301,7 +305,11 @@ export const mergeWorkspaceCommit = async (
     (await git(repo, ["symbolic-ref", "HEAD"]).catch(() => undefined)) === targetRef &&
     (await git(repo, ["rev-parse", "HEAD"]).catch(() => undefined)) === before;
   const verifyCheckout = async () => {
-    if (!(await targetUnchanged()) || (await workInProgress(repo)) || (await git(repo, ["status", "--porcelain"])))
+    if (
+      !(await targetUnchanged()) ||
+      (await workInProgress(repo)) ||
+      (await git(repo, ["status", "--porcelain", "--untracked-files=all"]))
+    )
       throw new WorkspaceMergeError("The target checkout changed while preparing the merge. Try again.");
   };
   await receipt.prepare(prepared);
@@ -313,13 +321,12 @@ export const mergeWorkspaceCommit = async (
   }
 
   const subject = `workspace(${shorthand}): squash merge`;
-  const message = `${subject}\n\nPstdio-Merge: ${operation} ${sourceSha}\n`;
   let commitSha: string | undefined;
   let stagedTree: string | undefined;
   let hookTree: string | undefined;
   try {
     stagedTree = await stageSquash(repo, prepared, verifyCheckout);
-    const candidate = await writeMergeCommit(repo, prepared, stagedTree, message);
+    const candidate = await writeMergeCommit(repo, prepared, stagedTree, subject);
     hookTree = candidate.tree;
     if (!candidate.ok) throw candidate.error;
     commitSha = candidate.commitSha;

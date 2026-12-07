@@ -332,7 +332,7 @@ test("replays the commit if the process stops after Git updates the ref but befo
   const release = join(repo, ".git", "merge-post-commit-release");
   await writeFile(
     join(repo, ".git", "hooks", "post-commit"),
-    "#!/bin/sh\ngit rev-parse HEAD > .git/merge-post-commit-entered\nwhile [ ! -f .git/merge-post-commit-release ]; do sleep 0.05; done\n",
+    "#!/bin/sh\ngit rev-parse HEAD > .git/merge-post-commit-sha && mv .git/merge-post-commit-sha .git/merge-post-commit-entered\nwhile [ ! -f .git/merge-post-commit-release ]; do sleep 0.05; done\n",
     { mode: 0o755 },
   );
   const stored = await handle.deps.workspaceService.get(workspace.id);
@@ -473,6 +473,9 @@ test("includes the files staged by a post-merge hook in the squash commit", asyn
     { mode: 0o755 },
   );
 
+  await writeFile(join(repo, hooks, "prepare-commit-msg"), "#!/bin/sh\nprintf 'custom squash subject\\n' > \"$1\"\n", {
+    mode: 0o755,
+  });
   await writeFile(
     join(repo, hooks, "post-commit"),
     '#!/bin/sh\ntest "$GIT_EDITOR" = : && printf "done" > .git/post-commit-ran\n',
@@ -492,6 +495,7 @@ test("includes the files staged by a post-merge hook in the squash commit", asyn
 
   expect(response.status).toBe(200);
   expect(await git(repo, ["show", "HEAD:generated.txt"])).toBe("generated");
+  expect(await git(repo, ["show", "-s", "--format=%s", "HEAD"])).toBe("custom squash subject");
   expect(await git(repo, ["status", "--porcelain"])).toBe("");
   expect(await readFile(join(repo, ".git", "post-commit-ran"), "utf8")).toBe("done");
 });
@@ -657,6 +661,78 @@ test.each([
   expect(response.status).toBe(409);
   expect(await git(repo, ["rev-parse", "HEAD"])).toBe(before);
   expect(await readFile(join(repo, localPath), "utf8")).toBe("Keep this local file");
+});
+
+test("preserves ordinary untracked drafts when repository status hides them", async () => {
+  const { repo, workspace } = await newWorkspace("hidden-untracked-draft");
+  await git(repo, ["config", "status.showUntrackedFiles", "no"]);
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const draft = join(workspace.root_path, "draft.txt");
+  await writeFile(draft, "Keep this draft\n");
+  expect(await git(workspace.root_path, ["status", "--porcelain"])).toBe("");
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    cleanup: { status: "failed", error: "The workspace has uncommitted changes." },
+    event: { status: "succeeded" },
+  });
+  expect(await readFile(draft, "utf8")).toBe("Keep this draft\n");
+});
+
+test("retries finalization from a verified receipt after checkout removal interrupts cleanup", async () => {
+  const { repo, workspace } = await newWorkspace("interrupted-cleanup");
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+  const softDelete = handle.deps.workspaceService.softDelete;
+  handle.deps.workspaceService.softDelete = async (id, options) => {
+    if (id === workspace.id) throw new Error("Workspace finalization interrupted");
+    return softDelete(id, options);
+  };
+  let commitSha: string;
+  try {
+    const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+    expect(response.status).toBe(200);
+    commitSha = await git(repo, ["rev-parse", "HEAD"]);
+    expect(await response.json()).toMatchObject({ commitSha, cleanup: { status: "failed" } });
+    expect(existsSync(workspace.root_path)).toBe(false);
+    expect(await git(repo, ["rev-parse", workspace.branch])).toBe(sourceSha);
+    const retained = await handle.deps.workspaceService.get(workspace.id);
+    expect(retained).toMatchObject({
+      deleted_at: null,
+      provider_state: "failed",
+      provider_error_json: { code: `merge_cleanup_pending.${commitSha}`, retryable: false },
+    });
+  } finally {
+    handle.deps.workspaceService.softDelete = softDelete;
+  }
+
+  const ordinaryDelete = await handle.app.request(`/v1/workspaces/${workspace.id}`, { method: "DELETE" });
+  expect(ordinaryDelete.ok).toBe(false);
+  expect(await git(repo, ["rev-parse", workspace.branch])).toBe(sourceSha);
+
+  const replay = await post(`/workspaces/${workspace.id}/merge`, { replayCommit: commitSha });
+  expect(await replay.json()).toMatchObject({ cleanup: { status: "skipped" } });
+  expect((await handle.deps.workspaceService.get(workspace.id))?.deleted_at).toBeNull();
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const retry = await post(`/workspaces/${workspace.id}/merge`, { cleanupCommit: commitSha });
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toMatchObject({
+      commitSha,
+      sourceSha,
+      cleanup: { status: "succeeded" },
+      event: { status: "skipped" },
+    });
+  }
+  expect((await handle.deps.workspaceService.get(workspace.id))?.deleted_at).toBeTruthy();
+  expect(await git(repo, ["rev-parse", "HEAD"])).toBe(commitSha);
+  expect(await git(repo, ["branch", "--list", workspace.branch])).toBe("");
 });
 
 test("reports a retained branch without leaving a ready workspace after checkout removal", async () => {

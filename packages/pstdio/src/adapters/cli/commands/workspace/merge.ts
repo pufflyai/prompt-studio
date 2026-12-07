@@ -10,12 +10,15 @@ export const builder = (yargs: Argv) =>
     .option("id", { type: "string", demandOption: true, describe: "Workspace shorthand, or workspace ID for replay" })
     .option("delete-workspace", { type: "boolean", describe: "Delete workspace after merge" })
     .option("replay-commit", { type: "string", describe: "Run the merge hooks again for a committed workspace merge" })
-    .conflicts("delete-workspace", "replay-commit");
+    .option("cleanup-commit", { type: "string", describe: "Retry cleanup for a committed workspace merge" })
+    .conflicts("delete-workspace", ["replay-commit", "cleanup-commit"])
+    .conflicts("replay-commit", "cleanup-commit");
 
 type MergeArgs = {
   id: string;
   "delete-workspace"?: boolean;
   "replay-commit"?: string;
+  "cleanup-commit"?: string;
 };
 
 type Deps = {
@@ -37,6 +40,9 @@ export const createHandler =
   async (argv: Arguments<MergeArgs>) => {
     const replayCommit = argv["replay-commit"];
     if (replayCommit !== undefined && !replayCommit.trim()) throw new Error("--replay-commit requires a commit SHA.");
+    const cleanupCommit = argv["cleanup-commit"];
+    if (cleanupCommit !== undefined && !cleanupCommit.trim())
+      throw new Error("--cleanup-commit requires a commit SHA.");
     const root = deps.findProjectRoot(deps.cwd());
     if (!root) throw new Error("Not inside a pstdio project.");
 
@@ -48,6 +54,7 @@ export const createHandler =
       workspaceShorthand: argv.id,
       deleteAfter: argv["delete-workspace"],
       ...(replayCommit === undefined ? {} : { replayCommit }),
+      ...(cleanupCommit === undefined ? {} : { cleanupCommit }),
     });
   };
 

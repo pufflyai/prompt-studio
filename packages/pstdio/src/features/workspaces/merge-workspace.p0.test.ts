@@ -41,6 +41,7 @@ test("reports the committed merge even when cleanup or event delivery fails", as
     ["Merged workspace PS-1_A1 as a squash commit (merged-sha)."],
     ["Git merged event dispatch failed: hook failed"],
     ["To replay the hooks: pst workspaces merge --id ws-1 --replay-commit merged-sha"],
+    ["To retry cleanup: pst workspaces merge --id ws-1 --cleanup-commit merged-sha"],
   ]);
 });
 
@@ -50,4 +51,27 @@ test("does not submit a merge for an unknown workspace", async () => {
     "Workspace not found: PS-1_A1",
   );
   expect(merge).not.toHaveBeenCalled();
+});
+
+test("retries cleanup against the recorded commit without resolving or merging the workspace", async () => {
+  const getWorkspace = mock(async () => null);
+  const merge = mock(async () => ({
+    ...committed,
+    cleanup: { status: "succeeded" as const },
+    event: { status: "skipped" as const },
+  }));
+  const log = mock();
+
+  await mergeWorkspace(
+    { ...input, workspaceShorthand: workspace.id, cleanupCommit: committed.commitSha },
+    {
+      getWorkspace,
+      merge,
+      log,
+    },
+  );
+
+  expect(getWorkspace).not.toHaveBeenCalled();
+  expect(merge).toHaveBeenCalledWith(workspace.id, { cleanupCommit: committed.commitSha });
+  expect(log).toHaveBeenCalledWith("Finished workspace cleanup for merged-sha.");
 });
