@@ -1,4 +1,4 @@
-import { Button, Icon, type SliderValueChangeDetails, Text } from "@chakra-ui/react";
+import { Button, Icon, Text } from "@chakra-ui/react";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Slider } from "@/components/primitives/slider";
@@ -72,15 +72,14 @@ export const RangeInput = (props: RangeInputProps) => {
   const slider = (
     <div>
       <Slider
+        aria-label={[`${name} minimum`, `${name} maximum`]}
         size="sm"
         value={value}
         min={min}
         max={max}
         step={step}
-        onValueChange={(details: SliderValueChangeDetails) =>
-          setValue(normalizeRange(details.value as RangeValue, min, max, step))
-        }
-        onValueChangeEnd={(details: SliderValueChangeDetails) => {
+        onValueChange={(details) => setValue(normalizeRange(details.value as RangeValue, min, max, step))}
+        onValueChangeEnd={(details) => {
           const next = normalizeRange(details.value as RangeValue, min, max, step);
           setValue(next);
           onChange(id, next);

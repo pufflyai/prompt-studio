@@ -1,31 +1,61 @@
-import { Slider as ChakraSlider } from "@chakra-ui/react";
-import * as React from "react";
+import { Slider as SdkSlider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
+import type { ComponentProps, ReactNode } from "react";
+import "./slider.css";
 
-export interface SliderProps extends ChakraSlider.RootProps {}
+export interface SliderValueChangeDetails {
+  value: number[];
+}
 
-export const Slider = React.forwardRef<HTMLDivElement, SliderProps>(function Slider(props, ref) {
-  const { children, ...rest } = props;
+export interface SliderProps
+  extends Omit<
+    ComponentProps<typeof SdkSlider<number[]>>,
+    "aria-label" | "aria-labelledby" | "children" | "onValueChange" | "onValueCommit"
+  > {
+  "aria-label"?: string[];
+  "aria-labelledby"?: string[];
+  children?: ReactNode;
+  size?: "xs" | "sm" | "md" | "lg";
+  onValueChange?: (details: SliderValueChangeDetails) => void;
+  onValueChangeEnd?: (details: SliderValueChangeDetails) => void;
+}
+
+export const Slider = (props: SliderProps) => {
+  const {
+    "aria-label": labels,
+    "aria-labelledby": labelledBy,
+    children,
+    className,
+    defaultValue,
+    min = 0,
+    onValueChange,
+    onValueChangeEnd,
+    size = "sm",
+    value,
+    ...rest
+  } = props;
+  const initialValue = defaultValue ?? [min];
+  const thumbCount = (value ?? initialValue).length;
 
   return (
-    <ChakraSlider.Root ref={ref} variant="solid" {...rest}>
-      <ChakraSlider.Control>
-        <ChakraSlider.Track height="2px" borderRadius="0" bg="bg.muted">
-          <ChakraSlider.Range bg="fg" />
-        </ChakraSlider.Track>
-        <ChakraSlider.Thumbs
-          boxSize="0.5rem"
-          bg="fg"
-          borderWidth="1px"
-          borderColor="bg"
-          borderRadius="none"
-          boxShadow="none"
-          transition="width 0.12s ease, height 0.12s ease, border-color 0.2s ease-in-out"
-          _hover={{ boxSize: "0.75rem", borderColor: "border.accent-light" }}
-          _active={{ boxSize: "0.875rem", borderColor: "border.accent-light" }}
-          _focusVisible={{ borderColor: "border.accent-light", outline: "none", boxShadow: "none" }}
-        />
-      </ChakraSlider.Control>
+    <SdkSlider
+      {...rest}
+      className={["pstdio-slider", className].filter(Boolean).join(" ")}
+      data-size={size}
+      value={value}
+      defaultValue={initialValue}
+      min={min}
+      onValueChange={(next) => onValueChange?.({ value: next })}
+      onValueCommit={(next) => onValueChangeEnd?.({ value: next })}
+    >
+      <SliderControl>
+        <SliderTrack>
+          <SliderIndicator />
+          {Array.from({ length: thumbCount }, (_, index) => (
+            <SliderThumb key={index} index={index} aria-label={labels?.[index]} aria-labelledby={labelledBy?.[index]} />
+          ))}
+        </SliderTrack>
+      </SliderControl>
       {children}
-    </ChakraSlider.Root>
+    </SdkSlider>
   );
-});
+};

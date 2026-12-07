@@ -8,8 +8,8 @@ test("leaving a numeric control during a pointer gesture cancels rather than com
     "packages/ui/src/components/param-editor/inputs/number-input.canvas.tsx#Editing",
   );
   const slider = preview.getByRole("slider", { name: "Opacity (%)", exact: true });
-  const thumb = await slider.boundingBox();
-  const track = await slider.locator("..").boundingBox();
+  const thumb = await slider.locator("..").boundingBox();
+  const track = await preview.locator('[data-slot="slider-track"]').boundingBox();
   if (!thumb || !track) throw new Error("The numeric slider must be visible");
   await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
   await page.mouse.down();

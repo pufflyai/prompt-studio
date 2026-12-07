@@ -27,7 +27,7 @@ export const InputsSection = () => {
       </GalleryCard>
 
       <GalleryCard title="Slider" names={["Slider"]}>
-        <Slider min={0} max={100} defaultValue={[40]} width="100%" />
+        <Slider min={0} max={100} defaultValue={[40]} style={{ width: "100%" }} />
       </GalleryCard>
 
       <GalleryCard title="Text inputs" names={["Input", "Textarea"]}>

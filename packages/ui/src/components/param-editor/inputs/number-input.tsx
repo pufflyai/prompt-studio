@@ -1,4 +1,3 @@
-import type { NumberInputValueChangeDetails, SliderValueChangeDetails } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { NumberInputField, NumberInputRoot } from "@/components/primitives/number-input";
 import { Slider } from "@/components/primitives/slider";
@@ -133,7 +132,7 @@ const NumberFormInput = (props: NumberInputProps) => {
             step={step}
             min={min}
             max={max}
-            onValueChange={(details: NumberInputValueChangeDetails) => {
+            onValueChange={(details) => {
               const next = Number.isNaN(details.valueAsNumber) ? (min ?? 0) : details.valueAsNumber;
               setValue(next);
               scheduleChange(next);
@@ -172,7 +171,7 @@ const NumberFormInput = (props: NumberInputProps) => {
             step={step}
             min={min}
             max={max}
-            onValueChange={(details: NumberInputValueChangeDetails) => {
+            onValueChange={(details) => {
               const next = Number.isNaN(details.valueAsNumber) ? (min ?? 0) : details.valueAsNumber;
               setValue(next);
               scheduleChange(next);
@@ -195,15 +194,16 @@ const NumberFormInput = (props: NumberInputProps) => {
       )}
       {showSlider && (
         <Slider
+          aria-label={[name]}
           disabled={disabled || readOnly}
           value={[value]}
           step={step}
           min={min}
           max={max}
-          onValueChange={(details: SliderValueChangeDetails) => {
+          onValueChange={(details) => {
             setValue(details.value[0]);
           }}
-          onValueChangeEnd={(details: SliderValueChangeDetails) => {
+          onValueChangeEnd={(details) => {
             onChange(id, details.value[0]);
           }}
         />
