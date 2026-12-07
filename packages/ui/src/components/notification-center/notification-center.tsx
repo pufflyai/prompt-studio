@@ -1,4 +1,5 @@
-import { Badge, Button, Icon, Skeleton, Text } from "@chakra-ui/react";
+import { Skeleton, StatusLabel } from "@pstdio/ui-core/components";
+import { Button } from "@ui-sdk/react/button";
 import { Bell, Search, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { SearchModalContent } from "@/components/overlays/search-modal-content";
@@ -10,15 +11,14 @@ import type {
   NotificationCenterItem,
   NotificationCenterProps,
 } from "./notification-center.types";
+import "./notification-center.css";
 
-const priorityColorPalette = (priority: NotificationCenterItem["priority"]) => {
-  if (priority === "urgent") return "red";
-  if (priority === "high") return "orange";
-  if (priority === "low") return "gray";
-  return "blue";
-};
-
-const shouldShowPriorityBadge = (priority: NotificationCenterItem["priority"]) => priority !== "normal";
+const priorityLabels = {
+  urgent: { label: "Urgent", tone: "danger", color: "fg.error" },
+  high: { label: "High", tone: "review", color: "fg.warning" },
+  normal: { label: "Normal", tone: "info", color: "fg.info" },
+  low: { label: "Low", tone: "neutral", color: "fg.muted" },
+} as const;
 
 const itemSearchText = (item: NotificationCenterItem) =>
   [
@@ -91,29 +91,24 @@ const NotificationEndContent = (props: {
       className="pstdio-row"
       style={{ gap: "calc(var(--ui-spacing) * 2)", minWidth: 0, flexWrap: "wrap", justifyContent: "flex-end" }}
     >
-      {shouldShowPriorityBadge(item.priority) ? (
-        <Badge size="sm" colorPalette={priorityColorPalette(item.priority)} textTransform="capitalize" flexShrink={0}>
-          {item.priority}
-        </Badge>
+      {item.priority !== "normal" ? (
+        <StatusLabel label={priorityLabels[item.priority].label} tone={priorityLabels[item.priority].tone} />
       ) : null}
-      {item.status === "open" ? (
-        <Badge size="sm" colorPalette="blue" variant="solid" flexShrink={0}>
-          New
-        </Badge>
-      ) : null}
+      {item.status === "open" ? <StatusLabel label="New" tone="info" /> : null}
       {actions.map((action) => (
         <Button
           key={action.id}
-          size="2xs"
-          variant="outline"
-          colorPalette={action.destructive ? "red" : "gray"}
-          maxW="9rem"
+          type="button"
+          data-size="xs"
+          data-variant="outline"
+          className="pstdio-notification-action"
+          data-destructive={action.destructive || undefined}
           onClick={(event) => {
             event.stopPropagation();
             onRunAction?.(item, action);
           }}
         >
-          <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{action.label}</p>
+          <span>{action.label}</span>
         </Button>
       ))}
     </div>
@@ -135,9 +130,7 @@ const NotificationRows = (
     <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", paddingBlock: "var(--pstdio-space-md)" }}>
       {groups.map((group) => (
         <div className="pstdio-stack" key={group.id} style={{ gap: "var(--pstdio-space-xs)" }}>
-          <Text textStyle="label/XS/medium" color="fg.muted" px="sm" pt="xs">
-            {group.label}
-          </Text>
+          <p className="pstdio-notification-group-label">{group.label}</p>
           {group.items.map((item) => {
             const currentIndex = rowIndex;
             rowIndex += 1;
@@ -147,8 +140,8 @@ const NotificationRows = (
                 id={item.id}
                 label={item.title}
                 description={metadataDescription(item)}
-                icon={<Icon as={Bell} boxSize="14px" />}
-                iconColor={`${priorityColorPalette(item.priority)}.500`}
+                icon={<Bell size={14} />}
+                iconColor={priorityLabels[item.priority].color}
                 variant="compact"
                 isSelected={currentIndex === activeIndex}
                 endContent={
@@ -171,8 +164,8 @@ const LoadingRows = () => (
   <div className="pstdio-stack" style={{ gap: "calc(var(--ui-spacing) * 2)", padding: "var(--pstdio-space-lg)" }}>
     {[0, 1, 2, 3].map((row) => (
       <div className="pstdio-stack" key={row} style={{ gap: "var(--pstdio-space-xs)" }}>
-        <Skeleton h="4" w={row % 2 === 0 ? "68%" : "52%"} borderRadius="xs" />
-        <Skeleton h="3" w="88%" borderRadius="xs" />
+        <Skeleton style={{ height: "1rem", width: row % 2 === 0 ? "68%" : "52%" }} />
+        <Skeleton style={{ height: "0.75rem", width: "88%" }} />
       </div>
     ))}
   </div>
@@ -264,11 +257,7 @@ export const NotificationCenter = (props: NotificationCenterProps) => {
         </div>
       ) : null}
       {!error && loading && <LoadingRows />}
-      {!error && !loading && filteredItems.length === 0 && (
-        <Text textStyle="paragraph/S/regular" color="fg.muted" px="sm" py="md">
-          {emptyLabel}
-        </Text>
-      )}
+      {!error && !loading && filteredItems.length === 0 && <p className="pstdio-notification-empty">{emptyLabel}</p>}
       {!error && !loading && filteredItems.length > 0 && (
         <NotificationRows
           {...props}

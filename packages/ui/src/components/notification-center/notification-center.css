@@ -1,0 +1,31 @@
+.pstdio-notification-action {
+  max-inline-size: 9rem;
+
+  &[data-destructive] {
+    color: var(--pstdio-fg-error);
+  }
+
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.pstdio-notification-group-label,
+.pstdio-notification-empty {
+  margin: 0;
+  padding-inline: var(--pstdio-space-sm);
+  color: var(--ui-muted-foreground);
+}
+
+.pstdio-notification-group-label {
+  padding-block-start: var(--pstdio-space-xs);
+  font-size: var(--pstdio-font-caption);
+  font-weight: 500;
+}
+
+.pstdio-notification-empty {
+  padding-block: var(--pstdio-space-md);
+  font-size: var(--pstdio-font-label);
+}
