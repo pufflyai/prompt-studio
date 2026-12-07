@@ -144,6 +144,57 @@ test("retains the checkout when its provider cannot perform guarded merge cleanu
   }
 });
 
+test.each([false, true])("honors host-configured ignores and ref hooks during provider cleanup (%s)", async (veto) => {
+  const { repo, workspace } = await newWorkspace(`host-configured-merge-cleanup-${veto}`);
+  const xdg = join(root, "merge-config", String(veto));
+  const excludes = join(xdg, "git", "ignore");
+  const hooks = join(xdg, "git", "hooks");
+  await mkdir(hooks, { recursive: true });
+  await writeFile(excludes, ".pstdio/config.json\n");
+  const configPath = (path: string) => path.replaceAll("\\", "/");
+  await writeFile(
+    join(xdg, "git", "config"),
+    `[core]\n excludesFile = "${configPath(excludes)}"\n hooksPath = "${configPath(hooks)}"\n`,
+  );
+  if (veto)
+    await writeFile(
+      join(hooks, "reference-transaction"),
+      `#!/bin/sh
+[ "$1" = prepared ] || exit 0
+while read -r old new ref; do
+  case "$new" in *[!0]*) continue ;; esac
+  [ "$ref" != "refs/heads/${workspace.branch}" ] || exit 1
+done
+`,
+      { mode: 0o755 },
+    );
+  const previous = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = xdg;
+  try {
+    await rm(join(workspace.root_path, ".pstdio", ".gitignore"));
+    await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+    await git(workspace.root_path, ["add", "-A"]);
+    await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+    const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+
+    const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      commitSha: await git(repo, ["rev-parse", "HEAD"]),
+      sourceSha,
+      cleanup: veto
+        ? { status: "failed", error: expect.stringContaining("branch cleanup did not complete") }
+        : { status: "succeeded" },
+    });
+    expect(existsSync(workspace.root_path)).toBe(false);
+    expect(await git(repo, ["branch", "--list", workspace.branch])).toBe(veto ? workspace.branch : "");
+  } finally {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = previous;
+  }
+});
+
 test("commits the exact workspace revision and keeps it available when cleanup fails", async () => {
   const { repo, workspace } = await newWorkspace("committed-merge");
   await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
