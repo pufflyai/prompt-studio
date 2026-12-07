@@ -2,7 +2,7 @@ import type { SessionMessage } from "@pstdio/sdk/extensions";
 import { AlertMessage, EmptyState } from "@pstdio/ui";
 import { ChatPanel } from "@pstdio/ui/chat-ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { createChatSession } from "../../extension-host/contributions/chat-session";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
 import type { NativeChatHostProps } from "./native-chat-host";
@@ -19,6 +19,13 @@ export default {
     ),
   ],
 };
+const paddedChatFrame = {
+  boxSizing: "border-box",
+  gap: "var(--ui-spacing)",
+  height: "100vh",
+  padding: "var(--pstdio-space-lg)",
+} satisfies CSSProperties;
+
 const composer = {
   emptyStateTitle: "No messages yet",
   emptyStateDescription: "Send a message to start this session.",
@@ -68,15 +75,7 @@ export const PendingSend = {
       return { session, acknowledgement };
     });
     return (
-      <div
-        className="dashboard-stack"
-        style={{
-          boxSizing: "border-box",
-          gap: "var(--ui-spacing)",
-          height: "100vh",
-          padding: "var(--pstdio-space-lg)",
-        }}
-      >
+      <div className="dashboard-stack" style={paddedChatFrame}>
         <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
           <SdkButton onClick={() => acknowledgement.resolve({})}>Accept send</SdkButton>
           <SdkButton onClick={() => acknowledgement.reject(new Error("Could not send the message"))}>
@@ -269,10 +268,7 @@ export const ReopenSession = () => {
     }),
   );
   return (
-    <div
-      className="dashboard-stack"
-      style={{ gap: "var(--ui-spacing)", height: "100vh", padding: "var(--pstdio-space-lg)" }}
-    >
+    <div className="dashboard-stack" style={paddedChatFrame}>
       <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
         <SdkButton disabled={!panelVisible} onClick={() => setOpen((current) => !current)}>
           {open ? "Close session" : "Reopen session"}
