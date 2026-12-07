@@ -13,7 +13,6 @@ export const landingSlotRecipe = defineSlotRecipe({
     "actionMenuButton",
     "mobileTitlebar",
     "sidebar",
-    "sidebarScroll",
     "sidebarRows",
     "sidebarHeading",
     "sidebarFooter",
@@ -98,7 +97,6 @@ export const landingSlotRecipe = defineSlotRecipe({
       py: "xs",
       bg: "bg.subtle",
     },
-    sidebarScroll: { flex: 1, minHeight: 0, width: "full" },
     sidebarRows: { display: "flex", flexDirection: "column", gap: "2xs" },
     sidebarHeading: {
       display: "flex",

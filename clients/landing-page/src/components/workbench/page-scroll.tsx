@@ -16,7 +16,7 @@ export const PageScroll = (props: PageScrollProps) => {
     if (pageKey) viewportRef.current?.scrollTo({ top: 0, left: 0 });
   }, [pageKey, viewportRef]);
   return (
-    <ScrollArea height="100%" width="100%" viewportRef={viewportRef}>
+    <ScrollArea style={{ height: "100%", width: "100%" }} viewportRef={viewportRef}>
       {children}
     </ScrollArea>
   );

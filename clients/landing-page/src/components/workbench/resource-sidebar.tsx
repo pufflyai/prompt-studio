@@ -46,7 +46,7 @@ export const ResourceSidebar = (props: ResourceSidebarProps) => {
 
   return (
     <Box as="nav" aria-label="Sections" css={styles.sidebar}>
-      <ScrollArea css={styles.sidebarScroll} showVerticalScrollbar={false}>
+      <ScrollArea style={{ flex: 1, minHeight: 0, width: "100%" }} showVerticalScrollbar={false}>
         <Box css={styles.sidebarRows}>
           {section === "studio" && <StudioSidebar page={page} />}
           <Suspense fallback={null}>
