@@ -14,12 +14,15 @@ import { workspaceMergeSnapshotSchema } from "./workspace-merge-receipts";
 import type { WorkspaceRecord } from "./workspace-provider-projection";
 
 const mergeTarget = (workspace: WorkspaceRecord | null) => {
-  const repo = workspace?.provider_ref_json?.data.sourceRoot;
+  const backing = workspace?.provider_ref_json?.data;
+  const repo = backing?.sourceRoot;
+  const worktreePath = backing?.worktreeRoot ?? workspace?.root_path;
   if (
     !workspace ||
     workspace.deleted_at ||
     workspace.provider_id !== "pstdio.worktree" ||
     typeof repo !== "string" ||
+    typeof worktreePath !== "string" ||
     workspace.provider_state !== "ready" ||
     workspace.execution_kind !== "local" ||
     !workspace.provider_capabilities_json.merge ||
@@ -30,7 +33,7 @@ const mergeTarget = (workspace: WorkspaceRecord | null) => {
       `Workspace cannot be merged: ${workspace?.workspace_shorthand ?? "workspace unavailable"}`,
     );
   }
-  return { repo, workspace, branch: workspace.branch, worktree: workspace.root_path };
+  return { repo, workspace, branch: workspace.branch, worktree: workspace.root_path, worktreePath };
 };
 
 const effect = async (run: () => Promise<void>) => {
@@ -60,11 +63,12 @@ export const mergeWorkspace = async (deps: WorkspaceMergeRouteDeps, initial: Wor
           ...current.workspace,
           anchors_json: current.workspace.anchors_json ?? [],
         });
+        const location = { workspace: snapshot, repo, worktreePath: current.worktreePath };
         const merged = await mergeWorkspaceCommit(repo, current.branch, snapshot.workspace_shorthand, {
-          prepare: (before) => receipts.prepare({ workspace: snapshot, repo, ...before }),
+          prepare: (before) => receipts.prepare({ ...location, ...before }),
           discard: (operation) => receipts.remove(snapshot.project_id, operation),
         });
-        const recorded = { workspace: snapshot, repo, ...merged };
+        const recorded = { ...location, ...merged };
         const recording = await effect(() => receipts.finalize(recorded));
         return { ...current, ...merged, recording, recorded };
       }),
@@ -88,8 +92,12 @@ export const mergeWorkspace = async (deps: WorkspaceMergeRouteDeps, initial: Wor
               throw new Error("The workspace changed after the merge.");
             if (await git(worktree, ["status", "--porcelain"]))
               throw new Error("The workspace has uncommitted changes.");
-            if ((await git(worktree, ["rev-parse", "HEAD"])) !== sourceSha)
-              throw new Error("The workspace advanced after the merge.");
+            const branchRef = `refs/heads/${branch}`;
+            if (
+              (await git(worktree, ["symbolic-ref", "-q", "HEAD"]).catch(() => undefined)) !== branchRef ||
+              (await git(repo, ["rev-parse", "--verify", branchRef])) !== sourceSha
+            )
+              throw new Error("The workspace branch changed after the merge.");
           },
         }),
       )
@@ -106,14 +114,14 @@ const sendMergeEvent = (
   allowLiveWorkspace: boolean,
 ) =>
   effect(async () => {
-    const { workspace, repo, sourceSha } = receipt;
+    const { workspace, repo, worktreePath, sourceSha } = receipt;
     const delivery = await fireExtensionEvent(
       deps,
       workspace.project_id,
       gitEvents.merged,
       {
         projectId: workspace.project_id,
-        worktreePath: workspace.root_path,
+        worktreePath,
         commitSha,
         sourceCommitSha: sourceSha,
         anchors: workspace.anchors_json,

@@ -26,13 +26,27 @@ export const mergeWorkspaceCommit = async (
   const sourceSha = await git(repo, ["rev-parse", "--verify", `refs/heads/${branch}^{commit}`]);
   const targetRef = await git(repo, ["symbolic-ref", "HEAD"]);
   const before = await git(repo, ["rev-parse", targetRef]);
+  const targetUnchanged = async () =>
+    (await git(repo, ["symbolic-ref", "HEAD"]).catch(() => undefined)) === targetRef &&
+    (await git(repo, ["rev-parse", "HEAD"]).catch(() => undefined)) === before;
   const operation = crypto.randomUUID();
   await receipt.prepare({ operation, sourceSha, before, targetRef });
+  if (!(await targetUnchanged()) || (await git(repo, ["status", "--porcelain"]))) {
+    await receipt.discard(operation);
+    throw new WorkspaceMergeError("The target checkout changed while preparing the merge. Try again.");
+  }
   const marker = `Pstdio-Merge: ${operation} ${sourceSha}`;
   const message = `workspace(${shorthand}): squash merge\n\n${marker}`;
   let mergeFailure: unknown;
   try {
-    await mergeWorktree({ repoRoot: repo, branch: sourceSha, squash: true, message });
+    await mergeWorktree({
+      repoRoot: repo,
+      branch: sourceSha,
+      target: targetRef.slice("refs/heads/".length),
+      expectedTarget: { ref: targetRef, commit: before },
+      squash: true,
+      message,
+    });
   } catch (error) {
     mergeFailure = error;
   }
@@ -52,7 +66,7 @@ export const mergeWorkspaceCommit = async (
   ) {
     return { operation, commitSha, sourceSha, before, targetRef };
   }
-  if (mergeFailure && (await git(repo, ["rev-parse", "HEAD"]).catch(() => undefined)) === before) {
+  if (mergeFailure && (await targetUnchanged())) {
     await git(repo, ["reset", "--merge"]);
     await receipt.discard(operation);
     throw new WorkspaceMergeError("Merge conflict", { cause: mergeFailure });
