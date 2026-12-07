@@ -1,3 +1,4 @@
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { ChatInput } from "../chat-ui/components/chat-input";
 import { createSerializedPromptState } from "../chat-ui/utils/editor-state";
@@ -52,3 +53,18 @@ export const CompactComposer = () => {
     />
   );
 };
+
+export const NoModelsAvailable = () => (
+  <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)" }}>
+    <Button data-size="xs">Before model picker</Button>
+    <HarnessModelMenu
+      agentOptions={[]}
+      selectedAgent=""
+      onSelectAgent={() => {}}
+      modelOptions={[]}
+      selectedModel=""
+      onSelectModel={() => {}}
+      size="xs"
+    />
+  </div>
+);

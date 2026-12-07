@@ -161,8 +161,14 @@ const menuSizing = (fixed: boolean, maxHeight: string) =>
 const SearchableMenuTrigger = ({ trigger, open }: { trigger: ReactNode; open?: boolean }) => {
   const explicitTooltip = isValidElement<TooltipProps>(trigger) && trigger.type === Tooltip ? trigger : null;
   const triggerContent = explicitTooltip?.props.children ?? trigger;
-  const menuTrigger = isValidElement(triggerContent) ? (
-    <MenuTrigger render={triggerContent} />
+  const menuTrigger = isValidElement<Pick<ComponentProps<typeof MenuTrigger>, "disabled" | "focusableWhenDisabled">>(
+    triggerContent,
+  ) ? (
+    <MenuTrigger
+      render={triggerContent}
+      disabled={triggerContent.props.disabled}
+      focusableWhenDisabled={triggerContent.props.focusableWhenDisabled}
+    />
   ) : (
     <MenuTrigger>{triggerContent}</MenuTrigger>
   );

@@ -48,3 +48,19 @@ test("existing workspace selection and extension harness icon retain composer pa
   await expect(preview.locator('[contenteditable="true"]')).toHaveText("Keep this draft");
   await preview.locator("body").screenshot({ path: info.outputPath("workspace-composer.png") });
 });
+
+test("an unavailable model picker has one focusable control with a reason", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/src/components/param-editor/harness-composer-controls.canvas.tsx#NoModelsAvailable",
+  );
+  const model = preview.getByRole("button", { name: "Select model", exact: true });
+  await expect(model).toHaveCount(1);
+  await expect(model).toBeDisabled();
+  await preview.getByRole("button", { name: "Before model picker" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(model).toBeFocused();
+  await expect(preview.getByRole("tooltip")).toHaveText("No models available");
+  await page.keyboard.press("ArrowDown");
+  await expect(preview.getByRole("menu")).toHaveCount(0);
+});

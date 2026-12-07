@@ -118,13 +118,14 @@ interface MenuTriggerButtonProps {
 
 const renderMenuTriggerButton = (props: MenuTriggerButtonProps) => {
   const { label, ariaLabel, disabled, icon: Icon, size } = props;
-  const button = (
+  return (
     <Button
       data-variant="ghost"
       data-size={size === "2xs" ? "xs" : size}
       className="pstdio-harness-field-trigger"
       aria-label={ariaLabel}
       disabled={disabled}
+      focusableWhenDisabled
     >
       {Icon ? (
         <span className="pstdio-harness-field-icon" aria-hidden>
@@ -135,7 +136,6 @@ const renderMenuTriggerButton = (props: MenuTriggerButtonProps) => {
       <ChevronDown size={14} aria-hidden />
     </Button>
   );
-  return disabled ? <div style={{ minWidth: 0 }}>{button}</div> : button;
 };
 
 export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
