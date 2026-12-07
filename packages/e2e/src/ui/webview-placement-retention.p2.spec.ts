@@ -12,12 +12,12 @@ const reattachWebview = (iframe: Locator) =>
     parent.insertBefore(element, next);
   });
 
-const interruptedLoads = [
-  { title: "returning to a webview left during load completes its first read", reattach: false },
-  { title: "returning during a replacement frame load completes its first read", reattach: true },
+const backgroundLoads = [
+  { title: "a retained webview completes its first read in the background", reattach: false },
+  { title: "a replacement frame completes its first read in the background", reattach: true },
 ];
 
-for (const { title, reattach } of interruptedLoads)
+for (const { title, reattach } of backgroundLoads)
   test(title, async ({ page, request }) => {
     const response = await request.post(`${uiOrigin}/v1/projects`, {
       data: folderProjectInput({ name: "Interrupted webview load" }),
@@ -49,7 +49,6 @@ for (const { title, reattach } of interruptedLoads)
         async (route) => {
           moduleRequested.resolve();
           await releaseModule.promise;
-          // Leaving can remove the browsing context that made this request.
           await route.continue().catch(() => undefined);
         },
         { times: 1 },
@@ -63,16 +62,16 @@ for (const { title, reattach } of interruptedLoads)
       await page.getByRole("option", { name: "Home", exact: true }).click();
       await expect(page).toHaveURL(/\/extensions\/pstdio\.home\/home$/);
       await expect(iframe).toBeHidden();
+      expect(loadingFrame!.isDetached()).toBe(false);
       releaseModule.resolve();
-      // Let the interrupted load settle before returning, so it cannot use the reopened viewer.
-      const closedViewer = "The calling viewer is no longer open";
-      await expect.poll(() => loadingFrame!.isDetached() || errors.includes(closedViewer)).toBe(true);
+      const savedCount = reattach ? 1 : 0;
+      await expect(counter).toHaveText(String(savedCount));
+      await expect(page).toHaveURL(/\/extensions\/pstdio\.home\/home$/);
 
       await page.goBack();
       await expect(page).toHaveURL(url);
-      expect(errors).not.toContain(closedViewer);
-      const savedCount = reattach ? 1 : 0;
-      await expect(counter).toHaveText(String(savedCount));
+      expect(loadingFrame!.isDetached()).toBe(false);
+      expect(errors).not.toContain("The calling viewer is no longer open");
       await increment.click();
       await expect(counter).toHaveText(String(savedCount + 1));
     } finally {

@@ -16,6 +16,7 @@ interface CreateDashboardExtensionWebviewAdaptersInput {
   projectId?: string;
   webviewId: string;
   textTarget?: NativeDocumentTarget;
+  isBackgroundRead?(commandId: string): boolean;
   workbench?: WorkbenchCore;
   placement?: WorkbenchPanelInstance;
   ownedPreferences?: Parameters<typeof createWorkbenchWebviewHostAdapters>[0]["ownedPreferences"];

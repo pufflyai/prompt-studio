@@ -2,8 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
 import { createWorkbench, getWorkbenchOperations } from "@pstdio/workbench";
-import { emptyWorkbenchExtensionMetadata, registerWorkbenchExtensionContributions } from "@pstdio/workbench/extensions";
-import { createFrameCommandAdapters, executeWebviewCommand } from "./extension-webview-command";
+import {
+  createWorkbenchWebviewHostAdapters,
+  emptyWorkbenchExtensionMetadata,
+  registerWorkbenchExtensionContributions,
+} from "@pstdio/workbench/extensions";
+import { createFrameCommandAdapters, executeWebviewCommand, isBackendReadCommand } from "./extension-webview-command";
 
 describe("executeWebviewCommand", () => {
   test("runs registered workbench commands in the host", async () => {
@@ -177,6 +181,89 @@ test("applies extension navigation once and preserves the webview response", asy
   });
   expect(navigations).toBe(1);
   expect(result).toBe(response);
+});
+
+test("a retained webview can read in the background without starting a write or opening another page", async () => {
+  const workbench = createWorkbench();
+  const extensionId = "example.notes";
+  const page = (id: string) => ({ kind: "page" as const, extensionId, id });
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  workbench.views.registerView({ id: "notes", title: "Notes", body: { kind: "react", render: () => null } });
+  for (const id of ["notes", "home", "details"])
+    workbench.pages.registerPage({
+      id,
+      ref: page(id),
+      title: id,
+      path: id,
+      modeId: "project",
+      main: { kind: "view", view: { kind: "view", id: "notes" }, cardinality: "one", presentation: "page" },
+      slots: [],
+    });
+  const navigate = (id: string) => workbench.pageLocations.navigate({ kind: "page", page: page(id) });
+  const projectId = "project";
+  const read = `${extensionId}.command.read`;
+  const write = `${extensionId}.command.write`;
+  const declarations = {
+    commands: [
+      { id: read, extensionId, title: "Read note" },
+      { id: write, extensionId, title: "Save note", mutating: true as const },
+    ],
+  };
+  const response = {
+    outcome: { status: "success", value: "note", navigationRequests: [{ kind: "page", page: page("details") }] },
+  };
+  const requests: string[] = [];
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  let hold = false;
+  try {
+    workbench.pageLocations.setProject(projectId);
+    navigate("notes");
+    const placement = workbench.pages.getContent()!;
+    const frame = createFrameCommandAdapters({
+      workbench,
+      projectId,
+      placement: placement.placementIdentity,
+      declarations: () => declarations,
+      clearError() {},
+      execute: async ({ commandId }) => {
+        requests.push(commandId);
+        if (hold) {
+          started.resolve();
+          await finish.promise;
+        }
+        return response;
+      },
+    });
+    const adapters = createWorkbenchWebviewHostAdapters({
+      workbench,
+      placement: { ...placement, instanceId: placement.widgetId, panelId: placement.contributionId, closable: false },
+      projectId,
+      extensionId,
+      isBackgroundRead: (commandId) => isBackendReadCommand(commandId, declarations),
+      executeCommand: frame.executeCommand,
+    });
+
+    navigate("home");
+    expect(await adapters.executeCommand({ commandId: read }, undefined)).toBe(response);
+    await expect(adapters.executeCommand({ commandId: write }, undefined)).rejects.toThrow("no longer open");
+    await adapters.navigation.open({ kind: "page", page: page("details") });
+    expect(workbench.pages.store.getState().location?.page).toEqual(page("home"));
+    expect(requests).toEqual([read]);
+
+    hold = true;
+    const pending = adapters.executeCommand({ commandId: read }, undefined);
+    await started.promise;
+    workbench.pageLocations.setProject("other");
+    workbench.pageLocations.setProject(projectId);
+    navigate("notes");
+    finish.resolve();
+    await expect(pending).rejects.toThrow("no longer open");
+    await expect(adapters.executeCommand({ commandId: read }, undefined)).rejects.toThrow("no longer open");
+    expect(requests).toEqual([read, read]);
+  } finally {
+    await workbench.dispose();
+  }
 });
 
 test("dashboard webviews receive structured command rejections", async () => {

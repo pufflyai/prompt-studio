@@ -1,4 +1,4 @@
-import type { ResourceRef, WebviewHostProps } from "@pstdio/sdk/extensions";
+import { type ResourceRef, type WebviewHostProps, workbenchCommands } from "@pstdio/sdk/extensions";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "@pstdio/workbench";
 import { createExtensionSlot, createWebviewCommandQueryAdapter } from "@pstdio/workbench/extensions";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
@@ -9,6 +9,7 @@ import { createDashboardCommandQueryReader } from "./webview-command-query-reade
 export const createDashboardWebviewCommandQueries = (input: {
   runtime: RuntimeCollections;
   queryScope: WebviewHostProps["queryScope"];
+  isBackgroundRead?(commandId: string): boolean;
   projectId: string;
   extensionId: string;
   extensionInstanceId?: string;
@@ -32,7 +33,9 @@ export const createDashboardWebviewCommandQueries = (input: {
     resource,
     input.source,
   ]);
-  const captured = workbench?.viewers.captureContext(input.placement?.placementIdentity);
+  const identity = input.placement?.placementIdentity;
+  const captured = workbench?.viewers.captureContext(identity);
+  const data = workbench?.viewers.captureDataContext(identity);
   const slot = createExtensionSlot({
     id: webviewId,
     kind: input.slotKind ?? "panel",
@@ -48,13 +51,20 @@ export const createDashboardWebviewCommandQueries = (input: {
     events: input.events,
     workbench,
     captureRead: reader.captureRead,
-    requireCurrent() {
+    requireCurrent(request) {
       reader.assertAuthority();
-      if (
-        workbench &&
-        (workbench.pages.store.getState().projectId !== projectId || captured?.isViewerCurrent?.() === false)
-      )
+      if (!workbench) return;
+      if (workbench.pages.store.getState().projectId !== projectId)
         throw new Error("The calling viewer is no longer open");
+      if (captured?.isViewerCurrent?.() !== false) return;
+      const commandId = request.operation === "close" ? undefined : request.command.commandId;
+      if (
+        data?.isViewerCurrent?.() &&
+        commandId &&
+        (input.isBackgroundRead?.(commandId) || commandId === workbenchCommands.recentResources.id)
+      )
+        return;
+      throw new Error("The calling viewer is no longer open");
     },
   });
 };

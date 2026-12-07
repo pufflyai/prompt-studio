@@ -28,6 +28,11 @@ Pass the frame's stable `hostEvents` publisher to the adapters. The factory owns
 signals and the stream manager. Disconnect aborts pending commands and streams. Recreating the
 adapters during a React render keeps the stream manager for that publisher.
 
+The dashboard lets retained pages finish declared command reads after leaving the layout.
+The read stays bound to the calling placement, project, and resource. When a background
+read returns a navigation request, the caller must be visible to open it. This follows
+RB 4.A.5.7.
+
 A stream preserves its final command outcome. It never retries a disconnected command. A
 frame accepts at most 16 active streams and 8 MiB of unread data; acknowledgements release
 buffer capacity. These limits apply to all hosts.

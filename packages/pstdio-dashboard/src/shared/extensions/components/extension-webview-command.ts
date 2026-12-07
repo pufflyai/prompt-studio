@@ -26,9 +26,19 @@ interface ExecuteWebviewCommandInput extends ExtensionCommandInput {
   workbench?: WorkbenchCore;
   projectId?: string;
 }
+export const isBackendReadCommand = (commandId: string, metadata: ExecuteWebviewCommandInput["declarations"]) =>
+  commandId.includes(".command.") &&
+  metadata?.commands.some((entry) => entry.id === commandId && !entry.mutating) === true;
+
 export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) => {
   const { commandId, executeExtensionCommand, metadata, params, workspaceId, resource, slot, workbench } = input;
   if (input.isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
+  const canPresent = () =>
+    input.isViewerCurrent?.() !== false &&
+    (!workbench ||
+      !input.placement ||
+      !isBackendReadCommand(commandId, input.declarations) ||
+      workbench.viewers.isViewerPresented(input.placement));
   const isExtensionCommand = commandId.includes(".command.");
   if (!isExtensionCommand && workbench?.commands.getCommand(commandId)) {
     const value = await workbench.commands.executeCommand(commandId, params, {
@@ -51,7 +61,7 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
         {
           placement: input.placement,
           signal,
-          isViewerCurrent: input.isViewerCurrent,
+          isViewerCurrent: canPresent,
           onNavigationCommit: input.onNavigationCommit,
         },
       );

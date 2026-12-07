@@ -22,7 +22,7 @@ import {
   viewerResourceKey,
 } from "./displayed-viewers";
 import { replaceMainViewerTab } from "./replace-main-viewer-tab";
-import { retainedViewerSource } from "./retained-viewer-source";
+import { retainedStaticViewerSource, retainedViewerSource } from "./retained-viewer-source";
 import { createViewerCaptures } from "./viewer-captures";
 import { replaceViewerHost } from "./viewer-host-continuity";
 import { captureViewerMenuHosts } from "./viewer-menu-host-continuity";
@@ -32,6 +32,9 @@ import { viewerTargetBinding } from "./viewer-target-binding";
 
 export interface WorkbenchViewerController {
   captureContext(identity?: PlacementIdentity): NavigationInvocationContext;
+  /** A mounted frame may read from its retained page after that page leaves the layout. */
+  captureDataContext(identity?: PlacementIdentity): NavigationInvocationContext;
+  isViewerPresented(identity: PlacementIdentity): boolean;
   /** A bridge must reconnect when a visible placement is reopened with the same identity. */
   getOpenGeneration(identity: PlacementIdentity): number | undefined;
   capture(
@@ -222,19 +225,31 @@ const viewerInvocationCurrent = (core: WorkbenchCore, request: ViewerChange, con
 };
 
 export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore) => {
-  const captures = createViewerCaptures(
+  const openSource = (core: WorkbenchCore, identity: PlacementIdentity) =>
+    currentViewerSource(core, identity) ?? retainedViewerSource(core, identity);
+  const captures = createViewerCaptures(resolveCore, openSource);
+  const dataCaptures = createViewerCaptures(
     resolveCore,
-    (core, identity) => currentViewerSource(core, identity) ?? retainedViewerSource(core, identity),
+    (core, identity) => openSource(core, identity) ?? retainedStaticViewerSource(core, identity),
   );
+  const captureContext = (capture: typeof captures.capture, identity?: PlacementIdentity) => {
+    const core = resolveCore();
+    return {
+      viewer: identity,
+      projectId: core.pages.store.getState().projectId,
+      removalVersion: core.resources.getRemovalVersion(),
+      ...(identity ? { isViewerCurrent: capture(identity)?.isCurrent ?? (() => false) } : {}),
+    };
+  };
   const controller: WorkbenchViewerController = {
-    captureContext(identity) {
+    captureContext: (identity) => captureContext(captures.capture, identity),
+    captureDataContext: (identity) => captureContext(dataCaptures.capture, identity),
+    isViewerPresented(identity) {
       const core = resolveCore();
-      return {
-        viewer: identity,
-        projectId: core.pages.store.getState().projectId,
-        removalVersion: core.resources.getRemovalVersion(),
-        ...(identity ? { isViewerCurrent: captures.capture(identity)?.isCurrent ?? (() => false) } : {}),
-      };
+      const source = currentViewerSource(core, identity);
+      if (!source || !core.shell.getPanelPolicy(source.region).open) return false;
+      if (core.pages.getContent()?.widgetId === source.widget.widgetId) return true;
+      return core.layout.getActivePanel(source.region)?.instanceId === source.widget.widgetId;
     },
     getOpenGeneration(identity) {
       return captures.capture(identity)?.generation;
@@ -303,5 +318,11 @@ export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore
       });
     },
   };
-  return { controller, dispose: captures.dispose };
+  return {
+    controller,
+    dispose() {
+      captures.dispose();
+      dataCaptures.dispose();
+    },
+  };
 };

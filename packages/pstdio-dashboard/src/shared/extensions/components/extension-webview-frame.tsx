@@ -36,7 +36,7 @@ import {
 } from "../webview-service-adapters";
 import { createDashboardWebviewServiceQueries } from "../webview-service-queries";
 import { getCachedDashboardExtensionMetadata } from "../workbench-extension-contributions";
-import { createFrameCommandAdapters, webviewCommandSlot } from "./extension-webview-command";
+import { createFrameCommandAdapters, isBackendReadCommand, webviewCommandSlot } from "./extension-webview-command";
 import { BridgedWebviewSurface, StaticWebviewSurface, type WebviewDescriptor } from "./extension-webview-surfaces";
 import { PausedExtensionView } from "./paused-extension-view";
 import { useWebviewConnection } from "./use-webview-connection";
@@ -73,9 +73,6 @@ const webviewOwnerKey = (props: ExtensionWebviewFrameProps, installedExtensionId
     props.webview?.moduleUrl,
   ]);
 
-const shouldDeferWebviewLoad = (props: ExtensionWebviewFrameProps, viewerGeneration?: number) =>
-  props.visible === false && props.placement?.placementIdentity !== undefined && viewerGeneration === undefined;
-
 const currentLocale = () => i18n.resolvedLanguage ?? i18n.language ?? "en";
 const useWebviewLocale = () => {
   const [locale, setLocale] = useState(currentLocale);
@@ -90,10 +87,10 @@ export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const identity = props.placement?.placementIdentity;
   const connection = useWebviewConnection(props.workbench, identity, props.visible);
   // The mounted surface stays warm while its adapters follow the current viewer generation.
-  return <ActiveExtensionWebviewFrame key={connection.key} {...props} viewerGeneration={connection.generation} />;
+  return <ActiveExtensionWebviewFrame key={connection.key} {...props} />;
 };
 
-const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewerGeneration?: number }) => {
+const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const owner = getRuntimeCollections();
   const queryScope = useDashboardQueryScope();
   const { extensionId, extensionInstanceId, installName, projectId, resource, terminal, title, webview, webviewId } =
@@ -134,9 +131,12 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
     ? resolveLocalizableString(webview.title, extensionId, undefined, owner, projectId)
     : (title ?? "Extension view");
   const translations = getExtensionTranslationContext(extensionId, locale, owner, projectId);
+  const declarations = () => getCachedDashboardExtensionMetadata(projectId, owner);
+  const isBackgroundRead = (commandId: string) => isBackendReadCommand(commandId, declarations());
   const commandQueries = projectId
     ? createDashboardWebviewCommandQueries({
         runtime: owner,
+        isBackgroundRead,
         queryScope,
         projectId,
         extensionId,
@@ -175,7 +175,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
         placement: props.placement?.placementIdentity,
         resource: resource ?? props.placement?.resource,
         slot: webviewCommandSlot({ projectId, webviewId, slotKind: props.slotKind }),
-        declarations: () => getCachedDashboardExtensionMetadata(projectId, owner),
+        declarations,
         clearError,
         execute: ({ commandId, ...body }, signal) =>
           executeCommand.mutateAsync({ signal, commandId, body: { ...body, source: "dashboard" } }),
@@ -210,6 +210,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
     workbench: props.workbench,
     placement: props.placement,
     textTarget: props.textTarget,
+    isBackgroundRead,
     ownedPreferences: createDashboardOwnedPreferences({
       runtime: owner,
       projectId,
@@ -257,7 +258,6 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
       <BridgedWebviewSurface
         key={JSON.stringify([view.id, view.webview.runtimeUrl, view.webview.moduleUrl])}
         visible={props.visible}
-        deferLoad={shouldDeferWebviewLoad(props, props.viewerGeneration)}
         workbench={props.workbench}
         sizing={props.sizing}
         loading={props.loading}
