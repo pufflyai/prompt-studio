@@ -22,7 +22,7 @@ const update = () => ({
   blobIds: [],
 });
 
-/** Appends `count` updates, ten at a time, and returns the last sequence. */
+/** Appends `count` updates, ten at a time. */
 const appendUpdates = async (
   sync: ReturnType<typeof fixture.open>["sync"],
   address: ReturnType<typeof document>,

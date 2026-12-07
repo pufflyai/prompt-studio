@@ -16,7 +16,7 @@ export interface RelayLimits {
   accountQuotaBytes: number;
   /** Update bytes returned by one read. Clients read again while `more` is true. */
   maxReadBytes: number;
-  /** Time one read spends fetching update payloads before it returns a shorter page. */
+  /** Time one read may take before it stops fetching update payloads and returns a shorter page. */
   readBudgetMs: number;
   /** Requests and live messages per device. */
   requestsPerSecond: number;

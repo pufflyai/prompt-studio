@@ -88,7 +88,7 @@ the last update it includes. The relay accepts it only if that base is still cur
 devices cannot replace each other's work (R18). A retry of the current state succeeds again.
 
 Reading returns the current latest state's metadata, including its encrypted summary, and up
-to 1,000 updates, 8 MiB, or 10 seconds of payload fetching after `after`. Read again while `more`
+to 1,000 updates, 8 MiB, or what it can fetch in 10 seconds after `after`. Read again while `more`
 is true. When the relay already removed updates the client still needs, the read answers
 `state-required`, and the client downloads the latest state and reads the updates after its `through`.
 
@@ -146,7 +146,7 @@ Operators set limits through environment variables. Defaults are in `services/re
 | `RELAY_MAX_LIVE_CALLS` | 128 active calls involving one connection |
 | `RELAY_ACCOUNT_QUOTA_BYTES` | 50 GiB |
 | `RELAY_MAX_READ_BYTES` | 8 MiB |
-| `RELAY_READ_BUDGET_MS` | 10,000 ms of payload fetching per read |
+| `RELAY_READ_BUDGET_MS` | 10,000 ms per read, after which it stops fetching update payloads |
 | `RELAY_REQUESTS_PER_SECOND` and `RELAY_REQUEST_BURST` | 50 per second, bursts of 500, per device |
 | `DATABASE_POOL_MAX` | 2 connections in each of the relay's three PostgreSQL pools, and 4 in the account manager's pool |
 
