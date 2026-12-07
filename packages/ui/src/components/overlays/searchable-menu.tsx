@@ -24,11 +24,11 @@ import { ListRow } from "@/components/list-row/list-row";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip, type TooltipProps } from "@/components/primitives/tooltip";
 import { useLegacyDialogEscape } from "@/utils/legacy-dialog-escape";
-import { useUiPortalContainer } from "@/utils/ui-scope";
 import { useScopedOpen } from "@/utils/use-scoped-open";
 import { SearchableMenuInput } from "./searchable-menu-input";
 import { SearchableMenuRow } from "./searchable-menu-row";
 import { TriggerTooltip } from "./trigger-tooltip";
+import { useSearchableMenuContainer } from "./use-searchable-menu-container";
 import "./searchable-menu.css";
 
 type MenuContentProps = ComponentProps<typeof MenuContent>;
@@ -242,7 +242,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
   const inputRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [controller] = useState(() => createMenuController());
-  const scopeContainer = useUiPortalContainer();
+  const { container, inlineOutlet } = useSearchableMenuContainer(portalled, portalContainer);
   const [side, align] = (positioning?.placement ?? "bottom-start").split("-") as [
     MenuContentProps["side"],
     MenuContentProps["align"],
@@ -357,7 +357,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     <Menu
       controller={controller}
       open={scope.open}
-      container={portalled ? (portalContainer?.current ?? scopeContainer) : null}
+      container={container}
       onOpenChange={(nextOpen, details) => {
         if (!nextOpen && details.reason === "focus-out") {
           onFocusOutside?.({ preventDefault: details.cancel, originalEvent: details.event });
@@ -366,6 +366,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
       }}
     >
       <SearchableMenuTrigger trigger={trigger} open={scope.open} />
+      {inlineOutlet}
       <MenuContent
         ref={contentRef}
         className="pstdio-searchable-menu"
