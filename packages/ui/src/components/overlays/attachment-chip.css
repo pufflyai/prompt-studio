@@ -1,0 +1,40 @@
+.pstdio-attachment-chip[data-slot="badge"] {
+  min-inline-size: 0;
+  gap: var(--pstdio-space-2xs);
+  padding-inline-end: var(--pstdio-space-2xs);
+  font-size: var(--pstdio-font-caption);
+}
+
+.pstdio-attachment-name {
+  min-inline-size: 0;
+  max-inline-size: 11.25rem;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstdio-attachment-preview {
+  display: inline-flex;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pstdio-attachment-preview:focus-visible {
+  outline: var(--pstdio-focus-width) solid var(--ui-ring);
+}
+
+.pstdio-attachment-size {
+  color: var(--pstdio-fg-disabled);
+}
+
+.pstdio-attachment-chip > button[data-icon="true"] {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  padding: 0;
+  flex: none;
+}

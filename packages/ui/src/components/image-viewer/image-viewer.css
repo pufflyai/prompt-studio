@@ -1,0 +1,84 @@
+.pstdio-image-viewer[data-slot="popover-content"] {
+  inline-size: min(30rem, calc(100vw - 2rem));
+  max-inline-size: var(--available-width);
+  padding: 0;
+  overflow: hidden;
+  background: var(--ui-background);
+}
+
+.pstdio-image-viewer-slide {
+  position: relative;
+  display: grid;
+  place-items: center;
+  block-size: min(22.5rem, 60vh);
+  background: var(--ui-muted);
+}
+
+.pstdio-image-viewer-slide > img {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  object-fit: contain;
+}
+
+.pstdio-image-viewer-failed {
+  display: grid;
+  place-items: center;
+  gap: var(--pstdio-space-xs);
+  color: var(--pstdio-fg-disabled);
+  font-size: var(--pstdio-font-caption);
+}
+
+.pstdio-image-viewer-caption {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  padding: var(--pstdio-space-xs) var(--pstdio-space-md);
+  overflow: hidden;
+  background: linear-gradient(transparent, rgb(0 0 0 / 70%));
+  color: white;
+  font-size: var(--pstdio-font-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pstdio-image-viewer-carousel {
+  position: relative;
+}
+
+.pstdio-image-viewer-carousel [data-slot="carousel-content"] {
+  gap: 0;
+}
+
+.pstdio-image-viewer-navigation {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: var(--pstdio-space-xs);
+  display: flex;
+  justify-content: space-between;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.pstdio-image-viewer-navigation > button,
+.pstdio-image-viewer-position {
+  background: rgb(0 0 0 / 60%);
+  color: white;
+}
+
+.pstdio-image-viewer-navigation > button {
+  pointer-events: auto;
+}
+
+.pstdio-image-viewer-navigation > button[aria-disabled="true"]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pstdio-image-viewer-position {
+  position: absolute;
+  inset-block-start: var(--pstdio-space-xs);
+  inset-inline-end: var(--pstdio-space-xs);
+  padding-inline: var(--pstdio-space-xs);
+  border-radius: var(--ui-radius);
+  font-size: var(--pstdio-font-caption);
+}

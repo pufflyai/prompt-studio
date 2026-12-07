@@ -1,7 +1,9 @@
-import { Badge, chakra, IconButton, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ImageViewer } from "@/components/image-viewer/image-viewer";
+import { Chip } from "@/components/primitives/chip";
+import "./attachment-chip.css";
 
 export interface AttachmentChipProps {
   file: File;
@@ -37,29 +39,30 @@ export const AttachmentChip = (props: AttachmentChipProps) => {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  const name = (
-    <Text as="span" textStyle="label/XS/medium" lineClamp={1} maxW="180px">
-      {file.name}
-    </Text>
-  );
+  const name = <span className="pstdio-attachment-name">{file.name}</span>;
 
   return (
-    <Badge variant="chip" gap="2xs" pr="2xs">
+    <Chip className="pstdio-attachment-chip">
       {previewUrl ? (
         <ImageViewer images={[{ src: previewUrl, alt: file.name }]} placement="top">
-          <chakra.button type="button" cursor="pointer" minW="0" display="inline-flex">
+          <button type="button" className="pstdio-attachment-preview">
             {name}
-          </chakra.button>
+          </button>
         </ImageViewer>
       ) : (
         name
       )}
-      <Text as="span" textStyle="label/XS/regular" color="fg.subtle">
-        {formatSize(file.size)}
-      </Text>
-      <IconButton size="2xs" variant="ghost" aria-label={removeLabel} disabled={disabled} onClick={onRemove}>
-        <X size={12} />
-      </IconButton>
-    </Badge>
+      <span className="pstdio-attachment-size">{formatSize(file.size)}</span>
+      <Button
+        data-size="xs"
+        data-variant="ghost"
+        data-icon="true"
+        aria-label={removeLabel}
+        disabled={disabled}
+        onClick={onRemove}
+      >
+        <X size={12} aria-hidden />
+      </Button>
+    </Chip>
   );
 };

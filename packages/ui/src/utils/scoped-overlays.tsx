@@ -1,40 +1,22 @@
 import { Dialog, Menu, mergeRefs, Popover, useMenu, useMenuContext, usePopoverContext } from "@chakra-ui/react";
-import { createContext, forwardRef, useContext, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { createContext, forwardRef, useContext, useRef, useState } from "react";
 import { TriggerTooltip } from "../components/overlays/trigger-tooltip";
+import { LegacyDialogEscapeContext, type LegacyOverlayEscape, useLegacyDialogEscape } from "./legacy-dialog-escape";
 import { MenuContent } from "./menu-content";
 import { OverlayTriggerContext, useOverlayTriggerId, useOverlayTriggerRef } from "./overlay-trigger";
 import { PortalContainerContext, usePortalPositioning } from "./portal-container";
-import { useUiScope, useUiScopeViewActivity } from "./ui-scope";
+import { useUiScope } from "./ui-scope";
 import { useScopedOpen } from "./use-scoped-open";
 
 export { ScopedTooltip } from "./scoped-tooltip";
 
-type PopoverEscape = (event: KeyboardEvent) => boolean;
-const DialogEscapeContext = createContext<Set<PopoverEscape> | null>(null);
 const PopoverEscapeContext = createContext<Pick<Popover.RootProps, "closeOnEscape" | "onEscapeKeyDown"> | null>(null);
 
-export const useLegacyDialogEscape = (open: boolean, handleEscape: PopoverEscape) => {
-  const owner = useContext(DialogEscapeContext);
-  const scope = useUiScope();
-  const activity = useUiScopeViewActivity();
-  const dismiss = useEffectEvent(handleEscape);
-  const active = (scope?.active ?? true) && activity.active;
-
-  useLayoutEffect(() => {
-    if (!owner || !open || !active) return;
-    const delegate = (event: KeyboardEvent) => dismiss(event);
-    owner.add(delegate);
-    return () => {
-      owner.delete(delegate);
-    };
-  }, [active, owner, open]);
-};
-
 const DialogRoot = (props: Dialog.RootProps) => {
-  const [popovers] = useState(() => new Set<PopoverEscape>());
+  const [popovers] = useState(() => new Set<LegacyOverlayEscape>());
   return (
     <PortalContainerContext value={undefined}>
-      <DialogEscapeContext value={popovers}>
+      <LegacyDialogEscapeContext value={popovers}>
         <Dialog.Root
           {...useScopedOpen(props)}
           onEscapeKeyDown={(event) => {
@@ -43,14 +25,14 @@ const DialogRoot = (props: Dialog.RootProps) => {
             props.onEscapeKeyDown?.(event);
           }}
         />
-      </DialogEscapeContext>
+      </LegacyDialogEscapeContext>
     </PortalContainerContext>
   );
 };
 const DialogRootProvider = (props: Dialog.RootProviderProps) => (
-  <DialogEscapeContext value={null}>
+  <LegacyDialogEscapeContext value={null}>
     <Dialog.RootProvider {...props} />
-  </DialogEscapeContext>
+  </LegacyDialogEscapeContext>
 );
 const DialogContent = forwardRef<HTMLDivElement, Dialog.ContentProps>((props, ref) => {
   const container = useRef<HTMLDivElement>(null);

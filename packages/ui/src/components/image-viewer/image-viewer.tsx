@@ -1,8 +1,17 @@
-import { Box, Carousel, IconButton, Image, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+  CarouselViewport,
+} from "@ui-sdk/react/carousel";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { isValidElement, type ReactNode, useState } from "react";
+import { useScopedPopover } from "@/utils/use-scoped-popover";
+import "./image-viewer.css";
 
 export interface ImageViewerImage {
   src: string;
@@ -18,148 +27,87 @@ export interface ImageViewerProps {
   placement?: "bottom-start" | "bottom" | "top" | "right-start";
 }
 
-const SLIDE_HEIGHT = "min(360px, 60vh)";
-
-const ImageViewerSlide = (props: { image: ImageViewerImage }) => {
-  const { image } = props;
+const ImageViewerSlide = ({ image }: { image: ImageViewerImage }) => {
   const [failed, setFailed] = useState(false);
   return (
-    <Box position="relative" height={SLIDE_HEIGHT} bg="bg.muted" display="grid" placeItems="center">
+    <div className="pstdio-image-viewer-slide">
       {failed ? (
-        <div
-          style={{
-            color: "var(--pstdio-fg-disabled)",
-            display: "grid",
-            placeItems: "center",
-            gap: "var(--pstdio-space-xs)",
-          }}
-        >
-          <ImageOff size={20} />
-          <Text textStyle="label/XS/regular">
-            {image.alt ? `${image.alt} could not be loaded` : "Image could not be loaded"}
-          </Text>
-        </div>
+        <p className="pstdio-image-viewer-failed">
+          <ImageOff size={20} aria-hidden />
+          {image.alt ? `${image.alt} could not be loaded` : "Image could not be loaded"}
+        </p>
       ) : (
-        <Image
-          src={image.src}
-          alt={image.alt ?? ""}
-          maxW="full"
-          maxH="full"
-          objectFit="contain"
-          draggable={false}
-          onError={() => setFailed(true)}
-        />
+        <img src={image.src} alt={image.alt ?? ""} draggable={false} onError={() => setFailed(true)} />
       )}
       {image.alt && !failed ? (
-        <Text
-          position="absolute"
-          insetX="0"
-          bottom="0"
-          paddingX="sm"
-          paddingY="xs"
-          textStyle="label/XS/regular"
-          color="white"
-          bgGradient="to-t"
-          gradientFrom="blackAlpha.700"
-          gradientTo="transparent"
-          truncate
-        >
+        <span className="pstdio-image-viewer-caption" aria-hidden>
           {image.alt}
-        </Text>
+        </span>
       ) : null}
-    </Box>
+    </div>
   );
 };
 
-const navButtonProps = {
-  size: "xs",
-  variant: "solid",
-  colorPalette: "gray",
-  bg: "blackAlpha.600",
-  color: "white",
-  _hover: { bg: "blackAlpha.800" },
-  _disabled: { opacity: 0, pointerEvents: "none" },
-} as const;
-
-/** Several images, one at a time, using the Chakra carousel: previous/next controls, dragging and a position counter. */
-const ImageViewerCarousel = (props: { images: ImageViewerImage[]; initialIndex: number }) => {
-  const { images, initialIndex } = props;
-  return (
-    <Carousel.Root slideCount={images.length} defaultPage={initialIndex} gap="0" allowMouseDrag>
-      <Carousel.ItemGroup gap="0">
-        {images.map((image, index) => (
-          <Carousel.Item key={`${image.src}-${index}`} index={index}>
-            <ImageViewerSlide image={image} />
-          </Carousel.Item>
-        ))}
-      </Carousel.ItemGroup>
-      <Carousel.Control
-        position="absolute"
-        width="auto"
-        insetX="xs"
-        top="50%"
-        transform="translateY(-50%)"
-        justifyContent="space-between"
-        pointerEvents="none"
-      >
-        <Carousel.PrevTrigger asChild>
-          <IconButton aria-label="Previous image" pointerEvents="auto" {...navButtonProps}>
-            <ChevronLeft />
-          </IconButton>
-        </Carousel.PrevTrigger>
-        <Carousel.NextTrigger asChild>
-          <IconButton aria-label="Next image" pointerEvents="auto" {...navButtonProps}>
-            <ChevronRight />
-          </IconButton>
-        </Carousel.NextTrigger>
-      </Carousel.Control>
-      <Carousel.ProgressText
-        position="absolute"
-        top="xs"
-        insetInlineEnd="xs"
-        paddingX="xs"
-        borderRadius="xs"
-        bg="blackAlpha.600"
-        color="white"
-        textStyle="label/XS/medium"
-      />
-    </Carousel.Root>
-  );
-};
+const ImageViewerCarousel = ({ images, initialIndex }: { images: ImageViewerImage[]; initialIndex: number }) => (
+  <Carousel aria-label="Images" defaultPage={initialIndex + 1} className="pstdio-image-viewer-carousel">
+    {({ page }) => (
+      <>
+        <CarouselViewport>
+          <CarouselContent>
+            {images.map((image, index) => (
+              <CarouselItem key={`${image.src}-${index}`}>
+                <ImageViewerSlide image={image} />
+              </CarouselItem>
+            ))}
+          </CarouselContent>
+        </CarouselViewport>
+        <div className="pstdio-image-viewer-navigation">
+          <CarouselPrevious aria-label="Previous image" render={<Button data-size="xs" data-icon="true" />}>
+            <ChevronLeft size={14} aria-hidden />
+          </CarouselPrevious>
+          <CarouselNext aria-label="Next image" render={<Button data-size="xs" data-icon="true" />}>
+            <ChevronRight size={14} aria-hidden />
+          </CarouselNext>
+        </div>
+        <span className="pstdio-image-viewer-position" aria-live="polite">
+          {page} / {images.length}
+        </span>
+      </>
+    )}
+  </Carousel>
+);
 
 /** The viewer's body: one image, or a carousel starting at `initialIndex`. */
 export const ImageViewerContent = (props: { images: ImageViewerImage[]; initialIndex?: number }) => {
   const { images, initialIndex = 0 } = props;
+  if (images.length === 0) return null;
   if (images.length === 1) return <ImageViewerSlide image={images[0]!} />;
-  return <ImageViewerCarousel images={images} initialIndex={Math.min(initialIndex, images.length - 1)} />;
+  return <ImageViewerCarousel images={images} initialIndex={Math.max(0, Math.min(initialIndex, images.length - 1))} />;
 };
 
-/**
- * The shared image viewer: a popover without padding that shows one image, or a carousel for
- * several. Use it wherever a thumbnail opens a larger image.
- */
+/** Open a larger image or a gallery at the triggering thumbnail. */
 export const ImageViewer = (props: ImageViewerProps) => {
   const { images, initialIndex = 0, children, placement = "bottom-start" } = props;
+  const { popover, contentRef } = useScopedPopover();
   if (images.length === 0) return <>{children}</>;
+  const side = { "bottom-start": "bottom", bottom: "bottom", top: "top", "right-start": "right" } as const;
   return (
-    <Popover.Root positioning={{ placement, offset: { mainAxis: 6 } }} lazyMount unmountOnExit>
-      <Popover.Trigger asChild>{children}</Popover.Trigger>
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content
-            width="min(480px, calc(100vw - 32px))"
-            padding="0"
-            overflow="hidden"
-            background="bg"
-            data-testid="image-viewer"
-            // Portaled content still bubbles React events to the trigger's ancestors, such as a table row.
-            onClick={(event) => event.stopPropagation()}
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            <ImageViewerContent images={images} initialIndex={initialIndex} />
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover.Root>
+    <Popover {...popover}>
+      {isValidElement(children) ? <PopoverTrigger render={children} /> : <PopoverTrigger>{children}</PopoverTrigger>}
+      <PopoverContent
+        ref={contentRef}
+        aria-label="Image preview"
+        side={side[placement]}
+        align={placement.endsWith("-start") ? "start" : "center"}
+        sideOffset={6}
+        className="pstdio-image-viewer"
+        data-testid="image-viewer"
+        // Portaled content still bubbles React events to the trigger's ancestors, such as a table row.
+        onClick={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <ImageViewerContent images={images} initialIndex={initialIndex} />
+      </PopoverContent>
+    </Popover>
   );
 };
