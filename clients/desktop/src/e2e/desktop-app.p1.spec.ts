@@ -4,7 +4,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { _electron as electron, expect, type Page, test } from "@playwright/test";
+import { type ElectronApplication, _electron as electron, expect, type Page, test } from "@playwright/test";
 import type { RuntimeDescriptor } from "pstdio/runtime";
 import { removeTestDirectory } from "../testing/remove-test-directory";
 import { expectClipboardPermissions } from "./clipboard-permissions";
@@ -77,6 +77,31 @@ const desktopPublicMethods = [
   "takeUpdateNotice",
   "takeWindowLaunch",
 ];
+
+const expectFileManagerReveal = (electronApp: ElectronApplication, window: Page, path: string) =>
+  test.step("reveals a local file from the workbench through the native file manager", async () => {
+    writeFileSync(path, "Report");
+    await electronApp.evaluate(({ shell }) => {
+      const revealed: string[] = [];
+      const showItemInFolder = shell.showItemInFolder;
+      Reflect.set(globalThis, "finishFileReveal", () => {
+        shell.showItemInFolder = showItemInFolder;
+        return revealed;
+      });
+      shell.showItemInFolder = (target) => {
+        revealed.push(target);
+      };
+    });
+    const reveal = (target: string) => (globalThis as unknown as Window).promptStudioDesktop.revealInFinder(target);
+    let revealed: string[];
+    try {
+      await expect(window.evaluate(reveal, "report.md")).rejects.toThrow("A valid absolute path is required.");
+      await window.evaluate(reveal, path.replaceAll("\\", "/"));
+    } finally {
+      revealed = await electronApp.evaluate(() => Reflect.get(globalThis, "finishFileReveal")());
+    }
+    expect(revealed).toEqual([path]);
+  });
 
 const expectSharedPreferences = (window: Page, page: Page) =>
   test.step("shares concurrent preference changes across workbench windows", async () => {
@@ -219,6 +244,7 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
     await focusWorkbench(electronApp, window);
     await expectClipboardPermissions(electronApp, window);
     await expectNativeWindowActions(electronApp, window, lifecycle);
+    await expectFileManagerReveal(electronApp, window, join(home, "Local report.md"));
     await test.step("keeps the workbench viewport inside the resized native content", async () => {
       for (const size of [
         { width: 1600, height: 1000 },
