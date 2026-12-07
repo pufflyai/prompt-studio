@@ -17,7 +17,7 @@ export const workbenchBackgrounds = {
 
 const workbenchRegionBackgrounds = {
   nav: workbenchBackgrounds.main,
-  activity: workbenchBackgrounds.main,
+  activity: "transparent",
   sidenav: workbenchBackgrounds.sidenav,
   "main-header": workbenchBackgrounds.main,
   "main-left-menu": workbenchBackgrounds.main,

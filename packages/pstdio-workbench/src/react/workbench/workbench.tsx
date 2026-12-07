@@ -184,6 +184,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
         collapsed={fullscreen.active || !showSidenav || !sidenavOpen}
         resizable={sidenavPolicy.resizable}
         collapsible={sidenavPolicy.canClose && sidenavCollapsible}
+        reopenOnDrag={!fullscreen.active && showSidenav && sidenavPolicy.canOpen}
         defaultSizePx={sidenavSize.defaultPx}
         minSizePx={sidenavSize.minPx}
         maxSizePx={sidenavSize.maxPx}

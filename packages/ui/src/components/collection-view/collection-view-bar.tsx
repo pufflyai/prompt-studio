@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Icon, Stack } from "@chakra-ui/react";
+import { Badge, Box, Button, HStack, Icon, Stack } from "@chakra-ui/react";
 import { ListFilter, RotateCcw } from "lucide-react";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
@@ -61,7 +61,11 @@ const CountButton = (props: CountButtonProps) => {
     <Tooltip content={label}>
       <Button ref={buttonRef} aria-label={label} variant={count > 0 ? "subtle" : "ghost"} size="2xs" onClick={onClick}>
         <Icon as={icon} />
-        {count > 0 ? count : null}
+        {count > 0 && (
+          <Badge variant="number" size="xs" colorPalette="gray">
+            {count}
+          </Badge>
+        )}
       </Button>
     </Tooltip>
   );

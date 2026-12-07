@@ -105,4 +105,4 @@ export const PageReturn = () => {
   );
 };
 
-export default { title: "Product/Workbench/Panels/Page return", fullscreen: true };
+export default { title: "UI V1/Product/Workbench/Panels/Page return", fullscreen: true };

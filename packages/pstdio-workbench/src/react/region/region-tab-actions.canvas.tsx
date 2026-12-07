@@ -84,7 +84,7 @@ const NoteTabActions = () => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Panels/Tab actions",
+  title: "UI V1/Product/Workbench/Panels/Tab actions",
   component: NoteTabActions,
   decorators: [
     (Story) => (

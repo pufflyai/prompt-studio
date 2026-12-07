@@ -69,7 +69,7 @@ const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) =
   );
 };
 export default {
-  title: "Resource Activity/Markdown selection comment",
+  title: "UI V1/Resource Activity/Markdown selection comment",
   component: SelectionCommentExample,
   controls: { failPost: { type: "boolean", label: "Fail posting" } },
 };

@@ -143,7 +143,7 @@ const OverlayNavigation = () => {
 };
 
 export default {
-  title: "Product/Workbench/Navigation/Overlay dismissal",
+  title: "UI V1/Product/Workbench/Navigation/Overlay dismissal",
   component: OverlayNavigation,
   fullscreen: true,
   description:

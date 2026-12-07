@@ -28,7 +28,7 @@ const row: PlanRow = {
   target: ticketTarget({ id: "shared-card", shorthand: "P-1", title: "Use the same card on both boards" }),
 };
 const meta: CanvasMeta<typeof GraphCard> = {
-  title: "Extensions/Planner/Timeline card",
+  title: "Extensions/Project Planner/Timeline card",
   component: GraphCard,
   render: (args) => <EditableCardPreview {...args} />,
   decorators: [

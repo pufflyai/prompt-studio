@@ -3,7 +3,7 @@ import { ThemePreferenceProvider } from "@pstdio/ui";
 import { DesktopQuitConfirmationDialog } from "./desktop-quit-confirmation";
 
 const meta = {
-  title: "Product/Desktop/Quit confirmation",
+  title: "UI V1/Product/Desktop/Quit confirmation",
   component: DesktopQuitConfirmationDialog,
   fullscreen: true,
   args: {

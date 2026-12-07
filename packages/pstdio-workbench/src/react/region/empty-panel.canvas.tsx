@@ -64,7 +64,7 @@ const createEmptyWorkbench = (pageEntries = false) => {
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Panels/Empty panel",
+  title: "UI V1/Product/Workbench/Panels/Empty panel",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

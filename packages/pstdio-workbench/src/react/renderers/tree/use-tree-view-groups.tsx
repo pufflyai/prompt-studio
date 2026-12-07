@@ -91,14 +91,6 @@ export const useTreeViewGroups = (
         ...section,
         canReorder: !editing,
         contextMenuItems: menuItems,
-        actions: [
-          {
-            id: "tree-group:actions",
-            label: "Group actions",
-            icon: <WorkbenchIcon name="ellipsis" size={14} />,
-            menuItems,
-          },
-        ],
         inlineInput: editing
           ? {
               ariaLabel: "Group name",

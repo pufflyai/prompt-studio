@@ -3,6 +3,7 @@ import { PANEL_HEADER_CONTROL_SIZE, Tooltip } from "@pstdio/ui";
 import type { WorkbenchCore, WorkbenchShellOpenRegion } from "../../core";
 import { resolveArrangement } from "../../core/registries/layout/panel-positions";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
+import { usePanelPositionIcons } from "../region/use-panel-position-icons";
 import { WorkbenchIcon } from "../shared/icon";
 import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchCompositionPanels } from "../shared/use-workbench-composition-panels";
@@ -12,6 +13,7 @@ import { useWorkbenchRegionContent } from "./use-workbench-region-content";
 export const useWorkbenchPanelToggles = (workbench: WorkbenchCore) => {
   const saved = useWorkbenchStore(workbench.layout.store, (state) => state.layout.arrangement);
   const arrangement = resolveArrangement(saved);
+  const icons = usePanelPositionIcons(workbench);
   const sidenav = usePanelPolicy(workbench, "sidenav");
   const secondary = usePanelPolicy(workbench, "secondary");
   const side = usePanelPolicy(workbench, "side");
@@ -24,14 +26,14 @@ export const useWorkbenchPanelToggles = (workbench: WorkbenchCore) => {
     {
       region: "secondary",
       label: "Bottom Panel",
-      icon: arrangement.secondary === "top" ? "PanelTop" : "PanelBottom",
+      icon: icons.secondary,
       policy: secondary,
       provided: hasBottom,
     },
     {
       region: "side",
       label: "Side Panel",
-      icon: arrangement.side === "left" ? "PanelLeft" : "PanelRight",
+      icon: icons.side,
       policy: side,
       provided: hasSide,
     },

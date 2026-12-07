@@ -16,7 +16,7 @@ const client = createWebviewClient<typeof cloudCommands>({
   onEvent: () => () => {},
 });
 
-export default { title: "Cloud/Account sign-in" };
+export default { title: "Extensions/Prompt Studio Cloud/Account sign-in" };
 
 export const AccountSignIn = () => {
   const [provider, setProvider] = useState<AccountSignInProvider>();

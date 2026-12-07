@@ -22,7 +22,7 @@ import resourceListExtension from "./extensions/resource-list-extension";
 import { OnboardingFrame } from "./onboarding-frame";
 
 const meta = {
-  title: "Product/Reference/Examples/Onboarding",
+  title: "UI V1/Product/Reference/Examples/Onboarding",
 } satisfies CanvasMeta;
 export default meta;
 type Story = CanvasFrame<typeof meta>;

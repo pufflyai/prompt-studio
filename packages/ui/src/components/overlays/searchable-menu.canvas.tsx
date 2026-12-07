@@ -29,7 +29,7 @@ const repositoryItems: SearchableMenuItem[] = Array.from({ length: 12 }, (_, ind
   };
 });
 const meta: CanvasMeta<typeof SearchableMenu> = {
-  title: "Design system/Components/Navigation/Searchable menu",
+  title: "UI V1/Design system/Components/Navigation/Searchable menu",
   component: SearchableMenu,
   description:
     "Searchable selection menu for switching between local option sets. RULE: Menu item subtitles must add distinct context and never contain the same information as the title.",

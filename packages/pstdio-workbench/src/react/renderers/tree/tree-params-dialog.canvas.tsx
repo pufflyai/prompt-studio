@@ -51,7 +51,7 @@ const PendingTreeRename = () => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Tree/Tree rename parameters",
+  title: "UI V1/Product/Workbench/Navigation/Tree/Tree rename parameters",
   component: PendingTreeRename,
 } satisfies CanvasMeta<typeof PendingTreeRename>;
 export default meta;

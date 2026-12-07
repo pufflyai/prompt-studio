@@ -95,7 +95,7 @@ const TreeGroups = (props: { counts?: boolean; chrome?: boolean }) => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Tree/Tree groups",
+  title: "UI V1/Product/Workbench/Navigation/Tree/Tree groups",
   component: TreeGroups,
   fullscreen: true,
 } satisfies CanvasMeta<typeof TreeGroups>;

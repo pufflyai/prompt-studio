@@ -7,7 +7,7 @@ import { EMPTY_VIEW_FILTER } from "./collection-view-types";
 import { FilterMenu } from "./filter-menu";
 
 const meta: CanvasMeta<typeof FilterMenu> = {
-  title: "Design system/Patterns/Collection view/Filter menu",
+  title: "UI V1/Design system/Patterns/Collection view/Filter menu",
   component: FilterMenu,
 };
 export default meta;

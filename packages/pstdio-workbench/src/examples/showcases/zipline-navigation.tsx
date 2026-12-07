@@ -1,5 +1,7 @@
 import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import type { WorkbenchCore } from "../../core";
 import { WorkbenchIcon } from "../../react";
+import { useWorkbenchArrangement } from "../../react/workbench/workbench-arrangement";
 
 const workspaceItems = [
   { icon: "Inbox", label: "Inbox", count: "4" },
@@ -14,23 +16,27 @@ const railItems = [
   { label: "Notifications", icon: "Bell" },
 ];
 
-export const ZiplineRail = () => (
-  <Stack h="full" py="sm" align="center" justify="space-between">
-    <Stack align="center" gap="sm">
-      <Box boxSize="9" borderRadius="md" bg="bg.accent-primary.default" display="grid" placeItems="center">
-        <WorkbenchIcon name="Zap" color="fg.button.primary.default" />
+export const ZiplineRail = ({ workbench }: { workbench: WorkbenchCore }) => {
+  const { activity } = useWorkbenchArrangement(workbench);
+  const direction = activity === "top" || activity === "bottom" ? "row" : "column";
+  return (
+    <Stack h="full" w="full" p="sm" direction={direction} align="center" justify="space-between">
+      <Stack align="center" gap="sm" direction={direction}>
+        <Box boxSize="9" borderRadius="md" bg="bg.accent-primary.default" display="grid" placeItems="center">
+          <WorkbenchIcon name="Zap" color="fg.button.primary.default" />
+        </Box>
+        {railItems.map((item, index) => (
+          <IconButton key={item.label} aria-label={item.label} size="sm" variant={index === 0 ? "subtle" : "ghost"}>
+            <WorkbenchIcon name={item.icon} />
+          </IconButton>
+        ))}
+      </Stack>
+      <Box boxSize="8" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
+        <Text textStyle="paragraph/XS/semibold">MC</Text>
       </Box>
-      {railItems.map((item, index) => (
-        <IconButton key={item.label} aria-label={item.label} size="sm" variant={index === 0 ? "subtle" : "ghost"}>
-          <WorkbenchIcon name={item.icon} />
-        </IconButton>
-      ))}
     </Stack>
-    <Box boxSize="8" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
-      <Text textStyle="paragraph/XS/semibold">MC</Text>
-    </Box>
-  </Stack>
-);
+  );
+};
 
 export const WorkspaceNav = () => (
   <Stack h="full" p="sm" gap="lg">

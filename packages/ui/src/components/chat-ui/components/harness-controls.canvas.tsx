@@ -7,7 +7,7 @@ import { ChatInput } from "./chat-input";
 import { HarnessControls, type HarnessControlsProps } from "./harness-controls";
 
 const meta: CanvasMeta<typeof HarnessControls> = {
-  title: "Design system/Patterns/Chat/Harness controls",
+  title: "UI V1/Design system/Patterns/Chat/Harness controls",
   component: HarnessControls,
   args: {
     modes: [],

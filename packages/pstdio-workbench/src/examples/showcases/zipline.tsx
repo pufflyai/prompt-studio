@@ -232,7 +232,7 @@ export const createZiplineWorkbench = () => {
   workbench.views.registerView({
     id: "zipline.rail",
     title: "Zipline",
-    body: { kind: "react", render: () => <ZiplineRail /> },
+    body: { kind: "react", render: ({ workbench }) => <ZiplineRail workbench={workbench} /> },
   });
   workbench.views.registerView({
     id: "zipline.workspace",

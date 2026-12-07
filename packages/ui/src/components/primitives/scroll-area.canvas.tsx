@@ -7,7 +7,7 @@ import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 const items = Array.from({ length: 24 }, (_, index) => `Scrollable row ${index + 1}`);
 const layeredItems = Array.from({ length: 16 }, (_, index) => `Layered row ${index + 1}`);
 const meta: CanvasMeta<typeof ScrollArea> = {
-  title: "Design system/Components/Layout/Scroll area",
+  title: "UI V1/Design system/Components/Layout/Scroll area",
   component: ScrollArea,
   description: "Shared scrolling surface. The default xs size uses a 2px thumb with an 8px pointer target.",
   decorators: [
@@ -29,7 +29,7 @@ const meta: CanvasMeta<typeof ScrollArea> = {
   },
 };
 export default {
-  title: "Design system/Components/Layout/Scroll area",
+  title: "UI V1/Design system/Components/Layout/Scroll area",
   description: "Shared scrolling surface. The default xs size uses a 2px thumb with an 8px pointer target.",
   fullscreen: true,
 };

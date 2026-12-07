@@ -1,4 +1,4 @@
-import { Button, HStack, Icon } from "@chakra-ui/react";
+import { Badge, Button, HStack, Icon } from "@chakra-ui/react";
 import type { ViewFilterGroup, ViewFilterRule } from "@pstdio/sdk/extensions";
 import { ListFilter } from "lucide-react";
 import { useRef, useState } from "react";
@@ -61,7 +61,11 @@ export function CollectionFilter(props: CollectionFilterProps) {
             }}
           >
             <Icon as={ListFilter} />
-            {count || null}
+            {count > 0 && (
+              <Badge variant="number" size="xs" colorPalette="gray">
+                {count}
+              </Badge>
+            )}
           </Button>
         </Tooltip>
         <HStack minW="0" gap="2xs" overflowX="auto">

@@ -53,7 +53,7 @@ const SettingsOverlayStory = () => {
   return <Workbench workbench={workbench} />;
 };
 const meta = {
-  title: "Product/Workbench/Settings/Settings overlay",
+  title: "UI V1/Product/Workbench/Settings/Settings overlay",
   component: SettingsOverlayStory,
   decorators: [
     (Story) => (

@@ -28,7 +28,7 @@ const automations: WorkbenchExtensionAutomationRecord[] = [
 ];
 
 const meta: CanvasMeta<typeof ExtensionAutomationsPopover> = {
-  title: "Product/Settings/Extensions/Automation popover",
+  title: "UI V1/Product/Settings/Extensions/Automation popover",
   component: ExtensionAutomationsPopover,
   args: { automations, onToggleAutomation: async () => {} },
   decorators: [

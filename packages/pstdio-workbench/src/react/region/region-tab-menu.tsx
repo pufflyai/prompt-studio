@@ -12,6 +12,7 @@ import { createWorkbenchResourceMenu } from "../menus/resource-menu";
 import { WorkbenchIcon } from "../shared/icon";
 import { getPanelLabel } from "./panel-widget-open";
 import { WorkbenchTabWindowContext } from "./tab-window-context";
+import { usePanelPositionIcons } from "./use-panel-position-icons";
 
 interface RegionTabMenuProps {
   menu: UseMenuReturn;
@@ -23,6 +24,7 @@ interface RegionTabMenuProps {
 }
 export const RegionTabMenu = (props: RegionTabMenuProps) => {
   const { menu, label, groups, placement, region, workbench } = props;
+  const icons = usePanelPositionIcons(workbench);
   const labelId = useId();
   useWorkbenchResourceActionResolver(workbench);
   const root = useUiScope()?.root;
@@ -73,7 +75,7 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
       ? [tabAction("pin", placement.tabRetention === "preview" ? "Pin tab" : "Unpin tab", "pin", { onSelect: pin })]
       : []),
     ...destinations.map((region) =>
-      tabAction(`move-${region}`, `Move to ${getPanelLabel(region)}`, "ArrowRight", {
+      tabAction(`move-${region}`, `Move to ${getPanelLabel(region)}`, icons[region], {
         onClick: () => workbench.movePanel(placement.widgetId, region),
       }),
     ),

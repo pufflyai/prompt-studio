@@ -4,7 +4,7 @@ import { Tooltip } from "../primitives/tooltip";
 import { PaletteShortcut } from "./palette-shortcut";
 
 const meta = {
-  title: "Design system/Components/Overlays/Palette/Shortcut",
+  title: "UI V1/Design system/Components/Overlays/Palette/Shortcut",
   component: PaletteShortcut,
   args: { binding: "Alt+Shift+N" },
 } satisfies CanvasMeta<typeof PaletteShortcut>;

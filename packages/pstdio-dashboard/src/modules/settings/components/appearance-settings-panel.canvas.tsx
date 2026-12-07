@@ -28,7 +28,7 @@ const AppearanceExample = () => {
   return <AppearanceSettingsPanel workbench={workbench} />;
 };
 const meta = {
-  title: "Product/Settings/Appearance",
+  title: "UI V1/Product/Settings/Appearance",
   component: AppearanceExample,
   decorators: [
     (Story) => (

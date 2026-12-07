@@ -67,7 +67,7 @@ const StaticTabActions = ({ desktop = false, standalone = false }: { desktop?: b
   );
 };
 const meta = {
-  title: "Product/Workbench/Panels/Static tab actions",
+  title: "UI V1/Product/Workbench/Panels/Static tab actions",
   component: StaticTabActions,
   decorators: [
     (Story) => (

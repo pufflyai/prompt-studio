@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ExtensionOAuthConnectionControls } from "./extension-oauth-connection-controls";
 
 export default {
-  title: "Product/Settings/Extensions/Browser sign-in",
+  title: "UI V1/Product/Settings/Extensions/Browser sign-in",
   component: ExtensionOAuthConnectionControls,
 } satisfies CanvasMeta<typeof ExtensionOAuthConnectionControls>;
 

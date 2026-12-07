@@ -3,7 +3,7 @@ import { KanbanRendererCreateDialog } from "@pstdio/ui/kanban-renderer";
 import { createTicketFormConfig } from "./ticket-create-form";
 
 const meta: CanvasMeta<typeof KanbanRendererCreateDialog> = {
-  title: "Extensions/Planner/Tickets/Create form",
+  title: "Extensions/Project Planner/Create ticket",
   component: KanbanRendererCreateDialog,
 };
 export default meta;

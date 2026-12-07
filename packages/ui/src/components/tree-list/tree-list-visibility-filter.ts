@@ -61,7 +61,13 @@ export const filterVisibleSections = (
       continue;
     }
     const filteredNodes = filterNodes(section.nodes, nodeOverrides);
-    if (filteredNodes.length === 0 && !section.emptyState && !section.actions?.length && !section.pagination) {
+    if (
+      filteredNodes.length === 0 &&
+      !section.emptyState &&
+      !section.actions?.length &&
+      !section.contextMenuItems?.length &&
+      !section.pagination
+    ) {
       changed = true;
       continue;
     }

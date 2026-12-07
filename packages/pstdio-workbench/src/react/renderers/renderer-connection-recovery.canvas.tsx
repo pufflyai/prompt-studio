@@ -41,7 +41,7 @@ const ConnectionRecovery = () => {
 };
 
 export default {
-  title: "Product/Workbench/Views/Connection recovery",
+  title: "UI V1/Product/Workbench/Views/Connection recovery",
   component: ConnectionRecovery,
   description:
     "An initial page read waits quietly for the backend and retries automatically, even while live sync remains connected.",

@@ -51,7 +51,13 @@ export const resizableSplitLayoutSlotRecipe = defineSlotRecipe({
       },
     },
     separator: {
-      gap: { separator: { "--split-separator-thickness": "{spacing.panel-gap}" } },
+      gap: {
+        separator: {
+          "--split-separator-thickness": "{spacing.panel-gap}",
+          // Give each closed grip its own hit area when multiple panels share an edge.
+          "&[data-closed-edge=true]": { "--split-separator-thickness": "{spacing.sm}" },
+        },
+      },
       line: { separator: { "--split-separator-thickness": "1px" } },
     },
     layout: {
@@ -62,7 +68,7 @@ export const resizableSplitLayoutSlotRecipe = defineSlotRecipe({
           overflow: "clip",
           gap: "0",
           transition: "--split-size {durations.panel-open} {easings.enter}",
-          "&[data-collapsed=true]": {
+          "&[data-collapsed=true][data-dragging=false]": {
             transition: "--split-size {durations.panel-close} {easings.exit}",
             _motionReduce: { transition: "none" },
           },
@@ -83,6 +89,7 @@ export const resizableSplitLayoutSlotRecipe = defineSlotRecipe({
             transition: "visibility 0s {durations.panel-close}",
             _motionReduce: { transition: "none" },
           },
+          "&[data-collapsed=true][data-previewing=true]": { visibility: "visible" },
           "[data-dragging=true] &": { transition: "none" },
           _motionReduce: { transition: "none" },
         },

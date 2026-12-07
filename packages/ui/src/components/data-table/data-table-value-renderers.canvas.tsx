@@ -51,11 +51,11 @@ const valueRenderers: DataTableProps["columnRenderers"] = {
   Diff: { type: "diff" },
 };
 const meta = {
-  title: "Design system/Components/Data display/Data table/Value renderers",
+  title: "UI V1/Design system/Components/Data display/Data table/Value renderers",
   component: DataTable,
 };
 export default {
-  title: "Design system/Components/Data display/Data table/Value renderers",
+  title: "UI V1/Design system/Components/Data display/Data table/Value renderers",
   fullscreen: true,
 };
 const StoryFrame = (args: DataTableProps) => (

@@ -64,7 +64,7 @@ const History = () => {
 };
 
 const meta = {
-  title: "Product/Workbench/Navigation/Tree/Compiled history updates",
+  title: "UI V1/Product/Workbench/Navigation/Tree/Compiled history updates",
   component: History,
   description: "Accepted roots, continuation pages and refreshed rows through the public production build.",
   decorators: [

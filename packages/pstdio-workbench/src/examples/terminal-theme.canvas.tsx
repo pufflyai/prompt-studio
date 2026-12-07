@@ -43,7 +43,7 @@ const ThemeControls = () => {
   );
 };
 const meta = {
-  title: "Product/Reference/Host terminal themes",
+  title: "UI V1/Product/Reference/Host terminal themes",
   fullscreen: true,
   render: () => (
     <WorkbenchThemeProvider

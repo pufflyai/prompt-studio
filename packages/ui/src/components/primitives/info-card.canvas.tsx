@@ -9,7 +9,7 @@ import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 type StoryFn = () => ReactNode;
 type InfoCardArgs = ComponentProps<typeof InfoCard>;
 const meta = {
-  title: "Design system/Components/Data display/Info card",
+  title: "UI V1/Design system/Components/Data display/Info card",
   component: InfoCard,
   decorators: [
     (Story: StoryFn) => (
@@ -28,7 +28,7 @@ const meta = {
   },
 };
 export default {
-  title: "Design system/Components/Data display/Info card",
+  title: "UI V1/Design system/Components/Data display/Info card",
   fullscreen: true,
 };
 const Default = {

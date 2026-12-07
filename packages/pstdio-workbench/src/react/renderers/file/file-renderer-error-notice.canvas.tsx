@@ -3,7 +3,7 @@ import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
 import { FileRendererErrorNotice } from "./file-renderer-error-notice";
 
 const meta = {
-  title: "Product/Workbench/File editor/Resource removed",
+  title: "UI V1/Product/Workbench/File editor/Resource removed",
   component: FileRendererErrorNotice,
   decorators: [
     (Story) => (

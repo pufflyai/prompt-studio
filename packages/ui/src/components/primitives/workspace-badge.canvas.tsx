@@ -4,7 +4,7 @@ import { WorkspaceBadge } from "@/components/primitives/workspace-badge";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 
 const meta: CanvasMeta<typeof WorkspaceBadge> = {
-  title: "Design system/Components/Data display/Workspace badge",
+  title: "UI V1/Design system/Components/Data display/Workspace badge",
   component: WorkspaceBadge,
   args: {
     workspaceType: "worktree",
@@ -18,7 +18,7 @@ const meta: CanvasMeta<typeof WorkspaceBadge> = {
   ],
 };
 export default {
-  title: "Design system/Components/Data display/Workspace badge",
+  title: "UI V1/Design system/Components/Data display/Workspace badge",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof WorkspaceBadge>;

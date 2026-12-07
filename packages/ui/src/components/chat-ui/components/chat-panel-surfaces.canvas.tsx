@@ -23,7 +23,7 @@ const workspaceHub = (
   />
 );
 const meta: CanvasMeta<typeof ChatPanel> = {
-  title: "Design system/Patterns/Chat/Composer surfaces",
+  title: "UI V1/Design system/Patterns/Chat/Composer surfaces",
   component: ChatPanel,
   args: {
     messages: [],

@@ -111,7 +111,7 @@ const KanbanViewRefresh = () => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Views/Rebinding",
+  title: "UI V1/Product/Workbench/Views/Rebinding",
   decorators: [
     (Story) => (
       <WorkbenchThemeProvider>

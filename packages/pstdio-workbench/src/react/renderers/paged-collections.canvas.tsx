@@ -145,7 +145,7 @@ const PagedCollections = (props: { initiallyHeld?: boolean; withOtherTable?: boo
   );
 };
 const meta = {
-  title: "Product/Workbench/Views/Paged collections",
+  title: "UI V1/Product/Workbench/Views/Paged collections",
   component: PagedCollections,
   fullscreen: true,
 } satisfies CanvasMeta<typeof PagedCollections>;

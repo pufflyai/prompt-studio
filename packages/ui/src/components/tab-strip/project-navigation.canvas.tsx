@@ -5,7 +5,7 @@ import { TreeList } from "../tree-list/tree-list";
 import { WindowTabs } from "./window-tabs";
 import { WindowTitleBar } from "./window-title-bar";
 
-export default { title: "Design system/Patterns/Tabs/Project navigation", fullscreen: true };
+export default { title: "UI V1/Design system/Patterns/Tabs/Project navigation", fullscreen: true };
 export const Navigation = () => {
   const [selected, setSelected] = useState("studio");
   const [pinned, setPinned] = useState(true);

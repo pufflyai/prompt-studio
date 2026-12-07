@@ -33,7 +33,7 @@ const createPaletteWorkbench = () => {
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Commands/Assigned shortcuts",
+  title: "UI V1/Product/Workbench/Commands/Assigned shortcuts",
   component: WorkbenchCommandPalette,
   args: { workbench: createPaletteWorkbench(), open: true, initialQuery: ">", onClose: () => undefined },
   render: (args) => (

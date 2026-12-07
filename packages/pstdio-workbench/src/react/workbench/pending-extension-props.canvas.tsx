@@ -62,7 +62,7 @@ const PendingExtensionProps = () => {
 };
 
 const meta = {
-  title: "Product/Workbench/Pending extension props",
+  title: "UI V1/Product/Workbench/Pending extension props",
   component: PendingExtensionProps,
   fullscreen: true,
 } satisfies CanvasMeta<typeof PendingExtensionProps>;

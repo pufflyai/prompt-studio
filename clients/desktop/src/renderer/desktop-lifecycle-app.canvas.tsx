@@ -10,7 +10,7 @@ const actions = {
   retryRuntime: async () => {},
 };
 const meta = {
-  title: "Product/Desktop/Lifecycle",
+  title: "UI V1/Product/Desktop/Lifecycle",
   component: DesktopLifecycleView,
   fullscreen: true,
   decorators: [

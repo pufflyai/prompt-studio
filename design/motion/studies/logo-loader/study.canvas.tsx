@@ -4,7 +4,7 @@ import { LoaderPlayground, type PlaygroundArgs } from "./playground";
 import Scene from "./scene";
 import study from "./study.json";
 
-export default { title: "Design system/Patterns/Motion/Brand/Logo loader", description: study.description };
+export default { title: "UI V1/Design system/Patterns/Motion/Brand/Logo loader", description: study.description };
 
 // Scrubbable timeline: loop, success and failure side by side, with the result at 7 s.
 export const Loader = { ...motionCanvas(study, Scene) };

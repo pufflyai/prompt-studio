@@ -48,7 +48,7 @@ function StreamingOnOpen() {
   );
 }
 const meta = {
-  title: "Design system/Patterns/Chat/Chat panel streaming ready",
+  title: "UI V1/Design system/Patterns/Chat/Chat panel streaming ready",
   component: StreamingOnOpen,
   fullscreen: true,
 } satisfies CanvasMeta<typeof StreamingOnOpen>;

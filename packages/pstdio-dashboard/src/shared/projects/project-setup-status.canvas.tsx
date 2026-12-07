@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ProjectSetupStatus } from "./project-setup-status";
 
 const meta = {
-  title: "Product/Projects/Project setup status",
+  title: "UI V1/Product/Projects/Project setup status",
   component: ProjectSetupStatus,
   args: {
     error:

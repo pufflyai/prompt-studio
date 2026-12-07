@@ -2,7 +2,7 @@ import { chakra, HStack, Image, Stack, Text } from "@chakra-ui/react";
 import { ImageViewer } from "./image-viewer";
 
 export default {
-  title: "Design system/Components/Data display/Image viewer",
+  title: "UI V1/Design system/Components/Data display/Image viewer",
   description: "The shared image popover: no padding, one image or a carousel. Synthetic images only.",
 };
 

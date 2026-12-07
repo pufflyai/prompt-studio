@@ -9,6 +9,7 @@ import { resolvePageContent } from "../../core/registries/pages/page-content";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { tabDragDestinations } from "./tab-drag-destinations";
+import { usePanelPositionIcons } from "./use-panel-position-icons";
 
 const usePanelMovePositions = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion) => {
   useWorkbenchStore(workbench.modes.store, (state) => state.activeModeId);
@@ -27,11 +28,12 @@ export const usePanelPositionActions = (workbench: WorkbenchCore, region: Workbe
   );
   const positions = usePanelMovePositions(workbench, region);
   useWorkbenchStore(workbench.layout.store, (state) => state.layout);
+  const icons = usePanelPositionIcons(workbench);
   if (content)
     return workbench.getPanelDestinations(content.widgetId).map((destination) => ({
       key: `move-view-${destination}`,
       label: `Move to ${destination === "side" ? "Side" : "Bottom"}`,
-      icon: <WorkbenchIcon name={destination === "side" ? "PanelRight" : "PanelBottom"} size={14} />,
+      icon: <WorkbenchIcon name={icons[destination]} size={14} />,
       onClick: () => workbench.movePanel(content.widgetId, destination),
     }));
   return positions.map((position) => ({

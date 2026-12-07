@@ -10,7 +10,7 @@ const codexIcon = svgIcon('<circle cx="8" cy="8" r="6" fill="#10a37f"/>');
 const claudeIcon = svgIcon('<rect x="2" y="2" width="12" height="12" rx="3" fill="#d97757"/>');
 
 const meta: CanvasMeta<typeof HarnessModelPicker> = {
-  title: "Design system/Patterns/Parameter editor/Harness model picker",
+  title: "UI V1/Design system/Patterns/Parameter editor/Harness model picker",
   component: HarnessModelPicker,
   args: {
     label: "Supervisor model",
@@ -42,7 +42,7 @@ const meta: CanvasMeta<typeof HarnessModelPicker> = {
   },
 };
 export default {
-  title: "Design system/Patterns/Parameter editor/Harness model picker",
+  title: "UI V1/Design system/Patterns/Parameter editor/Harness model picker",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof HarnessModelPicker>;

@@ -37,7 +37,7 @@ const MenuTree = () => {
   );
 };
 const meta = {
-  title: "Design system/Components/Data display/Tree list/Menu rows",
+  title: "UI V1/Design system/Components/Data display/Tree list/Menu rows",
   component: MenuTree,
 } satisfies CanvasMeta<typeof MenuTree>;
 export default meta;

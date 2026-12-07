@@ -183,7 +183,7 @@ const LiveShortcutsStory = () => {
   );
 };
 const meta: CanvasMeta<typeof MarkdownEditor> = {
-  title: "Design system/Patterns/Editors/Markdown editor/Overview",
+  title: "UI V1/Design system/Patterns/Editors/Markdown editor/Overview",
   component: MarkdownEditor,
   decorators: [
     (Story) => (

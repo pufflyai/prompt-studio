@@ -29,7 +29,7 @@ const PageWorkbench = () => {
   return <WorkbenchStory workbench={workbench} />;
 };
 const meta = {
-  title: "Product/Workbench/Fullscreen/Page placeholder",
+  title: "UI V1/Product/Workbench/Fullscreen/Page placeholder",
   component: PageWorkbench,
   fullscreen: true,
 } satisfies CanvasMeta<typeof PageWorkbench>;

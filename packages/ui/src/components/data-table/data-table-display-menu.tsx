@@ -2,10 +2,11 @@ import { Box, HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
 import { closestCenter, DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, GripVertical, Settings2 } from "lucide-react";
+import { GripVertical, Settings2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ListRow } from "@/components/list-row/list-row";
+import { MenuSelectionCheck } from "@/components/overlays/menu-selection-check";
 import { SearchableMenuInput } from "@/components/overlays/searchable-menu-input";
-import { Checkbox } from "@/components/primitives/checkbox";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Switch } from "@/components/primitives/switch";
 import { Tooltip } from "@/components/primitives/tooltip";
@@ -96,19 +97,18 @@ const ColumnRow = (props: ColumnRowProps) => {
       <Box as="span" display="inline-flex" cursor="grab" color="fg.muted" {...attributes} {...listeners}>
         <GripVertical size={14} />
       </Box>
-      <Checkbox
-        checked={checked}
+      <ListRow
+        id={column.id}
+        role="button"
+        aria-pressed={checked}
+        variant="compact"
         flex="1"
         minW="0"
-        size="sm"
-        icon={<Icon as={Check} boxSize="12px" strokeWidth="3" />}
-        onCheckedChange={(details) => onColumnVisibilityChange(column.id, details.checked === true)}
-      >
-        <Text as="span" textStyle="label/S/regular" truncate>
-          {column.label}
-        </Text>
-      </Checkbox>
-      <Icon as={fieldIcon(column)} boxSize="0.75rem" color="fg.subtle" flexShrink={0} />
+        icon={<Icon as={fieldIcon(column)} boxSize="3" color="fg.subtle" />}
+        label={column.label}
+        endContent={<MenuSelectionCheck selected={checked} />}
+        onActivate={() => onColumnVisibilityChange(column.id, !checked)}
+      />
     </HStack>
   );
 };

@@ -1,0 +1,58 @@
+.pstdio-icon {
+  --pstdio-icon-extent: var(--pstdio-icon-size);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: var(--pstdio-icon-extent);
+  block-size: var(--pstdio-icon-extent);
+  vertical-align: middle;
+
+  &[data-pstdio-icon="small"] {
+    --pstdio-icon-extent: var(--pstdio-icon-small);
+  }
+  &[data-pstdio-icon="large"] {
+    --pstdio-icon-extent: var(--pstdio-icon-large);
+  }
+
+  & > svg {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  &[data-tone="muted"] {
+    color: var(--ui-muted-foreground);
+  }
+  &[data-tone="primary"] {
+    color: var(--ui-primary);
+  }
+  &[data-tone="success"] {
+    color: var(--pstdio-fg-success);
+  }
+  &[data-tone="warning"] {
+    color: var(--pstdio-fg-warning);
+  }
+  &[data-tone="danger"] {
+    color: var(--ui-destructive);
+  }
+}
+
+.pstdio-icon-list {
+  display: grid;
+  gap: var(--pstdio-space-md);
+  list-style: none;
+  padding-inline-start: 0;
+
+  & > li {
+    display: flex;
+    align-items: center;
+    gap: var(--pstdio-space-sm);
+  }
+}
+
+.pstdio-file-glyph {
+  font-size: var(--pstdio-icon-extent);
+  line-height: 1;
+}

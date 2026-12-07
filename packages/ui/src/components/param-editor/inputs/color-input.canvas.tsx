@@ -3,7 +3,7 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ColorInput } from "./color-input";
 
 const meta = {
-  title: "Design system/Patterns/Parameter editor/Color input",
+  title: "UI V1/Design system/Patterns/Parameter editor/Color input",
   component: ColorInput,
   fullscreen: true,
 } satisfies CanvasMeta<typeof ColorInput>;

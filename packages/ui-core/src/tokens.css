@@ -1,0 +1,94 @@
+:where([data-pstdio-theme]) {
+  --pstdio-space-2xs: calc(var(--ui-spacing) * 0.5);
+  --pstdio-space-xs: var(--ui-spacing);
+  --pstdio-space-sm: calc(var(--ui-spacing) * 1.5);
+  --pstdio-space-md: calc(var(--ui-spacing) * 2);
+  --pstdio-space-lg: calc(var(--ui-spacing) * 3);
+  --pstdio-space-xl: calc(var(--ui-spacing) * 4);
+  --pstdio-space-inset: calc(var(--ui-spacing) * 5);
+  --pstdio-space-2xl: calc(var(--ui-spacing) * 6);
+  --pstdio-space-3xl: calc(var(--ui-spacing) * 8);
+
+  --pstdio-font-small: calc(var(--ui-font-size) * 0.875);
+  --pstdio-leading-tight: 1.2;
+  --pstdio-leading-content: 1.55;
+  --pstdio-font-medium: 500;
+  --pstdio-font-normal: 400;
+  --pstdio-motion-panel-open: 180ms;
+  --pstdio-motion-enter: cubic-bezier(0.33, 1, 0.68, 1);
+  --pstdio-letter-spacing-caps: 0.08em;
+  --pstdio-icon-small: calc(var(--pstdio-icon-size) * 0.85);
+  --pstdio-icon-micro: calc(var(--pstdio-icon-size) * 0.6);
+  --pstdio-icon-large: calc(var(--pstdio-icon-size) * 1.25);
+  --pstdio-icon-inline: 1em;
+  --pstdio-icon-xl: calc(var(--pstdio-icon-size) * 1.7);
+
+  --pstdio-focus-inset: calc(-1 * var(--pstdio-focus-width));
+  --pstdio-indicator-size: var(--pstdio-space-2xs);
+  --pstdio-control-height-compact: calc(var(--pstdio-control-height) - var(--pstdio-space-xs));
+  --pstdio-control-height-xs: calc(var(--pstdio-control-height) - var(--pstdio-space-md));
+  --pstdio-control-height-sm: calc(var(--pstdio-control-height) - var(--pstdio-space-sm));
+  --pstdio-control-height-lg: calc(var(--pstdio-control-height) + var(--pstdio-space-xs));
+  --pstdio-row-height: calc(var(--pstdio-control-height) + var(--pstdio-space-md));
+  --pstdio-row-height-spacious: calc(var(--pstdio-row-height) + var(--pstdio-space-lg));
+  --pstdio-row-height-tall: calc(var(--pstdio-row-height-spacious) + var(--pstdio-space-lg));
+  --pstdio-tree-indent: var(--pstdio-space-lg);
+  --pstdio-tree-row-height: calc(var(--pstdio-control-height) + var(--pstdio-space-2xs));
+  --pstdio-density-scale-2xs: 0.625;
+  --pstdio-density-scale-xs: 0.75;
+  --pstdio-density-scale-md: 1.125;
+  --pstdio-density-scale-lg: 1.25;
+  --pstdio-density-2xs: calc(var(--ui-spacing) * var(--pstdio-density-scale-2xs));
+  --pstdio-density-xs: calc(var(--ui-spacing) * var(--pstdio-density-scale-xs));
+  --pstdio-density-md: calc(var(--ui-spacing) * var(--pstdio-density-scale-md));
+  --pstdio-density-lg: calc(var(--ui-spacing) * var(--pstdio-density-scale-lg));
+  --pstdio-effective-control-height: var(--pstdio-control-height);
+
+  --pstdio-menu-width: 18.75rem;
+  --pstdio-filter-width: 27.5rem;
+  --pstdio-filter-height: 11rem;
+  --pstdio-search-width: 13.75rem;
+  --pstdio-search-min-width: 9rem;
+  --pstdio-picker-height: 20rem;
+  --pstdio-select-width: 6rem;
+  --pstdio-tab-max-width: 13rem;
+  --pstdio-breadcrumb-max-width: 10rem;
+  --pstdio-compact-preview-width: 8rem;
+  --pstdio-swatch-width: 8.5rem;
+  --pstdio-card-basis: 11rem;
+  --pstdio-card-width: 19rem;
+  --pstdio-card-wide-width: 22rem;
+  --pstdio-page-width: 78rem;
+  --pstdio-content-width: 46rem;
+  --pstdio-composer-min-height: 2.5rem;
+  --pstdio-composer-max-height: 12rem;
+  --pstdio-chat-height: 34rem;
+  --pstdio-diagram-height: clamp(29rem, 70dvh, 52rem);
+  --pstdio-diagram-grid: var(--pstdio-space-xl);
+  --pstdio-calendar-week-width: 42rem;
+  --pstdio-calendar-month-cell: calc(var(--pstdio-control-height) * 3);
+  --pstdio-calendar-time-gutter: calc(var(--pstdio-space-xl) * 3.5);
+  --pstdio-panel-min-height: 12rem;
+  --pstdio-empty-height: 10rem;
+  --pstdio-board-column-width: 14.5rem;
+  --pstdio-board-min-height: 23rem;
+  --pstdio-list-max-height: 30rem;
+  --pstdio-table-min-height: 18.5rem;
+  --pstdio-table-max-height: 25.75rem;
+
+  --pstdio-scrollbar-thumb: var(--ui-input);
+  --pstdio-scrollbar-thumb-active: var(--ui-muted-foreground);
+}
+
+:where([data-pstdio-theme]) {
+  --pstdio-tag-gray: #888b94;
+  --pstdio-tag-red: #d94359;
+  --pstdio-tag-orange: #da7836;
+  --pstdio-tag-yellow: #ba8c19;
+  --pstdio-tag-green: #438d54;
+  --pstdio-tag-teal: #33957f;
+  --pstdio-tag-blue: #5187d2;
+  --pstdio-tag-cyan: #379cb3;
+  --pstdio-tag-purple: #8e6ab8;
+  --pstdio-tag-pink: #c96096;
+}

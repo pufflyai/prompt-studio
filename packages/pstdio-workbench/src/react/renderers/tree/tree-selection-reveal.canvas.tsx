@@ -132,7 +132,7 @@ const RefreshSelectedNote = (props: { resourceFree?: boolean; aliases?: boolean 
   );
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Tree/Tree selection reveal",
+  title: "UI V1/Product/Workbench/Navigation/Tree/Tree selection reveal",
   component: RevealNewNote,
   decorators: [
     (Story) => (

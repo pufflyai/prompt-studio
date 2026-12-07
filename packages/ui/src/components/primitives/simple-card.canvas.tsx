@@ -4,11 +4,11 @@ import { Terminal } from "lucide-react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 import { SimpleCard, SimpleCardBody } from "./simple-card";
 
-const meta = { title: "Design system/Components/Layout/Simple card", component: SimpleCard } satisfies CanvasMeta<
+const meta = { title: "UI V1/Design system/Components/Layout/Simple card", component: SimpleCard } satisfies CanvasMeta<
   typeof SimpleCard
 >;
 export default {
-  title: "Design system/Components/Layout/Simple card",
+  title: "UI V1/Design system/Components/Layout/Simple card",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

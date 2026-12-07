@@ -31,7 +31,7 @@ registerItem({ id: "planner.branch", label: "main", order: 20, slot: "leading" }
 registerItem({ id: "sync.connection", label: "Connected", order: 10, slot: "leading" });
 registerItem({ id: "tasks.progress", label: "3 tasks", order: 10, slot: "trailing" });
 const meta = {
-  title: "Product/Workbench/Status bar",
+  title: "UI V1/Product/Workbench/Status bar",
   component: WorkbenchStatusBar,
   description:
     "The status bar aligns with the outer panel frame. Widgets use a single surface with list item corners, 2px vertical margins and 2xs gaps. Hover uses the tab background across the whole widget.",

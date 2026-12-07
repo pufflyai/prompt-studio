@@ -56,7 +56,7 @@ const createTreeWorkbench = (menu: boolean) => {
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Tree viewport",
+  title: "UI V1/Product/Workbench/Navigation/Tree viewport",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

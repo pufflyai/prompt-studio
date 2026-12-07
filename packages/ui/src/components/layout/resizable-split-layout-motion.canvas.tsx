@@ -32,7 +32,7 @@ const MotionPanel = (props: { side?: ResizableSplitSide }) => {
   );
 };
 const meta = {
-  title: "Design system/Components/Layout/Resizable split layout/Motion",
+  title: "UI V1/Design system/Components/Layout/Resizable split layout/Motion",
   component: MotionPanel,
   description: "Resize a divider, drag it closed, then reopen. The content should fill the restored panel.",
 } satisfies CanvasMeta<typeof MotionPanel>;

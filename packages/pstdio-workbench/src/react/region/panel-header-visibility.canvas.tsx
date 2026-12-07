@@ -77,7 +77,7 @@ const createPanelWorkbench = (
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Panels/Panel header visibility",
+  title: "UI V1/Product/Workbench/Panels/Panel header visibility",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

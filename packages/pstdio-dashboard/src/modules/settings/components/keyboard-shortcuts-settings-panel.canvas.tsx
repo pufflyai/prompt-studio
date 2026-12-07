@@ -9,7 +9,7 @@ import {
 import { useState } from "react";
 import { KeyboardShortcutsSettingsPanel } from "./keyboard-shortcuts-settings-panel";
 
-export default { title: "Product/Settings/Keyboard shortcuts", fullscreen: true };
+export default { title: "UI V1/Product/Settings/Keyboard shortcuts", fullscreen: true };
 export const EditShortcut = () => {
   const [workbench] = useState(() => {
     const core = createWorkbench();

@@ -3,7 +3,7 @@ import { Circle, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { TreeList } from "../tree-list/tree-list";
 
-export default { title: "Design system/Patterns/Tabs/Linked resources" };
+export default { title: "UI V1/Design system/Patterns/Tabs/Linked resources" };
 export const Relationships = () => {
   const [resource, setResource] = useState("ticket");
   const node = (id: string, label: string) => ({ id, label, icon: id === "session" ? <MessageCircle /> : <Circle /> });

@@ -55,7 +55,7 @@ const History = () => {
 };
 
 const meta = {
-  title: "Product/Workbench/Navigation/Tree/Infinite session history",
+  title: "UI V1/Product/Workbench/Navigation/Tree/Infinite session history",
   component: History,
   description:
     "Scroll through bounded pages in the real virtual tree; explore workspace groups, inline Retry, held responses and search changes.",

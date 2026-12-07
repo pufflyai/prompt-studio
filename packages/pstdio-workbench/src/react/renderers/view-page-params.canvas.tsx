@@ -47,7 +47,7 @@ const IndependentViewerQuery = () => {
   return <output aria-label="Native viewer query">{JSON.stringify(params)}</output>;
 };
 const meta = {
-  title: "Product/Workbench/Views/Native viewer query",
+  title: "UI V1/Product/Workbench/Views/Native viewer query",
   component: IndependentViewerQuery,
 } satisfies CanvasMeta<typeof IndependentViewerQuery>;
 export default meta;

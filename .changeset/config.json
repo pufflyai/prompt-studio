@@ -10,6 +10,7 @@
   "bumpVersionsWithWorkspaceProtocolOnly": true,
   "ignore": [
     "@pstdio/landing-page",
+    "@pstdio/ui-core",
     "bookmarks",
     "e2e",
     "extension-lab",

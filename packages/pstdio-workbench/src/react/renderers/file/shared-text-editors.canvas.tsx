@@ -221,7 +221,7 @@ const EditorNotice = (props: { mode: Mode; message: string; retry: () => void; d
 };
 
 const meta = {
-  title: "Product/Workbench/File editor/Public text sessions",
+  title: "UI V1/Product/Workbench/File editor/Public text sessions",
   component: SharedTextEditors,
   fullscreen: true,
   description:

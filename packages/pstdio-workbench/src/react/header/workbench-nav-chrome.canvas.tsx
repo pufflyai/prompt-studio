@@ -41,7 +41,7 @@ const createNavigationWorkbench = () => {
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Header/Browser panel controls",
+  title: "UI V1/Product/Workbench/Header/Browser panel controls",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

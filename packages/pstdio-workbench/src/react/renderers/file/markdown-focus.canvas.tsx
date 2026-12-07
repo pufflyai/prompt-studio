@@ -39,7 +39,7 @@ const MarkdownFocus = () => {
 };
 
 export default {
-  title: "Product/Workbench/File editor/Markdown focus",
+  title: "UI V1/Product/Workbench/File editor/Markdown focus",
   component: MarkdownFocus,
 } satisfies CanvasMeta;
 

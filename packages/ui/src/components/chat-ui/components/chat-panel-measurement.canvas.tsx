@@ -24,7 +24,7 @@ const MeasuredChatStory = () => {
   );
 };
 const meta: CanvasMeta<typeof MeasuredChatStory> = {
-  title: "Design system/Patterns/Chat/Measurement",
+  title: "UI V1/Design system/Patterns/Chat/Measurement",
   component: MeasuredChatStory,
 };
 export default meta;
