@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -61,8 +62,8 @@ const newWorkspace = async (name: string) => {
 };
 
 const enableMergeObserver = async (projectId: string) => {
-  const sourcePath = join(root, "merge-observer");
-  await mkdir(sourcePath);
+  const sourcePath = join(root, projectId, "merge-observer");
+  await mkdir(sourcePath, { recursive: true });
   const manifest = {
     name: "merge-observer",
     publisher: "test",
@@ -78,7 +79,7 @@ const enableMergeObserver = async (projectId: string) => {
     event: { extensionId: "pstdio", kind: "event", id: "git.merged" },
     async run(ctx, { workspace, commitSha, sourceCommitSha, anchors, repoPath, worktreePath }) {
       const deliveries = ctx.storage.collection("deliveries");
-      const received = { commitSha, sourceCommitSha, anchors, repoPath, worktreePath, workspaceId: workspace.id };
+      const received = { commitSha, sourceCommitSha, anchors, repoPath, worktreePath, workspaceId: workspace.id, mounted: !!ctx.workspaceFiles };
       if (await deliveries.createIfAbsent("first", received)) throw new Error("Delivery interrupted");
       await deliveries.put("replayed", received);
     }
@@ -96,6 +97,19 @@ const enableMergeObserver = async (projectId: string) => {
     version: manifest.version,
   });
   expect(response.status).toBe(200);
+
+  const sources = await handle.deps.extensionService.listEnabledSourcesForProject(projectId);
+  const observer = sources.find((source) => source.installedSource.extension_id === "test.merge-observer")!;
+  return (id: string) =>
+    handle.deps.extensionStorageService.getCollectionItem(
+      {
+        extension_instance_id: observer.instance.id,
+        scope_type: "project",
+        scope_id: projectId,
+        collection: "deliveries",
+      },
+      id,
+    );
 };
 
 test("commits the exact workspace revision and keeps it available when cleanup fails", async () => {
@@ -147,7 +161,7 @@ test.each([
 
 test("replays the recorded merge after workspace cleanup and a later target commit", async () => {
   const { repo, workspace, projectId } = await newWorkspace("merge-replay");
-  await enableMergeObserver(projectId);
+  const deliveries = await enableMergeObserver(projectId);
   await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
   await git(workspace.root_path, ["add", "-A"]);
   await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
@@ -177,18 +191,6 @@ test("replays the recorded merge after workspace cleanup and a later target comm
       event: { status: "succeeded" },
     },
   });
-  const sources = await handle.deps.extensionService.listEnabledSourcesForProject(projectId);
-  const observer = sources.find((source) => source.installedSource.extension_id === "test.merge-observer")!;
-  const deliveries = (id: string) =>
-    handle.deps.extensionStorageService.getCollectionItem(
-      {
-        extension_instance_id: observer.instance.id,
-        scope_type: "project",
-        scope_id: projectId,
-        collection: "deliveries",
-      },
-      id,
-    );
   const delivery = await deliveries("replayed");
   expect(delivery?.value_json).toEqual({
     commitSha: receipt.commitSha,
@@ -197,11 +199,43 @@ test("replays the recorded merge after workspace cleanup and a later target comm
     worktreePath: workspace.root_path,
     workspaceId: workspace.id,
     anchors: [],
+    mounted: false,
   });
   expect(delivery?.value_json).toEqual((await deliveries("first"))?.value_json);
   const copiedMarker = await post(`/workspaces/${workspace.id}/merge`, { replayCommit: laterHead });
   expect(copiedMarker.status).toBe(409);
   expect(await git(repo, ["rev-parse", "HEAD"])).toBe(laterHead);
+});
+
+test("replays the recorded source without mounting a workspace that advanced after the merge", async () => {
+  const { workspace, projectId } = await newWorkspace("merge-source-advanced");
+  const deliveries = await enableMergeObserver(projectId);
+  await writeFile(join(workspace.root_path, "file.txt"), "first revision\n");
+  await git(workspace.root_path, ["add", "file.txt"]);
+  await git(workspace.root_path, ["commit", "-m", "First revision"]);
+  const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+  const merged = await post(`/workspaces/${workspace.id}/merge`, {});
+  expect(merged.status).toBe(200);
+  const { commitSha } = await merged.json();
+  expect((await deliveries("first"))?.value_json).toMatchObject({
+    sourceCommitSha: sourceSha,
+    mounted: true,
+  });
+
+  await writeFile(join(workspace.root_path, "file.txt"), "second revision\n");
+  await git(workspace.root_path, ["add", "file.txt"]);
+  await git(workspace.root_path, ["commit", "-m", "Second revision"]);
+
+  const replay = await post(`/workspaces/${workspace.id}/merge`, { replayCommit: commitSha });
+
+  expect(replay.status).toBe(200);
+  expect(await replay.json()).toMatchObject({ commitSha, sourceSha, event: { status: "succeeded" } });
+  expect((await deliveries("replayed"))?.value_json).toMatchObject({
+    sourceCommitSha: sourceSha,
+    workspaceId: workspace.id,
+    mounted: false,
+  });
+  expect(await readFile(join(workspace.root_path, "file.txt"), "utf8")).toBe("second revision\n");
 });
 
 test("keeps both branches unchanged if the root checkout moves while recording intent", async () => {
@@ -315,15 +349,18 @@ test("replays a commit when Git advanced the target before receipt finalization"
   }
 });
 
-test("rolls back its staged squash when a Git hook refuses the commit", async () => {
-  const { repo, workspace } = await newWorkspace("rejected-hook");
+test.each([
+  ["plain-rejection", "exit 1"],
+  ["formatting-rejection", "printf 'formatted\\n' > file.txt\ngit add file.txt\nexit 1"],
+])("rolls back its staged squash when a Git hook refuses the commit (%s)", async (name, commands) => {
+  const { repo, workspace } = await newWorkspace(name);
   const before = await git(repo, ["rev-parse", "HEAD"]);
   await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
   await writeFile(join(workspace.root_path, "added.txt"), "new file\n");
   await git(workspace.root_path, ["add", "file.txt", "added.txt"]);
   await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
   const hook = join(repo, ".git", "hooks", "pre-commit");
-  await writeFile(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  await writeFile(hook, `#!/bin/sh\n${commands}\n`, { mode: 0o755 });
 
   const rejected = await post(`/workspaces/${workspace.id}/merge`, {});
 
@@ -337,14 +374,53 @@ test("rolls back its staged squash when a Git hook refuses the commit", async ()
   expect(await readFile(join(repo, "added.txt"), "utf8")).toBe("new file\n");
 });
 
+test("honors required source signatures and verifies them against the repository configuration", async () => {
+  const { repo, workspace } = await newWorkspace("signed-merge");
+  const before = await git(repo, ["rev-parse", "HEAD"]);
+  await git(repo, ["config", "merge.verifySignatures", "true"]);
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "file.txt"]);
+  await git(workspace.root_path, ["commit", "-m", "Unsigned workspace change"]);
+
+  const rejected = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(rejected.status).toBe(409);
+  expect(await git(repo, ["rev-parse", "HEAD"])).toBe(before);
+  expect(await git(repo, ["status", "--porcelain"])).toBe("");
+
+  const key = join(root, "merge-identity");
+  execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", key]);
+  const signers = join(repo, ".git", "merge-signers");
+  await writeFile(signers, `merge-test@example.test ${await readFile(`${key}.pub`, "utf8")}`);
+  await git(repo, ["config", "gpg.format", "ssh"]);
+  await git(repo, ["config", "gpg.ssh.allowedSignersFile", ".git/merge-signers"]);
+  await git(workspace.root_path, ["-c", `user.signingKey=${key}`, "commit", "--amend", "--no-edit", "-S"]);
+
+  const signed = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(signed.status).toBe(200);
+  expect(await readFile(join(repo, "file.txt"), "utf8")).toBe("merge this\n");
+  expect(await git(repo, ["status", "--porcelain"])).toBe("");
+});
+
 test("includes the files staged by a post-merge hook in the squash commit", async () => {
   const { repo, workspace } = await newWorkspace("post-merge-generated");
   await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
   await git(workspace.root_path, ["add", "file.txt"]);
   await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const hooks = ".git/merge-hooks";
+  await mkdir(join(repo, hooks));
+  await git(repo, ["config", "core.hooksPath", hooks]);
+  await writeFile(join(repo, hooks, "pre-commit"), '#!/bin/sh\ntest "$GIT_EDITOR" = :\n', { mode: 0o755 });
   await writeFile(
-    join(repo, ".git", "hooks", "post-merge"),
+    join(repo, hooks, "post-merge"),
     "#!/bin/sh\n[ \"$1\" = 1 ] || exit 1\nprintf 'generated\\n' > generated.txt\ngit add generated.txt\n",
+    { mode: 0o755 },
+  );
+
+  await writeFile(
+    join(repo, hooks, "post-commit"),
+    '#!/bin/sh\ntest "$GIT_EDITOR" = : && printf "done" > .git/post-commit-ran\n',
     { mode: 0o755 },
   );
 
@@ -353,6 +429,7 @@ test("includes the files staged by a post-merge hook in the squash commit", asyn
   expect(response.status).toBe(200);
   expect(await git(repo, ["show", "HEAD:generated.txt"])).toBe("generated");
   expect(await git(repo, ["status", "--porcelain"])).toBe("");
+  expect(await readFile(join(repo, ".git", "post-commit-ran"), "utf8")).toBe("done");
 });
 
 test("keeps unrelated changes staged independently during a successful Git hook", async () => {
@@ -376,6 +453,39 @@ test("keeps unrelated changes staged independently during a successful Git hook"
   expect(await git(repo, ["rev-parse", "HEAD"])).toBe(before);
   expect(await git(repo, ["show", ":unrelated.txt"])).toBe("keep me");
   expect(await readFile(join(repo, "unrelated.txt"), "utf8")).toBe("keep me\n");
+});
+
+test("preserves ignored files written while validating the generated workspace config", async () => {
+  const { repo, workspace, projectId } = await newWorkspace("late-ignored");
+  await writeFile(join(workspace.root_path, ".gitignore"), ".pstdio/config.json\n*.private\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Ignore a local file"]);
+  expect(await git(workspace.root_path, ["ls-files", "--others", "--ignored", "--exclude-standard"])).toBe(
+    ".pstdio/config.json",
+  );
+  expect(await git(workspace.root_path, ["status", "--porcelain"])).toBe("");
+  const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+  const originalGetDefault = handle.deps.workspaceService.getDefault;
+  const draft = join(workspace.root_path, "late.private");
+  let configReads = 0;
+  handle.deps.workspaceService.getDefault = async (id) => {
+    if (id === projectId && ++configReads === 2) await writeFile(draft, "Keep this draft");
+    return originalGetDefault(id);
+  };
+  try {
+    const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      commitSha: await git(repo, ["rev-parse", "HEAD"]),
+      sourceSha,
+      cleanup: { status: "failed", error: "The workspace has ignored files." },
+    });
+    expect(await readFile(draft, "utf8")).toBe("Keep this draft");
+    expect(await git(repo, ["rev-parse", workspace.branch])).toBe(sourceSha);
+  } finally {
+    handle.deps.workspaceService.getDefault = originalGetDefault;
+  }
 });
 
 test("keeps ignored files during guarded cleanup", async () => {
