@@ -15,11 +15,6 @@ export const expectImmediateTicketProperty = async (
     release = resolve;
   });
   const pattern = "**/extensions/commands/*/execute";
-  const saveStarted = page.waitForRequest((request) => {
-    if (request.method() !== "POST" || !request.url().includes("/extensions/commands/")) return false;
-    const params = request.postDataJSON()?.params;
-    return params?.rowId === ticket.id && params.attributeId === "priority";
-  });
   await page.route(pattern, async (route) => {
     const params = route.request().postDataJSON()?.params;
     if (params?.rowId === ticket.id && params.attributeId === "priority") await saving;
@@ -29,8 +24,14 @@ export const expectImmediateTicketProperty = async (
     await page.goto(`${baseUrl}/projects/${projectId}/extensions/pstdio.planner/tickets`);
     const card = page.getByTestId("renderer-card").filter({ has: page.getByText(ticket.shorthand, { exact: true }) });
     await card.getByRole("button", { name: "Priority", exact: true }).click();
-    await page.getByRole("menuitemradio", { name: "High", exact: true }).click();
-    await saveStarted;
+    await Promise.all([
+      page.waitForRequest((request) => {
+        if (request.method() !== "POST" || !request.url().includes("/extensions/commands/")) return false;
+        const params = request.postDataJSON()?.params;
+        return params?.rowId === ticket.id && params.attributeId === "priority";
+      }),
+      page.getByRole("menuitemcheckbox", { name: "High", exact: true }).click(),
+    ]);
     await expect(card.getByRole("button", { name: "High", exact: true })).toBeVisible();
     const saved = page.waitForResponse((response) => {
       const params = response.request().postDataJSON()?.params;
