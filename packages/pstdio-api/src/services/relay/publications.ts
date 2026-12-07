@@ -5,8 +5,8 @@ import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { activatePublishedSet } from "../../features/extensions/publication/activate";
 import { openPublishedCatalog, publishedEntries, publishedOwner } from "../../features/extensions/publication/catalog";
 import { apiLogger } from "../../lib/logger";
-import { createRelayFailureLog } from "./relay-failure-log";
 import { createExtensionDocumentSync } from "./documents";
+import { createRelayFailureLog } from "./relay-failure-log";
 import type { RelayWorkbench } from "./runtime";
 
 const firstRetryDelay = 30_000;

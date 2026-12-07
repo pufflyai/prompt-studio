@@ -12,12 +12,12 @@ import { WorkspaceTargetUnavailableError } from "../../features/extensions/comma
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { createPublicationStorageAccess } from "../../features/extensions/publication/storage-access";
 import { apiLogger } from "../../lib/logger";
-import { createRelayFailureLog } from "./relay-failure-log";
 import { createNativeProjectionQueue } from "../native-documents/projection-queue";
 import { createSharedArtifactMount } from "../shared-files/artifact-mount";
 import type { RelayDeps } from "./deps";
 import { createExtensionDocumentSync } from "./documents";
 import { traceRelayOwnerPhase } from "./record-stream-progress";
+import { createRelayFailureLog } from "./relay-failure-log";
 import type { RelayWorkbench } from "./runtime";
 
 type RelaySource = Awaited<ReturnType<ExtensionsRouteDeps["extensionService"]["listEnabledSourcesForProject"]>>[number];

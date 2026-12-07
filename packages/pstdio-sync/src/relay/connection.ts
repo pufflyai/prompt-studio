@@ -1,37 +1,12 @@
-import { serviceAddress, serviceUrl } from "./http";
-
-const NativeWebSocket = globalThis.WebSocket as unknown as {
-  new (url: string | URL, options?: Bun.WebSocketOptions): Bun.WebSocket;
-};
-type TargetedSync = (signal: AbortSignal) => Promise<boolean>;
-
-interface RelaySocketInput {
-  origin: string;
-  path: string;
-  headers?: Record<string, string>;
-  message: (body: unknown) => "ready" | "changed" | TargetedSync | null;
-  access: () => Promise<{ token: string; expiresAt: string }>;
-  synchronize: (signal: AbortSignal) => Promise<unknown>;
-  signal: AbortSignal;
-  /** Receives each failed attempt and each unplanned close, including a clean close the relay started. */
-  onError?: (error?: unknown) => void;
-  /** Deadlines for a socket that never becomes ready and for a peer that never answers a close. */
-  timeouts?: { accessMs?: number; readyMs?: number; closeMs?: number; probeMs?: number; staleMs?: number };
-  onDisconnected?: (reason: "renewal" | "offline") => void;
-  onHandshakeError?: (access: { token: string; expiresAt: string }, signal: AbortSignal) => Promise<void>;
-  /** Runs when the connection opens or closes, or a synchronization run ends. */
-  onStatusChange?: () => void;
-  onReady?: () => void;
-  onDisconnect?: (reason: "renewal" | "offline") => void;
-}
-
-const readyTimeoutMs = 30_000;
-const closeTimeoutMs = 5_000;
-const probeTimeoutMs = 10_000;
-// Access renewal retries transient manager failures; past this the attempt fails and backs off, even while renewing.
-const accessTimeoutMs = 120_000;
-// A manual retry replaces a connection attempt only once it has been pending this long.
-const staleAttemptMs = 5_000;
+import { serviceAddress } from "./http";
+import {
+  accessTimeoutMs,
+  openRelaySocket,
+  type RelaySocketHooks,
+  type RelaySocketInput,
+  staleAttemptMs,
+  type TargetedSync,
+} from "./relay-socket";
 
 const readAccess = async (input: Pick<RelaySocketInput, "access">, signal: AbortSignal) => {
   const cancelled = Promise.withResolvers<never>();
@@ -43,29 +18,6 @@ const readAccess = async (input: Pick<RelaySocketInput, "access">, signal: Abort
   } finally {
     signal.removeEventListener("abort", abort);
   }
-};
-
-const watchSocketErrors = (
-  connection: Bun.WebSocket,
-  handshakeError: () => Promise<void> | undefined,
-  failed: () => void,
-) => {
-  let opened = false;
-  let handling: Promise<void> | undefined;
-  connection.addEventListener("open", () => {
-    opened = true;
-  });
-  connection.addEventListener("error", () => {
-    if (handling) return;
-    handling = (async () => {
-      try {
-        if (!opened) await handshakeError();
-      } finally {
-        failed();
-      }
-    })().catch(() => {});
-  });
-  return () => handling;
 };
 
 export const createRelaySocket = (input: RelaySocketInput) => {
@@ -82,7 +34,6 @@ export const createRelaySocket = (input: RelaySocketInput) => {
   let failSocket: (() => void) | undefined;
   // Fails the current socket; cleared once that socket has closed and its handshake probe ended.
   let failCurrent: ((reason: string) => void) | undefined;
-  let closeReason: string | undefined;
   // When the attempt that has not become ready yet started: reading access, connecting or awaiting ready.
   let pendingSince: number | undefined;
   let reconnectRequested = false;
@@ -153,114 +104,6 @@ export const createRelaySocket = (input: RelaySocketInput) => {
     input.onDisconnect?.("offline");
   };
   input.signal.addEventListener("abort", abort, { once: true });
-  const open = async (access: Awaited<ReturnType<typeof input.access>>, onReady: () => void) => {
-    let renewal = false;
-    const expiresAt = Date.parse(access.expiresAt);
-    if (!(expiresAt > Date.now())) throw new Error("Relay access has expired");
-    const url = serviceUrl(address, input.path);
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    const closed = Promise.withResolvers<void>();
-    const connection = new NativeWebSocket(url, {
-      headers: { ...input.headers, authorization: `Bearer ${access.token}` },
-    });
-    socket = connection;
-    closeReason = undefined;
-    let ready = false;
-    socketReady = () => ready && connection.readyState === WebSocket.OPEN;
-    let failed = false;
-    let closing: ReturnType<typeof setTimeout> | undefined;
-    const probe = new AbortController();
-    const shut = (reason: string) => {
-      closeReason ??= reason;
-      if (closing || connection.readyState === WebSocket.CLOSED) return;
-      connection.close();
-      // A peer lost with the network never answers the closing handshake, and the socket stays CLOSING without
-      // a close event. Drop the transport so the owner can reconnect.
-      closing = setTimeout(() => {
-        closeReason = `${closeReason}; the relay did not answer the close`;
-        connection.terminate();
-      }, input.timeouts?.closeMs ?? closeTimeoutMs);
-    };
-    const fail = (reason = "Relay socket failed") => {
-      failed = true;
-      renewal = false;
-      probe.abort();
-      shut(reason);
-    };
-    failSocket = fail;
-    failCurrent = fail;
-    const readyDeadline = setTimeout(() => {
-      if (!ready) fail("Relay socket did not become ready");
-    }, input.timeouts?.readyMs ?? readyTimeoutMs);
-    const endAccess = () => {
-      const remaining = Date.parse(access.expiresAt) - Date.now();
-      if (remaining <= 0) {
-        renewal = ready && !failed;
-        shut("Relay access ended");
-        return;
-      }
-      expiry = setTimeout(endAccess, Math.min(remaining, 2_147_483_647));
-    };
-    endAccess();
-    connection.addEventListener("message", (event) => {
-      let body: unknown;
-      try {
-        body = JSON.parse(String(event.data));
-      } catch {
-        fail("Relay sent an unreadable message");
-        return;
-      }
-      let message: ReturnType<typeof input.message>;
-      try {
-        message = input.message(body);
-      } catch {
-        fail("Relay sent an unexpected message");
-        return;
-      }
-      if (message === "ready") {
-        ready = true;
-        pendingSince = undefined;
-        setConnected(true);
-        input.onReady?.();
-        onReady();
-      }
-      if (typeof message === "function") wake(message);
-      else if (message) wake();
-    });
-    const errors = watchSocketErrors(
-      connection,
-      // Probe only an upgrade the relay refused, not one closed locally, and never longer than the deadline:
-      // the relay that stalled the upgrade can stall the probe too.
-      () =>
-        failed
-          ? undefined
-          : input.onHandshakeError?.(
-              access,
-              AbortSignal.any([
-                attemptSignal,
-                probe.signal,
-                AbortSignal.timeout(input.timeouts?.probeMs ?? probeTimeoutMs),
-              ]),
-            ),
-      () => {
-        fail();
-        closed.resolve();
-      },
-    );
-    connection.addEventListener("close", (event) => {
-      if (event.code === 1008 && ready && !failed && Date.now() >= expiresAt) renewal = true;
-      closeReason ??= `Relay socket closed (${event.code})`;
-      closed.resolve();
-    });
-    await closed.promise;
-    clearTimeout(readyDeadline);
-    clearTimeout(closing);
-    // A failed upgrade can close before its authenticated error-body probe finishes.
-    await errors();
-    if (failCurrent === fail) failCurrent = undefined;
-    if (failSocket === fail) failSocket = undefined;
-    return renewal;
-  };
   const renewConnection = (renewal: boolean) => {
     if (input.signal.aborted || !renewal) return false;
     input.onDisconnect?.("renewal");
@@ -268,44 +111,73 @@ export const createRelaySocket = (input: RelaySocketInput) => {
     retryDone = undefined;
     return true;
   };
+  let failures = 0;
+  const hooks: RelaySocketHooks = {
+    attemptSignal: () => attemptSignal,
+    attach(connection, ready, fail) {
+      socket = connection;
+      socketReady = ready;
+      failSocket = fail;
+      failCurrent = fail;
+    },
+    detach(fail) {
+      if (failCurrent === fail) failCurrent = undefined;
+      if (failSocket === fail) failSocket = undefined;
+    },
+    setExpiry: (timer) => {
+      expiry = timer;
+    },
+    ready() {
+      pendingSince = undefined;
+      setConnected(true);
+      input.onReady?.();
+      failures = 0;
+      // Run work queued while disconnected.
+      wake();
+    },
+    message: (message) => (typeof message === "function" ? wake(message) : wake()),
+  };
+  /** One access read and socket. Resolves whether to renew, or undefined once the owner is closed. */
+  const connectOnce = async () => {
+    if (!connected) pendingSince ??= Date.now();
+    let result: { renewal: boolean; reason?: string } = { renewal: false };
+    try {
+      const deadline = AbortSignal.timeout(input.timeouts?.accessMs ?? accessTimeoutMs);
+      const access = await readAccess(input, AbortSignal.any([attemptSignal, deadline]));
+      if (input.signal.aborted) return undefined;
+      attemptSignal.throwIfAborted();
+      result = await openRelaySocket(input, address, access, hooks);
+    } catch (error) {
+      if (!attemptSignal.aborted) input.onError?.(error);
+    }
+    // An unplanned close is a failure too: report it unless the owner closed or replaced this attempt.
+    if (!result.renewal && result.reason && !attemptSignal.aborted && !reconnectRequested)
+      input.onError?.(new Error(result.reason));
+    return result.renewal;
+  };
+  const goOffline = async () => {
+    setConnected(false);
+    pendingSince = undefined;
+    input.onDisconnect?.("offline");
+    input.onDisconnected?.("offline");
+    attempt?.abort();
+    await running;
+    await Promise.allSettled([...targeted]);
+    attempt = undefined;
+  };
   const done = (async () => {
-    let failures = 0;
     while (!input.signal.aborted) {
       if (!attempt) {
         attempt = new AbortController();
         attemptSignal = AbortSignal.any([input.signal, attempt.signal]);
       }
-      let renewal = false;
-      if (!connected) pendingSince ??= Date.now();
-      try {
-        const access = await readAccess(
-          input,
-          AbortSignal.any([attemptSignal, AbortSignal.timeout(input.timeouts?.accessMs ?? accessTimeoutMs)]),
-        );
-        if (input.signal.aborted) break;
-        attempt.signal.throwIfAborted();
-        renewal = await open(access, () => {
-          failures = 0;
-        });
-      } catch (error) {
-        if (!attemptSignal.aborted) input.onError?.(error);
-      }
-      // An unplanned close is a failure too: report it unless the owner closed or replaced this attempt.
-      if (!renewal && closeReason && !input.signal.aborted && !attempt.signal.aborted && !reconnectRequested)
-        input.onError?.(new Error(closeReason));
-      closeReason = undefined;
+      const renewal = await connectOnce();
+      if (renewal === undefined) break;
       const backoff = Promise.withResolvers<void>();
       retryDone = backoff.resolve;
       clearTimeout(expiry);
       if (renewConnection(renewal)) continue;
-      setConnected(false);
-      pendingSince = undefined;
-      input.onDisconnect?.("offline");
-      input.onDisconnected?.("offline");
-      attempt.abort();
-      await running;
-      await Promise.allSettled([...targeted]);
-      attempt = undefined;
+      await goOffline();
       if (input.signal.aborted) break;
       if (reconnectRequested) {
         reconnectRequested = false;

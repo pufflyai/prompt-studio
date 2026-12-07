@@ -16,7 +16,9 @@ const silentRelay = (behave: (connection: number) => "stall" | "silent" | "ready
         const behaviour = behave(++connections);
         if (behaviour === "stall") return;
         const key = /sec-websocket-key: (.*)\r\n/i.exec(request)![1]!.trim();
-        const accept = new Bun.CryptoHasher("sha1").update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+        const accept = new Bun.CryptoHasher("sha1")
+          .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+          .digest("base64");
         socket.write(
           `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
         );
