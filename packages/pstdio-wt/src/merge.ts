@@ -5,7 +5,6 @@ export const mergeWorktree = async (opts: {
   repoRoot: string;
   branch: string;
   target?: string;
-  expectedTarget?: { ref: string; commit: string };
   squash?: boolean;
   message?: string;
   dispatch?: HookDispatch;
@@ -29,22 +28,14 @@ export const mergeWorktree = async (opts: {
     }
   }
 
-  const assertTargetUnchanged = async () => {
-    const expected = opts.expectedTarget;
-    if (!expected) return;
-    if (
-      (await git(opts.repoRoot, ["symbolic-ref", "HEAD"])) !== expected.ref ||
-      (await git(opts.repoRoot, ["rev-parse", "HEAD"])) !== expected.commit
-    )
-      throw new Error("The target branch changed while preparing the merge.");
-  };
-  if (opts.expectedTarget) await assertTargetUnchanged();
-  else if ((await getCurrentBranch(opts.repoRoot)) !== target) await git(opts.repoRoot, ["checkout", target]);
+  const currentBranch = await getCurrentBranch(opts.repoRoot);
+  if (currentBranch !== target) {
+    await git(opts.repoRoot, ["checkout", target]);
+  }
 
   try {
     if (shouldSquash) {
       await git(opts.repoRoot, ["merge", "--squash", opts.branch]);
-      await assertTargetUnchanged();
       const msg = opts.message ?? `merge ${opts.branch}`;
       await git(opts.repoRoot, ["commit", "-m", msg]);
     } else {

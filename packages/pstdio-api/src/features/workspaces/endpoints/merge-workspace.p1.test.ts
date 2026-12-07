@@ -212,6 +212,7 @@ test("keeps both branches unchanged if the root checkout moves while recording i
     prepare: async () => {
       await git(repo, ["checkout", "release"]);
     },
+    prepareCommit: async () => {},
     discard: async () => {},
   }).catch((error: Error) => error.message);
 
@@ -219,4 +220,92 @@ test("keeps both branches unchanged if the root checkout moves while recording i
   expect(await git(repo, ["rev-parse", "main"])).toBe(main);
   expect(await git(repo, ["rev-parse", "release"])).toBe(release);
   expect(await git(repo, ["status", "--porcelain"])).toBe("");
+});
+
+test("leaves an existing Git merge in progress alone even when its index is clean", async () => {
+  const { repo, workspace } = await newWorkspace("existing-merge");
+  await git(repo, ["checkout", "-b", "empty-merge"]);
+  await git(repo, ["commit", "--allow-empty", "-m", "Empty change"]);
+  await git(repo, ["checkout", "main"]);
+  await git(repo, ["merge", "--no-ff", "--no-commit", "empty-merge"]);
+  expect(await git(repo, ["status", "--porcelain"])).toBe("");
+  const mergeHead = await git(repo, ["rev-parse", "MERGE_HEAD"]);
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: "Finish the Git operation already in progress before merging." });
+  expect(await git(repo, ["rev-parse", "MERGE_HEAD"])).toBe(mergeHead);
+});
+
+test("keeps a draft written while stopping workspace sessions for cleanup", async () => {
+  const { repo, workspace } = await newWorkspace("late-draft");
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+  const originalList = handle.deps.workspaceSessionService.listByWorkspace;
+  handle.deps.workspaceSessionService.listByWorkspace = async (id) => {
+    if (id === workspace.id) await writeFile(join(workspace.root_path, "late.txt"), "Keep this draft");
+    return originalList(id);
+  };
+  try {
+    const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      commitSha: await git(repo, ["rev-parse", "HEAD"]),
+      sourceSha,
+      cleanup: { status: "failed", error: "The workspace has uncommitted changes." },
+    });
+    expect(await readFile(join(workspace.root_path, "late.txt"), "utf8")).toBe("Keep this draft");
+    expect(await git(repo, ["rev-parse", workspace.branch])).toBe(sourceSha);
+    expect((await handle.deps.workspaceService.get(workspace.id))?.provider_operation_id).toBeNull();
+  } finally {
+    handle.deps.workspaceSessionService.listByWorkspace = originalList;
+  }
+});
+
+test("does not commit to another branch when a Git hook switches the checkout", async () => {
+  const { repo, workspace } = await newWorkspace("checkout-from-hook");
+  await git(repo, ["branch", "release"]);
+  const before = await git(repo, ["rev-parse", "HEAD"]);
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  await writeFile(join(repo, ".git", "hooks", "pre-commit"), "#!/bin/sh\ngit checkout release\n", { mode: 0o755 });
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(response.status).toBe(409);
+  expect(await git(repo, ["symbolic-ref", "--short", "HEAD"])).toBe("release");
+  expect(await git(repo, ["rev-parse", "main"])).toBe(before);
+  expect(await git(repo, ["rev-parse", "release"])).toBe(before);
+});
+
+test("replays a commit when Git advanced the target before receipt finalization", async () => {
+  const { repo, workspace } = await newWorkspace("merge-finalization");
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const receipts = handle.deps.workspaceMergeReceipts;
+  const finalize = receipts.finalize;
+  receipts.finalize = async () => {
+    throw new Error("Receipt finalization was interrupted");
+  };
+  try {
+    const merged = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+    const commitSha = await git(repo, ["rev-parse", "HEAD"]);
+    expect(merged.status).toBe(200);
+    expect(await merged.json()).toMatchObject({
+      commitSha,
+      cleanup: { status: "failed" },
+      event: { status: "failed" },
+    });
+    const replay = await post(`/workspaces/${workspace.id}/merge`, { replayCommit: commitSha });
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toMatchObject({ commitSha, event: { status: "succeeded" } });
+    expect(await git(repo, ["rev-parse", "HEAD"])).toBe(commitSha);
+  } finally {
+    receipts.finalize = finalize;
+  }
 });

@@ -46,7 +46,7 @@ The existing `pstdio.worktree` provider ID routes to this installed extension. E
 
 `merge` works only for local Git workspaces. It squash-merges the provider-created branch into the source repository's checked-out branch and reports the exact merge commit. `--delete-workspace` requests cleanup after the merge. If cleanup fails, the commit remains in place. Preserve any remaining work before removing the workspace.
 
-If Git succeeds and a merge hook fails, use the workspace ID and commit SHA from the command output with `--replay-commit`. This runs the hooks again for the verified commit and leaves the branch unchanged. Hooks that succeeded the first time may run again. Receipts belong to the local project copy and survive workspace cleanup. If the host stops after Git commits and before it records the resulting commit, inspect the target branch and reconcile the merge manually.
+If Git succeeds and a merge hook fails, use the workspace ID and commit SHA from the command output with `--replay-commit`. This runs the hooks again for the verified commit and leaves the branch unchanged. Hooks that succeeded the first time may run again. Receipts belong to the local project copy and survive workspace cleanup. If the request is interrupted after the target branch advances, use the merge commit from Git history to replay its recorded event. If the receipt or the original target can no longer be verified, inspect the target branch and reconcile the merge manually.
 
 ## Remote workspaces and cleanup
 
