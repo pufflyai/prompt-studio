@@ -1,7 +1,8 @@
 import { lstatSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { homedir } from "node:os";
+import { join, relative, resolve, sep } from "node:path";
 import type { WorkspaceProviderMergedCheckoutInput, WorkspaceProviderRef } from "pstdio-api-contracts/extension-kernel";
-import { git, gitBytes } from "pstdio-wt";
+import { GitError, git, gitBytes } from "pstdio-wt";
 import { cancelWorkspaceSessions } from "./cancel-workspace-sessions";
 import type { WorkspacesRouteDeps } from "./deps";
 import { isGeneratedWorkspaceConfig, isGeneratedWorkspaceGitignore } from "./workspace-config";
@@ -136,6 +137,14 @@ export const removeMergedWorktree = async (
 
   const rootPath = current.root_path;
   const checkWorkspace = async () => {
+    const excludes = await git(ownedPath, ["config", "--path", "--get", "core.excludesFile"]).catch(
+      (error: unknown) => {
+        if (error instanceof GitError && error.exitCode === 1) return undefined;
+        throw error;
+      },
+    );
+    const excludePath = excludes ?? join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "git", "ignore");
+    const gitExcludesFile = excludePath ? resolve(ownedPath, excludePath) : "";
     if (await git(ownedPath, ["status", "--porcelain", "--untracked-files=all"]))
       throw new Error("The workspace has uncommitted changes.");
     if (
@@ -156,7 +165,7 @@ export const removeMergedWorktree = async (
     const paths = ignored.toString().split("\0").filter(Boolean);
     if (!ignored.equals(Buffer.from(ignored.toString())) || paths.some((path) => !generated.includes(path)))
       throw new Error("The workspace has ignored files.");
-    return paths;
+    return { ignoredPaths: paths, gitExcludesFile };
   };
   if (!(await workspaceMergeOnTarget(repo, merged)))
     throw new Error("The squash commit is no longer on the target branch.");
@@ -186,9 +195,9 @@ export const removeMergedWorktree = async (
   try {
     await removeCheckout(async () => {
       // Scan after the other callbacks. The provider also uses non-forced removal.
-      const ignoredPaths = await checkWorkspace();
+      const config = await checkWorkspace();
       removalStarted = true;
-      return { state: "present", ignoredPaths };
+      return { state: "present", ...config };
     });
   } catch (error) {
     await restoreIntactCheckout(deps, current, ownedPath, branchRef, pending || removalStarted);
@@ -232,6 +241,7 @@ export const removeMergedBranch = async (
   const remove = handle?.provider.removeMergedSource;
   if (!handle || !remove)
     throw new Error("The workspace provider does not support guarded merge cleanup. Update or re-enable the provider.");
+  const gitHooksPath = resolve(repo, await git(repo, ["rev-parse", "--git-path", "hooks"]));
   await runWorkspaceProviderOperation(handle, (ctx) =>
     remove(ctx, {
       operationId: merged.operation,
@@ -242,6 +252,7 @@ export const removeMergedBranch = async (
       sourceRevision: merged.sourceSha,
       targetRef: merged.targetRef,
       mergeRevision: merged.commitSha,
+      gitHooksPath,
     }),
   );
 };
