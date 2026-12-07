@@ -65,11 +65,27 @@ export function deployedName(settings: Record<string, unknown>) {
 type Connections = Pick<ExtensionConnectionsApi, "request">;
 type Page<T> = { items: T[]; next_cursor: string | null };
 
+function rejectsWorkspaceActivity(status: number, error: unknown) {
+  if (status === 404) return true;
+  // Older controllers interpret "activity" as the ID on the workspace detail route.
+  return (
+    status === 400 &&
+    error !== null &&
+    typeof error === "object" &&
+    "code" in error &&
+    error.code === "validation.invalid" &&
+    "message" in error &&
+    typeof error.message === "string" &&
+    error.message.startsWith("id:")
+  );
+}
+
 async function requestDeployed<T>(connections: Connections, request: ExtensionConnectionRequest) {
   const { body, status } = await connections.request<T>(deployedConnection.id, { timeoutMs: 25_000, ...request });
   const failure = (message: string) => Object.assign(new Error(message), { status });
+  const controllerError = typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
   if (status === 401) {
-    if (typeof body === "object" && body !== null && "error" in body && body.error === "sign_in_again") {
+    if (controllerError === "sign_in_again") {
       const error = failure(
         "Sign in to Kaset again using a new credential file, then replace the session token in Cloud Workspaces settings.",
       );
@@ -77,7 +93,10 @@ async function requestDeployed<T>(connections: Connections, request: ExtensionCo
     }
     throw failure("Update the deployed controller credential in Cloud Workspaces settings.");
   }
-  if (status === 404 && request.path.split("?", 1)[0] === "/v1/workspaces/activity") {
+  if (
+    request.path.split("?", 1)[0] === "/v1/workspaces/activity" &&
+    rejectsWorkspaceActivity(status, controllerError)
+  ) {
     throw failure("This PocketCoder controller does not provide workspace activity.");
   }
   if (status === 403) {

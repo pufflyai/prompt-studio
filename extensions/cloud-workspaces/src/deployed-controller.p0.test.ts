@@ -20,8 +20,11 @@ test("direct controller credentials still use the existing authentication guidan
   expect((await deployedStatus(response(200, { items: [] }))).state).toBe("Connected");
 });
 
-test("a controller without the activity endpoint explains why monitoring is unavailable", async () => {
-  await expect(
-    getDeployed(response(404, { error: "controller_error" }), "/v1/workspaces/activity?range=hour"),
-  ).rejects.toThrow("This PocketCoder controller does not provide workspace activity.");
+test.each([
+  [404, { error: "controller_error" }],
+  [400, { error: { code: "validation.invalid", message: "id: Invalid UUID" } }],
+])("a controller without the activity endpoint explains why monitoring is unavailable (%d)", async (status, body) => {
+  await expect(getDeployed(response(status, body), "/v1/workspaces/activity?range=hour")).rejects.toThrow(
+    "This PocketCoder controller does not provide workspace activity.",
+  );
 });
