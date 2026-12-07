@@ -1,4 +1,4 @@
-import { Box } from "@chakra-ui/react";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 import type { DependencyTimelineProps, TimelineSection } from "./dependency-timeline.types";
 import { type BandBox, type geometry, gutterWidth, headerHeight, lineX, padding, trackAt } from "./timeline-geometry";
 import {
@@ -36,13 +36,15 @@ const DateCell = (props: { section: TimelineSection } & Pick<SectionsProps, "onD
         onDrop();
       }}
     >
-      <Box w={`${lineX - 10}px`} textAlign="right" pr="2xs">
+      <div style={{ width: lineX - 10, textAlign: "right", paddingRight: "var(--pstdio-space-2xs)" }}>
         {section.dateLabel ?? shortDate.format(new Date(`${section.date}T00:00:00Z`))}
-      </Box>
+      </div>
       <TimelineMarker
         aria-hidden="true"
-        left={`${lineX}px`}
-        bg={section.complete ? "green.fg" : (section.dateTone ?? "fg.muted")}
+        style={{
+          left: lineX,
+          background: semanticUiColor(section.complete ? "fg.success" : (section.dateTone ?? "fg.muted")),
+        }}
       />
     </TimelineDate>
   );
@@ -53,8 +55,7 @@ const Section = (props: SectionsProps & { band: BandBox; section: TimelineSectio
   return (
     <TimelineSectionBox
       data-timeline-section={section.id ?? "unassigned"}
-      top={`${band.top}px`}
-      h={`${band.height}px`}
+      style={{ top: band.top, height: band.height }}
       onDragOver={(event) => {
         if (!onDropTarget) return;
         event.preventDefault();
@@ -68,14 +69,16 @@ const Section = (props: SectionsProps & { band: BandBox; section: TimelineSectio
       }}
     >
       {section.date ? <DateCell section={section} onDropTarget={onDropTarget} onDrop={onDrop} /> : null}
-      <TimelineSectionHeader mt={section.date ? `-${headerHeight}px` : undefined}>
-        <Box flexShrink="0" w={`${gutterWidth}px`} pointerEvents="none" />
-        <Box flexShrink="0" w={`${box.contentLeft - gutterWidth}px`} pointerEvents="none" />
-        <TimelineSectionLabel w={`${Math.max(320, width - headerLeft - padding / 2)}px`} data-canvas-control>
+      <TimelineSectionHeader style={{ marginTop: section.date ? -headerHeight : undefined }}>
+        <div style={{ flexShrink: 0, width: gutterWidth, pointerEvents: "none" }} />
+        <div style={{ flexShrink: 0, width: box.contentLeft - gutterWidth, pointerEvents: "none" }} />
+        <TimelineSectionLabel style={{ width: Math.max(320, width - headerLeft - padding / 2) }} data-canvas-control>
           {section.header}
         </TimelineSectionLabel>
       </TimelineSectionHeader>
-      {band.rowCount === 0 && !band.collapsed ? <Box pl={`${box.contentLeft}px`}>{section.emptyContent}</Box> : null}
+      {band.rowCount === 0 && !band.collapsed ? (
+        <div style={{ paddingLeft: box.contentLeft }}>{section.emptyContent}</div>
+      ) : null}
     </TimelineSectionBox>
   );
 };

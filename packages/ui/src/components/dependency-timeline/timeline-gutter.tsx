@@ -1,4 +1,3 @@
-import { Icon, Text } from "@chakra-ui/react";
 import { ChevronRight, Plus } from "lucide-react";
 import { type MouseEvent, useRef, useState } from "react";
 import type { DependencyTimelineProps } from "./dependency-timeline.types";
@@ -22,7 +21,7 @@ const dayLabel = new Intl.DateTimeFormat(undefined, {
 
 const useGhost = (anchors: TimelineAnchor[], today: string, dragging: boolean, zoom: number) => {
   const [ghost, setGhost] = useState<{ y: number; date: string }>();
-  const ghostRef = useRef<HTMLDivElement>(null);
+  const ghostRef = useRef<HTMLButtonElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   const move = (event: MouseEvent<HTMLElement>) => {
     const y = (event.clientY - (gutterRef.current?.getBoundingClientRect().top ?? 0)) / zoom;
@@ -50,45 +49,34 @@ export const MilestoneGutter = (props: GutterProps) => {
     <>
       <TimelineGutter
         ref={gutterRef}
-        h={`${height}px`}
-        cursor={ghost && onCreateSection ? "pointer" : undefined}
+        style={{ height, cursor: ghost && onCreateSection ? "pointer" : undefined }}
         aria-label="Milestone timeline"
         data-canvas-control={onCreateSection ? "" : undefined}
         onMouseMove={onCreateSection ? move : undefined}
         onMouseLeave={leave}
         onClick={() => ghost && onCreateSection?.(ghost.date)}
       >
-        <TimelineLine left={`${lineX - 1}px`} top={`${first}px`} h={`${last - first}px`} lineStyle="solid" />
+        <TimelineLine style={{ left: lineX - 1, top: first, height: last - first }} />
         <TimelineLine
-          left={`${lineX - 1}px`}
-          top={`${last}px`}
-          h={`${Math.max(0, height - last)}px`}
-          lineStyle="dotted"
+          style={{ left: lineX - 1, top: last, height: Math.max(0, height - last) }}
+          data-line-style="dotted"
         />
         {ghost && onCreateSection ? (
-          <TimelineMarker left={`${lineX}px`} top={`${ghost.y}px`} markerStyle="ghost" />
+          <TimelineMarker style={{ left: lineX, top: ghost.y }} data-marker-style="ghost" />
         ) : null}
       </TimelineGutter>
       {ghost && onCreateSection ? (
         <TimelinePreview
           ref={ghostRef}
-          role="button"
-          tabIndex={0}
           data-canvas-control
           aria-label={`Create milestone on ${ghost.date}`}
-          left={`${contentLeft}px`}
-          top={`${ghost.y - headerHeight / 2}px`}
+          style={{ left: contentLeft, top: ghost.y - headerHeight / 2 }}
           onMouseLeave={leave}
           onClick={() => onCreateSection(ghost.date)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
-            event.preventDefault();
-            onCreateSection(ghost.date);
-          }}
         >
-          <Icon as={ChevronRight} boxSize="icon-xs" />
-          <Icon as={Plus} boxSize="icon-xs" />
-          <Text textStyle="label/S/medium">New milestone · {dayLabel.format(new Date(`${ghost.date}T00:00:00Z`))}</Text>
+          <ChevronRight size={14} aria-hidden />
+          <Plus size={14} aria-hidden />
+          <span>New milestone · {dayLabel.format(new Date(`${ghost.date}T00:00:00Z`))}</span>
         </TimelinePreview>
       ) : null}
     </>

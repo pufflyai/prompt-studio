@@ -25,24 +25,19 @@ export const DropHighlight = (props: HighlightProps) => {
     <TimelineHighlight aria-hidden="true">
       <TimelineHighlightRow
         data-drop-milestone={band.sectionId ?? "unassigned"}
-        top={`${band.top}px`}
-        w={`${width - gutterWidth}px`}
-        h={`${band.height}px`}
+        style={{ top: band.top, width: width - gutterWidth, height: band.height }}
       />
       {track ? (
         <>
-          <TimelineHighlightTrack
-            data-drop-track={trackId}
-            left={`${track.x}px`}
-            w={`${track.width}px`}
-            h={`${height}px`}
-          />
+          <TimelineHighlightTrack data-drop-track={trackId} style={{ left: track.x, width: track.width, height }} />
           <TimelineHighlightCell
             data-drop-cell
-            left={`${track.x}px`}
-            top={`${band.bodyTop}px`}
-            w={`${track.width}px`}
-            h={`${band.top + band.height - band.bodyTop}px`}
+            style={{
+              left: track.x,
+              top: band.bodyTop,
+              width: track.width,
+              height: band.top + band.height - band.bodyTop,
+            }}
           />
         </>
       ) : null}

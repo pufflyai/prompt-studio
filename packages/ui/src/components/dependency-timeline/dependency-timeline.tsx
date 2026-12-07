@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { useImperativeHandle } from "react";
 import { Canvas } from "../canvas";
 import type { DependencyTimelineProps } from "./dependency-timeline.types";
@@ -27,7 +26,7 @@ export const DependencyTimeline = (props: DependencyTimelineProps) => {
   return (
     <TimelineRoot>
       <Canvas ref={ref} aria-label={label} data-timeline-viewport variant="pan" {...camera}>
-        <Box data-timeline-scale css={{ zoom }} w={`${canvasWidth}px`}>
+        <div data-timeline-scale style={{ zoom, width: canvasWidth }}>
           <TrackHeader {...props} boxes={box.tracks} width={canvasWidth} contentLeft={box.contentLeft} />
           <TimelineContent
             {...props}
@@ -39,7 +38,7 @@ export const DependencyTimeline = (props: DependencyTimelineProps) => {
             canvasHeight={canvasHeight}
             zoom={zoom}
           />
-        </Box>
+        </div>
       </Canvas>
     </TimelineRoot>
   );

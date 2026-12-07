@@ -43,8 +43,7 @@ export const TimelineContent = (props: ContentProps) => {
   const visible = visibleGraphRows(items, box.positions, bounds, new Set([selectedId, draggedId, window.focusedId]));
   return (
     <TimelineSurface
-      w={`${canvasWidth}px`}
-      h={`${canvasHeight}px`}
+      style={{ width: canvasWidth, height: canvasHeight }}
       onContextMenu={(event) => {
         if (
           !onContext ||

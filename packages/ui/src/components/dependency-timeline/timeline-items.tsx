@@ -22,8 +22,7 @@ export const TimelineItems = (props: ItemsProps) => {
             data-timeline-item={item.id}
             data-canvas-control
             data-related={item.related ? "" : undefined}
-            left={`${position.x}px`}
-            top={`${position.y}px`}
+            style={{ left: position.x, top: position.y }}
             onDragOver={(event) => {
               if (!onDropTarget) return;
               event.preventDefault();

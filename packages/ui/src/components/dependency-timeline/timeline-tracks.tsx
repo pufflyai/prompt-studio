@@ -1,4 +1,4 @@
-import { Button, IconButton } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronsLeftRight, ChevronsRightLeft, Plus } from "lucide-react";
 import { Tooltip } from "../primitives/tooltip";
 import type { DependencyTimelineProps } from "./dependency-timeline.types";
@@ -24,41 +24,43 @@ export const TrackHeader = (props: TrackHeaderProps) => {
   const { tracks, boxes, width, contentLeft, onToggleTrack, onAddTrack } = props;
   const right = Math.max(contentLeft, ...boxes.map((box) => box.x + box.width));
   return (
-    <TimelineTracks w={`${width}px`} data-canvas-control>
+    <TimelineTracks style={{ width }} data-canvas-control>
       <TimelineGutterCorner />
       {tracks.map((track, index) => (
         <TimelineTrack
           key={track.id}
-          left={`${boxes[index].x}px`}
-          w={`${boxes[index].width}px`}
-          justifyContent={track.collapsed ? "center" : undefined}
+          style={{
+            left: boxes[index].x,
+            width: boxes[index].width,
+            justifyContent: track.collapsed ? "center" : undefined,
+          }}
           role="group"
           aria-label={`${track.label} track header`}
         >
           {track.collapsed ? (
             <Tooltip content={`Expand ${track.label}`}>
-              <IconButton
-                size="2xs"
-                variant="ghost"
+              <Button
+                data-size="2xs"
+                data-variant="ghost"
                 aria-label={`Expand ${track.label}`}
                 onClick={() => onToggleTrack?.(track.id)}
               >
                 <ChevronsLeftRight />
-              </IconButton>
+              </Button>
             </Tooltip>
           ) : (
             <TimelineTrackName>
               {track.name ?? <TimelineTrackLabel>{track.label}</TimelineTrackLabel>}
               {onToggleTrack ? (
                 <Tooltip content={`Collapse ${track.label}`}>
-                  <IconButton
-                    size="2xs"
-                    variant="ghost"
+                  <Button
+                    data-size="2xs"
+                    data-variant="ghost"
                     aria-label={`Collapse ${track.label}`}
                     onClick={() => onToggleTrack(track.id)}
                   >
                     <ChevronsRightLeft />
-                  </IconButton>
+                  </Button>
                 </Tooltip>
               ) : null}
             </TimelineTrackName>
@@ -67,11 +69,9 @@ export const TrackHeader = (props: TrackHeaderProps) => {
       ))}
       {onAddTrack ? (
         <Button
-          position="absolute"
-          left={`${right + trackGap}px`}
-          top="2xs"
-          size="2xs"
-          variant="ghost"
+          style={{ position: "absolute", left: right + trackGap, top: "var(--pstdio-space-2xs)" }}
+          data-size="2xs"
+          data-variant="ghost"
           onClick={onAddTrack}
         >
           <Plus />
@@ -99,13 +99,13 @@ export const TrackColumns = (props: TrackColumnsProps) => {
     <>
       {tracks.map((track, index) =>
         track.collapsed ? (
-          <TimelineColumn key={track.id} left={`${boxes[index].x}px`} w={`${boxes[index].width}px`} h={`${height}px`}>
+          <TimelineColumn key={track.id} style={{ left: boxes[index].x, width: boxes[index].width, height }}>
             <TimelineColumnLabel>{track.label}</TimelineColumnLabel>
           </TimelineColumn>
         ) : null,
       )}
       {separators.map((box) => (
-        <TimelineSeparator key={box.x} left={`${box.x - trackGap / 2}px`} h={`${height}px`} />
+        <TimelineSeparator key={box.x} style={{ left: box.x - trackGap / 2, height }} />
       ))}
     </>
   );

@@ -1,5 +1,4 @@
 // Draw dependency edges from each dependency card to the card that waits on it.
-import { chakra } from "@chakra-ui/react";
 import type { TimelineItem } from "./dependency-timeline.types";
 import { edgePath, type NodeBox } from "./edge-path";
 import { timelineLayers } from "./timeline-layers";
@@ -45,21 +44,18 @@ export function TimelineEdges(props: TimelineEdgesProps) {
   return (
     <>
       {layers.map((layer) => (
-        <chakra.svg
+        <svg
           key={layer.key}
           data-edge-layer={layer.key}
-          position="absolute"
-          top="0"
-          left="0"
-          width={`${width}px`}
-          height={`${height}px`}
-          pointerEvents="none"
-          zIndex={layer.zIndex}
+          width={width}
+          height={height}
+          style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none", zIndex: layer.zIndex }}
+          aria-hidden="true"
         >
           {layer.edges.map((edge) => (
             <DependencyEdge key={edge.key} edge={edge} selected={!!selectedId} />
           ))}
-        </chakra.svg>
+        </svg>
       ))}
     </>
   );
@@ -70,18 +66,18 @@ function DependencyEdge(props: {
   selected: boolean;
 }) {
   const { edge, selected } = props;
-  const color = edge.upward ? "orange.fg" : "fg.subtle";
-  const strong = edge.related ? "fg" : color;
+  const color = edge.upward ? "var(--pstdio-fg-warning)" : "var(--pstdio-fg-disabled)";
+  const strong = edge.related ? "var(--ui-foreground)" : color;
   return (
     <g opacity={selected && !edge.related ? 0.2 : 1}>
-      <chakra.path
+      <path
         d={edge.path}
         fill="none"
         stroke={edge.related && !edge.upward ? strong : color}
         strokeWidth={edge.related ? 2 : 1.25}
         strokeDasharray={edge.upward || edge.done ? "4 4" : undefined}
       />
-      <chakra.path d={edge.head} fill="none" stroke={edge.related && !edge.upward ? strong : color} strokeWidth={1.5} />
+      <path d={edge.head} fill="none" stroke={edge.related && !edge.upward ? strong : color} strokeWidth={1.5} />
     </g>
   );
 }

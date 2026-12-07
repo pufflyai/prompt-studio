@@ -1,28 +1,39 @@
-import { type BoxProps, createSlotRecipeContext, type RecipeVariantProps } from "@chakra-ui/react";
-import { dependencyTimelineRecipe } from "../../theme/recipes/dependency-timeline";
+import type { ComponentPropsWithRef, CSSProperties } from "react";
+import { dependencyTimelineTokens } from "../../theme/primitives/dependency-timeline";
+import "./dependency-timeline.css";
 
-const { withProvider, withContext } = createSlotRecipeContext({ recipe: dependencyTimelineRecipe });
-type PartProps = BoxProps & RecipeVariantProps<typeof dependencyTimelineRecipe>;
-export const TimelineRoot = withProvider<HTMLDivElement, BoxProps>("div", "root");
-export const TimelineTracks = withContext<HTMLDivElement, BoxProps>("div", "tracks");
-export const TimelineGutterCorner = withContext<HTMLDivElement, BoxProps>("div", "gutterCorner");
-export const TimelineTrack = withContext<HTMLDivElement, BoxProps>("div", "track");
-export const TimelineTrackName = withContext<HTMLDivElement, BoxProps>("div", "trackName");
-export const TimelineTrackLabel = withContext<HTMLDivElement, BoxProps>("div", "trackLabel");
-export const TimelineColumn = withContext<HTMLDivElement, BoxProps>("div", "columns");
-export const TimelineColumnLabel = withContext<HTMLDivElement, BoxProps>("div", "columnLabel");
-export const TimelineSeparator = withContext<HTMLDivElement, BoxProps>("div", "separator");
-export const TimelineSurface = withContext<HTMLDivElement, BoxProps>("div", "content");
-export const TimelineItemBox = withContext<HTMLDivElement, BoxProps>("div", "item");
-export const TimelineSectionBox = withContext<HTMLDivElement, BoxProps>("div", "section");
-export const TimelineSectionHeader = withContext<HTMLDivElement, BoxProps>("div", "sectionHeader");
-export const TimelineSectionLabel = withContext<HTMLDivElement, BoxProps>("div", "sectionLabel");
-export const TimelineDate = withContext<HTMLDivElement, BoxProps>("div", "date");
-export const TimelineMarker = withProvider<HTMLDivElement, PartProps>("div", "marker");
-export const TimelineGutter = withContext<HTMLDivElement, BoxProps>("div", "gutter");
-export const TimelineLine = withProvider<HTMLDivElement, PartProps>("div", "line");
-export const TimelinePreview = withContext<HTMLDivElement, BoxProps>("div", "preview");
-export const TimelineHighlight = withContext<HTMLDivElement, BoxProps>("div", "highlight");
-export const TimelineHighlightRow = withContext<HTMLDivElement, BoxProps>("div", "highlightRow");
-export const TimelineHighlightTrack = withContext<HTMLDivElement, BoxProps>("div", "highlightTrack");
-export const TimelineHighlightCell = withContext<HTMLDivElement, BoxProps>("div", "highlightCell");
+const part = (name: string) => (props: ComponentPropsWithRef<"div">) => (
+  <div {...props} data-dependency-part={name} data-part={name} />
+);
+
+export const TimelineRoot = (props: ComponentPropsWithRef<"div">) => (
+  <div
+    {...props}
+    data-dependency-part="root"
+    style={{ ...dependencyTimelineTokens, ...props.style } as CSSProperties}
+  />
+);
+export const TimelineTracks = part("tracks");
+export const TimelineGutterCorner = part("gutterCorner");
+export const TimelineTrack = part("track");
+export const TimelineTrackName = part("trackName");
+export const TimelineTrackLabel = part("trackLabel");
+export const TimelineColumn = part("columns");
+export const TimelineColumnLabel = part("columnLabel");
+export const TimelineSeparator = part("separator");
+export const TimelineSurface = part("content");
+export const TimelineItemBox = part("item");
+export const TimelineSectionBox = part("section");
+export const TimelineSectionHeader = part("sectionHeader");
+export const TimelineSectionLabel = part("sectionLabel");
+export const TimelineDate = part("date");
+export const TimelineMarker = part("marker");
+export const TimelineGutter = part("gutter");
+export const TimelineLine = part("line");
+export const TimelineHighlight = part("highlight");
+export const TimelineHighlightRow = part("highlightRow");
+export const TimelineHighlightTrack = part("highlightTrack");
+export const TimelineHighlightCell = part("highlightCell");
+export const TimelinePreview = (props: ComponentPropsWithRef<"button">) => (
+  <button type="button" {...props} data-dependency-part="preview" data-part="preview" />
+);
