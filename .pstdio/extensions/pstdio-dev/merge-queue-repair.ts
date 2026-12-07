@@ -33,7 +33,7 @@ const repairPrompt = (pull: RemovedPull) =>
   [
     `GitHub removed pull request #${pull.number} (${pull.url}) from the merge queue. This workspace starts at its branch \`${pull.headRefName}\`.`,
     "Read the newest merge queue removal comment on the pull request. It names the reason and, for failed checks, the failed merge group run and jobs.",
-    "Follow CLAUDE.md. Reproduce each failure before changing code, fix its cause, and run the affected tests and checks locally.",
+    "Follow AGENTS.md. Reproduce each failure before changing code, fix its cause, and run the affected tests and checks locally.",
     `Push the fix to the pull request with \`git push origin HEAD:${pull.headRefName}\`, then wait for its CI and fix any new failure.`,
     "If a failure is not caused by this pull request, do not change the pull request to hide it: find or create the ticket for that check and report it.",
     "For a merge conflict, rebase the branch onto the latest main and resolve the conflicts.",

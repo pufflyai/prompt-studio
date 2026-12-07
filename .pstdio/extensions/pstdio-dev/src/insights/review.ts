@@ -12,7 +12,7 @@ const reviewPrompt = (limit: number, focus: string) =>
     "3. Spot-check five heuristic successes from `pst pstdio.dev insights list --outcome success --source heuristic --limit 20`.",
     "4. Run `pst pstdio.dev insights report --agent-only` and follow the skill's synthesis steps to draft skill and documentation proposals.",
     "",
-    "Do not edit AGENTS.md, CLAUDE.md, skills or docs in the repository. Write proposals only, then summarize them for me.",
+    "Do not edit AGENTS.md, skills or docs in the repository. Write proposals only, then summarize them for me.",
   ].join("\n");
 
 export const startReview = defineCommand({
