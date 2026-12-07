@@ -1,0 +1,92 @@
+diff --git a/dist/presence.machine.js b/dist/presence.machine.js
+--- a/dist/presence.machine.js
++++ b/dist/presence.machine.js
+@@ -32,6 +32,7 @@
+ 			}))
+ 		};
+ 	},
++	entry: ["syncPresence"],
+ 	exit: ["cleanupNode"],
+ 	watch({ track, prop, send }) {
+ 		track([() => prop("present")], () => {
+@@ -56,6 +57,7 @@
+ 		unmountSuspended: {
+ 			effects: ["trackExitAnimation"],
+ 			on: {
++				"UNMOUNT.SUSPEND": { target: "unmountSuspended", reenter: true },
+ 				MOUNT: {
+ 					target: "mounted",
+ 					actions: ["setPrevAnimationName"]
+@@ -95,22 +97,23 @@
+ 				refs.set("node", null);
+ 				refs.set("styles", null);
+ 			},
+-			syncPresence: ({ context, refs, send, prop }) => {
++			syncPresence: ({ context, refs, send, prop, state }) => {
+ 				const presentProp = prop("present");
+ 				if (presentProp) return send({
+ 					type: "MOUNT",
+ 					src: "presence.changed"
+ 				});
++				if (state.matches("unmounted")) return;
+ 				const node = refs.get("node");
+ 				if (!presentProp && node?.ownerDocument.visibilityState === "hidden") return send({
+ 					type: "UNMOUNT",
+ 					src: "visibilitychange"
+ 				});
+ 				(0, _zag_js_dom_query.raf)(() => {
+-					if (prop("present")) return;
++					if (prop("present") || state.matches("unmounted")) return;
+ 					const animationName = getAnimationName(refs.get("styles"));
+ 					context.set("unmountAnimationName", animationName);
+-					if (animationName === "none" || animationName === context.get("prevAnimationName") || refs.get("styles")?.display === "none" || refs.get("styles")?.animationDuration === "0s" || !hasRunningAnimation(refs.get("node"), animationName)) send({
++					if (animationName === "none" || (animationName === context.get("prevAnimationName") && !state.matches("unmountSuspended")) || refs.get("styles")?.display === "none" || refs.get("styles")?.animationDuration === "0s" || !hasRunningAnimation(refs.get("node"), animationName)) send({
+ 						type: "UNMOUNT",
+ 						src: "presence.changed"
+ 					});
+diff --git a/dist/presence.machine.mjs b/dist/presence.machine.mjs
+--- a/dist/presence.machine.mjs
++++ b/dist/presence.machine.mjs
+@@ -28,6 +28,7 @@
+ 			}))
+ 		};
+ 	},
++	entry: ["syncPresence"],
+ 	exit: ["cleanupNode"],
+ 	watch({ track, prop, send }) {
+ 		track([() => prop("present")], () => {
+@@ -52,6 +53,7 @@
+ 		unmountSuspended: {
+ 			effects: ["trackExitAnimation"],
+ 			on: {
++				"UNMOUNT.SUSPEND": { target: "unmountSuspended", reenter: true },
+ 				MOUNT: {
+ 					target: "mounted",
+ 					actions: ["setPrevAnimationName"]
+@@ -91,22 +93,23 @@
+ 				refs.set("node", null);
+ 				refs.set("styles", null);
+ 			},
+-			syncPresence: ({ context, refs, send, prop }) => {
++			syncPresence: ({ context, refs, send, prop, state }) => {
+ 				const presentProp = prop("present");
+ 				if (presentProp) return send({
+ 					type: "MOUNT",
+ 					src: "presence.changed"
+ 				});
++				if (state.matches("unmounted")) return;
+ 				const node = refs.get("node");
+ 				if (!presentProp && node?.ownerDocument.visibilityState === "hidden") return send({
+ 					type: "UNMOUNT",
+ 					src: "visibilitychange"
+ 				});
+ 				raf(() => {
+-					if (prop("present")) return;
++					if (prop("present") || state.matches("unmounted")) return;
+ 					const animationName = getAnimationName(refs.get("styles"));
+ 					context.set("unmountAnimationName", animationName);
+-					if (animationName === "none" || animationName === context.get("prevAnimationName") || refs.get("styles")?.display === "none" || refs.get("styles")?.animationDuration === "0s" || !hasRunningAnimation(refs.get("node"), animationName)) send({
++					if (animationName === "none" || (animationName === context.get("prevAnimationName") && !state.matches("unmountSuspended")) || refs.get("styles")?.display === "none" || refs.get("styles")?.animationDuration === "0s" || !hasRunningAnimation(refs.get("node"), animationName)) send({
+ 						type: "UNMOUNT",
+ 						src: "presence.changed"
+ 					});

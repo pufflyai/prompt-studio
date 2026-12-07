@@ -2,7 +2,7 @@
 
 Proposed: 2026-11-13
 
-Status: Accepted.
+Status: Superseded.
 
 ## Context
 
@@ -22,4 +22,4 @@ The dependency patch must cover both CommonJS and ESM distributions. This contro
 
 ## Removal
 
-Remove the patch when the pinned upstream version enforces pointer-exit ownership. First run the controlled layout case, ordinary pointer selection/exit, nested menu navigation and terminal keyboard-focus contract against that version. Preserve the regression when removing the patch.
+Zag 1.43.1 fixed the stationary-pointer case through input-modality tracking. The workspace uses Zag 1.49.0 through Ark UI 5.40.1. Keep the Canvas regression for the trusted pointer exit during a layout change.

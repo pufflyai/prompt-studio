@@ -162,9 +162,21 @@ const ResourceContextMenuMachine = (props: ResourceContextMenuMachineProps) => {
     restoreTriggerFocus,
   } = props;
   const { onSelect, onExitComplete } = useResourceMenuActions(closeOnSelect, restoreTriggerFocus);
+  const contentId = `${triggerId}-menu`;
   const menu = useMenu({
-    ids: { contextTrigger: triggerId },
+    ids: { contextTrigger: triggerId, content: contentId },
     positioning: { ...positioning, strategy: "fixed", getAnchorRect },
+    finalFocusEl: () => {
+      // A selected action may focus its destination before Zag restores the context trigger.
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        !document.getElementById(contentId)?.contains(active)
+      )
+        return active;
+      return null;
+    },
     closeOnSelect,
     onEscapeKeyDown,
   });

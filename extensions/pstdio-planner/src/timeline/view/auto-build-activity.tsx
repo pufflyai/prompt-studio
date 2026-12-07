@@ -49,6 +49,7 @@ interface AutoBuildActivityProps
 export function AutoBuildActivity(props: AutoBuildActivityProps) {
   const { open, trigger, onOpenChange, paused, t } = props;
   const content = useRef<HTMLDivElement>(null);
+  const activityLabel = "Auto Build activity";
   const styles = useSlotRecipe({ recipe: psTheme.getSlotRecipe("popover") })({ variant: "widget" });
   return (
     <Popover.Root
@@ -68,12 +69,12 @@ export function AutoBuildActivity(props: AutoBuildActivityProps) {
             display="flex"
             flexDirection="column"
             maxH="min({sizes.filter-picker-height}, var(--available-height))"
-            aria-label="Auto Build activity"
+            aria-label={activityLabel}
           >
             <PopoverHeader
               icon={<Play />}
               title={
-                <Popover.Title>
+                <Popover.Title aria-label={activityLabel}>
                   {t("timeline.autoBuild.start", "Auto Build")}
                   {paused ? ` · ${t("timeline.autoBuild.paused", "Paused")}` : ""}
                 </Popover.Title>
