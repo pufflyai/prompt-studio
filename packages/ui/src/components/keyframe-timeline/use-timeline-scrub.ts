@@ -21,10 +21,11 @@ export const useTimelineScrub = (props: TimelineScrubProps) => {
   return {
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
       if (event.button !== 0 || !ruler.current) return;
-      // Portaled context-menu events bubble through React, but belong to the menu surface.
-      if (!event.currentTarget.contains(event.target as Node)) return;
+      const target = event.target as Element;
+      // SDK menus can sit inside the track's DOM subtree while rendering in the top layer.
+      if (!event.currentTarget.contains(target) || target.closest('[role="menu"]')) return;
       // Keys, group buttons and loop handles retain ownership of their gestures.
-      const control = (event.target as Element).closest("button, [role=slider]");
+      const control = target.closest("button, [role=slider]");
       const line = playheadHandle.current?.getBoundingClientRect();
       const groupLine =
         control?.hasAttribute("data-timeline-group") &&
