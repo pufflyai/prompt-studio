@@ -1,0 +1,18 @@
+.workbench-status-popover[data-slot="popover-content"] {
+  flex-direction: column;
+  width: 23.75rem;
+  max-width: calc(100vw - var(--pstdio-space-xl) * 2);
+  max-height: 70dvh;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--ui-background);
+}
+
+.workbench-status-popover[data-slot="popover-content"]:not([hidden]) {
+  display: flex;
+}
+
+.workbench-status-popover iframe {
+  max-height: 70dvh;
+}

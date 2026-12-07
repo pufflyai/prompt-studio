@@ -1,5 +1,6 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { ScopedPopover as Popover, ResourceContextMenu } from "@pstdio/ui";
+import { ResourceContextMenu } from "@pstdio/ui";
+import { PopoverTrigger } from "@ui-sdk/react/popover";
 import { useEffect, useState } from "react";
 import type { WorkbenchCore, WorkbenchStatusBarItem, WorkbenchWidgetPlacement } from "../../model";
 import { WorkbenchWidgetHost } from "../region/widget-host";
@@ -117,20 +118,7 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
         },
       }))}
     >
-      {popoverId ? (
-        <Popover.Trigger
-          asChild
-          onKeyDown={(event) => {
-            if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
-            event.preventDefault();
-            setOpen((current) => !current);
-          }}
-        >
-          {surface}
-        </Popover.Trigger>
-      ) : (
-        surface
-      )}
+      {popoverId ? <PopoverTrigger render={surface} /> : surface}
     </ResourceContextMenu>
   );
   if (!popoverId || !registered) return trigger;

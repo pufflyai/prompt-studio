@@ -1,8 +1,10 @@
-import { ScopedPopover as Popover, Portal, UiScopeActivity } from "@pstdio/ui";
-import type { ReactNode } from "react";
+import { UiScopeActivity, useUiPortalContainer, useUiScope } from "@pstdio/ui";
+import { Popover, PopoverContent } from "@ui-sdk/react/popover";
+import { type ReactNode, useState } from "react";
 import type { WorkbenchCore, WorkbenchStatusBarSlot, WorkbenchWidgetPlacement } from "../../model";
 import { WorkbenchWidgetHost } from "../region/widget-host";
 import { ViewActivityContext } from "../shared/view-activity-context";
+import "./status-item-content.css";
 
 interface StatusItemPopoverProps {
   workbench: WorkbenchCore;
@@ -14,8 +16,14 @@ interface StatusItemPopoverProps {
   children: ReactNode;
 }
 
+const statusPopoverAlign = { leading: "start", center: "center", trailing: "end" } as const;
+
 export const StatusItemPopover = (props: StatusItemPopoverProps) => {
   const { workbench, placement, viewId, slot, open, onOpenChange, children } = props;
+  const container = useUiPortalContainer();
+  const active = useUiScope()?.active ?? true;
+  const [visited, setVisited] = useState(open);
+  const visible = active && open;
   const detail = {
     ...placement,
     widgetId: JSON.stringify(["status-popover", placement.widgetId]),
@@ -24,44 +32,37 @@ export const StatusItemPopover = (props: StatusItemPopoverProps) => {
     title: workbench.views.getView(viewId)?.title,
   };
   return (
-    <Popover.Root
-      open={open}
-      onOpenChange={(event) => onOpenChange(event.open)}
-      variant="widget"
-      lazyMount
-      unmountOnExit={false}
-      positioning={{
-        placement: ({ leading: "top-start", center: "top", trailing: "top-end" } as const)[slot],
-        offset: { mainAxis: 4 },
+    <Popover
+      container={container}
+      open={visible}
+      onOpenChange={(next) => {
+        if (!active) return;
+        if (next) setVisited(true);
+        onOpenChange(next);
       }}
     >
       {children}
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content
-            aria-label={detail.title}
-            width="performance-popover"
-            maxW="calc(100vw - var(--chakra-spacing-md) * 2)"
-            maxH="70dvh"
-            overflow="hidden"
-          >
-            {/* Give the guest one bounded viewport to measure. The frame then uses its reported height. */}
-            <Popover.Body minH="0" display="flex" flexDirection="column" css={{ "& iframe": { maxHeight: "70dvh" } }}>
-              <ViewActivityContext value={open}>
-                <UiScopeActivity active={open}>
-                  <WorkbenchWidgetHost
-                    workbench={workbench}
-                    region="main"
-                    statusBar
-                    placement={detail}
-                    sizing="bounded-height"
-                  />
-                </UiScopeActivity>
-              </ViewActivityContext>
-            </Popover.Body>
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover.Root>
+      <PopoverContent
+        className="workbench-status-popover"
+        aria-label={detail.title}
+        side="top"
+        align={statusPopoverAlign[slot]}
+        sideOffset={4}
+        initialFocus="content"
+        keepMounted={visited}
+      >
+        <ViewActivityContext value={visible}>
+          <UiScopeActivity active={visible}>
+            <WorkbenchWidgetHost
+              workbench={workbench}
+              region="main"
+              statusBar
+              placement={detail}
+              sizing="bounded-height"
+            />
+          </UiScopeActivity>
+        </ViewActivityContext>
+      </PopoverContent>
+    </Popover>
   );
 };
