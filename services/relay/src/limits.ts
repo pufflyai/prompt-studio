@@ -16,6 +16,8 @@ export interface RelayLimits {
   accountQuotaBytes: number;
   /** Update bytes returned by one read. Clients read again while `more` is true. */
   maxReadBytes: number;
+  /** Time one read spends fetching update payloads before it returns a shorter page. */
+  readBudgetMs: number;
   /** Requests and live messages per device. */
   requestsPerSecond: number;
   requestBurst: number;
@@ -32,6 +34,8 @@ export const defaultRelayLimits: RelayLimits = {
   maxLiveCalls: 128,
   accountQuotaBytes: 50 * GiB,
   maxReadBytes: 8 * MiB,
+  // Well inside the 30-second client inactivity limit and the gateway timeout.
+  readBudgetMs: 10_000,
   requestsPerSecond: 50,
   requestBurst: 500,
 };
@@ -47,6 +51,7 @@ const variables: Record<keyof RelayLimits, string> = {
   maxLiveCalls: "RELAY_MAX_LIVE_CALLS",
   accountQuotaBytes: "RELAY_ACCOUNT_QUOTA_BYTES",
   maxReadBytes: "RELAY_MAX_READ_BYTES",
+  readBudgetMs: "RELAY_READ_BUDGET_MS",
   requestsPerSecond: "RELAY_REQUESTS_PER_SECOND",
   requestBurst: "RELAY_REQUEST_BURST",
 };
