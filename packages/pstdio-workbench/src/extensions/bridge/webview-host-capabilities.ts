@@ -1,5 +1,6 @@
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { WorkbenchCore } from "../../core";
+import { presentedWidgetId } from "../../core/controllers/resource-viewers/presented-widget";
 import { currentViewerSource } from "../../core/controllers/resource-viewers/viewer-source";
 import { isWorkbenchRetiring } from "../../core/workbench-required-work";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
@@ -33,9 +34,8 @@ interface CreateWorkbenchWebviewHostAdaptersInput extends WorkbenchTextEditingIn
 const canReplaceInactiveViewer = (workbench: WorkbenchCore, identity?: PlacementIdentity) => {
   const viewer = identity && currentViewerSource(workbench, identity);
   if (!viewer) return false;
-  const selected = workbench.layout.getActivePanel(viewer.region);
-  if (!selected?.placementIdentity || selected.instanceId === viewer.widget.widgetId) return false;
-  return workbench.viewers.isViewerPresented(selected.placementIdentity);
+  const selected = presentedWidgetId(workbench, viewer.region);
+  return selected !== undefined && selected !== viewer.widget.widgetId;
 };
 
 export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebviewHostAdaptersInput) => {

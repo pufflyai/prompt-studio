@@ -4,8 +4,6 @@ import type {
   ResourceRef,
   ViewLocation,
 } from "pstdio-api-contracts/extension-kernel";
-import { getActivePlacement } from "../../registries/layout/layout-operations";
-import { isPlacementEligibleForRegion } from "../../registries/layout/panel-widget-eligibility";
 import type { NavigationInvocationContext } from "../../registries/navigation/navigation-registry";
 import { isPageContent, PAGE_MAIN_SLOT_ID } from "../../registries/pages/page-main";
 import { authorizeResourceReopen, captureResourceReadAuthority } from "../../registries/resources/resource-reopen";
@@ -13,7 +11,6 @@ import { resourceMatchesConstraint } from "../../shared/contributions/reference-
 import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";
 import { revealPanelRegion } from "../../workbench-core-navigation";
 import type { WorkbenchCore } from "../../workbench-core-types";
-import { isFullscreenRegionFocusable } from "../fullscreen/main-fullscreen";
 import { pageLocationTarget } from "../page-location/page-location-target";
 import { requirePanelOpen } from "../shell/panel-open-policy";
 import {
@@ -25,6 +22,7 @@ import {
   sameViewer,
   viewerResourceKey,
 } from "./displayed-viewers";
+import { presentedWidgetId } from "./presented-widget";
 import { replaceMainViewerTab } from "./replace-main-viewer-tab";
 import { captureRetainedViewer, retainedViewerSource } from "./retained-viewer-source";
 import { createViewerCaptures } from "./viewer-captures";
@@ -262,15 +260,7 @@ export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore
     isViewerPresented(identity) {
       const core = resolveCore();
       const source = currentViewerSource(core, identity);
-      if (!core.activation.isActive() || !source) return false;
-      const open = isFullscreenRegionFocusable(core, source.region) ?? core.shell.getPanelPolicy(source.region).open;
-      if (!open) return false;
-      if (core.pages.getContent()?.widgetId === source.widget.widgetId) return true;
-      const region = core.layout.getLayout().regions[source.region];
-      const widgets = region.widgets.filter((placement) =>
-        isPlacementEligibleForRegion(core, source.region, placement),
-      );
-      return getActivePlacement({ ...region, widgets })?.widgetId === source.widget.widgetId;
+      return source !== undefined && presentedWidgetId(core, source.region) === source.widget.widgetId;
     },
     getOpenGeneration(identity) {
       return captures.capture(identity)?.generation;

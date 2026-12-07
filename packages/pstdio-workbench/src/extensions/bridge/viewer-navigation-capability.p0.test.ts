@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
 import { resourceContextMenuPath } from "../../core";
+import { createMemoryWorkbenchPageLocationBrowser } from "../../core/controllers/page-location/page-location-memory";
 import {
   createResourceViewerFixture,
   viewerPage,
@@ -37,13 +38,19 @@ test("webview navigation changes its captured viewer and keeps Main unchanged", 
   expect(w.pages.store.getState().location).toBe(location);
 });
 
-test("an inactive tab can replace its own resource without selecting it", async () => {
+test.each(["extension", "native"])("an inactive tab can replace its own resource behind a %s tab", async (sibling) => {
   const { w, gate, side, openSide } = await setup();
   const caller = side();
-  await openSide("second");
-  const selected = side();
-  const focus = w.focus.getActiveRegion();
   try {
+    if (sibling === "native") {
+      w.layout.registerPanel({ id: "native", title: "Native", rendererId: "document", region: "side", reuse: "none" });
+      w.layout.openPanel("native");
+    } else {
+      await openSide("second");
+    }
+    const selected = side();
+    expect(selected.instanceId).not.toBe(caller.instanceId);
+    const focus = w.focus.getActiveRegion();
     await gate.call({
       method: "navigation.open",
       params: { target: { ...target("x", "saved"), operation: "replace" } },
@@ -57,10 +64,12 @@ test("an inactive tab can replace its own resource without selecting it", async 
   }
 });
 
-test("an inactive Main replacement preserves both the selected tab and Side focus", async () => {
-  const { w, openMain, openSide, side } = createResourceViewerFixture({ tabs: true });
+test("an inactive Main replacement preserves the selected tab, focus, and Back history", async () => {
+  const browser = createMemoryWorkbenchPageLocationBrowser();
+  const { w, openMain, openSide, side } = createResourceViewerFixture({ tabs: true, browser });
   try {
     await openMain("first");
+    const firstUrl = browser.current().url;
     const capabilities = createWorkbenchWebviewHostCapabilities({
       workbench: w,
       placement: w.layout.getActivePanel("main")!,
@@ -70,6 +79,7 @@ test("an inactive Main replacement preserves both the selected tab and Side focu
     await openMain("second");
     await openSide("focused");
     w.focus.setActiveRegion("side");
+    const secondUrl = browser.current().url;
     const gate = createHostCapabilityGate({ capabilities, declaredCapabilities: ["navigation.open"] });
     await gate.call({
       method: "navigation.open",
@@ -80,6 +90,9 @@ test("an inactive Main replacement preserves both the selected tab and Side focu
     expect(w.pages.store.getState().location?.resource?.id).toBe("second");
     expect(w.layout.getLayout().activeWidgetId).toBe(side().instanceId);
     expect(w.focus.getActiveRegion()).toBe("side");
+    expect(browser.current().url).toBe(secondUrl);
+    browser.back();
+    expect(browser.current().url).toBe(firstUrl);
   } finally {
     await w.dispose();
   }
