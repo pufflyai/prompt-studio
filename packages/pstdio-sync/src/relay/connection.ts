@@ -13,9 +13,10 @@ interface RelaySocketInput {
   access: () => Promise<{ token: string; expiresAt: string }>;
   synchronize: (signal: AbortSignal) => Promise<unknown>;
   signal: AbortSignal;
+  /** Receives each failed attempt and each unplanned close, including a clean close the relay started. */
   onError?: (error?: unknown) => void;
   /** Deadlines for a socket that never becomes ready and for a peer that never answers a close. */
-  timeouts?: { readyMs?: number; closeMs?: number; probeMs?: number; staleMs?: number };
+  timeouts?: { accessMs?: number; readyMs?: number; closeMs?: number; probeMs?: number; staleMs?: number };
   onDisconnected?: (reason: "renewal" | "offline") => void;
   onHandshakeError?: (access: { token: string; expiresAt: string }, signal: AbortSignal) => Promise<void>;
   /** Runs when the connection opens or closes, or a synchronization run ends. */
@@ -27,6 +28,8 @@ interface RelaySocketInput {
 const readyTimeoutMs = 30_000;
 const closeTimeoutMs = 5_000;
 const probeTimeoutMs = 10_000;
+// Access renewal retries transient manager failures; past this the attempt fails and backs off, even while renewing.
+const accessTimeoutMs = 120_000;
 // A manual retry replaces a connection attempt only once it has been pending this long.
 const staleAttemptMs = 5_000;
 
@@ -275,7 +278,10 @@ export const createRelaySocket = (input: RelaySocketInput) => {
       let renewal = false;
       if (!connected) pendingSince ??= Date.now();
       try {
-        const access = await readAccess(input, attemptSignal);
+        const access = await readAccess(
+          input,
+          AbortSignal.any([attemptSignal, AbortSignal.timeout(input.timeouts?.accessMs ?? accessTimeoutMs)]),
+        );
         if (input.signal.aborted) break;
         attempt.signal.throwIfAborted();
         renewal = await open(access, () => {

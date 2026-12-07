@@ -49,14 +49,14 @@ test("a live socket whose peer went silent reconnects after its lease ends and o
     signal: controller.signal,
     access: async () => {
       if (++accesses === 2) throw new Error("Environment renewal unavailable");
-      return { token: "fixture", expiresAt: new Date(Date.now() + (accesses === 1 ? 300 : 60_000)).toISOString() };
+      return { token: "fixture", expiresAt: new Date(Date.now() + (accesses === 1 ? 1_000 : 60_000)).toISOString() };
     },
     onError: (error) => errors.push(error),
     timeouts: { closeMs: 100 },
   });
   try {
     await until(() => live.status().connected);
-    await until(() => relay.connections() === 2 && live.status().connected);
+    await until(() => relay.connections() === 2 && live.status().connected, 10_000);
     expect(accesses).toBe(3);
     expect(errors.length).toBeGreaterThan(0);
   } finally {
@@ -64,7 +64,34 @@ test("a live socket whose peer went silent reconnects after its lease ends and o
     await live.done;
     relay.stop();
   }
-});
+}, 15_000);
+
+test("a renewal whose access never settles fails and retries", async () => {
+  const relay = silentRelay(() => "ready");
+  const controller = new AbortController();
+  const errors: unknown[] = [];
+  let accesses = 0;
+  const live = createLiveConnection({
+    origin: relay.origin,
+    projectId: "project",
+    signal: controller.signal,
+    access: async () => {
+      if (++accesses === 2) return new Promise<never>(() => {});
+      return { token: "fixture", expiresAt: new Date(Date.now() + (accesses === 1 ? 1_000 : 60_000)).toISOString() };
+    },
+    onError: (error) => errors.push(error),
+    timeouts: { accessMs: 200, closeMs: 100 },
+  });
+  try {
+    await until(() => relay.connections() === 2 && live.status().connected, 10_000);
+    expect(accesses).toBe(3);
+    expect(errors.length).toBeGreaterThan(0);
+  } finally {
+    controller.abort();
+    await live.done;
+    relay.stop();
+  }
+}, 15_000);
 
 test("a live socket that opens but never becomes ready is replaced", async () => {
   const relay = silentRelay((connection) => (connection > 1 ? "ready" : "silent"));

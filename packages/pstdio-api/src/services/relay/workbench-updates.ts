@@ -122,6 +122,7 @@ export const createWorkbenchUpdates = (input: WorkbenchUpdateInput) => {
             else apiLogger.error(entry, "Relay live connection failed; reconnecting");
             failing = true;
           },
+          // Never called while createLiveConnection runs: the first status change follows an awaited access read.
           onStatusChange: () => {
             if (channel.status().connected) failing = false;
             statusChanged(id);
