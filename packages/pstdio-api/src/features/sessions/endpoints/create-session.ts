@@ -1,25 +1,16 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import {
-  type HarnessAttachment,
-  type HarnessParams,
-  projectFolderMissingCode,
-  sessionCreateResponseSchema,
-} from "pstdio-api-contracts";
+import { sessionCreateResponseSchema, type WorkbenchOrigin } from "pstdio-api-contracts";
 import type { AppRouteHandler } from "../../../types";
-import { emitActivityEvent } from "../../activity/activity-events";
 import { ProjectFolderMissingError } from "../../projects/project-folder-missing";
+import { createLocalSession, SessionAgentSelectionError } from "../create-local-session";
 import type { SessionsRouteDeps } from "../deps";
 import { createSessionBodySchema } from "../dto";
-import { HarnessParamError, resolveHarnessRunParams } from "../harness-params";
+import { HarnessParamError } from "../harness-params";
 import { remoteSessionCreation } from "../remote-session-creation";
-import { resolveSessionCwd } from "../resolve-session-cwd";
-import { SessionAttachmentError, withResolvedSubmittingSessionAttachments } from "../session-attachments";
-import { createSessionHarnessOperation, HarnessOperationError } from "../session-harness-commands";
-import { resolveMessageSender } from "../session-message-sender";
+import { SessionAttachmentError } from "../session-attachments";
+import { HarnessOperationError } from "../session-harness-commands";
 import { toSessionResponse } from "../session-response";
-import { createSessionScheduler } from "../session-scheduler";
-import { resolveCreateSessionAgent, resolveCreateSessionModel } from "./resolve-create-session";
-import { needsProjectFolder, resolveCreateWorkspace } from "./resolve-create-workspace";
+import { resolveCreateWorkspace } from "./resolve-create-workspace";
 
 export const createSessionRoute = createRoute({
   method: "post",
@@ -52,33 +43,9 @@ export const createSessionRoute = createRoute({
   },
 });
 
-const resolveCreateSessionParams = async (
-  deps: SessionsRouteDeps,
-  input: { projectId: string; agentId: string; model?: string; overrides?: HarnessParams },
-) => {
-  try {
-    const params = await resolveHarnessRunParams(deps, input);
-    return { type: "ok" as const, params };
-  } catch (error) {
-    if (error instanceof HarnessParamError) return { type: "error" as const, error: error.message };
-    throw error;
-  }
-};
-const creationFailure = (error: unknown) => {
-  if (error instanceof HarnessOperationError) return { error: error.message, status: error.status };
-  if (error instanceof SessionAttachmentError) return { error: error.message, status: 400 as const };
-  throw error;
-};
-
-const createdSessionResponse = (session: Parameters<typeof toSessionResponse>[0], workspaceId: string) => ({
-  ...session,
-  ...toSessionResponse(session, workspaceId),
-  ...("operation_result" in session ? { operationResult: session.operation_result } : {}),
-});
-
 export const createSessionHandler = (
   deps: SessionsRouteDeps,
-  originFor?: (request: Request) => import("pstdio-api-contracts").WorkbenchOrigin | undefined,
+  originFor?: (request: Request) => WorkbenchOrigin | undefined,
 ): AppRouteHandler<typeof createSessionRoute> => {
   return async (c) => {
     const input = c.req.valid("json");
@@ -90,99 +57,35 @@ export const createSessionHandler = (
       return c.json({ error: `Project not found: ${input.project_id}` }, 404);
     }
 
-    const resolvedWorkspace = await resolveCreateWorkspace(deps, input.project_id, input.workspace_id);
-    if (resolvedWorkspace.error) return c.json({ error: resolvedWorkspace.error }, resolvedWorkspace.status);
-    const resolvedWorkspaceId = resolvedWorkspace.workspace!.id;
-    const cwd = await resolveSessionCwd(deps, input.project_id, resolvedWorkspaceId);
-    const resolvedAgent = await resolveCreateSessionAgent(input.agent, project, deps.harnessRegistry);
+    const resolved = await resolveCreateWorkspace(deps, input.project_id, input.workspace_id);
+    if (resolved.error) return c.json({ error: resolved.error }, resolved.status);
 
-    if (resolvedAgent.type === "error") {
-      return c.json({ error: resolvedAgent.error }, 400);
-    }
-
-    const { agentId, harness } = resolvedAgent;
-
-    if (!agentId) {
-      return c.json({ error: "No harness available. Install and enable a harness extension first." }, 400);
-    }
-
-    if (needsProjectFolder(resolvedWorkspace.workspace!, harness))
-      return c.json({ error: new ProjectFolderMissingError().message, code: projectFolderMissingCode }, 409);
-
-    const resolvedModel = await resolveCreateSessionModel(input.model, project, agentId, deps.harnessRegistry, {
-      requestAgentWasOmitted: !input.agent,
-    });
-    const resolvedParams = await resolveCreateSessionParams(deps, {
-      projectId: input.project_id,
-      agentId,
-      model: resolvedModel,
-      overrides: input.params,
-    });
-    if (resolvedParams.type === "error") return c.json({ error: resolvedParams.error }, 400);
-
-    const prompt = input.prompt ?? "";
-    const scheduler = createSessionScheduler(deps);
-
-    const onCreated = async (session: { id: string; title: string; status: string }) => {
-      await deps.workspaceSessionService.link(resolvedWorkspaceId, session.id);
-      await emitActivityEvent(deps, {
-        projectId: input.project_id,
-        resourceType: "session",
-        resourceId: session.id,
-        eventType: "session_created",
-        summary: `Created session ${session.title}`,
-        payload: { status: session.status, workspace_id: resolvedWorkspaceId },
-      });
-    };
-
+    const workspace = resolved.workspace!;
     try {
-      if (input.operation) {
-        const session = await createSessionHarnessOperation(
-          deps,
-          {
-            workspaceId: resolvedWorkspaceId,
-            project_id: input.project_id,
-            title: input.title,
-            agent: agentId,
-            last_selected_model: resolvedModel,
-            params_json: resolvedParams.params,
-            original_session_id: input.original_session_id,
-            cwd,
-            anchors: input.anchors,
-          },
-          input.operation,
-          onCreated,
-          c.req.raw.signal,
-          originFor?.(c.req.raw),
-        );
-        return c.json(createdSessionResponse(session, resolvedWorkspaceId), 201);
-      }
-      const session = await withResolvedSubmittingSessionAttachments(
-        deps,
-        input.project_id,
-        input.attachments,
-        async (attachments: HarnessAttachment[]) =>
-          scheduler.createSession({
-            projectId: input.project_id,
-            workspaceId: resolvedWorkspaceId,
-            title: input.title,
-            agentId,
-            prompt,
-            sender: await resolveMessageSender(deps, input.project_id, input.source, originFor?.(c.req.raw)),
-            attachments,
-            attachmentRefs: input.attachments,
-            model: resolvedModel,
-            params: resolvedParams.params,
-            originalSessionId: input.original_session_id,
-            cwd: cwd ?? undefined,
-            anchors: input.anchors,
-            onCreated: onCreated,
-          }),
+      const { session, operationResult } = await createLocalSession(deps, { project, workspace }, input, {
+        kind: "http",
+        signal: c.req.raw.signal,
+        workbenchOrigin: () => originFor?.(c.req.raw),
+      });
+      return c.json(
+        {
+          ...session,
+          ...toSessionResponse(session, workspace.id),
+          ...(input.operation ? { operationResult } : {}),
+        },
+        201,
       );
-      return c.json({ ...session, ...toSessionResponse(session, resolvedWorkspaceId) }, 201);
     } catch (error) {
-      const failure = creationFailure(error);
-      return c.json({ error: failure.error }, failure.status);
+      if (error instanceof ProjectFolderMissingError) return c.json({ error: error.message, code: error.code }, 409);
+      if (error instanceof HarnessOperationError) return c.json({ error: error.message }, error.status);
+      if (
+        error instanceof SessionAgentSelectionError ||
+        error instanceof HarnessParamError ||
+        error instanceof SessionAttachmentError
+      ) {
+        return c.json({ error: error.message }, 400);
+      }
+      throw error;
     }
   };
 };

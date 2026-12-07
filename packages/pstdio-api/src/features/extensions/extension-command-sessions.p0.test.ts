@@ -63,7 +63,11 @@ const createSessionEnvironment = (
   harness: StartedHarness,
   dispatchEntries: unknown[] = [],
   signal?: AbortSignal,
-  services: { removeQueueEntry?: () => Promise<void>; transitionStatus?: ReturnType<typeof mock> } = {},
+  services: {
+    createActivity?: () => Promise<unknown>;
+    removeQueueEntry?: () => Promise<void>;
+    transitionStatus?: ReturnType<typeof mock>;
+  } = {},
 ) => {
   const workspace = {
     id: "workspace",
@@ -123,7 +127,7 @@ const createSessionEnvironment = (
         store: createTrackedSessionStore(),
       },
       eventBus: { emit: () => {} },
-      activityEventsService: { create: async () => ({}) },
+      activityEventsService: { create: services.createActivity ?? (async () => ({})) },
     } as never,
     makeEnabledSources() as never,
     {
@@ -189,6 +193,26 @@ describe("createCommandEnvironment sessions attachments", () => {
     await Bun.sleep(10);
 
     expect(start).toHaveBeenCalledTimes(1);
+    expect(transitionStatus).not.toHaveBeenCalledWith("session-1", "failed", expect.anything());
+  });
+
+  test("an extension activity write failure leaves the admitted session running", async () => {
+    const start = startedHarness();
+    const transitionStatus = mock(async () => null);
+    const dispatchEntries: unknown[] = [];
+    const env = createSessionEnvironment({ start }, dispatchEntries, undefined, {
+      createActivity: async () => {
+        throw new Error("Activity storage is unavailable");
+      },
+      transitionStatus,
+    });
+
+    await expectRejection(env.sessions.create({ title: "Keep running", prompt: "Continue" })).toThrow(
+      "Activity storage is unavailable",
+    );
+
+    expect(await firstStart(start)).toBeDefined();
+    expect(dispatchEntries).toEqual([expect.objectContaining({ prompt: "Continue", request_kind: "start" })]);
     expect(transitionStatus).not.toHaveBeenCalledWith("session-1", "failed", expect.anything());
   });
 
