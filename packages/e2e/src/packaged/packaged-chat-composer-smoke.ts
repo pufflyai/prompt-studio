@@ -97,7 +97,7 @@ export const expectPackagedChatComposer = async (
     await editor.press("Enter");
     try {
       await expect(editor).toBeEmpty();
-      await expect(page.getByText(prompt, { exact: true })).toHaveCount(1);
+      await expect(page.locator("[data-chat-response]").getByText(prompt, { exact: true })).toHaveCount(1);
       await expect(editor).toHaveAttribute("contenteditable", "false");
       await expect(send).toBeDisabled();
     } finally {
@@ -132,7 +132,7 @@ export const expectPackagedChatComposer = async (
     await editor.press("Enter");
     try {
       await expect(editor).toBeEmpty();
-      await expect(page.getByText(next, { exact: true })).toHaveCount(1);
+      await expect(page.locator("[data-chat-response]").getByText(next, { exact: true })).toHaveCount(1);
       await expect.poll(() => followUpSubmits).toBe(1);
       await expect(editor).toBeEditable();
       await expect(editor).toBeFocused();

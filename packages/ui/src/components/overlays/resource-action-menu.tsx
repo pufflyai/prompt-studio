@@ -65,6 +65,7 @@ export const SharedResourceMenu = (props: ResourceActionMenuProps & { contextTri
     <Menu
       container={container}
       open={scope.open}
+      modal={contextTrigger ? false : undefined}
       onOpenChange={(open, details) => {
         if (contextTrigger && open && details.event?.target instanceof Element) {
           const owner = details.event.target.closest("[data-resource-context-trigger]");

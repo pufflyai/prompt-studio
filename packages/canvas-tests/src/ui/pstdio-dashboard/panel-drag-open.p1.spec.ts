@@ -80,7 +80,10 @@ for (const stacked of [false, true]) {
     }
     await preview.locator('[data-workbench-region="sidenav"]').click({ button: "right" });
     await preview.getByRole("menuitem", { name: "Move panel to right", exact: true }).click();
-    await preview.getByRole("button", { name: "Hide Sidenav" }).click();
+    const navigation = preview.getByRole("separator", { name: "Resize sidenav", exact: true });
+    await expect(navigation).toHaveAttribute("data-position", "after");
+    await preview.getByRole("button", { name: "Hide Sidenav", exact: true }).click();
+    await expect(navigation).toHaveAttribute("aria-valuenow", "0");
 
     const side = preview.getByRole("separator", { name: "Resize Side Panel", exact: true });
     await expect(side).toHaveAttribute("aria-valuenow", "0");

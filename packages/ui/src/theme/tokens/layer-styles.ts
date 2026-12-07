@@ -215,6 +215,7 @@ export const layerStyles = defineLayerStyles({
   filterPicker: {
     value: {
       height: "min({sizes.filter-picker-height}, calc(100dvh - {spacing.xl}))",
+      maxHeight: "var(--available-height, 100dvh)",
     },
   },
   filterLabel: {
