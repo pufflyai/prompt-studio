@@ -10,8 +10,9 @@ import {
   type ExtensionFrameProps,
   extensionIframeAllow,
 } from "pstdio-extensions/bridge/host";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { buildApiUrl } from "@/lib/api";
+import { subscribeWebviewExtensionEvents } from "../extension-webview-events";
 import { WebviewLoading, type WebviewLoadingKind } from "./webview-loading";
 
 export type WebviewDescriptor = {
@@ -85,7 +86,7 @@ interface BridgedWebviewSurfaceProps {
   loading: WebviewLoadingKind;
   capabilities: ExtensionFrameProps["capabilities"];
   extensionProps: ExtensionFrameProps["props"];
-  hostEvents?: ExtensionFrameProps["hostEvents"];
+  hostEvents: NonNullable<ExtensionFrameProps["hostEvents"]>;
   theme: "dark" | "light";
   view: ExtensionFrameProps["view"];
 }
@@ -104,6 +105,8 @@ const MountedBridgedWebviewSurface = (
   const surface = useUiScope();
   const keyboard = useWebviewKeyboardShortcuts(props.workbench);
   const [error, setError] = useState<string | null>(null);
+  const { projectId } = extensionProps;
+  useEffect(() => subscribeWebviewExtensionEvents(hostEvents, projectId), [hostEvents, projectId]);
   const observed = useWebviewObservation(
     props.workbench,
     extensionProps.resource,

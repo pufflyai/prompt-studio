@@ -23,7 +23,6 @@ import {
   subscribeToExtensionCommandFeed,
 } from "../extension-webview-broadcast";
 import { createDashboardExtensionWebviewAdapters } from "../extension-webview-capabilities";
-import { subscribeWebviewExtensionEvents } from "../extension-webview-events";
 import { usePausedExtensions } from "../paused-extensions";
 import { useExecuteExtensionCommand, useProjectExtensions } from "../use-project-extensions";
 import { useDashboardQueryScope } from "../use-query-scope";
@@ -127,7 +126,6 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
     ? parseExtensionWebviewPath(webview.runtimeUrl)?.scope.installedExtensionId
     : undefined;
   useEffect(() => subscribeToExtensionCommandFeed((event) => setLastCommand(event)), []);
-  useEffect(() => subscribeWebviewExtensionEvents(hostEvents, projectId), [hostEvents, projectId]);
 
   if (!webview) return null;
 
