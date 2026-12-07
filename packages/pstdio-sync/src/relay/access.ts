@@ -61,7 +61,9 @@ export const createRelayAccess = (input: {
     const body = (await response.json()) as { token?: unknown; expiresAt?: unknown; canPublish?: unknown };
     if (typeof body.token !== "string" || !body.token || typeof body.expiresAt !== "string")
       throw new Error("Invalid environment access");
-    const expires = Date.parse(body.expiresAt) - skew;
+    const issued = Date.parse(body.expiresAt);
+    // A proxy with a wrong clock must not make fresh access look expired: then trust the expiry as given.
+    const expires = issued - skew > Date.now() ? issued - skew : issued;
     if (!Number.isFinite(expires) || expires <= Date.now()) throw new Error("Expired environment access");
     return {
       token: body.token,
