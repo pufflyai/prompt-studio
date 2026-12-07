@@ -153,12 +153,13 @@ describe("createSessionHandler admission", () => {
     const { deps, link, createActivity } = createDeps();
     const workspace = { ...homeWorkspace, is_default: true };
     const create = mock(async (input: Record<string, unknown>) => ({ id: "session-1", ...input }));
-    Object.assign(deps.workspaceService, { maintenance: { isRunning: () => false } });
-    deps.workspaceService.getDefault = (async () => workspace) as typeof deps.workspaceService.getDefault;
-    deps.workspaceSessionService.getWorkspaceBySessionId = (async () => ({
-      ...workspace,
-      root_path: null,
-    })) as typeof deps.workspaceSessionService.getWorkspaceBySessionId;
+    Object.assign(deps.workspaceService, {
+      maintenance: { isRunning: () => false },
+      getDefault: async () => workspace,
+    });
+    Object.assign(deps.workspaceSessionService, {
+      getWorkspaceBySessionId: async () => ({ ...workspace, root_path: null }),
+    });
     Object.assign(deps.sessionService, { create });
     const { context } = createContext(undefined, { kind: "command", text: "/example" });
     const handler = createSessionHandler(deps);
