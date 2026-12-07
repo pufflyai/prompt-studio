@@ -45,11 +45,14 @@ test("opens a session at its latest reply and keeps the reading position when re
   await expect.poll(() => side.locator("[data-lexical-editor]").count()).toBeLessThan(30);
   await expect.poll(gap).toBeLessThanOrEqual(2);
 
-  // Nothing new arrived: the same transcript comes back where the reader left it.
+  // Record the reading position after the browser finishes the keyboard scroll.
+  await viewport.evaluate((element) => {
+    element.addEventListener("scrollend", () => element.setAttribute("data-e2e-retained", ""), { once: true });
+  });
   await viewport.press("PageUp");
   await expect(side.getByRole("button", { name: "Scroll to latest message" })).toBeVisible();
   await expect.poll(gap).toBeGreaterThan(20);
-  await viewport.evaluate((element) => element.setAttribute("data-e2e-retained", ""));
+  await expect(viewport).toHaveAttribute("data-e2e-retained", "");
   const readingAt = await scrollTop();
   const another = await addSideNewSession(page);
   await another.click({ button: "right" });
