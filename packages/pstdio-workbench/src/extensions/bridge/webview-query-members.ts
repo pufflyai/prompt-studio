@@ -66,9 +66,11 @@ export const serveWebviewQuery = async (input: {
     stopAuthority = input.subscribeClose?.(member.close) ?? (() => {});
     if (closed) stopAuthority();
     assertOpen();
-    const prepared = admission && input.prepare?.(admission.signal);
-    if (prepared) await prepared;
-    assertOpen();
+    const prepare = () => admission && input.prepare?.(admission.signal);
+    for (let pending = prepare(); pending; pending = prepare()) {
+      await pending;
+      assertOpen();
+    }
     input.requireCurrent();
     const source = input.source();
     const changed = () => {

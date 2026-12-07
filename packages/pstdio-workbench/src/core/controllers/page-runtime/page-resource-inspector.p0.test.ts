@@ -36,6 +36,8 @@ test("a shared single-resource inspector follows its page's newly selected resou
   expect(s.w.layout.listPanelInstances("side")[0]?.instanceId).toBe(original.instanceId);
   expect(readA.isViewerCurrent?.()).toBe(false);
   const readB = s.w.viewers.captureDataContext(original.placementIdentity);
+  s.w.resources.removed(original.resource!);
+  expect(readB.isViewerCurrent?.()).toBe(true);
   s.navigate("beta");
   expect(s.ids("side")).toEqual([]);
   expect(readB.isViewerCurrent?.()).toBe(true);

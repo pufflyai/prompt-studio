@@ -134,7 +134,7 @@ test("webview command results replace the captured caller and return the success
   const caller = workbench.layout.getActivePanel("side")!;
   const commandId = `${owner}.command.read-next`;
   const declarations = {
-    commands: [{ id: commandId, extensionId: owner, title: "Read next record", readOnly: true }],
+    commands: [{ id: commandId, extensionId: owner, title: "Read next record", readOnly: true as const }],
   };
   const response = {
     outcome: {

@@ -29,7 +29,8 @@ signals and the stream manager. Disconnect aborts pending commands and streams. 
 adapters during a React render keeps the stream manager for that publisher.
 
 The dashboard lets a retained webview run commands declared with `readOnly: true`
-after its page leaves the layout. Reads stay bound to the placement, project, and resource.
+after its page leaves the layout. Its original placement, project, and resource must stay
+valid. Calls can still supply an explicit command target in the same project.
 Commands that need the original viewer context can wait for the user to return. Queries
 and commands stop waiting if the frame disconnects or the placement closes. A read's
 navigation request requires the viewer to be visible. This follows RB 4.A.5.7.

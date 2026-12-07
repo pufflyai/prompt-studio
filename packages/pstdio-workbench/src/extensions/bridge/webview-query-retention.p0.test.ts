@@ -499,3 +499,44 @@ test("guarded background reads cannot reuse a foreground query executor", async 
     await queries.dispose();
   }
 });
+
+test("a deferred query waits again if presentation changes before admission", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "runtime", extensionId: "pstdio" });
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  const waits = [first, second];
+  let visible = false;
+  let started = false;
+  const adapter = createWebviewCommandQueryAdapter({
+    queries,
+    events: createHostEventPublisher(),
+    owner: "owner",
+    projectId: "project",
+    extensionId: "example.tool",
+    prepare: () => (visible ? undefined : waits.shift()!.promise),
+    requireCurrent() {
+      if (!visible) throw new Error("Viewer is hidden");
+    },
+    captureRead: () => async () => {
+      started = true;
+      return "loaded";
+    },
+  });
+  const pending = adapter.request({
+    operation: "read",
+    owner: "owner",
+    requestId: "read",
+    command: { commandId: "example.tool.command.read" },
+  });
+  try {
+    first.resolve();
+    await turn();
+    expect(waits).toHaveLength(0);
+    expect(started).toBe(false);
+    visible = true;
+    second.resolve();
+    expect(await pending).toMatchObject({ data: "loaded" });
+  } finally {
+    await queries.dispose();
+  }
+});

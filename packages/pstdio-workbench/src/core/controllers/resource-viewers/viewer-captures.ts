@@ -41,7 +41,13 @@ export const createViewerCaptures = (
         else {
           // Resource switches renew command authority within the same open viewer.
           lease.current = false;
-          leases.set(key, { ...lease, ...next, resourceKey, current: true });
+          leases.set(key, {
+            ...lease,
+            ...next,
+            resourceKey,
+            current: true,
+            isResourceCurrent: source.isResourceCurrent,
+          });
         }
         continue;
       }
