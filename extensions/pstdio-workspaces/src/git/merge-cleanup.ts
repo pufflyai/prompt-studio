@@ -5,15 +5,12 @@ import { readGitRef } from "./worktree-ref";
 export const removeMergedCheckout = async (
   ctx: ExtensionContextBase,
   input: WorkspaceProviderResolveInput & {
-    authorizeRemoval(): Promise<
-      { state: "present"; ignoredPaths: string[]; gitExcludesFile: string } | { state: "missing" }
-    >;
+    authorizeRemoval(): Promise<{ state: "present"; ignoredPaths: string[] } | { state: "missing" }>;
   },
 ) => {
   const { sourceRoot, worktreeRoot } = readGitRef(input.providerRef);
   // A retry can carry a receipt for a checkout that Git already removed.
   const authorization = await input.authorizeRemoval();
-  const config = authorization.state === "present" ? ["-c", `core.excludesFile=${authorization.gitExcludesFile}`] : [];
   if (authorization.state === "missing") {
     const entries = (await git(ctx, ["worktree", "list", "--porcelain", "-z"], sourceRoot)).split("\0");
     if (!entries.includes(`worktree ${worktreeRoot}`)) return;
@@ -21,13 +18,13 @@ export const removeMergedCheckout = async (
   } else {
     // Refuse ignored files added while the provider was opening the removal process.
     const { stdout } = await ctx.process.runOrThrow({
-      command: ["git", ...config, "ls-files", "-z", "--others", "--ignored", "--exclude-standard"],
+      command: ["git", "ls-files", "-z", "--others", "--ignored", "--exclude-standard"],
       cwd: worktreeRoot,
     });
     const approved = authorization.ignoredPaths.map((path) => `${path}\0`).join("");
     if (stdout !== approved) throw new Error("The workspace has ignored files.");
   }
-  await git(ctx, [...config, "-c", "status.showUntrackedFiles=all", "worktree", "remove", worktreeRoot], sourceRoot);
+  await git(ctx, ["-c", "status.showUntrackedFiles=all", "worktree", "remove", worktreeRoot], sourceRoot);
 };
 
 type MergedSource = WorkspaceProviderResolveInput & {
@@ -35,7 +32,6 @@ type MergedSource = WorkspaceProviderResolveInput & {
   sourceRevision: string;
   targetRef: string;
   mergeRevision: string;
-  gitHooksPath: string;
 };
 
 type RefUpdateProcess = {
@@ -46,12 +42,12 @@ type RefUpdateProcess = {
   events(): AsyncIterable<{ type: string; data?: Uint8Array }>;
 };
 
-const updateRefs = async (ctx: ExtensionContextBase, cwd: string, hooksPath: string, commands: string) => {
+const updateRefs = async (ctx: ExtensionContextBase, cwd: string, commands: string) => {
   // The host only calls this optional operation on versions with the streaming process API.
   if (!("spawn" in ctx.process) || typeof ctx.process.spawn !== "function")
     throw new Error("This host cannot run a guarded Git ref transaction.");
   const child = ctx.process.spawn({
-    command: ["git", "-c", `core.hooksPath=${hooksPath}`, "update-ref", "--no-deref", "--stdin"],
+    command: ["git", "update-ref", "--no-deref", "--stdin"],
     cwd,
   }) as RefUpdateProcess;
   const drainErrors = async () => {
@@ -74,7 +70,7 @@ const updateRefs = async (ctx: ExtensionContextBase, cwd: string, hooksPath: str
 
 export const removeMergedSource = async (ctx: ExtensionContextBase, input: MergedSource) => {
   const { sourceRoot } = readGitRef(input.providerRef);
-  const { sourceBranch, sourceRevision, targetRef, mergeRevision, gitHooksPath } = input;
+  const { sourceBranch, sourceRevision, targetRef, mergeRevision } = input;
   const branchRef = `refs/heads/${sourceBranch}`;
   const checkedOut = async () =>
     (await git(ctx, ["worktree", "list", "--porcelain"], sourceRoot)).split("\n").includes(`branch ${branchRef}`);
@@ -98,16 +94,11 @@ export const removeMergedSource = async (ctx: ExtensionContextBase, input: Merge
     cwd: sourceRoot,
   });
   if (proof.exitCode !== 0) throw new Error("The squash commit is no longer on the target branch.");
-  await updateRefs(
-    ctx,
-    sourceRoot,
-    gitHooksPath,
-    `verify ${targetRef} ${targetTip}\ndelete ${branchRef} ${sourceRevision}\n`,
-  );
+  await updateRefs(ctx, sourceRoot, `verify ${targetRef} ${targetTip}\ndelete ${branchRef} ${sourceRevision}\n`);
 
   // Another checkout can adopt the branch while Git prepares the ref transaction.
   if (await checkedOut()) {
-    await updateRefs(ctx, sourceRoot, gitHooksPath, `create ${branchRef} ${sourceRevision}\n`);
+    await updateRefs(ctx, sourceRoot, `create ${branchRef} ${sourceRevision}\n`);
     throw new Error("The workspace branch was checked out in another folder during cleanup.");
   }
 };
