@@ -1,11 +1,11 @@
 import type { ExtensionLoggerApi, Localizable } from "pstdio-api-contracts/extension-kernel";
-import { type CronFactory, createFileWatermarkStore, createScheduler, type Job } from "pstdio-scheduler";
 import { apiLogger } from "../../lib/logger";
 import type { ScheduleAdmissionDeps } from "./deps";
 import { deviceAutomationsOwnerId } from "./device-automations";
 import { createScheduleAdmission } from "./extension-schedule-admission";
 import { executeScheduledCommand, scheduleInputsCurrent } from "./extension-schedule-admission/execution";
 import { automationRunId, createAutomationRunJournal } from "./extension-schedule-admission/runs";
+import { type CronFactory, createFileWatermarkStore, createScheduler, type Job } from "./scheduler";
 
 const EXTENSION_SCHEDULE_TIMEOUT_MS = 15_000;
 interface Input {
