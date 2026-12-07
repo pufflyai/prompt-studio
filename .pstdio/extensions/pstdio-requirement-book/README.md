@@ -2,7 +2,7 @@
 
 A working local prototype for PS-104. The sole requirement authority is `documentation/requirement-book/book.json` in Git.
 
-Run `bun install --frozen-lockfile` from the checkout, then open it as a local Prompt Studio project. Prompt Studio discovers Requirement Book from `.pstdio/extensions/requirement-book`.
+Run `bun install --frozen-lockfile` from the checkout, then open it as a local Prompt Studio project. Prompt Studio discovers Requirement Book from `.pstdio/extensions/pstdio-requirement-book`.
 
 ```sh
 pst pstdio.requirement-book workspace select --workspace-id <workspace-id>
