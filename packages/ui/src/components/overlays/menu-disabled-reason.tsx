@@ -13,7 +13,7 @@ export const MenuDisabledReason = (props: MenuDisabledReasonProps) => {
   const [open, setOpen] = useState(false);
 
   const handleFocus: FocusEventHandler<HTMLSpanElement> = (event) => {
-    // A keyboard-opened menu can focus this icon before the SDK has tracked input. See ADR 0175.
+    // A keyboard-opened menu can focus this icon before the SDK has tracked input. See ADR 0176.
     if (event.currentTarget.matches(":focus-visible")) setOpen(true);
     onFocus?.(event);
   };
