@@ -64,6 +64,7 @@ const createSessionEnvironment = (
   dispatchEntries: unknown[] = [],
   signal?: AbortSignal,
   services: {
+    cancel?: (sessionId: string) => Promise<void>;
     createActivity?: () => Promise<unknown>;
     link?: (workspaceId: string, sessionId: string) => Promise<void>;
     hasCapacity?: boolean;
@@ -117,6 +118,7 @@ const createSessionEnvironment = (
         remove: services.removeQueueEntry ?? (async () => {}),
       },
       sessionService: {
+        cancel: services.cancel ?? (async () => {}),
         createQueuedWithEntry: async (input: Record<string, unknown>) => {
           dispatchEntries.push(input);
           return {
@@ -258,6 +260,26 @@ describe("createCommandEnvironment sessions attachments", () => {
     expect(dispatchEntries).toEqual([expect.objectContaining({ prompt: "Wait for capacity", request_kind: "start" })]);
     expect(link).toHaveBeenCalledTimes(1);
     expect(createActivity).toHaveBeenCalledTimes(1);
+  });
+
+  test("cancelling an extension command during workspace linking prevents dispatch", async () => {
+    const controller = new AbortController();
+    const start = startedHarness();
+    const cancel = mock(async () => {});
+    const createActivity = mock(async () => ({}));
+    const env = createSessionEnvironment({ start }, [], controller.signal, {
+      cancel,
+      createActivity,
+      link: async () => controller.abort(new Error("Invocation cancelled")),
+    });
+
+    await expectRejection(env.sessions.create({ title: "Cancelled", prompt: "Do not start" })).toThrow(
+      "Invocation cancelled",
+    );
+
+    expect(cancel).toHaveBeenCalledWith("session-1");
+    expect(start).not.toHaveBeenCalled();
+    expect(createActivity).not.toHaveBeenCalled();
   });
 
   test("forwards attachment refs from extension-created sessions", async () => {
