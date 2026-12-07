@@ -1,105 +1,42 @@
-import type { HTMLChakraProps, RecipeVariantProps } from "@chakra-ui/react";
-import { createSlotRecipeContext, defineSlotRecipe } from "@chakra-ui/react";
+import type { ComponentPropsWithRef } from "react";
+import "./chat-transcript.css";
 
-const recipe = defineSlotRecipe({
-  className: "ai-message",
-  slots: ["root", "content"],
-  base: {
-    root: {
-      display: "flex",
-      width: "full",
-      alignItems: "end",
-      justifyContent: "end",
-      gap: "2xs",
-    },
-    content: {
-      display: "flex",
-      flexDirection: "column",
-      gap: "sm",
-      textStyle: "sm",
-      overflow: "hidden",
-      borderRadius: "0",
-    },
-  },
-  variants: {
-    from: {
-      user: {
-        root: {
-          mb: "md",
-          flexDirection: "row",
-        },
-        content: {
-          "--chat-message-bg": "{colors.bg.subtle}",
-          bg: "var(--chat-message-bg)",
-          px: "xs",
-          py: "xs",
-          width: "full",
-          borderRadius: "xs",
-        },
-      },
-      assistant: {
-        root: {
-          mb: "xs",
-          flexDirection: "row",
-          justifyContent: "start",
-        },
-        content: {
-          width: "full",
-          px: "xs",
-          "& [data-chat-response] [data-lexical-editor] > .rich-text__p:first-child": { mt: "xs!" },
-        },
-      },
-      developer: {
-        root: {
-          width: "full",
-          flexDirection: "row-reverse",
-        },
-        content: {
-          width: "full",
-        },
-      },
-    },
-    size: {
-      sm: {
-        content: { textStyle: "xs" },
-      },
-      md: {},
-      lg: {
-        content: { textStyle: "md" },
-      },
-    },
-    // A message that could not be sent is dimmed until it is resent or removed.
-    delivery: {
-      sent: {},
-      unsent: { content: { opacity: 0.6 } },
-    },
-    shape: {
-      rounded: {},
-      pill: {
-        content: { rounded: "0" },
-      },
-      square: {
-        content: { rounded: "0" },
-      },
-    },
-  },
-  defaultVariants: {
-    from: "user",
-    size: "md",
-    shape: "rounded",
-    delivery: "sent",
-  },
-});
+interface MessageVariantProps {
+  from?: "user" | "assistant" | "developer";
+  size?: "sm" | "md" | "lg";
+  shape?: "rounded" | "pill" | "square";
+  delivery?: "sent" | "unsent";
+}
 
-const { withProvider, withContext } = createSlotRecipeContext({ recipe });
+export interface MessageRootProps extends ComponentPropsWithRef<"div">, MessageVariantProps {}
+export const MessageRoot = (props: MessageRootProps) => {
+  const { from = "user", size = "md", shape = "rounded", delivery = "sent", className, ...rest } = props;
+  return (
+    <div
+      {...rest}
+      className={className ? `ai-message__root ${className}` : "ai-message__root"}
+      data-from={from}
+      data-size={size}
+      data-shape={shape}
+      data-delivery={delivery}
+    />
+  );
+};
 
-type VariantProps = RecipeVariantProps<typeof recipe>;
-
-export interface MessageRootProps extends HTMLChakraProps<"div">, VariantProps {}
-export const MessageRoot = withProvider<HTMLDivElement, MessageRootProps>("div", "root");
-
-export interface MessageContentProps extends HTMLChakraProps<"div">, VariantProps {}
-export const MessageContent = withContext<HTMLDivElement, MessageContentProps>("div", "content");
+export interface MessageContentProps extends ComponentPropsWithRef<"div">, MessageVariantProps {}
+export const MessageContent = (props: MessageContentProps) => {
+  const { from, size, shape, delivery, className, ...rest } = props;
+  return (
+    <div
+      {...rest}
+      className={className ? `ai-message__content ${className}` : "ai-message__content"}
+      data-from={from}
+      data-size={size}
+      data-shape={shape}
+      data-delivery={delivery}
+    />
+  );
+};
 
 export const ChatMessage = {
   Root: MessageRoot,

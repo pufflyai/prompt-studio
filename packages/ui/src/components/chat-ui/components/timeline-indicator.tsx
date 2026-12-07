@@ -1,4 +1,4 @@
-import { Avatar, Timeline as ChakraTimeline } from "@chakra-ui/react";
+import { Avatar, AvatarFallback, AvatarImage } from "@ui-sdk/react/avatar";
 import { getIconComponent } from "../utils/get-icon";
 import type { Indicator } from "./timeline";
 
@@ -9,20 +9,16 @@ export function IndicatorView(props: { ind?: Indicator }) {
   if (ind.type === "icon") {
     const IndicatorIcon = getIconComponent(ind.icon);
     return (
-      <ChakraTimeline.Indicator color="fg">
-        <span style={{ display: "inline-flex", alignItems: "center" }}>
-          <IndicatorIcon size={14} strokeWidth={1} />
-        </span>
-      </ChakraTimeline.Indicator>
+      <span className="pstdio-chat-tool-indicator" aria-hidden>
+        <IndicatorIcon size={14} strokeWidth={1} />
+      </span>
     );
   }
 
   return (
-    <ChakraTimeline.Indicator>
-      <Avatar.Root boxSize="full">
-        <Avatar.Image src={ind.src} alt={ind.alt} />
-        <Avatar.Fallback background="bg.muted" color="fg.muted" />
-      </Avatar.Root>
-    </ChakraTimeline.Indicator>
+    <Avatar className="pstdio-chat-tool-indicator">
+      <AvatarImage src={ind.src} alt={ind.alt ?? ""} />
+      <AvatarFallback aria-hidden />
+    </Avatar>
   );
 }

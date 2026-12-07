@@ -27,13 +27,11 @@ export const AssistantResponse: Story = {
   id: "patterns-chat-ai-response--assistant-response",
   args: {
     children: assistantResponseForStory,
-    height: "auto",
   },
 };
 export const UserPromptAsContent: Story = {
   id: "patterns-chat-ai-response--user-prompt-as-content",
   args: {
     children: userPromptForStory,
-    height: "auto",
   },
 };

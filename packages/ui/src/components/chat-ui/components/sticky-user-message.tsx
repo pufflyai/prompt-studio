@@ -1,4 +1,3 @@
-import { Box, useSlotRecipe } from "@chakra-ui/react";
 import { useLayoutEffect, useRef, useState, type WheelEvent } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { ChatMessage } from "./ai-message";
@@ -29,8 +28,6 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
   const previewRef = useRef<HTMLDivElement>(null);
   const [collapsible, setCollapsible] = useState(false);
   const isExpanded = collapsible && expanded;
-  const recipe = useSlotRecipe({ key: "stickyUserMessage" });
-  const styles = recipe({ expanded: isExpanded });
   const viewportProps = {
     style: {
       maxHeight: isExpanded ? "calc(min(70dvh, calc(100dvh - 12rem), 22rem) - 2rem)" : "6rem",
@@ -65,14 +62,14 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
   );
   return (
     <ChatMessage.Root from="user" delivery={message.delivery ?? "sent"} {...fadeInProps}>
-      <ChatMessage.Content from="user" css={styles.root}>
-        <Box ref={previewRef} css={styles.preview} aria-hidden="true" />
+      <ChatMessage.Content from="user" className="pstdio-sticky-message">
+        <div ref={previewRef} className="pstdio-sticky-message-preview" aria-hidden="true" />
         <ScrollArea viewportRef={viewportRef} showVerticalScrollbar={isExpanded} viewportProps={viewportProps}>
-          <Box ref={bodyRef} css={styles.body}>
+          <div ref={bodyRef} className="pstdio-sticky-message-body">
             <MessagePartsRenderer message={message} />
-          </Box>
+          </div>
         </ScrollArea>
-        {!collapsible ? <Box css={styles.actions}>{actions}</Box> : null}
+        {!collapsible ? <div className="pstdio-sticky-message-actions">{actions}</div> : null}
         {collapsible ? (
           <StickyMessageToggle
             expanded={isExpanded}

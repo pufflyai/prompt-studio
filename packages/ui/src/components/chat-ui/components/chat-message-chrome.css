@@ -96,3 +96,17 @@
   border-block-start: var(--pstdio-border-width) dashed var(--ui-border);
   background: none;
 }
+
+.pstdio-chat-reasoning .rich-text,
+.pstdio-chat-reasoning .rich-text * {
+  color: var(--pstdio-fg-disabled);
+  font-size: 0.75rem;
+  font-weight: normal;
+}
+
+.pstdio-chat-attachment-preview {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--ui-radius);
+  object-fit: cover;
+}

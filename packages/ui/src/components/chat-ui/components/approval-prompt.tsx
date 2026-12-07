@@ -1,6 +1,7 @@
-import { Box, Button, Code, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ShieldCheck, ShieldX } from "lucide-react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
+import "./chat-tool-blocks.css";
 
 interface ApprovalPromptProps {
   toolName: string;
@@ -24,31 +25,29 @@ export const ApprovalPrompt = (props: ApprovalPromptProps) => {
   const formattedInput = formatToolInput(toolInput);
 
   return (
-    <Box px="sm" py="xs" mx="sm" borderWidth="1px" borderColor="border.warning" borderRadius="lg" bg="bg.warning">
+    <div className="pstdio-chat-approval">
       <div className="pstdio-flex" style={{ flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
-        <Text textStyle="label/S/medium" color="fg">
-          Allow <Code size="sm">{toolName}</Code>?
-        </Text>
+        <p className="pstdio-chat-approval-label">
+          Allow <code>{toolName}</code>?
+        </p>
 
         {formattedInput ? (
           <ScrollArea style={{ maxHeight: "6rem" }}>
-            <Code size="sm" whiteSpace="pre-wrap" display="block" width="100%">
-              {formattedInput}
-            </Code>
+            <code className="pstdio-chat-approval-preview">{formattedInput}</code>
           </ScrollArea>
         ) : null}
 
         <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", justifyContent: "flex-end" }}>
-          <Button size="xs" variant="outline" onClick={onDeny}>
+          <Button data-size="xs" data-variant="outline" onClick={onDeny}>
             <ShieldX size={14} />
             Deny
           </Button>
-          <Button size="xs" colorPalette="green" onClick={onApprove}>
+          <Button data-size="xs" data-variant="solid" onClick={onApprove}>
             <ShieldCheck size={14} />
             Allow
           </Button>
         </div>
       </div>
-    </Box>
+    </div>
   );
 };

@@ -7,8 +7,6 @@ import { borderWidths, radii, sizes, spacing } from "./primitives/sizes";
 import { badgeRecipe } from "./recipes/badge";
 import { buttonRecipe } from "./recipes/button";
 import { chartRecipe } from "./recipes/chart";
-import { chatOutlineRecipe } from "./recipes/chat-outline";
-import { chatQuestionBubbleRecipe } from "./recipes/chat-question-bubble";
 import { colorPickerSlotRecipe } from "./recipes/color-picker";
 import { dialogSlotRecipe } from "./recipes/dialog";
 import { dividerRecipe } from "./recipes/divider";
@@ -31,12 +29,10 @@ import { progressButtonSlotRecipe } from "./recipes/progress-button";
 import { progressCircleSlotRecipe } from "./recipes/progress-circle";
 import { skeletonRecipe } from "./recipes/skeleton";
 import { statusBarSlotRecipe } from "./recipes/status-bar";
-import { stickyUserMessageRecipe } from "./recipes/sticky-user-message";
 import { tabsSlotRecipe } from "./recipes/tabs";
 import { tagSlotRecipe } from "./recipes/tag";
 import { terminalSessionNoticeRecipe } from "./recipes/terminal-session-notice";
 import { textareaRecipe } from "./recipes/textarea";
-import { timelineSlotRecipe } from "./recipes/timeline";
 import { tooltipRecipe } from "./recipes/tooltip";
 import { windowTabsRecipe, windowTitleBarRecipe } from "./recipes/window-title-bar";
 import { shadowlessDefaultConfig } from "./shadowless-default-config";
@@ -66,8 +62,6 @@ const config = defineConfig({
       bubblePanel: bubblePanelRecipe,
       treeChevron: treeChevronRecipe,
       treeReveal: treeRevealRecipe,
-      chatOutline: chatOutlineRecipe,
-      chatQuestionBubble: chatQuestionBubbleRecipe,
       badge: badgeRecipe,
       button: buttonRecipe,
       divider: dividerRecipe,
@@ -98,7 +92,6 @@ const config = defineConfig({
     slotRecipes: {
       statusBar: statusBarSlotRecipe,
       chart: chartRecipe,
-      stickyUserMessage: stickyUserMessageRecipe,
       tag: tagSlotRecipe,
       windowTitleBar: windowTitleBarRecipe,
       windowTabs: windowTabsRecipe,
@@ -117,7 +110,6 @@ const config = defineConfig({
       progressCircle: progressCircleSlotRecipe,
       progressButton: progressButtonSlotRecipe,
       tabs: tabsSlotRecipe,
-      timeline: timelineSlotRecipe,
       keyframeTimeline: keyframeTimelineRecipe,
     },
   },

@@ -1,4 +1,3 @@
-import { Box, chakra, Text, useRecipe } from "@chakra-ui/react";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -6,6 +5,7 @@ import { Tooltip } from "@/components/primitives/tooltip";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import type { ChatMessageRow } from "./chat-message-rows";
 import { getOutlineEntries } from "./chat-outline-entries";
+import "./chat-navigation.css";
 
 export const ChatOutlineHost = ({
   enabled,
@@ -15,7 +15,6 @@ export const ChatOutlineHost = ({
   onAvailable: (host: HTMLDivElement | null) => void;
 }) => {
   const root = useRef<HTMLDivElement>(null);
-  const styles = useRecipe({ key: "chatOutline" })();
   useLayoutEffect(() => {
     if (!enabled) return;
     const host = root.current!;
@@ -28,7 +27,7 @@ export const ChatOutlineHost = ({
       onAvailable(null);
     };
   }, [enabled, onAvailable]);
-  return enabled ? <Box ref={root} css={styles} /> : null;
+  return enabled ? <div ref={root} className="pstdio-chat-outline-host" /> : null;
 };
 
 interface ChatOutlineProps {
@@ -102,7 +101,7 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
   }, [activeEntry, virtualizer]);
 
   return createPortal(
-    <Box as="nav" aria-label="Conversation outline" w="full" h="full" maxH="full" display="flex">
+    <nav className="pstdio-chat-outline" aria-label="Conversation outline">
       <ScrollArea
         viewportRef={viewport}
         showVerticalScrollbar={false}
@@ -126,12 +125,16 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
                   positioning={{ placement: "right" }}
                   content={
                     <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", maxWidth: "20rem" }}>
-                      <Text lineClamp={2}>{entry.prompt}</Text>
-                      {entry.reply && <Text lineClamp={3}>{entry.reply}</Text>}
+                      <p className="pstdio-chat-navigation-preview">{entry.prompt}</p>
+                      {entry.reply && (
+                        <p className="pstdio-chat-navigation-preview" data-reply>
+                          {entry.reply}
+                        </p>
+                      )}
                     </div>
                   }
                 >
-                  <chakra.button
+                  <button
                     type="button"
                     data-outline-entry={item.index}
                     onKeyDown={(event) => moveFocus(event, item.index)}
@@ -144,14 +147,14 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
                     }}
                   >
                     <span />
-                  </chakra.button>
+                  </button>
                 </Tooltip>
               </div>
             );
           })}
         </div>
       </ScrollArea>
-    </Box>,
+    </nav>,
     host,
   );
 };

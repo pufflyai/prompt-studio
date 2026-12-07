@@ -31,13 +31,13 @@ const MessagePreview = () => {
       <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
         <ChatMessage.Root from="user">
           <ChatMessage.Content from="user">
-            <Response height="auto">{userPromptForStory}</Response>
+            <Response>{userPromptForStory}</Response>
           </ChatMessage.Content>
         </ChatMessage.Root>
 
         <ChatMessage.Root from="assistant">
           <ChatMessage.Content from="assistant">
-            <Response height="auto">{assistantResponseForStory}</Response>
+            <Response>{assistantResponseForStory}</Response>
           </ChatMessage.Content>
         </ChatMessage.Root>
       </div>

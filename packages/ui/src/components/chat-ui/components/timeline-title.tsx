@@ -1,4 +1,4 @@
-import { Avatar, Link, Span } from "@chakra-ui/react";
+import { Avatar, AvatarFallback, AvatarImage } from "@ui-sdk/react/avatar";
 import type { MouseEvent } from "react";
 import { DiffBubble } from "@/components/diff-viewer/diff-bubble";
 import { ChatLinkAnchor } from "../links/chat-link-anchor";
@@ -25,10 +25,10 @@ const handleTitleLinkClick = (
 
 function AvatarTitleSegment({ seg }: { seg: Extract<TitleSegment, { kind: "avatar" }> }) {
   return (
-    <Avatar.Root width="1.5rem" height="1.5rem">
-      <Avatar.Image src={seg.src} alt={seg.alt} />
-      <Avatar.Fallback background="bg.muted" color="fg.muted" />
-    </Avatar.Root>
+    <Avatar className="pstdio-chat-tool-title-avatar">
+      <AvatarImage src={seg.src} alt={seg.alt ?? ""} />
+      <AvatarFallback aria-hidden />
+    </Avatar>
   );
 }
 
@@ -52,57 +52,26 @@ function DiffTitleSegment({
   );
 }
 
-function BubbleLinkTitleSegment({
+function LinkTitleSegment({
   seg,
   onOpenFile,
 }: {
   seg: Extract<TitleSegment, { kind: "link" }>;
   onOpenFile?: (filePath: string) => void;
 }) {
-  const fontWeight = seg.bold ? "medium" : undefined;
-  const isInteractive = Boolean(seg.href || seg.filePath);
-
+  const bubble = seg.variant === "bubble";
   return (
-    <Link
+    <a
+      className="pstdio-chat-tool-title-link"
       href={seg.href ?? "#"}
-      fontWeight={fontWeight}
-      color={seg.muted ? "fg.muted" : "fg.muted"}
-      textDecoration="none"
-      cursor={isInteractive ? "pointer" : "default"}
-      onClick={(event) => handleTitleLinkClick(event, seg, onOpenFile, true)}
-      _hover={{
-        textDecoration: "underline",
-        color: seg.muted ? "fg.muted" : "fg.blue-dark",
-      }}
+      data-bold={seg.bold || undefined}
+      data-muted={seg.muted || undefined}
+      data-bubble={bubble || undefined}
+      data-interactive={Boolean(seg.href || seg.filePath) || undefined}
+      onClick={(event) => handleTitleLinkClick(event, seg, onOpenFile, bubble)}
     >
       {seg.text}
-    </Link>
-  );
-}
-
-function DefaultLinkTitleSegment({
-  seg,
-  onOpenFile,
-}: {
-  seg: Extract<TitleSegment, { kind: "link" }>;
-  onOpenFile?: (filePath: string) => void;
-}) {
-  const fontWeight = seg.bold ? "medium" : undefined;
-
-  return (
-    <Link
-      href={seg.href ?? "#"}
-      fontWeight={fontWeight}
-      color={seg.muted ? "fg.muted" : "accent.primary"}
-      textDecoration="underline"
-      onClick={(event) => handleTitleLinkClick(event, seg, onOpenFile)}
-      _hover={{
-        color: seg.muted ? "fg.muted" : "accent.primary",
-        textDecoration: "underline",
-      }}
-    >
-      {seg.text}
-    </Link>
+    </a>
   );
 }
 
@@ -114,20 +83,15 @@ function TextTitleSegment({
   isClickable?: boolean;
 }) {
   return (
-    <Span
-      fontWeight={seg.bold ? "medium" : undefined}
-      textStyle={seg.monospace ? "mono/XS" : undefined}
-      color="fg.muted"
-      minW={seg.truncate ? "0" : undefined}
-      overflow={seg.truncate ? "hidden" : undefined}
-      textOverflow={seg.truncate ? "ellipsis" : undefined}
-      whiteSpace={seg.truncate ? "nowrap" : undefined}
-      _groupHover={{
-        color: isClickable && !seg.muted ? "fg" : "fg.muted",
-      }}
+    <span
+      className="pstdio-chat-tool-title-text"
+      data-bold={seg.bold || undefined}
+      data-monospace={seg.monospace || undefined}
+      data-truncate={seg.truncate || undefined}
+      data-clickable={isClickable && !seg.muted ? true : undefined}
     >
       {seg.text}
-    </Span>
+    </span>
   );
 }
 
@@ -159,11 +123,7 @@ export function TitleInline({
     case "diff":
       return <DiffTitleSegment seg={seg} onOpenFile={onOpenFile} />;
     case "link":
-      return seg.variant === "bubble" ? (
-        <BubbleLinkTitleSegment seg={seg} onOpenFile={onOpenFile} />
-      ) : (
-        <DefaultLinkTitleSegment seg={seg} onOpenFile={onOpenFile} />
-      );
+      return <LinkTitleSegment seg={seg} onOpenFile={onOpenFile} />;
     case "text":
       return <TextTitleSegment seg={seg} isClickable={isClickable} />;
     default:

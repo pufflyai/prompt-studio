@@ -1,6 +1,6 @@
-import { Box, chakra, Flex, Stack, Text } from "@chakra-ui/react";
 import { type PointerEvent, useState } from "react";
 import { Portal } from "@/utils/ui-scope";
+import "./chat-navigation.css";
 
 export interface ConversationBrowseItem {
   /** Turn id used to scroll the log to this user message. */
@@ -37,12 +37,12 @@ const lensFactor = (index: number, pointerIndex: number | null) => {
   return (1 + Math.cos((Math.PI * distance) / LENS_RADIUS)) / 2;
 };
 
-const tickColor = (index: number, pointerIndex: number | null) => {
-  if (pointerIndex === null) return "fg.subtle";
+const tickTone = (index: number, pointerIndex: number | null) => {
+  if (pointerIndex === null) return undefined;
   const distance = Math.abs(index - pointerIndex);
-  if (distance < 0.5) return "fg";
-  if (distance < LENS_RADIUS) return "fg.muted";
-  return "fg.subtle";
+  if (distance < 0.5) return "active";
+  if (distance < LENS_RADIUS) return "near";
+  return undefined;
 };
 
 const ConversationBrowseCard = (props: { item: ConversationBrowseItem; position: BrowseCardPosition }) => {
@@ -50,28 +50,14 @@ const ConversationBrowseCard = (props: { item: ConversationBrowseItem; position:
 
   return (
     <Portal>
-      <Box
-        position="fixed"
-        left={`${position.left}px`}
-        ml="2xs"
-        top={`${position.top}px`}
-        transform="translateY(-50%)"
-        w="80"
-        maxW="80"
-        zIndex="popover"
-        pointerEvents="none"
-      >
-        <Stack gap="1.5" p="3" bg="bg.elevated" borderWidth="1px" borderColor="border" borderRadius="lg">
-          <Text textStyle="label/S/medium" color="fg" lineClamp={2}>
-            {item.message}
-          </Text>
-          {item.reply ? (
-            <Text textStyle="label/XS/regular" color="fg.muted" lineClamp={2}>
-              {item.reply}
-            </Text>
-          ) : null}
-        </Stack>
-      </Box>
+      <div className="pstdio-chat-browse-card" style={{ left: position.left, top: position.top }}>
+        <p className="pstdio-chat-navigation-preview">{item.message}</p>
+        {item.reply ? (
+          <p className="pstdio-chat-navigation-preview" data-secondary>
+            {item.reply}
+          </p>
+        ) : null}
+      </div>
     </Portal>
   );
 };
@@ -105,41 +91,25 @@ export const ConversationBrowse = (props: ConversationBrowseProps) => {
   const activeItem = activeIndex === null ? null : items[activeIndex];
 
   return (
-    <div style={{ position: "relative", width: "calc(var(--ui-spacing) * 10)", flexShrink: "0" }}>
-      <Flex
-        direction="column"
-        align="flex-start"
-        gap="1.5"
-        px="1.5"
-        py="2"
-        w="10"
+    <div className="pstdio-chat-browse">
+      <div
+        className="pstdio-chat-browse-rail"
+        data-floating={floating || undefined}
         onPointerMove={handlePointerMove}
         onPointerLeave={() => setPointerIndex(null)}
-        {...(floating
-          ? {
-              position: "absolute",
-              insetInlineStart: 0,
-              top: 0,
-              bottom: 0,
-              // The scrim must be the surface the rail covers — the panel's own bg, never a lighter tone.
-              bg: "bg",
-            }
-          : {})}
       >
         {items.map((item, index) => (
-          <chakra.button
+          <button
             type="button"
             key={item.id}
-            h="2px"
-            w={`${TICK_MIN_WIDTH + (TICK_MAX_WIDTH - TICK_MIN_WIDTH) * lensFactor(index, pointerIndex)}px`}
-            bg={tickColor(index, pointerIndex)}
-            borderRadius="1px"
-            transition="width 80ms linear, background-color 80ms linear"
+            className="pstdio-chat-browse-tick"
+            data-tone={tickTone(index, pointerIndex)}
+            style={{ width: TICK_MIN_WIDTH + (TICK_MAX_WIDTH - TICK_MIN_WIDTH) * lensFactor(index, pointerIndex) }}
             aria-label={`Jump to message ${index + 1}`}
             onClick={() => onSelect?.(item.id)}
           />
         ))}
-      </Flex>
+      </div>
       {activeItem && cardPosition ? <ConversationBrowseCard item={activeItem} position={cardPosition} /> : null}
     </div>
   );

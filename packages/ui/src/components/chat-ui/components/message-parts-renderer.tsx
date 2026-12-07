@@ -1,4 +1,4 @@
-import { Box, Image, Spinner } from "@chakra-ui/react";
+import { LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ResourceBadge } from "@/components/primitives/resource-badge";
@@ -16,6 +16,7 @@ import { Response } from "./ai-response";
 import { ChatQuestionBubble } from "./chat-question-bubble";
 import type { ChatMessagePart, ErrorPart, FilePart, SessionMessage, ToolPart } from "./message-types";
 import { ToolInvocationTimeline, type ToolInvocationTimelineProps } from "./tool-invocation-timeline";
+import "./chat-message-chrome.css";
 
 type ToolInvocationTimelineComponent = (props: ToolInvocationTimelineProps) => ReactNode;
 
@@ -39,13 +40,7 @@ const isImageFilePart = (part: FilePart) =>
 
 const filePartThumbnail = (part: FilePart) =>
   isImageFilePart(part) ? (
-    <Image
-      src={part.url}
-      alt={`${filePartLabel(part)} preview thumbnail`}
-      boxSize="18px"
-      borderRadius="xs"
-      objectFit="cover"
-    />
+    <img src={part.url} alt={`${filePartLabel(part)} preview thumbnail`} className="pstdio-chat-attachment-preview" />
   ) : undefined;
 
 const openFilePart = (part: FilePart, linkHandler?: import("../links/chat-link").ChatLinkHandler) => {
@@ -128,19 +123,9 @@ function MessagePartsContent(props: MessagePartsProps) {
         break;
       case "reasoning":
         nodes.push(
-          <Box
-            key={key}
-            padding="0"
-            css={{
-              "& .rich-text, & .rich-text *": {
-                color: "fg.subtle !important",
-                fontSize: ".75rem !important",
-                fontWeight: "normal !important",
-              },
-            }}
-          >
+          <div key={key} className="pstdio-chat-reasoning">
             <RichMessage defaultState={part.text} fullWidth />
-          </Box>,
+          </div>,
         );
         break;
       case "tool": {
@@ -199,7 +184,11 @@ function MessagePartsContent(props: MessagePartsProps) {
               dismissible={false}
               status={part.status === "loading" ? "info" : part.status}
               title={part.title}
-              icon={part.status === "loading" ? <Spinner size="sm" /> : undefined}
+              icon={
+                part.status === "loading" ? (
+                  <LoaderCircle className="pstdio-chat-working-spinner" size={14} aria-hidden />
+                ) : undefined
+              }
               size="sm"
             >
               {part.message}

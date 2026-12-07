@@ -1,0 +1,197 @@
+.pstdio-chat-tool-timeline {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pstdio-chat-tool-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: var(--pstdio-space-md);
+  min-height: 1.25rem;
+}
+
+.pstdio-chat-tool-connector {
+  position: relative;
+  align-self: stretch;
+}
+
+.pstdio-chat-tool-row[data-open] .pstdio-chat-tool-connector:has(> *)::after {
+  position: absolute;
+  inset-block: calc(1.25rem + var(--pstdio-space-xs)) 0;
+  inset-inline-start: 50%;
+  border-inline-start: 1px solid var(--pstdio-border-subtle);
+  content: "";
+  pointer-events: none;
+}
+
+.pstdio-chat-tool-indicator {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.pstdio-chat-tool-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.pstdio-chat-tool-title,
+.pstdio-chat-tool-title-segments {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-md);
+  min-width: 0;
+  font-size: var(--pstdio-font-small);
+  white-space: nowrap;
+}
+
+.pstdio-chat-tool-title[data-expandable] {
+  cursor: pointer;
+}
+
+.pstdio-chat-tool-title-segments {
+  flex: 1;
+  overflow: hidden;
+}
+
+.pstdio-chat-tool-title-avatar {
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.pstdio-chat-tool-title-text,
+.pstdio-chat-tool-title-link[data-bubble],
+.pstdio-chat-tool-title-link[data-muted] {
+  color: var(--ui-muted-foreground);
+}
+
+.pstdio-chat-tool-title:hover .pstdio-chat-tool-title-text[data-clickable] {
+  color: var(--ui-foreground);
+}
+
+.pstdio-chat-tool-title :is(.pstdio-chat-tool-title-link, .pstdio-chat-tool-title-text)[data-bold] {
+  font-weight: var(--pstdio-font-medium);
+}
+
+.pstdio-chat-tool-title-text[data-truncate] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstdio-chat-tool-title-text[data-monospace],
+.pstdio-chat-tool-code {
+  font-family: var(--ui-font-mono);
+  font-size: var(--pstdio-font-caption);
+}
+
+.pstdio-chat-tool-title-link {
+  color: var(--pstdio-fg-info);
+  text-decoration: underline;
+}
+
+.pstdio-chat-tool-title-link[data-bubble] {
+  text-decoration: none;
+}
+
+.pstdio-chat-tool-title-link[data-bubble]:not([data-interactive]) {
+  cursor: default;
+}
+
+.pstdio-chat-tool-title-link[data-bubble]:hover {
+  text-decoration: underline;
+}
+
+.pstdio-chat-tool-title-link[data-bubble]:hover:not([data-muted]) {
+  color: var(--pstdio-fg-info);
+}
+
+.pstdio-chat-tool-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: var(--pstdio-space-2xs);
+  border: 0;
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+}
+
+.pstdio-chat-tool-title:is(:hover, :focus-within) .pstdio-chat-tool-toggle {
+  color: var(--ui-foreground);
+}
+
+.pstdio-chat-tool-toggle > svg {
+  transition: transform 200ms ease;
+}
+
+.pstdio-chat-tool-toggle[aria-expanded="false"] > svg {
+  transform: rotate(-180deg);
+}
+
+.pstdio-chat-tool-code {
+  padding: var(--pstdio-space-lg);
+  white-space: pre;
+}
+
+.pstdio-chat-tool-diff {
+  height: 240px;
+  min-width: 320px;
+  overflow: hidden;
+}
+
+.pstdio-chat-tool-text {
+  padding: var(--pstdio-space-lg);
+  font-size: var(--pstdio-font-small);
+  white-space: pre-wrap;
+}
+
+.pstdio-chat-tool-references,
+.pstdio-chat-tool-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pstdio-space-md);
+  margin-block-start: var(--pstdio-space-md);
+}
+
+.pstdio-chat-tool-figure {
+  margin: 0;
+}
+
+.pstdio-chat-tool-figure figcaption {
+  margin-block-start: var(--pstdio-space-xs);
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-caption);
+}
+
+.pstdio-chat-tool-image {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.pstdio-chat-tool-image img {
+  max-width: 100%;
+  max-height: 18rem;
+  border: 1px solid var(--pstdio-border-subtle);
+  border-radius: var(--ui-radius);
+  object-fit: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pstdio-chat-tool-toggle > svg {
+    transition: none;
+  }
+}

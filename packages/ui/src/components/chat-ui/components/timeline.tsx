@@ -1,11 +1,12 @@
-import { Box, Button, Card, Timeline as ChakraTimeline, chakra, Image, Span, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronUpIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useContext, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { DiffEditor } from "@/components/diff-viewer/lazy-diff-editor";
 import { ImageViewer } from "@/components/image-viewer/image-viewer";
 import { ResourceBadge } from "@/components/primitives/resource-badge";
 import { ScrollArea } from "@/components/primitives/scroll-area";
+import { SimpleCard, SimpleCardBody } from "@/components/primitives/simple-card";
 import type { ChatLinkProps } from "../links/chat-link";
 import { ChatLinkAnchor } from "../links/chat-link-anchor";
 import { ChatLinkProvider, useChatLinkHandler } from "../links/chat-link-context";
@@ -15,7 +16,7 @@ import { IndicatorView } from "./timeline-indicator";
 import { TitleInline } from "./timeline-title";
 import { QuestionFormBlockView, TodoListBlockView } from "./timeline-tool-blocks";
 
-const Timeline = ChakraTimeline;
+import "./chat-timeline.css";
 
 export type TimelineDoc = {
   items: Item[];
@@ -107,6 +108,7 @@ function CodeBlock({ code, language }: { code: string; language?: string }) {
     <ScrollArea
       showHorizontalScrollbar
       showVerticalScrollbar={false}
+      viewportProps={{ role: "region", "aria-label": language ? `${language} code block` : "Code block" }}
       style={{
         backgroundColor: "var(--pstdio-code-block-background, var(--ui-muted))",
         color: "var(--ui-muted-foreground)",
@@ -116,15 +118,9 @@ function CodeBlock({ code, language }: { code: string; language?: string }) {
         borderRadius: "var(--pstdio-radius-md, 0.75rem)",
       }}
     >
-      <Box
-        as="pre"
-        padding="sm"
-        textStyle="mono/XS"
-        whiteSpace="pre"
-        aria-label={language ? `${language} code block` : "code block"}
-      >
+      <pre className="pstdio-chat-tool-code">
         <code>{code}</code>
-      </Box>
+      </pre>
     </ScrollArea>
   );
 }
@@ -133,87 +129,58 @@ function BlockView({ b, onOpenFile }: { b: Block; onOpenFile?: (filePath: string
   switch (b.type) {
     case "comment":
       return (
-        <Card.Root>
-          <Card.Body>{b.text}</Card.Body>
-          {b.reactions?.clap ? (
-            <Card.Footer>
-              <Button>👏 {b.reactions.clap}</Button>
-            </Card.Footer>
-          ) : null}
-        </Card.Root>
+        <SimpleCard>
+          <SimpleCardBody>
+            {b.text}
+            {b.reactions?.clap ? (
+              <div className="pstdio-chat-tool-reactions">
+                <Button data-size="xs">👏 {b.reactions.clap}</Button>
+              </div>
+            ) : null}
+          </SimpleCardBody>
+        </SimpleCard>
       );
     case "code":
-      return (
-        <Card.Root border="0" padding="0">
-          <Card.Body padding="0">
-            <CodeBlock language={b.language} code={b.code} />
-          </Card.Body>
-        </Card.Root>
-      );
+      return <CodeBlock language={b.language} code={b.code} />;
     case "diff":
       return (
-        <Card.Root border="0" padding="0">
-          <Card.Body padding="0">
-            <div style={{ height: "240px", minWidth: "320px", overflow: "hidden" }}>
-              <DiffEditor
-                original={b.original}
-                modified={b.modified}
-                language={b.language}
-                sideBySide={b.sideBySide ?? false}
-                disableScroll={true}
-              />
-            </div>
-          </Card.Body>
-        </Card.Root>
+        <div className="pstdio-chat-tool-diff">
+          <DiffEditor
+            original={b.original}
+            modified={b.modified}
+            language={b.language}
+            sideBySide={b.sideBySide ?? false}
+            disableScroll={true}
+          />
+        </div>
       );
     case "text":
-      return (
-        <Card.Root background="transparent">
-          <Card.Body padding="sm">
-            <Text textStyle="label/S/regular">{b.text}</Text>
-          </Card.Body>
-        </Card.Root>
-      );
+      return <p className="pstdio-chat-tool-text">{b.text}</p>;
     case "todo-list":
       return <TodoListBlockView items={b.items} />;
     case "question-form":
       return <QuestionFormBlockView questions={b.questions} />;
     case "references":
       return (
-        <Stack mt="xs" gap="xs" flexDir="row" flexWrap="wrap">
+        <div className="pstdio-chat-tool-references">
           {b.references.map((ref) => (
             <ChatLinkAnchor key={ref} candidate={{ source: ref, origin: "tool" }}>
               <ResourceBadge fileName={ref} />
             </ChatLinkAnchor>
           ))}
-        </Stack>
+        </div>
       );
     case "image":
       if (!b.src.trim()) return null;
       return (
-        <Card.Root border="0" padding="0" background="transparent">
-          <Card.Body padding="0">
-            <ImageViewer images={[{ src: b.src, alt: b.alt }]}>
-              <chakra.button type="button" aria-label={`View ${b.alt || "image"}`} cursor="zoom-in" maxW="full">
-                <Image
-                  src={b.src}
-                  alt={b.alt}
-                  maxH="18rem"
-                  maxW="full"
-                  objectFit="contain"
-                  borderRadius="sm"
-                  borderWidth="1px"
-                  borderColor="border.subtle"
-                />
-              </chakra.button>
-            </ImageViewer>
-            {b.caption ? (
-              <Text mt="2xs" textStyle="label/XS/regular" color="fg.muted">
-                {b.caption}
-              </Text>
-            ) : null}
-          </Card.Body>
-        </Card.Root>
+        <figure className="pstdio-chat-tool-figure">
+          <ImageViewer images={[{ src: b.src, alt: b.alt }]}>
+            <button type="button" className="pstdio-chat-tool-image" aria-label={`View ${b.alt || "image"}`}>
+              <img src={b.src} alt={b.alt} />
+            </button>
+          </ImageViewer>
+          {b.caption ? <figcaption>{b.caption}</figcaption> : null}
+        </figure>
       );
     case "component":
       return <>{b.render({ onOpenFile })}</>;
@@ -237,94 +204,50 @@ function TimelineItemRow({
   onToggle: (key: string) => void;
   onOpenFile?: (filePath: string) => void;
 }) {
+  const detailsId = useId();
   return (
-    <Timeline.Item gap="xs" key={itemKey}>
-      <Timeline.Connector>
-        <Timeline.Separator data-state={isOpen ? "open" : "closed"} />
+    <li className="pstdio-chat-tool-row" data-open={isOpen || undefined}>
+      <div className="pstdio-chat-tool-connector">
         <IndicatorView ind={item.indicator} />
-      </Timeline.Connector>
-      <Timeline.Content h={isOpen ? "auto" : "20px"}>
+      </div>
+      <div className="pstdio-chat-tool-content">
         {item.title.length > 0 && (
-          <Timeline.Title
-            className="group"
-            fontWeight="normal"
-            display="flex"
-            alignItems="center"
-            minW="0"
-            width="full"
-            overflow="hidden"
-            cursor={canExpand ? "pointer" : "default"}
+          // biome-ignore lint/a11y/noStaticElementInteractions: The title extends pointer access to the adjacent details button.
+          // biome-ignore lint/a11y/useKeyWithClickEvents: Use the details button for keyboard access.
+          <div
+            className="pstdio-chat-tool-title"
+            data-expandable={canExpand || undefined}
             onClick={canExpand ? () => onToggle(itemKey) : undefined}
           >
-            <span
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "var(--pstdio-space-lg)",
-                flexWrap: "nowrap",
-                minWidth: 0,
-                width: "100%",
-              }}
-            >
-              <span
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "var(--pstdio-space-md)",
-                  flexWrap: "nowrap",
-                  minWidth: 0,
-                  flex: "1",
-                  overflow: "hidden",
-                }}
-              >
-                {item.title.map((seg, i) => (
-                  <TitleInline key={i} seg={seg} isClickable={canExpand} onOpenFile={onOpenFile} />
-                ))}
-              </span>
-              {canExpand ? (
-                <Span
-                  display="inline-flex"
-                  alignItems="center"
-                  transition="transform 200ms ease, color 200ms ease"
-                  transform={isOpen ? "rotate(0deg)" : "rotate(-180deg)"}
-                  color="transparent"
-                  flexShrink="0"
-                  _groupHover={{ color: "fg" }}
-                >
-                  <ChevronUpIcon size={12} />
-                </Span>
-              ) : null}
+            <span className="pstdio-chat-tool-title-segments">
+              {item.title.map((seg, i) => (
+                <TitleInline key={i} seg={seg} isClickable={canExpand} onOpenFile={onOpenFile} />
+              ))}
             </span>
-          </Timeline.Title>
-        )}
-        {hasBlocks ? (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateRows: isOpen ? "1fr" : "0fr",
-              transition: "grid-template-rows 220ms ease",
-            }}
-          >
-            {isOpen ? (
-              <div
-                style={{
-                  overflow: "hidden",
-                  opacity: "1",
-                  transform: "translateY(0)",
-                  transition: "opacity 200ms ease, transform 200ms ease",
+            {canExpand ? (
+              <button
+                className="pstdio-chat-tool-toggle"
+                type="button"
+                aria-label={isOpen ? "Hide tool details" : "Show tool details"}
+                aria-controls={detailsId}
+                aria-expanded={isOpen}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggle(itemKey);
                 }}
               >
-                {item.blocks!.map((block, i) => (
-                  <div key={i}>
-                    <BlockView b={block} onOpenFile={onOpenFile} />
-                  </div>
-                ))}
-              </div>
+                <ChevronUpIcon size={12} aria-hidden />
+              </button>
             ) : null}
           </div>
+        )}
+        {hasBlocks ? (
+          <div id={detailsId} hidden={!isOpen}>
+            {isOpen ? item.blocks?.map((block, i) => <BlockView key={i} b={block} onOpenFile={onOpenFile} />) : null}
+          </div>
         ) : null}
-      </Timeline.Content>
-    </Timeline.Item>
+      </div>
+    </li>
   );
 }
 
@@ -366,7 +289,7 @@ function TimelineContent(props: TimelineFromJSONProps) {
   };
 
   return (
-    <Timeline.Root variant="tool">
+    <ul className="pstdio-chat-tool-timeline">
       {data.items.map((item, idx) => {
         const key = getKey(item, idx);
         const hasBlocks = (item.blocks?.length ?? 0) > 0;
@@ -386,6 +309,6 @@ function TimelineContent(props: TimelineFromJSONProps) {
           />
         );
       })}
-    </Timeline.Root>
+    </ul>
   );
 }

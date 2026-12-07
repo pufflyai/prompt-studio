@@ -1,4 +1,4 @@
-import { Stack, Text, Textarea } from "@chakra-ui/react";
+import { Textarea } from "@ui-sdk/react/textarea";
 import type { FormEvent, ReactNode } from "react";
 import { Checkbox } from "@/components/primitives/checkbox";
 import { Radio, RadioGroup } from "@/components/primitives/radio";
@@ -9,6 +9,7 @@ import {
   questionOffersOtherChoice,
 } from "./question-choices";
 import type { QuestionFormBlockQuestion, TodoListBlockItem } from "./timeline";
+import "./chat-tool-blocks.css";
 
 const preventSubmit = (event: FormEvent) => {
   event.preventDefault();
@@ -29,14 +30,8 @@ const QuestionOptionContent = (props: { option: QuestionFormBlockQuestion["optio
 
   return (
     <span className="pstdio-stack" style={{ gap: 0, minWidth: 0 }}>
-      <Text as="span" textStyle="label/S/regular" color="fg">
-        {option.label}
-      </Text>
-      {option.description ? (
-        <Text as="span" textStyle="label/XS/regular" color="fg.muted">
-          {option.description}
-        </Text>
-      ) : null}
+      <span className="pstdio-question-option-label">{option.label}</span>
+      {option.description ? <span className="pstdio-question-option-description">{option.description}</span> : null}
     </span>
   );
 };
@@ -124,17 +119,15 @@ export const TodoListBlockView = (props: { items: TodoListBlockItem[] }) => {
   const { items } = props;
 
   return (
-    <Stack as="ul" gap="0" listStyleType="none" margin="0" padding="0">
+    <ul className="pstdio-chat-todo-list">
       {items.map((item, index) => (
         <li key={`${item.label}-${index}`}>
           <Checkbox checked={item.checked} readOnly aria-readonly="true" tabIndex={-1} size="xs">
-            <Text textStyle="label/XS/regular" color="fg">
-              {item.label}
-            </Text>
+            <span>{item.label}</span>
           </Checkbox>
         </li>
       ))}
-    </Stack>
+    </ul>
   );
 };
 
@@ -161,12 +154,7 @@ const QuestionOtherField = (props: QuestionFieldsetProps & { hasOtherChoice: boo
       placeholder={editable ? editablePlaceholder : "Answer"}
       aria-label={hasOtherChoice ? `${question.question} (${OTHER_CHOICE_LABEL})` : question.question}
       rows={2}
-      borderWidth="1px"
-      borderColor="border.subtle"
-      borderRadius="sm"
-      padding="xs"
-      resize={editable ? "vertical" : "none"}
-      color="fg"
+      className="pstdio-question-answer-input"
       onChange={(event) => onCustomAnswerChange?.(question, questionIndex, event.currentTarget.value)}
     />
   );
@@ -214,18 +202,8 @@ const QuestionFieldset = (props: QuestionFieldsetProps) => {
   const hasChoices = question.options.length > 0 || hasOtherChoice;
 
   return (
-    <Stack
-      as="fieldset"
-      gap="xs"
-      borderWidth="1px"
-      borderColor="border.subtle"
-      borderRadius="sm"
-      padding="sm"
-      minWidth="0"
-    >
-      <Text as="legend" textStyle="label/S/medium" color="fg" paddingX="2xs">
-        {question.question}
-      </Text>
+    <fieldset className="pstdio-question-fieldset">
+      <legend>{question.question}</legend>
       {hasChoices && question.multiple ? (
         <QuestionCheckboxOptions {...props} name={name} otherField={otherField} />
       ) : null}
@@ -244,7 +222,7 @@ const QuestionFieldset = (props: QuestionFieldsetProps) => {
       ) : null}
       {/* Free text with nothing to choose between is not part of a choice group. */}
       {hasChoices ? null : otherField}
-    </Stack>
+    </fieldset>
   );
 };
 
@@ -260,7 +238,7 @@ export const QuestionFormBlockView = (props: QuestionFormBlockViewProps) => {
   } = props;
 
   return (
-    <Stack as="form" gap="sm" onSubmit={preventSubmit} aria-label="Question form">
+    <form className="pstdio-question-form" onSubmit={preventSubmit} aria-label="Question form">
       {questions.map((question, questionIndex) => {
         const name = question.id ?? `question-${questionIndex}`;
 
@@ -278,6 +256,6 @@ export const QuestionFormBlockView = (props: QuestionFormBlockViewProps) => {
           />
         );
       })}
-    </Stack>
+    </form>
   );
 };

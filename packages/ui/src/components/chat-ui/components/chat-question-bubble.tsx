@@ -1,6 +1,4 @@
-import { chakra, useRecipe } from "@chakra-ui/react";
 import { ArrowRight } from "lucide-react";
-import { chatQuestionBubbleRecipe } from "@/theme/recipes/chat-question-bubble";
 import {
   getQuestionBubbleAnswer,
   getQuestionRequestKey,
@@ -9,6 +7,7 @@ import {
 } from "../tool-rendering/question-prompt";
 import { useQuestionNavigation } from "./chat-question-navigation";
 import type { ToolPart } from "./message-types";
+import "./chat-transcript.css";
 
 interface ChatQuestionBubbleProps {
   part: ToolPart;
@@ -18,7 +17,6 @@ export const ChatQuestionBubble = (props: ChatQuestionBubbleProps) => {
   const { part } = props;
   const prompt = parseQuestionPrompt(part.state?.input);
   const navigation = useQuestionNavigation();
-  const recipe = useRecipe({ recipe: chatQuestionBubbleRecipe });
   if (!prompt) return null;
   const pending = isPendingQuestion(part);
   const canOpen = pending && Boolean(navigation);
@@ -29,10 +27,11 @@ export const ChatQuestionBubble = (props: ChatQuestionBubbleProps) => {
         const expanded =
           navigation?.activeKey === getQuestionRequestKey(part) && navigation?.selection?.index === index;
         return (
-          <chakra.button
+          <button
             key={question.id}
             type="button"
-            css={recipe({ multiline: question.question.includes("\n") })}
+            className="pstdio-chat-question"
+            data-multiline={question.question.includes("\n") || undefined}
             data-state={pending ? "pending" : "answered"}
             disabled={!canOpen}
             aria-expanded={canOpen ? expanded : undefined}
@@ -44,7 +43,7 @@ export const ChatQuestionBubble = (props: ChatQuestionBubbleProps) => {
               <ArrowRight aria-hidden="true" />
               <span data-question-answer>{answer}</span>
             </span>
-          </chakra.button>
+          </button>
         );
       })}
     </div>
