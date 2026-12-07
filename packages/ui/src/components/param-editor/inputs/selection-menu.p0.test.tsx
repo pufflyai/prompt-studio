@@ -49,6 +49,7 @@ test("a grouped selection shows an extension's image icon for its rows and the s
   expect(selectedIcon).toBe(items[0].icon);
   // The image icon keeps its identity across renders and draws the extension's own image.
   const image = items[0].icon({ className: "icon" });
-  expect(image.props.children.props).toMatchObject({ src: svg, alt: "", className: "icon" });
+  expect(image.props).toMatchObject({ src: svg, alt: "" });
+  expect(image.props.className).toContain("icon");
   expect(items[1].icon).not.toBe(items[0].icon);
 });

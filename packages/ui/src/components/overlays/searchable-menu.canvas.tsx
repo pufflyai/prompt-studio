@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { ListRow } from "@/components/list-row/list-row";
 import { SearchableMenu, type SearchableMenuItem } from "@/components/overlays/searchable-menu";
 import { SelectionInput } from "@/components/param-editor/inputs/selection-input";
+import { Tooltip } from "@/components/primitives/tooltip";
 import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
 
@@ -175,7 +176,11 @@ export const PortalledInsideDialog: Story = {
                     <SearchableMenu
                       portalContainer={dialogRef}
                       positioning={{ strategy: "fixed", hideWhenDetached: true }}
-                      trigger={<Button variant="outline">Select workspace</Button>}
+                      trigger={
+                        <Tooltip content="Choose the workspace for this command">
+                          <Button variant="outline">Select workspace</Button>
+                        </Tooltip>
+                      }
                       items={branchItems}
                       searchPlaceholder="Search workspaces..."
                       emptyState={

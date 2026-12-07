@@ -81,3 +81,22 @@ test("template header deletion requires confirmation and stays scoped to its pag
   await expect(preview.getByRole("heading", { name: "Create ticket", exact: true })).toBeVisible();
   await expect(preview.getByRole("button", { name: "Delete template", exact: true })).toHaveCount(0);
 });
+
+// Critical: a single selection uses radio semantics and closing it returns focus to the setting.
+test("Appearance radio choices update the floating panel preference", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pstdio-dashboard/src/modules/settings/components/appearance-settings-panel.canvas.tsx#Default",
+  );
+  const snap = preview.getByRole("button", { name: "Snap to alignment", exact: true });
+  await snap.press("ArrowDown");
+  await expect(preview.getByRole("menuitemradio", { name: "Snap to alignment", exact: true })).toBeChecked();
+  await preview.getByRole("menuitemradio", { name: "Move freely", exact: true }).click();
+  const free = preview.getByRole("button", { name: "Move freely", exact: true });
+  await expect(free).toBeFocused();
+  await free.press("ArrowDown");
+  await expect(preview.getByRole("menuitemradio", { name: "Move freely", exact: true })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(preview.getByRole("menu")).toBeHidden();
+  await expect(free).toBeFocused();
+});

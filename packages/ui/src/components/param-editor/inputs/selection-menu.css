@@ -1,0 +1,33 @@
+.pstdio-selection-trigger {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  flex-shrink: 1;
+  border-color: var(--ui-border);
+}
+
+.pstdio-selection-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: var(--ui-ring);
+}
+
+.pstdio-selection-trigger[aria-expanded="true"] {
+  background: var(--pstdio-surface-selected);
+}
+
+.pstdio-selection-image {
+  color-scheme: light;
+}
+
+.dark .pstdio-selection-image,
+[data-theme="dark"] .pstdio-selection-image {
+  color-scheme: dark;
+}
+
+.pstdio-selection-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.pstdio-selection-icon > :is(img, svg) {
+  inline-size: 100%;
+  block-size: auto;
+}

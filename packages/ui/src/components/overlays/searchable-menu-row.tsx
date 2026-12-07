@@ -1,4 +1,4 @@
-import { MenuCheckboxItem, MenuItem } from "@ui-sdk/react/menu";
+import { MenuCheckboxItem, MenuItem, MenuRadioItem } from "@ui-sdk/react/menu";
 import { Check } from "lucide-react";
 import type { ElementType, ReactNode } from "react";
 import { ListRow } from "@/components/list-row/list-row";
@@ -9,6 +9,7 @@ import "./searchable-menu.css";
 interface SearchableMenuRowProps {
   item: SearchableMenuItem;
   multiple: boolean;
+  selection?: "radio" | "toggle";
   closeOnSelect: boolean;
   onSelect(): void;
 }
@@ -24,7 +25,7 @@ const ItemIcon = ({ icon: Icon, compact, color }: { icon: ElementType; compact: 
 );
 
 export const SearchableMenuRow = (props: SearchableMenuRowProps) => {
-  const { item, multiple, closeOnSelect, onSelect } = props;
+  const { item, multiple, selection, closeOnSelect, onSelect } = props;
   const icon = item.icon ? (
     <ItemIcon icon={item.icon} compact={item.variant === "compact"} color={item.iconColor} />
   ) : null;
@@ -62,7 +63,17 @@ export const SearchableMenuRow = (props: SearchableMenuRowProps) => {
       />
     </div>
   );
-  if (multiple)
+  if (selection === "radio")
+    return (
+      <MenuRadioItem
+        value={item.id}
+        label={item.label}
+        disabled={item.isDisabled}
+        closeOnSelect={closeOnSelect}
+        render={content}
+      />
+    );
+  if (multiple || selection === "toggle")
     return (
       <MenuCheckboxItem
         value={item.id}

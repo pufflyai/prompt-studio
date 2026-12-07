@@ -7,14 +7,17 @@ test("menu selection and keyboard dismissal keep its dialog usable", async ({ pa
     page,
     "packages/ui/src/components/overlays/searchable-menu.canvas.tsx#PortalledInsideDialog",
   );
-  await preview.getByRole("button", { name: "Select workspace", exact: true }).click();
+  const trigger = preview.getByRole("button", { name: "Select workspace", exact: true });
+  await trigger.hover();
+  await expect(preview.getByRole("tooltip")).toHaveText("Choose the workspace for this command");
+  await trigger.click();
+  await expect(preview.getByRole("tooltip")).toBeHidden();
   const search = preview.getByRole("textbox", { name: "Search workspaces..." });
   await search.fill("origin/main");
   const item = preview.getByRole("menuitem", { name: "main", exact: true });
   await item.click();
   await expect(preview.getByRole("menu")).toBeHidden();
   await expect(preview.getByRole("dialog", { name: "Create workspace" })).toBeVisible();
-  const trigger = preview.getByRole("button", { name: "Select workspace", exact: true });
   await trigger.focus();
   await trigger.press("ArrowDown");
   await expect(preview.getByRole("menu")).toBeVisible();

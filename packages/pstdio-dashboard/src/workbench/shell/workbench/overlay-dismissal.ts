@@ -33,10 +33,13 @@ export const requestOverlayDismissal = (
   details.cancel();
   if (!closable || details.reason === "parent-close") return;
   if (!closeOnEscape && (details.reason === "escape-key" || details.reason === "back")) return;
+  // Legacy dropdowns may still own focus while their exit animation finishes.
   const target = details.event?.target;
   if (
     target instanceof Element &&
-    target.closest(':is([data-scope="menu"], [data-scope="popover"], [data-scope="dialog"])[data-part="content"]')
+    target.closest(
+      ':is([data-scope="menu"], [data-scope="popover"], [data-scope="dialog"])[data-part="content"][data-state="open"]',
+    )
   )
     return;
   void dismiss({ open: false });

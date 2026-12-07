@@ -1,7 +1,16 @@
-import { createMenuController, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/react/menu";
+import {
+  createMenuController,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuRadioGroup,
+  MenuSeparator,
+  MenuTrigger,
+} from "@ui-sdk/react/menu";
 import { ChevronDown } from "lucide-react";
 import {
   type ComponentProps,
+  cloneElement,
   type ElementType,
   isValidElement,
   type ReactNode,
@@ -13,11 +22,13 @@ import {
 import { Header } from "@/components/layout/header";
 import { ListRow } from "@/components/list-row/list-row";
 import { ScrollArea } from "@/components/primitives/scroll-area";
-import { useLegacyDialogEscape } from "@/utils/scoped-overlays";
+import { Tooltip, type TooltipProps } from "@/components/primitives/tooltip";
+import { useLegacyDialogEscape } from "@/utils/legacy-dialog-escape";
 import { useUiPortalContainer } from "@/utils/ui-scope";
 import { useScopedOpen } from "@/utils/use-scoped-open";
 import { SearchableMenuInput } from "./searchable-menu-input";
 import { SearchableMenuRow } from "./searchable-menu-row";
+import { TriggerTooltip } from "./trigger-tooltip";
 import "./searchable-menu.css";
 
 type MenuContentProps = ComponentProps<typeof MenuContent>;
@@ -91,6 +102,7 @@ interface SearchableMenuProps<T extends SearchableMenuItem> {
   portalContainer?: RefObject<HTMLElement | null>;
   parentList?: SearchableMenuParentList<T>;
   multiple?: boolean;
+  selection?: "radio" | "toggle";
   fixedHeight?: boolean;
 }
 
@@ -146,6 +158,57 @@ const emptyStateForMenu = (content: ReactNode) =>
 const menuSizing = (fixed: boolean, maxHeight: string) =>
   fixed ? { content: { height: "22rem" }, list: { flex: "1" } } : { content: {}, list: { maxHeight } };
 
+const SearchableMenuTrigger = ({ trigger, open }: { trigger: ReactNode; open?: boolean }) => {
+  const explicitTooltip = isValidElement<TooltipProps>(trigger) && trigger.type === Tooltip ? trigger : null;
+  const triggerContent = explicitTooltip?.props.children ?? trigger;
+  const menuTrigger = isValidElement(triggerContent) ? (
+    <MenuTrigger render={triggerContent} />
+  ) : (
+    <MenuTrigger>{triggerContent}</MenuTrigger>
+  );
+  return explicitTooltip ? (
+    cloneElement(explicitTooltip, { disabled: explicitTooltip.props.disabled || open, children: menuTrigger })
+  ) : (
+    <TriggerTooltip disabled={Boolean(open)}>{menuTrigger}</TriggerTooltip>
+  );
+};
+
+interface SearchableMenuRowsProps<T extends SearchableMenuItem> {
+  items: T[];
+  multiple: boolean;
+  selection?: "radio" | "toggle";
+  closeOnSelect: boolean;
+  emptyState: ReactNode;
+  onSelect: (item: T) => void;
+}
+
+const SearchableMenuRows = <T extends SearchableMenuItem>(props: SearchableMenuRowsProps<T>) => {
+  const { items, multiple, selection, closeOnSelect, emptyState, onSelect } = props;
+  if (!items.length) return emptyStateForMenu(emptyState);
+  const rows = items.map((item) => (
+    <SearchableMenuRow
+      key={item.id}
+      item={item}
+      multiple={multiple}
+      selection={selection}
+      closeOnSelect={closeOnSelect}
+      onSelect={() => onSelect(item)}
+    />
+  ));
+  if (selection !== "radio") return rows;
+  return (
+    <MenuRadioGroup
+      value={items.find((item) => item.isSelected)?.id ?? ""}
+      onValueChange={(id) => {
+        const item = items.find((item) => item.id === id);
+        if (item) onSelect(item);
+      }}
+    >
+      {rows}
+    </MenuRadioGroup>
+  );
+};
+
 export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMenuProps<T>) => {
   const {
     trigger,
@@ -169,6 +232,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     portalContainer,
     parentList,
     multiple = false,
+    selection,
     fixedHeight = false,
   } = props;
   const hasParentList = Boolean(parentList);
@@ -301,7 +365,7 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
         if (!details.canceled) scope.onOpenChange?.({ open: nextOpen });
       }}
     >
-      {isValidElement(trigger) ? <MenuTrigger render={trigger} /> : <MenuTrigger>{trigger}</MenuTrigger>}
+      <SearchableMenuTrigger trigger={trigger} open={scope.open} />
       <MenuContent
         ref={contentRef}
         className="pstdio-searchable-menu"
@@ -319,17 +383,14 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
           viewportProps={{ style: { overscrollBehavior: "contain" } }}
           style={{ ...sizing.list, minHeight: 0 }}
         >
-          {filteredItems.length > 0
-            ? filteredItems.map((item) => (
-                <SearchableMenuRow
-                  key={item.id}
-                  item={item}
-                  multiple={multiple && !isShowingParent}
-                  closeOnSelect={config.closeOnSelect}
-                  onSelect={() => selectItem(item)}
-                />
-              ))
-            : emptyStateForMenu(config.emptyState)}
+          <SearchableMenuRows
+            items={filteredItems}
+            multiple={multiple && !isShowingParent}
+            selection={isShowingParent ? undefined : selection}
+            closeOnSelect={config.closeOnSelect}
+            emptyState={config.emptyState}
+            onSelect={selectItem}
+          />
         </ScrollArea>
       </MenuContent>
     </Menu>

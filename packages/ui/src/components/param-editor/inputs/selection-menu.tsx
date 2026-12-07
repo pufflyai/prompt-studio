@@ -1,12 +1,12 @@
-import { Button, Icon, IconButton } from "@chakra-ui/react";
-import { Check, ChevronDown } from "lucide-react";
+import { Button } from "@ui-sdk/react/button";
+import { ChevronDown } from "lucide-react";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 import { ListRow } from "../../list-row/list-row";
 import { filterSearchableMenuItems, SearchableMenu, type SearchableMenuItem } from "../../overlays/searchable-menu";
-import { getIconComponent } from "../../primitives";
+import { getIconComponent } from "../../primitives/icon-options";
 import type { SelectionGroup } from "../param-editor.types";
+import "./selection-menu.css";
 
 export interface SelectionMenuOption {
   id: string;
@@ -50,10 +50,8 @@ const iconComponent = (icon: string) => {
   let component = imageIcons.get(icon);
   if (!component) {
     // Extension SVGs pick their colors from the color scheme they are drawn in.
-    component = (props) => (
-      <Icon asChild colorScheme="light" _dark={{ colorScheme: "dark" }}>
-        <img {...props} src={icon} alt="" />
-      </Icon>
+    component = ({ className, ...props }) => (
+      <img {...props} className={["pstdio-selection-image", className].filter(Boolean).join(" ")} src={icon} alt="" />
     );
     imageIcons.set(icon, component);
   }
@@ -65,8 +63,15 @@ const selectionIconComponent = (option: SelectionMenuOption | undefined) =>
 
 export const selectionOptionIcon = (option: SelectionMenuOption | undefined, boxSize: string) => {
   if (!option?.icon) return null;
+  const Icon = iconComponent(option.icon);
   return (
-    <Icon as={iconComponent(option.icon)} boxSize={boxSize} color={option.color ? `${option.color}.500` : "fg.muted"} />
+    <span
+      className="pstdio-selection-icon"
+      style={{ width: boxSize, color: semanticUiColor(option.color ? `${option.color}.500` : "fg.muted") }}
+      aria-hidden
+    >
+      <Icon />
+    </span>
   );
 };
 
@@ -112,25 +117,22 @@ export const SelectionMenu = (props: SelectionMenuProps) => {
   const isDisabled = disabled || (!allowCustomValues && !canChangeValue && !canChangeGroup);
   const trigger =
     triggerVariant === "icon" ? (
-      <IconButton aria-label={triggerAriaLabel ?? "Open options"} size="2xs" variant="ghost" disabled={isDisabled}>
+      <Button
+        aria-label={triggerAriaLabel ?? "Open options"}
+        data-size="xs"
+        data-variant="ghost"
+        data-icon="true"
+        disabled={isDisabled}
+      >
         {triggerLabel}
-      </IconButton>
+      </Button>
     ) : (
       <Button
-        size={size}
-        borderWidth="1px"
-        borderStyle="solid"
-        borderColor="border"
+        className="pstdio-selection-trigger"
+        data-size={size}
+        data-variant="outline"
         disabled={isDisabled}
-        textStyle={size === "xs" ? "label/XS" : "label/S/regular"}
-        width={fullWidth ? "100%" : undefined}
-        minW="0"
-        maxW="full"
-        flexShrink={1}
-        _hover={{ bg: "bg.hover", borderColor: "border.accent-light" }}
-        _active={{ bg: "bg.active", borderColor: "border.accent-light" }}
-        _expanded={{ bg: "bg.active", borderColor: "border.accent-light" }}
-        _focusVisible={{ borderColor: "border.accent-light", outline: "none", boxShadow: "none" }}
+        style={{ width: fullWidth ? "100%" : undefined }}
       >
         <div
           className="pstdio-flex"
@@ -145,131 +147,93 @@ export const SelectionMenu = (props: SelectionMenuProps) => {
           <div className="pstdio-flex" style={{ alignItems: "center", gap: "var(--pstdio-space-md)", minWidth: 0 }}>
             {triggerLabel}
           </div>
-          <Icon as={ChevronDown} boxSize="3.5" flexShrink={0} />
+          <ChevronDown size={14} aria-hidden />
         </div>
       </Button>
     );
 
-  if (searchable || allowCustomValues || group) {
-    const items: SearchableMenuItem[] = options.map((option) => ({
-      id: option.id,
-      label: option.name,
-      searchText: [option.id, option.description].filter(Boolean).join(" "),
-      secondaryLabel: option.description,
-      icon: selectionIconComponent(option),
-      iconColor: option.color ? `${option.color}.500` : undefined,
-      isDisabled: disabled || option.disabled,
-      isSelected: selectedIds.includes(option.id),
-      onSelect: () => {
-        if (!disabled && !option.disabled) onToggle(option.id);
-      },
-    }));
-    const selectedGroup = group?.options.find((option) => option.id === group.defaultValue);
-
-    return (
-      <SearchableMenu
-        trigger={trigger}
-        open={open}
-        onOpenChange={onOpenChange}
-        items={items}
-        listId={group?.defaultValue}
-        showSearch={searchable || allowCustomValues}
-        filterItems={(items, query) => {
-          const filtered = filterSearchableMenuItems(items, query);
-          const value = query.trim();
-          if (!allowCustomValues || !value || options.some((option) => option.id === value)) return filtered;
-          return [
-            ...filtered,
-            {
-              id: value,
-              label: `Use "${value}"`,
-              isDisabled: disabled,
-              onSelect: () => {
-                if (!disabled) onToggle(value);
-              },
-            },
-          ];
-        }}
-        searchPlaceholder={searchPlaceholder}
-        multiple={multiSelect}
-        closeOnSelect={!multiSelect}
-        emptyState={<ListRow asChild variant="full-width" id="empty" label={emptyText} disabled />}
-        parentList={
-          group
-            ? {
-                items: group.options.map((option) => ({
-                  id: option.id,
-                  label: option.name,
-                  searchText: [option.id, option.description].filter(Boolean).join(" "),
-                  secondaryLabel: option.description,
-                  icon: selectionIconComponent(option),
-                  iconColor: option.color ? `${option.color}.500` : undefined,
-                  isDisabled: disabled || option.disabled,
-                  isSelected: option.id === group.defaultValue,
-                })),
-                selectedLabel: selectedGroup?.name ?? group.placeholder ?? `Select ${group.name.toLowerCase()}`,
-                selectedIcon: selectionIconComponent(selectedGroup),
-                ariaLabel: group.name,
-                disabled: !canChangeGroup,
-                showSearch: group.searchable,
-                searchPlaceholder: group.searchPlaceholder ?? `Search ${group.name.toLowerCase()}…`,
-                emptyState: (
-                  <ListRow
-                    asChild
-                    variant="full-width"
-                    id="group-empty"
-                    label={group.emptyText ?? `No ${group.name.toLowerCase()} found`}
-                    disabled
-                  />
-                ),
-                onSelect: (item) => {
-                  if (!disabled) onGroupChange?.(item.id);
-                },
-              }
-            : undefined
-        }
-      />
-    );
-  }
+  const searchPresentation = Boolean(searchable || allowCustomValues || group);
+  const singleSelection = reselectable ? "toggle" : "radio";
+  const items: SearchableMenuItem[] = options.map((option) => ({
+    id: option.id,
+    label: option.name,
+    searchText: [option.id, option.description].filter(Boolean).join(" "),
+    secondaryLabel: searchPresentation ? option.description : undefined,
+    tooltipLabel: searchPresentation ? undefined : option.description,
+    icon: selectionIconComponent(option),
+    iconColor: option.color ? `${option.color}.500` : undefined,
+    isDisabled: disabled || option.disabled,
+    isSelected: selectedIds.includes(option.id),
+    onSelect: () => {
+      if (!disabled && !option.disabled) onToggle(option.id);
+    },
+  }));
+  const selectedGroup = group?.options.find((option) => option.id === group.defaultValue);
 
   return (
-    <Menu.Root closeOnSelect={!multiSelect} open={open} onOpenChange={onOpenChange}>
-      <Menu.Trigger asChild>{trigger}</Menu.Trigger>
-      {/* Portaled like every other menu: rendered inline it is clipped by the
-          panel's overflow and can extend past the viewport. */}
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content minW="0" maxW="var(--available-width)">
-            {options.map((option) => {
-              const selected = selectedIds.includes(option.id);
-              return (
-                <Menu.Item
-                  key={option.id}
-                  value={option.id}
-                  disabled={disabled || option.disabled}
-                  onSelect={() => {
-                    if (!disabled && !option.disabled) onToggle(option.id);
-                  }}
+    <SearchableMenu
+      trigger={trigger}
+      open={open}
+      onOpenChange={onOpenChange}
+      items={items}
+      listId={group?.defaultValue}
+      showSearch={searchable || allowCustomValues}
+      selection={searchPresentation || multiSelect ? undefined : singleSelection}
+      width={searchPresentation ? undefined : "max-content"}
+      filterItems={(items, query) => {
+        const filtered = filterSearchableMenuItems(items, query);
+        const value = query.trim();
+        if (!allowCustomValues || !value || options.some((option) => option.id === value)) return filtered;
+        return [
+          ...filtered,
+          {
+            id: value,
+            label: `Use "${value}"`,
+            isDisabled: disabled,
+            onSelect: () => {
+              if (!disabled) onToggle(value);
+            },
+          },
+        ];
+      }}
+      searchPlaceholder={searchPlaceholder}
+      multiple={multiSelect}
+      closeOnSelect={!multiSelect}
+      emptyState={<ListRow asChild variant="full-width" id="empty" label={emptyText} disabled />}
+      parentList={
+        group
+          ? {
+              items: group.options.map((option) => ({
+                id: option.id,
+                label: option.name,
+                searchText: [option.id, option.description].filter(Boolean).join(" "),
+                secondaryLabel: option.description,
+                icon: selectionIconComponent(option),
+                iconColor: option.color ? `${option.color}.500` : undefined,
+                isDisabled: disabled || option.disabled,
+                isSelected: option.id === group.defaultValue,
+              })),
+              selectedLabel: selectedGroup?.name ?? group.placeholder ?? `Select ${group.name.toLowerCase()}`,
+              selectedIcon: selectionIconComponent(selectedGroup),
+              ariaLabel: group.name,
+              disabled: !canChangeGroup,
+              showSearch: group.searchable,
+              searchPlaceholder: group.searchPlaceholder ?? `Search ${group.name.toLowerCase()}…`,
+              emptyState: (
+                <ListRow
                   asChild
-                >
-                  <ListRow
-                    asChild
-                    variant="full-width"
-                    role={multiSelect ? "menuitemcheckbox" : "menuitemradio"}
-                    aria-checked={selected}
-                    label={option.name}
-                    icon={selectionOptionIcon(option, "16px")}
-                    tooltip={option.description}
-                    disabled={disabled || option.disabled}
-                    isSelected={selected}
-                    endContent={selected ? <Icon as={Check} boxSize="3.5" color="fg" /> : undefined}
-                  />
-                </Menu.Item>
-              );
-            })}
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.Root>
+                  variant="full-width"
+                  id="group-empty"
+                  label={group.emptyText ?? `No ${group.name.toLowerCase()} found`}
+                  disabled
+                />
+              ),
+              onSelect: (item) => {
+                if (!disabled) onGroupChange?.(item.id);
+              },
+            }
+          : undefined
+      }
+    />
   );
 };
