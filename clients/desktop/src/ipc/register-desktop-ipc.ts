@@ -105,8 +105,9 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
   handle(DESKTOP_CHANNELS.retryRuntime, options.retryRuntime);
   handle(DESKTOP_CHANNELS.openLogs, options.openLogs);
   handle(DESKTOP_CHANNELS.revealInFinder, (path) => {
-    if (typeof path !== "string" || !isAbsolute(path)) throw new Error("A valid absolute path is required.");
-    options.revealInFinder(path);
+    if (typeof path !== "string" || !isAbsolute(path) || path.includes("\0"))
+      throw new Error("A valid absolute path is required.");
+    options.revealInFinder(process.platform === "win32" ? path.replaceAll("/", "\\") : path);
   });
   handle(DESKTOP_CHANNELS.copyDiagnostics, options.copyDiagnostics);
   handle(DESKTOP_CHANNELS.checkForUpdates, options.checkForUpdates);
