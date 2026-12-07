@@ -1,14 +1,15 @@
 import { realpath } from "node:fs/promises";
 import { gitEvents } from "pstdio-api-contracts/extension-kernel";
-import { git } from "pstdio-wt";
 import { fireExtensionEvent } from "../extensions/extension-event-runtime";
 import type { WorkspaceMergeRouteDeps } from "./deps";
 import { deleteWorkspace } from "./workspace-deletion";
+import { removeMergedWorktree } from "./workspace-merge-cleanup";
 import {
   mergeWorkspaceCommit,
-  readWorkspaceMergeMarker,
   serializeRepositoryMerge,
+  verifyWorkspaceMergeMarker,
   WorkspaceMergeError,
+  workspaceMergeOnTarget,
 } from "./workspace-merge-git";
 import { workspaceMergeSnapshotSchema } from "./workspace-merge-receipts";
 import type { WorkspaceRecord } from "./workspace-provider-projection";
@@ -33,7 +34,7 @@ const mergeTarget = (workspace: WorkspaceRecord | null) => {
       `Workspace cannot be merged: ${workspace?.workspace_shorthand ?? "workspace unavailable"}`,
     );
   }
-  return { repo, workspace, branch: workspace.branch, worktree: workspace.root_path, worktreePath };
+  return { repo, workspace, branch: workspace.branch, worktreePath };
 };
 
 const effect = async (run: () => Promise<void>) => {
@@ -52,7 +53,7 @@ type StoredReceipt = NonNullable<
 export const mergeWorkspace = async (deps: WorkspaceMergeRouteDeps, initial: WorkspaceRecord, deleteAfter: boolean) => {
   const repo = await realpath(mergeTarget(initial).repo);
   const receipts = deps.workspaceMergeReceipts;
-  const { workspace, branch, worktree, commitSha, sourceSha, recording, recorded } = await serializeRepositoryMerge(
+  const { workspace, branch, worktreePath, commitSha, sourceSha, recording, recorded } = await serializeRepositoryMerge(
     repo,
     () =>
       deps.workspaceService.maintenance.runExclusive(initial.id, async () => {
@@ -66,7 +67,8 @@ export const mergeWorkspace = async (deps: WorkspaceMergeRouteDeps, initial: Wor
         const location = { workspace: snapshot, repo, worktreePath: current.worktreePath };
         const merged = await mergeWorkspaceCommit(repo, current.branch, snapshot.workspace_shorthand, {
           prepare: (before) => receipts.prepare({ ...location, ...before }),
-          discard: (operation) => receipts.remove(snapshot.project_id, operation),
+          prepareCommit: (commit) => receipts.prepareCommit({ ...location, ...commit }),
+          discard: (operation, commitSha) => receipts.remove(snapshot.project_id, operation, commitSha),
         });
         const recorded = { ...location, ...merged };
         const recording = await effect(() => receipts.finalize(recorded));
@@ -75,7 +77,8 @@ export const mergeWorkspace = async (deps: WorkspaceMergeRouteDeps, initial: Wor
   );
 
   if (recording.status === "failed") {
-    const error = "Could not finalize the merge receipt. Reconcile this merge manually.";
+    const error =
+      "Could not finalize the merge receipt. Replay the verified merge hook after checking local host storage.";
     return {
       repo,
       commitSha,
@@ -87,18 +90,9 @@ export const mergeWorkspace = async (deps: WorkspaceMergeRouteDeps, initial: Wor
   const cleanup = deleteAfter
     ? await effect(() =>
         deleteWorkspace(deps, workspace, {
-          beforeProviderDelete: async (current) => {
-            if (current.root_path !== worktree || current.branch !== branch)
-              throw new Error("The workspace changed after the merge.");
-            if (await git(worktree, ["status", "--porcelain"]))
-              throw new Error("The workspace has uncommitted changes.");
-            const branchRef = `refs/heads/${branch}`;
-            if (
-              (await git(worktree, ["symbolic-ref", "-q", "HEAD"]).catch(() => undefined)) !== branchRef ||
-              (await git(repo, ["rev-parse", "--verify", branchRef])) !== sourceSha
-            )
-              throw new Error("The workspace branch changed after the merge.");
-          },
+          preserveMergedWork: true,
+          deleteProviderBackedWorkspace: (cleanupDeps, current) =>
+            removeMergedWorktree(cleanupDeps, current, { repo, workspace, branch, worktreePath, sourceSha }),
         }),
       )
     : { status: "skipped" as const };
@@ -146,12 +140,10 @@ export const replayWorkspaceMerge = async (
     throw new WorkspaceMergeError(
       "The original workspace merge receipt could not be verified. Reconcile this merge manually.",
     );
-  const marker = await readWorkspaceMergeMarker(receipt.repo, commitSha);
-  if (marker.operation !== receipt.operation || marker.sourceSha !== receipt.sourceSha)
-    throw new WorkspaceMergeError("The commit does not match the stored workspace merge receipt.");
-  await git(receipt.repo, ["merge-base", "--is-ancestor", commitSha, receipt.targetRef]).catch(() => {
+  const proof = { ...receipt, commitSha };
+  await verifyWorkspaceMergeMarker(receipt.repo, proof);
+  if (!(await workspaceMergeOnTarget(receipt.repo, proof)))
     throw new WorkspaceMergeError("The verified merge commit is no longer on the original target branch.");
-  });
   const event = await sendMergeEvent(deps, receipt, commitSha, false);
   return {
     repo: receipt.repo,

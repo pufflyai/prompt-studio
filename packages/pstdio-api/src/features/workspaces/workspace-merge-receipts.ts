@@ -47,28 +47,41 @@ export const createWorkspaceMergeReceipts = (storageRoot: string) => {
   const directory = (projectId: string) => join(root, Buffer.from(projectId).toString("base64url"));
   const pending = (projectId: string, operation: string) =>
     join(directory(projectId), `${z.string().uuid().parse(operation)}.pending.json`);
-  const completed = (projectId: string, commitSha: string) =>
-    join(directory(projectId), `${gitSha.parse(commitSha)}.json`);
+  const byCommit = (projectId: string, commitSha: string, prepared = false) =>
+    join(directory(projectId), `${gitSha.parse(commitSha)}${prepared ? ".pending" : ""}.json`);
   const save = async (path: string, receipt: Receipt) => {
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
     await syncDirectory(storageRoot);
     await syncDirectory(root);
     await writeDurableRecord(path, JSON.stringify(receiptSchema.parse(receipt)));
   };
+  const read = async (path: string) => {
+    const serialized = await readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    return serialized === null ? null : receiptSchema.parse(JSON.parse(serialized));
+  };
+  const remove = (path: string) => rm(path, { force: true });
   return {
     prepare: (receipt: Receipt) => save(pending(receipt.workspace.project_id, receipt.operation), receipt),
+    prepareCommit: (receipt: Receipt & { commitSha: string }) =>
+      save(byCommit(receipt.workspace.project_id, receipt.commitSha, true), receipt),
     async finalize(receipt: Receipt & { commitSha: string }) {
-      await save(completed(receipt.workspace.project_id, receipt.commitSha), receipt);
-      await rm(pending(receipt.workspace.project_id, receipt.operation), { force: true }).catch(() => {});
+      const projectId = receipt.workspace.project_id;
+      await save(byCommit(projectId, receipt.commitSha), receipt);
+      await Promise.allSettled([
+        remove(pending(projectId, receipt.operation)),
+        remove(byCommit(projectId, receipt.commitSha, true)),
+      ]);
     },
     async findByCommit(projectId: string, commitSha: string) {
-      const text = await readFile(completed(projectId, commitSha), "utf8").catch((error: NodeJS.ErrnoException) => {
-        if (error.code === "ENOENT") return null;
-        throw error;
-      });
-      return text === null ? null : receiptSchema.parse(JSON.parse(text));
+      return (await read(byCommit(projectId, commitSha))) ?? (await read(byCommit(projectId, commitSha, true)));
     },
-    remove: (projectId: string, operation: string) => rm(pending(projectId, operation), { force: true }),
+    async remove(projectId: string, operation: string, commitSha?: string) {
+      await remove(pending(projectId, operation));
+      if (commitSha) await remove(byCommit(projectId, commitSha, true));
+    },
     // Receipts belong to the local project copy, independently of workspace cleanup.
     removeProject: (projectId: string) => rm(directory(projectId), { recursive: true, force: true }),
   };
