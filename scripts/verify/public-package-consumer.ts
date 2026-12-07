@@ -155,8 +155,14 @@ void consumePanelTarget;
 ` +
       (react && imports.includes("@pstdio/ui")
         ? `
+import "@pstdio/ui/workbench.css";
+import { Panel, Workbench, resolveThemeFromTokens } from "@pstdio/ui/workbench";
 import { createElement } from "react";
 import { BubblePanel, ListRow, TreeList, defaultThemePreferences, createThemePreferenceFromVsCodeTheme } from "@pstdio/ui";
+const workbenchTheme = resolveThemeFromTokens("dark", { "colors.border.accent": "#ABCDEF" });
+if (workbenchTheme.variables["--ui-ring"] !== "#ABCDEF") throw new Error("Packed Workbench lost theme projection");
+const workbench = createElement(Workbench, { main: createElement(Panel, { children: "Packed notes" }) });
+void workbench;
 const imported = createThemePreferenceFromVsCodeTheme({
   id: "packed", mode: "dark", theme: { colors: { "editor.background": "#222222" }, pstdio: { colors: { "border.accent": "#ABCDEF" } } },
 });

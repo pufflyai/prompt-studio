@@ -22,3 +22,15 @@ const optional = sources.filter((path) =>
 );
 if (optional.length) throw new Error(`The UI root entry includes optional modules: ${optional.join(", ")}`);
 console.log("Verified the published UI root excludes optional Canvas, timeline, chart, and dashboard code and styles.");
+
+const workbench = await Bun.build({
+  entrypoints: [resolve("node_modules/@pstdio/ui/dist/workbench.js")],
+  target: "browser",
+  metafile: true,
+});
+if (!workbench.success) throw new AggregateError(workbench.logs, "Could not bundle the published Workbench entry");
+const legacy = Object.keys(workbench.metafile!.inputs).filter((input) =>
+  /(?:^|[\\/])@(?:chakra-ui|ark-ui|zag-js)[\\/]/.test(input),
+);
+if (legacy.length) throw new Error(`The published Workbench includes legacy UI dependencies: ${legacy.join(", ")}`);
+console.log("Verified the published Workbench browser bundle resolves without Chakra, Ark, or Zag.");
