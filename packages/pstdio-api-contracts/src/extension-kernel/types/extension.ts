@@ -74,9 +74,7 @@ export interface WorkspaceProviderMutationInput extends WorkspaceProviderResolve
 
 export interface WorkspaceProviderMergedCheckoutInput extends WorkspaceProviderMutationInput {
   /** Recheck the recorded merge and checkout immediately before removing its backing. */
-  authorizeRemoval(): Promise<
-    { state: "present"; ignoredPaths: string[]; gitExcludesFile: string } | { state: "missing" }
-  >;
+  authorizeRemoval(): Promise<{ state: "present"; ignoredPaths: string[] } | { state: "missing" }>;
 }
 
 export interface WorkspaceProviderMergedSourceInput extends WorkspaceProviderMutationInput {
@@ -84,7 +82,6 @@ export interface WorkspaceProviderMergedSourceInput extends WorkspaceProviderMut
   sourceRevision: string;
   targetRef: string;
   mergeRevision: string;
-  gitHooksPath: string;
 }
 
 export type WorkspaceProviderState =

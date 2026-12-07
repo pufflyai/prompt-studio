@@ -830,9 +830,10 @@ from a retry after the directory was removed. A retry may clear the backing
 registration for that exact checkout. After the host archives the workspace,
 `removeMergedSource(ctx, input)` runs in project context and can remove the
 recorded source branch. Check that the source revision is unchanged and the
-target still contains the merge before updating refs. Use the supplied Git hooks
-path for the ref transaction. Providers can continue to
-use ordinary `delete` independently of these optional callbacks.
+target still contains the merge before updating refs. For these callbacks,
+provider processes use the same Git configuration files as the host. Verified
+merge cleanup waits for Git to finish, including its ref hooks. Providers can
+continue to use ordinary `delete` independently of these optional callbacks.
 
 ## Migrating from older API versions
 
