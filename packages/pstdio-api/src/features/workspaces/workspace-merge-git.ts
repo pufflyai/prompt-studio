@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { GitError, git } from "pstdio-wt";
@@ -35,56 +35,107 @@ const workInProgress = async (repo: string) => {
   return paths.split("\n").some((path) => existsSync(resolve(repo, path)));
 };
 
-const runHook = async (repo: string, name: string, args: string[] = []) => {
+const configured = (repo: string, key: string, type?: string) =>
+  git(repo, ["config", ...(type ? [`--type=${type}`] : []), "--get", key]).catch((error: unknown) => {
+    if (error instanceof GitError && error.exitCode === 1) return undefined;
+    throw error;
+  });
+
+const runHook = async (repo: string, name: string, args: string[] = [], env?: Record<string, string>) => {
   try {
-    await git(repo, ["hook", "run", "--ignore-missing", name, ...(args.length ? ["--", ...args] : [])]);
+    await git(repo, ["hook", "run", "--ignore-missing", name, ...(args.length ? ["--", ...args] : [])], { env });
   } catch (error) {
     if (!(error instanceof GitError) || !error.stderr.includes("'hook' is not a git command")) throw error;
     const path = resolve(repo, await git(repo, ["rev-parse", "--git-path", `hooks/${name}`]));
     // Older Git can run the same hook in its own shell. Paths remain arguments.
-    await git(repo, [
-      "-c",
-      'alias.pstdio-run-hook=!f() { if [ -x "$1" ]; then exec "$@"; fi; }; f',
-      "pstdio-run-hook",
-      path,
-      ...args,
-    ]);
+    await git(
+      repo,
+      ["-c", 'alias.pstdio-run-hook=!f() { if [ -x "$1" ]; then exec "$@"; fi; }; f', "pstdio-run-hook", path, ...args],
+      { env },
+    );
   }
 };
 
-const stageSquash = async (repo: string, { before, sourceSha }: PreparedMerge, verifyCheckout: () => Promise<void>) => {
-  let tree: string;
-  try {
-    tree = await git(repo, ["merge-tree", "--write-tree", before, sourceSha]);
-  } catch (error) {
+const pathsOverlap = (paths: Set<string>, other: string[]) =>
+  other.some((path) => {
+    while (path) {
+      if (paths.has(path)) return true;
+      const separator = path.lastIndexOf("/");
+      if (separator < 0) return false;
+      path = path.slice(0, separator);
+    }
+    return false;
+  });
+
+const protectIgnoredPaths = async (repo: string, before: string, tree: string) => {
+  const added = (
+    await git(repo, [
+      "diff-tree",
+      "-r",
+      "--no-commit-id",
+      "--name-only",
+      "--no-renames",
+      "--diff-filter=A",
+      "-z",
+      before,
+      tree,
+    ])
+  )
+    .split("\0")
+    .filter(Boolean);
+  if (!added.length) return;
+  const ignored = (await git(repo, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"]))
+    .split("\0")
+    .filter(Boolean);
+  if (pathsOverlap(new Set(added), ignored) || pathsOverlap(new Set(ignored), added))
+    throw new WorkspaceMergeError("The merge would overwrite ignored files in the target checkout.");
+};
+
+const stageNativeSquash = async (repo: string, sourceSha: string, verifyCheckout: () => Promise<void>) => {
+  await verifyCheckout();
+  await git(repo, ["merge", "--squash", "--no-overwrite-ignore", sourceSha]);
+  const path = resolve(repo, await git(repo, ["rev-parse", "--git-path", "SQUASH_MSG"]));
+  const content = await readFile(path, "utf8").catch(() => undefined);
+  return { tree: await git(repo, ["write-tree"]), nativeMessage: content ? { path, content } : undefined };
+};
+
+const stageSquash = async (
+  repo: string,
+  { before, sourceSha, targetRef }: PreparedMerge,
+  verifyCheckout: () => Promise<void>,
+) => {
+  const branch = targetRef.slice("refs/heads/".length);
+  if (await configured(repo, `branch.${branch}.mergeOptions`))
+    return stageNativeSquash(repo, sourceSha, verifyCheckout);
+  const tree = await git(repo, ["merge-tree", "--write-tree", before, sourceSha]).catch((error: unknown) => {
     if (!(error instanceof GitError)) throw error;
     if (error.exitCode === 1) throw new WorkspaceMergeError("Merge conflict", { cause: error });
-    if (error.exitCode !== 129) throw error;
-    // Older Git only supports the three-tree form. Its normal squash leaves a
-    // conflicted index for the user to reconcile and never advances the branch.
-    await verifyCheckout();
-    await git(repo, ["merge", "--squash", sourceSha]);
-    return;
-  }
+    if (error.exitCode === 129) return undefined;
+    throw error;
+  });
+  // Older Git keeps the usual conflicted index for the user to reconcile, with the target ref untouched.
+  if (!tree) return stageNativeSquash(repo, sourceSha, verifyCheckout);
   await verifyCheckout();
+  await protectIgnoredPaths(repo, before, tree);
   await git(repo, ["read-tree", "-m", "-u", before, tree]);
+  await runHook(repo, "post-merge", ["1"]).catch(() => {});
+  return { tree, nativeMessage: undefined };
 };
 
-const writeMergeCommit = async (repo: string, prepared: PreparedMerge, message: string) => {
+const writeMergeCommit = async (repo: string, prepared: PreparedMerge, stagedTree: string, message: string) => {
   const temporary = await mkdtemp(join(tmpdir(), "pstdio-git-merge-"));
   const file = join(temporary, "COMMIT_EDITMSG");
+  const env = { GIT_INDEX_FILE: join(temporary, "index") };
   try {
-    await runHook(repo, "pre-commit");
+    await git(repo, ["read-tree", stagedTree], { env });
+    await runHook(repo, "pre-commit", [], env);
     await writeFile(file, message, { mode: 0o600 });
-    await runHook(repo, "prepare-commit-msg", [file, "message"]);
-    await runHook(repo, "commit-msg", [file]);
-    const tree = await git(repo, ["write-tree"]);
+    await runHook(repo, "prepare-commit-msg", [file, "message"], env);
+    await runHook(repo, "commit-msg", [file], env);
+    const tree = await git(repo, ["write-tree"], { env });
     if (tree === (await git(repo, ["rev-parse", `${prepared.before}^{tree}`])))
       throw new WorkspaceMergeError("The squash has no changes to commit.");
-    const sign = await git(repo, ["config", "--type=bool", "--get", "commit.gpgSign"]).catch((error: unknown) => {
-      if (error instanceof GitError && error.exitCode === 1) return "false";
-      throw error;
-    });
+    const sign = await configured(repo, "commit.gpgSign", "bool");
     const commitSha = await git(repo, [
       "commit-tree",
       tree,
@@ -95,7 +146,7 @@ const writeMergeCommit = async (repo: string, prepared: PreparedMerge, message: 
       ...(sign === "true" ? ["-S"] : []),
     ]);
     await verifyWorkspaceMergeMarker(repo, { ...prepared, commitSha });
-    return commitSha;
+    return { commitSha, tree };
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
@@ -137,16 +188,28 @@ export const mergeWorkspaceCommit = async (
   const subject = `workspace(${shorthand}): squash merge`;
   const message = `${subject}\n\nPstdio-Merge: ${operation} ${sourceSha}\n`;
   let commitSha: string | undefined;
+  let nativeMessage: { path: string; content: string } | undefined;
   try {
-    await stageSquash(repo, prepared, verifyCheckout);
-    commitSha = await writeMergeCommit(repo, prepared, message);
+    const { tree: stagedTree, nativeMessage: squashMessage } = await stageSquash(repo, prepared, verifyCheckout);
+    nativeMessage = squashMessage;
+    const candidate = await writeMergeCommit(repo, prepared, stagedTree, message);
+    commitSha = candidate.commitSha;
     await receipt.prepareCommit({ ...prepared, commitSha });
     if (!(await targetUnchanged()) || (await workInProgress(repo)))
       throw new WorkspaceMergeError(
         "The target checkout changed while preparing the merge. Inspect it before retrying.",
       );
+    if ((await git(repo, ["write-tree"])) !== stagedTree)
+      throw new WorkspaceMergeError(
+        "The target index changed during the merge. Inspect staged changes before retrying.",
+      );
     // Advance the named target only while its captured parent still matches.
     await git(repo, ["update-ref", "--no-deref", "-m", `commit: ${subject}`, targetRef, commitSha, before]);
+    if (
+      candidate.tree !== stagedTree &&
+      (await git(repo, ["symbolic-ref", "HEAD"]).catch(() => undefined)) === targetRef
+    )
+      await git(repo, ["read-tree", "-m", stagedTree, candidate.tree]);
   } catch (error) {
     if (commitSha && (await workspaceMergeOnTarget(repo, { ...prepared, commitSha })))
       return { ...prepared, commitSha };
@@ -157,6 +220,11 @@ export const mergeWorkspaceCommit = async (
     await receipt.discard(operation, commitSha);
     const reason = "Git could not complete the squash merge. Inspect staged changes before retrying.";
     throw new WorkspaceMergeError(error instanceof WorkspaceMergeError ? error.message : reason, { cause: error });
+  }
+  if (nativeMessage) {
+    const { path, content } = nativeMessage;
+    if ((await readFile(path, "utf8").catch(() => undefined)) === content)
+      await rm(path, { force: true }).catch(() => {});
   }
   await runHook(repo, "post-commit").catch(() => {});
   return { ...prepared, commitSha };
