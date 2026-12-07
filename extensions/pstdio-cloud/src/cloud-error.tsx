@@ -9,8 +9,8 @@ export const CloudError = (props: { message: string; action?: ReactNode; onClose
   const [dismissed, setDismissed] = useState<string>();
   if (message === dismissed) return null;
   return (
-    <div className="cloud-error" data-floating={!inline || undefined}>
-      <p role="alert">{message}</p>
+    <div role="alert" className="cloud-error" data-floating={!inline || undefined}>
+      <p>{message}</p>
       {action}
       <Button
         data-size="xs"

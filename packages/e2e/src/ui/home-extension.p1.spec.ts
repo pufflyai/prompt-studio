@@ -372,7 +372,7 @@ const presentationProject = async (page: Page, request: APIRequestContext) => {
           response.url().includes(`/v1/projects/${project.id}/extensions/`) && response.request().method() === "PATCH",
       );
       const registered = registrationReady();
-      await row.locator(`label[aria-label="Toggle ${name}"]`).click();
+      await row.getByRole("switch", { name: `Toggle ${name}`, exact: true }).click();
       expect((await changed).ok()).toBe(true);
       await registered;
     }
