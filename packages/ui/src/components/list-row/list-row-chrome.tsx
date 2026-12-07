@@ -1,50 +1,35 @@
 import { Tooltip as SdkTooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { type ReactElement, useId } from "react";
-import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
+import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import { tooltipOpenDelay } from "@/components/primitives/tooltip";
 import { TooltipPresence } from "@/utils/tooltip-presence";
 import { useUiPortalContainer } from "@/utils/ui-scope";
 import { useScopedOpen } from "@/utils/use-scoped-open";
 import type { ListRowItem } from "./list-row.types";
-import { ListRowMenu } from "./list-row-menu";
+import { ListRowMenu, toListRowMenuAction } from "./list-row-menu";
 
-export const createResourceContextActions = (
-  items: NonNullable<ListRowItem["contextMenuItems"]>,
-): ResourceContextAction[] =>
-  items.map((entry) => ({
-    key: entry.id,
-    label: entry.label,
-    commandId: entry.commandId,
-    group: entry.group,
-    icon: typeof entry.icon === "function" ? <entry.icon size={16} /> : entry.icon,
-    endContent: entry.endContent,
-    isDisabled: entry.disabled,
-    separatorBefore: entry.separatorBefore,
-    onSelect: entry.runOnSelect ? () => entry.onAction?.() : undefined,
-    onClick: entry.runOnSelect ? undefined : () => entry.onAction?.(),
-  }));
+export const createResourceContextActions = (items: NonNullable<ListRowItem["contextMenuItems"]>) =>
+  items.map(toListRowMenuAction);
 
 interface ListRowChromeProps {
   item: ListRowItem;
   menuOpen: boolean;
   children: ReactElement;
   onMenuOpenChange: (open: boolean) => void;
-  onMenuSelect: (item: NonNullable<ListRowItem["menuItems"]>[number]) => void;
 }
 
 export const ListRowChrome = (props: ListRowChromeProps) => {
-  const { children, item, menuOpen, onMenuOpenChange, onMenuSelect } = props;
+  const { children, item, menuOpen, onMenuOpenChange } = props;
   const generatedTriggerId = useId();
 
   if (item.menuItems && item.menuItems.length > 0) {
     return (
       <ListRowMenu
-        triggerId={item.id}
+        disabled={item.disabled}
         items={item.menuItems}
         open={menuOpen}
         placement={item.menuPlacement}
         onOpenChange={onMenuOpenChange}
-        onSelect={onMenuSelect}
       >
         {children}
       </ListRowMenu>

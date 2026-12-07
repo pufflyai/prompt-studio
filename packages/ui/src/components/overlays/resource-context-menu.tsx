@@ -6,6 +6,7 @@ export { ResourceActionMenu, type ResourceActionMenuProps };
 export interface ResourceContextAction {
   key: string;
   label: string;
+  description?: string;
   commandId?: string;
   group?: { id: string; label?: string; selectionMode?: "single" };
   isSelected?: boolean;
@@ -16,6 +17,7 @@ export interface ResourceContextAction {
   /** Nested actions, opened by hover or the arrow keys. */
   items?: ResourceContextAction[];
   isDisabled?: boolean;
+  isReadOnly?: boolean;
   icon?: ReactNode;
   endContent?: ReactNode;
   separatorBefore?: boolean;

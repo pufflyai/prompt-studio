@@ -1,10 +1,8 @@
-import { Fragment } from "react";
-import { Tooltip } from "@/components/primitives/tooltip";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { ResourceActionMenu } from "../overlays/resource-action-menu";
 import { ActionIconButton } from "./action-icon-button";
 import type { ListRowAction } from "./list-row.types";
 import { preventRowAccessoryDrag } from "./list-row-accessory-events";
+import { toListRowMenuAction } from "./list-row-menu";
 import { SearchableActionMenu } from "./searchable-action-menu";
 
 interface RowActionsProps {
@@ -34,53 +32,19 @@ export const RowActions = (props: RowActionsProps) => {
 
         if (action.menuItems && action.menuItems.length > 0) {
           return (
-            <Menu.Root key={action.id}>
-              <Menu.Trigger asChild>
-                <ActionIconButton
-                  tooltip={action.tooltip ?? action.label}
-                  aria-label={action.label}
-                  disabled={action.disabled}
-                >
-                  {action.icon}
-                </ActionIconButton>
-              </Menu.Trigger>
-              <Portal>
-                <Menu.Positioner>
-                  <Menu.Content minW="160px" bg="bg">
-                    {action.menuItems.map((item) => (
-                      <Fragment key={item.id}>
-                        {item.separatorBefore ? <Menu.Separator /> : null}
-                        <Tooltip content={item.description} disabled={!item.description}>
-                          <Menu.Item
-                            value={item.id}
-                            disabled={item.disabled || item.readOnly}
-                            onClick={() => {
-                              if (!item.readOnly) item.onAction?.();
-                            }}
-                          >
-                            <div
-                              className="pstdio-row"
-                              style={{
-                                gap: "calc(var(--ui-spacing) * 2)",
-                                minWidth: 0,
-                                width: "100%",
-                                justifyContent: "space-between",
-                              }}
-                            >
-                              <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)", minWidth: 0 }}>
-                                {item.icon ? <div>{item.icon as never}</div> : null}
-                                <div style={{ minWidth: 0 }}>{item.label}</div>
-                              </div>
-                              {item.endContent ? <div style={{ flexShrink: "0" }}>{item.endContent}</div> : null}
-                            </div>
-                          </Menu.Item>
-                        </Tooltip>
-                      </Fragment>
-                    ))}
-                  </Menu.Content>
-                </Menu.Positioner>
-              </Portal>
-            </Menu.Root>
+            <ResourceActionMenu
+              key={action.id}
+              contentMinWidth="10rem"
+              actions={action.menuItems.map(toListRowMenuAction)}
+            >
+              <ActionIconButton
+                tooltip={action.tooltip ?? action.label}
+                aria-label={action.label}
+                disabled={action.disabled}
+              >
+                {action.icon}
+              </ActionIconButton>
+            </ResourceActionMenu>
           );
         }
 

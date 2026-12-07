@@ -544,6 +544,20 @@
   gap: var(--pstdio-space-sm);
 }
 
+.pstdio-resource-menu-description {
+  display: block;
+  overflow: hidden;
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pstdio-resource-menu [data-read-only] {
+  opacity: 1;
+  cursor: default;
+}
+
 .pstdio-resource-menu[data-slot="menu-content"] {
   max-inline-size: calc(100vw - var(--pstdio-space-xl));
   max-block-size: min(24rem, calc(100dvh - var(--pstdio-space-xl)));

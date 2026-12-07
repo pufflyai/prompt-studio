@@ -504,3 +504,30 @@ export const InsideMenu: Story = {
     </div>
   ),
 };
+
+const MenuSurfaceExample = () => {
+  const [updates, setUpdates] = useState(0);
+  return (
+    <div className="pstdio-stack" style={{ maxWidth: "18rem" }}>
+      <ListRow
+        id="destination"
+        label={`Choose destination (${updates})`}
+        menuItems={[
+          {
+            id: "preview",
+            label: "Preview",
+            description: "Keep the menu open while previewing",
+            closeOnSelect: false,
+            onAction: () => setUpdates((value) => value + 1),
+          },
+          { id: "done", label: "Done", onAction: () => setUpdates((value) => value + 1) },
+        ]}
+      />
+    </div>
+  );
+};
+
+export const MenuSurface: Story = {
+  id: "components-data-display-list-row--menu-surface",
+  render: () => <MenuSurfaceExample />,
+};

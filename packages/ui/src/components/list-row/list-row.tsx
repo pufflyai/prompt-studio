@@ -119,23 +119,17 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
       event.preventDefault();
       return;
     }
-    if (hasMenuItems) setMenuOpen((current) => !current);
-    else handleActivate();
+    handleActivate();
   };
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     onKeyDown?.(event);
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || hasMenuItems) return;
     if (event.target !== event.currentTarget) return;
     if (event.key !== "Enter" && event.key !== " ") return;
 
     event.preventDefault();
     if (isDisabled) return;
-    if (hasMenuItems) {
-      setMenuOpen((current) => !current);
-      return;
-    }
-
     handleActivate();
   };
 
@@ -175,15 +169,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   );
 
   const wrap = (children: ReactElement) => (
-    <ListRowChrome
-      item={item}
-      menuOpen={menuOpen}
-      onMenuOpenChange={setMenuOpen}
-      onMenuSelect={(menuItem) => {
-        setMenuOpen(false);
-        menuItem.onAction?.();
-      }}
-    >
+    <ListRowChrome item={item} menuOpen={menuOpen} onMenuOpenChange={setMenuOpen}>
       {children}
     </ListRowChrome>
   );

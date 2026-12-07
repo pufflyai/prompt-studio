@@ -1,5 +1,6 @@
-import { Menu, MenuContent, MenuContextTrigger, MenuTrigger } from "@ui-sdk/react/menu";
-import { type ComponentProps, type ReactElement, useRef } from "react";
+import { createMenuController, Menu, MenuContent, MenuContextTrigger, MenuTrigger } from "@ui-sdk/react/menu";
+import { type ComponentProps, type ReactElement, useRef, useState } from "react";
+import { useLegacyDialogEscape } from "@/utils/legacy-dialog-escape";
 import { semanticUiColor } from "@/utils/semantic-ui-color";
 import { useUiPortalContainer } from "../../utils/ui-scope";
 import { useScopedOpen } from "../../utils/use-scoped-open";
@@ -21,6 +22,9 @@ export interface ResourceActionMenuProps {
     gutter?: number;
   };
   closeOnSelect?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  triggerDisabled?: boolean;
 }
 
 const focusMenuHelp = (event: Event | undefined, content: HTMLDivElement | null) => {
@@ -46,14 +50,31 @@ export const SharedResourceMenu = (props: ResourceActionMenuProps & { contextTri
     contentLabel,
     positioning,
     closeOnSelect = true,
+    open: controlledOpen,
+    onOpenChange,
+    triggerDisabled,
     contextTrigger = false,
   } = props;
   const container = useUiPortalContainer();
+  const [controller] = useState(() => createMenuController());
+  const [internalOpen, setInternalOpen] = useState(false);
   const pending = useRef<ResourceContextAction | undefined>(undefined);
   const trigger = useRef<HTMLElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const contextOpener = useRef<HTMLElement | null>(null);
-  const scope = useScopedOpen<{ open?: boolean; onOpenChange?: (details: { open: boolean }) => void }>({});
+  const scope = useScopedOpen({
+    open: controlledOpen ?? internalOpen,
+    onOpenChange: ({ open }: { open: boolean }) => {
+      if (controlledOpen === undefined) setInternalOpen(open);
+      onOpenChange?.(open);
+    },
+  });
+  useLegacyDialogEscape(Boolean(scope.open), (event) => {
+    if (!content.current?.checkVisibility({ visibilityProperty: true })) return false;
+    const closed = controller.close({ reason: "escape-key", event });
+    if (closed) event.preventDefault();
+    return closed;
+  });
   const [side, align] = (positioning?.placement ?? "bottom-start").split("-") as [
     MenuContentProps["side"],
     MenuContentProps["align"],
@@ -63,6 +84,7 @@ export const SharedResourceMenu = (props: ResourceActionMenuProps & { contextTri
 
   return (
     <Menu
+      controller={controller}
       container={container}
       open={scope.open}
       modal={contextTrigger ? false : undefined}
@@ -109,7 +131,7 @@ export const SharedResourceMenu = (props: ResourceActionMenuProps & { contextTri
           }}
         />
       ) : (
-        <MenuTrigger render={children} />
+        <MenuTrigger render={children} disabled={triggerDisabled} />
       )}
       <MenuContent
         ref={content}

@@ -84,3 +84,17 @@ test("context menu tabs through disabled reasons and returns to the opening cont
   await expect(menu).toBeHidden();
   await expect(opener).toBeFocused();
 });
+
+test("row menus keep a preview open and return focus after a closing action", async ({ page }) => {
+  const preview = await openCanvasPreview(page, "packages/ui/src/components/list-row/list-row.canvas.tsx#MenuSurface");
+  const row = preview.getByRole("button", { name: "Choose destination (0)", exact: true });
+  await row.press("Enter");
+  const menu = preview.getByRole("menu");
+  await expect(menu.getByText("Keep the menu open while previewing")).toBeVisible();
+  await menu.getByRole("menuitem", { name: /Preview/ }).click();
+  await expect(menu).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Choose destination (1)", exact: true })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Done", exact: true }).click();
+  await expect(menu).toBeHidden();
+  await expect(preview.getByRole("button", { name: "Choose destination (2)", exact: true })).toBeFocused();
+});

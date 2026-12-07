@@ -24,7 +24,10 @@ interface SdkResourceMenuItemsProps {
 const ResourceMenuLabel = ({ action }: { action: ResourceContextAction }) => (
   <>
     {action.icon ? <MenuItemIcon>{action.icon}</MenuItemIcon> : null}
-    <span className="pstdio-resource-menu-label">{action.label}</span>
+    <span className="pstdio-resource-menu-label">
+      <span>{action.label}</span>
+      {action.description ? <span className="pstdio-resource-menu-description">{action.description}</span> : null}
+    </span>
     {action.endContent}
     {action.isSelected ? <Check aria-hidden data-pstdio-icon="small" /> : null}
   </>
@@ -53,7 +56,8 @@ export const SdkResourceMenuItems = (props: SdkResourceMenuItemsProps) => {
                 key={action.key}
                 value={action.key}
                 label={action.label}
-                disabled={action.isDisabled}
+                disabled={action.isDisabled || action.isReadOnly}
+                data-read-only={action.isReadOnly || undefined}
                 closeOnSelect={action.closeOnSelect ?? closeOnSelect}
               >
                 <ResourceMenuLabel action={action} />
@@ -64,7 +68,7 @@ export const SdkResourceMenuItems = (props: SdkResourceMenuItemsProps) => {
           group.actions.map((action, actionIndex) => (
             <Fragment key={action.key}>
               {actionIndex > 0 && action.separatorBefore ? <MenuSeparator /> : null}
-              {action.items && !action.isDisabled ? (
+              {action.items && !action.isDisabled && !action.isReadOnly ? (
                 <MenuSub>
                   <MenuSubTrigger aria-label={action.label}>
                     <ResourceMenuLabel action={action} />
@@ -78,7 +82,8 @@ export const SdkResourceMenuItems = (props: SdkResourceMenuItemsProps) => {
                 <MenuItem
                   value={action.key}
                   label={action.label}
-                  disabled={action.isDisabled}
+                  disabled={action.isDisabled || action.isReadOnly}
+                  data-read-only={action.isReadOnly || undefined}
                   closeOnSelect={action.closeOnSelect ?? closeOnSelect}
                   onSelect={() => onSelect(action)}
                 >
