@@ -18,6 +18,8 @@ Use the scoped dialog's Escape callback to delegate to the most recently opened,
 
 `ScopedPopover.RootProvider` receives a connected Chakra machine that keeps its Escape settings private. When its popover is visible before registration, the dialog consumes the early Escape and preserves the draft. Once Zag registers the popover, the next Escape follows its native dismissal settings and callback. A person pressing Escape during that gap can need a second press to dismiss a provider-owned popover.
 
+During the UI SDK migration, a searchable SDK menu inside a legacy dialog also registers with this delegate. The SDK and Zag use separate layer stacks. The visible menu closes through its SDK controller while the dialog preserves its form.
+
 ## Removal
 
 Remove this delegation when the supported Chakra releases include [Zag's post-commit layer registration](https://github.com/chakra-ui/zag/blob/main/CHANGELOG.md#1440---2026-09-12) from 1.44.0 or later. Verify early Escape after reopening in both root forms, native provider Escape settings, nested modal focus, retained view dismissal, and whole-surface suspension against the maintained Canvas cases. Keep the regression test.

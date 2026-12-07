@@ -1,6 +1,5 @@
 import { Button, Icon, Text } from "@chakra-ui/react";
 import { ChevronDown, Cpu, TerminalIcon } from "lucide-react";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { ListRow } from "../list-row/list-row";
 import { SearchableMenu, type SearchableMenuItem } from "../overlays/searchable-menu";
 import { Tooltip } from "../primitives/tooltip";
@@ -181,16 +180,14 @@ export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
     resolvedLabels,
   );
   const agentEmptyState = (
-    <Menu.Item value="empty" asChild>
-      <ListRow
-        asChild
-        variant="compact"
-        id="empty"
-        label={resolvedLabels.agentUnknown}
-        icon={<Icon as={TerminalIcon} boxSize="16px" />}
-        disabled
-      />
-    </Menu.Item>
+    <ListRow
+      asChild
+      variant="compact"
+      id="empty"
+      label={resolvedLabels.agentUnknown}
+      icon={<Icon as={TerminalIcon} boxSize="16px" />}
+      disabled
+    />
   );
   if (!offersModels) {
     if (isAgentSwitchDisabled) return null;
@@ -246,16 +243,14 @@ export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
       searchPlaceholder={resolvedLabels.modelSearchPlaceholder}
       contentTestId="workspace-agent-model-options"
       emptyState={
-        <Menu.Item value="empty" asChild>
-          <ListRow
-            asChild
-            variant="compact"
-            id="empty"
-            label={resolvedLabels.modelNoneAvailable}
-            icon={<Icon as={Cpu} boxSize="16px" />}
-            disabled
-          />
-        </Menu.Item>
+        <ListRow
+          asChild
+          variant="compact"
+          id="empty"
+          label={resolvedLabels.modelNoneAvailable}
+          icon={<Icon as={Cpu} boxSize="16px" />}
+          disabled
+        />
       }
       parentList={{
         items: agentMenuItems,

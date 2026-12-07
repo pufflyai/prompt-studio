@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { ListRow } from "@/components/list-row/list-row";
 import { SearchableMenu, type SearchableMenuItem } from "@/components/overlays/searchable-menu";
 import { SelectionInput } from "@/components/param-editor/inputs/selection-input";
-import { ScopedDialog as Dialog, ScopedMenu as Menu } from "@/utils/scoped-overlays";
+import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
 
 const branchItems: SearchableMenuItem[] = Array.from({ length: 18 }, (_, index) => {
@@ -52,15 +52,13 @@ export const BranchSelector: Story = {
       searchPlaceholder="Search branches…"
       portalled={false}
       emptyState={
-        <Menu.Item value="empty" asChild>
-          <ListRow
-            asChild
-            variant="full-width"
-            label="No branches found"
-            icon={<Icon as={GitBranch} boxSize="16px" />}
-            disabled
-          />
-        </Menu.Item>
+        <ListRow
+          asChild
+          variant="full-width"
+          label="No branches found"
+          icon={<Icon as={GitBranch} boxSize="16px" />}
+          disabled
+        />
       }
     />
   ),
@@ -82,15 +80,13 @@ export const SwitchableLists: Story = {
         searchPlaceholder="Search branches…"
         portalled={false}
         emptyState={
-          <Menu.Item value="empty" asChild>
-            <ListRow
-              asChild
-              variant="full-width"
-              label="No branches found"
-              icon={<Icon as={GitBranch} boxSize="16px" />}
-              disabled
-            />
-          </Menu.Item>
+          <ListRow
+            asChild
+            variant="full-width"
+            label="No branches found"
+            icon={<Icon as={GitBranch} boxSize="16px" />}
+            disabled
+          />
         }
         parentList={{
           items: repositoryItems.map((item) => ({
@@ -103,15 +99,13 @@ export const SwitchableLists: Story = {
           showSearch: true,
           searchPlaceholder: "Search repositories…",
           emptyState: (
-            <Menu.Item value="empty" asChild>
-              <ListRow
-                asChild
-                variant="full-width"
-                label="No repositories found"
-                icon={<Icon as={FolderGit2} boxSize="16px" />}
-                disabled
-              />
-            </Menu.Item>
+            <ListRow
+              asChild
+              variant="full-width"
+              label="No repositories found"
+              icon={<Icon as={FolderGit2} boxSize="16px" />}
+              disabled
+            />
           ),
           onSelect: (item) => setSelectedRepository(item.id),
         }}
@@ -128,15 +122,13 @@ export const DisabledParentList: Story = {
       searchPlaceholder="Search branches…"
       portalled={false}
       emptyState={
-        <Menu.Item value="empty" asChild>
-          <ListRow
-            asChild
-            variant="full-width"
-            label="No branches found"
-            icon={<Icon as={GitBranch} boxSize="16px" />}
-            disabled
-          />
-        </Menu.Item>
+        <ListRow
+          asChild
+          variant="full-width"
+          label="No branches found"
+          icon={<Icon as={GitBranch} boxSize="16px" />}
+          disabled
+        />
       }
       parentList={{
         items: [{ id: "prompt-studio", label: "prompt-studio", icon: FolderGit2 }],
@@ -145,15 +137,13 @@ export const DisabledParentList: Story = {
         ariaLabel: "Toggle list",
         disabled: true,
         emptyState: (
-          <Menu.Item value="empty" asChild>
-            <ListRow
-              asChild
-              variant="full-width"
-              label="No repositories found"
-              icon={<Icon as={FolderGit2} boxSize="16px" />}
-              disabled
-            />
-          </Menu.Item>
+          <ListRow
+            asChild
+            variant="full-width"
+            label="No repositories found"
+            icon={<Icon as={FolderGit2} boxSize="16px" />}
+            disabled
+          />
         ),
       }}
     />
@@ -189,15 +179,13 @@ export const PortalledInsideDialog: Story = {
                       items={branchItems}
                       searchPlaceholder="Search workspaces..."
                       emptyState={
-                        <Menu.Item value="empty" asChild>
-                          <ListRow
-                            asChild
-                            variant="full-width"
-                            label="No workspaces found"
-                            icon={<Icon as={GitBranch} boxSize="16px" />}
-                            disabled
-                          />
-                        </Menu.Item>
+                        <ListRow
+                          asChild
+                          variant="full-width"
+                          label="No workspaces found"
+                          icon={<Icon as={GitBranch} boxSize="16px" />}
+                          disabled
+                        />
                       }
                     />
                     <SelectionInput

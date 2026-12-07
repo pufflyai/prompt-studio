@@ -56,6 +56,7 @@ candidate UI package before updating an extension's published dependency pin.
 | `Header` and `ListRow` | Pass native attributes and `style` for custom layout. The existing compact variants and commonly used layout aliases still work. Use CSS color values or theme variables for custom colors. |
 | `TreeList` | Supply one CSS length or an existing named spacing value for `sectionGap` and `nodeGap`. Use a CSS variable whose value changes in media queries for responsive spacing. |
 | `ResourceContextMenu` and `ResourceActionMenu` | Supply the existing action definitions. `onSelect` runs during selection and `onClick` waits for closing focus restoration unless the action keeps the menu open. |
+| `SearchableMenu` | Pass a trigger element that forwards its ref and button props. Use CSS lengths for widths and native content for `emptyState`. `positioning` controls placement and gap. |
 | `AlertMessage` | Pass native attributes and `style` for layout, such as `style={{ maxHeight: "10rem" }}`. Use `status` for the theme color and set a size or variant explicitly on recovery buttons. |
 | `ResourceBadge` | Pass native attributes and `style` for layout. Use `onSelect` for an activatable badge and `onRemove` for its separate removal action. |
 | `Checkbox`, `Switch` and `Radio` | Pass accessible labels, event handlers and refs directly to the control button. Use `style` or `className` for layout. The change callbacks still receive an object with `checked` or `value`. |

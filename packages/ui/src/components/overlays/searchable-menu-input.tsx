@@ -1,7 +1,8 @@
-import { Input, InputGroup } from "@chakra-ui/react";
+import { Input, InputGroup } from "@ui-sdk/react/input";
 import { Search } from "lucide-react";
 import type { KeyboardEventHandler, Ref } from "react";
 import { Header } from "@/components/layout/header";
+import "./searchable-menu.css";
 
 interface SearchableMenuInputProps {
   inputRef?: Ref<HTMLInputElement>;
@@ -15,12 +16,12 @@ export const SearchableMenuInput = (props: SearchableMenuInputProps) => {
   const { inputRef, value, placeholder, onValueChange, onKeyDown } = props;
 
   return (
-    <Header variant="input" borderBottomWidth="1px" borderColor="border.subtle" flexShrink={0}>
-      <InputGroup startElement={<Search size={14} />} width="full">
+    <Header variant="input" className="pstdio-searchable-menu-header">
+      <InputGroup className="pstdio-searchable-menu-input">
+        <Search size={14} aria-hidden />
         <Input
           ref={inputRef}
-          mx="xs"
-          variant="borderless"
+          data-variant="ghost"
           value={value}
           placeholder={placeholder}
           aria-label={placeholder}
@@ -31,7 +32,7 @@ export const SearchableMenuInput = (props: SearchableMenuInputProps) => {
             // Let the owning menu navigate/select its highlighted choice. Keep
             // text editing (including IME composition) inside the search field.
             const navigate = !event.nativeEvent.isComposing && ["ArrowDown", "ArrowUp", "Enter"].includes(event.key);
-            if (!navigate && (!onKeyDown || event.key !== "Escape")) event.stopPropagation();
+            if (!navigate && event.key !== "Escape") event.stopPropagation();
           }}
         />
       </InputGroup>

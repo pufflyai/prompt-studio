@@ -13,6 +13,23 @@ type PopoverEscape = (event: KeyboardEvent) => boolean;
 const DialogEscapeContext = createContext<Set<PopoverEscape> | null>(null);
 const PopoverEscapeContext = createContext<Pick<Popover.RootProps, "closeOnEscape" | "onEscapeKeyDown"> | null>(null);
 
+export const useLegacyDialogEscape = (open: boolean, handleEscape: PopoverEscape) => {
+  const owner = useContext(DialogEscapeContext);
+  const scope = useUiScope();
+  const activity = useUiScopeViewActivity();
+  const dismiss = useEffectEvent(handleEscape);
+  const active = (scope?.active ?? true) && activity.active;
+
+  useLayoutEffect(() => {
+    if (!owner || !open || !active) return;
+    const delegate = (event: KeyboardEvent) => dismiss(event);
+    owner.add(delegate);
+    return () => {
+      owner.delete(delegate);
+    };
+  }, [active, owner, open]);
+};
+
 const DialogRoot = (props: Dialog.RootProps) => {
   const [popovers] = useState(() => new Set<PopoverEscape>());
   return (
@@ -71,12 +88,9 @@ const PopoverRoot = (props: Popover.RootProps) => {
 };
 const PopoverContent = forwardRef<HTMLDivElement, Popover.ContentProps>((props, ref) => {
   const popover = usePopoverContext();
-  const owner = useContext(DialogEscapeContext);
   const escapeOptions = useContext(PopoverEscapeContext);
-  const scope = useUiScope();
-  const activity = useUiScopeViewActivity();
   const content = useRef<HTMLDivElement>(null);
-  const handleEscape = useEffectEvent((event: KeyboardEvent) => {
+  useLegacyDialogEscape(popover.open, (event) => {
     if (!content.current?.checkVisibility({ visibilityProperty: true })) return false;
     // A provider's connected API does not expose its Escape policy. Keep the dialog open and let Zag handle it.
     if (escapeOptions) {
@@ -86,15 +100,6 @@ const PopoverContent = forwardRef<HTMLDivElement, Popover.ContentProps>((props, 
     event.preventDefault();
     return true;
   });
-  const active = (scope?.active ?? true) && activity.active;
-  useLayoutEffect(() => {
-    if (!owner || !popover.open || !active) return;
-    const dismiss = (event: KeyboardEvent) => handleEscape(event);
-    owner.add(dismiss);
-    return () => {
-      owner.delete(dismiss);
-    };
-  }, [active, owner, popover.open]);
   return <Popover.Content {...props} ref={mergeRefs(ref, content)} />;
 });
 

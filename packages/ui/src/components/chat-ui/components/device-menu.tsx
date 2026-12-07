@@ -3,7 +3,6 @@ import { ChevronDown, Monitor } from "lucide-react";
 import { ListRow } from "@/components/list-row/list-row";
 import { SearchableMenu, type SearchableMenuItem } from "@/components/overlays/searchable-menu";
 import { Tooltip } from "@/components/primitives/tooltip";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 
 export interface ChatDeviceOption {
   id: string;
@@ -76,16 +75,14 @@ export const ChatDeviceMenu = (props: ChatDeviceMenuProps) => {
       searchPlaceholder="Search devices..."
       contentTestId="session-device-options"
       emptyState={
-        <Menu.Item value="empty" asChild>
-          <ListRow
-            asChild
-            variant="compact"
-            id="empty"
-            label="No devices"
-            icon={<Icon as={Monitor} boxSize="16px" />}
-            disabled
-          />
-        </Menu.Item>
+        <ListRow
+          asChild
+          variant="compact"
+          id="empty"
+          label="No devices"
+          icon={<Icon as={Monitor} boxSize="16px" />}
+          disabled
+        />
       }
     />
   );

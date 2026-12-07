@@ -1,16 +1,26 @@
-import { Icon, type PortalProps } from "@chakra-ui/react";
+import { createMenuController, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@ui-sdk/react/menu";
 import { ChevronDown } from "lucide-react";
-import { type ElementType, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ElementType,
+  isValidElement,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Header } from "@/components/layout/header";
 import { ListRow } from "@/components/list-row/list-row";
 import { ScrollArea } from "@/components/primitives/scroll-area";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { useLegacyDialogEscape } from "@/utils/scoped-overlays";
+import { useUiPortalContainer } from "@/utils/ui-scope";
+import { useScopedOpen } from "@/utils/use-scoped-open";
 import { SearchableMenuInput } from "./searchable-menu-input";
 import { SearchableMenuRow } from "./searchable-menu-row";
+import "./searchable-menu.css";
 
-type MenuRootProps = React.ComponentProps<typeof Menu.Root>;
-type MenuContentProps = React.ComponentProps<typeof Menu.Content>;
+type MenuContentProps = ComponentProps<typeof MenuContent>;
 
 export interface SearchableMenuItem {
   id: string;
@@ -59,19 +69,26 @@ interface SearchableMenuProps<T extends SearchableMenuItem> {
   filterItems?: (items: T[], query: string) => T[];
   listId?: string;
   header?: ReactNode;
-  width?: MenuContentProps["width"];
+  width?: string | number;
   maxListHeight?: string;
   showSearch?: boolean;
-  closeOnSelect?: MenuRootProps["closeOnSelect"];
-  lazyMount?: MenuRootProps["lazyMount"];
-  open?: MenuRootProps["open"];
-  positioning?: MenuRootProps["positioning"];
-  onOpenChange?: MenuRootProps["onOpenChange"];
-  onFocusOutside?: MenuRootProps["onFocusOutside"];
+  closeOnSelect?: boolean;
+  lazyMount?: boolean;
+  open?: boolean;
+  positioning?: {
+    placement?:
+      | `${NonNullable<MenuContentProps["side"]>}`
+      | `${NonNullable<MenuContentProps["side"]>}-${NonNullable<MenuContentProps["align"]>}`;
+    gutter?: number;
+    strategy?: "fixed" | "absolute";
+    hideWhenDetached?: boolean;
+  };
+  onOpenChange?: (details: { open: boolean }) => void;
+  onFocusOutside?: (details: { preventDefault(): void; originalEvent?: Event }) => void;
   contentTestId?: string;
   portalled?: boolean;
   /** Keep a portalled menu inside its owning modal content. */
-  portalContainer?: PortalProps["container"];
+  portalContainer?: RefObject<HTMLElement | null>;
   parentList?: SearchableMenuParentList<T>;
   multiple?: boolean;
   fixedHeight?: boolean;
@@ -119,8 +136,15 @@ export const resolveActiveListConfig = <T extends SearchableMenuItem>(
   };
 };
 
+const emptyStateForMenu = (content: ReactNode) =>
+  content == null ? null : (
+    <div className="pstdio-searchable-menu-empty" role="status">
+      {content}
+    </div>
+  );
+
 const menuSizing = (fixed: boolean, maxHeight: string) =>
-  fixed ? { content: { h: "harness-menu" }, list: { flex: "1" } } : { content: {}, list: { maxHeight } };
+  fixed ? { content: { height: "22rem" }, list: { flex: "1" } } : { content: {}, list: { maxHeight } };
 
 export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMenuProps<T>) => {
   const {
@@ -152,6 +176,14 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
   const [query, setQuery] = useState("");
   const [activeList, setActiveList] = useState<"child" | "parent">("child");
   const inputRef = useRef<HTMLInputElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [controller] = useState(() => createMenuController());
+  const scopeContainer = useUiPortalContainer();
+  const [side, align] = (positioning?.placement ?? "bottom-start").split("-") as [
+    MenuContentProps["side"],
+    MenuContentProps["align"],
+  ];
+  const menuWidth = typeof width === "string" && /^\d+$/.test(width) ? `${Number(width) / 4}rem` : width;
   const isOpen = open ?? internalOpen;
   const isShowingParent = hasParentList && activeList === "parent";
 
@@ -193,60 +225,56 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     return () => clearTimeout(timeout);
   }, [isOpen, config.showSearch]);
 
-  const handleOpenChange: NonNullable<MenuRootProps["onOpenChange"]> = (details) => {
-    if (open === undefined) {
-      setInternalOpen(details.open);
-    }
-
+  const handleOpenChange = (details: { open: boolean }) => {
+    if (open === undefined) setInternalOpen(details.open);
     setQuery("");
-
-    if (details.open && hasParentList) {
-      setActiveList("child");
-    }
-
+    if (details.open && hasParentList) setActiveList("child");
     onOpenChange?.(details);
   };
+  const scope = useScopedOpen({ open: isOpen, onOpenChange: handleOpenChange });
+  useLegacyDialogEscape(Boolean(scope.open), (event) => {
+    if (!contentRef.current?.checkVisibility({ visibilityProperty: true })) return false;
+    const closed = controller.close({ reason: "escape-key", event });
+    if (closed) event.preventDefault();
+    return closed;
+  });
 
-  const handleMenuItemSelect = (details: { value: string }) => {
+  const selectItem = (item: T) => {
+    item.onSelect?.();
     if (!isShowingParent || !parentList) return;
-
-    const item = parentList.items.find((i) => i.id === details.value);
-    if (!item) return;
-
     parentList.onSelect?.(item);
     setActiveList("child");
   };
 
+  const ParentIcon = parentList?.selectedIcon;
   const parentListHeader = parentList ? (
-    <Header
-      as="div"
-      role="menuitem"
+    <MenuItem
+      label={parentList.selectedLabel}
       aria-label={parentList.ariaLabel}
-      aria-disabled={parentList.disabled || undefined}
-      tabIndex={parentList.disabled ? -1 : 0}
-      variant="narrow"
-      px="0"
-      borderBottomWidth="1px"
-      borderColor="border.subtle"
-      flexShrink={0}
-      onPointerDownCapture={(event) => event.stopPropagation()}
-      onClickCapture={(event) => {
-        event.stopPropagation();
-        if (parentList.disabled) return;
-        setActiveList((current) => (current === "child" ? "parent" : "child"));
-      }}
+      disabled={parentList.disabled}
+      closeOnSelect={false}
+      className="pstdio-searchable-menu-parent"
+      onSelect={() => setActiveList((current) => (current === "child" ? "parent" : "child"))}
     >
-      <ListRow
-        asChild
-        role="presentation"
-        variant="full-width"
-        id="__parent-toggle"
-        label={parentList.selectedLabel}
-        icon={parentList.selectedIcon ? <Icon as={parentList.selectedIcon} boxSize="14px" /> : undefined}
-        disabled={parentList.disabled}
-        endContent={parentList.disabled ? undefined : <Icon as={ChevronDown} boxSize="14px" />}
-      />
-    </Header>
+      <Header variant="narrow" style={{ paddingInline: 0 }}>
+        <ListRow
+          asChild
+          role="presentation"
+          variant="full-width"
+          id="__parent-toggle"
+          label={parentList.selectedLabel}
+          icon={
+            ParentIcon ? (
+              <span className="pstdio-searchable-menu-item-icon" style={{ width: 14 }} aria-hidden>
+                <ParentIcon />
+              </span>
+            ) : undefined
+          }
+          disabled={parentList.disabled}
+          endContent={parentList.disabled ? undefined : <ChevronDown size={14} aria-hidden />}
+        />
+      </Header>
+    </MenuItem>
   ) : null;
 
   const resolvedHeader = parentList ? parentListHeader : header;
@@ -261,23 +289,31 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
     />
   ) : null;
 
-  const menuPositioner = (
-    <Menu.Positioner>
-      <Menu.Content
-        w={width}
-        minW="0"
-        maxW="var(--available-width)"
-        {...sizing.content}
-        maxH="var(--available-height)"
-        display="flex"
-        flexDirection="column"
-        bg="bg"
-        gap="0"
-        p="0"
+  return (
+    <Menu
+      controller={controller}
+      open={scope.open}
+      container={portalled ? (portalContainer?.current ?? scopeContainer) : null}
+      onOpenChange={(nextOpen, details) => {
+        if (!nextOpen && details.reason === "focus-out") {
+          onFocusOutside?.({ preventDefault: details.cancel, originalEvent: details.event });
+        }
+        if (!details.canceled) scope.onOpenChange?.({ open: nextOpen });
+      }}
+    >
+      {isValidElement(trigger) ? <MenuTrigger render={trigger} /> : <MenuTrigger>{trigger}</MenuTrigger>}
+      <MenuContent
+        ref={contentRef}
+        className="pstdio-searchable-menu"
+        side={side}
+        align={align}
+        sideOffset={positioning?.gutter}
+        keepMounted={!lazyMount}
+        style={{ width: menuWidth, ...sizing.content }}
       >
         {resolvedHeader}
         {searchInput}
-        {shouldShowSeparator ? <Menu.Separator margin="0" /> : null}
+        {shouldShowSeparator ? <MenuSeparator style={{ margin: 0 }} /> : null}
         <ScrollArea
           data-testid={config.contentTestId}
           viewportProps={{ style: { overscrollBehavior: "contain" } }}
@@ -285,28 +321,17 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
         >
           {filteredItems.length > 0
             ? filteredItems.map((item) => (
-                <SearchableMenuRow key={item.id} item={item} multiple={multiple && !isShowingParent} />
+                <SearchableMenuRow
+                  key={item.id}
+                  item={item}
+                  multiple={multiple && !isShowingParent}
+                  closeOnSelect={config.closeOnSelect}
+                  onSelect={() => selectItem(item)}
+                />
               ))
-            : config.emptyState}
+            : emptyStateForMenu(config.emptyState)}
         </ScrollArea>
-      </Menu.Content>
-    </Menu.Positioner>
-  );
-
-  return (
-    <Menu.Root
-      lazyMount={lazyMount}
-      closeOnSelect={config.closeOnSelect}
-      open={open}
-      positioning={positioning}
-      onOpenChange={handleOpenChange}
-      onFocusOutside={onFocusOutside}
-      onSelect={hasParentList ? handleMenuItemSelect : undefined}
-    >
-      <Menu.Trigger asChild>{trigger}</Menu.Trigger>
-      <Portal disabled={!portalled} container={portalContainer}>
-        {menuPositioner}
-      </Portal>
-    </Menu.Root>
+      </MenuContent>
+    </Menu>
   );
 };

@@ -1,34 +1,44 @@
-import { Box, Icon, Text } from "@chakra-ui/react";
+import { MenuCheckboxItem, MenuItem } from "@ui-sdk/react/menu";
 import { Check } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ElementType, ReactNode } from "react";
 import { ListRow } from "@/components/list-row/list-row";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 import type { SearchableMenuItem } from "./searchable-menu";
+import "./searchable-menu.css";
 
 interface SearchableMenuRowProps {
   item: SearchableMenuItem;
   multiple: boolean;
+  closeOnSelect: boolean;
+  onSelect(): void;
 }
 
+const ItemIcon = ({ icon: Icon, compact, color }: { icon: ElementType; compact: boolean; color?: string }) => (
+  <span
+    className="pstdio-searchable-menu-item-icon"
+    style={{ width: compact ? 12 : 14, color: semanticUiColor(color ?? "fg.muted") }}
+    aria-hidden
+  >
+    <Icon />
+  </span>
+);
+
 export const SearchableMenuRow = (props: SearchableMenuRowProps) => {
-  const { item, multiple } = props;
-  const iconSize = item.variant === "compact" ? "3" : "3.5";
-  let endContent: ReactNode = multiple ? (
+  const { item, multiple, closeOnSelect, onSelect } = props;
+  const icon = item.icon ? (
+    <ItemIcon icon={item.icon} compact={item.variant === "compact"} color={item.iconColor} />
+  ) : null;
+  const checkmark = item.isSelected ? <Check size={14} aria-hidden /> : null;
+  const endContent: ReactNode = multiple ? (
     <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
       {item.secondaryLabel}
-      {item.isSelected ? <Icon as={Check} boxSize="3.5" /> : null}
+      {checkmark}
     </div>
-  ) : undefined;
-  if (!multiple && item.isSelected) endContent = <Icon as={Check} boxSize="3.5" />;
+  ) : (
+    checkmark
+  );
   const content = (
-    <Box
-      bg="transparent"
-      h="auto"
-      p="0"
-      _hover={{ bg: "transparent" }}
-      _focus={{ bg: "transparent" }}
-      _active={{ bg: "transparent" }}
-    >
+    <div className="pstdio-searchable-menu-item">
       <ListRow
         asChild
         id={item.id}
@@ -40,39 +50,38 @@ export const SearchableMenuRow = (props: SearchableMenuRowProps) => {
         label={
           multiple ? (
             <div className="pstdio-row" style={{ minWidth: 0, gap: "var(--pstdio-space-md)" }}>
-              {item.icon ? <Icon as={item.icon} boxSize={iconSize} color={item.iconColor ?? "fg.muted"} /> : null}
-              <Text textStyle="label/S/regular" truncate>
-                {item.label}
-              </Text>
+              {icon}
+              <span className="pstdio-searchable-menu-item-label">{item.label}</span>
             </div>
           ) : (
             item.label
           )
         }
-        icon={
-          !multiple && item.icon ? (
-            <Icon as={item.icon} boxSize={iconSize} color={item.iconColor ?? "fg.muted"} />
-          ) : undefined
-        }
+        icon={multiple ? undefined : icon}
         endContent={endContent}
       />
-    </Box>
+    </div>
   );
   if (multiple)
     return (
-      <Menu.CheckboxItem
+      <MenuCheckboxItem
         value={item.id}
+        label={item.label}
         checked={Boolean(item.isSelected)}
         disabled={item.isDisabled}
-        onCheckedChange={item.onSelect}
-        asChild
-      >
-        {content}
-      </Menu.CheckboxItem>
+        onCheckedChange={onSelect}
+        closeOnSelect={closeOnSelect}
+        render={content}
+      />
     );
   return (
-    <Menu.Item value={item.id} disabled={item.isDisabled} onSelect={item.onSelect} asChild>
-      {content}
-    </Menu.Item>
+    <MenuItem
+      value={item.id}
+      label={item.label}
+      disabled={item.isDisabled}
+      onSelect={onSelect}
+      closeOnSelect={closeOnSelect}
+      render={content}
+    />
   );
 };

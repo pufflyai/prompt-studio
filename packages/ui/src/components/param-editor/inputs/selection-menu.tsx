@@ -193,11 +193,7 @@ export const SelectionMenu = (props: SelectionMenuProps) => {
         searchPlaceholder={searchPlaceholder}
         multiple={multiSelect}
         closeOnSelect={!multiSelect}
-        emptyState={
-          <Menu.Item value="empty" disabled asChild>
-            <ListRow asChild variant="full-width" id="empty" label={emptyText} disabled />
-          </Menu.Item>
-        }
+        emptyState={<ListRow asChild variant="full-width" id="empty" label={emptyText} disabled />}
         parentList={
           group
             ? {
@@ -218,15 +214,13 @@ export const SelectionMenu = (props: SelectionMenuProps) => {
                 showSearch: group.searchable,
                 searchPlaceholder: group.searchPlaceholder ?? `Search ${group.name.toLowerCase()}…`,
                 emptyState: (
-                  <Menu.Item value="group-empty" disabled asChild>
-                    <ListRow
-                      asChild
-                      variant="full-width"
-                      id="group-empty"
-                      label={group.emptyText ?? `No ${group.name.toLowerCase()} found`}
-                      disabled
-                    />
-                  </Menu.Item>
+                  <ListRow
+                    asChild
+                    variant="full-width"
+                    id="group-empty"
+                    label={group.emptyText ?? `No ${group.name.toLowerCase()} found`}
+                    disabled
+                  />
                 ),
                 onSelect: (item) => {
                   if (!disabled) onGroupChange?.(item.id);

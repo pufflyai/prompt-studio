@@ -1,5 +1,4 @@
 import { SearchableMenu } from "@/components/overlays/searchable-menu";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { ActionIconButton } from "./action-icon-button";
 import { ListRow } from "./list-row";
 import type { ListRowAction } from "./list-row.types";
@@ -29,11 +28,7 @@ export const SearchableActionMenu = (props: SearchableActionMenuProps) => {
       }
       items={items}
       searchPlaceholder={action.searchPlaceholder ?? "Search..."}
-      emptyState={
-        <Menu.Item value="empty" asChild>
-          <ListRow asChild variant="full-width" label={action.emptyMenuLabel ?? "No results found"} disabled />
-        </Menu.Item>
-      }
+      emptyState={<ListRow asChild variant="full-width" label={action.emptyMenuLabel ?? "No results found"} disabled />}
       onFocusOutside={(event) => event.preventDefault()}
     />
   );
