@@ -27,12 +27,12 @@ const hasHiddenTrackedFiles = async (root: string) => {
     });
 };
 
-const hasIntactCheckout = async (root: string, branchRef: string) => {
+const hasIntactCheckout = async (root: string, branchRef: string, verifyFiles: boolean) => {
   try {
     const [top, ref, deleted] = await Promise.all([
       git(root, ["rev-parse", "--show-toplevel"]),
       git(root, ["symbolic-ref", "-q", "HEAD"]),
-      git(root, ["diff", "--name-only", "--diff-filter=D", "HEAD"]),
+      verifyFiles ? git(root, ["diff", "--name-only", "--diff-filter=D", "HEAD"]) : Promise.resolve(""),
     ]);
     return ref === branchRef && !deleted && (await canonicalWorkspacePath(top)) === root;
   } catch {
@@ -45,8 +45,9 @@ const restoreIntactCheckout = async (
   workspace: WorkspaceRecord,
   root: string,
   branchRef: string,
+  verifyFiles: boolean,
 ) => {
-  if (!(await hasIntactCheckout(root, branchRef))) return;
+  if (!(await hasIntactCheckout(root, branchRef, verifyFiles))) return;
   await deps.workspaceService.updateProviderProjection(workspace.id, {
     provider_state: "ready",
     provider_error_json: isMergeCleanupPending(workspace) ? null : workspace.provider_error_json,
@@ -138,15 +139,17 @@ export const removeMergedWorktree = async (
     });
     if (!marked) throw new Error("Could not record pending workspace merge cleanup.");
   }
+  let removalStarted = false;
   try {
     if (!(await workspaceMergeOnTarget(repo, merged)))
       throw new Error("The squash commit is no longer on the target branch.");
     // Scan after the other callbacks. Git checks tracked and untracked
     // changes again as part of its non-forced removal.
     await checkWorkspace();
+    removalStarted = true;
     await removeWorktree();
   } catch (error) {
-    await restoreIntactCheckout(deps, current, ownedPath, branchRef);
+    await restoreIntactCheckout(deps, current, ownedPath, branchRef, pending || removalStarted);
     throw error;
   }
   return true;
@@ -163,7 +166,6 @@ export const removeMergedBranch = async (merged: {
   const branchRef = `refs/heads/${branch}`;
   const checkedOut = async () =>
     (await git(repo, ["worktree", "list", "--porcelain"])).split("\n").includes(`branch ${branchRef}`);
-  if (await checkedOut()) throw new Error("The workspace branch is checked out in another folder.");
   const present = await git(repo, ["show-ref", "--verify", "--quiet", branchRef]).then(
     () => true,
     (error: unknown) => {
@@ -171,6 +173,13 @@ export const removeMergedBranch = async (merged: {
       throw error;
     },
   );
+  if (await checkedOut()) {
+    if (!present)
+      throw new Error(
+        "Another checkout points to the missing source branch. Reconcile it using the recorded source SHA.",
+      );
+    throw new Error("The workspace branch is checked out in another folder.");
+  }
   if (!present) return;
   const targetTip = await git(repo, ["rev-parse", "--verify", merged.targetRef]);
   if (!(await workspaceMergeOnTarget(repo, { ...merged, targetRef: targetTip })))
