@@ -310,7 +310,7 @@ test("replays a commit when Git advanced the target before receipt finalization"
   }
 });
 
-test("keeps unrelated changes staged by a failing hook", async () => {
+test("keeps unrelated changes staged independently during a successful Git hook", async () => {
   const { repo, workspace } = await newWorkspace("failed-hook");
   await writeFile(join(repo, "unrelated.txt"), "original\n");
   await git(repo, ["add", "unrelated.txt"]);
@@ -321,7 +321,7 @@ test("keeps unrelated changes staged by a failing hook", async () => {
   await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
   await writeFile(
     join(repo, ".git", "hooks", "pre-commit"),
-    "#!/bin/sh\nprintf 'keep me\\n' > unrelated.txt\ngit add unrelated.txt\nexit 1\n",
+    "#!/bin/sh\nprintf 'keep me\\n' > unrelated.txt\nunset GIT_INDEX_FILE\ngit add unrelated.txt\n",
     { mode: 0o755 },
   );
 
@@ -370,4 +370,71 @@ test("keeps the source and suppresses delivery if a post-commit hook removes the
   });
   expect(await git(repo, ["rev-parse", "HEAD"])).toBe(originalTarget);
   expect(await git(repo, ["rev-parse", workspace.branch])).toBe(sourceSha);
+});
+
+test("uses the current target branch's Git merge options", async () => {
+  const { repo, workspace } = await newWorkspace("merge-options");
+  await git(repo, ["config", "branch.main.mergeOptions", "-Xours"]);
+  await writeFile(join(repo, "file.txt"), "target\n");
+  await git(repo, ["add", "file.txt"]);
+  await git(repo, ["commit", "-m", "Target change"]);
+  await writeFile(join(workspace.root_path, "file.txt"), "workspace\n");
+  await writeFile(join(workspace.root_path, "other.txt"), "workspace contribution\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(response.status).toBe(200);
+  expect(await readFile(join(repo, "file.txt"), "utf8")).toBe("target\n");
+  expect(await readFile(join(repo, "other.txt"), "utf8")).toBe("workspace contribution\n");
+});
+
+test("refuses to overwrite the target checkout's ignored content", async () => {
+  const { repo, workspace } = await newWorkspace("target-ignored");
+  await writeFile(join(repo, ".gitignore"), "private.txt\n");
+  await git(repo, ["add", ".gitignore"]);
+  await git(repo, ["commit", "-m", "Ignore a local file"]);
+  const before = await git(repo, ["rev-parse", "HEAD"]);
+  await writeFile(join(repo, "private.txt"), "Keep this local file");
+  await writeFile(join(workspace.root_path, "private.txt"), "Workspace candidate");
+  await git(workspace.root_path, ["add", "-f", "private.txt"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(response.status).toBe(409);
+  expect(await git(repo, ["rev-parse", "HEAD"])).toBe(before);
+  expect(await readFile(join(repo, "private.txt"), "utf8")).toBe("Keep this local file");
+});
+
+test("fences source deletion against a concurrent target ref update", async () => {
+  const { repo, workspace } = await newWorkspace("guarded-source-delete");
+  const originalTarget = await git(repo, ["rev-parse", "HEAD"]);
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  await writeFile(
+    join(repo, ".git", "hooks", "reference-transaction"),
+    `#!/bin/sh
+[ "$1" = prepared ] || exit 0
+while read -r old new ref; do
+  [ "$ref" = "refs/heads/${workspace.branch}" ] || continue
+  git update-ref --no-deref refs/heads/main ${originalTarget} 2>/dev/null
+  printf '%s' "$?" > .git/rewind-result
+done
+`,
+    { mode: 0o755 },
+  );
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    cleanup: { status: "succeeded" },
+    event: { status: "succeeded" },
+    commitSha: await git(repo, ["rev-parse", "HEAD"]),
+  });
+  expect(await git(repo, ["rev-parse", "HEAD"])).not.toBe(originalTarget);
+  expect(await readFile(join(repo, ".git", "rewind-result"), "utf8")).not.toBe("0");
 });

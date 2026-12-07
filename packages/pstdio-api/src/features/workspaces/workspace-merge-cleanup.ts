@@ -70,8 +70,11 @@ export const removeMergedWorktree = async (
   if (checkouts.split("\n").includes(`branch ${branchRef}`)) {
     throw new Error("The workspace branch is checked out in another folder.");
   }
-  if (!(await workspaceMergeOnTarget(repo, merged)))
+  const targetTip = await git(repo, ["rev-parse", "--verify", merged.targetRef]);
+  if (!(await workspaceMergeOnTarget(repo, { ...merged, targetRef: targetTip })))
     throw new Error("The squash commit is no longer on the target branch.");
-  await git(repo, ["update-ref", "--no-deref", "-d", branchRef, sourceSha]);
+  await git(repo, ["update-ref", "--no-deref", "--stdin"], {
+    stdin: `verify ${merged.targetRef} ${targetTip}\ndelete ${branchRef} ${sourceSha}\n`,
+  });
   return true;
 };

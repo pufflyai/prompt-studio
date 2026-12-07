@@ -74,7 +74,9 @@ export const requireGitExecutable = () => {
   return executable;
 };
 
-export const gitBytes = (cwd: string, args: string[], signal?: AbortSignal) =>
+type GitOptions = { env?: Record<string, string>; stdin?: string };
+
+export const gitBytes = (cwd: string, args: string[], signal?: AbortSignal, options?: GitOptions) =>
   new Promise<Buffer>((resolve, reject) => {
     signal?.throwIfAborted();
     const abort = () => child.kill();
@@ -82,7 +84,13 @@ export const gitBytes = (cwd: string, args: string[], signal?: AbortSignal) =>
     const child = execFile(
       requireGitExecutable(),
       args,
-      { cwd, encoding: "buffer", maxBuffer: Number.POSITIVE_INFINITY, windowsHide: true },
+      {
+        cwd,
+        encoding: "buffer",
+        maxBuffer: Number.POSITIVE_INFINITY,
+        windowsHide: true,
+        env: options?.env ? { ...process.env, ...options.env } : undefined,
+      },
       (error, stdout, stderr) => {
         signal?.removeEventListener("abort", abort);
         if (signal?.aborted) {
@@ -98,12 +106,17 @@ export const gitBytes = (cwd: string, args: string[], signal?: AbortSignal) =>
         resolve(stdout);
       },
     );
+    if (options?.stdin !== undefined) {
+      child.stdin?.on("error", () => {});
+      child.stdin?.end(options.stdin);
+    }
     // execFile's completion drains the actual child and pipes before releasing the caller.
     signal?.addEventListener("abort", abort, { once: true });
     if (signal?.aborted) abort();
   });
 
-export const git = async (cwd: string, args: string[]) => (await gitBytes(cwd, args)).toString().trim();
+export const git = async (cwd: string, args: string[], options?: GitOptions) =>
+  (await gitBytes(cwd, args, undefined, options)).toString().trim();
 
 export const isGitAvailable = async () => {
   try {
