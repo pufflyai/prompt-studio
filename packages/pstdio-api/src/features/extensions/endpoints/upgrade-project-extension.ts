@@ -12,6 +12,7 @@ import { ExtensionRuntimeLoadFailedError } from "../project-extension-runtime-sn
 import {
   completeUpgradeActivation,
   extensionSourceKey,
+  isUpgradeActivated,
   pendingUpgradeActivation,
   prepareUpgradeActivation,
 } from "../upgrade-activation";
@@ -71,6 +72,12 @@ export const upgradeInstance = async (
   if (!before) return null;
   const pending = await pendingUpgradeActivation(deps, projectId, before);
   if (pending) {
+    if (!isUpgradeActivated(deps.extensionRuntimeCatalog.readPublishedSnapshot(projectId), before))
+      deps.extensionRuntimeCatalog.invalidate({
+        projectId,
+        sourcePath: before.installedSource.source_path,
+        reason: "source_reloaded",
+      });
     await completeUpgradeActivation(deps, projectId, before, pending.operation, pending.workspaceRefresh);
     return {
       changed: false,

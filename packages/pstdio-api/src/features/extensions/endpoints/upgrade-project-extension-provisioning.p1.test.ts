@@ -16,6 +16,7 @@ const requestUpgrade = async (input: {
   staleRuntime?: boolean;
   retryActivation?: boolean;
   alreadyRegistered?: boolean;
+  missingRuntime?: boolean;
 }) => {
   let provisions = 0;
   let reads = 0;
@@ -51,6 +52,11 @@ const requestUpgrade = async (input: {
     enabled: input.enabled ?? true,
     config_json: {},
   };
+  const current = () => ({
+    instance: { ...instance, enabled: upgraded ? (input.enabledAfter ?? instance.enabled) : instance.enabled },
+    installedSource:
+      upgraded && input.replacedDuringUpgrade ? { ...installedSource, source_hash: "replacement" } : installedSource,
+  });
   const app = new OpenAPIHono<AppBindings>();
   app.openapi(
     upgradeProjectExtensionRoute,
@@ -67,13 +73,7 @@ const requestUpgrade = async (input: {
         },
       },
       extensionService: {
-        getProjectExtensionInstance: async () => ({
-          instance: { ...instance, enabled: upgraded ? (input.enabledAfter ?? instance.enabled) : instance.enabled },
-          installedSource:
-            upgraded && input.replacedDuringUpgrade
-              ? { ...installedSource, source_hash: "replacement" }
-              : installedSource,
-        }),
+        getProjectExtensionInstance: async () => current(),
       },
       extensionUpgradeService: {
         upgrade: async () => {
@@ -87,11 +87,25 @@ const requestUpgrade = async (input: {
         },
       },
       extensionRuntimeCatalog: {
+        readPublishedSnapshot: () => null,
+        invalidate: () => {},
         ensureReady: async () => {
           readinessChecks++;
           return {
             stale: input.staleRuntime && readinessChecks === 1 ? { code: "extension_runtime_load_failed" } : null,
-            runtime: { diagnostics: [] },
+            enabledSources: [current()],
+            runtime: {
+              diagnostics: [],
+              extensions: input.missingRuntime
+                ? []
+                : [
+                    {
+                      id: installedSource.extension_id,
+                      version: installedSource.version,
+                      sourcePath: `${installedSource.source_path}/extension.ts`,
+                    },
+                  ],
+            },
           };
         },
         getSourcesRuntime: async () => {
@@ -114,9 +128,10 @@ const requestUpgrade = async (input: {
     } as never),
   );
   const response = await app.request("/projects/project/extensions/instance/upgrade", { method: "POST" });
-  if (input.staleRuntime) {
+  if (input.staleRuntime || input.missingRuntime) {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: "extension_runtime_load_failed" });
+    expect(activation).not.toBeNull();
     if (input.retryActivation) {
       expect(provisions).toBe(0);
       const retried = await app.request("/projects/project/extensions/instance/upgrade", { method: "POST" });
@@ -176,4 +191,8 @@ test("reports a registered source that fails runtime activation and rechecks an 
 
 test("can reconcile an already registered release on the first request after a restart", async () => {
   expect(await requestUpgrade({ alreadyRegistered: true, sourceKind: "git" })).toBe(1);
+});
+
+test("keeps a registered recovery visible when a cold runtime could not load its source", async () => {
+  expect(await requestUpgrade({ alreadyRegistered: true, sourceKind: "git", missingRuntime: true })).toBe(0);
 });

@@ -1,7 +1,13 @@
+import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { z } from "zod";
-import { scheduleProjectWorkspaceProvisioning } from "../workspaces/provision-coordinator";
+import { apiLogger } from "../../lib/logger";
+import { provisionProjectWorkspaces } from "../workspaces/provision-coordinator";
 import type { ExtensionsRouteDeps } from "./deps";
-import { ExtensionRuntimeLoadFailedError } from "./project-extension-runtime-snapshot";
+import {
+  ExtensionRuntimeLoadFailedError,
+  type ProjectExtensionRuntimeSnapshot,
+  resolveEnabledSourceForRecord,
+} from "./project-extension-runtime-snapshot";
 
 type Instance = NonNullable<
   Awaited<ReturnType<ExtensionsRouteDeps["extensionService"]["getProjectExtensionInstance"]>>
@@ -16,6 +22,7 @@ const activationRecord = z.object({
 type ActivationRecord = z.infer<typeof activationRecord>;
 
 const owner = (projectId: string) => ({ scope: "project" as const, scope_id: projectId, extension_id: "pstdio" });
+const refreshing = new Set<string>();
 const keyPrefix = "extension-upgrade-activation:";
 const keyFor = (projectId: string, instanceId: string) => ({ ...owner(projectId), key: keyPrefix + instanceId });
 
@@ -25,7 +32,7 @@ export const extensionSourceKey = (source: Source) =>
 const parseRecord = (record: unknown) => activationRecord.safeParse(record).data;
 
 const isPending = (current: Instance, record?: ActivationRecord) => {
-  if (!current.instance.enabled || !record) return false;
+  if (!current.instance.enabled || !record || refreshing.has(record.operation)) return false;
   const source = extensionSourceKey(current.installedSource);
   return record.stage === "registered" ? record.source === source : record.source !== source;
 };
@@ -61,6 +68,21 @@ export const prepareUpgradeActivation = async (deps: ExtensionsRouteDeps, projec
   return pending.operation;
 };
 
+export const isUpgradeActivated = (snapshot: ProjectExtensionRuntimeSnapshot | null, current: Instance) => {
+  if (!snapshot || snapshot.stale) return false;
+  const extensionId = canonicalExtensionId(current.installedSource.extension_id);
+  const loaded = snapshot.runtime.extensions.find(({ id }) => id === extensionId);
+  if (!loaded || (current.installedSource.version && current.installedSource.version !== loaded.version)) return false;
+  const owner = resolveEnabledSourceForRecord(loaded.sourcePath, snapshot.enabledSources, snapshot.runtime.extensions);
+  return (
+    owner?.instance.id === current.instance.id &&
+    extensionSourceKey(owner.installedSource) === extensionSourceKey(current.installedSource) &&
+    !snapshot.runtime.diagnostics.some(
+      (diagnostic) => diagnostic.severity === "error" && diagnostic.extensionId === extensionId,
+    )
+  );
+};
+
 export const completeUpgradeActivation = async (
   deps: ExtensionsRouteDeps,
   projectId: string,
@@ -81,19 +103,25 @@ export const completeUpgradeActivation = async (
   };
   await writeRecord(deps, projectId, current.instance.id, pending);
   const snapshot = await deps.extensionRuntimeCatalog.ensureReady(projectId);
-  const fault = snapshot.runtime.diagnostics.find(
-    ({ severity, extensionId }) => severity === "error" && extensionId === current.installedSource.extension_id,
-  );
-  if (snapshot.stale || fault) throw new ExtensionRuntimeLoadFailedError(projectId, fault?.message);
+  if (!isUpgradeActivated(snapshot, current))
+    throw new ExtensionRuntimeLoadFailedError(projectId, new Error("The requested source was not published."));
 
+  const clearRecord = async () => {
+    const latest = parseRecord((await deps.preferencesDBService.get(key))?.value);
+    if (latest?.operation === operation) await deps.preferencesDBService.remove(key);
+  };
+  if (!pending.workspaceRefresh) {
+    await clearRecord();
+    return;
+  }
   const attached = await deps.extensionService.getProjectExtensionInstance(projectId, current.instance.id);
-  const latest = parseRecord((await deps.preferencesDBService.get(key))?.value);
-  if (latest?.operation !== operation) return;
-  if (
-    pending.workspaceRefresh &&
-    attached?.instance.enabled &&
-    extensionSourceKey(attached.installedSource) === pending.source
-  )
-    scheduleProjectWorkspaceProvisioning(deps, projectId);
-  await deps.preferencesDBService.remove(key);
+  if (!attached?.instance.enabled || extensionSourceKey(attached.installedSource) !== pending.source) {
+    await clearRecord();
+    return;
+  }
+  refreshing.add(operation);
+  void provisionProjectWorkspaces(deps, projectId)
+    .then(clearRecord)
+    .catch((err) => apiLogger.warn({ err, project_id: projectId }, "Workspace setup failed after extension activation"))
+    .finally(() => refreshing.delete(operation));
 };
