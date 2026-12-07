@@ -1,0 +1,33 @@
+.visualization-frame {
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 48rem;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+
+  & > h2 {
+    margin: 0;
+    padding: var(--pstdio-space-md);
+    font-size: var(--pstdio-font-heading);
+    font-weight: 500;
+  }
+}
+
+.visualization-examples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-inline-size: 56rem;
+  padding: var(--pstdio-space-md);
+  gap: var(--pstdio-space-md);
+}
+
+.visualization-example-title {
+  margin: 0;
+  font-size: var(--ui-font-size);
+  font-weight: 500;
+}
+
+.visualization-span-columns {
+  grid-column: 1 / -1;
+}

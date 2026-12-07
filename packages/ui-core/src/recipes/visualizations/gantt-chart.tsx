@@ -195,6 +195,7 @@ export function GanttChart(props: GanttChartProps) {
   return (
     <div
       className="pstdio-gantt"
+      data-gantt
       style={
         {
           "--gantt-top": `${labelLayout.top}px`,

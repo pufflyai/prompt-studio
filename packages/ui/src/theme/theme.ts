@@ -6,7 +6,6 @@ import { durations, easings } from "./primitives/motion";
 import { borderWidths, radii, sizes, spacing } from "./primitives/sizes";
 import { badgeRecipe } from "./recipes/badge";
 import { buttonRecipe } from "./recipes/button";
-import { chartRecipe } from "./recipes/chart";
 import { colorPickerSlotRecipe } from "./recipes/color-picker";
 import { dialogSlotRecipe } from "./recipes/dialog";
 import { dividerRecipe } from "./recipes/divider";
@@ -90,7 +89,6 @@ const config = defineConfig({
     },
     slotRecipes: {
       statusBar: statusBarSlotRecipe,
-      chart: chartRecipe,
       tag: tagSlotRecipe,
       windowTitleBar: windowTitleBarRecipe,
       windowTabs: windowTabsRecipe,

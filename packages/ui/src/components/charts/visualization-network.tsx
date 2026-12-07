@@ -2,7 +2,7 @@ import { defineChart, dot, link, text } from "@tanstack/charts";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
-import { Chart, chartColor } from "./chart";
+import { Chart, chartColor } from "./index";
 import { edges, nodes } from "./visualization-data";
 import { VisualizationExample as Example } from "./visualization-example";
 

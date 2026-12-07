@@ -1,13 +1,11 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { chartGeometry } from "@pstdio/ui-core/visualizations";
 import { barY, defineChart, dot, lineY } from "@tanstack/charts";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
-import { chartGeometry } from "@/theme/primitives/chart";
 import { DataTableStatChart } from "../data-table/data-table-stat-chart";
-import { Chart } from "./chart";
-import { GanttChart } from "./gantt-chart";
 import { GanttDemo } from "./gantt-demo";
+import { Chart, GanttChart } from "./index";
 
 const values = [
   { day: "Mon", count: 8 },
@@ -22,11 +20,11 @@ export default {
     "Shared TanStack charts with semantic colors, tooltips, and keyboard focus. Compare light, dark, and custom themes.",
 };
 export const BarsAndLines = () => (
-  <Stack gap="md" w="full" maxW="4xl">
-    <Text textStyle="label/S/medium">Weekly activity</Text>
+  <div className="pstdio-stack" style={{ width: "100%", maxWidth: "56rem" }}>
+    <p>Weekly activity</p>
     <Chart
       ariaLabel="Tickets completed per day"
-      height="xs"
+      height="20rem"
       definition={defineChart(
         {
           marks: [barY(values, { radius: { end: chartGeometry.barRadius }, x: "day", y: "count" })],
@@ -37,7 +35,7 @@ export const BarsAndLines = () => (
     />
     <Chart
       ariaLabel="Activity trend"
-      height="xs"
+      height="20rem"
       definition={defineChart(
         {
           marks: [lineY(values, { x: "day", y: "count" }), dot(values, { x: "day", y: "count" })],
@@ -46,7 +44,7 @@ export const BarsAndLines = () => (
         { tooltip: { use: tooltip } },
       )}
     />
-  </Stack>
+  </div>
 );
 export const GanttDependencies = () => <GanttDemo />;
 export const Statistics = () => (

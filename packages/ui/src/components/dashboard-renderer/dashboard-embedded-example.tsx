@@ -1,9 +1,9 @@
 import { Button, HStack, Text } from "@chakra-ui/react";
+import { Chart, chartColor } from "@pstdio/ui-core/visualizations";
 import { defineChart, lineY, ruleX } from "@tanstack/charts";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { useRef, useState } from "react";
-import { Chart, chartColor } from "@/components/charts/chart";
 import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
 import { DashboardRenderer } from "./dashboard-renderer";

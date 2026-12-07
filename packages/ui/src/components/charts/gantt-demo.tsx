@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { GanttChart } from "./gantt-chart";
+import { GanttChart } from "./index";
 import { galleryMilestones, galleryTasks } from "./visualization-data";
 export const GanttDemo = () => {
   const [selectedId, setSelectedId] = useState<string>();

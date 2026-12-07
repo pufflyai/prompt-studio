@@ -2,7 +2,7 @@ import { colorLegend, defineChart, waffleY } from "@tanstack/charts";
 import { pie, polar, radialArc, radialText } from "@tanstack/charts/polar";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
-import { Chart, chartColor, chartPalette } from "./chart";
+import { Chart, chartColor, chartPalette } from "./index";
 import { parts } from "./visualization-data";
 import { VisualizationExample as Example } from "./visualization-example";
 

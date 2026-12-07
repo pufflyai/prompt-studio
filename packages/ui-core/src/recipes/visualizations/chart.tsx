@@ -72,7 +72,7 @@ export function Chart<T, X extends ChartValue = ChartValue, Y extends ChartValue
         }
       : { ...definition, theme: { ...theme, ...definition.theme } };
   return (
-    <div className="pstdio-chart" data-pstdio-chart style={{ height }}>
+    <div className="pstdio-chart" data-pstdio-chart style={{ height: height === "full" ? "100%" : height }}>
       <TanStackChart
         {...rest}
         definition={themed}

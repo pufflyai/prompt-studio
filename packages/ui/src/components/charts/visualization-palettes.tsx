@@ -1,9 +1,9 @@
+import { chartGeometry } from "@pstdio/ui-core/visualizations";
 import { barY, cell, defineChart } from "@tanstack/charts";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
-import { chartGeometry } from "@/theme/primitives/chart";
-import { Chart, chartColor, chartPalette } from "./chart";
+import { Chart, chartColor, chartPalette } from "./index";
 import { VisualizationExample as Example } from "./visualization-example";
 
 const options = { keyboard: true, tooltip: { use: tooltip } };

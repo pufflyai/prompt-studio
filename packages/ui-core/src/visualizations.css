@@ -1,13 +1,18 @@
 .pstdio-chart {
   min-inline-size: 0;
+  min-block-size: 0;
   inline-size: 100%;
-  color: var(--ui-foreground);
+  color: var(--pstdio-vis-text-primary, var(--ui-foreground));
   font-size: var(--pstdio-font-caption);
   --ts-chart-focus-fill: var(--ui-background);
   --ts-chart-crosshair-label-halo: var(--ui-background);
   --ts-chart-tooltip-background: var(--ui-background);
-  --ts-chart-tooltip-color: var(--ui-foreground);
+  --ts-chart-tooltip-color: var(--pstdio-vis-text-primary, var(--ui-foreground));
   --ts-chart-tooltip-border: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  --ts-chart-tooltip-border-radius: var(--ui-radius);
+  --ts-chart-tooltip-shadow: none;
+  --ts-chart-tooltip-active-row-background: var(--pstdio-surface-hover);
+  --ts-chart-tooltip-active-row-shadow: none;
   --ts-chart-tooltip-padding: var(--pstdio-space-xs) var(--pstdio-space-sm);
 
   & svg text {
@@ -18,8 +23,9 @@
 
 .pstdio-chart-tooltip {
   background: var(--ui-background);
-  color: var(--ui-foreground);
+  color: var(--ts-chart-tooltip-color);
   border: var(--ts-chart-tooltip-border);
+  border-radius: var(--ts-chart-tooltip-border-radius);
   padding: var(--ts-chart-tooltip-padding);
 }
 
@@ -61,6 +67,15 @@
     font: inherit;
     text-align: start;
     cursor: pointer;
+
+    &:hover {
+      color: var(--ui-primary);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ui-ring);
+      outline-offset: 2px;
+    }
   }
 }
 

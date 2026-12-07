@@ -1,4 +1,4 @@
-import { Chart, chartColor } from "@pstdio/ui-core/visualizations";
+import { Chart, chartColor, chartGeometry } from "@pstdio/ui-core/visualizations";
 import {
   barY,
   type ChartTooltipAnchor,
@@ -15,7 +15,6 @@ import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { portal } from "@tanstack/charts/tooltip/portal";
 import { useRef } from "react";
-import { chartGeometry } from "@/theme/primitives/chart";
 import { barColorGroups, dashboardGroupKey, resolveWidgetColor, widgetColorRange } from "./dashboard-colors";
 import { type DashboardDataSource, type DashboardWidget, widgetLabel } from "./dashboard-types";
 

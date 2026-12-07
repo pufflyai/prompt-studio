@@ -2,7 +2,7 @@
 
 Use `Chart` and `GanttChart` from `@pstdio/ui/charts`. This separate entry keeps chart code out of the light root entry. TanStack Charts owns marks, scales, SVG rendering, pointer focus, keyboard navigation, and tooltips; Prompt Studio owns theme integration and application data.
 
-`Chart` accepts a TanStack chart definition. Its shared recipe maps axes, grid, series, focus indicators, and tooltips to `vis.*`, `bg`, and border tokens. Theme changes update the existing chart through CSS variables. Numeric heights are pixels; string heights accept Chakra tokens such as `"xs"` or `"full"`. A full-height chart needs a bounded parent with `minH="0"`.
+`Chart` accepts a TanStack chart definition. Its shared recipe maps axes, grid, series, focus indicators, and tooltips to `vis.*`, `bg`, and border tokens. Theme changes update the chart through CSS variables. Numeric heights are pixels. Use CSS heights such as `"20rem"` and `"100%"`, and put responsive sizing on the parent. A full-height chart needs a bounded parent with `min-height: 0`. Import `@pstdio/ui/style.css` for the shared chart styles.
 
 ```tsx
 import { Chart } from "@pstdio/ui/charts";

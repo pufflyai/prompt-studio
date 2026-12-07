@@ -3,7 +3,7 @@ import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
-import { Chart, chartColor } from "./chart";
+import { Chart, chartColor } from "./index";
 import { activity, series } from "./visualization-data";
 import { VisualizationExample as Example } from "./visualization-example";
 
