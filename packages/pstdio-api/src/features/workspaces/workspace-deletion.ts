@@ -55,6 +55,7 @@ export const deleteWorkspace = (
   workspace: WorkspaceRecord,
   overrides: {
     forget?: boolean;
+    beforeProviderDelete?: (workspace: WorkspaceRecord) => Promise<void>;
     deleteProviderBackedWorkspace?: typeof deleteProviderBackedWorkspace;
     fireExtensionEventAsync?: typeof fireExtensionEventAsync;
   } = {},
@@ -93,6 +94,7 @@ export const deleteWorkspace = (
     }
     if (current.deleted_at) return;
     assertWorkspaceDeleteAllowed(current);
+    await overrides.beforeProviderDelete?.(current);
     const remove = overrides.deleteProviderBackedWorkspace ?? deleteProviderBackedWorkspace;
     const removed = await remove(deps, current);
     await finalizeWorkspaceDelete(deps, current);

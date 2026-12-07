@@ -7,12 +7,15 @@ export const describe = "Squash-merge workspace changes into the current branch"
 
 export const builder = (yargs: Argv) =>
   yargs
-    .option("id", { type: "string", demandOption: true, describe: "Workspace shorthand (e.g. PS-1_A1)" })
-    .option("delete-workspace", { type: "boolean", describe: "Delete workspace after merge" });
+    .option("id", { type: "string", demandOption: true, describe: "Workspace shorthand, or workspace ID for replay" })
+    .option("delete-workspace", { type: "boolean", describe: "Delete workspace after merge" })
+    .option("replay-commit", { type: "string", describe: "Run the merge hooks again for a committed workspace merge" })
+    .conflicts("delete-workspace", "replay-commit");
 
 type MergeArgs = {
   id: string;
   "delete-workspace"?: boolean;
+  "replay-commit"?: string;
 };
 
 type Deps = {
@@ -42,6 +45,7 @@ export const createHandler =
       projectId: config.project_id,
       workspaceShorthand: argv.id,
       deleteAfter: argv["delete-workspace"],
+      ...(argv["replay-commit"] ? { replayCommit: argv["replay-commit"] } : {}),
     });
   };
 
