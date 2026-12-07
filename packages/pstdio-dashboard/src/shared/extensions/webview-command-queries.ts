@@ -1,9 +1,13 @@
 import { type ResourceRef, type WebviewHostProps, workbenchCommands } from "@pstdio/sdk/extensions";
 import type { WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
-import { isWebviewViewerPresented, type WebviewFrameVisibility, waitForWebviewViewer } from "../../workbench/extension-host/bridge/wait-for-webview-viewer";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import type { RuntimeCollections } from "@/lib/sync/collections";
+import {
+  isWebviewViewerPresented,
+  type WebviewFrameVisibility,
+  waitForWebviewViewer,
+} from "../../workbench/extension-host/bridge/wait-for-webview-viewer";
 import { createWebviewCommandQueryAdapter } from "../../workbench/extension-host/bridge/webview-command-queries";
 import { createExtensionSlot } from "../../workbench/extension-host/host/workbench-extension-command";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../workbench/model";

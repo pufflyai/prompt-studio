@@ -1,7 +1,10 @@
 import type { PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
 import type { ExtensionWebviewHostAdapters } from "../../../workbench/extension-host/bridge/extension-webview-host-adapters";
-import { isWorkbenchWebviewReadCommand, runWorkbenchWebviewCommandOperation } from "../../../workbench/extension-host/bridge/webview-command-operations";
 import { captureWebviewPresentation } from "../../../workbench/extension-host/bridge/wait-for-webview-viewer";
+import {
+  isWorkbenchWebviewReadCommand,
+  runWorkbenchWebviewCommandOperation,
+} from "../../../workbench/extension-host/bridge/webview-command-operations";
 import {
   createExtensionSlot,
   executeWorkbenchExtensionCommandResponse,

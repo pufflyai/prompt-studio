@@ -112,6 +112,21 @@ export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   return <ActiveExtensionWebviewFrame key={connection.key} {...props} />;
 };
 
+const BuildingWebviewNotice = () => (
+  <div
+    className="dashboard-row"
+    style={{
+      justifyContent: "center",
+      paddingInline: "var(--pstdio-space-xl)",
+      color: "var(--ui-muted-foreground)",
+    }}
+  >
+    <p className="dashboard-text-small" style={{ fontWeight: 400 }}>
+      Extension view is still building...
+    </p>
+  </div>
+);
+
 const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const owner = getRuntimeCollections();
   const queryScope = useDashboardQueryScope();
@@ -248,20 +263,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
 
   if (!webview.runtimeUrl || !webview.moduleUrl) {
     if (!webview.assetUrl) {
-      return (
-        <div
-          className="dashboard-row"
-          style={{
-            justifyContent: "center",
-            paddingInline: "var(--pstdio-space-xl)",
-            color: "var(--ui-muted-foreground)",
-          }}
-        >
-          <p className="dashboard-text-small" style={{ fontWeight: 400 }}>
-            Extension view is still building...
-          </p>
-        </div>
-      );
+      return <BuildingWebviewNotice />;
     }
 
     return <StaticWebviewSurface key={webviewId} colorScheme={colorScheme} title={frameTitle} webview={webview} />;
