@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,6 +37,8 @@ const start = async (release: { source: "git" | "registry"; ref: string }) => {
   });
   const project = await response.json();
   return {
+    app,
+    root,
     read: () => app.app.request(`/v1/projects/${project.id}/extensions/marketplace/pstdio-reports/contributions`),
     install,
   };
@@ -100,7 +102,25 @@ test("reads only public JSON for the compatible release and never stages an unin
 });
 
 test("shows preview unavailable for a legacy source without preparing its code", async () => {
-  const { read, install } = await start({ source: "git", ref: "pstdio@0.27.0" });
-  expect((await read()).status).toBe(409);
-  expect(install).not.toHaveBeenCalled();
+  const { app, root, read, install } = await start({ source: "git", ref: "pstdio@0.27.0" });
+  const sourcePath = join(root, "other-report-tool");
+  await Bun.write(join(sourcePath, "package.json"), JSON.stringify({ name: "reports" }));
+  await app.deps.extensionService.registerInstalledSource({
+    displayName: "Unrelated reports tool",
+    extensionId: "other.reports",
+    installName: "pstdio-reports",
+    name: "reports",
+    manifest: { id: "other.reports", name: "reports" },
+    sourcePath,
+    sourceKind: "local_path",
+    version: "1.0.0",
+  });
+  const loadRuntime = spyOn(app.deps.extensionRuntimeCatalog, "getSourcesRuntime");
+  try {
+    expect((await read()).status).toBe(409);
+    expect(install).not.toHaveBeenCalled();
+    expect(loadRuntime).not.toHaveBeenCalled();
+  } finally {
+    loadRuntime.mockRestore();
+  }
 });

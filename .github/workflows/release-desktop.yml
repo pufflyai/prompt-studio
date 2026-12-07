@@ -39,8 +39,8 @@ on:
         description: Git revision used to bundle core extension sources (defaults to the tag)
         required: false
         type: string
-      runtime_extension_ref:
-        description: Optional PSX runtime default independent of the bundled Git revision
+      release_channel:
+        description: Release channel used to select the runtime default from the release source
         required: false
         type: string
       harness_smoke:
@@ -178,7 +178,7 @@ jobs:
       # because older nightly tags are deleted.
       PSTDIO_PREBUILD_UPGRADE_TOOLS: ${{ (matrix.target == 'darwin-arm64' || matrix.target == 'linux-x64') && '1' || '0' }}
       PSTDIO_EXTENSION_RELEASE_REF: ${{ inputs.extension_ref || inputs.tag }}
-      PSTDIO_DEFAULT_EXTENSION_RELEASE_REF: ${{ inputs.runtime_extension_ref }}
+      PSTDIO_BUILD_RELEASE_CHANNEL: ${{ inputs.release_channel }}
     strategy:
       fail-fast: false
       matrix:

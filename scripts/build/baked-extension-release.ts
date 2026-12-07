@@ -1,8 +1,14 @@
+// Set in the release source after the deployed pilot. Patch builds inherit the
+// choice from their reviewed stable source.
+const stableRegistryOrigin: string | undefined = undefined;
+
 export const bakedExtensionReleaseRef = (
   bundledRef: string,
   runtimeRef = process.env.PSTDIO_DEFAULT_EXTENSION_RELEASE_REF,
+  channel = process.env.PSTDIO_BUILD_RELEASE_CHANNEL,
+  stableOrigin: string | undefined = stableRegistryOrigin,
 ) => {
-  const ref = runtimeRef?.trim();
+  const ref = runtimeRef?.trim() || (channel === "stable" && stableOrigin ? `psx:${stableOrigin}` : "");
   if (!ref) return bundledRef;
   if (!ref.startsWith("psx:")) throw new Error("The runtime release override must be a PSX URL.");
   const url = new URL(ref.slice(4));

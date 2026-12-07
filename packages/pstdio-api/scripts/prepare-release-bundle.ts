@@ -4,7 +4,7 @@ import { type ExtensionDiagnostic, loadExtensionPackage, normalizeExtensionSourc
 import { packageSha256, readContributionPreview } from "pstdio-extensions/distribution";
 import { installExtensionSource } from "../src/features/extensions/install-extension-source";
 import { exportPreparedReleaseBundle } from "../src/features/extensions/prepared-release-bundle";
-import { assembleAvailableExtensionMetadata } from "../src/features/extensions/workbench-metadata-assembly";
+import { assembleReleaseExtensionMetadata } from "../src/features/extensions/workbench-metadata-assembly";
 
 const [source, output, ...artifacts] = Bun.argv.slice(2);
 if (!source || !output || !process.env.PSTDIO_HOME)
@@ -32,7 +32,7 @@ if (artifacts.includes("preview")) {
       `Contribution preview preparation failed: ${runtime.diagnostics.map(({ message }) => message).join("; ")}`,
     );
   const extensionId = loaded.manifest.id;
-  const metadata = assembleAvailableExtensionMetadata({}, runtime, { extensionId, installName: installed.installName });
+  const metadata = assembleReleaseExtensionMetadata(runtime, { extensionId, installName: installed.installName });
   const bytes = new TextEncoder().encode(
     JSON.stringify({
       schemaVersion: 1,

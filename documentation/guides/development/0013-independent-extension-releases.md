@@ -77,14 +77,14 @@ configuration. Never put it in a manifest, image or URL.
 Check the configured HTTPS address at /health and
 /api/pstdio/notes/versions. A host uses the registry when
 `PSTDIO_EXTENSION_RELEASE_REF` is `psx:<registry URL>`. After the deployed pilot
-passes, set the repository variable `PSTDIO_ENABLE_STABLE_PSX` to `true` for the
-next normal stable release. This bakes the production registry URL as the runtime
-default. The build still records a separate Git revision for bundled sources.
-Startup can provision built-in defaults from their bundled sources without a
-registry request. Development source roots and pinned Git refs keep selecting
-repository sources.
+passes, set `stableRegistryOrigin` in `scripts/build/baked-extension-release.ts`
+to the production registry URL in the next normal stable release's source. The
+build keeps a separate Git revision for bundled sources. A patch inherits the
+runtime default from its reviewed stable source. Startup can provision built-in
+defaults from their bundled sources without a registry request. Development
+source roots and pinned Git refs keep selecting repository sources.
 
-Clear the repository variable to restore the release-tag default in a subsequent
+Clear the source setting to restore the release-tag default in a subsequent
 stable release. Existing PSX installs keep their recorded source and remain
 usable offline. Withdraw broken extension releases and publish a new version
 for users already on PSX.
