@@ -1,6 +1,5 @@
 import "./data-table.css";
 
-import { Flex } from "@chakra-ui/react";
 import type { ViewSort } from "@pstdio/sdk/extensions";
 import { getCoreRowModel, type RowSelectionState, useReactTable } from "@tanstack/react-table";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -151,16 +150,7 @@ const DatasetDataTable = (props: DataTableProps) => {
     setSettings({ columnOrder: reorderDataTableColumns(view.orderedColumnKeys, activeColumnId, overColumnId) });
 
   return (
-    <Flex
-      aria-busy={props.page?.loading}
-      direction="column"
-      flex="1"
-      minH="0"
-      minW="0"
-      height="100%"
-      width="100%"
-      overflow="hidden"
-    >
+    <div className="pstdio-data-table" aria-busy={props.page?.loading}>
       <DataTableHeader
         itemLabel={props.itemLabel}
         view={view}
@@ -243,7 +233,7 @@ const DatasetDataTable = (props: DataTableProps) => {
           }}
         />
       ) : null}
-    </Flex>
+    </div>
   );
 };
 

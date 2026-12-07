@@ -29,11 +29,11 @@ test("Session menus share resource actions and switch through the full history",
     // Navigation retains the previous rows while the new owner's first page loads.
     await expect(nav.locator("section[aria-busy]").filter({ visible: true })).toHaveAttribute("aria-busy", "false");
     // Reaching the visible end fetches the next page before scrolling its rows into view.
-    await nav.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
+    await nav.locator('[data-slot="scroll-area-viewport"]').evaluateAll((elements) => {
       for (const element of elements) element.scrollTop = element.scrollHeight;
     });
     await expect(nav.getByRole("option", { name: "History 14", exact: true })).toBeAttached();
-    await nav.locator('[data-scope="scroll-area"][data-part="viewport"]').evaluateAll((elements) => {
+    await nav.locator('[data-slot="scroll-area-viewport"]').evaluateAll((elements) => {
       for (const element of elements) element.scrollTop = element.scrollHeight;
     });
   };

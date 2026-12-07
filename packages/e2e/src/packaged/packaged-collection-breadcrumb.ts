@@ -70,7 +70,7 @@ export const verifyPackagedCollectionBreadcrumb = async (
   expect(
     await modeReturn.evaluate((button) => {
       const navigation = button.closest("section");
-      return navigation?.querySelector('[data-scope="scroll-area"][data-part="viewport"]')?.contains(button);
+      return navigation?.querySelector('[data-slot="scroll-area-viewport"]')?.contains(button);
     }),
   ).toBe(false);
   const search = await sidenav.getByRole("option", { name: "Search", exact: true }).boundingBox();
@@ -82,7 +82,7 @@ export const verifyPackagedCollectionBreadcrumb = async (
         const frames: Array<{ home: number | null; sessions: number | null }> = [];
         const sample = () => {
           const nav = document.querySelector('[data-workbench-region="sidenav"]')!;
-          const leaving = [...nav.querySelectorAll('[role="button"]')].some(
+          const leaving = [...nav.querySelectorAll('button, [role="button"]')].some(
             (row) => row.textContent?.trim() === "Back to project",
           );
           if (!leaving) {

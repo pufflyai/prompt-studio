@@ -1,4 +1,3 @@
-import { Box, Icon, IconButton, Tabs } from "@chakra-ui/react";
 import {
   DndContext,
   type DragOverEvent,
@@ -12,16 +11,24 @@ import {
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Dialog, DialogBackdrop, DialogTitle } from "@ui-sdk/react/dialog";
 import { Input } from "@ui-sdk/react/input";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
+import { Tabs, TabsList } from "@ui-sdk/react/tabs";
 import { Copy, LayersPlus, Pencil, Trash2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
+import { ActionIconButton } from "@/components/list-row/action-icon-button";
 import { handleDialogAcceptShortcut } from "@/components/overlays/dialog-accept-shortcut";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
 import { ScopedDialogContent } from "@/components/overlays/scoped-dialog-content";
-import { ScrollArea } from "@/components/primitives/scroll-area";
-import { Tooltip } from "@/components/primitives/tooltip";
 import { useUiPortalContainer } from "@/utils/ui-scope";
 import { useScopedOpen } from "@/utils/use-scoped-open";
 import "./collection-view-dialog.css";
+import "./collection-view-tabs.css";
 import { CollectionViewTab } from "./collection-view-tab";
 import type { CollectionSavedView, CollectionViewState, CollectionViewsSource } from "./collection-view-types";
 
@@ -102,6 +109,8 @@ export interface CollectionViewTabsProps<TSettings> {
 
 export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TSettings>) => {
   const { views, activeViewId, viewsSource, dirty, busy, state, onActivate, run, createView } = props;
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const rtlDrag = useRef(false);
   const [renameTarget, setRenameTarget] = useState<CollectionSavedView<TSettings>>();
   const [draggedId, setDraggedId] = useState<string>();
   const [drop, setDrop] = useState<{ id: string; edge: "before" | "after" }>();
@@ -113,7 +122,8 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
   const resolveDrop = (event: DragOverEvent) => {
     if (!event.over || event.active.id === event.over.id) return undefined;
     const rect = event.active.rect.current.translated;
-    const before = rect && rect.left + rect.width / 2 < event.over.rect.left + event.over.rect.width / 2;
+    const targetCenter = event.over.rect.left + event.over.rect.width / 2;
+    const before = rect && rect.left + rect.width / 2 < targetCenter !== rtlDrag.current;
     return { id: String(event.over.id), edge: before ? ("before" as const) : ("after" as const) };
   };
   const reorder = (id: string, targetId: string, edge: "before" | "after") => {
@@ -142,14 +152,14 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
                   key: "rename",
                   label: "Rename",
                   isDisabled: busy,
-                  icon: <Icon as={Pencil} boxSize="0.875rem" />,
+                  icon: <Pencil size={14} aria-hidden />,
                   onClick: () => setRenameTarget(view),
                 },
               ]),
           {
             key: "duplicate",
             label: "Duplicate",
-            icon: <Icon as={Copy} boxSize="0.875rem" />,
+            icon: <Copy size={14} aria-hidden />,
             isDisabled: busy,
             onClick: () =>
               run(() =>
@@ -168,7 +178,7 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
                 {
                   key: "delete",
                   label: "Delete view",
-                  icon: <Icon as={Trash2} boxSize="0.875rem" />,
+                  icon: <Trash2 size={14} aria-hidden />,
                   isDisabled: views.length === 1 || busy,
                   separatorBefore: true,
                   onClick: () => run(() => viewsSource.onDeleteView(view.id)),
@@ -179,21 +189,22 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
 
   return (
     <>
-      <Tabs.Root
+      <Tabs
+        className="pstdio-collection-view-tabs"
+        ref={tabsRef}
         value={activeViewId}
-        size="sm"
-        variant="subtle"
-        minW="0"
-        overflow="hidden"
-        onValueChange={(details) => {
-          const view = views.find((entry) => entry.id === details.value);
+        onValueChange={(value) => {
+          const view = views.find((entry) => entry.id === value);
           if (view) onActivate(view);
         }}
       >
         <DndContext
           sensors={sensors}
           collisionDetection={pointerWithin}
-          onDragStart={({ active }) => setDraggedId(String(active.id))}
+          onDragStart={({ active }) => {
+            rtlDrag.current = tabsRef.current !== null && getComputedStyle(tabsRef.current).direction === "rtl";
+            setDraggedId(String(active.id));
+          }}
           onDragOver={(event) => setDrop(resolveDrop(event))}
           onDragMove={(event) => setDrop(resolveDrop(event))}
           onDragCancel={finishDrag}
@@ -203,47 +214,49 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
             if (target) reorder(String(event.active.id), target.id, target.edge);
           }}
         >
-          <ScrollArea height="auto" showHorizontalScrollbar showVerticalScrollbar={false}>
-            <Tabs.List width="max-content">
-              {views.map((view, index) => (
-                <CollectionViewTab
-                  key={view.id}
-                  id={view.id}
-                  title={view.title}
-                  actions={actionsFor(view)}
-                  dirty={dirty && view.id === activeViewId}
-                  reorderable={reorderable}
-                  dropEdge={drop?.id === view.id ? drop.edge : undefined}
-                  onMove={(direction) => {
-                    const neighbor = views[index + (direction === "left" ? -1 : 1)];
-                    if (neighbor) reorder(view.id, neighbor.id, direction === "left" ? "before" : "after");
-                  }}
-                />
-              ))}
-            </Tabs.List>
+          <ScrollArea>
+            <ScrollAreaViewport>
+              <ScrollAreaContent>
+                <TabsList aria-label="Saved views" data-view-pills>
+                  {views.map((view, index) => (
+                    <CollectionViewTab
+                      key={view.id}
+                      id={view.id}
+                      title={view.title}
+                      actions={actionsFor(view)}
+                      dirty={dirty && view.id === activeViewId}
+                      reorderable={reorderable}
+                      dropEdge={drop?.id === view.id ? drop.edge : undefined}
+                      onMove={(direction) => {
+                        const neighbor = views[index + (direction === "previous" ? -1 : 1)];
+                        if (neighbor) reorder(view.id, neighbor.id, direction === "previous" ? "before" : "after");
+                      }}
+                    />
+                  ))}
+                </TabsList>
+              </ScrollAreaContent>
+            </ScrollAreaViewport>
+            <ScrollAreaScrollbar orientation="horizontal">
+              <ScrollAreaThumb />
+            </ScrollAreaScrollbar>
           </ScrollArea>
-          <Box asChild pointerEvents="none">
-            <DragOverlay dropAnimation={null}>
-              {draggedId ? (
-                <Box layerStyle="floatingBar" textStyle="label/XS/medium">
-                  {views.find((view) => view.id === draggedId)?.title}
-                </Box>
-              ) : null}
-            </DragOverlay>
-          </Box>
+          <DragOverlay dropAnimation={null} style={{ pointerEvents: "none" }}>
+            {draggedId ? (
+              <div className="pstdio-collection-view-drag-preview">
+                {views.find((view) => view.id === draggedId)?.title}
+              </div>
+            ) : null}
+          </DragOverlay>
         </DndContext>
-      </Tabs.Root>
-      <Tooltip content="Add view">
-        <IconButton
-          aria-label="Add view"
-          size="2xs"
-          variant="ghost"
-          disabled={!viewsSource || busy}
-          onClick={() => viewsSource && run(() => createView({ title: nextViewTitle(views), ...state }))}
-        >
-          <Icon as={LayersPlus} />
-        </IconButton>
-      </Tooltip>
+      </Tabs>
+      <ActionIconButton
+        aria-label="Add view"
+        tooltip="Add view"
+        disabled={!viewsSource || busy}
+        onClick={() => viewsSource && run(() => createView({ title: nextViewTitle(views), ...state }))}
+      >
+        <LayersPlus aria-hidden />
+      </ActionIconButton>
       {renameTarget && viewsSource ? (
         <RenameViewDialog
           key={renameTarget.id}

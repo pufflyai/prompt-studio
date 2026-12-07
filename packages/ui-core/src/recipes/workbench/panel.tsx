@@ -1,10 +1,18 @@
 /** @jsxImportSource @emotion/react */
-import { type ComponentPropsWithoutRef, type ReactNode, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  type ComponentPropsWithRef,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { RegionSettingsContext } from "./mode";
 import { navigation, panel } from "./styles";
 import type { WorkbenchTabRegion } from "./tab-destination";
 
-export interface PanelProps extends ComponentPropsWithoutRef<"section"> {
+export interface PanelProps extends ComponentPropsWithRef<"section"> {
   header?: ReactNode;
   navigation?: boolean;
   tabRegion?: WorkbenchTabRegion;
@@ -17,9 +25,24 @@ export const Panel = ({
   activeTab: active,
   tabRegion,
   children,
+  ref,
   ...props
 }: PanelProps) => {
   const root = useRef<HTMLElement>(null);
+  const setRoot = useCallback(
+    (element: HTMLElement | null) => {
+      root.current = element;
+      if (typeof ref === "function") {
+        const dispose = ref(element);
+        if (dispose)
+          return () => {
+            root.current = null;
+            dispose();
+          };
+      } else if (ref) ref.current = element;
+    },
+    [ref],
+  );
   useEffect(() => {
     const list = root.current?.querySelector<HTMLElement>(
       ':scope > [data-slot="tabs"] > [data-tab-tray] > [role=tablist]',
@@ -64,7 +87,7 @@ export const Panel = ({
     <Element
       {...props}
       data-workbench-pane={tabRegion}
-      ref={root}
+      ref={setRoot}
       css={[panel, isNavigation && navigation]}
       data-has-header={showHeader ? "" : undefined}
     >

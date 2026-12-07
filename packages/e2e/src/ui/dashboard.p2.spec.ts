@@ -169,7 +169,7 @@ test("dashboard opens Home for a selected project and resumes a resource after i
         for (const node of records.flatMap((record) => Array.from(record.addedNodes))) {
           if (!(node instanceof Element)) continue;
           const dialog = node.closest('[role="dialog"]') ?? node.querySelector('[role="dialog"]');
-          if (dialog?.querySelector('[data-part="title"]')?.textContent === "Projects") {
+          if (dialog?.getAttribute("aria-label") === "Projects") {
             dashboardWindow.__projectPickerAppearedDuringStartup = true;
           }
         }

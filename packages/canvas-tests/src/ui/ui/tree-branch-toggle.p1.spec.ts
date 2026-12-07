@@ -20,3 +20,19 @@ test("a page branch expands from its chevron without opening the page", async ({
   await notes.click();
   await expect(frame.getByRole("status")).toHaveText("Notes");
 });
+
+test("keyboard activation runs a section action without collapsing its section", async ({ page }) => {
+  const frame = await openCanvasPreview(
+    page,
+    "packages/ui/src/components/tree-list/tree-list-menu.canvas.tsx#SectionAction",
+  );
+  const heading = frame.getByRole("button", { name: "Items", exact: true });
+  const action = frame.getByRole("button", { name: "Add item", exact: true });
+  await heading.focus();
+  await page.keyboard.press("Tab");
+  await expect(action).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(action).toBeFocused();
+  await expect(heading).toHaveAttribute("aria-expanded", "true");
+  await expect(frame.getByRole("option", { name: "New item", exact: true })).toBeVisible();
+});

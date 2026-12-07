@@ -33,6 +33,10 @@ test("the Workspaces extension saves shared views and isolates each project's se
     await page.getByRole("button", { name: "Add view", exact: true }).click();
     const savedTab = page.getByRole("tab", { name: "View 3", exact: true });
     await expect(savedTab).toHaveAttribute("aria-selected", "true");
+    const savedViews = page.getByRole("tablist", { name: "Saved views", exact: true });
+    await savedTab.press("Alt+ArrowLeft");
+    await expect(savedViews.getByRole("tab").nth(1)).toHaveAccessibleName("View 3");
+    await expect(savedTab).toBeFocused();
     await savedTab.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
     await page.getByRole("textbox", { name: "View name" }).fill("Release workspaces");

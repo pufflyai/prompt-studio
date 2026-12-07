@@ -26,6 +26,9 @@ const isTextEditingTarget = (target: EventTarget | null) => {
   return ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 };
 
+const isNativeActivation = ({ key, target }: KeyboardEvent<HTMLElement>) =>
+  (key === "Enter" || key === " ") && target instanceof Element && Boolean(target.closest("button, a[href]"));
+
 const getRowIndex = (rows: VirtualRow[], focusId: string) =>
   rows.findIndex((row) => isFocusableRow(row) && getRowFocusId(row) === focusId);
 
@@ -111,7 +114,7 @@ export const useTreeListKeyboardNavigation = (input: {
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.defaultPrevented || isTextEditingTarget(event.target)) return;
+    if (event.defaultPrevented || isTextEditingTarget(event.target) || isNativeActivation(event)) return;
     if (selection && isRangeNavigation(event)) {
       const current = findFocusedRowId(rootRef.current, event.target) ?? focusRowId;
       const target = adjacentNode(rows, current, event.key);

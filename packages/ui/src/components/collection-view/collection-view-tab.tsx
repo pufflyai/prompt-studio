@@ -1,8 +1,7 @@
-import { Box, Tabs, Text } from "@chakra-ui/react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { useRef } from "react";
+import { TabsTab } from "@ui-sdk/react/tabs";
+import { useId, useRef } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
-import { DropIndicator } from "@/components/primitives/drop-indicator";
 import { Tooltip } from "@/components/primitives/tooltip";
 
 interface CollectionViewTabProps {
@@ -12,11 +11,12 @@ interface CollectionViewTabProps {
   actions: ResourceContextAction[];
   reorderable: boolean;
   dropEdge?: "before" | "after";
-  onMove: (direction: "left" | "right") => void;
+  onMove: (direction: "previous" | "next") => void;
 }
 
 export const CollectionViewTab = (props: CollectionViewTabProps) => {
   const { id, title, dirty, actions, reorderable, dropEdge, onMove } = props;
+  const triggerId = useId();
   const labelRef = useRef<HTMLSpanElement>(null);
   const drag = useDraggable({ id, disabled: !reorderable });
   const target = useDroppable({ id, disabled: !reorderable });
@@ -27,54 +27,38 @@ export const CollectionViewTab = (props: CollectionViewTabProps) => {
           drag.setNodeRef(node);
           target.setNodeRef(node);
         }}
-        style={{ position: "relative", flexShrink: "0" }}
+        className="pstdio-collection-view-tab"
+        data-drop-edge={dropEdge}
       >
-        <Tabs.Context>
-          {(tabs) => (
-            <Tooltip content={title} overflowRef={labelRef} closeDelay={150} positioning={{ placement: "bottom" }}>
-              <Tabs.Trigger
-                id={tabs.getTriggerProps({ value: id }).id}
-                value={id}
-                data-reorderable={reorderable || undefined}
-                data-dragging={drag.isDragging || undefined}
-                aria-keyshortcuts={reorderable ? "Alt+ArrowLeft Alt+ArrowRight" : undefined}
-                {...drag.listeners}
-                onKeyDown={(event) => {
-                  if (!reorderable || !event.altKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const tab = event.currentTarget;
-                  onMove(event.key === "ArrowLeft" ? "left" : "right");
-                  // The optimistic move renders before the next frame, retaining this node.
-                  requestAnimationFrame(() => tab.scrollIntoView({ block: "nearest", inline: "nearest" }));
-                }}
-              >
-                <Text asChild>
-                  <span ref={labelRef} data-tab-label>
-                    {title}
-                  </span>
-                </Text>
-                {dirty ? (
-                  <Box
-                    aria-label="Unsaved view changes"
-                    width="0.375rem"
-                    height="0.375rem"
-                    flexShrink={0}
-                    borderRadius="full"
-                    bg="fg.warning"
-                  />
-                ) : null}
-              </Tabs.Trigger>
-            </Tooltip>
-          )}
-        </Tabs.Context>
-        {dropEdge ? (
-          <DropIndicator
-            orientation="vertical"
-            left={dropEdge === "before" ? "0" : undefined}
-            right={dropEdge === "after" ? "0" : undefined}
-          />
-        ) : null}
+        <Tooltip content={title} overflowRef={labelRef} closeDelay={150} positioning={{ placement: "bottom" }}>
+          <TabsTab
+            id={triggerId}
+            value={id}
+            aria-label={title}
+            aria-description={dirty ? "Unsaved view changes" : undefined}
+            data-reorderable={reorderable || undefined}
+            data-dragging={drag.isDragging || undefined}
+            aria-keyshortcuts={reorderable ? "Alt+ArrowLeft Alt+ArrowRight" : undefined}
+            {...drag.listeners}
+            onKeyDown={(event) => {
+              if (!reorderable || !event.altKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              const tab = event.currentTarget;
+              const rtl = getComputedStyle(tab).direction === "rtl";
+              onMove((event.key === "ArrowLeft") !== rtl ? "previous" : "next");
+              // The optimistic move renders before the next frame, retaining this node.
+              requestAnimationFrame(() => tab.scrollIntoView({ block: "nearest", inline: "nearest" }));
+            }}
+          >
+            <span ref={labelRef} data-tab-label>
+              {title}
+            </span>
+            {dirty ? (
+              <span className="pstdio-collection-view-dirty" role="img" aria-label="Unsaved view changes" />
+            ) : null}
+          </TabsTab>
+        </Tooltip>
       </div>
     </ResourceContextMenu>
   );

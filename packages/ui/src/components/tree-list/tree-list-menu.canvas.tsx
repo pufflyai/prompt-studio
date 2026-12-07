@@ -68,3 +68,32 @@ export const FooterMenu: CanvasFrame<typeof meta> = {
     </div>
   ),
 };
+
+const SectionActionTree = () => {
+  const [expanded, setExpanded] = useState(true);
+  const [added, setAdded] = useState(false);
+  return (
+    <TreeList
+      expandedSectionIds={expanded ? ["items"] : []}
+      onToggleSection={() => setExpanded(!expanded)}
+      sections={[
+        {
+          id: "items",
+          label: "Items",
+          actions: [{ id: "add", label: "Add item", icon: <Plus />, onAction: () => setAdded(true) }],
+          nodes: added
+            ? [
+                { id: "original", label: "Original" },
+                { id: "new", label: "New item" },
+              ]
+            : [{ id: "original", label: "Original" }],
+        },
+      ]}
+    />
+  );
+};
+
+export const SectionAction: CanvasFrame<typeof meta> = {
+  id: "components-tree-list-menu-rows--section-action",
+  render: () => <SectionActionTree />,
+};
