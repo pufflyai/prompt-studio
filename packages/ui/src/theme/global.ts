@@ -2,7 +2,6 @@ import { chatMessageRowLayoutCss } from "./chat-message-row-layout";
 
 export const globalCss = {
   ...chatMessageRowLayoutCss,
-  "@property --split-size": { syntax: '"<length>"', inherits: "true", initialValue: "0px" },
   "*::selection": {
     bg: {
       base: "bg.accent-secondary.blue-medium",

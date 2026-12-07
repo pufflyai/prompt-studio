@@ -1,4 +1,3 @@
-import { Box, type SystemStyleObject } from "@chakra-ui/react";
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   ReactNode,
@@ -11,7 +10,6 @@ import { type ResizableSplitSeparator, ResizeHandle } from "@/components/layout/
 import { SplitPanelMotionContext } from "./split-panel-motion-context";
 
 interface ResizableSplitPanelsProps {
-  styles: Record<"resizablePanel" | "panelContent" | "contentPanel" | "separator", SystemStyleObject>;
   axis: ReturnType<typeof getResizableSplitAxis>;
   bounds: { minSize: number; maxSize: number };
   collapsed: boolean;
@@ -37,7 +35,6 @@ interface ResizableSplitPanelsProps {
 
 export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
   const {
-    styles,
     axis,
     bounds,
     collapsed,
@@ -78,29 +75,28 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
   });
 
   const resizablePanelNode = (
-    <Box
+    <div
       key="resizable-panel"
       id={resizablePanelId}
       ref={resizablePanelRef}
-      css={styles.resizablePanel}
+      className="pstdio-split-resizable-panel"
       data-collapsed={collapsed}
       data-previewing={(collapsed && dragging) || undefined}
       aria-hidden={collapsed ? true : undefined}
       inert={collapsed}
     >
-      <Box css={styles.panelContent} data-split-panel-content="">
+      <div className="pstdio-split-panel-content" data-split-panel-content="">
         <SplitPanelMotionContext value={rootRef}>{resizablePanel}</SplitPanelMotionContext>
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
   const contentPanelNode = (
-    <Box key="content-panel" id={contentPanelId} ref={contentPanelRef} css={styles.contentPanel}>
+    <div key="content-panel" id={contentPanelId} ref={contentPanelRef} className="pstdio-split-content-panel">
       {contentPanel}
-    </Box>
+    </div>
   );
   const resizeTrigger = resizable ? (
     <ResizeHandle
-      css={styles.separator}
       key="resize-handle"
       axis={axis}
       bounds={bounds}
@@ -119,7 +115,7 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
       onResizeStart={onResizeStart}
     />
   ) : (
-    <Box ref={separatorRef} css={styles.separator} aria-hidden="true" />
+    <div ref={separatorRef} className="pstdio-split-separator" data-separator={separator} aria-hidden="true" />
   );
 
   // Keep React's child order stable; the layout effect owns state-preserving DOM moves.

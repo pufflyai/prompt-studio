@@ -30,7 +30,6 @@ import { popoverHeaderRecipe } from "./recipes/popover-header";
 import { progressButtonSlotRecipe } from "./recipes/progress-button";
 import { progressCircleSlotRecipe } from "./recipes/progress-circle";
 import { queuedFollowUpRecipe } from "./recipes/queued-follow-up";
-import { resizableSplitLayoutSlotRecipe } from "./recipes/resizable-split-layout";
 import { skeletonRecipe } from "./recipes/skeleton";
 import { statusBarSlotRecipe } from "./recipes/status-bar";
 import { stickyUserMessageRecipe } from "./recipes/sticky-user-message";
@@ -105,7 +104,6 @@ const config = defineConfig({
       tag: tagSlotRecipe,
       windowTitleBar: windowTitleBarRecipe,
       windowTabs: windowTabsRecipe,
-      resizableSplitLayout: resizableSplitLayoutSlotRecipe,
       colorPicker: colorPickerSlotRecipe,
       drawer: drawerSlotRecipe,
       tooltip: tooltipRecipe,

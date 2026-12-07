@@ -67,6 +67,7 @@ candidate UI package before updating an extension's published dependency pin.
 | `EmptyState`, `LoadingState` and `DropIndicator` | Use native attributes and `style` for custom positioning and spacing. |
 | `LogoLoader` | Use SVG `width` and `height` attributes to set the size. Set the fill through the element's text color. |
 | `Activity` and `ResourceActivityFeed` | Use native element attributes, `style` and `className` for layout. Timeline and event props go to the list and list-item elements. |
+| `ResizableSplitLayout` | Use `style` or `className` for custom spacing and presentation. The split side, size constraints, collapse behavior and named layout breakpoints use the existing props. |
 | `ScrollArea` | Pass layout through `style` or `className`, including on `viewportProps` and `contentProps`. Read the scroller through `viewportRef` and set `type="always"` for persistent rails. |
 | `ChatPrimitives` | Pass native element props to `Root` and `Viewport`, and SDK button props to `ScrollToBottom`. Use `style` or `className` for custom layout. |
 | `toaster` and `useToaster` | Prefer contextual feedback or the Workbench status bar. Existing clients can call the SDK toaster directly or use the deprecated `create` alias. The SDK toaster handles update, dismissal and Promise results. |

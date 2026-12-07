@@ -1,4 +1,3 @@
-import { Box, Flex, type SystemStyleObject } from "@chakra-ui/react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -20,74 +19,7 @@ export type ResizableSplitSeparator = "gap" | "line";
 const HOVER_DELAY_MS = 250;
 const GRIP_DOTS = [0, 1, 2];
 
-const resolveHandleLayout = (vertical: boolean) => {
-  if (vertical) {
-    return {
-      hitArea: { top: 0, bottom: 0, insetInlineStart: "-1", insetInlineEnd: "-1" },
-      gripDirection: "column" as const,
-      bar: { top: "0", bottom: "0", insetInlineStart: "50%", w: "0.5", transform: "translateX(-50%)" },
-    };
-  }
-
-  return {
-    hitArea: { insetInline: 0, top: "-1", bottom: "-1" },
-    gripDirection: "row" as const,
-    bar: { top: "50%", insetInline: "0", h: "0.5", transform: "translateY(-50%)" },
-  };
-};
-
-type HandleLayout = ReturnType<typeof resolveHandleLayout>;
-
-interface HandlePartProps {
-  active: boolean;
-  layout: HandleLayout;
-}
-
-const ResizeHandleGrip = (props: HandlePartProps) => {
-  const { active, layout } = props;
-
-  return (
-    <Flex
-      data-part="grip"
-      direction={layout.gripDirection}
-      gap="3xs"
-      opacity={active ? 0 : 1}
-      transition="opacity 120ms ease"
-    >
-      {GRIP_DOTS.map((dot) => (
-        <div
-          key={dot}
-          style={{
-            width: "calc(var(--ui-spacing) * 0.5)",
-            height: "calc(var(--ui-spacing) * 0.5)",
-            borderRadius: "9999px",
-            backgroundColor: "var(--ui-border)",
-          }}
-        />
-      ))}
-    </Flex>
-  );
-};
-
-const ResizeHandleBar = (props: HandlePartProps) => {
-  const { active, layout } = props;
-
-  return (
-    <Box
-      data-part="bar"
-      position="absolute"
-      borderRadius="xs"
-      bg="fg.info"
-      opacity={active ? 1 : 0}
-      transition="opacity 120ms ease"
-      pointerEvents="none"
-      {...layout.bar}
-    />
-  );
-};
-
 interface ResizeHandleProps {
-  css: SystemStyleObject;
   axis: ReturnType<typeof getResizableSplitAxis>;
   bounds: { minSize: number; maxSize: number };
   hidden: boolean;
@@ -107,7 +39,6 @@ interface ResizeHandleProps {
 
 export const ResizeHandle = (props: ResizeHandleProps) => {
   const {
-    css,
     axis,
     bounds,
     hidden,
@@ -125,11 +56,9 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
     onResizeStart,
   } = props;
   const line = separator === "line";
-  const layout = resolveHandleLayout(axis.separatorOrientation === "vertical");
   const [hovered, setHovered] = useState(false);
   const hoverTimerRef = useRef(0);
   const active = hovered || dragging;
-  const visibility = hidden ? { "aria-hidden": true, tabIndex: -1 } : { tabIndex: 0 };
 
   useEffect(() => () => window.clearTimeout(hoverTimerRef.current), []);
 
@@ -143,11 +72,14 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
   };
 
   return (
-    <Box
-      css={css}
+    // biome-ignore lint/a11y/useSemanticElements: The resize separator is interactive and contains the visible grip.
+    <div
+      className="pstdio-split-separator"
       ref={separatorRef}
       data-collapsed={hidden}
       data-closed-edge={atClosedEdge || undefined}
+      data-active={active || undefined}
+      data-separator={separator}
       inert={hidden}
       role="separator"
       aria-label={resizeLabel}
@@ -156,26 +88,23 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
       aria-valuemin={collapsible || resolvedPanelSize === 0 ? 0 : Math.round(bounds.minSize)}
       aria-valuemax={Math.round(bounds.maxSize)}
       aria-valuenow={Math.round(resolvedPanelSize)}
-      {...visibility}
-      position="relative"
-      zIndex="docked"
-      alignItems="center"
-      justifyContent="center"
-      flexShrink={0}
-      bg={line ? "border.subtle" : undefined}
-      cursor={axis.cursor}
-      touchAction="none"
-      outline="none"
-      _before={atClosedEdge ? undefined : { content: '""', position: "absolute", ...layout.hitArea }}
-      _focusVisible={{ "& [data-part=bar]": { opacity: 1 }, "& [data-part=grip]": { opacity: 0 } }}
+      aria-hidden={hidden || undefined}
+      tabIndex={hidden ? -1 : 0}
+      style={{ cursor: axis.cursor }}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       onPointerDown={onResizeStart}
       onDoubleClick={collapsible ? onCollapse : undefined}
       onKeyDown={onResizeKeyDown}
     >
-      {line ? null : <ResizeHandleGrip active={active} layout={layout} />}
-      <ResizeHandleBar active={active} layout={layout} />
-    </Box>
+      {line ? null : (
+        <span data-part="grip" aria-hidden>
+          {GRIP_DOTS.map((dot) => (
+            <i key={dot} />
+          ))}
+        </span>
+      )}
+      <span data-part="bar" aria-hidden />
+    </div>
   );
 };

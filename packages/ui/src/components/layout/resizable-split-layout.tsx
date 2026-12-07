@@ -1,5 +1,14 @@
-import { type ConditionalValue, Flex, type FlexProps, useSlotRecipe } from "@chakra-ui/react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type HTMLAttributes,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   FALLBACK_ROOT_SIZE,
   getResizableSplitAxis,
@@ -12,7 +21,52 @@ import { type PanelDimension, useResizableSplitRootSize } from "@/components/lay
 import { createResizeStartHandler } from "./resizable-split-layout.drag";
 import { createResizeKeyDownHandler } from "./resizable-split-layout.keyboard";
 
-interface ResizableSplitLayoutProps extends Omit<FlexProps, "children" | "onResize"> {
+import "./resizable-split-layout.css";
+
+type Layout = "split" | "stacked" | "stacked-reverse" | "content";
+const breakpoints = {
+  sm: "(min-width: 30rem)",
+  md: "(min-width: 48rem)",
+  lg: "(min-width: 62rem)",
+  xl: "(min-width: 80rem)",
+  "2xl": "(min-width: 96rem)",
+  "3xl": "(min-width: 160rem)",
+  "4xl": "(min-width: 240rem)",
+} as const;
+type Breakpoint = keyof typeof breakpoints;
+type ResponsiveLayout = Layout | Partial<Record<"base" | Breakpoint, Layout>>;
+
+const useResponsiveLayout = (layout: ResponsiveLayout) => {
+  const base = typeof layout === "string" ? layout : (layout.base ?? "split");
+  const queries = useCallback(
+    () =>
+      typeof layout === "string" || typeof window === "undefined" || typeof window.matchMedia !== "function"
+        ? []
+        : (Object.keys(breakpoints) as Breakpoint[]).flatMap((key) => {
+            const value = layout[key];
+            return value ? [{ value, query: window.matchMedia(breakpoints[key]) }] : [];
+          }),
+    [layout],
+  );
+  return useSyncExternalStore(
+    useCallback(
+      (onChange) => {
+        const media = queries();
+        for (const { query } of media) query.addEventListener("change", onChange);
+        return () => {
+          for (const { query } of media) query.removeEventListener("change", onChange);
+        };
+      },
+      [queries],
+    ),
+    () => queries().findLast(({ query }) => query.matches)?.value ?? base,
+    () => base,
+  );
+};
+
+const length = (value: string | number | undefined) => (value === "full" ? "100%" : value);
+
+interface ResizableSplitLayoutProps extends Omit<HTMLAttributes<HTMLDivElement>, "children" | "onResize"> {
   resizablePanel: ReactNode;
   contentPanel: ReactNode;
   resizableSide?: ResizableSplitSide;
@@ -27,7 +81,16 @@ interface ResizableSplitLayoutProps extends Omit<FlexProps, "children" | "onResi
   resizable?: boolean;
   resizeLabel?: string;
   separator?: ResizableSplitSeparator;
-  layout?: ConditionalValue<"split" | "stacked" | "stacked-reverse" | "content">;
+  layout?: ResponsiveLayout;
+  flex?: CSSProperties["flex"];
+  position?: CSSProperties["position"];
+  inset?: CSSProperties["inset"];
+  h?: CSSProperties["height"];
+  height?: CSSProperties["height"];
+  w?: CSSProperties["width"];
+  width?: CSSProperties["width"];
+  minH?: CSSProperties["minHeight"];
+  minW?: CSSProperties["minWidth"];
   onSizeChange?: (size: number) => void;
   onCollapsedChange?: (collapsed: boolean) => void;
 }
@@ -55,11 +118,22 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     layout = "split",
     onSizeChange,
     onCollapsedChange,
+    className,
+    style,
+    flex,
+    position,
+    inset,
+    h,
+    height,
+    w,
+    width,
+    minH,
+    minW,
     ...rest
   } = props;
   const axis = getResizableSplitAxis(resizableSide);
   const orientation = axis.dimension === "width" ? "horizontal" : "vertical";
-  const styles = useSlotRecipe({ key: "resizableSplitLayout" })({ orientation, layout, separator });
+  const resolvedLayout = useResponsiveLayout(layout);
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const resizablePanelRef = useRef<HTMLDivElement>(null);
@@ -84,7 +158,14 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
   const contentPanelId = `${id}-content`;
   const resizablePanelId = `${id}-resizable`;
   const sizeStyle = {
-    ...rest.style,
+    flex,
+    position,
+    inset,
+    height: length(height ?? h),
+    width: length(width ?? w),
+    minHeight: length(minH),
+    minWidth: length(minW),
+    ...style,
     "--split-size": `${resolvedPanelSize}px`,
     "--split-stored-size": `${clamp(panelSize, bounds.minSize, bounds.maxSize)}px`,
   };
@@ -166,17 +247,18 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
   });
 
   return (
-    <Flex
+    <div
       ref={rootRef}
-      css={styles.root}
+      className={className ? `pstdio-resizable-split ${className}` : "pstdio-resizable-split"}
       {...rest}
       style={sizeStyle}
+      data-split-layout={resolvedLayout}
+      data-split-orientation={orientation}
       data-collapsed={collapsed}
       data-dragging={dragging}
     >
       <ResizableSplitPanels
         resizable={resizable}
-        styles={styles}
         axis={axis}
         bounds={bounds}
         collapsed={collapsed}
@@ -198,6 +280,6 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
         onResizeKeyDown={handleResizeKeyDown}
         onResizeStart={handleResizeStart}
       />
-    </Flex>
+    </div>
   );
 };

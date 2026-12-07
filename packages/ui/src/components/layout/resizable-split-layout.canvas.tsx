@@ -59,7 +59,7 @@ const meta = {
     maxSizePx: 480,
     contentMinSizePx: 320,
     resizeLabel: "Resize sidenav",
-    p: "panel-gap",
+    style: { padding: "var(--pstdio-space-xs)" },
   },
   decorators: [
     (Story: () => ReactNode) => (
@@ -99,13 +99,13 @@ export const NotCollapsible: Story = {
 };
 export const CollapsedFrameStaysFixed: Story = {
   id: "components-layout-resizable-split-layout--collapsed-frame-stays-fixed",
-  args: { collapsed: true, resizableSide: "right", p: "0" },
+  args: { collapsed: true, resizableSide: "right", style: { padding: 0 } },
   render: (args) => <ResizableSplitLayout {...args} data-testid="split-frame" />,
 };
 export const ResponsivePanels: Story = {
   id: "components-layout-resizable-split-layout--responsive-panels",
   args: { layout: { base: "stacked", lg: "split" }, collapsible: false },
-  description: "Stack panels below the large breakpoint. CSS selects the layout before hydration.",
+  description: "Stack the panels below the large breakpoint while keeping both mounted.",
 };
 export const ContentFirstOnMobile: Story = {
   id: "components-layout-resizable-split-layout--content-first-on-mobile",
@@ -231,7 +231,7 @@ export const LineSeparator: Story = {
   id: "components-layout-resizable-split-layout--line-separator",
   args: {
     separator: "line",
-    p: "0",
+    style: { padding: 0 },
     resizablePanel: <PanelCard title="File list" description="Inner split: a 1px line instead of a grip." />,
     contentPanel: <PanelCard title="Diff" description="Hover the line to see the bar." />,
   },
