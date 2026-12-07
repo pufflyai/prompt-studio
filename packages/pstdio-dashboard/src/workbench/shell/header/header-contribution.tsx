@@ -1,12 +1,12 @@
-import { PANEL_HEADER_CONTROL_SIZE, ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
-import { Button as SdkButton } from "@ui-sdk/react/button";
+import { PANEL_HEADER_CONTROL_SIZE, Tooltip, useUiPortalContainer } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { useState } from "react";
 import type { WorkbenchPanelRegion } from "../../model";
 import type { MenuHeaderPosition } from "../../model/controllers/panel-menus/menu-header-settings";
 import { usePanelViewSlot } from "../region/panel-view-hosts";
 import { WorkbenchIcon } from "../shared/icon";
 import { ViewActivityContext } from "../shared/view-activity-context";
-import { menuHeaderPopoverPlacement } from "./menu-header-popover-placement";
 
 const HeaderSlot = (props: { panel: WorkbenchPanelRegion; popup?: boolean }) => {
   const slot = usePanelViewSlot(props.panel, props.popup ? "page-header" : "header");
@@ -25,6 +25,7 @@ export const WorkbenchHeaderContribution = (props: { panel: WorkbenchPanelRegion
   const { panel, position } = props;
   const popup = position === "left" || position === "right";
   const [open, setOpen] = useState(false);
+  const container = useUiPortalContainer();
   const icon = <WorkbenchIcon name="SlidersHorizontal" size={14} />;
   return (
     <>
@@ -36,35 +37,40 @@ export const WorkbenchHeaderContribution = (props: { panel: WorkbenchPanelRegion
         </ViewActivityContext>
       </div>
       <div style={{ display: popup ? "flex" : "none" }}>
-        <Popover.Root
-          open={popup && open}
-          onOpenChange={({ open }) => setOpen(open)}
-          lazyMount={false}
-          unmountOnExit={false}
-          positioning={{ placement: menuHeaderPopoverPlacement(position), flip: true }}
-        >
-          <Popover.Trigger asChild>
-            <Tooltip content="View controls">
-              <SdkButton
-                aria-label="View controls"
-                data-size={PANEL_HEADER_CONTROL_SIZE}
-                data-variant="ghost"
-                data-dashboard-icon-button=""
-              >
-                {icon}
-              </SdkButton>
-            </Tooltip>
-          </Popover.Trigger>
-          <Portal>
-            <Popover.Positioner>
-              <Popover.Content aria-label="View controls" p="xs" w="min(420px, var(--available-width))" h="10">
-                <ViewActivityContext value={popup && open}>
-                  <HeaderSlot panel={panel} popup />
-                </ViewActivityContext>
-              </Popover.Content>
-            </Popover.Positioner>
-          </Portal>
-        </Popover.Root>
+        <Popover container={container} open={popup && open} onOpenChange={setOpen}>
+          <Tooltip content="View controls" disabled={popup && open}>
+            <PopoverTrigger
+              render={
+                <Button
+                  aria-label="View controls"
+                  data-size={PANEL_HEADER_CONTROL_SIZE}
+                  data-variant="ghost"
+                  data-dashboard-icon-button=""
+                >
+                  {icon}
+                </Button>
+              }
+            />
+          </Tooltip>
+          <PopoverContent
+            aria-label="View controls"
+            // The retained guest moves into this slot as the popup opens.
+            initialFocus="content"
+            keepMounted
+            side={position === "left" ? "right" : "left"}
+            align="start"
+            style={{
+              width: "420px",
+              maxWidth: "calc(100vw - 32px)",
+              height: "2.5rem",
+              padding: "var(--pstdio-space-xs)",
+            }}
+          >
+            <ViewActivityContext value={popup && open}>
+              <HeaderSlot panel={panel} popup />
+            </ViewActivityContext>
+          </PopoverContent>
+        </Popover>
       </div>
     </>
   );

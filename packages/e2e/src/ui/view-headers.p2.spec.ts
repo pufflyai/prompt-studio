@@ -318,7 +318,8 @@ headers(
       const order = await header
         .locator("[data-action-bar-item]")
         .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-action-bar-item")));
-      await page.setViewportSize({ width: 700, height: 600 });
+      // Keep Main below the menu-docking breakpoint even when it fills the viewport.
+      await page.setViewportSize({ width: 560, height: 600 });
       await expect(header).toHaveAttribute("aria-label", "Menu header dock");
       await expect(header.getByRole("toolbar", { name: "Menu header", exact: true })).toBeVisible();
       await expect(main.locator('[data-workbench-panel-menu="main-left-menu"]')).not.toBeVisible();
@@ -346,7 +347,7 @@ headers(
           return Math.abs(owner.x + owner.width - menu.x - menu.width);
         })
         .toBeLessThan(2);
-      await page.setViewportSize({ width: 700, height: 260 });
+      await page.setViewportSize({ width: 560, height: 260 });
       await expect
         .poll(async () => {
           const owner = (await menuBounds.boundingBox())!,
@@ -361,7 +362,11 @@ headers(
       await expect
         .poll(() => eventViewport.evaluateAll((nodes) => Math.max(0, ...nodes.map((node) => node.clientHeight))))
         .toBeLessThanOrEqual(eventsBounds.height);
-      await page.mouse.move(eventsBounds.x + 20, eventsBounds.y + eventsBounds.height / 2);
+      const treeViewport = eventViewport.filter({ has: page.getByRole("listbox") }).last();
+      await expect
+        .poll(() => treeViewport.evaluate((node) => node.scrollHeight - node.clientHeight))
+        .toBeGreaterThan(0);
+      await treeViewport.hover({ position: { x: 16, y: 12 }, timeout: 5000 });
       await page.mouse.wheel(0, 1000);
       await expect(events.getByRole("option", { name: "Event 20", exact: true })).toBeInViewport({ ratio: 1 });
       await page.keyboard.press("Escape");

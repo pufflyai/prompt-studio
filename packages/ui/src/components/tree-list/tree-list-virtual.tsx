@@ -103,7 +103,7 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
       data-tree-list-virtual=""
       role="listbox"
       aria-multiselectable={Boolean(selection) || undefined}
-      style={{ width: "100%", minWidth: 0, maxWidth: "100%", position: "relative", height: totalSize }}
+      style={{ width: "100%", minWidth: 0, maxWidth: "100%", position: "relative", flexShrink: 0, height: totalSize }}
       onKeyDown={keyboard.handleKeyDown}
     >
       {virtualItems.map((virtualItem) => {

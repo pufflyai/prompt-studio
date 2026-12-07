@@ -130,8 +130,8 @@ export const WorkbenchPanelMenuButton = (props: {
                 <Popover.Content
                   aria-label={entry.title}
                   w="max-content"
-                  minW={`min(${minWidth}px, var(--available-width))`}
-                  maxW={`min(${Math.min(maxWidth, width)}px, var(--available-width))`}
+                  minW={`${minWidth}px`}
+                  maxW={`${Math.min(maxWidth, width)}px`}
                   maxH={floatingMenu.size.height ? `${floatingMenu.size.height}px` : "var(--available-height)"}
                   overflow="hidden"
                   css={
