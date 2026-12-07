@@ -629,11 +629,8 @@ reading while another page is open. The host checks the active command declarati
 execution. Older commands remain supported and wait for the viewer to return when they
 need its presentation. Extensions using the new declaration should require `^0.6.4`.
 
-## Deprecated folder copy methods (API 0.6.4)
+## Folder copies deprecated (API 0.6.4)
 
-The SDK folder copy methods (`folderSources`, `folderRecovery`, `captureFolder`, `downloadFolder`,
-`restoreFolder`, `cancelFolderRecovery`) and their contract types are deprecated in the API 0.6.4 step,
-because Cloud folder copies were removed. They keep their signatures and always reject. The next breaking
-extension API release removes them. See [SDK API](../sdk/0003-api.md).
+Cloud folder copies were removed. The six `/client` folder copy methods and their contract types are deprecated, and the methods now always reject because the host no longer serves them. No first-party extension, dashboard or client calls them. Artifact mounts no longer sync `node_modules`, `.git`, `.DS_Store` or `Thumbs.db` in any letter case: writes through those names throw, and records already synced under them are hidden. The change rules would count these as breaking. The product owner kept them in this additive step, because nothing calls the folder methods and the removed sync never worked on every platform. Existing `^0.6.0` ranges still load.
 
 *Updated at: 2026-12-07*

@@ -1,6 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
+import { existsSync } from "node:fs";
 import * as fsPromises from "node:fs/promises";
-import { mkdir, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createArtifactMountWriteLedger } from "../../features/extensions/artifact-mount-watch/write-ledger";
 import { expectRejection } from "../../test-utils/expect-rejection";
@@ -359,4 +360,24 @@ test("dependency and version-control folders stay on this device instead of sync
   await mount.refresh();
   await mount.delete("sales");
   expect(await mount.exists("sales")).toBe(false);
+  expect(existsSync(f.pathFor("documents/sales"))).toBe(false);
+  // Git history may exist only on this device, so its folder moves to a local folder instead of being deleted,
+  // also when the `.git` sits below the deleted folder.
+  await mount.writeText("proj/code/readme.md", "synced");
+  await mkdir(f.pathFor("documents/proj/code/.git"), { recursive: true });
+  await mkdir(f.pathFor("documents/proj/code/node_modules/dep"), { recursive: true });
+  await writeFile(f.pathFor("documents/proj/code/.git/HEAD"), "ref: refs/heads/main");
+  await mount.refresh();
+  await mount.delete("proj");
+  expect(existsSync(f.pathFor("documents/proj"))).toBe(false);
+  const kept = f.pathFor(".publishers/pstdio-shared-files/kept");
+  const [copy] = await readdir(kept);
+  expect(copy).toMatch(/-code-[0-9a-f]{8}$/);
+  expect(await readdir(join(kept, copy!))).toEqual([".git"]);
+  expect(await readFile(join(kept, copy!, ".git/HEAD"), "utf8")).toBe("ref: refs/heads/main");
+  // The path is free again, so a file can take it.
+  await mount.writeText("proj", "now a file");
+  expect(await mount.readText("proj")).toBe("now a file");
+  await mount.refresh();
+  expect(await mount.exists("proj/code")).toBe(false);
 });
