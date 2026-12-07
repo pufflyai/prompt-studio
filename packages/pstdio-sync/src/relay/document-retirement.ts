@@ -12,15 +12,15 @@ const isEmptySummary = (summary: Uint8Array) =>
  * Replaces a document nobody uses anymore with an empty latest state that keeps no blobs.
  * The relay then covers every earlier update and state, and its grace-period cleanup removes
  * them and every blob graph only they referenced. A document already in that state, or one
- * that never existed, is left alone, so callers can repeat this on every start.
+ * that never existed, is left alone, so callers can repeat this on every start. An update
+ * written after the read stays uncovered until the next call.
  */
 export const retireRelayDocument = async (input: {
   space: SyncSpace;
   documentId: string;
   relay: Pick<DocumentRelay, "read" | "replace">;
 }) => {
-  // Another device can write between the read and the replacement. Retry a few times; a
-  // device that keeps writing still owns the document and the next start retires it again.
+  // A device that replaced the state between the read and the replacement makes it stale.
   for (let attempt = 0; attempt < 3; attempt++) {
     const { state, lastSequence } = await input.relay.read(Number.MAX_SAFE_INTEGER);
     if (!state && lastSequence === 0) return "absent";
@@ -39,5 +39,5 @@ export const retireRelayDocument = async (input: {
     });
     if (await input.relay.replace(replacement)) return "retired";
   }
-  return "busy";
+  throw new Error("Another device keeps replacing the document");
 };

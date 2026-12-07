@@ -5,7 +5,7 @@ import * as Y from "yjs";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { retireFolderCopies } from "./folder-copy-retirement";
 
-test("a project's old Cloud folder copy catalog is emptied on the relay", async () => {
+test("a project's old Cloud folder copy catalog is emptied on the relay, retrying until its connection is ready", async () => {
   const peer = documentPeer();
   const controller = new AbortController();
   try {
@@ -28,7 +28,9 @@ test("a project's old Cloud folder copy catalog is emptied on the relay", async 
     catalog.getMap("sources").set('["laptop","source"]', { deviceId: "laptop", sourceId: "source" });
     await relay.update(await sealUpdate(space, documentId, Y.encodeStateAsUpdate(catalog), []));
 
-    await retireFolderCopies({
+    // A team connection has no token until its live lease is ready.
+    let requests = 0;
+    const owner = retireFolderCopies({
       config: {
         accountId: "alice",
         workbenchId: projectId,
@@ -37,12 +39,23 @@ test("a project's old Cloud folder copy catalog is emptied on the relay", async 
         relayOrigin: peer.origin,
         renewalGrant: "grant",
       },
-      access: async () => ({ token: "laptop", expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+      access: async () => {
+        if (++requests === 1) throw new Error("Team Cloud connection is renewing");
+        return { token: "laptop", expiresAt: new Date(Date.now() + 60_000).toISOString() };
+      },
       signal: controller.signal,
-    }).done;
-
-    const { state, lastSequence } = await relay.read(Number.MAX_SAFE_INTEGER);
+    });
+    const end = Date.now() + 20_000;
+    let read = await relay.read(Number.MAX_SAFE_INTEGER);
+    while (read.state?.through !== read.lastSequence && Date.now() < end) {
+      await Bun.sleep(50);
+      read = await relay.read(Number.MAX_SAFE_INTEGER);
+    }
+    owner.close();
+    await owner.done;
+    const { state, lastSequence } = read;
     expect(state?.through).toBe(lastSequence);
+    expect(requests).toBeGreaterThan(1);
     const retired = new Y.Doc();
     Y.applyUpdate(retired, await openState(space, documentId, state!, await relay.state(state!)));
     expect(retired.getMap("sources").size).toBe(0);
