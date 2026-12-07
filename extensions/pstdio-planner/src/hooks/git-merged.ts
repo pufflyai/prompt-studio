@@ -32,8 +32,8 @@ export const gitMergedHook = defineHook({
         return;
       }
       const beforeWrite = receiptId ? () => receipts.createIfAbsent(receiptId, { state: "started" }) : undefined;
-      const transition = await markTicketsDone(ctx, mergedTicketIds(payload, result.ticketId), beforeWrite);
-      if (receiptId && !transition?.reason) await receipts.put(receiptId, { state: "applied" });
+      await markTicketsDone(ctx, mergedTicketIds(payload, result.ticketId), beforeWrite);
+      if (receiptId) await receipts.put(receiptId, { state: "applied" });
     };
     if (source && workspaceId)
       await withWriteGuard(ctx, "attempt-launch", () => withWriteGuard(ctx, `attempt:${workspaceId}`, applyMerge));
