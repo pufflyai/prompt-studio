@@ -1,9 +1,14 @@
-import { Box, Button, Text, useSlotRecipe, VisuallyHidden } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 import { LayoutDashboard, Pencil, Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { SelectionMenu } from "@/components/param-editor/inputs/selection-menu";
-import { ScrollArea } from "@/components/primitives/scroll-area";
-import { dashboardRecipe } from "@/theme/recipes/dashboard";
 import { DashboardDisplaySettings } from "./dashboard-display-settings";
 import { DashboardGrid } from "./dashboard-grid";
 import { appendWidget, compactWidgets } from "./dashboard-layout";
@@ -15,6 +20,7 @@ import {
   widgetKinds,
   widgetLabel,
 } from "./dashboard-types";
+import "./dashboard-renderer.css";
 
 interface AppliedDashboard {
   definition: DashboardDefinition;
@@ -81,7 +87,6 @@ function useAppliedDashboard(value: DashboardDefinition, editable: boolean) {
 
 export function DashboardRenderer(props: DashboardRendererProps) {
   const { value, sources, onChange, title = "Overview", actions, renderToolbar } = props;
-  const styles = useSlotRecipe({ recipe: dashboardRecipe })();
   const container = useRef<HTMLDivElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const applyButton = useRef<HTMLButtonElement>(null);
@@ -172,7 +177,7 @@ export function DashboardRenderer(props: DashboardRendererProps) {
   };
 
   const controls = (
-    <Box css={styles.actions} role="group" aria-label="Dashboard controls">
+    <fieldset className="pstdio-widget-dashboard-actions" aria-label="Dashboard controls">
       {actions}
       {editing ? (
         <>
@@ -199,15 +204,15 @@ export function DashboardRenderer(props: DashboardRendererProps) {
             }}
           />
           {saveError && (
-            <Text role="alert" color="fg.error" textStyle="label/S/regular">
+            <p className="pstdio-widget-dashboard-error" role="alert">
               {saveError}
-            </Text>
+            </p>
           )}
           <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", marginLeft: "auto" }}>
             <Button onClick={finishEditing} disabled={applying}>
               Cancel
             </Button>
-            <Button ref={applyButton} variant="primary" onClick={apply} disabled={applying}>
+            <Button ref={applyButton} data-variant="primary" onClick={apply} disabled={applying}>
               {saveError ? "Retry" : "Apply"}
             </Button>
           </div>
@@ -220,66 +225,63 @@ export function DashboardRenderer(props: DashboardRendererProps) {
           </Button>
         )
       )}
-    </Box>
+    </fieldset>
   );
   return (
-    <Box ref={container} css={styles.root}>
+    <div ref={container} className="pstdio-widget-dashboard">
       {renderToolbar ? (
         renderToolbar(controls)
       ) : (
-        <Box css={styles.toolbar}>
+        <div className="pstdio-widget-dashboard-toolbar">
           <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
             <LayoutDashboard aria-hidden />
-            <Text as="h1" textStyle="heading/S">
-              {title}
-            </Text>
-            {editing && (
-              <Text textStyle="label/XS/regular" color="fg.muted">
-                Editing
-              </Text>
-            )}
+            <h1 className="pstdio-widget-dashboard-heading">{title}</h1>
+            {editing && <span className="pstdio-widget-dashboard-editing">Editing</span>}
           </div>
           {controls}
-        </Box>
+        </div>
       )}
-      <Box css={styles.body}>
-        <ScrollArea flex="1" minH="0" minW="0">
-          {(widgets.length > 0 || hiddenWidgets.length > 0) && (
-            <DashboardGrid
-              widgets={widgets}
-              hiddenWidgets={hiddenWidgets}
-              originalCustomSources={editing ? originalCustomSources : null}
-              sources={sources}
-              editing={editing && !applying}
-              mode={mode}
-              selectedId={selectedId}
-              onChange={(next) => {
-                setDraft({ ...definition, widgets: next });
-                setAnnouncement("Dashboard layout updated.");
-              }}
-              onConfigure={setSelectedId}
-              onWidgetChange={(updated) =>
-                setDraft({
-                  ...definition,
-                  widgets: widgets.map((widget) =>
-                    widget.id === updated.id ? { ...updated, layout: widget.layout } : widget,
-                  ),
-                })
-              }
-              onRemove={remove}
-              onGestureStart={() => setSelectedId(null)}
-            />
-          )}
-          {!widgets.length && (
-            <Text p="xl" textStyle="label/S/regular" color="fg.muted">
-              No widgets
-            </Text>
-          )}
+      <div className="pstdio-widget-dashboard-body">
+        <ScrollArea className="pstdio-widget-scroll">
+          <ScrollAreaViewport>
+            <ScrollAreaContent>
+              {(widgets.length > 0 || hiddenWidgets.length > 0) && (
+                <DashboardGrid
+                  widgets={widgets}
+                  hiddenWidgets={hiddenWidgets}
+                  originalCustomSources={editing ? originalCustomSources : null}
+                  sources={sources}
+                  editing={editing && !applying}
+                  mode={mode}
+                  selectedId={selectedId}
+                  onChange={(next) => {
+                    setDraft({ ...definition, widgets: next });
+                    setAnnouncement("Dashboard layout updated.");
+                  }}
+                  onConfigure={setSelectedId}
+                  onWidgetChange={(updated) =>
+                    setDraft({
+                      ...definition,
+                      widgets: widgets.map((widget) =>
+                        widget.id === updated.id ? { ...updated, layout: widget.layout } : widget,
+                      ),
+                    })
+                  }
+                  onRemove={remove}
+                  onGestureStart={() => setSelectedId(null)}
+                />
+              )}
+              {!widgets.length && <p className="pstdio-widget-dashboard-empty">No widgets</p>}
+            </ScrollAreaContent>
+          </ScrollAreaViewport>
+          <ScrollAreaScrollbar orientation="vertical">
+            <ScrollAreaThumb />
+          </ScrollAreaScrollbar>
         </ScrollArea>
-      </Box>
-      <VisuallyHidden role="status" aria-live="polite">
+      </div>
+      <span data-slot="visually-hidden" role="status" aria-live="polite">
         {announcement}
-      </VisuallyHidden>
-    </Box>
+      </span>
+    </div>
   );
 }

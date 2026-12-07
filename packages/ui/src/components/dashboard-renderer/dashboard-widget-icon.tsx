@@ -1,4 +1,3 @@
-import { Icon } from "@chakra-ui/react";
 import { ChartColumn, ChartLine, ChartPie, ChartScatter, Hash, PanelsTopLeft, Table2 } from "lucide-react";
 import type { DashboardWidgetKind } from "./dashboard-types";
 
@@ -13,5 +12,6 @@ const icons = {
 };
 
 export function WidgetIcon({ kind }: { kind: DashboardWidgetKind }) {
-  return <Icon as={icons[kind]} aria-hidden />;
+  const Icon = icons[kind];
+  return <Icon data-pstdio-icon="base" aria-hidden />;
 }

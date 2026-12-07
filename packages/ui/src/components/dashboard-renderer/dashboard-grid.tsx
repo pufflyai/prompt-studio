@@ -1,4 +1,3 @@
-import { Box, HStack, Text, useSlotRecipe } from "@chakra-ui/react";
 import {
   DndContext,
   DragOverlay,
@@ -12,7 +11,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { dashboardRecipe } from "@/theme/recipes/dashboard";
+import { dashboardGeometry } from "@/theme/primitives/dashboard";
 import { dragAnchor, measureGrid } from "./dashboard-grid-geometry";
 import { GridWidget } from "./dashboard-grid-widget";
 import { dashboardColumns, previewWidgetMove, projectWidgets, resizeWidget } from "./dashboard-layout";
@@ -59,39 +58,39 @@ interface GridSurfaceProps {
 }
 function GridSurface(props: GridSurfaceProps) {
   const { grid, columns, rowCount, hidden, editing, onEscape, children } = props;
-  const styles = useSlotRecipe({ recipe: dashboardRecipe })();
   const { setNodeRef } = useDroppable({ id: "dashboard-grid", disabled: !editing });
   return (
-    <Box
+    <div
       ref={(element: HTMLDivElement | null) => {
         grid.current = element;
         setNodeRef(element);
       }}
-      css={styles.grid}
+      className="pstdio-widget-grid"
       hidden={hidden}
       data-dashboard-grid=""
       data-columns={columns}
       data-editing={editing}
-      style={{ "--dashboard-grid-rows": rowCount } as CSSProperties}
+      style={
+        { "--dashboard-grid-rows": rowCount, "--dashboard-row-size": `${dashboardGeometry.row}px` } as CSSProperties
+      }
       onKeyDownCapture={(event) => {
         if (event.key === "Escape") onEscape();
       }}
     >
       {editing && (
-        <Box css={styles.guides} aria-hidden data-dashboard-grid-guides="">
+        <div className="pstdio-widget-grid-guides" aria-hidden data-dashboard-grid-guides="">
           {Array.from({ length: columns * rowCount }, (_, index) => (
-            <Box key={index} css={styles.guideCell} />
+            <div key={index} className="pstdio-widget-grid-guide" />
           ))}
-        </Box>
+        </div>
       )}
       {children}
-    </Box>
+    </div>
   );
 }
 
 export function DashboardGrid(props: GridProps) {
   const { widgets, hiddenWidgets, originalCustomSources, editing, mode, onChange, onRemove, onGestureStart } = props;
-  const styles = useSlotRecipe({ recipe: dashboardRecipe })();
   const grid = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(12);
   const [metrics, setMetrics] = useState<ReturnType<typeof measureGrid> | null>(null);
@@ -237,9 +236,9 @@ export function DashboardGrid(props: GridProps) {
           );
         })}
         {drag && move?.type === "row" && (
-          <Box
+          <div
             aria-hidden
-            css={styles.rowDropIndicator}
+            className="pstdio-widget-row-drop"
             data-drop-active
             data-dashboard-row-drop=""
             data-before-widget={move.gap.beforeId ?? ""}
@@ -253,12 +252,10 @@ export function DashboardGrid(props: GridProps) {
       </GridSurface>
       <DragOverlay dropAnimation={null}>
         {active && (
-          <HStack layerStyle="floatingBar" pointerEvents="none" data-dashboard-drag-bubble="">
+          <div className="pstdio-widget-floating pstdio-widget-drag-bubble" data-dashboard-drag-bubble="">
             <WidgetIcon kind={active.kind} />
-            <Text textStyle="label/S/medium">
-              {widgetLabel(active, props.sources.find(({ id }) => id === active.source)?.name)}
-            </Text>
-          </HStack>
+            <span>{widgetLabel(active, props.sources.find(({ id }) => id === active.source)?.name)}</span>
+          </div>
         )}
       </DragOverlay>
     </DndContext>

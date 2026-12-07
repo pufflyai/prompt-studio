@@ -1,9 +1,8 @@
-import { Box, HStack, IconButton, useSlotRecipe } from "@chakra-ui/react";
 import { useDraggable } from "@dnd-kit/core";
+import { Button } from "@ui-sdk/react/button";
 import { GripVertical } from "lucide-react";
 import type { Ref } from "react";
 import { Resizable } from "react-resizable";
-import { dashboardRecipe } from "@/theme/recipes/dashboard";
 import { type measureGrid, placementStyle } from "./dashboard-grid-geometry";
 import {
   type DashboardDataSource,
@@ -55,20 +54,18 @@ export function GridWidget(props: GridWidgetProps) {
     columns,
     metrics,
   } = props;
-  const styles = useSlotRecipe({ recipe: dashboardRecipe })();
   const draggable = useDraggable({ id: widget.id, disabled: !editing });
   const selected = selectedId === widget.id;
   const source = sources.find(({ id }) => id === widget.source);
   const originalCustomSource = sources.find(({ id }) => id === originalCustomSourceId);
   const label = widgetLabel(widget, source?.name);
   const content = (
-    <Box
+    <div
       ref={draggable.setNodeRef}
-      css={styles.card}
+      className="pstdio-widget-grid-card"
       hidden={hidden}
       style={placementStyle(widget.layout)}
-      role={editing ? "group" : undefined}
-      aria-label={editing ? `Edit ${label}` : undefined}
+      {...(editing ? { role: "group", "aria-label": `Edit ${label}` } : {})}
       tabIndex={editing ? 0 : undefined}
       data-widget-id={widget.id}
       data-moving={moving}
@@ -82,19 +79,19 @@ export function GridWidget(props: GridWidgetProps) {
         originalCustomSource={originalCustomSource}
         controls={
           editing ? (
-            <HStack css={styles.widgetToolbar} data-dashboard-controls="" aria-label={`${label} controls`}>
-              <IconButton
+            <fieldset className="pstdio-widget-toolbar" data-dashboard-controls="" aria-label={`${label} controls`}>
+              <Button
                 {...draggable.attributes}
                 {...draggable.listeners}
                 ref={draggable.setActivatorNodeRef}
                 aria-label={`Drag ${label}`}
                 title="Drag to move. Space to pick up, arrow keys to move, Enter to drop."
-                size="2xs"
-                variant="ghost"
-                css={styles.dragHandle}
+                data-size="2xs"
+                data-variant="ghost"
+                className="pstdio-widget-drag-handle"
               >
                 <GripVertical />
-              </IconButton>
+              </Button>
               <WidgetSettings
                 widget={widget}
                 sources={sources}
@@ -103,24 +100,24 @@ export function GridWidget(props: GridWidgetProps) {
                 onChange={onWidgetChange}
                 onRemove={() => onRemove(widget.id)}
               />
-            </HStack>
+            </fieldset>
           ) : undefined
         }
       />
-      {editing && <Box aria-hidden css={styles.selectionOutline} data-dashboard-selection="" />}
+      {editing && <div aria-hidden className="pstdio-widget-selection" data-dashboard-selection="" />}
       {showDropPreview && (
-        <Box aria-hidden css={styles.highlight} data-drop-active data-dashboard-drop-preview="">
-          <Box css={styles.sizeLabel} layerStyle="floatingBar">
+        <div aria-hidden className="pstdio-widget-drop" data-drop-active data-dashboard-drop-preview="">
+          <div className="pstdio-widget-floating pstdio-widget-size-label">
             {widget.layout.w} × {widget.layout.h}
-          </Box>
-        </Box>
+          </div>
+        </div>
       )}
       {resizing && (
-        <Box aria-hidden css={styles.sizeLabel} layerStyle="floatingBar" data-dashboard-resize-preview="">
+        <div aria-hidden className="pstdio-widget-floating pstdio-widget-size-label" data-dashboard-resize-preview="">
           {widget.layout.w} × {widget.layout.h}
-        </Box>
+        </div>
       )}
-    </Box>
+    </div>
   );
   const resizeProps = editing && metrics ? resizeController.resizableProps(widget, metrics) : null;
   const axis = columns === 1 ? "y" : "both";
@@ -132,19 +129,19 @@ export function GridWidget(props: GridWidgetProps) {
       axis={resizeProps ? axis : "none"}
       resizeHandles={resizeProps ? handles : []}
       handle={(axis, ref) => (
-        <IconButton
+        <Button
           ref={ref as Ref<HTMLButtonElement>}
           aria-label={`Resize ${label} from ${handleNames[axis as DashboardResizeHandle]}`}
           title="Drag to resize. Arrow keys move this edge."
           data-dashboard-controls=""
           data-resize-axis={axis}
-          size="2xs"
-          variant="ghost"
-          css={styles.resizeHandle}
+          data-size="2xs"
+          data-variant="ghost"
+          className="pstdio-widget-resize-handle"
           onKeyDown={(event) => resizeController.onHandleKeyDown(widget.id, axis as DashboardResizeHandle, event)}
         >
-          <Box aria-hidden css={styles.resizeMarker} />
-        </IconButton>
+          <div aria-hidden className="pstdio-widget-resize-marker" />
+        </Button>
       )}
     >
       {content}

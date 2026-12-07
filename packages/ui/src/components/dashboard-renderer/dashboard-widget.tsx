@@ -1,9 +1,13 @@
-import { Box, HStack, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 import { type ReactNode, useId } from "react";
 import { DataTable } from "@/components/data-table/data-table";
-import { ScrollArea } from "@/components/primitives/scroll-area";
 import { SimpleCard } from "@/components/primitives/simple-card";
-import { dashboardRecipe } from "@/theme/recipes/dashboard";
 import { UiScopeActivity } from "@/utils/ui-scope";
 import { DashboardChart } from "./dashboard-chart";
 import { resolveWidgetColor } from "./dashboard-colors";
@@ -36,29 +40,23 @@ const customContent = (widget: DashboardWidget, source?: DashboardDataSource) =>
 
 function WidgetHeading(props: { title: string; description?: string; controls?: ReactNode }) {
   const { title, description, controls } = props;
-  const styles = useSlotRecipe({ recipe: dashboardRecipe })();
   if (!title && !description && !controls) return null;
   return (
-    <HStack css={styles.cardHeader}>
+    <div className="pstdio-widget-card-header">
       {(title || description) && (
-        <Stack css={styles.cardHeading}>
-          {title && (
-            <Text as="h2" textStyle="label/S/medium">
-              {title}
-            </Text>
-          )}
-          {description && <Text css={styles.cardDescription}>{description}</Text>}
-        </Stack>
+        <div className="pstdio-widget-card-heading">
+          {title && <h2>{title}</h2>}
+          {description && <p className="pstdio-widget-card-description">{description}</p>}
+        </div>
       )}
       {controls}
-    </HStack>
+    </div>
   );
 }
 
 export function WidgetCard(props: WidgetCardProps) {
   const { widget, hidden, source, originalCustomSource, controls } = props;
   const tableKey = useId();
-  const styles = useSlotRecipe({ recipe: dashboardRecipe })();
 
   const cardDescription = widget.kind === "metric" ? undefined : widget.description?.trim();
   const metricDescription = widget.description ?? source?.metric?.description;
@@ -99,7 +97,7 @@ export function WidgetCard(props: WidgetCardProps) {
             className="pstdio-row"
             style={{ alignItems: "center", justifyContent: "space-between", gap: "var(--pstdio-space-xl)" }}
           >
-            <Text textStyle="heading/M">{source?.metric?.value ?? "—"}</Text>
+            <p className="pstdio-widget-metric-value">{source?.metric?.value ?? "—"}</p>
             {source && Boolean(source.series?.length) && (
               <div
                 style={{ width: "calc(var(--ui-spacing) * 24)", height: "calc(var(--ui-spacing) * 12)", minWidth: 0 }}
@@ -108,32 +106,30 @@ export function WidgetCard(props: WidgetCardProps) {
               </div>
             )}
           </div>
-          {metricDescription && <Text css={styles.cardDescription}>{metricDescription}</Text>}
+          {metricDescription && <p className="pstdio-widget-card-description">{metricDescription}</p>}
         </div>
       )}
       {(widget.kind === "line" || widget.kind === "bar") && (
-        <Box css={styles.plot}>
+        <div className="pstdio-widget-plot">
           {source?.series?.length ? (
             <DashboardChart widget={widget} source={source} />
           ) : (
-            <Text color="fg.muted" textStyle="label/S/regular">
-              No chart data
-            </Text>
+            <p className="pstdio-widget-empty">No chart data</p>
           )}
-        </Box>
+        </div>
       )}
       {widget.kind === "scatter" && (
-        <Box css={styles.plot}>
+        <div className="pstdio-widget-plot">
           <DashboardScatterChart widget={widget} scatter={source?.scatter} />
-        </Box>
+        </div>
       )}
       {widget.kind === "ring" && (
-        <Box css={styles.plot}>
+        <div className="pstdio-widget-plot">
           <DashboardRingChart widget={widget} series={source?.series} />
-        </Box>
+        </div>
       )}
       {widget.kind === "table" && (
-        <Box css={styles.plot}>
+        <div className="pstdio-widget-plot">
           {source?.table ? (
             <DataTable
               {...source.table}
@@ -143,23 +139,26 @@ export function WidgetCard(props: WidgetCardProps) {
               toolbarStorageKey={`dashboard-${tableKey}-${widget.source}`}
             />
           ) : (
-            <Text color="fg.muted" textStyle="label/S/regular">
-              No table data
-            </Text>
+            <p className="pstdio-widget-empty">No table data</p>
           )}
-        </Box>
+        </div>
       )}
       {customSourceIds.map((id) => {
         const selected = id === activeCustomSourceId;
         const active = selected && !hidden;
         return (
           <UiScopeActivity key={id} active={active}>
-            <ScrollArea hidden={!active} css={styles.customContent} contentProps={{ p: "sm" }}>
-              {customContent(widget, selected ? source : originalCustomSource) ?? (
-                <Text color="fg.muted" textStyle="label/S/regular">
-                  No widget content
-                </Text>
-              )}
+            <ScrollArea hidden={!active} className="pstdio-widget-scroll pstdio-widget-custom-content">
+              <ScrollAreaViewport>
+                <ScrollAreaContent>
+                  {customContent(widget, selected ? source : originalCustomSource) ?? (
+                    <p className="pstdio-widget-empty">No widget content</p>
+                  )}
+                </ScrollAreaContent>
+              </ScrollAreaViewport>
+              <ScrollAreaScrollbar orientation="vertical">
+                <ScrollAreaThumb />
+              </ScrollAreaScrollbar>
             </ScrollArea>
           </UiScopeActivity>
         );
