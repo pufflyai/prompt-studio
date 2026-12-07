@@ -81,7 +81,9 @@ export const createFileProjectionIO = (input: {
   // Named by time and the folder's own name, kept short so Git still opens it under the Windows path limit.
   // The log records the full path; the random suffix keeps two moves in one millisecond apart.
   const keepGitFolder = async (path: string, mountPath: string) => {
-    const folder = Array.from(mountPath.split("/").at(-1) ?? "").slice(0, 30).join("");
+    const folder = Array.from(mountPath.split("/").at(-1) ?? "")
+      .slice(0, 30)
+      .join("");
     const name = `${new Date().toISOString().replace(/[:.]/g, "-")}-${folder}-${crypto.randomUUID().slice(0, 8)}`;
     const kept = await scratch.resolveForWrite(`.publishers/pstdio-shared-files/kept/${name}`);
     await mkdir(dirname(kept.operationPath), { recursive: true });
