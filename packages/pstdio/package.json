@@ -70,7 +70,6 @@
     "pstdio-extensions": "workspace:*",
     "pstdio-logging": "workspace:*",
     "pstdio-paths": "workspace:*",
-    "pstdio-wt": "workspace:*",
     "typescript": "6.0.2"
   }
 }
