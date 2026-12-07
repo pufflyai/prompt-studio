@@ -89,20 +89,12 @@ out
 dist
 dist-monaco
 .api-report
-packages/sdk/api-report/
-
-# Gatsby files
-.cache/
-# Comment in the public line in if your project uses Gatsby and not Next.js
-# https://nextjs.org/blog/next-9-1#public-directory-support
-# public
 
 # vuepress build output
 .vuepress/dist
 
 # vuepress v2.x temp and cache directory
 .temp
-.cache
 
 # Sveltekit cache directory
 .svelte-kit/
@@ -133,6 +125,9 @@ packages/sdk/api-report/
 # TernJS port file
 .tern-port
 
+# Local VS Code settings
+/.vscode/
+
 # Stores VSCode versions used for testing VSCode extensions
 .vscode-test
 
@@ -149,8 +144,6 @@ packages/sdk/api-report/
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
-node_modules/
-.cache/
 .nx
 
 # Agents
@@ -158,10 +151,6 @@ node_modules/
 .opencode
 .codex
 .agents
-
-# Local API database
-packages/api/.db/
-packages/api/.data/
 
 # Local SQLite databases
 *.db
@@ -183,15 +172,10 @@ packages/pstdio-db/vendor
 # e2e
 playwright-report
 test-results
-packages/e2e/playwright-report
-packages/e2e/test-results
 packages/e2e/screenshots
-packages/ui/playwright-report
-packages/ui/test-results
 __test-tmp__
 clients/desktop/.sidecar
 clients/desktop/out
-clients/desktop/test-results
 
 */**/canvas-test-static
 

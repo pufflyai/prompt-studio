@@ -92,7 +92,7 @@ Each proposal states the target file, the failure mode, the evidence (session ID
 
 ## 4. Hand back
 
-Do not edit `AGENTS.md`, `CLAUDE.md`, skills or docs in the repository unless the user asked you to. Summarize for the user:
+Do not edit `AGENTS.md`, skills or docs in the repository unless the user asked you to. Summarize for the user:
 
 - outcome counts and the top failure modes, with session counts;
 - each proposal: target, one-line rule, and how many sessions it would have prevented;
