@@ -45,19 +45,19 @@ test("retains extension search and keyboard focus through details and enabled re
   await expect(row).toHaveCount(1);
   await expect(row.locator('[data-extension-author="me"]')).toContainText("Me");
   await expect(row.locator('[data-extension-scope="repo"]')).toContainText("This Project");
-  await row.focus();
-  await page.keyboard.press("Enter");
+  const openExtension = row.getByRole("button", { name: "Personal tool", exact: true });
+  await openExtension.press("Enter");
   const detail = page.getByTestId("extension-detail");
   await expect(detail).toBeVisible();
   await page.keyboard.press("Tab");
-  await expect(detail.getByRole("checkbox")).toBeFocused();
+  await expect(detail.getByRole("switch")).toBeFocused();
   await page
     .getByRole("navigation", { name: "breadcrumb" })
     .getByRole("button", { name: "Extensions", exact: true })
     .click();
   await expect(search).toHaveValue("Personal");
-  await expect(row).toBeFocused();
-  const toggle = row.getByRole("checkbox");
+  await expect(openExtension).toBeFocused();
+  const toggle = row.getByRole("switch");
   await toggle.focus();
   await page.keyboard.press("Space");
   await expect(toggle).not.toBeChecked();

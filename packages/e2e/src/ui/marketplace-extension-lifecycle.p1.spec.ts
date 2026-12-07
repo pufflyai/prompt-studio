@@ -108,9 +108,8 @@ test("disables and enables an extension automation", async ({ page, request }) =
   await installedRow.click();
   const automationRow = page.getByTestId("extension-automation-row").filter({ hasText: "Contract heartbeat" });
   await expect(automationRow).toBeVisible();
-  const automationCheckbox = automationRow.locator("input[type='checkbox']");
-  const automationSwitch = automationRow.locator("[data-scope='switch'][data-part='control']");
-  await expect(automationCheckbox).toBeChecked();
+  const automationSwitch = automationRow.getByRole("switch");
+  await expect(automationSwitch).toBeChecked();
 
   const disableAutomationReads = await holdProjectExtensionReads(page, project.id);
   const patch = Promise.withResolvers<import("@playwright/test").Route>();
@@ -121,8 +120,8 @@ test("disables and enables an extension automation", async ({ page, request }) =
   await automationSwitch.click();
   const heldPatch = await patch.promise;
   try {
-    await expect(automationCheckbox).not.toBeChecked();
-    await expect(automationCheckbox).toBeDisabled();
+    await expect(automationSwitch).not.toBeChecked();
+    await expect(automationSwitch).toBeDisabled();
     await page
       .getByRole("navigation", { name: "breadcrumb" })
       .getByRole("button", { name: "Extensions", exact: true })
@@ -138,9 +137,8 @@ test("disables and enables an extension automation", async ({ page, request }) =
 
   await installedRow.click();
   const enabledAutomationRow = page.getByTestId("extension-automation-row").filter({ hasText: "Contract heartbeat" });
-  const enabledAutomationCheckbox = enabledAutomationRow.locator("input[type='checkbox']");
-  const enabledAutomationSwitch = enabledAutomationRow.locator("[data-scope='switch'][data-part='control']");
-  await expect(enabledAutomationCheckbox).not.toBeChecked();
+  const enabledAutomationSwitch = enabledAutomationRow.getByRole("switch");
+  await expect(enabledAutomationSwitch).not.toBeChecked();
 
   const enableAutomationReads = await holdProjectExtensionReads(page, project.id);
   const enableAutomationResponse = page.waitForResponse(
@@ -148,7 +146,7 @@ test("disables and enables an extension automation", async ({ page, request }) =
   );
   await enabledAutomationSwitch.click();
   expect((await enableAutomationResponse).status()).toBe(200);
-  await expect(enabledAutomationCheckbox).toBeChecked();
+  await expect(enabledAutomationSwitch).toBeChecked();
   await page
     .getByRole("navigation", { name: "breadcrumb" })
     .getByRole("button", { name: "Extensions", exact: true })
@@ -167,7 +165,7 @@ test("keeps all dropdown automation switches disabled while a change is saving",
   await openExtensions(page, project.id);
   const installedRow = page.getByTestId("extension-entry").filter({ hasText: "Project Planner" });
   await installedRow.getByTestId("extension-automations-trigger").click();
-  const checkboxes = page.getByTestId("extension-automations-popover").filter({ visible: true }).getByRole("checkbox");
+  const checkboxes = page.getByTestId("extension-automations-popover").filter({ visible: true }).getByRole("switch");
   await expect(checkboxes.nth(1)).toBeEnabled();
 
   const patch = Promise.withResolvers<import("@playwright/test").Route>();
@@ -198,7 +196,7 @@ test("turns automations off and on in the extension list dropdown", async ({ pag
   await trigger.click();
   const popover = page.getByTestId("extension-automations-popover").filter({ visible: true });
   await expect(popover).toBeVisible();
-  const checkbox = popover.getByRole("checkbox", { name: "Toggle automation Contract heartbeat" });
+  const checkbox = popover.getByRole("switch", { name: "Toggle automation Contract heartbeat" });
   await expect(checkbox).toBeChecked();
 
   for (const enabled of [false, true]) {
@@ -225,7 +223,7 @@ test("turns automations off and on in the extension list dropdown", async ({ pag
   await trigger.click();
   await expect(popover).not.toBeVisible();
   await installedRow.click();
-  await expect(page.getByTestId("extension-automation-row").getByRole("checkbox")).toBeChecked();
+  await expect(page.getByTestId("extension-automation-row").getByRole("switch")).toBeChecked();
   await openExtensions(page, project.id);
   await expect(installedRow.getByTestId("extension-automation-status")).toContainText("1/1");
 });

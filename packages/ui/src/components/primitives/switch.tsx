@@ -1,29 +1,37 @@
-import { Switch as ChakraSwitch } from "@chakra-ui/react";
-import * as React from "react";
+import { Switch as SdkSwitch, SwitchThumb } from "@ui-sdk/react/switch";
+import type { ComponentProps, ReactNode } from "react";
+import "./switch.css";
 
-export interface SwitchProps extends ChakraSwitch.RootProps {
-  inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
-  rootRef?: React.RefObject<HTMLLabelElement | null>;
-  trackLabel?: { on: React.ReactNode; off: React.ReactNode };
-  thumbLabel?: { on: React.ReactNode; off: React.ReactNode };
+export interface SwitchProps
+  extends Omit<ComponentProps<typeof SdkSwitch>, "className" | "children" | "onCheckedChange"> {
+  className?: string;
+  children?: ReactNode;
+  size?: "xs" | "sm" | "md" | "lg";
+  onCheckedChange?: (details: { checked: boolean }) => void;
+  trackLabel?: { on: ReactNode; off: ReactNode };
+  thumbLabel?: { on: ReactNode; off: ReactNode };
 }
 
-export const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(function Switch(props, ref) {
-  const { inputProps, children, rootRef, trackLabel, thumbLabel, disabled = false, ...rest } = props;
-  const interactiveCursor = disabled ? "not-allowed" : "pointer";
-
+export const Switch = (props: SwitchProps) => {
+  const { children, className, size = "md", trackLabel, thumbLabel, onCheckedChange, ...rest } = props;
   return (
-    <ChakraSwitch.Root ref={rootRef} disabled={disabled} cursor={interactiveCursor} {...rest}>
-      <ChakraSwitch.HiddenInput ref={ref} {...inputProps} />
-      <ChakraSwitch.Control cursor={interactiveCursor}>
-        <ChakraSwitch.Thumb>
-          {thumbLabel && (
-            <ChakraSwitch.ThumbIndicator fallback={thumbLabel?.off}>{thumbLabel?.on}</ChakraSwitch.ThumbIndicator>
-          )}
-        </ChakraSwitch.Thumb>
-        {trackLabel && <ChakraSwitch.Indicator fallback={trackLabel.off}>{trackLabel.on}</ChakraSwitch.Indicator>}
-      </ChakraSwitch.Control>
-      {children != null && <ChakraSwitch.Label cursor={interactiveCursor}>{children}</ChakraSwitch.Label>}
-    </ChakraSwitch.Root>
+    <SdkSwitch
+      {...rest}
+      className={["pstdio-switch-field", className].filter(Boolean).join(" ")}
+      data-size={size}
+      onCheckedChange={(checked) => onCheckedChange?.({ checked })}
+    >
+      {({ checked }) => (
+        <>
+          <span className="pstdio-switch-track" aria-hidden>
+            <SwitchThumb>{thumbLabel?.[checked ? "on" : "off"]}</SwitchThumb>
+            {trackLabel ? (
+              <span className="pstdio-switch-track-label">{trackLabel[checked ? "on" : "off"]}</span>
+            ) : null}
+          </span>
+          {children != null && <span className="pstdio-switch-label">{children}</span>}
+        </>
+      )}
+    </SdkSwitch>
   );
-});
+};

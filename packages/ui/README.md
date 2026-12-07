@@ -58,6 +58,9 @@ candidate UI package before updating an extension's published dependency pin.
 | `ResourceContextMenu` and `ResourceActionMenu` | Supply the existing action definitions. `onSelect` runs during selection and `onClick` waits for closing focus restoration unless the action keeps the menu open. |
 | `AlertMessage` | Pass native attributes and `style` for layout, such as `style={{ maxHeight: "10rem" }}`. Use `status` for the theme color and set a size or variant explicitly on recovery buttons. |
 | `ResourceBadge` | Pass native attributes and `style` for layout. Use `onSelect` for an activatable badge and `onRemove` for its separate removal action. |
+| `Checkbox`, `Switch` and `Radio` | Pass accessible labels, event handlers and refs directly to the control button. Use `style` or `className` for layout. The change callbacks still receive an object with `checked` or `value`. |
+| `EmptyState`, `LoadingState` and `DropIndicator` | Use native attributes and `style` for custom positioning and spacing. |
+| `LogoLoader` | Use SVG `width` and `height` attributes to set the size. Set the fill through the element's text color. |
 | `ChatPrimitives` | Pass native element props to `Root` and `Viewport`, and SDK button props to `ScrollToBottom`. Use `style` or `className` for custom layout. |
 | `toaster` and `useToaster` | Prefer contextual feedback or the Workbench status bar. Existing clients can call the SDK toaster directly or use the deprecated `create` alias. The SDK toaster handles update, dismissal and Promise results. |
 

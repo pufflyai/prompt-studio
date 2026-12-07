@@ -63,7 +63,7 @@ export const BetaFeaturesContent = (props: BetaFeaturesContentProps) => {
                         ) : null}
                         <Switch
                           checked={checked}
-                          inputProps={{ checked, "aria-label": feature.label }}
+                          aria-label={feature.label}
                           onCheckedChange={({ checked }) => onChange({ [feature.key]: checked })}
                         />
                       </div>

@@ -1,0 +1,46 @@
+.pstdio-radio-field[data-slot="radio"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  align-self: flex-start;
+  gap: var(--pstdio-space-xs);
+  inline-size: auto;
+  block-size: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius);
+  color: var(--ui-foreground);
+  background: transparent;
+  font: inherit;
+  text-align: start;
+}
+
+.pstdio-radio-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  border-radius: 50%;
+  background: var(--ui-background);
+}
+
+.pstdio-radio-field:hover:not([data-disabled]) .pstdio-radio-mark,
+.pstdio-radio-field:focus-visible .pstdio-radio-mark {
+  border-color: var(--ui-ring);
+}
+
+.pstdio-radio-field[data-checked] .pstdio-radio-mark {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary);
+}
+
+.pstdio-radio-mark [data-slot="radio-indicator"] {
+  background: var(--ui-primary-foreground);
+}
+
+.pstdio-radio-label {
+  min-inline-size: 0;
+}

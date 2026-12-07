@@ -24,10 +24,7 @@ export const DataTableRowDisplaySwitch = (props: DataTableRowDisplaySwitchProps)
     >
       <Switch
         checked={wrapRows}
-        inputProps={{ role: "switch" }}
-        width="full"
-        flexDirection="row-reverse"
-        justifyContent="space-between"
+        style={{ width: "100%", flexDirection: "row-reverse", justifyContent: "space-between" }}
         onCheckedChange={(details) => onWrapRowsChange(details.checked === true)}
       >
         <Text as="span" textStyle="label/S/regular">

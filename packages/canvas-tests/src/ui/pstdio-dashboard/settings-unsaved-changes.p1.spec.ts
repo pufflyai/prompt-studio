@@ -33,7 +33,7 @@ test("concurrency toggle stages unlimited sessions and Reset restores the saved 
     page,
     "packages/pstdio-dashboard/src/workbench/shell/settings/settings-consistency.canvas.tsx#Settings",
   );
-  const toggle = preview.getByRole("checkbox", { name: "Limit concurrent sessions" });
+  const toggle = preview.getByRole("switch", { name: "Limit concurrent sessions" });
   const limit = preview.getByRole("spinbutton", { name: "Maximum concurrent sessions" });
   const save = preview.getByRole("button", { name: "Save", exact: true });
   const reset = preview.getByRole("button", { name: "Reset", exact: true });

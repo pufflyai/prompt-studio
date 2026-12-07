@@ -1,37 +1,30 @@
-import { RadioGroup as ChakraRadioGroup } from "@chakra-ui/react";
-import * as React from "react";
+import { RadioIndicator, Radio as SdkRadio, RadioGroup as SdkRadioGroup } from "@ui-sdk/react/radio";
+import type { ComponentProps, ReactNode } from "react";
+import "./radio.css";
 
-export interface RadioProps extends ChakraRadioGroup.ItemProps {
-  rootRef?: React.RefObject<HTMLDivElement | null>;
-  inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
+export interface RadioProps extends Omit<ComponentProps<typeof SdkRadio>, "className" | "children"> {
+  className?: string;
+  children?: ReactNode;
 }
 
-export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(function Radio(props, ref) {
-  const { children, inputProps, rootRef, ...rest } = props;
+export const Radio = (props: RadioProps) => {
+  const { children, className, ...rest } = props;
 
   return (
-    <ChakraRadioGroup.Item ref={rootRef} {...rest}>
-      <ChakraRadioGroup.ItemHiddenInput ref={ref} {...inputProps} />
-      <ChakraRadioGroup.ItemIndicator
-        bg="bg"
-        borderColor="border"
-        color="fg.button.primary.default"
-        transition="border-color 0.2s ease-in-out"
-        boxShadow="none"
-        _hover={{ borderColor: "border.accent-light" }}
-        _active={{ borderColor: "border.accent-light" }}
-        _focusVisible={{ borderColor: "border.accent-light", outline: "none", boxShadow: "none" }}
-        _checked={{
-          bg: "bg.button.primary.default",
-          borderColor: "bg.button.primary.default",
-          color: "fg.button.primary.default",
-          _hover: { borderColor: "bg.button.primary.default" },
-          _active: { borderColor: "bg.button.primary.default" },
-        }}
-      />
-      {children ? <ChakraRadioGroup.ItemText>{children}</ChakraRadioGroup.ItemText> : null}
-    </ChakraRadioGroup.Item>
+    <SdkRadio {...rest} className={["pstdio-radio-field", className].filter(Boolean).join(" ")}>
+      <span className="pstdio-radio-mark" aria-hidden>
+        <RadioIndicator />
+      </span>
+      {children != null && <span className="pstdio-radio-label">{children}</span>}
+    </SdkRadio>
   );
-});
+};
 
-export const RadioGroup = ChakraRadioGroup.Root;
+interface RadioGroupProps extends Omit<ComponentProps<typeof SdkRadioGroup>, "onValueChange"> {
+  onValueChange?: (details: { value: string | null }) => void;
+}
+
+export const RadioGroup = (props: RadioGroupProps) => {
+  const { onValueChange, ...rest } = props;
+  return <SdkRadioGroup {...rest} onValueChange={(value) => onValueChange?.({ value })} />;
+};

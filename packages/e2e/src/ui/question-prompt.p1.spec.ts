@@ -76,6 +76,11 @@ test("answers a hydrated question tool call from the session composer", async ({
     await expect(sendButton).toBeDisabled();
     await page.getByRole("form", { name: "Question form" }).getByText("TypeScript", { exact: true }).click();
     await expect(answer).toBeChecked();
+    await answer.press("ArrowDown");
+    const nextAnswer = page.getByRole("radio", { name: "Python", exact: true });
+    await expect(nextAnswer).toBeChecked();
+    await nextAnswer.press("ArrowUp");
+    await expect(answer).toBeChecked();
     await expect(sendButton).toBeDisabled();
     await expect(page.getByRole("button", { name: "Skip", exact: true })).toBeDisabled();
   } finally {
@@ -91,7 +96,9 @@ test("answers a hydrated question tool call from the session composer", async ({
     text: "Which language do you want to use?: TypeScript",
     questionResponse: { answers: [["TypeScript"]] },
   });
-  await expect(page.getByText('Fake Agent: follow-up "Which language do you want to use?: TypeScript"')).toBeVisible();
+  await expect(
+    page.getByRole("log").getByText('Fake Agent: follow-up "Which language do you want to use?: TypeScript"'),
+  ).toBeVisible();
 });
 
 test("async question replies preserve the draft and files until every request is handled", async ({

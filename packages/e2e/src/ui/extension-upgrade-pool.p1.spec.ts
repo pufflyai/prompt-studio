@@ -323,9 +323,10 @@ test("keeps install retries and toggle progress attached to their controls acros
   await page.goBack();
   const installedRow = page.getByTestId("extension-entry").filter({ hasText: catalog.displayName });
   await expect(installedRow).toBeVisible();
-  await expect(installedRow).toBeFocused();
+  const openInstalled = installedRow.getByRole("button", { name: catalog.displayName, exact: true });
+  await expect(openInstalled).toBeFocused();
   await expect(installedRow.getByTestId("extension-row-upgrade")).toHaveCount(0);
-  await installedRow.click();
+  await openInstalled.click();
   await expect(detail.getByTestId("extension-upgrade")).toHaveCount(0);
   await expect(detail).toBeVisible();
   expect(installs).toHaveLength(3);
@@ -338,30 +339,32 @@ test("keeps install retries and toggle progress attached to their controls acros
     else await route.fallback();
   });
   const toggleName = { name: `Toggle ${catalog.displayName}`, exact: true };
-  const detailToggle = detail.getByRole("checkbox", toggleName);
-  const rowToggle = installedRow.getByRole("checkbox", toggleName);
+  const detailToggle = detail.getByRole("switch", toggleName);
+  const rowToggle = installedRow.getByRole("switch", toggleName);
   await detailToggle.press("Space");
   await expect.poll(() => toggles.length).toBe(1);
   const enabled = !instance.enabled;
   expect(toggles[0]!.request().postDataJSON()).toEqual({ enabled });
   await expect(detail.getByRole("status").filter({ hasText: catalog.displayName })).toHaveCount(1);
   await expect(detailToggle).toHaveAttribute("aria-busy", "true");
-  await expect(detailToggle).toHaveJSProperty("checked", enabled);
-  await expect(detail.locator('[data-part="thumb"] [data-testid="extension-toggle-spinner"]')).toBeVisible();
+  await expect(detailToggle).toBeChecked({ checked: enabled });
+  await expect(detail.locator('[data-slot="switch-thumb"] [data-testid="extension-toggle-spinner"]')).toBeVisible();
   await page.goBack();
   await expect(rowToggle).toBeDisabled();
   await expect(rowToggle).toHaveAttribute("aria-busy", "true");
-  await expect(rowToggle).toHaveJSProperty("checked", enabled);
-  await expect(installedRow.locator('[data-part="thumb"] [data-testid="extension-toggle-spinner"]')).toBeVisible();
+  await expect(rowToggle).toBeChecked({ checked: enabled });
+  await expect(
+    installedRow.locator('[data-slot="switch-thumb"] [data-testid="extension-toggle-spinner"]'),
+  ).toBeVisible();
   await expect(installedRow.getByTestId("extension-row-upgrade")).toHaveCount(0);
   await toggles[0]!.fulfill({ status: 400, json: { error: "Could not change extension state" } });
   const toggleError = installedRow.getByRole("alert");
   await expect(toggleError).toContainText("Could not change extension state");
-  await expect(rowToggle).toHaveJSProperty("checked", instance.enabled);
+  await expect(rowToggle).toBeChecked({ checked: instance.enabled });
 
   const reload = Promise.withResolvers<Route>();
   await page.route(`**/v1/projects/${project.id}/extensions/${instance.id}/reload`, (route) => reload.resolve(route));
-  await installedRow.press("Enter");
+  await openInstalled.press("Enter");
   await expect(detail).toBeVisible();
   await detail.getByTestId("extension-reload").click();
   const pendingReload = await reload.promise;
@@ -378,12 +381,14 @@ test("keeps install retries and toggle progress attached to their controls acros
   instance.enabled = enabled;
   await toggles[1]!.fulfill({ json: { ...instance } });
   await expect(rowToggle).toBeEnabled();
-  await expect(rowToggle).toHaveJSProperty("checked", instance.enabled);
-  await expect(installedRow.locator('[data-part="thumb"] [data-testid="extension-toggle-spinner"]')).toHaveCount(0);
+  await expect(rowToggle).toBeChecked({ checked: instance.enabled });
+  await expect(installedRow.locator('[data-slot="switch-thumb"] [data-testid="extension-toggle-spinner"]')).toHaveCount(
+    0,
+  );
   await expect(installedRow.getByRole("alert")).toHaveCount(0);
   await expect(installedRow.getByTestId("extension-row-upgrade")).toHaveCount(0);
 
-  await installedRow.press("Enter");
+  await openInstalled.press("Enter");
   await detail.getByTestId("extension-delete").click();
   const confirmDelete = page.getByRole("dialog", { name: "Delete extension?" });
   const deleteData = confirmDelete.getByRole("checkbox", { name: /Also delete this extension/ });

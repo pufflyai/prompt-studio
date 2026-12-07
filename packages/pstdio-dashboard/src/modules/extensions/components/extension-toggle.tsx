@@ -15,13 +15,14 @@ interface ExtensionToggleProps {
 export const ExtensionToggle = (props: ExtensionToggleProps) => {
   const { name, enabled, action, disabled, onToggle } = props;
   const { t } = useTranslation("projects");
-  const input = useRef<HTMLInputElement>(null);
+  const control = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const loading = action?.status === "running";
   useEffect(() => {
     if (!restoreFocus.current || disabled || loading) return;
-    const element = input.current;
-    if (!element || element.checked !== enabled || !element.getClientRects().length) return;
+    const element = control.current;
+    if (!element || (element.getAttribute("aria-checked") === "true") !== enabled || !element.getClientRects().length)
+      return;
     restoreFocus.current = false;
     // Disabling a saving switch moves browser focus to the document. Restore that
     // keyboard position, while respecting a move to another control during the save.
@@ -35,16 +36,16 @@ export const ExtensionToggle = (props: ExtensionToggleProps) => {
   return (
     <>
       <Switch
-        ref={input}
+        ref={control}
         size="sm"
         checked={action?.enabled ?? enabled}
         onCheckedChange={(details) => {
-          restoreFocus.current = input.current?.ownerDocument.activeElement === input.current;
+          restoreFocus.current = control.current?.ownerDocument.activeElement === control.current;
           onToggle(details.checked);
         }}
         disabled={disabled || loading}
         aria-label={t("projectSettings.extensionsPanel.toggleAriaLabel", { name })}
-        inputProps={{ "aria-busy": loading || undefined }}
+        aria-busy={loading || undefined}
         thumbLabel={spinner ? { on: spinner, off: spinner } : undefined}
       />
       <span role="status" className="dashboard-visually-hidden">

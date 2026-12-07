@@ -9,7 +9,6 @@ import { buttonRecipe } from "./recipes/button";
 import { chartRecipe } from "./recipes/chart";
 import { chatOutlineRecipe } from "./recipes/chat-outline";
 import { chatQuestionBubbleRecipe } from "./recipes/chat-question-bubble";
-import { checkboxSlotRecipe } from "./recipes/checkbox";
 import { colorPickerSlotRecipe } from "./recipes/color-picker";
 import { dataTableRecipe } from "./recipes/data-table";
 import { dialogSlotRecipe } from "./recipes/dialog";
@@ -37,7 +36,6 @@ import { scrollAreaSlotRecipe } from "./recipes/scroll-area";
 import { skeletonRecipe } from "./recipes/skeleton";
 import { statusBarSlotRecipe } from "./recipes/status-bar";
 import { stickyUserMessageRecipe } from "./recipes/sticky-user-message";
-import { switchSlotRecipe } from "./recipes/switch";
 import { tabsSlotRecipe } from "./recipes/tabs";
 import { tagSlotRecipe } from "./recipes/tag";
 import { terminalSessionNoticeRecipe } from "./recipes/terminal-session-notice";
@@ -109,7 +107,6 @@ const config = defineConfig({
       scrollArea: scrollAreaSlotRecipe,
       queuedFollowUp: queuedFollowUpRecipe,
       tag: tagSlotRecipe,
-      checkbox: checkboxSlotRecipe,
       windowTitleBar: windowTitleBarRecipe,
       windowTabs: windowTabsRecipe,
       resizableSplitLayout: resizableSplitLayoutSlotRecipe,
@@ -127,7 +124,6 @@ const config = defineConfig({
       folderPicker: folderPickerSlotRecipe,
       progressCircle: progressCircleSlotRecipe,
       progressButton: progressButtonSlotRecipe,
-      switch: switchSlotRecipe,
       tabs: tabsSlotRecipe,
       timeline: timelineSlotRecipe,
       keyframeTimeline: keyframeTimelineRecipe,

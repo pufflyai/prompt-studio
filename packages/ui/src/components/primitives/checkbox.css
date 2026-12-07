@@ -1,0 +1,64 @@
+.pstdio-checkbox-field[data-slot="checkbox"] {
+  --pstdio-checkbox-size: 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+  inline-size: auto;
+  block-size: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius);
+  color: var(--ui-foreground);
+  background: transparent;
+  font: inherit;
+  text-align: start;
+}
+
+.pstdio-checkbox-field[data-size="xs"] {
+  --pstdio-checkbox-size: 0.875rem;
+}
+
+.pstdio-checkbox-field[data-size="sm"] {
+  --pstdio-checkbox-size: 1rem;
+}
+
+.pstdio-checkbox-field[data-size="lg"] {
+  --pstdio-checkbox-size: 1.25rem;
+}
+
+.pstdio-checkbox-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: var(--pstdio-checkbox-size);
+  block-size: var(--pstdio-checkbox-size);
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-background);
+}
+
+.pstdio-checkbox-field:hover:not([data-disabled], [aria-readonly="true"]) .pstdio-checkbox-mark,
+.pstdio-checkbox-field:focus-visible .pstdio-checkbox-mark {
+  border-color: var(--ui-ring);
+}
+
+.pstdio-checkbox-field:is([data-checked], [data-indeterminate]) .pstdio-checkbox-mark {
+  border-color: var(--ui-primary);
+  color: var(--ui-primary-foreground);
+  background: var(--ui-primary);
+}
+
+.pstdio-checkbox-mark [data-slot="checkbox-indicator"] {
+  display: inline-flex;
+  color: inherit;
+}
+
+.pstdio-checkbox-mark [data-slot="checkbox-indicator"] > svg {
+  inline-size: calc(var(--pstdio-checkbox-size) * 0.7);
+  block-size: calc(var(--pstdio-checkbox-size) * 0.7);
+}
+
+.pstdio-checkbox-label {
+  min-inline-size: 0;
+}

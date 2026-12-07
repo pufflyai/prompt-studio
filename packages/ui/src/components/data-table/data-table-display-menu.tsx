@@ -59,10 +59,7 @@ const SettingSwitch = (props: SettingSwitchProps) => (
   <div style={{ paddingInline: "var(--pstdio-space-md)", paddingBlock: "var(--pstdio-space-xs)" }}>
     <Switch
       checked={props.checked}
-      inputProps={{ role: "switch" }}
-      width="full"
-      flexDirection="row-reverse"
-      justifyContent="space-between"
+      style={{ width: "100%", flexDirection: "row-reverse", justifyContent: "space-between" }}
       onCheckedChange={(details) => props.onChange(details.checked === true)}
     >
       <span className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>

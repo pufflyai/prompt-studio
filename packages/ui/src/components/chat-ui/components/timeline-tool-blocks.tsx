@@ -28,16 +28,16 @@ const QuestionOptionContent = (props: { option: QuestionFormBlockQuestion["optio
   const { option } = props;
 
   return (
-    <div className="pstdio-stack" style={{ gap: 0, minWidth: 0 }}>
-      <Text textStyle="label/S/regular" color="fg">
+    <span className="pstdio-stack" style={{ gap: 0, minWidth: 0 }}>
+      <Text as="span" textStyle="label/S/regular" color="fg">
         {option.label}
       </Text>
       {option.description ? (
-        <Text textStyle="label/XS/regular" color="fg.muted">
+        <Text as="span" textStyle="label/XS/regular" color="fg.muted">
           {option.description}
         </Text>
       ) : null}
-    </div>
+    </span>
   );
 };
 
@@ -56,8 +56,8 @@ const QuestionCheckboxOptionRow = (props: {
       checked={checked}
       readOnly={!editable}
       aria-readonly={editable ? undefined : "true"}
-      inputProps={editable ? undefined : { tabIndex: -1 }}
-      alignItems="flex-start"
+      tabIndex={editable ? undefined : -1}
+      style={{ alignItems: "flex-start" }}
       onCheckedChange={editable ? onToggle : undefined}
     >
       <QuestionOptionContent option={option} />
@@ -89,9 +89,7 @@ const QuestionRadioOptions = (props: {
       value={otherSelected ? OTHER_CHOICE_VALUE : selectedValue}
       readOnly={!editable}
       aria-readonly={editable ? undefined : "true"}
-      display="flex"
-      flexDirection="column"
-      gap="xs"
+      style={{ gap: "var(--pstdio-space-xs)" }}
       onValueChange={
         editable
           ? (details) => {
@@ -106,14 +104,14 @@ const QuestionRadioOptions = (props: {
         <Radio
           key={option.label}
           value={String(optionIndex)}
-          inputProps={editable ? undefined : { tabIndex: -1 }}
-          alignItems="flex-start"
+          tabIndex={editable ? undefined : -1}
+          style={{ alignItems: "flex-start" }}
         >
           <QuestionOptionContent option={option} />
         </Radio>
       ))}
       {hasOtherChoice ? (
-        <Radio value={OTHER_CHOICE_VALUE} inputProps={editable ? undefined : { tabIndex: -1 }} alignItems="flex-start">
+        <Radio value={OTHER_CHOICE_VALUE} tabIndex={editable ? undefined : -1} style={{ alignItems: "flex-start" }}>
           <QuestionOptionContent option={{ label: OTHER_CHOICE_LABEL }} />
         </Radio>
       ) : null}
@@ -129,7 +127,7 @@ export const TodoListBlockView = (props: { items: TodoListBlockItem[] }) => {
     <Stack as="ul" gap="0" listStyleType="none" margin="0" padding="0">
       {items.map((item, index) => (
         <li key={`${item.label}-${index}`}>
-          <Checkbox checked={item.checked} readOnly aria-readonly="true" inputProps={{ tabIndex: -1 }} size="xs">
+          <Checkbox checked={item.checked} readOnly aria-readonly="true" tabIndex={-1} size="xs">
             <Text textStyle="label/XS/regular" color="fg">
               {item.label}
             </Text>

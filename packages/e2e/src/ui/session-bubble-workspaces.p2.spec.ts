@@ -305,12 +305,12 @@ test.describe("Session bubble workspace selection", () => {
     await side.getByRole("button", { name: "Close Side Panel", exact: true }).click();
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page.getByRole("option", { name: "Appearance", exact: true }).click();
-    const toggle = page.getByRole("checkbox", { name: "Show Side Panel bubble", exact: true });
+    const toggle = page.getByRole("switch", { name: "Show Side Panel bubble", exact: true });
     await expect(toggle).toBeChecked();
-    await page.locator("label").filter({ has: toggle }).click();
+    await toggle.click();
     await expect(toggle).not.toBeChecked();
     await expect(page.locator("[data-side-panel-bubble-alignment]")).toHaveCount(0);
-    await page.locator("label").filter({ has: toggle }).click();
+    await toggle.click();
     await expect(toggle).toBeChecked();
     await page.getByRole("button", { name: "Side Panel", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "New session", exact: true }).click();

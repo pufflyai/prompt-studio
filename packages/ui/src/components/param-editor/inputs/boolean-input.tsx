@@ -48,7 +48,7 @@ export const BooleanInput = (props: BooleanInputProps) => {
       <Switch
         size={size}
         checked={value}
-        inputProps={{ "aria-label": name }}
+        aria-label={name}
         onCheckedChange={(details) => {
           setValue(details.checked);
           onChange(id, details.checked);

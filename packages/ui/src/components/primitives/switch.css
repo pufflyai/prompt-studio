@@ -1,0 +1,81 @@
+.pstdio-switch-field[data-slot="switch"] {
+  --pstdio-switch-width: 2.5rem;
+  --pstdio-switch-height: 1.25rem;
+  gap: var(--pstdio-space-xs);
+  inline-size: auto;
+  block-size: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius);
+  color: var(--ui-foreground);
+  background: transparent;
+  text-align: start;
+}
+
+.pstdio-switch-field[data-size="xs"] {
+  --pstdio-switch-width: 1.5rem;
+  --pstdio-switch-height: 0.75rem;
+}
+
+.pstdio-switch-field[data-size="sm"] {
+  --pstdio-switch-width: 2rem;
+  --pstdio-switch-height: 1rem;
+}
+
+.pstdio-switch-field[data-size="lg"] {
+  --pstdio-switch-width: 3rem;
+  --pstdio-switch-height: 1.5rem;
+}
+
+.pstdio-switch-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  inline-size: var(--pstdio-switch-width);
+  block-size: var(--pstdio-switch-height);
+  padding-inline: var(--pstdio-border-width);
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  color: var(--ui-foreground);
+  background: var(--ui-muted);
+}
+
+.pstdio-switch-field:focus-visible .pstdio-switch-track,
+.pstdio-switch-field:hover:not([data-disabled]) .pstdio-switch-track {
+  border-color: var(--ui-ring);
+}
+
+.pstdio-switch-field[data-checked] .pstdio-switch-track {
+  border-color: var(--ui-foreground);
+  color: var(--ui-background);
+  background: var(--ui-foreground);
+}
+
+.pstdio-switch-track [data-slot="switch-thumb"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+  flex: none;
+  inline-size: calc(var(--pstdio-switch-height) * 0.72);
+  block-size: calc(var(--pstdio-switch-height) * 0.72);
+  border-radius: var(--pstdio-radius-pill);
+  color: var(--ui-foreground);
+  background: var(--ui-background);
+}
+
+.pstdio-switch-track-label {
+  position: absolute;
+  inset-inline-end: var(--pstdio-space-2xs);
+  font-size: var(--pstdio-font-caption);
+  line-height: 1;
+}
+
+.pstdio-switch-field[data-checked] .pstdio-switch-track-label {
+  inset-inline: var(--pstdio-space-2xs) auto;
+}
+
+.pstdio-switch-label {
+  min-inline-size: 0;
+}

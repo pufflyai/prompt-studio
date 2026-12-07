@@ -12,11 +12,11 @@ test("a single component frame exposes its disabled and interactive states", asy
   await menu.press("ArrowUp");
   await menu.press("ArrowUp");
   await menu.press("Enter");
-  await expect(preview.getByRole("checkbox")).toBeChecked();
-  await expect(preview.getByRole("checkbox")).toBeDisabled();
+  await expect(preview.getByRole("switch")).toBeChecked();
+  await expect(preview.getByRole("switch")).toBeDisabled();
   await examples.click();
   await preview.getByRole("menuitem", { name: "Default", exact: true }).click();
-  const toggle = preview.getByRole("checkbox");
+  const toggle = preview.getByRole("switch");
   await expect(toggle).toBeEnabled();
   await toggle.press("Space");
   await expect(toggle).toBeChecked();

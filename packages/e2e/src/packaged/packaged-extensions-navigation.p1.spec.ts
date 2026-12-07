@@ -224,7 +224,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
       .getByRole("button", { name: "Extensions", exact: true })
       .click();
     await expect(page).toHaveURL(listUrl);
-    const toggle = installed.getByRole("checkbox");
+    const toggle = installed.getByRole("switch");
     await expect(toggle).toBeChecked();
     await toggle.focus();
     await page.keyboard.press("Space");

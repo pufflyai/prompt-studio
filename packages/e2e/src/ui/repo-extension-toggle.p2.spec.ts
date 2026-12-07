@@ -74,7 +74,7 @@ const openLocalExtensionToggle = async (page: import("@playwright/test").Page) =
 
   const localRow = page.getByTestId("extension-entry").filter({ hasText: "Local Example" });
   await expect(localRow).toBeVisible();
-  return { localRow, toggle: localRow.locator("input[type='checkbox']") };
+  return { localRow, toggle: localRow.getByRole("switch") };
 };
 
 const holdProjectExtensionReads = async (page: import("@playwright/test").Page) => {
@@ -138,7 +138,7 @@ const expectExtensionSettingsViewsToLoad = async (page: import("@playwright/test
 test.describe
   .serial("repo-local extension toggle", () => {
     test("disables the extension", async ({ page }) => {
-      const { localRow, toggle } = await openLocalExtensionToggle(page);
+      const { toggle } = await openLocalExtensionToggle(page);
       await expect(toggle).toBeChecked();
 
       const heldReads = await holdProjectExtensionReads(page);
@@ -146,7 +146,7 @@ test.describe
         (response) =>
           response.url().includes(`/v1/projects/${projectId}/extensions/`) && response.request().method() === "PATCH",
       );
-      await localRow.locator("label").click();
+      await toggle.click();
       expect((await disableResponse).status()).toBe(200);
       await expect(toggle).not.toBeChecked();
       expect(existsSync(join(repoPath, ".pstdio", "extensions", localExtensionName))).toBe(true);
@@ -162,7 +162,7 @@ test.describe
     });
 
     test("enables the extension again", async ({ page }) => {
-      const { localRow, toggle } = await openLocalExtensionToggle(page);
+      const { toggle } = await openLocalExtensionToggle(page);
       await expect(toggle).not.toBeChecked();
 
       const heldReads = await holdProjectExtensionReads(page);
@@ -170,7 +170,7 @@ test.describe
         (response) =>
           response.url().includes(`/v1/projects/${projectId}/extensions/`) && response.request().method() === "PATCH",
       );
-      await localRow.locator("label").click();
+      await toggle.click();
       expect((await enableResponse).status()).toBe(200);
       await expect(toggle).toBeChecked();
       await heldReads.wait();

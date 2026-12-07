@@ -25,7 +25,7 @@ test("makes notifications opt-in and reflects settings from another client", asy
   ).toHaveCount(0);
   await page.getByRole("option", { name: "Settings", exact: true }).click();
   await page.getByText("Beta features", { exact: true }).first().click();
-  const toggle = page.getByRole("checkbox", { name: "Notifications", exact: true });
+  const toggle = page.getByRole("switch", { name: "Notifications", exact: true });
   await expect(toggle).not.toBeChecked();
   const writing = Promise.withResolvers<void>();
   const reject = Promise.withResolvers<void>();
@@ -39,12 +39,12 @@ test("makes notifications opt-in and reflects settings from another client", asy
       body: JSON.stringify({ error: "Save failed" }),
     });
   });
-  await page.locator("label").filter({ has: toggle }).click();
+  await toggle.click();
   try {
     await writing.promise;
     await expect(toggle).toBeChecked();
     await expect(nav).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "Machine tokens" })).toBeEnabled();
+    await expect(page.getByRole("switch", { name: "Machine tokens" })).toBeEnabled();
   } finally {
     reject.resolve();
   }
@@ -64,7 +64,7 @@ test("makes notifications opt-in and reflects settings from another client", asy
   await expect(recovery.getByRole("button", { name: "Copy draft" })).toBeVisible();
   await recovery.getByRole("button", { name: "Return to source" }).click();
   await expect(toggle).toBeVisible();
-  await page.locator("label").filter({ has: toggle }).click();
+  await toggle.click();
   await expect(nav).toBeVisible();
   await expect
     .poll(async () => {
