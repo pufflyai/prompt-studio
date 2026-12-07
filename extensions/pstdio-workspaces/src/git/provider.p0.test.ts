@@ -114,7 +114,7 @@ test("guarded merge cleanup keeps ignored drafts and deletes only the recorded s
   const draft = join(f.target, "keep.draft");
   const cleanup = {
     ...input,
-    authorizeRemoval: async () => ({ state: "present" as const, ignoredPaths: [], gitExcludesFile: "" }),
+    authorizeRemoval: async () => ({ state: "present" as const, ignoredPaths: [] }),
   };
   writeFileSync(draft, "Keep this draft");
   await expect(gitWorkspace.removeMergedCheckout(f.ctx, cleanup)).rejects.toThrow("ignored files");
@@ -132,7 +132,6 @@ test("guarded merge cleanup keeps ignored drafts and deletes only the recorded s
     sourceRevision,
     targetRef,
     mergeRevision,
-    gitHooksPath: join(f.root, ".git", "hooks"),
   });
   expect(await f.git("branch", "--list", sourceBranch)).toBe("");
   expect(await f.git("rev-parse", targetRef)).toBe(mergeRevision);
