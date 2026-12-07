@@ -2,6 +2,16 @@ import { managedExtensionHostHeader, type managedExtensionHostVersion } from "ps
 import { fetchWithBackoff, serviceAddress, serviceUrl } from "./http";
 import { fetchWithInactivity } from "./inactivity-response";
 
+/**
+ * How far the manager's clock is ahead of this device's, from the response's Date header. Access expiry is in
+ * the manager's clock; a device clock that is off would otherwise keep a token the relay already expired. The
+ * header has second precision, so a smaller difference is treated as none.
+ */
+const clockSkew = (response: Response) => {
+  const skew = Date.parse(response.headers.get("date") ?? "") - Date.now();
+  return Number.isFinite(skew) && Math.abs(skew) > 5_000 ? skew : 0;
+};
+
 export type RelayAccess = { token: string; expiresAt: string; canPublish?: boolean };
 
 export const createRelayAccess = (input: {
@@ -47,14 +57,15 @@ export const createRelayAccess = (input: {
       if (response.status === 401) input.denied?.();
       throw new Error("Environment renewal unavailable");
     }
+    const skew = clockSkew(response);
     const body = (await response.json()) as { token?: unknown; expiresAt?: unknown; canPublish?: unknown };
     if (typeof body.token !== "string" || !body.token || typeof body.expiresAt !== "string")
       throw new Error("Invalid environment access");
-    const expires = Date.parse(body.expiresAt);
+    const expires = Date.parse(body.expiresAt) - skew;
     if (!Number.isFinite(expires) || expires <= Date.now()) throw new Error("Expired environment access");
     return {
       token: body.token,
-      expiresAt: body.expiresAt,
+      expiresAt: new Date(expires).toISOString(),
       ...(typeof body.canPublish === "boolean" && { canPublish: body.canPublish }),
     };
   };
