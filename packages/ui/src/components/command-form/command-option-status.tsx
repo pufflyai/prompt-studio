@@ -1,4 +1,4 @@
-import { Button, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import type { CommandOptionState } from "./command-option-resolver";
 
 interface CommandOptionStatusProps {
@@ -9,9 +9,15 @@ export const CommandOptionStatus = (props: CommandOptionStatusProps) => {
   const { state, onRetry } = props;
   if (state?.status === "ready")
     return state.options.length === 0 ? (
-      <Text px="sm" textStyle="paragraph/XS/regular" color="fg.muted">
+      <p
+        style={{
+          paddingInline: "var(--pstdio-space-sm)",
+          fontSize: "var(--pstdio-font-caption)",
+          color: "var(--ui-muted-foreground)",
+        }}
+      >
         No options available.
-      </Text>
+      </p>
     ) : null;
   return (
     <div
@@ -22,11 +28,17 @@ export const CommandOptionStatus = (props: CommandOptionStatusProps) => {
         gap: "var(--pstdio-space-lg)",
       }}
     >
-      <Text role="status" textStyle="paragraph/XS/regular" color={state?.status === "error" ? "fg.error" : "fg.muted"}>
+      <p
+        role="status"
+        style={{
+          fontSize: "var(--pstdio-font-caption)",
+          color: state?.status === "error" ? "var(--pstdio-fg-error)" : "var(--ui-muted-foreground)",
+        }}
+      >
         {state?.error ?? "Loading options…"}
-      </Text>
+      </p>
       {state?.status === "error" ? (
-        <Button size="xs" variant="outline" onClick={onRetry}>
+        <Button data-size="xs" data-variant="outline" onClick={onRetry}>
           Retry
         </Button>
       ) : null}

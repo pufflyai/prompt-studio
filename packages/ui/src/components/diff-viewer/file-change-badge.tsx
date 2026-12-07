@@ -1,4 +1,5 @@
-import { Badge } from "@chakra-ui/react";
+import type { CSSProperties } from "react";
+import "./diff-viewer.css";
 
 const changeLabels: Record<string, string> = {
   added: "A",
@@ -18,18 +19,17 @@ const changeColors: Record<string, string> = {
   renamed: "orange",
 };
 
-const changeSemanticStyles: Record<string, { color: string; backgroundColor: string }> = {
-  added: { color: "fg.success", backgroundColor: "bg.success" },
-  deleted: { color: "fg.error", backgroundColor: "bg.error" },
-};
-
 export const FileChangeBadge = (props: { change: string }) => {
   const { change } = props;
-  const colorProps = changeSemanticStyles[change] ?? { colorPalette: changeColors[change] ?? "gray" };
+  const palette = changeColors[change] ?? "gray";
 
   return (
-    <Badge size="xs" variant="subtle" flexShrink={0} {...colorProps}>
+    <span
+      className="pstdio-diff-change-badge"
+      data-change={change}
+      style={{ "--pstdio-diff-badge-color": `var(--pstdio-tag-${palette})` } as CSSProperties}
+    >
       {changeLabels[change] ?? change}
-    </Badge>
+    </span>
   );
 };

@@ -1,4 +1,4 @@
-import { Skeleton, Stack, Text } from "@chakra-ui/react";
+import { Skeleton } from "@pstdio/ui-core/components";
 import { useEffect, useState } from "react";
 import { Header } from "@/components/layout/header";
 import { ResizableSplitLayout } from "@/components/layout/resizable-split-layout";
@@ -59,11 +59,11 @@ const resolveSelectedPath = (preferredPaths: string[], fallbackPaths: string[]) 
 const loadingDiffItems = ["first", "second", "third"] as const;
 
 const DiffViewerLoading = () => (
-  <Stack flex="1" minH="0" bg="bg" p="xs" gap="xs" role="status" aria-busy="true" aria-label="Loading diff panel">
+  <div className="pstdio-diff-panel-loading" role="status" aria-busy="true" aria-label="Loading diff panel">
     {loadingDiffItems.map((item) => (
-      <Skeleton key={item} h="72px" w="full" flexShrink="0" borderRadius="xs" />
+      <Skeleton key={item} style={{ height: 72, flexShrink: 0 }} />
     ))}
-  </Stack>
+  </div>
 );
 
 export const DiffViewer = (props: DiffViewerProps) => {
@@ -187,9 +187,7 @@ export const DiffViewer = (props: DiffViewerProps) => {
             onCollapseAll={collapseAllFilesAndDiffs}
           />
           {showDiffEmptyState ? (
-            <Text textStyle="label/S/regular" color="fg.muted" truncate>
-              {emptyDiffTitle}
-            </Text>
+            <span className="pstdio-diff-search-label pstdio-diff-muted">{emptyDiffTitle}</span>
           ) : null}
         </div>
         <DiffBubble variant="ghost" size="small" additions={totalDiff.additions} deletions={totalDiff.deletions} />

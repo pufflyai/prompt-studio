@@ -1,4 +1,4 @@
-import { Box, Button, Grid, Image, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { EmptyState } from "@/components/primitives/empty-state";
 import type { Diff } from "./diff-card";
 import { DiffEditor } from "./diff-editor";
@@ -100,7 +100,7 @@ export const DiffCardBody = (props: DiffCardBodyProps) => {
   });
 
   return (
-    <Box bg="bg" borderBottomRadius="xs" overflow="hidden">
+    <div className="pstdio-diff-card-body">
       {model.kind === "editor" && (
         <DiffEditor
           original={oldContent}
@@ -120,7 +120,7 @@ export const DiffCardBody = (props: DiffCardBodyProps) => {
           onShowFullDiff={model.onShowFullDiff}
         />
       )}
-    </Box>
+    </div>
   );
 };
 
@@ -133,17 +133,10 @@ const ImageDiffPreview = (props: ImageDiffPreviewProps) => {
   const { oldSrc, newSrc } = props;
 
   return (
-    <Grid
-      templateColumns={{ base: "1fr", md: "1fr 1fr" }}
-      gap="sm"
-      p="sm"
-      borderTop="1px solid"
-      borderColor="border.subtle"
-      bg="bg"
-    >
+    <div className="pstdio-diff-image-comparison">
       <ImageDiffPanel label="Old" src={oldSrc} fallback="No old image" />
       <ImageDiffPanel label="New" src={newSrc} fallback="No new image" />
-    </Grid>
+    </div>
   );
 };
 
@@ -157,27 +150,20 @@ const ImageDiffPanel = (props: ImageDiffPanelProps) => {
   const { label, src, fallback } = props;
 
   return (
-    <Box border="1px solid" borderColor="border.subtle" borderRadius="xs" overflow="hidden" bg="bg.subtle" minW="0">
-      <Text
-        px="xs"
-        py="2xs"
-        textStyle="label/S/medium"
-        color="fg.muted"
-        borderBottom="1px solid"
-        borderColor="border.subtle"
-      >
-        {label}
-      </Text>
+    <div className="pstdio-diff-image-panel">
+      <p className="pstdio-diff-image-caption">{label}</p>
       <div style={{ display: "grid", placeItems: "center", minHeight: "180px", padding: "var(--pstdio-space-lg)" }}>
         {src ? (
-          <Image src={src} alt={`${label} image diff`} maxH="260px" maxW="100%" objectFit="contain" />
+          <img
+            className="pstdio-diff-image"
+            src={src}
+            alt={label === "Old" ? "Before the change" : "After the change"}
+          />
         ) : (
-          <Text color="fg.muted" textStyle="body/S/regular">
-            {fallback}
-          </Text>
+          <p className="pstdio-diff-muted">{fallback}</p>
         )}
       </div>
-    </Box>
+    </div>
   );
 };
 
@@ -201,7 +187,12 @@ const LargeDiffPlaceholder = (props: LargeDiffPlaceholderProps) => {
     >
       <EmptyState title="Large diffs are hidden by default" style={{ paddingBlock: "var(--pstdio-space-sm)" }}>
         {onShowFullDiff ? (
-          <Button size="xs" variant="outline" aria-label={`Render full diff for ${filePath}`} onClick={onShowFullDiff}>
+          <Button
+            data-size="xs"
+            data-variant="outline"
+            aria-label={`Render full diff for ${filePath}`}
+            onClick={onShowFullDiff}
+          >
             Show full diff
           </Button>
         ) : null}

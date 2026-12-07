@@ -1,4 +1,5 @@
-import { Button, Skeleton, Stack } from "@chakra-ui/react";
+import { Skeleton } from "@pstdio/ui-core/components";
+import { Button } from "@ui-sdk/react/button";
 import { EmptyState } from "@/components/primitives/empty-state";
 
 interface DeferredDiffLoadProps {
@@ -22,8 +23,14 @@ export const DeferredDiffLoad = (props: DeferredDiffLoadProps) => {
     >
       <EmptyState title={title} style={{ paddingBlock: "var(--pstdio-space-sm)" }}>
         {actionLabel ? (
-          <Button size="xs" variant="outline" loading={isLoadingDiff} onClick={onAction}>
-            {actionLabel}
+          <Button
+            data-size="xs"
+            data-variant="outline"
+            disabled={isLoadingDiff}
+            aria-busy={isLoadingDiff}
+            onClick={onAction}
+          >
+            {isLoadingDiff ? "Loading…" : actionLabel}
           </Button>
         ) : null}
       </EmptyState>
@@ -34,19 +41,9 @@ export const DeferredDiffLoad = (props: DeferredDiffLoadProps) => {
 const loadingDiffContentRows = ["first", "second", "third"] as const;
 
 export const LoadingDiffContent = () => (
-  <Stack
-    h="280px"
-    bg="bg"
-    borderTop="1px solid"
-    borderColor="border.subtle"
-    p="xs"
-    gap="2xs"
-    role="status"
-    aria-busy="true"
-    aria-label="Loading diff"
-  >
+  <div className="pstdio-diff-loading" role="status" aria-busy="true" aria-label="Loading diff">
     {loadingDiffContentRows.map((row) => (
-      <Skeleton key={row} h="20px" w="full" borderRadius="xs" />
+      <Skeleton key={row} style={{ height: 20 }} />
     ))}
-  </Stack>
+  </div>
 );

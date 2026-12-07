@@ -1,14 +1,13 @@
-import { Span } from "@chakra-ui/react";
-import type React from "react";
-import type { ComponentProps, MouseEvent } from "react";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
+import "./diff-viewer.css";
 
-interface DiffBubbleProps extends Omit<ComponentProps<typeof Span>, "onClick"> {
+interface DiffBubbleProps extends Omit<ComponentProps<"span">, "onClick"> {
   fileName?: string;
   additions: number;
   deletions: number;
-  additionsLabel?: React.ReactNode;
-  deletionsLabel?: React.ReactNode;
-  label?: React.ReactNode;
+  additionsLabel?: ReactNode;
+  deletionsLabel?: ReactNode;
+  label?: ReactNode;
   variant?: "outline" | "ghost";
   size?: "default" | "small";
   onClick?: (event: MouseEvent<HTMLSpanElement>) => void;
@@ -27,52 +26,41 @@ export const DiffBubble = (props: DiffBubbleProps) => {
     size = "default",
     onClick,
     onClickFileLink,
+    className,
+    ...spanProps
   } = props;
 
-  const isSmall = size === "small";
-  const outlinePaddingX = isSmall ? "3xs" : "2xs";
-
   return (
-    <Span
-      display="inline-flex"
-      alignItems="center"
-      gap={"2xs"}
-      border={variant === "outline" ? "1px solid" : "none"}
-      borderColor="border.subtle"
-      color="fg.muted"
-      paddingX={variant === "outline" ? outlinePaddingX : "2px"}
-      paddingY="1px"
-      borderRadius="xs"
-      textStyle={isSmall ? "label/S/regular" : undefined}
-      cursor={onClick ? "pointer" : "default"}
+    // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: onClick forwards optional pointer events. The file action has its own button.
+    <span
+      {...spanProps}
+      className={className ? `pstdio-diff-bubble ${className}` : "pstdio-diff-bubble"}
+      data-diff-variant={variant}
+      data-diff-size={size}
+      data-clickable={Boolean(onClick) || undefined}
       onClick={onClick}
-      _hover={{
-        background: onClick ? "bg.muted" : "none",
-      }}
     >
       {label}
-      {fileName && (
-        <Span
-          display="inline-block"
-          maxW="24ch"
-          truncate
-          mr="xs"
-          title={fileName}
-          onClick={(e) => {
-            e.stopPropagation();
-            onClickFileLink?.();
-          }}
-          cursor={onClickFileLink ? "pointer" : "default"}
-          _hover={{
-            textDecoration: onClickFileLink ? "underline" : "none",
-            color: onClickFileLink ? "fg.blue-dark" : "fg.muted",
-          }}
-        >
-          {fileName}
-        </Span>
-      )}
+      {fileName &&
+        (onClickFileLink ? (
+          <button
+            type="button"
+            className="pstdio-diff-bubble-file"
+            title={fileName}
+            onClick={(event) => {
+              event.stopPropagation();
+              onClickFileLink();
+            }}
+          >
+            {fileName}
+          </button>
+        ) : (
+          <span className="pstdio-diff-bubble-file" title={fileName}>
+            {fileName}
+          </span>
+        ))}
       <span style={{ color: "var(--pstdio-fg-success)" }}>{additionsLabel ?? `+${additions}`}</span>
       <span style={{ color: "var(--pstdio-fg-error)" }}>{deletionsLabel ?? `-${deletions}`}</span>
-    </Span>
+    </span>
   );
 };

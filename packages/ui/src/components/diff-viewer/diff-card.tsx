@@ -1,4 +1,4 @@
-import { Box, Grid, IconButton, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { Check, ChevronDown, ChevronRight, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
@@ -6,6 +6,7 @@ import { DiffBubble } from "./diff-bubble";
 import { DiffCardContent } from "./diff-card-content";
 import { isBinaryDiffPath, isGeneratedDiffPath, isImageDiffPath, isLargeDiffContent } from "./diff-size";
 import type { DiffViewMode } from "./types";
+import "./diff-viewer.css";
 
 export interface Diff {
   change: "added" | "deleted" | "modified" | "renamed" | "copied" | "permissionChange";
@@ -181,17 +182,11 @@ export const DiffCard = (props: DiffCardProps) => {
   });
 
   return (
-    <Box
+    // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: The card supports pointer selection and the file tree supplies keyboard selection.
+    <div
+      className="pstdio-diff-card"
       data-testid="diff-card"
-      border="1px solid"
-      borderColor={isSelected ? "border.accent" : "border.subtle"}
-      borderRadius="xs"
-      overflow="visible"
-      bg="bg"
-      width="100%"
-      maxW="100%"
-      transition="border-color 0.14s ease"
-      _hover={{ borderColor: "border.accent" }}
+      data-selected={isSelected || undefined}
       onClick={onSelect}
     >
       <DiffCardHeader diff={diff} isExpanded={isExpanded} onToggleExpanded={onToggleExpanded} />
@@ -215,7 +210,7 @@ export const DiffCard = (props: DiffCardProps) => {
         onShowFullDiff={onShowFullDiff}
         diffViewMode={diffViewMode}
       />
-    </Box>
+    </div>
   );
 };
 
@@ -250,39 +245,26 @@ export const DiffCardHeader = (props: DiffCardHeaderProps) => {
   };
 
   return (
-    <Grid
+    // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: The button inside this header owns keyboard activation.
+    <div
+      className="pstdio-diff-card-header"
       data-testid="diff-card-header"
-      templateColumns="auto minmax(0, 1fr) auto"
-      px="xs"
-      py="2xs"
-      alignItems="center"
-      justifyContent="space-between"
-      borderBottom={isExpanded ? "1px solid" : "none"}
-      borderColor="border.subtle"
-      borderTopRadius="xs"
-      borderBottomRadius={isExpanded ? "0" : "xs"}
-      position="sticky"
-      top="0"
-      zIndex="1"
-      bg="bg"
-      cursor="pointer"
-      transition="background 0.14s ease"
-      _hover={{ bg: "bg" }}
+      data-expanded={isExpanded || undefined}
       onClick={() => onToggleExpanded?.()}
-      gap="sm"
     >
-      <IconButton
+      <Button
         aria-label={isExpanded ? "Collapse" : "Expand"}
-        variant="ghost"
-        size="2xs"
+        aria-expanded={isExpanded}
+        data-variant="ghost"
+        data-size="2xs"
         onClick={(event) => {
           event.stopPropagation();
           onToggleExpanded?.();
         }}
-        flexShrink={0}
+        data-icon-button=""
       >
         {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-      </IconButton>
+      </Button>
 
       <div
         className="pstdio-grid"
@@ -299,7 +281,7 @@ export const DiffCardHeader = (props: DiffCardHeaderProps) => {
           style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
         >
           {diff.change === "renamed" && (
-            <Text as="span" textStyle="sm">
+            <span>
               <span
                 style={{
                   color: "var(--ui-muted-foreground)",
@@ -320,46 +302,28 @@ export const DiffCardHeader = (props: DiffCardHeaderProps) => {
                 <ChevronRight size={12} />
               </span>
               {diff.newPath}
-            </Text>
+            </span>
           )}
-          {diff.change === "deleted" && (
-            <Text as="span" color="fg.muted" textDecoration="line-through" textStyle="sm">
-              {filePath}
-            </Text>
-          )}
-          {diff.change !== "renamed" && diff.change !== "deleted" && (
-            <Text as="span" textStyle="sm">
-              {filePath}
-            </Text>
-          )}
+          {diff.change === "deleted" && <span className="pstdio-diff-deleted-path">{filePath}</span>}
+          {diff.change !== "renamed" && diff.change !== "deleted" && <span>{filePath}</span>}
         </div>
 
-        <Box
-          opacity={isCopied ? "1" : "0"}
-          pointerEvents={isCopied ? "auto" : "none"}
-          transition="opacity 120ms ease"
-          css={{
-            "[data-testid='diff-card-header']:hover &, [data-testid='diff-card-header']:focus-within &": {
-              opacity: 1,
-              pointerEvents: "auto",
-            },
-          }}
-        >
+        <div className="pstdio-diff-copy" data-copied={isCopied || undefined}>
           <Tooltip content={isCopied ? "Copied" : "Copy file path"}>
-            <IconButton
+            <Button
               aria-label={isCopied ? "Copied" : "Copy file path"}
-              variant="ghost"
-              size="2xs"
+              data-variant="ghost"
+              data-size="2xs"
               onClick={(event) => {
                 event.stopPropagation();
                 void copyFilePath();
               }}
-              flexShrink={0}
+              data-icon-button=""
             >
               {isCopied ? <Check size={12} /> : <Copy size={12} />}
-            </IconButton>
+            </Button>
           </Tooltip>
-        </Box>
+        </div>
       </div>
 
       {showStats ? (
@@ -367,6 +331,6 @@ export const DiffCardHeader = (props: DiffCardHeaderProps) => {
           <DiffBubble variant="ghost" additions={additions} deletions={deletions} />
         </div>
       ) : null}
-    </Grid>
+    </div>
   );
 };

@@ -1,4 +1,4 @@
-import { Icon, Input, InputGroup, Text } from "@chakra-ui/react";
+import { Input, InputGroup } from "@ui-sdk/react/input";
 import { FileText, Search } from "lucide-react";
 import { useRef } from "react";
 import { Header } from "@/components/layout/header";
@@ -38,12 +38,9 @@ const FlatFileLabel = (props: FlatFileLabelProps) => {
   const { fileName, dirPath } = props;
 
   return (
-    <Text textStyle="label/S/regular" truncate>
-      <Text as="span" color="fg.default">
-        {fileName}
-      </Text>{" "}
-      <span style={{ color: "var(--ui-muted-foreground)" }}>{dirPath}</span>
-    </Text>
+    <span className="pstdio-diff-search-label">
+      <span>{fileName}</span> <span style={{ color: "var(--ui-muted-foreground)" }}>{dirPath}</span>
+    </span>
   );
 };
 
@@ -74,7 +71,7 @@ const toTreeListNodes = (input: {
 
     const filePath = node.id.replace(/^file:/, "");
     const { fileName, dirPath } = getFilePathParts(filePath);
-    const fileIcon = resolveFileIcon?.(filePath) ?? { icon: <Icon as={FileText} boxSize="16px" />, color: "fg.subtle" };
+    const fileIcon = resolveFileIcon?.(filePath) ?? { icon: <FileText size={16} aria-hidden />, color: "fg.subtle" };
     const change = changeByPath?.get(filePath);
     return {
       id: node.id,
@@ -119,10 +116,10 @@ export const FileListPanel = (props: FileListPanelProps) => {
       }}
     >
       <Header flexShrink={0} borderBottomWidth="1px" borderColor="border.subtle" bg="bg">
-        <InputGroup startElement={<Search size={14} />}>
+        <InputGroup className="pstdio-diff-file-search" data-size="sm">
+          <Search size={14} aria-hidden />
           <Input
-            size="sm"
-            variant="borderless"
+            data-size="sm"
             aria-label="Search files"
             placeholder="Search files"
             value={searchQuery}

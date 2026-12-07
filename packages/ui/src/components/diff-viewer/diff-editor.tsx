@@ -1,8 +1,8 @@
 import { DiffModeEnum, DiffView } from "@git-diff-view/react";
 import "@git-diff-view/react/styles/diff-view.css";
-import { Box } from "@chakra-ui/react";
 import { useRef } from "react";
 import { buildDiffViewData, type DiffViewData } from "./diff-view-adapter";
+import "./diff-viewer.css";
 
 export interface DiffEditorInput {
   original: string;
@@ -67,26 +67,7 @@ export function DiffEditor(props: DiffEditorProps) {
   const mode = sideBySide ? DiffModeEnum.Split : DiffModeEnum.Unified;
 
   return (
-    <Box
-      height="100%"
-      width="100%"
-      position="relative"
-      zIndex="0"
-      overflow={disableScroll ? "hidden" : "auto"}
-      bg="bg"
-      css={{
-        "& .gdv-root, & .gdv-view, & .gdv-file, & .gdv-content, & .gdv-hunk, & .gdv-line": {
-          background: "var(--chakra-colors-bg)",
-        },
-        "& .gdv-root": {
-          border: "none",
-          borderRadius: "0",
-        },
-        "& .gdv-line-number": {
-          fontSize: "11px",
-        },
-      }}
-    >
+    <div className="pstdio-diff-editor" style={{ overflow: disableScroll ? "hidden" : "auto" }}>
       <DiffView
         data={dataStateRef.current.data}
         diffViewMode={mode}
@@ -98,6 +79,6 @@ export function DiffEditor(props: DiffEditorProps) {
         diffViewWrap={false}
         diffViewFontSize={11}
       />
-    </Box>
+    </div>
   );
 }
