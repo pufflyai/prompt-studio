@@ -1,24 +1,22 @@
-import { Box, type BoxProps, useSlotRecipe } from "@chakra-ui/react";
-import type { ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
+import "./popover-header.css";
 
-export interface PopoverHeaderProps extends Omit<BoxProps, "title" | "children"> {
+export interface PopoverHeaderProps extends Omit<ComponentPropsWithRef<"div">, "title" | "children"> {
   icon: ReactNode;
-  /** Use Popover.Title here when the header lives inside a Chakra popover. */
+  /** Use PopoverTitle for a named SDK popover. */
   title: ReactNode;
   actions?: ReactNode;
 }
 
 export const PopoverHeader = (props: PopoverHeaderProps) => {
-  const { icon, title, actions, ...rest } = props;
-  const recipe = useSlotRecipe({ key: "popoverHeader" });
-  const styles = recipe();
+  const { icon, title, actions, className, ...rest } = props;
   return (
-    <Box css={styles.root} {...rest}>
-      <Box css={styles.icon} aria-hidden="true">
+    <div {...rest} className={className ? `pstdio-popover-header ${className}` : "pstdio-popover-header"}>
+      <span className="pstdio-popover-header-icon" aria-hidden="true">
         {icon}
-      </Box>
-      <Box css={styles.title}>{title}</Box>
-      {actions ? <Box css={styles.actions}>{actions}</Box> : null}
-    </Box>
+      </span>
+      <div className="pstdio-popover-header-title">{title}</div>
+      {actions ? <div className="pstdio-popover-header-actions">{actions}</div> : null}
+    </div>
   );
 };

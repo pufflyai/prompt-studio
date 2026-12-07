@@ -1,7 +1,8 @@
 import { editorSlots } from "@pstdio/sdk/extensions";
-import { AlertMessage, ScopedPopover as Popover, Portal, resolveIconComponent, Tooltip } from "@pstdio/ui";
+import { AlertMessage, resolveIconComponent, Tooltip, useScopedPopover, useUiScope } from "@pstdio/ui";
 import { useMarkdownEditor } from "@pstdio/ui/rich-text";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { CircleHelp, MessageSquare } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
@@ -11,6 +12,7 @@ import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import type { useMarkdownActivity } from "./markdown-activity";
 import { MarkdownCommentComposer, type PassageCommentDraft } from "./markdown-comment-composer";
+import "./activity-compose-popover.css";
 
 export const ResourceMarkdownSelectionActions = (props: {
   workbench: WorkbenchCore;
@@ -27,7 +29,8 @@ export const ResourceMarkdownSelectionActions = (props: {
   const [draft, setDraft] = useState<PassageCommentDraft>();
   const [actionError, setActionError] = useState<{ message: string; rect: DOMRect }>();
   const returnFocus = useRef(false);
-  const content = useRef<HTMLDivElement>(null);
+  const { popover, contentRef } = useScopedPopover();
+  const active = useUiScope()?.active ?? true;
   useEffect(() => activity?.registerReveal(editor.reveal), [activity?.registerReveal, editor.reveal]);
   const actions = resolveMenuEntries({
     workbench,
@@ -35,6 +38,7 @@ export const ResourceMarkdownSelectionActions = (props: {
     context: { resource: placement?.resource, placement: placement?.placementIdentity },
   });
   const close = () => {
+    popover.onOpenChange(false);
     setDraft(undefined);
     editor.clearHighlight();
   };
@@ -85,88 +89,83 @@ export const ResourceMarkdownSelectionActions = (props: {
         </Tooltip>
       ))}
       {activity && (
-        <Popover.Root
-          open={Boolean(draft)}
-          onEscapeKeyDown={(event) => {
-            if (publishing) event.preventDefault();
-            else returnFocus.current = true;
-          }}
-          onInteractOutside={(event) => {
-            if (publishing) event.preventDefault();
-          }}
-          onOpenChange={({ open }) => {
-            if (publishing) return;
-            if (!open) return close();
+        <Popover
+          {...popover}
+          dismissible={!publishing}
+          onOpenChange={(open, details) => {
+            if (publishing) {
+              details.cancel();
+              return;
+            }
+            if (!open) {
+              if (details.reason === "escape-key") returnFocus.current = true;
+              close();
+              return;
+            }
             const selection = editor.captureSelection();
-            if (!selection?.anchor) return;
+            if (!selection?.anchor) {
+              details.cancel();
+              return;
+            }
             editor.reveal(selection.anchor);
             setDraft({ selection: editor.captureSelection() ?? selection, body: "", key: crypto.randomUUID() });
+            popover.onOpenChange(true);
           }}
-          onExitComplete={restoreEditorFocus}
-          initialFocusEl={() => content.current?.querySelector<HTMLElement>('[role="textbox"]') ?? null}
-          positioning={{
-            placement: "bottom-start",
-            strategy: "fixed",
-            getAnchorRect: () => draft?.selection.rect ?? null,
+          onOpenChangeComplete={(open) => {
+            if (!open) restoreEditorFocus();
           }}
         >
-          <Tooltip content="Comment">
-            <Popover.Trigger asChild>
-              <SdkButton
-                data-size="xs"
-                data-variant="ghost"
-                aria-label="Comment"
-                disabled={publishing}
-                onMouseDown={(event) => event.preventDefault()}
-              >
-                <MessageSquare />
-              </SdkButton>
-            </Popover.Trigger>
+          <Tooltip content="Comment" disabled={popover.open}>
+            <PopoverTrigger
+              render={
+                <SdkButton
+                  data-size="xs"
+                  data-variant="ghost"
+                  aria-label="Comment"
+                  disabled={publishing}
+                  onMouseDown={(event) => event.preventDefault()}
+                >
+                  <MessageSquare />
+                </SdkButton>
+              }
+            />
           </Tooltip>
-          <Portal>
-            <Popover.Positioner>
-              <Popover.Content
-                ref={content}
-                aria-label="Comment on selection"
-                w="popover-panel"
-                maxW="full"
-                p="0"
-                borderWidth="0"
-              >
-                {draft && (
-                  <MarkdownCommentComposer
-                    draft={draft}
-                    busy={publishing}
-                    onBusyChange={setPublishing}
-                    onChange={setDraft}
-                    onPosted={() => close()}
-                    publish={activity.publish}
-                  />
-                )}
-              </Popover.Content>
-            </Popover.Positioner>
-          </Portal>
-        </Popover.Root>
+          <PopoverContent
+            ref={contentRef}
+            aria-label="Comment on selection"
+            className="workbench-activity-compose-popover"
+            side="bottom"
+            align="start"
+            anchor={draft?.selection.rect}
+            initialFocus={() => contentRef.current?.querySelector<HTMLElement>('[role="textbox"]') ?? null}
+          >
+            {draft && (
+              <MarkdownCommentComposer
+                draft={draft}
+                busy={publishing}
+                onBusyChange={setPublishing}
+                onChange={setDraft}
+                onPosted={close}
+                publish={activity.publish}
+              />
+            )}
+          </PopoverContent>
+        </Popover>
       )}
       {actionError && (
-        <Popover.Root
-          open
-          onExitComplete={restoreEditorFocus}
-          positioning={{ placement: "bottom-start", strategy: "fixed", getAnchorRect: () => actionError.rect }}
-          onOpenChange={({ open }) => {
-            if (!open) setActionError(undefined);
+        <Popover
+          container={popover.container}
+          open={active}
+          onOpenChange={(open) => {
+            if (active && !open) setActionError(undefined);
           }}
         >
-          <Portal>
-            <Popover.Positioner>
-              <Popover.Content>
-                <AlertMessage status="error" title="Could not open action">
-                  {actionError.message}
-                </AlertMessage>
-              </Popover.Content>
-            </Popover.Positioner>
-          </Portal>
-        </Popover.Root>
+          <PopoverContent side="bottom" align="start" anchor={actionError.rect} aria-label="Selection action error">
+            <AlertMessage status="error" title="Could not open action">
+              {actionError.message}
+            </AlertMessage>
+          </PopoverContent>
+        </Popover>
       )}
     </>
   );

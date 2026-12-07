@@ -72,6 +72,7 @@ candidate UI package before updating an extension's published dependency pin.
 | `ChatPrimitives` | Pass native element props to `Root` and `Viewport`, and SDK button props to `ScrollToBottom`. Use `style` or `className` for custom layout. |
 | `ChatMessage` | `Root` and `Content` take native div attributes, including `ref`, `className` and `style`. Use `from`, `delivery`, `size` and `shape` for message variants. |
 | `ResourceMenuItems` | Render these items inside an SDK `MenuContent`. `onSelect` still receives the action. |
+| `PopoverHeader` | Use native element attributes, `className`, and `style`. Give the containing SDK popover its name with `PopoverTitle`. |
 | `toaster` and `useToaster` | Prefer contextual feedback or the Workbench status bar. Existing clients can call the SDK toaster directly or use the deprecated `create` alias. The SDK toaster handles update, dismissal and Promise results. |
 
 ## Package Layout

@@ -160,3 +160,4 @@ export {
   useUiScope,
   useUiScopeViewActivity,
 } from "./utils/ui-scope";
+export { useScopedPopover } from "./utils/use-scoped-popover";

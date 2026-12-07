@@ -24,7 +24,6 @@ import { menuSlotRecipe } from "./recipes/menu";
 import { bubbleLauncherRecipe, bubblePanelRecipe, treeChevronRecipe, treeRevealRecipe } from "./recipes/motion";
 import { numberInputSlotRecipe } from "./recipes/number-input";
 import { popoverRecipe } from "./recipes/popover";
-import { popoverHeaderRecipe } from "./recipes/popover-header";
 import { progressButtonSlotRecipe } from "./recipes/progress-button";
 import { progressCircleSlotRecipe } from "./recipes/progress-circle";
 import { skeletonRecipe } from "./recipes/skeleton";
@@ -99,7 +98,6 @@ const config = defineConfig({
       drawer: drawerSlotRecipe,
       tooltip: tooltipRecipe,
       popover: popoverRecipe,
-      popoverHeader: popoverHeaderRecipe,
       menu: menuSlotRecipe,
       numberInput: numberInputSlotRecipe,
       keyboardBubble: keyboardBubbleSlotRecipe,

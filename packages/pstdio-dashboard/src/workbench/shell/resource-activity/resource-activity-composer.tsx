@@ -1,11 +1,13 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
-import { Activity, AlertMessage, ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
-import { Button as ReplyButton, Button as SdkButton } from "@ui-sdk/react/button";
+import { Activity, AlertMessage, Tooltip, useScopedPopover } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { Reply, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 import { useResourceActivityComposer } from "./use-resource-activity-composer";
+import "./activity-compose-popover.css";
 
 export const ResourceActivityComposer = (props: {
   controller: ReturnType<typeof useResourceActivityComposer>;
@@ -119,50 +121,45 @@ export const ResourceActivityReplyButton = (props: {
 }) => {
   const { workbench, binding, resource, replyToId, onPublished } = props;
   const composer = useResourceActivityComposer(workbench, binding, resource, { replyToId, onPublished });
-  const [open, setOpen] = useState(false);
-  const content = useRef<HTMLDivElement>(null);
+  const { popover, contentRef } = useScopedPopover();
   const pending = Boolean(composer.draft.body || composer.draft.attachments.length || composer.busy || composer.error);
   const label = pending ? "Continue reply" : "Reply";
   return (
-    <Popover.Root
-      open={open}
-      lazyMount
-      unmountOnExit
-      positioning={{ placement: "bottom-end" }}
-      initialFocusEl={() => content.current?.querySelector<HTMLElement>('[role="textbox"]') ?? null}
-      // A reply that is still sending keeps its popover, so its result stays in view.
-      // Trigger clicks reach only onOpenChange, so it refuses to close as well.
-      onOpenChange={(details) => {
-        if (details.open || !composer.busy) setOpen(details.open);
-      }}
-      onInteractOutside={(event) => {
-        if (composer.busy) event.preventDefault();
-      }}
-      onEscapeKeyDown={(event) => {
-        if (composer.busy) event.preventDefault();
+    <Popover
+      {...popover}
+      dismissible={!composer.busy}
+      onOpenChange={(open, details) => {
+        // A reply that is still sending keeps its result in view.
+        if (!open && composer.busy) details.cancel();
+        else popover.onOpenChange(open);
       }}
     >
-      <Tooltip content={label}>
-        <Popover.Trigger asChild>
-          <ReplyButton
-            data-dashboard-icon-button=""
-            data-size="xs"
-            data-variant="ghost"
-            aria-label={label}
-            data-pending={pending || undefined}
-            className="workbench-reply-action"
-          >
-            <Reply aria-hidden="true" style={{ width: "1em", height: "1em", flexShrink: 0 }} />
-          </ReplyButton>
-        </Popover.Trigger>
+      <Tooltip content={label} disabled={popover.open}>
+        <PopoverTrigger
+          render={
+            <SdkButton
+              data-dashboard-icon-button=""
+              data-size="xs"
+              data-variant="ghost"
+              aria-label={label}
+              data-pending={pending || undefined}
+              className="workbench-reply-action"
+            >
+              <Reply aria-hidden="true" style={{ width: "1em", height: "1em", flexShrink: 0 }} />
+            </SdkButton>
+          }
+        />
       </Tooltip>
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content ref={content} aria-label="Reply" w="popover-panel" maxW="full" p="0" borderWidth="0">
-            <ResourceActivityComposer controller={composer} reply autoFocus onPosted={() => setOpen(false)} />
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover.Root>
+      <PopoverContent
+        ref={contentRef}
+        aria-label="Reply"
+        className="workbench-activity-compose-popover"
+        side="bottom"
+        align="end"
+        initialFocus={() => contentRef.current?.querySelector<HTMLElement>('[role="textbox"]') ?? null}
+      >
+        <ResourceActivityComposer controller={composer} reply autoFocus onPosted={() => popover.onOpenChange(false)} />
+      </PopoverContent>
+    </Popover>
   );
 };

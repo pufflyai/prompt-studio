@@ -1,6 +1,7 @@
 import type { WorkbenchExtensionAutomationRecord } from "@pstdio/sdk/api";
-import { ScopedPopover as Popover, PopoverHeader, Portal, ScrollArea, Switch } from "@pstdio/ui";
+import { PopoverHeader, ScrollArea, Switch, useScopedPopover } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/react/popover";
 import { Timer } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -19,6 +20,7 @@ export const ExtensionAutomationsPopover = (props: ExtensionAutomationsPopoverPr
   const resolveString = createExtensionStringResolver(getRuntimeCollections(), props.projectId);
   const { t } = useTranslation("projects");
   const { showError, errorNotice, clearError } = useActionError();
+  const { popover, contentRef } = useScopedPopover();
 
   const handleToggle = async (automation: WorkbenchExtensionAutomationRecord, enabled: boolean) => {
     clearError();
@@ -34,99 +36,100 @@ export const ExtensionAutomationsPopover = (props: ExtensionAutomationsPopoverPr
   const enabledCount = automations.filter((automation) => automation.enabled).length;
 
   return (
-    <Popover.Root variant="widget" positioning={{ placement: "bottom-end" }}>
-      <Popover.Trigger asChild>
-        <SdkButton
-          data-variant="ghost"
-          data-size="xs"
-          data-testid="extension-automations-trigger"
-          aria-label={t("projectSettings.extensionsPanel.automations.listStatus", {
-            enabled: enabledCount,
-            count: automations.length,
-          })}
-          style={{ color: "var(--pstdio-fg-disabled)", gap: "var(--pstdio-space-xs)" }}
-        >
-          <Timer aria-hidden="true" style={{ width: 14, height: 14, flexShrink: 0 }} />
-          <p className="dashboard-mono-caption">
-            {enabledCount}/{automations.length}
-          </p>
-        </SdkButton>
-      </Popover.Trigger>
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content
-            width="popover-panel"
-            maxW="calc(100vw - var(--chakra-spacing-md) * 2)"
-            display="flex"
-            flexDirection="column"
-            maxH="min({sizes.filter-picker-height}, var(--available-height))"
-            data-testid="extension-automations-popover"
+    <Popover {...popover}>
+      <PopoverTrigger
+        render={
+          <SdkButton
+            data-variant="ghost"
+            data-size="xs"
+            data-testid="extension-automations-trigger"
+            aria-label={t("projectSettings.extensionsPanel.automations.listStatus", {
+              enabled: enabledCount,
+              count: automations.length,
+            })}
+            style={{ color: "var(--pstdio-fg-disabled)", gap: "var(--pstdio-space-xs)" }}
           >
-            <PopoverHeader
-              icon={<Timer />}
-              title={<Popover.Title>{t("projectSettings.extensionsPanel.automations.title")}</Popover.Title>}
-            />
-            <Popover.Body position="relative" display="flex" flexDirection="column" minH="0" flex="1" p="0">
-              <ScrollArea
-                viewportProps={{ style: { minHeight: 0, flex: 1 } }}
-                style={{ flex: 1, minHeight: 0, height: 0 }}
-              >
+            <Timer aria-hidden="true" style={{ width: 14, height: 14, flexShrink: 0 }} />
+            <p className="dashboard-mono-caption">
+              {enabledCount}/{automations.length}
+            </p>
+          </SdkButton>
+        }
+      />
+      <PopoverContent
+        ref={contentRef}
+        side="bottom"
+        align="end"
+        data-testid="extension-automations-popover"
+        style={{
+          width: "var(--pstdio-filter-width)",
+          maxWidth: "calc(100vw - var(--pstdio-space-xl) * 2)",
+          maxHeight: "min(var(--pstdio-filter-height), var(--available-height))",
+          display: "flex",
+          flexDirection: "column",
+          padding: 0,
+        }}
+      >
+        <PopoverHeader
+          icon={<Timer />}
+          title={<PopoverTitle>{t("projectSettings.extensionsPanel.automations.title")}</PopoverTitle>}
+        />
+        <div className="dashboard-stack" style={{ position: "relative", minHeight: 0, flex: 1 }}>
+          <ScrollArea viewportProps={{ style: { minHeight: 0, flex: 1 } }} style={{ flex: 1, minHeight: 0 }}>
+            <div
+              className="dashboard-stack"
+              style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-lg)" }}
+            >
+              {automations.map((automation) => (
                 <div
-                  className="dashboard-stack"
-                  style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-lg)" }}
+                  key={automation.id}
+                  className="dashboard-row"
+                  style={{
+                    gap: "var(--pstdio-space-xl)",
+                    paddingInline: "var(--pstdio-space-lg)",
+                    paddingBlock: "var(--pstdio-space-md)",
+                  }}
                 >
-                  {automations.map((automation) => (
-                    <div
-                      key={automation.id}
-                      className="dashboard-row"
+                  <div className="dashboard-stack" style={{ gap: 0, flex: "1", minWidth: 0 }}>
+                    <p
+                      className="dashboard-label-small"
                       style={{
-                        gap: "var(--pstdio-space-xl)",
-                        paddingInline: "var(--pstdio-space-lg)",
-                        paddingBlock: "var(--pstdio-space-md)",
+                        fontWeight: 400,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
                       }}
                     >
-                      <div className="dashboard-stack" style={{ gap: 0, flex: "1", minWidth: 0 }}>
-                        <p
-                          className="dashboard-label-small"
-                          style={{
-                            fontWeight: 400,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {resolveString(automation.title, automation.extensionId)}
-                        </p>
-                        <p
-                          className="dashboard-mono-caption"
-                          style={{
-                            color: "var(--pstdio-fg-disabled)",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {t("projectSettings.extensionsPanel.automations.cron", { cron: automation.cron })}
-                        </p>
-                      </div>
-                      <Switch
-                        size="sm"
-                        checked={automation.enabled}
-                        disabled={togglingAutomation}
-                        onCheckedChange={(details) => void handleToggle(automation, details.checked)}
-                        aria-label={t("projectSettings.extensionsPanel.automations.toggleAriaLabel", {
-                          name: resolveString(automation.title, automation.extensionId),
-                        })}
-                      />
-                    </div>
-                  ))}
+                      {resolveString(automation.title, automation.extensionId)}
+                    </p>
+                    <p
+                      className="dashboard-mono-caption"
+                      style={{
+                        color: "var(--pstdio-fg-disabled)",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {t("projectSettings.extensionsPanel.automations.cron", { cron: automation.cron })}
+                    </p>
+                  </div>
+                  <Switch
+                    size="sm"
+                    checked={automation.enabled}
+                    disabled={togglingAutomation}
+                    onCheckedChange={(details) => void handleToggle(automation, details.checked)}
+                    aria-label={t("projectSettings.extensionsPanel.automations.toggleAriaLabel", {
+                      name: resolveString(automation.title, automation.extensionId),
+                    })}
+                  />
                 </div>
-              </ScrollArea>
-              {errorNotice}
-            </Popover.Body>
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover.Root>
+              ))}
+            </div>
+          </ScrollArea>
+          {errorNotice}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 };

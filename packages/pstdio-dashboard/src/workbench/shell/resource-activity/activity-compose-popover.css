@@ -1,0 +1,7 @@
+.workbench-activity-compose-popover[data-slot="popover-content"] {
+  width: var(--pstdio-filter-width);
+  max-width: min(100vw, var(--available-width));
+  padding: 0;
+  border: 0;
+  background: var(--ui-background);
+}
