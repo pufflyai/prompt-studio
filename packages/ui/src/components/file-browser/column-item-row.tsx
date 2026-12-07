@@ -1,9 +1,7 @@
-import { Box, Icon } from "@chakra-ui/react";
 import { ChevronRight, FileText, Folder } from "lucide-react";
 import type { DragEvent } from "react";
 import { ListRow } from "@/components/list-row/list-row";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import type { ColumnFileItem } from "./column-file-paths";
 
 interface ColumnItemRowProps<T extends ColumnFileItem> {
@@ -47,7 +45,6 @@ export const ColumnItemRow = <T extends ColumnFileItem>(props: ColumnItemRowProp
   const itemPath = [...breadcrumb, item];
   const canDownloadFile = Boolean(onDownloadFile) && !isFolder;
   const allowDelete = Boolean(onDeleteItem) && (canDeleteItem ? canDeleteItem(item, itemPath) : true);
-  const hasContextActions = allowContextMenu && (canDownloadFile || allowDelete);
   const isSelectedFolder = selectedFolderId === item.id;
   const isActiveFile = !isFolder && activeFileId === item.id;
 
@@ -67,15 +64,19 @@ export const ColumnItemRow = <T extends ColumnFileItem>(props: ColumnItemRowProp
     onFileOpen?.(item, itemPath);
   };
 
-  const handleDeleteClick = () => {
-    if (!allowDelete) return;
-    onDeleteItem?.(item, itemPath);
-  };
-
-  const handleDownloadClick = () => {
-    if (!canDownloadFile) return;
-    onDownloadFile?.(item, itemPath);
-  };
+  const actions: ResourceContextAction[] = [];
+  if (allowContextMenu && canDownloadFile) {
+    actions.push({ key: "download", label: "Download", onClick: () => onDownloadFile?.(item, itemPath) });
+  }
+  if (allowContextMenu && allowDelete) {
+    actions.push({
+      key: "delete",
+      label: "Delete",
+      isDestructive: true,
+      onClick: () => onDeleteItem?.(item, itemPath),
+    });
+  }
+  const Icon = isFolder ? Folder : FileText;
 
   const content = (
     <ListRow
@@ -84,45 +85,22 @@ export const ColumnItemRow = <T extends ColumnFileItem>(props: ColumnItemRowProp
       id={item.id}
       label={item.name}
       description={item.meta}
-      icon={<Icon as={isFolder ? Folder : FileText} boxSize="14px" />}
-      endContent={isFolder ? <Icon as={ChevronRight} boxSize="14px" /> : undefined}
+      icon={<Icon size={14} aria-hidden />}
+      endContent={isFolder ? <ChevronRight size={14} aria-hidden /> : undefined}
       onActivate={handleItemClick}
     />
   );
 
-  const itemSurface = (
-    <Box
-      width="100%"
-      onDragOver={isFolder ? onDragOver : undefined}
-      onDrop={(event) => onDropToFolder(event, item, itemPath)}
-    >
-      {content}
-    </Box>
-  );
-
-  if (!hasContextActions) {
-    return <Menu.Root>{itemSurface}</Menu.Root>;
-  }
-
   return (
-    <Menu.Root>
-      <Menu.ContextTrigger asChild>{itemSurface}</Menu.ContextTrigger>
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content minW="180px" bg="bg" zIndex="popover">
-            {canDownloadFile ? (
-              <Menu.Item value="download" onClick={handleDownloadClick}>
-                Download
-              </Menu.Item>
-            ) : null}
-            {allowDelete ? (
-              <Menu.Item value="delete" color="fg.error" onClick={handleDeleteClick}>
-                Delete
-              </Menu.Item>
-            ) : null}
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.Root>
+    <ResourceContextMenu actions={actions} contentMinWidth="180px">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: File drops are supplemental to the folder and upload actions. */}
+      <div
+        style={{ width: "100%" }}
+        onDragOver={isFolder ? onDragOver : undefined}
+        onDrop={(event) => onDropToFolder(event, item, itemPath)}
+      >
+        {content}
+      </div>
+    </ResourceContextMenu>
   );
 };

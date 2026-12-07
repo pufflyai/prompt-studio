@@ -1,4 +1,4 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { type DragEvent, useEffect, useState } from "react";
 import { EmptyState } from "@/components/primitives/empty-state";
 import {
@@ -117,16 +117,18 @@ export const ColumnFileBrowser = <T extends ColumnFileItem>(props: ColumnFileBro
               maxWidth: "320px",
               borderRightWidth: "1px",
               borderRightStyle: "solid",
+              borderRightColor: "var(--pstdio-border-subtle)",
             }}
           >
             <div className="pstdio-row" style={{ justifyContent: "flex-end", gap: 0 }}>
-              <Text textStyle="paragraph/S/regular" color="fg.muted">
+              <p style={{ margin: 0, fontSize: "var(--pstdio-font-small)", color: "var(--ui-muted-foreground)" }}>
                 {column.items.length} item{column.items.length === 1 ? "" : "s"}
-              </Text>
+              </p>
             </div>
-
-            <Stack
-              gap="xs"
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: File drops supplement the Upload button. */}
+            <div
+              className="pstdio-stack"
+              style={{ gap: "var(--pstdio-space-xs)" }}
               onDragOver={handleDragOver}
               onDrop={(event) => handleDrop(event, parentFolder, column.breadcrumb)}
             >
@@ -167,14 +169,14 @@ export const ColumnFileBrowser = <T extends ColumnFileItem>(props: ColumnFileBro
                     style={{ textAlign: "start", alignItems: "flex-start", height: "100%" }}
                   >
                     {onUploadClick ? (
-                      <Button size="sm" variant="outline" onClick={onUploadClick}>
+                      <Button data-size="sm" data-variant="outline" onClick={onUploadClick}>
                         Upload files
                       </Button>
                     ) : null}
                   </EmptyState>
                 </div>
               ) : null}
-            </Stack>
+            </div>
           </div>
         );
       })}
