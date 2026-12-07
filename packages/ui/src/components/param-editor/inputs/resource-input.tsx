@@ -1,4 +1,3 @@
-import { Icon } from "@chakra-ui/react";
 import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -191,7 +190,7 @@ export const ResourceInput = (props: ResourceInputProps) => {
           />
         ) : null}
         <ResourceSelectMenu
-          triggerLabel={<Icon as={Plus} boxSize="12px" />}
+          triggerLabel={<Plus size={12} aria-hidden />}
           options={options}
           selectedIds={selectedIds}
           multiSelect

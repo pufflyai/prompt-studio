@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import type { VectorValue } from "../param-editor.types";
 import { ParamEditorControlItem } from "../param-editor-control-item";
@@ -38,9 +37,16 @@ const VectorAxisField = (props: VectorAxisFieldProps) => {
 
   return (
     <div className="pstdio-flex" style={{ alignItems: "center", gap: "calc(var(--ui-spacing) * 1)", flexShrink: "0" }}>
-      <Text textStyle="label/XS/regular" color="fg.muted" width="1rem" flexShrink={0}>
+      <span
+        style={{
+          fontSize: "var(--pstdio-font-caption)",
+          color: "var(--ui-muted-foreground)",
+          width: "1rem",
+          flexShrink: 0,
+        }}
+      >
         {label}
-      </Text>
+      </span>
       <NumberInput
         id={fieldId}
         name={label}

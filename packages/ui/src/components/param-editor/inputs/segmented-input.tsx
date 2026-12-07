@@ -1,9 +1,11 @@
-import { Box, Button, Group } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { useEffect, useState } from "react";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 import type { SegmentedOption } from "../param-editor.types";
 import { ParamEditorControlItem } from "../param-editor-control-item";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
 import { SelectionMenu } from "./selection-menu";
+import "./param-editor-controls.css";
 
 interface SegmentedInputProps {
   id: string;
@@ -66,38 +68,29 @@ export const SegmentedInput = (props: SegmentedInputProps) => {
   }
 
   const group = (
-    <Group
-      attached
-      width="full"
-      borderWidth="1px"
-      borderColor="border"
-      borderRadius="xs"
-      overflow="hidden"
-      transition="border-color 0.2s ease-in-out"
-      _hover={{ borderColor: "border.accent-light" }}
-      _active={{ borderColor: "border.accent-light" }}
-      _focusWithin={{ borderColor: "border.accent-light", boxShadow: "none" }}
-    >
+    <fieldset className="pstdio-param-segments" aria-label={name}>
       {options.map((option) => {
         const selected = option.id === value;
         return (
           <Button
             key={option.id}
-            flex="1"
-            size="xs"
-            variant={selected ? "subtle" : "ghost"}
-            borderRadius="0"
+            data-size="xs"
+            data-variant={selected ? "secondary" : "ghost"}
             aria-pressed={selected}
             onClick={() => select(option.id)}
           >
             {variant === "dots" ? (
-              <Box boxSize="0.5rem" borderRadius="full" bg={option.indicatorColor ?? "fg.muted"} mr="1" />
+              <span
+                className="pstdio-param-segment-dot"
+                style={{ backgroundColor: semanticUiColor(option.indicatorColor ?? "fg.muted") }}
+                aria-hidden
+              />
             ) : null}
             {option.name}
           </Button>
         );
       })}
-    </Group>
+    </fieldset>
   );
 
   return (

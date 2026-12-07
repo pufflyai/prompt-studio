@@ -1,4 +1,4 @@
-import { Badge, chakra, Image } from "@chakra-ui/react";
+import { Badge } from "@pstdio/ui-core/components";
 import { ImageViewer } from "@/components/image-viewer/image-viewer";
 import type { Param } from "./param-editor.types";
 import { ParamEditorControlItem } from "./param-editor-control-item";
@@ -19,15 +19,13 @@ const ReadOnlyContent = (props: Pick<ParamEditorReadOnlyFieldProps["param"], "va
 
   if (Array.isArray(value)) {
     if (value.length === 0) {
-      return <ParamEditorReadOnlyValue color="fg.muted">None</ParamEditorReadOnlyValue>;
+      return <ParamEditorReadOnlyValue style={{ color: "var(--ui-muted-foreground)" }}>None</ParamEditorReadOnlyValue>;
     }
 
     return (
       <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", flexWrap: "wrap" }}>
         {value.map((item, index) => (
-          <Badge key={`${String(item)}-${index}`} variant="subtle" colorPalette="gray">
-            {formatPrimitive(item)}
-          </Badge>
+          <Badge key={`${String(item)}-${index}`}>{formatPrimitive(item)}</Badge>
         ))}
       </div>
     );
@@ -39,18 +37,24 @@ const ReadOnlyContent = (props: Pick<ParamEditorReadOnlyFieldProps["param"], "va
       <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", flexWrap: "wrap" }}>
         {images.map((image, index) => (
           <ImageViewer key={`${image.src}-${image.alt}`} images={images} initialIndex={index}>
-            <chakra.button type="button" aria-label={`View ${image.alt}`} cursor="zoom-in" borderRadius="sm">
-              <Image
+            <button
+              type="button"
+              aria-label={`View ${image.alt}`}
+              style={{ cursor: "zoom-in", padding: 0, border: 0, borderRadius: "var(--ui-radius)", background: "none" }}
+            >
+              <img
                 src={image.src}
                 alt={image.alt}
-                width="96px"
-                height="72px"
-                borderRadius="sm"
-                borderWidth="1px"
-                borderColor="border.subtle"
-                objectFit="cover"
+                width={96}
+                height={72}
+                style={{
+                  display: "block",
+                  objectFit: "cover",
+                  borderRadius: "var(--ui-radius)",
+                  border: "var(--pstdio-border-width) solid var(--pstdio-border-subtle)",
+                }}
               />
-            </chakra.button>
+            </button>
           </ImageViewer>
         ))}
       </div>
@@ -62,7 +66,9 @@ const ReadOnlyContent = (props: Pick<ParamEditorReadOnlyFieldProps["param"], "va
   }
 
   return (
-    <ParamEditorReadOnlyValue color={value === null || value === "" ? "fg.muted" : "fg"}>
+    <ParamEditorReadOnlyValue
+      style={{ color: value === null || value === "" ? "var(--ui-muted-foreground)" : "var(--ui-foreground)" }}
+    >
       {formatPrimitive(value)}
     </ParamEditorReadOnlyValue>
   );

@@ -1,0 +1,10 @@
+.pstdio-chip[data-slot="badge"] {
+  min-block-size: 1.25rem;
+  gap: var(--pstdio-space-xs);
+  padding-inline: var(--pstdio-space-compact, 0.375rem);
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  background: var(--pstdio-surface-subtle);
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-label);
+  font-weight: 400;
+}

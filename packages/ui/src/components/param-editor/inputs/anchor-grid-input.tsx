@@ -1,9 +1,10 @@
-import { Grid, IconButton } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { useEffect, useState } from "react";
 import type { AnchorGridValue } from "../param-editor.types";
 import { ParamEditorControlItem } from "../param-editor-control-item";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
 import { ANCHOR_GRID_VALUES } from "./anchor-grid";
+import "./param-editor-controls.css";
 
 interface AnchorGridInputProps {
   id: string;
@@ -37,41 +38,24 @@ export const AnchorGridInput = (props: AnchorGridInputProps) => {
   }
 
   const grid = (
-    <Grid
-      templateColumns="repeat(3, 1.5rem)"
-      gap="1px"
-      width="fit-content"
-      bg="border.subtle"
-      p="1px"
-      borderRadius="sm"
-      overflow="hidden"
-    >
+    <fieldset className="pstdio-param-anchor-grid" aria-label={name}>
       {ANCHOR_GRID_VALUES.map((anchor) => {
         const selected = anchor === value;
         return (
-          <IconButton
+          <Button
             key={anchor}
             aria-label={anchor}
             aria-pressed={selected}
-            size="2xs"
-            variant="ghost"
-            bg={selected ? "fg" : "bg"}
-            _hover={{ bg: selected ? "fg" : "bg.muted" }}
-            borderRadius="0"
+            data-size="xs"
+            data-variant="ghost"
+            data-icon="true"
             onClick={() => select(anchor)}
           >
-            <div
-              style={{
-                width: "0.375rem",
-                height: "0.375rem",
-                borderRadius: "9999px",
-                backgroundColor: selected ? "var(--ui-background)" : "var(--ui-muted-foreground)",
-              }}
-            />
-          </IconButton>
+            <span className="pstdio-param-anchor-dot" aria-hidden />
+          </Button>
         );
       })}
-    </Grid>
+    </fieldset>
   );
 
   return (

@@ -1,14 +1,10 @@
-import { Flex, type FlexProps } from "@chakra-ui/react";
+import type { ComponentProps } from "react";
 
-interface ParamEditorInlineGroupProps extends FlexProps {}
-
-// A horizontal row of controls that share a line (e.g. paired x/y inputs).
-export const ParamEditorInlineGroup = (props: ParamEditorInlineGroupProps) => {
-  const { children, ...rest } = props;
-
-  return (
-    <Flex alignItems="center" gap="xs" minW="0" {...rest}>
-      {children}
-    </Flex>
-  );
-};
+// A horizontal row for controls that share a line, such as paired X and Y inputs.
+export const ParamEditorInlineGroup = ({ className, style, ...props }: ComponentProps<"div">) => (
+  <div
+    {...props}
+    className={["pstdio-row", className].filter(Boolean).join(" ")}
+    style={{ alignItems: "center", gap: "var(--pstdio-space-xs)", minWidth: 0, ...style }}
+  />
+);

@@ -1,4 +1,3 @@
-import { HStack, Stack, Text, VStack } from "@chakra-ui/react";
 import type { ComponentProps } from "react";
 import type { InputGroup, Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorField } from "./param-editor-field";
@@ -21,45 +20,42 @@ interface HorizontalGroupProps {
   params: Param[];
   fieldProps: HorizontalFieldProps;
   variant: "default" | "small";
-  width?: "auto" | "full";
+  width?: "auto" | "100%";
 }
 
 const HorizontalGroupTitle = (props: { children: string }) => {
   const { children } = props;
 
   return (
-    <Text
-      minH="0.75rem"
-      textStyle="label/XS"
-      color="fg.muted"
-      lineHeight="1"
-      letterSpacing="0.08em"
-      textTransform="uppercase"
+    <p
+      style={{
+        minHeight: "0.75rem",
+        color: "var(--ui-muted-foreground)",
+        fontSize: "var(--pstdio-font-caption)",
+        lineHeight: 1,
+        letterSpacing: "0.08em",
+        textTransform: "uppercase",
+        margin: 0,
+      }}
     >
       {children}
-    </Text>
+    </p>
   );
 };
 
 const HorizontalGroup = (props: HorizontalGroupProps) => {
   const { group, params, fieldProps, variant, width = "auto" } = props;
 
+  const gap = variant === "small" ? "var(--pstdio-space-2xs)" : "var(--pstdio-space-xs)";
   return (
-    <VStack
-      as="section"
-      aria-label={group.title}
-      gap={variant === "small" ? "2xs" : "xs"}
-      alignItems="start"
-      minW="0"
-      width={width}
-    >
+    <section className="pstdio-stack" aria-label={group.title} style={{ gap, alignItems: "start", minWidth: 0, width }}>
       <HorizontalGroupTitle>{group.title}</HorizontalGroupTitle>
-      <HStack gap={variant === "small" ? "2xs" : "xs"} flexWrap="wrap" alignItems="start" minW="0" width={width}>
+      <div className="pstdio-row" style={{ gap, flexWrap: "wrap", alignItems: "start", minWidth: 0, width }}>
         {params.map((param) => (
           <ParamEditorField key={param.id} param={param} {...fieldProps} />
         ))}
-      </HStack>
-    </VStack>
+      </div>
+    </section>
   );
 };
 
@@ -86,13 +82,13 @@ export const ParamEditorHorizontal = (props: ParamEditorHorizontalProps) => {
   const richGroups = horizontalGroups
     .map((group) => ({ group, params: group.params.filter(isParamEditorRichControl) }))
     .filter(({ params: groupParams }) => groupParams.length > 0);
-  const gap = variant === "small" ? "xs" : "sm";
+  const gap = variant === "small" ? "var(--pstdio-space-xs)" : "var(--pstdio-space-md)";
   const hasCompactControls = compactParams.length > 0 || compactGroups.length > 0;
 
   return (
-    <Stack flex="1" maxW="full" gap={gap} minW="0">
+    <div className="pstdio-stack" style={{ flex: 1, maxWidth: "100%", gap, minWidth: 0 }}>
       {hasCompactControls ? (
-        <HStack gap={gap} flexWrap="wrap" alignItems="start" minW="0">
+        <div className="pstdio-row" style={{ gap, flexWrap: "wrap", alignItems: "start", minWidth: 0 }}>
           {compactParams.map((param) => (
             <ParamEditorField key={param.id} param={param} {...fieldProps} />
           ))}
@@ -105,7 +101,7 @@ export const ParamEditorHorizontal = (props: ParamEditorHorizontalProps) => {
               variant={variant}
             />
           ))}
-        </HStack>
+        </div>
       ) : null}
 
       {richParams.map((param) => (
@@ -121,9 +117,9 @@ export const ParamEditorHorizontal = (props: ParamEditorHorizontalProps) => {
           params={groupParams}
           fieldProps={fieldProps}
           variant={variant}
-          width="full"
+          width="100%"
         />
       ))}
-    </Stack>
+    </div>
   );
 };

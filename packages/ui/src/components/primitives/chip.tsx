@@ -1,6 +1,9 @@
-import type { BadgeProps } from "@chakra-ui/react";
-import { Badge } from "@chakra-ui/react";
+import { Badge } from "@pstdio/ui-core/components";
+import type { ComponentProps } from "react";
+import "./chip.css";
 
-export interface ChipProps extends Omit<BadgeProps, "size" | "variant"> {}
+export type ChipProps = ComponentProps<"span">;
 
-export const Chip = (props: ChipProps) => <Badge size="sm" variant="chip" {...props} />;
+export const Chip = ({ className, ...props }: ChipProps) => (
+  <Badge {...props} className={["pstdio-chip", className].filter(Boolean).join(" ")} />
+);

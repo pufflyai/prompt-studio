@@ -1,12 +1,8 @@
-import { Icon, Text, Wrap } from "@chakra-ui/react";
 import { Chip } from "../../primitives/chip";
-import { getIconComponent } from "../../primitives/icon-options";
 import { ResourceBadge } from "../../primitives/resource-badge";
 import type { ResourceOption, ResourceRefValue } from "../param-editor.types";
 
-const optionIcon = (option: ResourceOption) => (
-  <Icon as={getIconComponent(option.icon)} boxSize="14px" color={option.color ? `${option.color}.500` : "fg.muted"} />
-);
+import { selectionOptionIcon } from "./selection-menu";
 
 const openExternal = (href: string) => window.open(href, "_blank", "noreferrer");
 
@@ -36,7 +32,7 @@ export const ResourceChip = (props: ResourceChipProps) => {
   return (
     <ResourceBadge
       fileName={option.name}
-      icon={optionIcon(option)}
+      icon={selectionOptionIcon(option, "14px")}
       size="md"
       onSelect={handleSelect ? () => handleSelect() : undefined}
       onRemove={onRemove ? () => onRemove() : undefined}
@@ -56,14 +52,14 @@ export const ResourceChipList = (props: ResourceChipListProps) => {
 
   if (options.length === 0) {
     return (
-      <Text textStyle="label/S/regular" color="fg.muted">
+      <span style={{ fontSize: "var(--pstdio-font-label)", color: "var(--ui-muted-foreground)" }}>
         {emptyText ?? "None"}
-      </Text>
+      </span>
     );
   }
 
   return (
-    <Wrap gap="2xs">
+    <div className="pstdio-row" style={{ flexWrap: "wrap", gap: "var(--pstdio-space-2xs)" }}>
       {options.map((option) => (
         <ResourceChip
           key={option.id}
@@ -72,6 +68,6 @@ export const ResourceChipList = (props: ResourceChipListProps) => {
           onRemove={onRemove ? () => onRemove(option.id) : undefined}
         />
       ))}
-    </Wrap>
+    </div>
   );
 };

@@ -1,10 +1,11 @@
-import { Button, Icon, Spinner, Text, Wrap } from "@chakra-ui/react";
-import { CircleAlert, CircleCheck, Clock3, Paperclip } from "lucide-react";
+import { Button } from "@ui-sdk/react/button";
+import { CircleAlert, CircleCheck, Clock3, LoaderCircle, Paperclip } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AttachmentChip } from "@/components/overlays/attachment-chip";
 import type { FileUploadValue } from "../param-editor.types";
 import { ParamEditorControlItem } from "../param-editor-control-item";
 import { createFileUploadValues, getFileUploadSummary } from "./file-upload-value";
+import "./param-editor-controls.css";
 
 interface FileUploadInputProps {
   id: string;
@@ -34,24 +35,24 @@ const UploadStatus = (props: { values: FileUploadValue[] }) => {
     error: `${summary.count.toString()} ${noun} failed`,
     empty: "",
   };
-  const icon =
-    summary.state === "uploading" ? (
-      <Spinner boxSize="12px" borderWidth="1px" />
-    ) : (
-      <Icon as={statusIcons[summary.state]} boxSize="12px" />
-    );
+  const Icon = summary.state === "uploading" ? LoaderCircle : statusIcons[summary.state];
 
   return (
     <div
       className="pstdio-flex"
+      role="status"
       style={{
         alignItems: "center",
         gap: "var(--pstdio-space-xs)",
         color: summary.state === "error" ? "var(--pstdio-fg-error)" : "var(--ui-muted-foreground)",
       }}
     >
-      {icon}
-      <Text textStyle="label/XS/medium">{labels[summary.state]}</Text>
+      <Icon
+        size={12}
+        className={summary.state === "uploading" ? "pstdio-param-upload-spinner" : undefined}
+        aria-hidden
+      />
+      <span style={{ fontSize: "var(--pstdio-font-caption)", fontWeight: 500 }}>{labels[summary.state]}</span>
     </div>
   );
 };
@@ -63,7 +64,7 @@ const UploadQueue = (props: { readOnly?: boolean; values: FileUploadValue[]; onR
   return (
     <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
       <UploadStatus values={values} />
-      <Wrap gap="2xs">
+      <div className="pstdio-row" style={{ flexWrap: "wrap", gap: "var(--pstdio-space-2xs)" }}>
         {values.map((value) => (
           <AttachmentChip
             key={value.id}
@@ -73,7 +74,7 @@ const UploadQueue = (props: { readOnly?: boolean; values: FileUploadValue[]; onR
             onRemove={() => onRemove(value.id)}
           />
         ))}
-      </Wrap>
+      </div>
     </div>
   );
 };
@@ -104,8 +105,8 @@ export const FileUploadInput = (props: FileUploadInputProps) => {
   };
   const remove = (valueId: string) => commit(values.filter((value) => value.id !== valueId));
   const button = readOnly ? null : (
-    <Button size="xs" variant="ghost" flexShrink={0} onClick={() => inputRef.current?.click()}>
-      <Icon as={Paperclip} boxSize="14px" />
+    <Button data-size="xs" data-variant="ghost" style={{ flexShrink: 0 }} onClick={() => inputRef.current?.click()}>
+      <Paperclip size={14} aria-hidden />
       {uploadLabel}
     </Button>
   );

@@ -1,17 +1,21 @@
-import { Box, type BoxProps } from "@chakra-ui/react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-interface ParamEditorReadOnlyValueProps extends Omit<BoxProps, "children"> {
+interface ParamEditorReadOnlyValueProps extends Omit<ComponentProps<"div">, "children"> {
   children: ReactNode;
   preserveWhitespace?: boolean;
 }
 
 export const ParamEditorReadOnlyValue = (props: ParamEditorReadOnlyValueProps) => {
-  const { children, preserveWhitespace = false, ...boxProps } = props;
-
+  const { preserveWhitespace = false, style, ...rest } = props;
   return (
-    <Box minW="0" textStyle="label/S/regular" whiteSpace={preserveWhitespace ? "pre-wrap" : undefined} {...boxProps}>
-      {children}
-    </Box>
+    <div
+      {...rest}
+      style={{
+        minWidth: 0,
+        fontSize: "var(--pstdio-font-label)",
+        whiteSpace: preserveWhitespace ? "pre-wrap" : undefined,
+        ...style,
+      }}
+    />
   );
 };
