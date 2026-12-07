@@ -518,6 +518,24 @@ for (const mode of ["paths", "baseUrl"])
     expect(await loaded!.definition.commands![0].run({} as never, {})).toBe("second");
   });
 
+test("a relative baseUrl above the extension folder still resolves aliases in the prepared copy", async () => {
+  const source = fixture();
+  const root = join(source, "..");
+  mkdirSync(join(root, "lib"));
+  writeFileSync(join(root, "lib", "helper.ts"), 'export const value = "above";');
+  writeFileSync(
+    join(source, "tsconfig.json"),
+    JSON.stringify({ compilerOptions: { baseUrl: "..", paths: { "@lib/*": ["lib/*"] } } }),
+  );
+  writeFileSync(
+    join(source, "extension.ts"),
+    `import { value } from "@lib/helper"; export default { commands: [{ id: "value", ref: { kind: "command", id: "value" }, title: "Value", run: async () => value }] };`,
+  );
+  const revision = await prepareExtensionRevision(source);
+  const loaded = await loadExtensionPackage({ path: source }, [], { preparedRevision: revision });
+  expect(await loaded!.definition.commands![0].run({} as never, {})).toBe("above");
+});
+
 test("worker load identity preserves unsupported-manifest diagnostics without rejecting discovery", async () => {
   const source = fixture();
   const path = join(source, "package.json");
