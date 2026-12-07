@@ -5,6 +5,7 @@ import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { activatePublishedSet } from "../../features/extensions/publication/activate";
 import { openPublishedCatalog, publishedEntries, publishedOwner } from "../../features/extensions/publication/catalog";
 import { apiLogger } from "../../lib/logger";
+import { createRelayFailureLog } from "./relay-failure-log";
 import { createExtensionDocumentSync } from "./documents";
 import type { RelayWorkbench } from "./runtime";
 
@@ -52,6 +53,7 @@ export const startPublishedExtensions = (input: {
     if (failed) failed.waiting = false;
     clearTimeout(retry);
   };
+  const logFailure = createRelayFailureLog();
   const connection = createDocumentRelayConnection({
     live: input.live,
     origin: config.relayOrigin,
@@ -95,7 +97,7 @@ export const startPublishedExtensions = (input: {
     },
     onStatusChange: input.statusChanged,
     onError: (error) =>
-      apiLogger.error(
+      logFailure(
         { err: error, event: "relay.publication.failed", workbenchId: config.workbenchId },
         "Extension set sync will retry",
       ),

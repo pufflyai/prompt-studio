@@ -123,7 +123,7 @@ export const createWorkbenchUpdates = (input: WorkbenchUpdateInput) => {
             failing = true;
           },
           onStatusChange: () => {
-            if (live.get(id)?.status().connected) failing = false;
+            if (channel.status().connected) failing = false;
             statusChanged(id);
           },
         });

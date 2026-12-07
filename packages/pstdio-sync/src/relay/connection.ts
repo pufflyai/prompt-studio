@@ -15,7 +15,7 @@ interface RelaySocketInput {
   signal: AbortSignal;
   onError?: (error?: unknown) => void;
   /** Deadlines for a socket that never becomes ready and for a peer that never answers a close. */
-  timeouts?: { readyMs?: number; closeMs?: number };
+  timeouts?: { readyMs?: number; closeMs?: number; probeMs?: number; staleMs?: number };
   onDisconnected?: (reason: "renewal" | "offline") => void;
   onHandshakeError?: (access: { token: string; expiresAt: string }, signal: AbortSignal) => Promise<void>;
   /** Runs when the connection opens or closes, or a synchronization run ends. */
@@ -26,6 +26,9 @@ interface RelaySocketInput {
 
 const readyTimeoutMs = 30_000;
 const closeTimeoutMs = 5_000;
+const probeTimeoutMs = 10_000;
+// A manual retry replaces a connection attempt only once it has been pending this long.
+const staleAttemptMs = 5_000;
 
 const readAccess = async (input: Pick<RelaySocketInput, "access">, signal: AbortSignal) => {
   const cancelled = Promise.withResolvers<never>();
@@ -74,9 +77,11 @@ export const createRelaySocket = (input: RelaySocketInput) => {
   let retryDone: (() => void) | undefined;
   let connected = false;
   let failSocket: (() => void) | undefined;
-  // Fails the socket that is still open or connecting; cleared once that socket has closed.
-  let failOpenSocket: ((reason: string) => void) | undefined;
+  // Fails the current socket; cleared once that socket has closed and its handshake probe ended.
+  let failCurrent: ((reason: string) => void) | undefined;
   let closeReason: string | undefined;
+  // When the attempt that has not become ready yet started: reading access, connecting or awaiting ready.
+  let pendingSince: number | undefined;
   let reconnectRequested = false;
   let attempt: AbortController | undefined;
   let attemptSignal: AbortSignal = input.signal;
@@ -161,6 +166,7 @@ export const createRelaySocket = (input: RelaySocketInput) => {
     socketReady = () => ready && connection.readyState === WebSocket.OPEN;
     let failed = false;
     let closing: ReturnType<typeof setTimeout> | undefined;
+    const probe = new AbortController();
     const shut = (reason: string) => {
       closeReason ??= reason;
       if (closing || connection.readyState === WebSocket.CLOSED) return;
@@ -175,10 +181,11 @@ export const createRelaySocket = (input: RelaySocketInput) => {
     const fail = (reason = "Relay socket failed") => {
       failed = true;
       renewal = false;
+      probe.abort();
       shut(reason);
     };
     failSocket = fail;
-    failOpenSocket = fail;
+    failCurrent = fail;
     const readyDeadline = setTimeout(() => {
       if (!ready) fail("Relay socket did not become ready");
     }, input.timeouts?.readyMs ?? readyTimeoutMs);
@@ -209,6 +216,7 @@ export const createRelaySocket = (input: RelaySocketInput) => {
       }
       if (message === "ready") {
         ready = true;
+        pendingSince = undefined;
         setConnected(true);
         input.onReady?.();
         onReady();
@@ -218,7 +226,19 @@ export const createRelaySocket = (input: RelaySocketInput) => {
     });
     const errors = watchSocketErrors(
       connection,
-      () => input.onHandshakeError?.(access, attemptSignal),
+      // Probe only an upgrade the relay refused, not one closed locally, and never longer than the deadline:
+      // the relay that stalled the upgrade can stall the probe too.
+      () =>
+        failed
+          ? undefined
+          : input.onHandshakeError?.(
+              access,
+              AbortSignal.any([
+                attemptSignal,
+                probe.signal,
+                AbortSignal.timeout(input.timeouts?.probeMs ?? probeTimeoutMs),
+              ]),
+            ),
       () => {
         fail();
         closed.resolve();
@@ -232,9 +252,10 @@ export const createRelaySocket = (input: RelaySocketInput) => {
     await closed.promise;
     clearTimeout(readyDeadline);
     clearTimeout(closing);
-    if (failOpenSocket === fail) failOpenSocket = undefined;
     // A failed upgrade can close before its authenticated error-body probe finishes.
     await errors();
+    if (failCurrent === fail) failCurrent = undefined;
+    if (failSocket === fail) failSocket = undefined;
     return renewal;
   };
   const renewConnection = (renewal: boolean) => {
@@ -252,6 +273,7 @@ export const createRelaySocket = (input: RelaySocketInput) => {
         attemptSignal = AbortSignal.any([input.signal, attempt.signal]);
       }
       let renewal = false;
+      if (!connected) pendingSince ??= Date.now();
       try {
         const access = await readAccess(input, attemptSignal);
         if (input.signal.aborted) break;
@@ -260,7 +282,7 @@ export const createRelaySocket = (input: RelaySocketInput) => {
           failures = 0;
         });
       } catch (error) {
-        input.onError?.(error);
+        if (!attemptSignal.aborted) input.onError?.(error);
       }
       // An unplanned close is a failure too: report it unless the owner closed or replaced this attempt.
       if (!renewal && closeReason && !input.signal.aborted && !attempt.signal.aborted && !reconnectRequested)
@@ -271,6 +293,7 @@ export const createRelaySocket = (input: RelaySocketInput) => {
       clearTimeout(expiry);
       if (renewConnection(renewal)) continue;
       setConnected(false);
+      pendingSince = undefined;
       input.onDisconnect?.("offline");
       input.onDisconnected?.("offline");
       attempt.abort();
@@ -298,16 +321,21 @@ export const createRelaySocket = (input: RelaySocketInput) => {
     retry() {
       clearTimeout(retry);
       retryDone?.();
-      // A manual retry must also reach a socket that is connecting, or open but not ready.
-      if (!connected && failOpenSocket) {
+      // A retry must also reach an attempt stuck reading access, connecting, or open but not ready. A recent
+      // attempt keeps going: automatic retries must not cut short a healthy handshake.
+      const staleMs = input.timeouts?.staleMs ?? staleAttemptMs;
+      if (!connected && pendingSince !== undefined && Date.now() - pendingSince >= staleMs) {
         reconnectRequested = true;
-        failOpenSocket("Relay socket replaced by a retry");
+        if (failCurrent) failCurrent("Relay socket replaced by a retry");
+        else attempt?.abort();
       }
       wake();
     },
     reconnect() {
-      reconnectRequested = true;
-      failSocket?.();
+      if (failCurrent) {
+        reconnectRequested = true;
+        failCurrent("Relay socket replaced by a reconnect");
+      }
       retryDone?.();
     },
     done,

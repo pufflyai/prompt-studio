@@ -1,5 +1,5 @@
 import { createDocumentRelayConnection, createLiveConnection } from "pstdio-sync/relay";
-import { apiLogger } from "../../lib/logger";
+import { createRelayFailureLog } from "./relay-failure-log";
 import { personalHistoryProgress } from "../personal-history/log-progress";
 import { createPersonalAnnouncements } from "./personal-announcements";
 import { personalLiveReceiver } from "./personal-context";
@@ -10,8 +10,8 @@ import { createPersonalSource, type RelayPersonalInput } from "./personal-source
 import { watchPersonalHistory } from "./personal-watches";
 import { createSourceActivity } from "./source-activity";
 
-const personalSyncFailed = (workbenchId: string, error?: unknown) =>
-  apiLogger.error({ err: error, event: "relay.personal.reconnecting", workbenchId }, "Personal history sync will retry");
+const personalSyncFailed = (log: ReturnType<typeof createRelayFailureLog>, workbenchId: string, error?: unknown) =>
+  log({ err: error, event: "relay.personal.reconnecting", workbenchId }, "Personal history sync will retry");
 // Coalesce local publication without delaying subscription or remote-only catch-up.
 const waitForPersonalRun = async (lastRun: number, readAll: boolean, publishing: boolean) => {
   if (!publishing) return lastRun;
@@ -125,6 +125,7 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
     index.invalidate();
     remoteIndexChanged = true;
   };
+  const logFailure = createRelayFailureLog();
   const connection = createDocumentRelayConnection({
     live,
     origin: config.relayOrigin,
@@ -199,7 +200,7 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
         input.statusChanged?.();
       }
     },
-    onError: (error) => personalSyncFailed(config.workbenchId, error),
+    onError: (error) => personalSyncFailed(logFailure, config.workbenchId, error),
   });
   const channel = createPersonalLive({
     live,

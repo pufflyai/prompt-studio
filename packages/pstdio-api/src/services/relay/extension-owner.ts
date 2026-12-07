@@ -12,6 +12,7 @@ import { WorkspaceTargetUnavailableError } from "../../features/extensions/comma
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { createPublicationStorageAccess } from "../../features/extensions/publication/storage-access";
 import { apiLogger } from "../../lib/logger";
+import { createRelayFailureLog } from "./relay-failure-log";
 import { createNativeProjectionQueue } from "../native-documents/projection-queue";
 import { createSharedArtifactMount } from "../shared-files/artifact-mount";
 import type { RelayDeps } from "./deps";
@@ -287,6 +288,7 @@ export const startRelayExtension = async (input: {
     const [, documentKey] = JSON.parse(documentId) as [string, string];
     void projections.request({ owner, documentKey }).catch(() => {});
   });
+  const logFailure = createRelayFailureLog();
   try {
     connection = createDocumentRelayConnection({
       live: input.live,
@@ -305,7 +307,7 @@ export const startRelayExtension = async (input: {
         await traceRelayOwnerPhase(owner, "files-after", refreshFiles);
       },
       onError: (error) =>
-        apiLogger.error(
+        logFailure(
           { err: error, event: "relay.reconnecting", workbenchId: owner.workbenchId, extensionId },
           "Relay connection will retry",
         ),

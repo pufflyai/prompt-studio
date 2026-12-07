@@ -72,7 +72,7 @@ interface LiveConnectionInput {
   restartSyncOnRenewal?: boolean;
   /** Receives each failed connection attempt and each unplanned disconnect. */
   onError?: (error?: unknown) => void;
-  timeouts?: { readyMs?: number; closeMs?: number };
+  timeouts?: { readyMs?: number; closeMs?: number; probeMs?: number; staleMs?: number };
   onStatusChange?: () => void;
 }
 

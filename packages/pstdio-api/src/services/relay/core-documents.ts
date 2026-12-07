@@ -7,7 +7,7 @@ import {
   createLiveConnection,
 } from "pstdio-sync/relay";
 import { announceProjectCompositionChange } from "../../features/projects/project-composition";
-import { apiLogger } from "../../lib/logger";
+import { createRelayFailureLog } from "./relay-failure-log";
 import type { RelayDeps } from "./deps";
 import { documentProgress } from "./document-progress";
 import { createNativeDocumentChannel } from "./native-document-channel";
@@ -69,6 +69,7 @@ export const startCoreDocumentSync = (input: {
     live: deps.nativeDocuments.live,
     channel,
   });
+  const logFailure = createRelayFailureLog();
   const connection = createDocumentRelayConnection({
     live: channel,
     origin: config.relayOrigin,
@@ -142,7 +143,7 @@ export const startCoreDocumentSync = (input: {
       activity.complete();
     },
     onError: (error) =>
-      apiLogger.error(
+      logFailure(
         { err: error, event: "relay.core-documents.reconnecting", workbenchId: config.workbenchId },
         "Core document sync will retry",
       ),
