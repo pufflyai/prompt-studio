@@ -1,0 +1,64 @@
+.pstdio-composer-harness-tag {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--pstdio-space-2xs);
+  padding-inline: var(--pstdio-space-2xs);
+  border: 1px solid var(--pstdio-border-subtle);
+  border-radius: var(--ui-radius);
+  background: var(--ui-muted);
+}
+
+.pstdio-composer-harness-tag > :is(button, [data-slot="popover-trigger"]) {
+  padding-inline: var(--pstdio-space-2xs);
+}
+
+.pstdio-composer-harness-details[data-slot="popover-content"] {
+  width: 17.5rem;
+  max-width: calc(100vw - 32px);
+  font-size: var(--pstdio-font-label);
+  overflow-wrap: anywhere;
+}
+
+.pstdio-composer-harness-summary {
+  display: grid;
+  gap: var(--pstdio-space-md);
+}
+
+.pstdio-composer-harness-status {
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-caption);
+}
+
+.pstdio-composer-harness-indicator {
+  margin-inline-start: var(--pstdio-space-2xs);
+}
+
+.pstdio-composer-plan-decision,
+.pstdio-composer-plan-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--pstdio-space-xs);
+}
+
+.pstdio-composer-plan-decision {
+  justify-content: space-between;
+}
+
+.pstdio-composer-plan-actions {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+
+.pstdio-composer-plan-model {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--ui-spacing) * 7);
+  font-size: var(--pstdio-font-label);
+}
+
+.pstdio-composer-actions {
+  min-height: calc(var(--ui-spacing) * 7);
+  gap: var(--ui-spacing);
+}

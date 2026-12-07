@@ -1,10 +1,9 @@
-import { HStack } from "@chakra-ui/react";
 import { Button } from "@ui-sdk/react/button";
 import type { ReactNode } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import type { ChatInputAction } from "./chat-input-actions";
-import { COMPOSER_CONTROL_HEIGHT } from "./composer-constants";
 import { SendButton } from "./send-button";
+import "./harness-controls.css";
 
 interface ChatInputToolbarProps {
   actions?: ReactNode;
@@ -34,11 +33,11 @@ export const ChatInputToolbar = (props: ChatInputToolbarProps) => {
     runAction,
   } = props;
   return (
-    <HStack gap="1" minH={COMPOSER_CONTROL_HEIGHT} align="center">
+    <div className="pstdio-row pstdio-composer-actions">
       <ScrollArea showVerticalScrollbar={false} showHorizontalScrollbar style={{ flex: 1, minWidth: 0 }}>
-        <HStack gap="1" width="max-content" minH={COMPOSER_CONTROL_HEIGHT}>
+        <div className="pstdio-row pstdio-composer-actions" style={{ width: "max-content" }}>
           {actions}
-        </HStack>
+        </div>
       </ScrollArea>
       {submitActions}
       {questionPrompt ? (
@@ -70,6 +69,6 @@ export const ChatInputToolbar = (props: ChatInputToolbarProps) => {
           disabled={buttonAction === "none"}
         />
       )}
-    </HStack>
+    </div>
   );
 };

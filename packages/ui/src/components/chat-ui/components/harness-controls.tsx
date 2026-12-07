@@ -1,10 +1,13 @@
-import { Button, chakra, Field, HStack, Icon, Input, Tag, Text, useSlotRecipe } from "@chakra-ui/react";
-import { useState } from "react";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+import { X } from "lucide-react";
+import { createElement, useId, useState } from "react";
 import { ListRow } from "@/components/list-row/list-row";
 import { getIconComponent } from "@/components/primitives/icon-options";
 import { Tooltip } from "@/components/primitives/tooltip";
-import { ScopedMenu as Menu, ScopedPopover as Popover } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { useScopedPopover } from "@/utils/use-scoped-popover";
+import "./harness-controls.css";
 
 interface HarnessAction {
   id: string;
@@ -41,30 +44,33 @@ export interface HarnessControlsProps {
 
 const LocalModeTag = (props: { tag: LocalTag }) => {
   const { tag } = props;
+  const { popover, contentRef } = useScopedPopover();
   return (
-    <Menu.Root>
-      <Tooltip content={tag.description} closeDelay={150}>
-        <Tag.Root variant="ticket" size="composer">
-          <Menu.Trigger asChild>
-            <Tag.Label asChild>
-              <button type="button" aria-label={tag.description}>
+    <Popover {...popover}>
+      <div className="pstdio-composer-harness-tag">
+        <Tooltip content={tag.description} closeDelay={150}>
+          <PopoverTrigger
+            render={
+              <Button aria-label={tag.description} data-size="2xs" data-variant="ghost">
                 {tag.label}
-              </button>
-            </Tag.Label>
-          </Menu.Trigger>
-          <Tag.CloseTrigger aria-label={tag.closeLabel ?? `Remove ${tag.label}`} onClick={tag.onClose} />
-        </Tag.Root>
-      </Tooltip>
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content>
-            <Text p="sm" textStyle="label/S/regular" overflowWrap="anywhere">
-              {tag.description}
-            </Text>
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.Root>
+              </Button>
+            }
+          />
+        </Tooltip>
+        <Button
+          aria-label={tag.closeLabel ?? `Remove ${tag.label}`}
+          data-size="2xs"
+          data-variant="ghost"
+          data-icon-button=""
+          onClick={tag.onClose}
+        >
+          <X size={12} aria-hidden />
+        </Button>
+      </div>
+      <PopoverContent ref={contentRef} className="pstdio-composer-harness-details" side="top" align="start">
+        <p>{tag.description}</p>
+      </PopoverContent>
+    </Popover>
   );
 };
 
@@ -76,16 +82,16 @@ const NativeModeTag = (props: {
   onAction: HarnessControlsProps["onAction"];
 }) => {
   const { mode, pending, unavailable, onRequestConfirmation, onAction } = props;
-  const styles = useSlotRecipe({ key: "menu" })();
+  const { popover, contentRef } = useScopedPopover();
+  const argumentId = useId();
   const [editing, setEditing] = useState<{ action: HarnessAction; mode: HarnessMode } | null>(null);
   const [argument, setArgument] = useState("");
-  const [open, setOpen] = useState(false);
   const closeAction = mode.actions.find((action) => action.id === mode.closeActionId && !action.argument);
   const invoke = async (action: HarnessAction, value?: string, modeSnapshot = mode) => {
     try {
       await onAction(mode.id, action.id, value, modeSnapshot);
       setEditing(null);
-      setOpen(false);
+      popover.onOpenChange(false);
       return true;
     } catch {
       /* The conversation owns operation errors. Keep the native tag until readback. */
@@ -96,107 +102,118 @@ const NativeModeTag = (props: {
   if (pending) status = `Checking · Last confirmed: ${mode.state}`;
   if (unavailable) status = `Status unavailable · Last confirmed: ${mode.state}`;
   return (
-    <Popover.Root
-      open={open}
-      positioning={{ placement: "top-start" }}
-      onOpenChange={(details) => {
-        setOpen(details.open);
-        if (!details.open) setEditing(null);
+    <Popover
+      {...popover}
+      onOpenChange={(open) => {
+        setEditing(null);
+        popover.onOpenChange(open);
       }}
     >
-      <Tooltip content={`${mode.label}: ${mode.description} · ${status}`} closeDelay={150}>
-        <Tag.Root variant="ticket" size="composer">
-          {mode.indicator ? (
-            <Tag.StartElement>
-              <chakra.span
-                role="img"
-                aria-label={unavailable ? "Status unavailable" : mode.indicator.label}
-                data-status-dot=""
-                data-tone={unavailable ? "neutral" : mode.indicator.tone}
-              />
-            </Tag.StartElement>
-          ) : null}
-          <Popover.Trigger asChild>
-            <Tag.Label asChild>
-              <button type="button" aria-label={`${mode.label} details`}>
+      <div className="pstdio-composer-harness-tag">
+        {mode.indicator ? (
+          <span
+            className="pstdio-composer-harness-indicator"
+            role="img"
+            aria-label={unavailable ? "Status unavailable" : mode.indicator.label}
+            data-status-dot=""
+            data-tone={unavailable ? "neutral" : mode.indicator.tone}
+          />
+        ) : null}
+        <Tooltip content={`${mode.label}: ${mode.description} · ${status}`} closeDelay={150}>
+          <PopoverTrigger
+            render={
+              <Button aria-label={`${mode.label} details`} data-size="2xs" data-variant="ghost">
                 {mode.label}
-              </button>
-            </Tag.Label>
-          </Popover.Trigger>
-          {closeAction ? (
-            <Tag.CloseTrigger
-              aria-label={closeAction.label}
-              disabled={pending || unavailable}
-              onClick={() => void invoke(closeAction)}
-            />
-          ) : null}
-        </Tag.Root>
-      </Tooltip>
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content css={styles.content} aria-label={`${mode.label} details`}>
-            <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-lg)", gap: "var(--pstdio-space-md)" }}>
-              <Text textStyle="label/S/medium">{mode.label}</Text>
-              <Text textStyle="label/S/regular" overflowWrap="anywhere">
-                {mode.description}
-              </Text>
-              <Text textStyle="label/XS/regular" color="fg.muted">
-                {status}
-              </Text>
-              {editing?.action.argument ? (
-                <Field.Root>
-                  <Field.Label>{editing.action.argument.label}</Field.Label>
-                  <Input autoFocus size="sm" value={argument} onChange={(event) => setArgument(event.target.value)} />
-                  <div className="pstdio-row">
-                    <Button size="xs" variant="ghost" onClick={() => setEditing(null)}>
-                      Cancel
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      disabled={pending || unavailable || !argument.trim()}
-                      onClick={() => void invoke(editing.action, argument, editing.mode)}
-                    >
-                      Apply
-                    </Button>
-                  </div>
-                </Field.Root>
-              ) : null}
+              </Button>
+            }
+          />
+        </Tooltip>
+        {closeAction ? (
+          <Button
+            aria-label={closeAction.label}
+            disabled={pending || unavailable}
+            data-size="2xs"
+            data-variant="ghost"
+            data-icon-button=""
+            onClick={() => void invoke(closeAction)}
+          >
+            <X size={12} aria-hidden />
+          </Button>
+        ) : null}
+      </div>
+      <PopoverContent
+        ref={contentRef}
+        className="pstdio-composer-harness-details"
+        side="top"
+        align="start"
+        aria-label={`${mode.label} details`}
+      >
+        <div className="pstdio-composer-harness-summary">
+          <p style={{ fontWeight: 500 }}>{mode.label}</p>
+          <p>{mode.description}</p>
+          <p className="pstdio-composer-harness-status">{status}</p>
+          {editing?.action.argument ? (
+            <div className="pstdio-composer-harness-summary">
+              <label htmlFor={argumentId}>{editing.action.argument.label}</label>
+              <Input
+                id={argumentId}
+                autoFocus
+                data-size="sm"
+                value={argument}
+                onChange={(event) => setArgument(event.target.value)}
+              />
+              <div className="pstdio-row">
+                <Button data-size="xs" data-variant="ghost" onClick={() => setEditing(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  data-size="xs"
+                  data-variant="ghost"
+                  disabled={pending || unavailable || !argument.trim()}
+                  onClick={() => void invoke(editing.action, argument, editing.mode)}
+                >
+                  Apply
+                </Button>
+              </div>
             </div>
-            {!editing
-              ? mode.actions.map((action) => (
-                  <ListRow
-                    key={action.id}
-                    role="button"
-                    variant="full-width"
-                    label={action.label}
-                    icon={action.icon ? <Icon as={getIconComponent(action.icon)} boxSize="icon-xs" /> : undefined}
-                    disabled={
-                      pending || unavailable || (action.id === mode.confirmation?.actionId && !onRequestConfirmation)
-                    }
-                    onActivate={() => {
-                      if (action.id === mode.confirmation?.actionId) {
-                        setOpen(false);
-                        onRequestConfirmation?.(mode.id);
-                      } else if (action.argument) {
-                        setArgument(action.argument.value ?? "");
-                        setEditing({ action, mode });
-                      } else void invoke(action);
-                    }}
-                  />
-                ))
-              : null}
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover.Root>
+          ) : null}
+        </div>
+        {!editing
+          ? mode.actions.map((action) => (
+              <ListRow
+                key={action.id}
+                role="button"
+                variant="full-width"
+                label={action.label}
+                icon={action.icon ? createElement(getIconComponent(action.icon)) : undefined}
+                disabled={
+                  pending || unavailable || (action.id === mode.confirmation?.actionId && !onRequestConfirmation)
+                }
+                onActivate={() => {
+                  if (action.id === mode.confirmation?.actionId) {
+                    popover.onOpenChange(false);
+                    onRequestConfirmation?.(mode.id);
+                  } else if (action.argument) {
+                    setArgument(action.argument.value ?? "");
+                    setEditing({ action, mode });
+                  } else void invoke(action);
+                }}
+              />
+            ))
+          : null}
+      </PopoverContent>
+    </Popover>
   );
 };
 
 export const HarnessControls = (props: HarnessControlsProps) => {
   const { modes, draftTag, sentTag, pending, unavailable, onRequestConfirmation, onAction } = props;
   return (
-    <HStack gap="2xs" minW="0" aria-label="Harness controls">
+    <section
+      className="pstdio-row"
+      style={{ gap: "var(--pstdio-space-2xs)", minWidth: 0 }}
+      aria-label="Harness controls"
+    >
       {modes.map((mode) => (
         <NativeModeTag
           key={mode.id}
@@ -209,6 +226,6 @@ export const HarnessControls = (props: HarnessControlsProps) => {
       ))}
       {draftTag ? <LocalModeTag tag={draftTag} /> : null}
       {sentTag ? <LocalModeTag tag={sentTag} /> : null}
-    </HStack>
+    </section>
   );
 };

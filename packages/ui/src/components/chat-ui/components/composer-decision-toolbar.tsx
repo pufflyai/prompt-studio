@@ -1,7 +1,7 @@
-import { Button, Flex, HStack, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { useRef, useState } from "react";
-import { COMPOSER_CONTROL_HEIGHT } from "./composer-constants";
 import type { ComposerDecision } from "./composer-decision";
+import "./harness-controls.css";
 
 interface ComposerDecisionToolbarProps {
   decision: ComposerDecision;
@@ -27,26 +27,22 @@ export const ComposerDecisionToolbar = (props: ComposerDecisionToolbarProps) => 
     }
   };
   return (
-    <Flex aria-label="Plan decision" align="center" justify="space-between" gap="xs" wrap="wrap">
+    <section className="pstdio-composer-plan-decision" aria-label="Plan decision">
       {decision.controls}
-      {decision.model ? (
-        <Text textStyle="label/S/regular" minH={COMPOSER_CONTROL_HEIGHT} display="flex" alignItems="center">
-          {decision.model}
-        </Text>
-      ) : null}
-      <HStack gap="xs" marginStart="auto" wrap="wrap" justify="end">
+      {decision.model ? <span className="pstdio-composer-plan-model">{decision.model}</span> : null}
+      <div className="pstdio-composer-plan-actions">
         {decision.actions.map((action) => (
           <Button
             key={action.id}
-            size="xs"
-            variant={action.variant}
+            data-size="xs"
+            data-variant={action.variant === "primary" ? "solid" : action.variant}
             disabled={disabled || submitting || decision.pending || action.disabled}
             onClick={() => void choose(action.id)}
           >
             {action.label}
           </Button>
         ))}
-      </HStack>
-    </Flex>
+      </div>
+    </section>
   );
 };

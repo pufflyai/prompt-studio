@@ -62,6 +62,7 @@ test("plan actions take over the composer and restore its draft without sending 
   await expect(decision).toBeVisible();
   await decision.getByRole("button", { name: "Skip", exact: true }).click();
   await expect(editor).toHaveText("Keep this unsent draft");
+  const attachment = page.getByRole("button", { name: "Remove draft-context.txt", exact: true });
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Attach files", exact: true }).click();
   await (await chooser).setFiles({
@@ -69,7 +70,7 @@ test("plan actions take over the composer and restore its draft without sending 
     mimeType: "text/plain",
     buffer: Buffer.from("Context for the unsent message."),
   });
-  await expect(page.getByText("draft-context.txt", { exact: true })).toBeVisible();
+  await expect(attachment).toBeVisible();
   await reopen();
   let rejectedApprovals = 0;
   const failApproval = async (route: import("@playwright/test").Route) => {
@@ -104,7 +105,7 @@ test("plan actions take over the composer and restore its draft without sending 
   await expect(page.getByRole("tooltip")).toBeHidden();
   await decision.getByRole("button", { name: "Continue planning", exact: true }).click();
   await expect(editor).toHaveText("Keep this unsent draft");
-  await expect(page.getByText("draft-context.txt", { exact: true })).toBeVisible();
+  await expect(attachment).toBeVisible();
   await reopen();
   await decision.getByRole("button", { name: "Approve and implement", exact: true }).click();
   await expect(controls.getByRole("button", { name: "Plan details" })).toHaveCount(0);
@@ -113,6 +114,6 @@ test("plan actions take over the composer and restore its draft without sending 
   expect(implemented.agent_session_id).toBe(thread);
   expect(implemented.params_json?.planning).toBe(false);
   await expect(editor).toHaveText("Keep this unsent draft");
-  await expect(page.getByText("draft-context.txt", { exact: true })).toBeVisible();
+  await expect(attachment).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("draft-restored.png") });
 });
