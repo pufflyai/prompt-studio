@@ -74,6 +74,9 @@ const webviewOwnerKey = (props: ExtensionWebviewFrameProps, installedExtensionId
     props.webview?.moduleUrl,
   ]);
 
+const shouldDeferWebviewLoad = (props: ExtensionWebviewFrameProps, viewerGeneration?: number) =>
+  props.visible === false && props.placement?.placementIdentity !== undefined && viewerGeneration === undefined;
+
 const currentLocale = () => i18n.resolvedLanguage ?? i18n.language ?? "en";
 const useWebviewLocale = () => {
   const [locale, setLocale] = useState(currentLocale);
@@ -254,11 +257,12 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
     <>
       {errorNotice}
       <BridgedWebviewSurface
+        key={JSON.stringify([view.id, view.webview.runtimeUrl, view.webview.moduleUrl])}
         visible={props.visible}
+        deferLoad={shouldDeferWebviewLoad(props, props.viewerGeneration)}
         workbench={props.workbench}
         sizing={props.sizing}
         loading={props.loading}
-        key={view.id}
         view={view}
         extensionProps={{
           projectId,
