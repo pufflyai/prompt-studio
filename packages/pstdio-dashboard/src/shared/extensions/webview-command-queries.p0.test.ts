@@ -55,7 +55,10 @@ const fixture = async () => {
     cores.push(value);
     return value;
   };
-  const frame = (workbench = core()) => {
+  const frame = (
+    workbench = core(),
+    options: Pick<Parameters<typeof createDashboardWebviewCommandQueries>[0], "placement" | "isBackgroundRead"> = {},
+  ) => {
     const events = createHostEventPublisher();
     events.bind(() => {});
     publishers.push(events);
@@ -73,6 +76,7 @@ const fixture = async () => {
       webviewId: "home",
       source: ["/runtime.js", "/home.js"],
       resource: { extensionId: "example.tool", type: "note", id: "document" },
+      ...options,
     });
     const request = (operation: "read" | "refresh" = "read", commandId = "example.tool.command.read") =>
       adapter.request({
@@ -166,6 +170,51 @@ test("dashboard built-in queries use each actual core's command and retire its p
     expect((await second.request("refresh", workbenchCommands.recentResources.id))?.data).toBe("B recents");
     expect(f.calls).toHaveLength(0);
   } finally {
+    await f.dispose();
+  }
+});
+
+test("a declared read loses access when a deletion barrier retains its old tab", async () => {
+  const f = await fixture();
+  const workbench = f.core();
+  const resource = { extensionId: "example.tool", type: "note", id: "document", projectId: "project" };
+  const page = { kind: "page" as const, extensionId: "example.tool", id: "home" };
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  workbench.pages.registerPage({
+    id: "home",
+    ref: page,
+    path: "",
+    modeId: "project",
+    main: { kind: "panels" },
+    slots: [],
+  });
+  workbench.views.registerView({ id: "note", title: "Note", body: { kind: "react", render: () => null } });
+  workbench.shellPlacements.registerPlacement({
+    id: "note",
+    region: "side",
+    item: {
+      kind: "binding",
+      binding: {
+        view: { kind: "view", id: "note" },
+        kinds: [{ kind: "resource-kind", extensionId: "example.tool", id: "note" }],
+        cardinality: "one",
+      },
+    },
+  });
+  workbench.pageLocations.navigate({ kind: "page", page });
+  const identity = workbench.shellPlacements.openPlacement({ placementId: "note", resource });
+  const placement = workbench.layout.getActivePanel("side")!;
+  const barrier = workbench.resources.onWillRemove(() => [identity]);
+  try {
+    const frame = f.frame(workbench, { placement, isBackgroundRead: () => true });
+    expect((await frame.request())?.data).toEqual({ title: "first" });
+    workbench.shell.setSidePanelPresentation("closed");
+    workbench.resources.removed(resource);
+    expect(workbench.viewers.captureContext(identity).isViewerCurrent?.()).toBe(true);
+    await expect(frame.request("refresh")).rejects.toThrow("no longer open");
+    expect(f.calls).toHaveLength(1);
+  } finally {
+    barrier.dispose();
     await f.dispose();
   }
 });

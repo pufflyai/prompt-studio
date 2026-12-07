@@ -49,13 +49,23 @@ export const createWebviewCommandQueryAdapter = (input: {
   return {
     seeds: () => ({ owner, values: root.seeds(owner, context?.id, input.isBackgroundRead) }),
     async request(request: WebviewCommandQueryRequest) {
+      const isFrameCurrent = events.captureConnection();
+      const assertConnected = () => {
+        if (!isFrameCurrent()) throw new Error("The calling webview is no longer connected");
+      };
       return serveWebviewQuery({
         channel: "commands.query",
         owner,
         events,
         request,
-        prepare: input.prepare ? (signal) => input.prepare?.(request, signal) : undefined,
+        prepare:
+          input.prepare &&
+          ((signal) => {
+            assertConnected();
+            return input.prepare?.(request, signal);
+          }),
         requireCurrent() {
+          assertConnected();
           context?.assertCurrent(projectId);
           input.requireCurrent(request);
         },

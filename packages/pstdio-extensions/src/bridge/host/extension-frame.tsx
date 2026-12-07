@@ -113,6 +113,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   // The connection belongs to one browsing context. Navigation keeps the iframe's
   // WindowProxy, so a different contentWindow means the runtime document is gone.
   const connectedWindowRef = useRef<Window | null>(null);
+  const frameCurrentRef = useRef<() => boolean>(() => false);
   const connectionLifetimeRef = useRef<ReturnType<typeof createFrameConnectionLifetime> | null>(null);
   const propsRef = useRef(createWebviewHostProps(extensionProps));
   const themeRef = useRef(theme);
@@ -170,6 +171,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     connectedWindowRef.current = connectedWindow;
     const isCurrent = () =>
       iframe.isConnected && iframeRef.current === iframe && iframe.contentWindow === connectedWindow;
+    frameCurrentRef.current = isCurrent;
     const lifetime = createFrameConnectionLifetime(isCurrent);
     connectionLifetimeRef.current = lifetime;
 
@@ -248,7 +250,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
           if (!lifetime.attach(conn)) return;
           const remote = conn.remote as GuestRemote;
           remoteRef.current = remote;
-          hostEventsRef.current?.bind((message) => remote.hostEvent?.(message));
+          hostEventsRef.current?.bind((message) => remote.hostEvent?.(message), isCurrent);
 
           const initialProps = propsRef.current;
           await remote.init({
@@ -299,7 +301,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a replacement browsing context releases the old guest's ownership.
   useEffect(() => {
     const remote = remoteRef.current;
-    if (remote) hostEvents?.bind((message) => remote.hostEvent?.(message));
+    if (remote) hostEvents?.bind((message) => remote.hostEvent?.(message), frameCurrentRef.current);
     // Register cleanup before the asynchronous handshake completes. A stable
     // publisher does not rerun this effect when the remote becomes available.
     return () => hostEvents?.unbind();

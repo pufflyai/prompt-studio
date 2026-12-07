@@ -107,7 +107,9 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
     executeEditingCommand: (request, signal) =>
       executeCaptured(request, signal, { ...invocation, isViewerCurrent: undefined }),
     executeCommand: async (request, signal) => {
-      const isRetained = () => data?.isViewerCurrent?.() !== false && overlayCurrent?.() !== false;
+      const isFrameCurrent = hostEvents?.captureConnection();
+      const isRetained = () =>
+        isFrameCurrent?.() !== false && data?.isViewerCurrent?.() !== false && overlayCurrent?.() !== false;
       if (data && input.isBackgroundRead?.(request.commandId)) {
         requireCurrentViewer(isRetained);
         return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isRetained });

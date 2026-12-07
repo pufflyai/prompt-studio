@@ -48,14 +48,18 @@ export const createDashboardWebviewCommandQueries = (input: {
     context: { panelId: webviewId },
   });
   const reader = createDashboardCommandQueryReader({ runtime, projectId, queryScope, resource, workbench, slot });
-  const retained = () => data?.isViewerCurrent?.() === true;
+  const retained = () => data?.isViewerCurrent?.() !== false;
   const isRead = (request: WebviewCommandQueryRequest) =>
     request.operation !== "close" &&
     (input.isBackgroundRead?.(request.command.commandId) ||
       request.command.commandId === workbenchCommands.recentResources.id);
-  const isCurrent = (request: WebviewCommandQueryRequest) =>
-    captured?.isViewerCurrent?.() !== false ||
-    (retained() && (isRead(request) || (identity !== undefined && workbench?.viewers.isViewerPresented(identity))));
+  const isCurrent = (request: WebviewCommandQueryRequest) => {
+    if (isRead(request)) return retained();
+    return (
+      captured?.isViewerCurrent?.() !== false ||
+      (retained() && identity !== undefined && workbench?.viewers.isViewerPresented(identity))
+    );
+  };
   const assertProject = () => {
     reader.assertAuthority();
     if (workbench && workbench.pages.store.getState().projectId !== projectId)

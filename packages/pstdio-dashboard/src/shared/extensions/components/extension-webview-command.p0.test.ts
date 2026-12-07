@@ -222,6 +222,7 @@ test("a retained webview can read in the background without starting a write or 
   const rename = `${extensionId}.command.rename`;
   const create = `${extensionId}.command.create`;
   const legacy = `${extensionId}.command.legacy`;
+  const copy = `${extensionId}.command.copy`;
   const declarations = {
     commands: [
       { id: read, extensionId, title: "Read note", readOnly: true },
@@ -235,6 +236,7 @@ test("a retained webview can read in the background without starting a write or 
       },
       { id: create, extensionId, title: "Create note", readOnly: true },
       { id: legacy, extensionId, title: "Legacy command" },
+      { id: copy, extensionId, title: "Copy note", readOnly: true, copyResultToClipboard: true },
     ],
     keybindings: [
       {
@@ -289,7 +291,7 @@ test("a retained webview can read in the background without starting a write or 
 
     navigate("home");
     expect(await adapters.executeCommand({ commandId: read }, undefined)).toBe(response);
-    for (const commandId of [write, rename, create, "unknown.command.unknown"])
+    for (const commandId of [write, rename, create, copy, "unknown.command.unknown"])
       await expect(adapters.executeCommand({ commandId }, undefined)).rejects.toThrow("no longer open");
     await adapters.navigation.open({ kind: "page", page: page("details") });
     expect(workbench.pages.store.getState().location?.page).toEqual(page("home"));

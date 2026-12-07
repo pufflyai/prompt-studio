@@ -32,12 +32,17 @@ test("resource-resolved parameters reach commands invoked directly through the A
   });
 });
 
-test("a read-only request rechecks the current handler before running it", async () => {
+test("a read-only request checks the current handler and target project before running", async () => {
   const snapshot = await fixture.deps.extensionRuntimeCatalog.get("project-1");
   const command = snapshot.runtime.commands[0]!;
   let invocations = 0;
   command.run = async () => ++invocations;
   command.readOnly = true;
+  const foreign = { type: "note", id: "another-note", projectId: "project-2" };
+  expect((await execute({ requireReadOnly: true, resource: foreign })).outcome).toMatchObject({
+    status: "rejected",
+    code: "command_resource_outside_project",
+  });
   expect((await execute({ requireReadOnly: true })).outcome).toMatchObject({ status: "success", value: 1 });
   command.mutating = true;
   expect((await execute({ requireReadOnly: true })).outcome).toMatchObject({

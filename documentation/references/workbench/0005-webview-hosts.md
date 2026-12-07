@@ -45,4 +45,4 @@ Status bar webviews use their content width and the host status bar height. The 
 
 The private bridge forwards pointer presses and clicks to the host iframe element. Shared menus and popovers can then dismiss on outside interactions without changing the webview sandbox or moving focus away from the clicked guest control. Webviews inside a menu remain part of that menu for containment checks.
 
-*Updated at: 2026-10-19*
+*Updated at: 2026-12-07*

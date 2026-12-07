@@ -28,6 +28,7 @@ export const isWorkbenchWebviewReadCommand = (commandId: string, metadata?: Webv
     command?.readOnly &&
       !command.mutating &&
       !command.confirmation &&
+      !command.copyResultToClipboard &&
       !resolveWorkbenchResourceMutation(command) &&
       !declaredCreateCommandIds(metadata).has(commandId),
   );
