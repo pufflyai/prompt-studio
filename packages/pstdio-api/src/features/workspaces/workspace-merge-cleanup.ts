@@ -1,8 +1,7 @@
 import { lstatSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, relative, resolve, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import type { WorkspaceProviderMergedCheckoutInput, WorkspaceProviderRef } from "pstdio-api-contracts/extension-kernel";
-import { GitError, git, gitBytes } from "pstdio-wt";
+import { git, gitBytes } from "pstdio-wt";
 import { cancelWorkspaceSessions } from "./cancel-workspace-sessions";
 import type { WorkspacesRouteDeps } from "./deps";
 import { isGeneratedWorkspaceConfig, isGeneratedWorkspaceGitignore } from "./workspace-config";
@@ -16,6 +15,15 @@ import {
   type WorkspaceRecord,
 } from "./workspace-provider-projection";
 import { findWorkspaceProvider, runWorkspaceProviderOperation } from "./workspace-provider-runtime";
+
+// Keep Git's configuration sources native, including conditional includes and hook policy.
+const workspaceMergeGitEnvironment = () =>
+  Object.fromEntries(
+    ["XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM"].flatMap((name) => {
+      const value = process.env[name];
+      return value === undefined ? [] : [[name, value]];
+    }),
+  );
 
 const hasHiddenTrackedFiles = async (root: string) => {
   const paths = await gitBytes(root, ["ls-files", "-v", "-z"]);
@@ -109,27 +117,30 @@ export const removeMergedWorktree = async (
 
   const removeCheckout = async (authorizeRemoval: WorkspaceProviderMergedCheckoutInput["authorizeRemoval"]) => {
     let authorized = false;
-    await runWorkspaceProviderOperation(handle, (ctx, signal) =>
-      remove(ctx, {
-        operationId: merged.operation,
-        projectId: current.project_id,
-        workspaceId: current.id,
-        providerRef: providerRef as WorkspaceProviderRef,
-        async authorizeRemoval() {
-          signal.throwIfAborted();
-          if (!(await workspaceMergeOnTarget(repo, merged)))
-            throw new Error("The squash commit is no longer on the target branch.");
-          const state = await authorizeRemoval();
-          if (
-            (await canonicalWorkspacePath(sourceRoot)) !== repo ||
-            (await canonicalWorkspacePath(worktreePath)) !== ownedPath
-          )
-            throw new Error("The workspace backing changed after the merge.");
-          signal.throwIfAborted();
-          authorized = true;
-          return state;
-        },
-      }),
+    await runWorkspaceProviderOperation(
+      handle,
+      (ctx, signal) =>
+        remove(ctx, {
+          operationId: merged.operation,
+          projectId: current.project_id,
+          workspaceId: current.id,
+          providerRef: providerRef as WorkspaceProviderRef,
+          async authorizeRemoval() {
+            signal.throwIfAborted();
+            if (!(await workspaceMergeOnTarget(repo, merged)))
+              throw new Error("The squash commit is no longer on the target branch.");
+            const state = await authorizeRemoval();
+            if (
+              (await canonicalWorkspacePath(sourceRoot)) !== repo ||
+              (await canonicalWorkspacePath(worktreePath)) !== ownedPath
+            )
+              throw new Error("The workspace backing changed after the merge.");
+            signal.throwIfAborted();
+            authorized = true;
+            return state;
+          },
+        }),
+      { timeoutMs: null, processEnvironment: workspaceMergeGitEnvironment() },
     );
     if (!authorized || lstatSync(ownedPath, { throwIfNoEntry: false }))
       throw new Error("The workspace provider did not complete guarded checkout removal.");
@@ -137,14 +148,6 @@ export const removeMergedWorktree = async (
 
   const rootPath = current.root_path;
   const checkWorkspace = async () => {
-    const excludes = await git(ownedPath, ["config", "--path", "--get", "core.excludesFile"]).catch(
-      (error: unknown) => {
-        if (error instanceof GitError && error.exitCode === 1) return undefined;
-        throw error;
-      },
-    );
-    const excludePath = excludes ?? join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "git", "ignore");
-    const gitExcludesFile = excludePath ? resolve(ownedPath, excludePath) : "";
     if (await git(ownedPath, ["status", "--porcelain", "--untracked-files=all"]))
       throw new Error("The workspace has uncommitted changes.");
     if (
@@ -165,7 +168,7 @@ export const removeMergedWorktree = async (
     const paths = ignored.toString().split("\0").filter(Boolean);
     if (!ignored.equals(Buffer.from(ignored.toString())) || paths.some((path) => !generated.includes(path)))
       throw new Error("The workspace has ignored files.");
-    return { ignoredPaths: paths, gitExcludesFile };
+    return paths;
   };
   if (!(await workspaceMergeOnTarget(repo, merged)))
     throw new Error("The squash commit is no longer on the target branch.");
@@ -195,9 +198,9 @@ export const removeMergedWorktree = async (
   try {
     await removeCheckout(async () => {
       // Scan after the other callbacks. The provider also uses non-forced removal.
-      const config = await checkWorkspace();
+      const ignoredPaths = await checkWorkspace();
       removalStarted = true;
-      return { state: "present", ...config };
+      return { state: "present", ignoredPaths };
     });
   } catch (error) {
     await restoreIntactCheckout(deps, current, ownedPath, branchRef, pending || removalStarted);
@@ -241,18 +244,19 @@ export const removeMergedBranch = async (
   const remove = handle?.provider.removeMergedSource;
   if (!handle || !remove)
     throw new Error("The workspace provider does not support guarded merge cleanup. Update or re-enable the provider.");
-  const gitHooksPath = resolve(repo, await git(repo, ["rev-parse", "--git-path", "hooks"]));
-  await runWorkspaceProviderOperation(handle, (ctx) =>
-    remove(ctx, {
-      operationId: merged.operation,
-      projectId: workspace.project_id,
-      workspaceId: workspace.id,
-      providerRef: providerRef as WorkspaceProviderRef,
-      sourceBranch: branch,
-      sourceRevision: merged.sourceSha,
-      targetRef: merged.targetRef,
-      mergeRevision: merged.commitSha,
-      gitHooksPath,
-    }),
+  await runWorkspaceProviderOperation(
+    handle,
+    (ctx) =>
+      remove(ctx, {
+        operationId: merged.operation,
+        projectId: workspace.project_id,
+        workspaceId: workspace.id,
+        providerRef: providerRef as WorkspaceProviderRef,
+        sourceBranch: branch,
+        sourceRevision: merged.sourceSha,
+        targetRef: merged.targetRef,
+        mergeRevision: merged.commitSha,
+      }),
+    { timeoutMs: null, processEnvironment: workspaceMergeGitEnvironment() },
   );
 };
