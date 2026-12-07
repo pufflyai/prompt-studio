@@ -84,6 +84,7 @@ export const SdkResourceMenuItems = (props: SdkResourceMenuItemsProps) => {
                   label={action.label}
                   disabled={action.isDisabled || action.isReadOnly}
                   data-read-only={action.isReadOnly || undefined}
+                  destructive={action.isDestructive}
                   closeOnSelect={action.closeOnSelect ?? closeOnSelect}
                   onSelect={() => onSelect(action)}
                 >

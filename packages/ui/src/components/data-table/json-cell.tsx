@@ -1,8 +1,8 @@
-import { Button, HStack, Image, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { Braces, ChevronRight } from "lucide-react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
-import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { useScopedPopover } from "@/utils/use-scoped-popover";
 import { HighlightedText } from "../collection-view/highlighted-text";
 import {
   buildJsonFields,
@@ -22,6 +22,7 @@ const stopRowActivation = (event: { stopPropagation: () => void }) => event.stop
 
 export const JsonCell = (props: JsonCellProps) => {
   const { columnLabel, value, search = "" } = props;
+  const { popover, contentRef } = useScopedPopover();
   const fields = buildJsonFields(value);
   const imageFields = fields
     .flatMap((field) => {
@@ -33,52 +34,39 @@ export const JsonCell = (props: JsonCellProps) => {
   const summary = getJsonCellSummary(value);
 
   return (
-    <Popover.Root positioning={{ placement: "bottom-start", offset: { mainAxis: 6 } }}>
-      <Popover.Trigger asChild>
-        <Button
-          aria-label={`View ${columnLabel} details`}
-          variant="ghost"
-          size="xs"
-          width="full"
-          minWidth="0"
-          height="28px"
-          paddingX="2xs"
-          justifyContent="flex-start"
-          onClick={stopRowActivation}
-        >
-          {imageFields.length > 0 ? (
-            <HStack gap="-1" flexShrink="0">
-              {imageFields.map((field) => (
-                <Image
-                  key={field.label}
-                  src={String(field.value)}
-                  alt={`${field.label} preview`}
-                  boxSize="22px"
-                  borderRadius="xs"
-                  borderWidth="1px"
-                  borderColor="border.subtle"
-                  objectFit="cover"
-                />
-              ))}
-            </HStack>
-          ) : (
-            <Braces size={14} />
-          )}
-          <Text flex="1" minWidth="0" textAlign="left" textStyle="paragraph/S/regular" truncate>
-            <HighlightedText text={summary} query={search} />
-          </Text>
-          <ChevronRight size={12} />
-        </Button>
-      </Popover.Trigger>
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content width="min(380px, calc(100vw - 32px))" padding="0" background="bg" overflow="hidden">
-            <ScrollArea viewportProps={{ style: { overscrollBehavior: "contain" } }} style={{ maxHeight: "360px" }}>
-              <FriendlyJsonDisplay value={value} />
-            </ScrollArea>
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover.Root>
+    <Popover {...popover}>
+      <PopoverTrigger
+        aria-label={`View ${columnLabel} details`}
+        className="pstdio-table-json-trigger"
+        render={<Button data-size="xs" data-variant="ghost" />}
+        onClick={stopRowActivation}
+      >
+        {imageFields.length > 0 ? (
+          <span className="pstdio-table-json-images">
+            {imageFields.map((field) => (
+              <img key={field.label} src={String(field.value)} alt={`${field.label} preview`} width={22} height={22} />
+            ))}
+          </span>
+        ) : (
+          <Braces size={14} aria-hidden />
+        )}
+        <span className="pstdio-table-json-summary">
+          <HighlightedText text={summary} query={search} />
+        </span>
+        <ChevronRight size={12} aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent
+        ref={contentRef}
+        aria-label={`${columnLabel} details`}
+        align="start"
+        sideOffset={6}
+        className="pstdio-table-json-popover"
+        onClick={stopRowActivation}
+      >
+        <ScrollArea viewportProps={{ style: { overscrollBehavior: "contain" } }} style={{ maxHeight: "22.5rem" }}>
+          <FriendlyJsonDisplay value={value} />
+        </ScrollArea>
+      </PopoverContent>
+    </Popover>
   );
 };

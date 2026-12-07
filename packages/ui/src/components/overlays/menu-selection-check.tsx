@@ -1,6 +1,5 @@
-import { Icon } from "@chakra-ui/react";
 import { Check } from "lucide-react";
 
 export const MenuSelectionCheck = ({ selected }: { selected: boolean }) => (
-  <Icon as={Check} aria-hidden="true" visibility={selected ? "visible" : "hidden"} boxSize="3.5" flexShrink={0} />
+  <Check size={14} aria-hidden style={{ visibility: selected ? "visible" : "hidden", flexShrink: 0 }} />
 );

@@ -1,4 +1,3 @@
-import { chakra } from "@chakra-ui/react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { HighlightedText } from "../collection-view/highlighted-text";
 
@@ -12,21 +11,15 @@ export const DataTablePathCell = (props: { value: string; search?: string }) => 
 
   return (
     <Tooltip content={value}>
-      <chakra.span
-        display="inline-flex"
-        minW="0"
-        maxW="full"
-        tabIndex={0}
-        textStyle="paragraph/S/regular"
-        whiteSpace="nowrap"
-      >
-        <chakra.span overflow="hidden" textOverflow="ellipsis">
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard focus reveals the complete path. */}
+      <span className="pstdio-table-path" tabIndex={0}>
+        <span className="pstdio-table-path-prefix">
           <HighlightedText text={start} query={search} />
-        </chakra.span>
-        <chakra.span flexShrink={0}>
+        </span>
+        <span className="pstdio-table-path-suffix">
           <HighlightedText text={end} query={search} />
-        </chakra.span>
-      </chakra.span>
+        </span>
+      </span>
     </Tooltip>
   );
 };

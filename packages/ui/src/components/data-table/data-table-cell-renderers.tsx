@@ -1,13 +1,11 @@
-import { Icon as ChakraIcon, chakra, IconButton, Text } from "@chakra-ui/react";
 import type { CellContext, HeaderContext } from "@tanstack/react-table";
+import { Button } from "@ui-sdk/react/button";
 import { Check, ChevronDown, CircleHelp, Minus } from "lucide-react";
 import { type CSSProperties, cloneElement, isValidElement, type ReactNode } from "react";
 import { Checkbox } from "@/components/primitives/checkbox";
 import { Tooltip } from "@/components/primitives/tooltip";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
 import { HighlightedText } from "../collection-view/highlighted-text";
-import { ListRow } from "../list-row/list-row";
+import { ResourceActionMenu } from "../overlays/resource-action-menu";
 import { CategoricalColorCell, resolveCategoricalColor } from "./categorical-color-cell";
 import { ColorScaleCell, resolveColorScaleValue } from "./color-scale-cell";
 import { DataTableBadgeCell } from "./data-table-badge-cell";
@@ -43,12 +41,13 @@ export const SelectionHeader = (props: HeaderContext<RowData, unknown>) => {
   const { table } = props;
   const checked = table.getIsAllRowsSelected();
   const isIndeterminate = !checked && table.getIsSomeRowsSelected();
+  const Indicator = isIndeterminate ? Minus : Check;
 
   return (
     <Checkbox
       checked={isIndeterminate ? "indeterminate" : checked}
       aria-label="Select all"
-      icon={<ChakraIcon as={isIndeterminate ? Minus : Check} boxSize="12px" strokeWidth="3" />}
+      icon={<Indicator size={12} strokeWidth={3} aria-hidden />}
       onClick={stopControlPropagation}
       onCheckedChange={(details) => table.toggleAllRowsSelected(details.checked === true)}
     />
@@ -63,7 +62,7 @@ export const SelectionCell = (props: CellContext<RowData, unknown>) => {
     <Checkbox
       checked={Boolean(selectedRowIds?.[row.id])}
       aria-label="Select row"
-      icon={<ChakraIcon as={Check} boxSize="12px" strokeWidth="3" />}
+      icon={<Check size={12} strokeWidth={3} aria-hidden />}
       onClick={stopControlPropagation}
       onCheckedChange={(details) => row.toggleSelected(details.checked === true)}
     />
@@ -83,32 +82,25 @@ export const RowActionsCell = (props: CellContext<RowData, unknown>) => {
   if (resolvedActions.length === 0) return null;
 
   return (
-    <Menu.Root>
-      <Menu.Trigger asChild>
-        <IconButton aria-label="Row actions" size="2xs" variant="ghost" onClick={stopControlPropagation}>
-          <ChakraIcon as={ChevronDown} boxSize="14px" />
-        </IconButton>
-      </Menu.Trigger>
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content zIndex="popover" bg="bg">
-            {resolvedActions.map((action) => (
-              <Menu.Item key={action.label} value={action.label} asChild>
-                <ListRow
-                  asChild
-                  variant="full-width"
-                  tone={action.destructive ? "danger" : "default"}
-                  label={action.label}
-                  icon={action.icon}
-                  onClick={stopControlPropagation}
-                  onActivate={() => action.onSelect(row.original)}
-                />
-              </Menu.Item>
-            ))}
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.Root>
+    <ResourceActionMenu
+      actions={resolvedActions.map((action) => ({
+        key: action.label,
+        label: action.label,
+        icon: action.icon,
+        isDestructive: action.destructive,
+        onClick: () => action.onSelect(row.original),
+      }))}
+    >
+      <Button
+        data-size="xs"
+        data-variant="ghost"
+        data-icon="true"
+        aria-label="Row actions"
+        onClick={stopControlPropagation}
+      >
+        <ChevronDown size={14} aria-hidden />
+      </Button>
+    </ResourceActionMenu>
   );
 };
 
@@ -137,30 +129,16 @@ const FormattedCell = (props: FormattedCellProps) => {
 
   if (isValidElement(displayValue)) {
     return (
-      <chakra.span
-        display="inline-flex"
-        maxWidth="full"
-        minW="0"
-        overflow={wrapRows ? "visible" : "hidden"}
-        overflowWrap={wrapRows ? "anywhere" : undefined}
-        whiteSpace={wrapRows ? "normal" : "nowrap"}
-      >
+      <span className="pstdio-table-formatted-cell pstdio-table-custom-cell" data-wrap={wrapRows || undefined}>
         <HighlightedCellContent content={wrapRows ? displayValue : toSingleLineElement(displayValue)} query={search} />
-      </chakra.span>
+      </span>
     );
   }
 
   return (
-    <Text
-      maxWidth="full"
-      overflow={wrapRows ? "visible" : "hidden"}
-      overflowWrap={wrapRows ? "anywhere" : undefined}
-      textOverflow={wrapRows ? undefined : "ellipsis"}
-      textStyle="paragraph/S/regular"
-      whiteSpace={wrapRows ? "normal" : "nowrap"}
-    >
+    <div className="pstdio-table-formatted-cell" data-wrap={wrapRows || undefined}>
       <HighlightedCellContent content={displayValue} query={search} />
-    </Text>
+    </div>
   );
 };
 
@@ -220,11 +198,7 @@ const DataCell = (props: DataCellProps) => {
 
 export const RowIndexCell = (props: CellContext<RowData, number>) => {
   const { getValue } = props;
-  return (
-    <chakra.span display="block" textStyle="paragraph/S/regular" textAlign="center">
-      {getValue()}
-    </chakra.span>
-  );
+  return <span className="pstdio-table-row-order">{getValue()}</span>;
 };
 
 export const ColumnDataCell = (props: CellContext<RowData, unknown>) => {
@@ -239,25 +213,22 @@ export const ColumnHeader = (props: HeaderContext<RowData, unknown>) => {
   const { column } = props;
   const { headerLabel, headerIcon, columnDescription } = column.columnDef.meta as DataTableColumnMeta;
   return (
-    <chakra.span display="inline-flex" alignItems="center" gap="4px" minW="0" maxW="full" overflow="hidden">
+    <span className="pstdio-table-header-text">
       {headerIcon}
-      <chakra.span overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap">
-        {headerLabel}
-      </chakra.span>
+      <span className="pstdio-table-header-caption">{headerLabel}</span>
       {columnDescription ? (
         <Tooltip content={columnDescription}>
-          <ChakraIcon
-            as={CircleHelp}
+          <Button
+            data-size="xs"
+            data-variant="ghost"
+            data-icon="true"
+            className="pstdio-table-column-help"
             aria-label={`About ${headerLabel}`}
-            boxSize="12px"
-            color="fg.muted"
-            cursor="help"
-            flexShrink={0}
-            opacity={0.6}
-            tabIndex={0}
-          />
+          >
+            <CircleHelp size={12} aria-hidden />
+          </Button>
         </Tooltip>
       ) : null}
-    </chakra.span>
+    </span>
   );
 };

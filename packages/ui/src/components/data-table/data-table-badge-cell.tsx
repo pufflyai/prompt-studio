@@ -1,4 +1,5 @@
-import { Badge } from "@chakra-ui/react";
+import { Badge } from "@pstdio/ui-core/components";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 import { HighlightedText } from "../collection-view/highlighted-text";
 import type { DataTableBadgeCategory } from "./types";
 
@@ -13,7 +14,7 @@ export const DataTableBadgeCell = (props: DataTableBadgeCellProps) => {
   const palette = categories?.find((category) => category.value === value)?.palette ?? "gray";
 
   return (
-    <Badge variant="subtle" size="sm" colorPalette={palette} maxW="full" truncate>
+    <Badge className="pstdio-table-category-badge" style={{ color: semanticUiColor(`${palette}.500`) }}>
       <HighlightedText text={String(value)} query={search} />
     </Badge>
   );

@@ -1,4 +1,3 @@
-import { Box, chakra, Image, Text } from "@chakra-ui/react";
 import type { DataTableRendererImageItem, DataTableRendererImageOptions } from "@pstdio/sdk/extensions";
 import { ImageOff } from "lucide-react";
 import { dataTableImageText, readDataTableImageValue } from "pstdio-api-contracts/collections";
@@ -20,36 +19,27 @@ interface ThumbnailProps {
 const Thumbnail = (props: ThumbnailProps) => {
   const { image, renderer } = props;
   const [failed, setFailed] = useState(false);
-  const radius = renderer.shape === "circle" ? "full" : "xs";
+  const shape = renderer.shape === "circle" ? "circle" : undefined;
+  const dimensions = { width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE };
   if (failed) {
     return (
-      <Box
-        boxSize={THUMBNAIL_SIZE}
-        flexShrink={0}
-        borderRadius={radius}
-        borderWidth="1px"
-        borderColor="border.subtle"
-        bg="bg.muted"
-        color="fg.subtle"
-        display="grid"
-        placeItems="center"
+      <span
+        className="pstdio-table-image pstdio-table-image-failed"
+        data-shape={shape}
+        style={dimensions}
         title={image.alt ? `${image.alt} could not be loaded` : "Image could not be loaded"}
       >
-        <ImageOff size={12} />
-      </Box>
+        <ImageOff size={12} aria-hidden />
+      </span>
     );
   }
   return (
-    <Image
+    <img
       src={image.src}
       alt={image.alt ?? ""}
-      boxSize={THUMBNAIL_SIZE}
-      flexShrink={0}
-      borderRadius={radius}
-      borderWidth="1px"
-      borderColor="border.subtle"
-      bg="bg.muted"
-      objectFit={renderer.fit ?? "cover"}
+      className="pstdio-table-image"
+      data-shape={shape}
+      style={{ ...dimensions, objectFit: renderer.fit ?? "cover" }}
       loading="lazy"
       onError={() => setFailed(true)}
     />
@@ -70,11 +60,7 @@ export const DataTableImageCell = (props: DataTableImageCellProps) => {
   const { columnLabel, renderer, value, search = "" } = props;
   const images = readDataTableImageValue(value);
   if (images.length === 0) {
-    return (
-      <Text textStyle="paragraph/S/regular" color="fg.subtle">
-        —
-      </Text>
-    );
+    return <span style={{ color: "var(--pstdio-fg-disabled)" }}>—</span>;
   }
   const visible = images.slice(0, MAX_VISIBLE_IMAGES);
   const hiddenCount = images.length - visible.length;
@@ -82,56 +68,32 @@ export const DataTableImageCell = (props: DataTableImageCellProps) => {
 
   return (
     <ImageViewer images={images}>
-      <chakra.button
+      <button
         type="button"
         aria-label={`View ${columnLabel}: ${dataTableImageText(value) || "image"}`}
-        display="flex"
-        alignItems="center"
-        gap="xs"
-        minW="0"
-        maxW="full"
-        height="full"
-        cursor="zoom-in"
-        borderRadius="xs"
-        _focusVisible={{ outline: "2px solid", outlineColor: "colorPalette.focusRing" }}
+        className="pstdio-table-image-trigger"
         onClick={stopRowActivation}
       >
         <div className="pstdio-row" style={{ gap: 0, minWidth: 0, flexShrink: "1" }}>
           {visible.map((image, index) => (
-            <Box
+            <span
               key={`${image.src}-${index}`}
-              position="relative"
-              zIndex={MAX_VISIBLE_IMAGES - index}
-              flexShrink={0}
-              marginInlineStart={index === 0 ? 0 : GALLERY_OVERLAP}
-              borderRadius={renderer.shape === "circle" ? "full" : "xs"}
-              boxShadow="0 0 0 2px var(--chakra-colors-bg)"
+              className="pstdio-table-image-item"
+              data-shape={renderer.shape === "circle" ? "circle" : undefined}
+              style={{ zIndex: MAX_VISIBLE_IMAGES - index, marginInlineStart: index === 0 ? 0 : GALLERY_OVERLAP }}
             >
               <Thumbnail image={image} renderer={renderer} />
               {/* The first thumbnail is never covered, so its "+N" stays visible in narrow columns. */}
-              {index === 0 && hiddenCount > 0 ? (
-                <Text
-                  position="absolute"
-                  insetInlineEnd="2px"
-                  bottom="2px"
-                  paddingX="1"
-                  borderRadius="xs"
-                  bg="blackAlpha.700"
-                  color="white"
-                  textStyle="label/XS/medium"
-                >
-                  +{hiddenCount}
-                </Text>
-              ) : null}
-            </Box>
+              {index === 0 && hiddenCount > 0 ? <span className="pstdio-table-image-count">+{hiddenCount}</span> : null}
+            </span>
           ))}
         </div>
         {renderer.showLabel && label ? (
-          <Text textStyle="paragraph/S/regular" truncate>
+          <span className="pstdio-table-header-caption">
             <HighlightedText text={label} query={search} />
-          </Text>
+          </span>
         ) : null}
-      </chakra.button>
+      </button>
     </ImageViewer>
   );
 };

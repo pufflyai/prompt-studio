@@ -1,0 +1,17 @@
+.pstdio-display-menu-option[data-slot="button"] {
+  display: flex;
+  gap: var(--pstdio-space-xs);
+  inline-size: 100%;
+  min-inline-size: 0;
+  justify-content: flex-start;
+  font-size: var(--pstdio-font-label);
+}
+
+.pstdio-display-menu-option-value {
+  min-inline-size: 0;
+  margin-inline-start: auto;
+  overflow: hidden;
+  color: var(--ui-muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

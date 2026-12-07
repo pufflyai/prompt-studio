@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { HighlightedText } from "../collection-view/highlighted-text";
 import { mixHexColors } from "./color-cell-style";
 import type { DataTableColorScaleStop, DataTableThemeColor } from "./types";
@@ -56,8 +55,8 @@ export const ColorScaleCell = (props: ColorScaleCellProps) => {
   const { value, search = "" } = props;
 
   return (
-    <Text textStyle="paragraph/S/medium" fontVariantNumeric="tabular-nums" truncate>
+    <span className="pstdio-table-color-scale">
       <HighlightedText text={String(value)} query={search} />
-    </Text>
+    </span>
   );
 };

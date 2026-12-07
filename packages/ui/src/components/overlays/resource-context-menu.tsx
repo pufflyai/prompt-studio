@@ -18,6 +18,7 @@ export interface ResourceContextAction {
   items?: ResourceContextAction[];
   isDisabled?: boolean;
   isReadOnly?: boolean;
+  isDestructive?: boolean;
   icon?: ReactNode;
   endContent?: ReactNode;
   separatorBefore?: boolean;
