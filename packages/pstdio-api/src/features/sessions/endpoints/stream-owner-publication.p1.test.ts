@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
+import type { JsonPatch, SessionMessage } from "pstdio-api-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { openSessionStream } from "../../../test-utils/session-stream";
 import { inertSessionChannelHooks } from "../session-store.test-utils";
+import type { SessionEventSink } from "../session-stream-connections";
+import { followSessionRuns } from "./follow-session-runs";
+import { streamSession } from "./stream-session";
 
 test("a resumed stream waits for its owner after the run status is published", async () => {
   const handle = await createTestApp();
@@ -40,6 +44,279 @@ test("a resumed stream waits for its owner after the run status is published", a
     expect(text).not.toContain("event: end");
   } finally {
     await reader?.cancel();
+    await handle.close();
+  }
+});
+
+const patchSink = (signal: AbortSignal, receive: (patch: JsonPatch) => void): SessionEventSink => ({
+  get aborted() {
+    return signal.aborted;
+  },
+  onAbort: (wake) => signal.addEventListener("abort", wake, { once: true }),
+  offAbort: (wake) => signal.removeEventListener("abort", wake),
+  async sleep() {},
+  async write(event, value) {
+    if (event === "patch") receive(value as JsonPatch);
+  },
+});
+
+const finalReply: SessionMessage = {
+  id: "final",
+  role: "assistant",
+  parts: [{ type: "text", text: "The run finished" }],
+};
+
+test.each([
+  "finishes",
+  "finishes before the next owner fails",
+])("the first snapshot is available when its owner %s while history is pending", async (outcome) => {
+  const handle = await createTestApp();
+  const controller = new AbortController();
+  const readStarted = Promise.withResolvers<void>();
+  const releaseHistory = Promise.withResolvers<void>();
+  const releaseRow = Promise.withResolvers<void>();
+  const terminal = Promise.withResolvers<void>();
+  const frames: JsonPatch[] = [];
+  let running: Promise<void> | undefined;
+  try {
+    const { deps } = handle;
+    const project = await deps.projectService.create({ name: "Quick owner" });
+    const row = await deps.sessionService.create({ project_id: project.id, title: "Conversation", agent: "test" });
+    const session = (await deps.sessionService.transitionStatus(row.id, "completed"))!;
+    const service = deps.sessionService;
+    const store = service.store;
+    let holdRow = false;
+    running = followSessionRuns(
+      session.id,
+      project.id,
+      {
+        ...deps,
+        sessionService: {
+          ...service,
+          async get(id) {
+            if (holdRow) await releaseRow.promise;
+            return service.get(id);
+          },
+        },
+      },
+      patchSink(controller.signal, (patch) => {
+        frames.push(patch);
+        if (patch.path === "/session_status") terminal.resolve();
+      }),
+      async () => {
+        readStarted.resolve();
+        await releaseHistory.promise;
+        return [];
+      },
+      async () => {
+        throw new Error("The finished owner has already gone");
+      },
+    );
+    await readStarted.promise;
+    holdRow = true;
+    const owner = store.create(session.id, inertSessionChannelHooks);
+    const conversation = await owner.conversationReady;
+    conversation.push({ op: "add", path: "/messages/0", value: finalReply });
+    store.remove(session.id);
+    if (outcome === "finishes before the next owner fails") {
+      const replacement = store.create(session.id, inertSessionChannelHooks, async () => {
+        throw new Error("The new harness could not start");
+      });
+      await expect(replacement.conversationReady).rejects.toThrow("The new harness could not start");
+    }
+    releaseRow.resolve();
+    expect(await Promise.race([terminal.promise.then(() => "ready"), Bun.sleep(500).then(() => "stalled")])).toBe(
+      "ready",
+    );
+    expect(frames).toMatchObject([
+      { path: "/messages", value: [finalReply] },
+      { path: "/session_status", value: { status: "completed" } },
+    ]);
+  } finally {
+    controller.abort();
+    releaseHistory.resolve();
+    releaseRow.resolve();
+    await running;
+    await handle.close();
+  }
+});
+
+test("a live owner and its cancelled status are delivered while inactive history and the owner stay open", async () => {
+  const handle = await createTestApp();
+  const controller = new AbortController();
+  const readStarted = Promise.withResolvers<void>();
+  const live = Promise.withResolvers<void>();
+  const cancelled = Promise.withResolvers<void>();
+  const releaseHistory = Promise.withResolvers<void>();
+  const releaseOwner = Promise.withResolvers<void>();
+  const frames: JsonPatch[] = [];
+  let running: Promise<void> | undefined;
+  try {
+    const { deps } = handle;
+    const project = await deps.projectService.create({ name: "Active owner" });
+    const session = await deps.sessionService.create({
+      project_id: project.id,
+      title: "Conversation",
+      status: "in_progress",
+      agent: "test",
+    });
+    const sink = patchSink(controller.signal, (patch) => {
+      frames.push(patch);
+      if (patch.path === "/session_status" && (patch.value as { status: string }).status === "cancelled") {
+        cancelled.resolve();
+      }
+    });
+    running = followSessionRuns(
+      session.id,
+      project.id,
+      deps,
+      sink,
+      async () => {
+        readStarted.resolve();
+        await releaseHistory.promise;
+        return [];
+      },
+      async (entry) => {
+        const conversation = await entry.conversationReady;
+        await sink.write("patch", { op: "replace", path: "/messages", value: conversation.getMessages() });
+        live.resolve();
+        await releaseOwner.promise;
+        return "drained";
+      },
+    );
+    await readStarted.promise;
+    const store = deps.sessionService.store;
+    const entry = store.create(session.id, inertSessionChannelHooks);
+    const conversation = await entry.conversationReady;
+    conversation.push({ op: "add", path: "/messages/0", value: finalReply });
+    await live.promise;
+    await deps.sessionService.transitionStatus(session.id, "cancelled");
+    await cancelled.promise;
+    expect(conversation.closed).toBe(false);
+    expect(frames).toMatchObject([
+      { path: "/session_status", value: { status: "in_progress" } },
+      { path: "/messages", value: [finalReply] },
+      { path: "/session_status", value: { status: "cancelled" } },
+    ]);
+    store.remove(session.id);
+  } finally {
+    controller.abort();
+    releaseHistory.resolve();
+    releaseOwner.resolve();
+    await running;
+    await handle.close();
+  }
+});
+
+test("an already observed conversation recovers a later run that finishes between owner reads", async () => {
+  const handle = await createTestApp();
+  const controller = new AbortController();
+  const initial = Promise.withResolvers<void>();
+  const rowReadStarted = Promise.withResolvers<void>();
+  const releaseRow = Promise.withResolvers<void>();
+  const restored = Promise.withResolvers<SessionMessage[]>();
+  let running: Promise<void> | undefined;
+  try {
+    const { deps } = handle;
+    const project = await deps.projectService.create({ name: "Quick follow-up" });
+    const row = await deps.sessionService.create({
+      project_id: project.id,
+      title: "Conversation",
+      status: "completed",
+      agent: "test",
+    });
+    const service = deps.sessionService;
+    let suspendRead = false;
+    running = followSessionRuns(
+      row.id,
+      project.id,
+      {
+        ...deps,
+        sessionService: {
+          ...service,
+          async get(id) {
+            if (suspendRead) {
+              rowReadStarted.resolve();
+              await releaseRow.promise;
+            }
+            return service.get(id);
+          },
+        },
+      },
+      patchSink(controller.signal, (patch) => {
+        if (patch.path === "/session_status") initial.resolve();
+        if (patch.path === "/messages" && (patch.value as SessionMessage[]).length) {
+          restored.resolve(patch.value as SessionMessage[]);
+        }
+      }),
+      async () => [],
+      async () => {
+        throw new Error("The new owner has already finished");
+      },
+    );
+    await initial.promise;
+    suspendRead = true;
+    await service.resume(row.id);
+    await rowReadStarted.promise;
+    const owner = service.store.create(row.id, inertSessionChannelHooks);
+    const conversation = await owner.conversationReady;
+    conversation.push({ op: "add", path: "/messages/0", value: finalReply });
+    conversation.close();
+    await service.transitionStatus(row.id, "completed");
+    service.store.remove(row.id);
+    releaseRow.resolve();
+    expect(await Promise.race([restored.promise, Bun.sleep(500).then(() => null)])).toEqual([finalReply]);
+  } finally {
+    controller.abort();
+    releaseRow.resolve();
+    await running;
+    await handle.close();
+  }
+});
+
+test("a followed queue refreshes steering when its harness attaches without a row update", async () => {
+  const handle = await createTestApp();
+  const controller = new AbortController();
+  const firstQueue = Promise.withResolvers<void>();
+  const steeringAvailable = Promise.withResolvers<void>();
+  let running: Promise<void> | undefined;
+  try {
+    const { deps } = handle;
+    const project = await deps.projectService.create({ name: "Steering attach" });
+    const row = await deps.sessionService.create({ project_id: project.id, title: "Conversation", agent: "test" });
+    const store = deps.sessionService.store;
+    const owner = store.create(row.id, inertSessionChannelHooks);
+    owner.executionSettings = { model: null, params: {} };
+    running = streamSession(
+      row.id,
+      deps,
+      {
+        ...patchSink(controller.signal, () => {}),
+        async write(event, data) {
+          if (event !== "queued_messages") return;
+          const available = (data as { queue?: { steeringAvailable?: boolean } }).queue?.steeringAvailable;
+          if (available === false) firstQueue.resolve();
+          if (available === true) steeringAvailable.resolve();
+        },
+      },
+      { projectId: project.id, remote: false, harnessId: null },
+    );
+    expect(await Promise.race([firstQueue.promise.then(() => "published"), Bun.sleep(500).then(() => "stalled")])).toBe(
+      "published",
+    );
+    expect(
+      store.setSession(
+        row.id,
+        { done: new Promise(() => {}), stop: () => {}, steer: async () => ({ status: "accepted" }) },
+        owner,
+      ),
+    ).toBe(true);
+    expect(
+      await Promise.race([steeringAvailable.promise.then(() => "available"), Bun.sleep(500).then(() => "stalled")]),
+    ).toBe("available");
+  } finally {
+    controller.abort();
+    await running;
     await handle.close();
   }
 });

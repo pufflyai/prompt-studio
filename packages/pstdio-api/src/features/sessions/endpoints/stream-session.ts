@@ -3,6 +3,7 @@ import type { SessionsRouteDeps } from "../deps";
 import { getSessionHistory, SessionNotFoundError } from "../session-history";
 import { type ActiveSession, IDLE_TURN_PATH } from "../session-store";
 import type { SessionEventSink } from "../session-stream-connections";
+import { followSessionRuns, type SessionEntryRead } from "./follow-session-runs";
 import { streamPersonalSession } from "./stream-personal-session";
 import { createStreamQueuePublisher, type StreamQueuePublisher } from "./stream-session-queue";
 
@@ -29,14 +30,15 @@ const withinTick = async <T>(pending: Promise<T>) => {
 const streamLivePatches = async (
   patches: AsyncIterable<JsonPatch>,
   sink: SessionEventSink,
-  queue: StreamQueuePublisher,
+  queue?: StreamQueuePublisher,
 ) => {
   let aborted = false;
   const iterator = patches[Symbol.asyncIterator]();
-  sink.onAbort(() => {
+  const abort = () => {
     aborted = true;
     void iterator.return?.();
-  });
+  };
+  sink.onAbort(abort);
   let next: Promise<IteratorResult<JsonPatch>> | undefined;
   try {
     while (!aborted) {
@@ -47,12 +49,13 @@ const streamLivePatches = async (
       next = undefined;
       if (item.done) break;
       const patch = item.value;
-      await queue.beforePatch(patch);
+      if (queue) await queue.beforePatch(patch);
       const approval = patch.path === "/approval_request";
       await sink.write(approval ? "approval_request" : "patch", approval ? patch.value : patch);
     }
     return aborted;
   } finally {
+    sink.offAbort?.(abort);
     await iterator.return?.();
   }
 };
@@ -78,19 +81,19 @@ const streamEntry = async (
   entry: ActiveSession,
   deps: SessionsRouteDeps,
   sink: SessionEventSink,
-  queue: StreamQueuePublisher,
-) => {
+  queue?: StreamQueuePublisher,
+): Promise<SessionEntryRead> => {
   while (!sink.aborted) {
     const conversation = await withinTick(entry.conversationReady).catch((error) => {
       if (deps.sessionService.store.get(id) !== entry) return null;
       throw error;
     });
-    if (deps.sessionService.store.get(id) !== entry) return false;
+    if (deps.sessionService.store.get(id) !== entry) return "replaced";
     if (!conversation) continue;
     const current = conversation.snapshotAndSubscribe();
     const iterator = current.stream[Symbol.asyncIterator]();
     try {
-      await queue.snapshot(current.messages);
+      if (queue) await queue.snapshot(current.messages);
       await snapshot(current.messages, sink);
       await sink.write("patch", {
         op: "replace",
@@ -98,28 +101,32 @@ const streamEntry = async (
         value: entry.approvalService.pendingRequests(),
       });
       if (entry.idleTurn) await sink.write("patch", { op: "replace", path: IDLE_TURN_PATH, value: entry.idleTurn });
-      return await streamLivePatches({ [Symbol.asyncIterator]: () => iterator }, sink, queue);
+      const aborted = await streamLivePatches({ [Symbol.asyncIterator]: () => iterator }, sink, queue);
+      return aborted ? "aborted" : "drained";
     } finally {
       await iterator.return?.();
     }
   }
-  return true;
+  return "aborted";
 };
+
+const readHistory = (id: string, deps: SessionsRouteDeps) =>
+  getSessionHistory(id, deps).catch((error) => {
+    if (error instanceof SessionNotFoundError) return null;
+    throw error;
+  });
 
 const sendInactiveSnapshot = async (
   id: string,
   deps: SessionsRouteDeps,
   sink: SessionEventSink,
-  queue: StreamQueuePublisher,
+  queue?: StreamQueuePublisher,
 ) => {
-  const history = await getSessionHistory(id, deps).catch((error) => {
-    if (error instanceof SessionNotFoundError) return null;
-    throw error;
-  });
+  const history = await readHistory(id, deps);
   if (!history) return null;
   const entry = deps.sessionService.store.get(id);
   if (entry) return entry;
-  await queue.snapshot(history);
+  if (queue) await queue.snapshot(history);
   const next = deps.sessionService.store.get(id);
   if (next) return next;
   await snapshot(history, sink);
@@ -132,22 +139,46 @@ const streamRuns = async (id: string, deps: SessionsRouteDeps, sink: SessionEven
   if (sink.aborted) return true;
   if (!entry) entry = await sendInactiveSnapshot(id, deps, sink, queue);
   while (entry) {
-    if (await streamEntry(id, entry, deps, sink, queue)) return true;
+    if ((await streamEntry(id, entry, deps, sink, queue)) === "aborted") return true;
     entry = await waitForEntry(id, deps, sink, entry);
     if (sink.aborted) return true;
   }
   return false;
 };
 
-export const streamSession = async (id: string, deps: SessionsRouteDeps, sink: SessionEventSink) => {
-  await sink.write("ready", { sessionId: id });
-  if (await streamPersonalSession(id, deps, sink)) return;
+export const streamSession = async (
+  id: string,
+  deps: SessionsRouteDeps,
+  sink: SessionEventSink,
+  follow?: { projectId: string; remote: boolean; harnessId: string | null },
+) => {
+  await sink.write("ready", {
+    sessionId: id,
+    ...(follow && { observation: { remote: follow.remote, harnessId: follow.harnessId } }),
+  });
+  if (await streamPersonalSession(id, deps, sink, follow)) return;
+  if (follow && (await deps.sessionService.get(id))?.project_id !== follow.projectId) return;
   // One publisher per subscription keeps the queue live between runs too.
   const queue = createStreamQueuePublisher(id, deps, sink);
   try {
+    if (follow) {
+      // Queue enrichment owns its own publisher. Slow attachment reads cannot delay the transcript.
+      void queue.publish();
+      await followSessionRuns(
+        id,
+        follow.projectId,
+        deps,
+        sink,
+        () => readHistory(id, deps),
+        (entry) => streamEntry(id, entry, deps, sink),
+        () => void queue.publish(),
+      );
+      return;
+    }
     if (await streamRuns(id, deps, sink, queue)) return;
   } finally {
-    await queue.close();
+    const pending = queue.close();
+    if (!follow) await pending;
   }
   const session = await deps.sessionService.get(id);
   await sink.write("end", { status: session?.status ?? "unknown" });
