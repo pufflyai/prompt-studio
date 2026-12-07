@@ -321,7 +321,10 @@ test("a prepared copy imports dependencies that find their own file through __fi
     ].join("\n"),
   );
   try {
-    const bundlePath = await bundleEntry(entry, packagePath, join(snapshotRoot, "out"), { root: snapshotRoot });
+    const bundlePath = await bundleEntry(entry, packagePath, join(snapshotRoot, "out"), {
+      root: snapshotRoot,
+      base: join(tmpdir(), "staging", "harness"),
+    });
     const loaded = await import(bundlePath);
     // Each file keeps its own location, so a dependency can find files next to it.
     expect(loaded.default).toEqual({ dependencyFile: ["function", join(dependency, "index.js")], ownFile: entry });

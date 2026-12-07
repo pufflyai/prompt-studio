@@ -14,7 +14,7 @@ import {
   revisionId,
   runsOnThisHost,
 } from "./prepared-revision";
-import { copyRevisionCompilerInputs } from "./revision-compiler-inputs";
+import { copyRevisionCompilerInputs, revisionCompilerPaths } from "./revision-compiler-inputs";
 import {
   collectRevisionDependencies,
   copyRevisionDependencies,
@@ -71,7 +71,10 @@ function* snapshotInputs(sourcePath: string, dependencies: ReturnType<typeof col
     yield path;
     yield* entry.bindings.keys();
   }
-  yield* dependencies.compilerInputs.keys();
+  for (const [path, input] of dependencies.compilerInputs) {
+    yield path;
+    yield* revisionCompilerPaths(input);
+  }
 }
 export const prepareRevision = async (
   sourcePath: string,

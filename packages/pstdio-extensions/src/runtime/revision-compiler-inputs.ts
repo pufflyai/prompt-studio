@@ -86,6 +86,16 @@ export const inspectCompilerConfiguration = (
     current = dirname(current);
   }
 };
+// Absolute locations that frozenCompilerContents maps into the snapshot.
+export function* revisionCompilerPaths(input: RevisionCompilerInput) {
+  for (const reference of input.references) if (reference) yield reference;
+  try {
+    const options = (Bun.JSON5.parse(input.contents.toString()) as CompilerConfig).compilerOptions;
+    if (typeof options?.baseUrl === "string" && isAbsolute(options.baseUrl)) yield options.baseUrl;
+    for (const targets of Object.values(options?.paths ?? {}) as string[][])
+      for (const target of targets) if (isAbsolute(target)) yield target;
+  } catch {}
+}
 const frozenCompilerContents = (input: RevisionCompilerInput, snapshot: RevisionSnapshot) => {
   let contents = input.contents.toString();
   try {

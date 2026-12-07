@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { preparedCacheRoot } from "./prepared-revision";
 
 const revisionPath = (distDir: string) => join(dirname(distDir), "published-revision.txt");
-const releaseReference = /^release:([a-f0-9]{16}):(0|[1-9]\d*):([a-f0-9]{64})$/;
+// Release revisions imported before ids were shortened keep their 64-character folders.
+const releaseReference = /^release:([a-f0-9]{16}|[a-f0-9]{64}):(0|[1-9]\d*):([a-f0-9]{64})$/;
 
 // A release publication names immutable bytes. Older publications still live under dist.
 export const readPublishedWebview = (distDir: string) => {

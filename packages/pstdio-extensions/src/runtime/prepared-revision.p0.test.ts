@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import {
+  copyFileSync,
   linkSync,
   mkdirSync,
   mkdtempSync,
@@ -241,7 +242,12 @@ test.skipIf(process.platform !== "win32")(
   "a dependency's executable starts from a prepared revision of a deeply nested extension",
   async () => {
     const { source, dependency } = nestedAgentFixture();
-    linkSync(process.execPath, join(dependency, "agent.exe"));
+    // A hard link avoids copying Bun, but cannot cross volumes.
+    try {
+      linkSync(process.execPath, join(dependency, "agent.exe"));
+    } catch {
+      copyFileSync(process.execPath, join(dependency, "agent.exe"));
+    }
     const revision = await prepareExtensionRevision(source);
     const executable = join(revision.packagePath, "node_modules", "managed-agent", "agent.exe");
     expect(join(dependency, "agent.exe").length + preparedCacheRoot().length).toBeGreaterThan(260);

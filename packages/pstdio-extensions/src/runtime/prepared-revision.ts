@@ -9,10 +9,15 @@ import type { ExtensionApiProvider, PackageManifest } from "./package-manifest";
 import { isPreparationHost, type PreparationOptions, runExtensionPreparation } from "./preparation-client";
 import { runtimeHostKey } from "./runtime-cache";
 
-// Bump when snapshotting, runtime bundling, or revision/webview formats change.
-export const PREPARATION_FORMAT = 5;
+// Bump when runtime bundling, or revision/webview formats change.
+export const PREPARATION_FORMAT = 4;
+// Bump when the file layout of a prepared copy changes. Release bundles carry no layout,
+// so this stays out of their host and published bundles remain usable.
+export const SNAPSHOT_FORMAT = 2;
 export const preparationHostIdentity = () =>
-  `${PREPARATION_FORMAT}:${EXTENSION_API_VERSION}:${runtimeHostKey}:${process.platform}:${process.arch}`;
+  [PREPARATION_FORMAT, SNAPSHOT_FORMAT, EXTENSION_API_VERSION, runtimeHostKey, process.platform, process.arch].join(
+    ":",
+  );
 // A release runtime is compiled once for every executable sharing this identity.
 export const releaseBundleHost = () =>
   [PREPARATION_FORMAT, EXTENSION_API_VERSION, Bun.version, Bun.revision, process.platform, process.arch].join(":");

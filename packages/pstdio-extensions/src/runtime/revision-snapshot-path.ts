@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, parse, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 
 /** Where a revision's files live: below `root`, relative to `base` when they are inside it. */
 export interface RevisionSnapshot {
@@ -9,7 +9,7 @@ export interface RevisionSnapshot {
 
 const isInside = (base: string, path: string) => {
   const rel = relative(base, path);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 };
 
 // Mirroring every input relative to their closest shared folder keeps relative compiler and source
