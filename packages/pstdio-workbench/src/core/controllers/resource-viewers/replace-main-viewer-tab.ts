@@ -9,9 +9,12 @@ export const replaceMainViewerTab = (
   request: Omit<NavigationTargetViewer, "kind">,
 ) => {
   const { identity } = viewer;
-  const main = core.layout.getLayout().regions.main;
+  const layout = core.layout.getLayout();
+  const main = layout.regions.main;
   const nextSibling = main.widgets[main.widgets.findIndex((tab) => tab.widgetId === viewer.widget.widgetId) + 1];
-  const selected = core.layout.getLayout().activeWidgetId;
+  const selected = main.activeWidgetId;
+  const focused = layout.activeWidgetId;
+  const previousLocation = core.pages.store.getState().location;
   const page = core.pages.getPage(identity.pageId)!;
   const context = viewer.widget.pageContext ?? core.pages.store.getState().location!;
   const result = core.pageLocations.navigate({
@@ -27,6 +30,11 @@ export const replaceMainViewerTab = (
   const replacement = core.layout.getActivePanel("main")!;
   core.closePlacement(identity);
   if (nextSibling) core.layout.reorderPanel(replacement.instanceId, { beforeWidgetId: nextSibling.widgetId });
-  if (request.operation === "replace" && selected && selected !== viewer.widget.widgetId)
-    core.layout.activatePanel(selected);
+  if (request.operation !== "replace") return;
+  if (selected && selected !== viewer.widget.widgetId) {
+    core.layout.setRegionActiveWidget("main", selected);
+    if (previousLocation) core.pageLocations.select(previousLocation);
+  }
+  if (focused && focused !== viewer.widget.widgetId && focused !== core.layout.getLayout().activeWidgetId)
+    core.layout.activatePanel(focused);
 };

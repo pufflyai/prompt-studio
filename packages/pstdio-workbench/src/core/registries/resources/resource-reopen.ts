@@ -20,3 +20,14 @@ export const preserveResourceReopenAuthority = (original: ResourceRef, canonical
   if (opening) openings.set(canonical, opening);
   return canonical;
 };
+
+export const captureResourceReadAuthority = (registry: ResourceRegistry, resource?: ResourceRef) => {
+  if (!resource) return;
+  const version = registry.getRemovalVersion();
+  const resourceReopened = hasResourceReopenAuthority(registry, resource);
+  const valid = resourceReopened || !registry.wasRemovedSince(resource, 0);
+  return {
+    resourceReopened,
+    isResourceCurrent: () => valid && !registry.wasRemovedSince(resource, version),
+  };
+};

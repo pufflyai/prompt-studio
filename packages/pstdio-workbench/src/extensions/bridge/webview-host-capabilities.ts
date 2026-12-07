@@ -35,7 +35,6 @@ const canReplaceInactiveViewer = (workbench: WorkbenchCore, identity?: Placement
   if (!viewer) return false;
   const selected = workbench.layout.getActivePanel(viewer.region);
   if (!selected?.placementIdentity || selected.instanceId === viewer.widget.widgetId) return false;
-  if (viewer.region === "main" && workbench.layout.getLayout().activeWidgetId !== selected.instanceId) return false;
   return workbench.viewers.isViewerPresented(selected.placementIdentity);
 };
 

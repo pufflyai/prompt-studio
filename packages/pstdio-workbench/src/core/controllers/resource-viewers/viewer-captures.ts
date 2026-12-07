@@ -6,6 +6,7 @@ import { viewerResourceKey } from "./displayed-viewers";
 
 interface CaptureSource {
   resource?: ResourceRef;
+  owner?: { placement: string; key: string };
   isRetained?(): boolean;
   isResourceCurrent?(): boolean;
   mayPark?(): boolean;
@@ -17,6 +18,7 @@ interface CaptureLease {
   identity: PlacementIdentity;
   projectId?: string;
   resourceKey?: string;
+  owner?: CaptureSource["owner"];
   current: boolean;
   parked: boolean;
   isRetained?: CaptureSource["isRetained"];
@@ -34,13 +36,18 @@ export const createViewerCaptures = (
   const subscriptions: (() => void)[] = [];
   const updateOpenLease = (core: WorkbenchCore, key: string, lease: CaptureLease, source: CaptureSource) => {
     const resourceKey = source.resource && viewerResourceKey(core, source.resource, lease.identity);
-    const next = { parked: false, isRetained: source.isRetained, mayPark: source.mayPark };
+    const next = { parked: false, owner: source.owner, isRetained: source.isRetained, mayPark: source.mayPark };
     const reopened = lease.isResourceCurrent?.() === false && source.resourceReopened === true;
-    if (lease.resourceKey === resourceKey && !reopened) {
+    const ownerChanged =
+      lease.owner &&
+      source.owner &&
+      lease.owner.placement === source.owner.placement &&
+      lease.owner.key !== source.owner.key;
+    if (lease.resourceKey === resourceKey && !reopened && !ownerChanged) {
       Object.assign(lease, next);
       return;
     }
-    // Resource switches renew command authority within the same open viewer.
+    // Resource and contextual owner switches can reuse the same browser frame.
     lease.current = false;
     leases.set(key, {
       ...lease,
@@ -106,6 +113,7 @@ export const createViewerCaptures = (
           identity,
           projectId: core.pages.store.getState().projectId,
           resourceKey: source.resource ? viewerResourceKey(core, source.resource, identity) : undefined,
+          owner: source.owner,
           current: true,
           parked: false,
           isRetained: source.isRetained,

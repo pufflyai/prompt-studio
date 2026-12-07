@@ -280,7 +280,7 @@ test("a mode placement keeps its read lifetime while its Main landing is cached"
   }
 });
 
-test("closing the current static tab revokes reads even if another contextual page has the same slot", async () => {
+test("a contextual slot revokes the previous owner's requests without replacing its frame", async () => {
   const { w } = modePanelFixture(new Map(), true, [
     {
       id: "reader",
@@ -295,6 +295,7 @@ test("closing the current static tab revokes reads even if another contextual pa
       })),
     },
   ]);
+  const cancellation = new AbortController();
   const navigate = (parent: string) =>
     w.pageLocations.navigate({
       kind: "page",
@@ -306,17 +307,38 @@ test("closing the current static tab revokes reads even if another contextual pa
     const placement = w.layout
       .listPanelInstances("main")
       .find((panel) => panel.placementIdentity?.kind === "page" && panel.placementIdentity.slotId === "extra")!;
-    const read = w.viewers.captureDataContext(placement.placementIdentity);
+    const identity = placement.placementIdentity!;
+    const read = w.viewers.captureDataContext(identity);
+    const generation = w.viewers.getDataGeneration(identity);
+    let runs = 0;
+    const adapters = createWorkbenchWebviewHostAdapters({
+      workbench: w,
+      placement,
+      isBackgroundRead: () => false,
+      async executeCommand() {
+        runs++;
+      },
+    });
+    expect(w.pageLocations.navigate({ kind: "page", page: pageRef("alpha-list") }).ok).toBe(true);
+    const pending = adapters.executeCommand({ commandId: "test.reader.command.save" }, cancellation.signal);
+    void pending.catch(() => {});
     expect(navigate("alpha-list").ok).toBe(true);
-    expect(read.isViewerCurrent?.()).toBe(true);
-    await w.closePlacement(placement.placementIdentity!);
+    w.layout.activatePanel(placement.instanceId);
+    await expect(pending).rejects.toThrow("no longer open");
+    expect(runs).toBe(0);
     expect(read.isViewerCurrent?.()).toBe(false);
-    expect(w.viewers.captureDataContext(placement.placementIdentity).isViewerCurrent?.()).toBe(false);
+    expect(w.viewers.getDataGeneration(identity)).toBe(generation);
+    const second = w.viewers.captureDataContext(identity);
+    expect(second.isViewerCurrent?.()).toBe(true);
+    await w.closePlacement(identity);
+    expect(second.isViewerCurrent?.()).toBe(false);
+    expect(w.viewers.captureDataContext(identity).isViewerCurrent?.()).toBe(false);
 
     expect(navigate("alpha").ok).toBe(true);
     expect(read.isViewerCurrent?.()).toBe(false);
     expect(w.viewers.captureDataContext(placement.placementIdentity).isViewerCurrent?.()).toBe(true);
   } finally {
+    cancellation.abort();
     await w.dispose();
   }
 });

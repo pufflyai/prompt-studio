@@ -57,6 +57,34 @@ test("an inactive tab can replace its own resource without selecting it", async 
   }
 });
 
+test("an inactive Main replacement preserves both the selected tab and Side focus", async () => {
+  const { w, openMain, openSide, side } = createResourceViewerFixture({ tabs: true });
+  try {
+    await openMain("first");
+    const capabilities = createWorkbenchWebviewHostCapabilities({
+      workbench: w,
+      placement: w.layout.getActivePanel("main")!,
+      extensionId: "example.readers",
+      projectId: "project",
+    });
+    await openMain("second");
+    await openSide("focused");
+    w.focus.setActiveRegion("side");
+    const gate = createHostCapabilityGate({ capabilities, declaredCapabilities: ["navigation.open"] });
+    await gate.call({
+      method: "navigation.open",
+      params: { target: { ...target("first", "saved"), operation: "replace" } },
+    });
+    expect(w.layout.listPanelInstances("main").map((panel) => panel.resource?.id)).toEqual(["saved", "second"]);
+    expect(w.layout.getActivePanel("main")?.resource?.id).toBe("second");
+    expect(w.pages.store.getState().location?.resource?.id).toBe("second");
+    expect(w.layout.getLayout().activeWidgetId).toBe(side().instanceId);
+    expect(w.focus.getActiveRegion()).toBe("side");
+  } finally {
+    await w.dispose();
+  }
+});
+
 test("guest navigation follows fullscreen and workbench activation", async () => {
   const { w, gate, side } = await setup();
   const identity = side().placementIdentity!;

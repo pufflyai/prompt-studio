@@ -28,10 +28,26 @@ test("a fresh authoritative opening can use the identity of a recreated resource
   expect(w.layout.getActivePanel("main")?.resource?.label).toBe("Recreated");
 });
 
+test("a held tab cannot acquire its first read lease after deletion", async () => {
+  const { w, openSide, side } = createResourceViewerFixture();
+  await openSide("deleted");
+  const identity = side().placementIdentity!;
+  const hold = w.resources.onWillRemove(() => [identity]);
+  try {
+    w.resources.removed(viewerResource("deleted"));
+    expect(side().placementIdentity).toEqual(identity);
+    expect(w.viewers.captureDataContext(identity).isViewerCurrent?.()).toBe(false);
+  } finally {
+    hold.dispose();
+    await w.dispose();
+  }
+});
+
 test.each([
   "placement",
   "navigation",
   "page",
+  "viewer",
 ])("reopening through %s gives a recreated resource a fresh read lease", async (path) => {
   const { w, side, openMain } = createResourceViewerFixture(
     path === "page" ? { tabs: true } : { viewerCardinality: "one" },
@@ -58,7 +74,12 @@ test.each([
       hold.dispose();
     }
 
-    await open();
+    if (path === "viewer") {
+      await w.navigation.openTarget(
+        { kind: "viewer", operation: "replace", from: resource, resource },
+        w.viewers.captureContext(identity),
+      );
+    } else await open();
     expect(selected().placementIdentity).toEqual(identity);
     expect(w.viewers.isViewerPresented(identity)).toBe(true);
     expect(original.isViewerCurrent?.()).toBe(false);

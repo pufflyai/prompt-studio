@@ -1,4 +1,5 @@
 import type { PageLocation, PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import { pageSlots } from "../../registries/pages/page-main";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
 import { pageStateKey } from "../../registries/pages/page-state-key";
@@ -34,17 +35,20 @@ const captureRetainedPageViewer = (
   if (!page || !slot) return;
   const key = pageStateKey(page, location, getWorkbenchPageRegistryInternals(core.pages).resources);
   const resourceKey = resource && viewerResourceKey(core, resource, identity);
-  return () => {
-    if (core.pages.getPage(identity.pageId) !== page) return false;
-    const owner = core.pages.store.getState().pageStates[key];
-    if (slot.item.kind === "view") return owner?.openStaticSlotIds.includes(identity.slotId) === true;
-    return (
-      owner?.resourceInstances[identity.slotId]?.some(
-        (instance) =>
-          instance.instanceKey === identity.instanceKey &&
-          viewerResourceKey(core, instance.resource, identity) === resourceKey,
-      ) === true
-    );
+  return {
+    owner: { placement: placementIdentityKey(identity), key },
+    isRetained() {
+      if (core.pages.getPage(identity.pageId) !== page) return false;
+      const owner = core.pages.store.getState().pageStates[key];
+      if (slot.item.kind === "view") return owner?.openStaticSlotIds.includes(identity.slotId) === true;
+      return (
+        owner?.resourceInstances[identity.slotId]?.some(
+          (instance) =>
+            instance.instanceKey === identity.instanceKey &&
+            viewerResourceKey(core, instance.resource, identity) === resourceKey,
+        ) === true
+      );
+    },
   };
 };
 
@@ -54,8 +58,7 @@ export const captureRetainedViewer = (
 ) => {
   const { identity, resource, widget, region } = source;
   if (widget.tabRetention === "preview") return;
-  if (identity.kind === "page")
-    return { isRetained: captureRetainedPageViewer(core, identity, widget.pageOwnerLocation, resource) };
+  if (identity.kind === "page") return captureRetainedPageViewer(core, identity, widget.pageOwnerLocation, resource);
 
   const cached = captureCachedWorkbenchPlacement(core, region, widget.widgetId);
   if (!cached) return;
