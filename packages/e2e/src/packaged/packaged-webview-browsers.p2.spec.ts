@@ -55,8 +55,9 @@ const verifyAssetResponses = async (responses: BrowserResponse[]) => {
     expect(asset?.resource).toBe("assets");
     expect(asset?.rest).toHaveLength(1);
     expect(asset?.rest[0]).toMatch(/^[\w.-]+\.css$/);
-    const final = responses.find((r) => r.request().redirectedFrom() === response.request());
-    const failure = response.request().failure()?.errorText;
+    const request = response.request();
+    const final = responses.find((r) => r.request().redirectedFrom() === request);
+    const failure = request.redirectedTo()?.failure()?.errorText ?? request.failure()?.errorText;
     const aborted = failure === "NS_BINDING_ABORTED" || failure === "net::ERR_ABORTED";
     if (final || !aborted) {
       expect(final?.url() === target.href).toBe(true);

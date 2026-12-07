@@ -8,6 +8,7 @@ import { getActivePlacement } from "../../registries/layout/layout-operations";
 import { isPlacementEligibleForRegion } from "../../registries/layout/panel-widget-eligibility";
 import type { NavigationInvocationContext } from "../../registries/navigation/navigation-registry";
 import { isPageContent, PAGE_MAIN_SLOT_ID } from "../../registries/pages/page-main";
+import { hasResourceReopenAuthority } from "../../registries/resources/resource-reopen";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";
 import { revealPanelRegion } from "../../workbench-core-navigation";
@@ -240,6 +241,7 @@ export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore
     return {
       resource,
       isResourceCurrent: resource && (() => !core.resources.wasRemovedSince(resource, removalVersion)),
+      resourceReopened: resource && hasResourceReopenAuthority(core.resources, resource),
       ...captureRetainedViewer(core, source),
     };
   });

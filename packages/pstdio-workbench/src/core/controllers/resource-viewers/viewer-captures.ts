@@ -9,6 +9,7 @@ interface CaptureSource {
   isRetained?(): boolean;
   isResourceCurrent?(): boolean;
   mayPark?(): boolean;
+  resourceReopened?: boolean;
 }
 
 interface CaptureLease {
@@ -31,6 +32,25 @@ export const createViewerCaptures = (
   let nextGeneration = 0;
   let projectScope: { projectId: string | undefined } | undefined;
   const subscriptions: (() => void)[] = [];
+  const updateOpenLease = (core: WorkbenchCore, key: string, lease: CaptureLease, source: CaptureSource) => {
+    const resourceKey = source.resource && viewerResourceKey(core, source.resource, lease.identity);
+    const next = { parked: false, isRetained: source.isRetained, mayPark: source.mayPark };
+    const reopened = lease.isResourceCurrent?.() === false && source.resourceReopened === true;
+    if (lease.resourceKey === resourceKey && !reopened) {
+      Object.assign(lease, next);
+      return;
+    }
+    // Resource switches renew command authority within the same open viewer.
+    lease.current = false;
+    leases.set(key, {
+      ...lease,
+      ...next,
+      resourceKey,
+      current: true,
+      generation: reopened ? ++nextGeneration : lease.generation,
+      isResourceCurrent: source.isResourceCurrent,
+    });
+  };
   const reconcile = () => {
     const core = resolveCore();
     const { projectId } = core.pages.store.getState();
@@ -40,20 +60,7 @@ export const createViewerCaptures = (
       const retained = !lease.parked || lease.isRetained?.() === true;
       const source = sameProject && retained && resolveSource(core, lease.identity);
       if (source) {
-        const resourceKey = source.resource && viewerResourceKey(core, source.resource, lease.identity);
-        const next = { parked: false, isRetained: source.isRetained, mayPark: source.mayPark };
-        if (lease.resourceKey === resourceKey) Object.assign(lease, next);
-        else {
-          // Resource switches renew command authority within the same open viewer.
-          lease.current = false;
-          leases.set(key, {
-            ...lease,
-            ...next,
-            resourceKey,
-            current: true,
-            isResourceCurrent: source.isResourceCurrent,
-          });
-        }
+        updateOpenLease(core, key, lease, source);
         continue;
       }
       if (

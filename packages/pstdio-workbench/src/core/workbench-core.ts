@@ -1,4 +1,4 @@
-import { resourceKey } from "@pstdio/sdk/extensions";
+import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { defaultPageResourceCodec } from "pstdio-api-contracts";
 import { createWorkbenchBreadcrumbController } from "./controllers/breadcrumbs/breadcrumb-registry";
 import { createWorkbenchCommandPaletteController } from "./controllers/command-palette/command-palette-controller";
@@ -45,6 +45,7 @@ import { createWorkbenchShellPlacementRegistry } from "./registries/placements/s
 import { createPreferenceRegistry } from "./registries/preferences/preference-registry";
 import { createResourcePreview } from "./registries/resources/resource-preview";
 import { createResourceRegistry } from "./registries/resources/resource-registry";
+import { authorizeResourceReopen } from "./registries/resources/resource-reopen";
 import { createSettingsRegistry } from "./registries/settings/settings-registry";
 import { createStatusRegistry } from "./registries/statuses/status-registry";
 import { createFileIconThemeRegistry } from "./registries/themes/file-icon-theme-registry";
@@ -94,6 +95,15 @@ const resourcePreviewForReads = (
   return preview;
 };
 
+const placementResources = (resolve: () => WorkbenchCore | undefined) => ({
+  resourceReferenceKey: (resource: ResourceRef) =>
+    resolve()?.pages.resourceReferenceKey(resource) ?? resourceKey(resource),
+  authorizeResourceReopen(resource: ResourceRef) {
+    const core = resolve();
+    return core ? authorizeResourceReopen(core.resources, resource) : resource;
+  },
+});
+
 export const createWorkbench = (input: createWorkbenchInput = {}) => {
   const queryContext = createWorkbenchQueryContext(input.queries);
   input = { ...input, queries: queryContext.queries };
@@ -140,7 +150,7 @@ export const createWorkbench = (input: createWorkbenchInput = {}) => {
   const { views, viewMenus, statusBar, overlays } = createCoreViews(input, renderers, layout);
 
   const modePlacements = createWorkbenchModePlacementRegistry({
-    resourceReferenceKey: (resource) => core?.pages.resourceReferenceKey(resource) ?? resourceKey(resource),
+    ...placementResources(() => core),
     loadLayout: (context) => layoutCache.readMode(context.projectId, context.modeId),
     validateOpen: (identity, region, options) => requirePanelOpen(core, region, { identity, ...options }),
     getProjectId: () => core?.pages.store.getState().projectId,
@@ -151,7 +161,7 @@ export const createWorkbench = (input: createWorkbenchInput = {}) => {
   });
 
   const shellPlacements = createWorkbenchShellPlacementRegistry({
-    resourceReferenceKey: (resource) => core?.pages.resourceReferenceKey(resource) ?? resourceKey(resource),
+    ...placementResources(() => core),
     views,
     viewMenus,
     getPanel: layout.getWidget,
