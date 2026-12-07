@@ -30,8 +30,9 @@ adapters during a React render keeps the stream manager for that publisher.
 
 The dashboard lets retained pages finish declared command reads after leaving the layout.
 The read stays bound to the calling placement, project, and resource. When a background
-read returns a navigation request, the caller must be visible to open it. This follows
-RB 4.A.5.7.
+read returns a navigation request, the caller must be visible to open it. Commands declared
+as mutations, confirmations, or create actions require the original viewer context.
+Extensions must declare commands that write data. This follows RB 4.A.5.7.
 
 A stream preserves its final command outcome. It never retries a disconnected command. A
 frame accepts at most 16 active streams and 8 MiB of unread data; acknowledgements release

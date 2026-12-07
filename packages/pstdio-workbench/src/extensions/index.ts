@@ -26,7 +26,10 @@ export type {
   ExtensionWebviewArtifactCapabilities,
   ExtensionWebviewFileCapabilities,
 } from "./bridge/webview-command-capabilities";
-export { runWorkbenchWebviewCommandOperation } from "./bridge/webview-command-operations";
+export {
+  isWorkbenchWebviewReadCommand,
+  runWorkbenchWebviewCommandOperation,
+} from "./bridge/webview-command-operations";
 export { createWebviewCommandQueryAdapter } from "./bridge/webview-command-queries";
 export { withFrameSignal } from "./bridge/webview-command-streams";
 export {

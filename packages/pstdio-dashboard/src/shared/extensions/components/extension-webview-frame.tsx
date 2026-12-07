@@ -5,6 +5,7 @@ import type { WorkbenchCore, WorkbenchPanelInstance, WorkbenchTerminalController
 import {
   createExtensionWebviewHostCapabilities,
   getBridgeWebviewHostEventPublisher,
+  isWorkbenchWebviewReadCommand,
 } from "@pstdio/workbench/extensions";
 import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
@@ -36,7 +37,7 @@ import {
 } from "../webview-service-adapters";
 import { createDashboardWebviewServiceQueries } from "../webview-service-queries";
 import { getCachedDashboardExtensionMetadata } from "../workbench-extension-contributions";
-import { createFrameCommandAdapters, isBackendReadCommand, webviewCommandSlot } from "./extension-webview-command";
+import { createFrameCommandAdapters, webviewCommandSlot } from "./extension-webview-command";
 import { BridgedWebviewSurface, StaticWebviewSurface, type WebviewDescriptor } from "./extension-webview-surfaces";
 import { PausedExtensionView } from "./paused-extension-view";
 import { useWebviewConnection } from "./use-webview-connection";
@@ -132,7 +133,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
     : (title ?? "Extension view");
   const translations = getExtensionTranslationContext(extensionId, locale, owner, projectId);
   const declarations = () => getCachedDashboardExtensionMetadata(projectId, owner);
-  const isBackgroundRead = (commandId: string) => isBackendReadCommand(commandId, declarations());
+  const isBackgroundRead = (commandId: string) => isWorkbenchWebviewReadCommand(commandId, declarations());
   const commandQueries = projectId
     ? createDashboardWebviewCommandQueries({
         runtime: owner,

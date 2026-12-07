@@ -73,7 +73,7 @@ export const pageStateFromLayout = (
         : undefined;
     }
   }
-  return { openStaticSlotIds, resourceInstances, activePrimaryInstanceKey };
+  return { ownerResource: resource, openStaticSlotIds, resourceInstances, activePrimaryInstanceKey };
 };
 
 export const loadWorkbenchLocationLayout = (

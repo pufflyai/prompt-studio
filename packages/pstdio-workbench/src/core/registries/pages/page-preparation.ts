@@ -170,7 +170,7 @@ export const createPagePreparation = <Value>(input: CreateWorkbenchPageRegistryI
     const prepared = compose(
       current,
       {
-        pageStates: { ...pageStates, [stateKey]: pageState },
+        pageStates: { ...pageStates, [stateKey]: { ...pageState, ownerResource: normalizedTarget.resource } },
         projectId: target.projectId,
         location: target.location,
         activePageId: page.id,

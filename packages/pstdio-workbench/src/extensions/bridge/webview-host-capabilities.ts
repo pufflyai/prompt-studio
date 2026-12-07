@@ -111,9 +111,7 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
       }
       const isCurrent = () => data.isViewerCurrent?.() !== false && overlayCurrent?.() !== false;
       requireCurrentViewer(isCurrent);
-      const response = await executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isCurrent });
-      requireCurrentViewer(isCurrent);
-      return response;
+      return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isCurrent });
     },
     placement:
       placement && (placement.placementIdentity || isOverlay())

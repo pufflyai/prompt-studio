@@ -5,9 +5,10 @@ import { createWorkbench, getWorkbenchOperations } from "@pstdio/workbench";
 import {
   createWorkbenchWebviewHostAdapters,
   emptyWorkbenchExtensionMetadata,
+  isWorkbenchWebviewReadCommand,
   registerWorkbenchExtensionContributions,
 } from "@pstdio/workbench/extensions";
-import { createFrameCommandAdapters, executeWebviewCommand, isBackendReadCommand } from "./extension-webview-command";
+import { createFrameCommandAdapters, executeWebviewCommand } from "./extension-webview-command";
 
 describe("executeWebviewCommand", () => {
   test("runs registered workbench commands in the host", async () => {
@@ -97,7 +98,7 @@ describe("executeWebviewCommand", () => {
   });
 });
 
-test("webview command results replace the captured caller through the public navigation contract", async () => {
+test("webview command results replace the captured caller and return the successful response", async () => {
   const workbench = createWorkbench();
   const owner = "example.records";
   const panel = { kind: "placement" as const, extensionId: owner, id: "viewer" };
@@ -112,7 +113,7 @@ test("webview command results replace the captured caller through the public nav
     item: {
       kind: "binding",
       binding: {
-        cardinality: "many",
+        cardinality: "one",
         view: { kind: "view", id: "record" },
         kinds: [{ kind: "resource-kind", extensionId: owner, id: "record" }],
       },
@@ -129,22 +130,35 @@ test("webview command results replace the captured caller through the public nav
   });
   workbench.pageLocations.setProject("project");
   workbench.pageLocations.navigate({ kind: "page", page });
-  workbench.modePlacements.openPlacement({ panel, resource: resource("draft"), open: "pin" });
+  workbench.modePlacements.openPlacement({ panel, resource: resource("draft") });
   const caller = workbench.layout.getActivePanel("side")!;
-  await executeWebviewCommand({
-    commandId: `${owner}.command.create`,
-    projectId: "project",
+  const commandId = `${owner}.command.read-next`;
+  const declarations = { commands: [{ id: commandId, extensionId: owner, title: "Read next record" }] };
+  const response = {
+    outcome: {
+      status: "success",
+      value: "next record",
+      navigationRequests: [
+        { kind: "viewer", operation: "replace", from: resource("draft"), resource: resource("created") },
+      ],
+    },
+  };
+  const frame = createFrameCommandAdapters({
     workbench,
+    projectId: "project",
     placement: caller.placementIdentity,
-    executeExtensionCommand: async () => ({
-      outcome: {
-        status: "success",
-        navigationRequests: [
-          { kind: "viewer", operation: "replace", from: resource("draft"), resource: resource("created") },
-        ],
-      },
-    }),
+    declarations: () => declarations,
+    clearError() {},
+    execute: async () => response,
   });
+  const commands = createWorkbenchWebviewHostAdapters({
+    workbench,
+    projectId: "project",
+    placement: caller,
+    isBackgroundRead: (id) => isWorkbenchWebviewReadCommand(id, declarations),
+    executeCommand: frame.executeCommand,
+  });
+  expect(await commands.executeCommand({ commandId }, undefined)).toBe(response);
   expect(workbench.layout.getActivePanel("side")?.instanceId).toBe(caller.instanceId);
   expect(workbench.layout.getActivePanel("side")?.resource?.id).toBe("created");
 });
@@ -203,12 +217,32 @@ test("a retained webview can read in the background without starting a write or 
   const projectId = "project";
   const read = `${extensionId}.command.read`;
   const write = `${extensionId}.command.write`;
+  const rename = `${extensionId}.command.rename`;
+  const create = `${extensionId}.command.create`;
   const declarations = {
     commands: [
       { id: read, extensionId, title: "Read note" },
-      { id: write, extensionId, title: "Save note", mutating: true as const },
+      { id: write, extensionId, title: "Save note", mutating: true },
+      {
+        id: rename,
+        extensionId,
+        title: "Rename note",
+        resourceMutation: { kind: "rename", resourceType: "note", idParam: "id", labelParam: "title" },
+      },
+      { id: create, extensionId, title: "Create note" },
     ],
-  };
+    keybindings: [
+      {
+        id: `${extensionId}.keybinding.create`,
+        extensionId,
+        layer: "create",
+        action: { kind: "command", target: { command: { kind: "command", id: "create", extensionId } } },
+        key: "N",
+        canonicalChord: "N",
+        parsed: { key: "N", ctrl: false, shift: false, alt: false, meta: false, modifiers: [] },
+      },
+    ],
+  } satisfies NonNullable<Parameters<typeof isWorkbenchWebviewReadCommand>[1]>;
   const response = {
     outcome: { status: "success", value: "note", navigationRequests: [{ kind: "page", page: page("details") }] },
   };
@@ -240,13 +274,14 @@ test("a retained webview can read in the background without starting a write or 
       placement: { ...placement, instanceId: placement.widgetId, panelId: placement.contributionId, closable: false },
       projectId,
       extensionId,
-      isBackgroundRead: (commandId) => isBackendReadCommand(commandId, declarations),
+      isBackgroundRead: (commandId) => isWorkbenchWebviewReadCommand(commandId, declarations),
       executeCommand: frame.executeCommand,
     });
 
     navigate("home");
     expect(await adapters.executeCommand({ commandId: read }, undefined)).toBe(response);
-    await expect(adapters.executeCommand({ commandId: write }, undefined)).rejects.toThrow("no longer open");
+    for (const commandId of [write, rename, create, "unknown.command.unknown"])
+      await expect(adapters.executeCommand({ commandId }, undefined)).rejects.toThrow("no longer open");
     await adapters.navigation.open({ kind: "page", page: page("details") });
     expect(workbench.pages.store.getState().location?.page).toEqual(page("home"));
     expect(requests).toEqual([read]);

@@ -53,7 +53,8 @@ export const removePageResource = <Value>(
       ) {
         activePrimaryInstanceKey = remaining.at(-1)?.instanceKey;
       }
-      return [stateKey, { ...current, resourceInstances, activePrimaryInstanceKey }];
+      const ownerResource = current.ownerResource && matches(current.ownerResource) ? undefined : current.ownerResource;
+      return [stateKey, { ...current, ownerResource, resourceInstances, activePrimaryInstanceKey }];
     }),
   );
   let location = state.location;

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { modePanelFixture } from "../../core/controllers/page-runtime/mode-panel-state.fixture";
+import { modePanelFixture, pageRef } from "../../core/controllers/page-runtime/mode-panel-state.fixture";
 import { retainRecentViewPlacements } from "../../react/region/retained-view-lifetime";
 import { getBridgeWebviewHostEventPublisher } from "./bridge-webview-renderer";
 import { withFrameSignal } from "./webview-command-streams";
@@ -39,6 +39,48 @@ test("leaving a loading preview releases its cancelled view before returning", a
     ).toBe("ready");
   } finally {
     await pending.catch(() => {});
+    await w.dispose();
+  }
+});
+
+test("a retained static tab keeps the same read authority while its resource page is hidden", async () => {
+  const { w, navigate } = modePanelFixture(new Map(), true, [
+    {
+      id: "reader",
+      ref: pageRef("reader"),
+      path: "reader",
+      modeId: "alpha",
+      parentId: "alpha",
+      resource: { kinds: [{ kind: "resource-kind", id: "document" }] },
+      main: { kind: "panels", landing: "summary" },
+      slots: [
+        {
+          id: "summary",
+          region: "main",
+          item: { kind: "view", view: { kind: "view", id: "document" }, presence: "open" },
+        },
+      ],
+    },
+  ]);
+  try {
+    expect(navigate("reader", "a").ok).toBe(true);
+    const placement = w.layout.getActivePanel("main")!;
+    expect(placement.resource?.id).toBe("a");
+    const read = w.viewers.captureDataContext(placement.placementIdentity);
+    expect(read.isViewerCurrent?.()).toBe(true);
+
+    expect(navigate("alpha").ok).toBe(true);
+    expect(read.isViewerCurrent?.()).toBe(true);
+    const whileHidden = w.viewers.captureDataContext(placement.placementIdentity);
+    expect(whileHidden.isViewerCurrent?.()).toBe(true);
+    expect(navigate("reader", "a").ok).toBe(true);
+    expect(whileHidden.isViewerCurrent?.()).toBe(true);
+
+    expect(navigate("alpha").ok).toBe(true);
+    w.resources.removed(placement.resource!);
+    expect(read.isViewerCurrent?.()).toBe(false);
+    expect(w.viewers.captureDataContext(placement.placementIdentity).isViewerCurrent?.()).toBe(false);
+  } finally {
     await w.dispose();
   }
 });

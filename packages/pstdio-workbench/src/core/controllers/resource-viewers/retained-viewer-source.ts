@@ -21,13 +21,14 @@ export const retainedViewerSource = (core: WorkbenchCore, identity: PlacementIde
 export const retainedStaticViewerSource = (core: WorkbenchCore, identity: PlacementIdentity) => {
   if (identity.kind !== "page") return undefined;
   const page = core.pages.getPage(identity.pageId);
-  if (!page || !pageSlots(page).some((slot) => slot.id === identity.slotId && slot.item.kind === "view"))
-    return undefined;
-  return pageViewerStates(core, identity).some(
+  const slot = page && pageSlots(page).find((candidate) => candidate.id === identity.slotId);
+  if (slot?.item.kind !== "view") return undefined;
+  const retained = pageViewerStates(core, identity).find(
     ([key, state]) =>
       ownsStaticPageInstance(key, identity.pageId, identity.instanceKey) &&
-      state.openStaticSlotIds.includes(identity.slotId),
-  )
-    ? { resource: undefined }
-    : undefined;
+      state.openStaticSlotIds.includes(identity.slotId) &&
+      (identity.instanceKey === "default" || state.ownerResource) &&
+      slot.isAvailable?.(state.ownerResource) !== false,
+  );
+  return retained && { resource: retained[1].ownerResource };
 };

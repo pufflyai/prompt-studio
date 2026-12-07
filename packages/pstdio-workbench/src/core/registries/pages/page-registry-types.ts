@@ -107,6 +107,8 @@ export interface WorkbenchPageSlotInstance {
 }
 
 export interface WorkbenchPageRuntimeState {
+  /** Routed resource supplied to the page's static views, including after it leaves the layout. */
+  ownerResource?: ResourceRef;
   openStaticSlotIds: readonly string[];
   resourceInstances: Readonly<Record<string, readonly WorkbenchPageSlotInstance[]>>;
   activePrimaryInstanceKey?: string;

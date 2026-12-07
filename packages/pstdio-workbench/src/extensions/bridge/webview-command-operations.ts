@@ -12,10 +12,26 @@ import {
   runWorkbenchCommandOperation,
 } from "../host/workbench-command-operation";
 import { declaredCreateCommandIds, runCreateOperation } from "../host/workbench-create-operation";
+import { resolveWorkbenchResourceMutation } from "../host/workbench-resource-mutation";
 import { runWorkspaceWebviewMutation, type WebviewOperationRequest } from "./workspace-webview-mutations";
 
 export type WebviewCommandMetadata = Pick<WorkbenchExtensionMetadata, "commands"> &
   Partial<Pick<WorkbenchExtensionMetadata, "views" | "keybindings">>;
+
+const isWorkspaceMutation = (commandId: string) =>
+  ["create", "rename", "delete"].some((action) => commandId === `pstdio.workspaces.command.${action}`);
+
+export const isWorkbenchWebviewReadCommand = (commandId: string, metadata?: WebviewCommandMetadata) => {
+  if (!commandId.includes(".command.") || !metadata || isWorkspaceMutation(commandId)) return false;
+  const command = metadata.commands.find((record) => record.id === commandId);
+  return Boolean(
+    command &&
+      !command.mutating &&
+      !command.confirmation &&
+      !resolveWorkbenchResourceMutation(command) &&
+      !declaredCreateCommandIds(metadata).has(commandId),
+  );
+};
 
 export const runWorkbenchWebviewCommandOperation = async (input: {
   workbench: WorkbenchCore;
@@ -34,8 +50,7 @@ export const runWorkbenchWebviewCommandOperation = async (input: {
     return response;
   };
   try {
-    if (["create", "rename", "delete"].some((action) => request.commandId === `pstdio.workspaces.command.${action}`))
-      return await runWorkspaceWebviewMutation({ ...input, execute });
+    if (isWorkspaceMutation(request.commandId)) return await runWorkspaceWebviewMutation({ ...input, execute });
     const command = metadata?.commands.find((record) => record.id === request.commandId);
     if (!command || !metadata) return await execute(input.signal);
     if (!declaredCreateCommandIds(metadata).has(command.id)) {
