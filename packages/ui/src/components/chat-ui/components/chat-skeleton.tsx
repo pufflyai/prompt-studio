@@ -1,4 +1,5 @@
-import { Skeleton, Stack } from "@chakra-ui/react";
+import { Skeleton } from "@pstdio/ui-core/components";
+import "./ai-conversation.css";
 import { ChatMessage } from "./ai-message";
 
 interface SkeletonLinesProps {
@@ -11,7 +12,7 @@ const SkeletonLines = (props: SkeletonLinesProps) => {
   return (
     <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)", width: "100%" }}>
       {widths.map((width, index) => (
-        <Skeleton key={`${width}-${index}`} height="3" width={width} borderRadius="xs" />
+        <Skeleton key={`${width}-${index}`} style={{ height: "0.75rem", width }} />
       ))}
     </div>
   );
@@ -19,7 +20,7 @@ const SkeletonLines = (props: SkeletonLinesProps) => {
 
 export const ChatSkeleton = () => {
   return (
-    <Stack layerStyle="chatContent" minH="full" py="xs" gap="0">
+    <div className="pstdio-conversation-column" style={{ minHeight: "100%", paddingBlock: "var(--pstdio-space-xs)" }}>
       <ChatMessage.Root from="user">
         <ChatMessage.Content from="user">
           <SkeletonLines widths={["72%", "46%"]} />
@@ -30,6 +31,6 @@ export const ChatSkeleton = () => {
           <SkeletonLines widths={["76%", "62%", "40%"]} />
         </ChatMessage.Content>
       </ChatMessage.Root>
-    </Stack>
+    </div>
   );
 };

@@ -1,9 +1,10 @@
-import { Button, HStack, Stack } from "@chakra-ui/react";
-import { RotateCcw, Save } from "lucide-react";
+import { Button } from "@ui-sdk/react/button";
+import { LoaderCircle, RotateCcw, Save } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ActionErrorSlot } from "../primitives/action-error-slot";
 import { AlertMessage } from "../primitives/alert";
 import { ScrollArea } from "../primitives/scroll-area";
+import "./settings-page.css";
 
 export interface SettingsChanges {
   dirty: boolean;
@@ -44,22 +45,26 @@ export const SettingsActions = (props: SettingsChanges) => {
     >
       <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", flexShrink: "0" }}>
         <Button
-          size="sm"
-          variant="ghost"
+          data-size="sm"
+          data-variant="ghost"
           disabled={!props.dirty || props.saving || pending}
           onClick={() => void run(props.onReset)}
         >
-          <RotateCcw />
+          <RotateCcw aria-hidden />
           Reset
         </Button>
         <Button
-          size="sm"
-          variant="primary"
-          loading={props.saving || pending}
+          data-size="sm"
+          data-variant="solid"
+          aria-busy={props.saving || pending || undefined}
           disabled={!props.dirty || props.disabled || props.saving || pending}
           onClick={() => void run(props.onSave)}
         >
-          <Save />
+          {props.saving || pending ? (
+            <LoaderCircle className="pstdio-settings-spinner" aria-hidden />
+          ) : (
+            <Save aria-hidden />
+          )}
           Save
         </Button>
       </div>
@@ -73,16 +78,7 @@ export const SettingsActions = (props: SettingsChanges) => {
 };
 export const SettingsPage = (props: SettingsPageProps) => (
   <div className="pstdio-stack" style={{ height: "100%", minHeight: 0, gap: 0, minWidth: 0, width: "100%" }}>
-    <Stack
-      as="header"
-      flexShrink="0"
-      gap="sm"
-      p="lg"
-      pb="md"
-      maxW={props.contentLayout === "full-width" ? undefined : "3xl"}
-      w="full"
-      mx="auto"
-    >
+    <header className="pstdio-settings-header" data-full-width={props.contentLayout === "full-width" || undefined}>
       <div
         className="pstdio-row"
         style={{
@@ -92,10 +88,10 @@ export const SettingsPage = (props: SettingsPageProps) => (
           minWidth: 0,
         }}
       >
-        <HStack as="h1" gap="sm" textStyle="heading/S" flex="1" minW="0">
+        <h1 className="pstdio-settings-heading">
           {props.icon}
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{props.title}</span>
-        </HStack>
+        </h1>
         <div
           className="pstdio-row"
           style={{ gap: "var(--pstdio-space-lg)", flexShrink: "0", minWidth: 0, maxWidth: "100%" }}
@@ -105,16 +101,14 @@ export const SettingsPage = (props: SettingsPageProps) => (
         </div>
       </div>
       {props.description}
-    </Stack>
+    </header>
     {props.contentLayout ? (
       <div className="pstdio-stack" style={{ flex: "1", minHeight: 0, minWidth: 0, gap: 0, overflow: "hidden" }}>
         {props.children}
       </div>
     ) : (
       <ScrollArea contentProps={{ style: { minHeight: "100%" } }} style={{ flex: 1, minHeight: 0 }}>
-        <Stack minH="full" gap="lg" px="lg" pb="lg" maxW="3xl" w="full" minW="0" mx="auto">
-          {props.children}
-        </Stack>
+        <div className="pstdio-settings-body">{props.children}</div>
       </ScrollArea>
     )}
   </div>

@@ -1,6 +1,6 @@
 import "./data-table.css";
 
-import { Skeleton, Table, Text } from "@chakra-ui/react";
+import { Skeleton } from "@pstdio/ui-core/components";
 
 export interface DataTableSkeletonColumn {
   id: string;
@@ -27,53 +27,31 @@ export const DataTableSkeleton = (props: DataTableSkeletonProps) => {
       : Array.from({ length: columnCount }, (_, index) => ({ id: `column-${index + 1}`, label: "" }));
 
   return (
-    <Table.Root className="data-table full-width" width="100%">
-      <Table.Header>
-        <Table.Row className="data-table-column-header-row" borderRight="1px solid" borderColor="border.subtle">
+    <table className="data-table full-width pstdio-data-table-placeholder" style={{ width: "100%" }}>
+      <thead>
+        <tr className="data-table-column-header-row">
           {headers.map((column) => (
-            <Table.ColumnHeader
-              key={column.id}
-              textTransform="none"
-              borderRight="1px solid"
-              _last={{ borderRight: "none" }}
-              borderColor="border.subtle"
-              paddingX="xs"
-              paddingY="xs"
-              whiteSpace="nowrap"
-            >
+            <th key={column.id} scope="col">
               {column.label ? (
-                <Text as="div" textStyle="label/S/medium" lineHeight="1.2" truncate>
-                  {column.label}
-                </Text>
+                <div className="pstdio-data-table-placeholder-label">{column.label}</div>
               ) : (
-                <Skeleton height="12px" width="4rem" borderRadius="xs" />
+                <Skeleton style={{ height: 12, width: "4rem" }} />
               )}
-            </Table.ColumnHeader>
+            </th>
           ))}
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
+        </tr>
+      </thead>
+      <tbody>
         {Array.from({ length: rowCount }, (_, rowIndex) => (
-          <Table.Row key={rowIndex}>
+          <tr key={rowIndex}>
             {headers.map((column, columnIndex) => (
-              <Table.Cell
-                key={column.id}
-                padding="xs"
-                borderRight="1px solid"
-                borderColor="border.subtle"
-                _last={{ borderRight: "none" }}
-                borderBottom="none"
-              >
-                <Skeleton
-                  height="14px"
-                  width={cellWidths[(rowIndex + columnIndex) % cellWidths.length]}
-                  borderRadius="xs"
-                />
-              </Table.Cell>
+              <td key={column.id}>
+                <Skeleton style={{ height: 14, width: cellWidths[(rowIndex + columnIndex) % cellWidths.length] }} />
+              </td>
             ))}
-          </Table.Row>
+          </tr>
         ))}
-      </Table.Body>
-    </Table.Root>
+      </tbody>
+    </table>
   );
 };

@@ -1,10 +1,20 @@
-import { Skeleton, Stack } from "@chakra-ui/react";
+import { Skeleton } from "@pstdio/ui-core/components";
+import type { ComponentProps } from "react";
+
+const Placeholder = ({ style, ...props }: ComponentProps<typeof Skeleton>) => (
+  <Skeleton {...props} style={{ animation: "none", borderRadius: "0.25rem", ...style }} />
+);
 
 export const SettingsContentSkeleton = () => (
-  <Stack role="status" aria-label="Loading settings" gap="lg" px="sm">
+  <div
+    className="pstdio-stack"
+    role="status"
+    aria-label="Loading settings"
+    style={{ gap: "var(--pstdio-space-lg)", paddingInline: "var(--pstdio-space-sm)" }}
+  >
     {[2, 3].map((rows, group) => (
-      <Stack key={group} gap="md" aria-hidden="true">
-        <Skeleton variant="none" h="4" w="32" borderRadius="xs" />
+      <div key={group} className="pstdio-stack" aria-hidden style={{ gap: "var(--pstdio-space-md)" }}>
+        <Placeholder style={{ height: "1rem", width: "8rem" }} />
         {Array.from({ length: rows }, (_, row) => (
           <div
             className="pstdio-row"
@@ -15,31 +25,36 @@ export const SettingsContentSkeleton = () => (
               paddingBlock: "var(--pstdio-space-md)",
             }}
           >
-            <Skeleton variant="none" h="4" w={row % 2 === 0 ? "48" : "36"} maxW="full" borderRadius="xs" />
-            <Skeleton variant="none" h="8" w="28" flexShrink="0" borderRadius="xs" />
+            <Placeholder style={{ height: "1rem", width: row % 2 === 0 ? "12rem" : "9rem", maxWidth: "100%" }} />
+            <Placeholder style={{ height: "2rem", width: "7rem", flexShrink: 0 }} />
           </div>
         ))}
-      </Stack>
+      </div>
     ))}
-  </Stack>
+  </div>
 );
 
 export const SettingsNavigationSkeleton = () => (
-  <Stack role="status" aria-label="Loading navigation" gap="lg" px="sm" py="xs">
+  <div
+    className="pstdio-stack"
+    role="status"
+    aria-label="Loading navigation"
+    style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-xs) var(--pstdio-space-sm)" }}
+  >
     {[3, 2, 3, 1].map((rows, group) => (
-      <Stack key={group} gap="sm" aria-hidden="true">
-        <Skeleton variant="none" h="3" w="24" borderRadius="xs" />
+      <div key={group} className="pstdio-stack" aria-hidden style={{ gap: "var(--pstdio-space-sm)" }}>
+        <Placeholder style={{ height: "0.75rem", width: "6rem" }} />
         {Array.from({ length: rows }, (_, row) => (
           <div
             className="pstdio-row"
             key={row}
             style={{ gap: "var(--pstdio-space-lg)", paddingBlock: "var(--pstdio-space-xs)" }}
           >
-            <Skeleton variant="none" boxSize="4" flexShrink="0" borderRadius="xs" />
-            <Skeleton variant="none" h="4" w={row % 2 === 0 ? "36" : "28"} maxW="full" borderRadius="xs" />
+            <Placeholder style={{ height: "1rem", width: "1rem", flexShrink: 0 }} />
+            <Placeholder style={{ height: "1rem", width: row % 2 === 0 ? "9rem" : "7rem", maxWidth: "100%" }} />
           </div>
         ))}
-      </Stack>
+      </div>
     ))}
-  </Stack>
+  </div>
 );

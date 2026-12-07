@@ -1,0 +1,48 @@
+.pstdio-settings-header,
+.pstdio-settings-body {
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 48rem;
+  margin-inline: auto;
+  padding-inline: var(--pstdio-space-lg);
+}
+
+.pstdio-settings-header {
+  flex: none;
+  gap: var(--pstdio-space-sm);
+  padding-block: var(--pstdio-space-lg) var(--pstdio-space-md);
+}
+
+.pstdio-settings-header[data-full-width] {
+  max-inline-size: none;
+}
+
+.pstdio-settings-heading {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: var(--pstdio-space-sm);
+  min-inline-size: 0;
+  margin: 0;
+  font: 500 var(--pstdio-font-heading, 1.5rem) / 1.2 var(--pstdio-font-interface, var(--ui-font-sans));
+}
+
+.pstdio-settings-body {
+  min-block-size: 100%;
+  gap: var(--pstdio-space-lg);
+  padding-block-end: var(--pstdio-space-lg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pstdio-settings-spinner {
+    animation: pstdio-settings-spin 900ms linear infinite;
+  }
+}
+
+@keyframes pstdio-settings-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

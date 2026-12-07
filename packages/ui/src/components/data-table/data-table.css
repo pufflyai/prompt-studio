@@ -431,3 +431,22 @@
   inline-size: 100%;
   block-size: var(--table-bar-height, calc(var(--ui-spacing) * 3));
 }
+
+.pstdio-data-table-placeholder :is(th, td) {
+  padding: var(--pstdio-space-xs);
+  border-inline-end: 1px solid var(--pstdio-border-subtle);
+  text-align: start;
+}
+
+.pstdio-data-table-placeholder :is(th, td):last-child {
+  border-inline-end: none;
+}
+
+.pstdio-data-table-placeholder-label {
+  overflow: hidden;
+  color: var(--ui-foreground);
+  font-weight: 500;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
