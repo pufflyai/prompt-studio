@@ -1,4 +1,4 @@
-import { Input } from "@chakra-ui/react";
+import { Input } from "@ui-sdk/react/input";
 import { useEffect, useRef, useState } from "react";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
@@ -93,10 +93,11 @@ export const DateInput = (props: DateInputProps) => {
             </div>
           )}
           <Input
+            aria-label={name}
             className="nodrag"
             readOnly={readOnly}
-            width="100%"
-            size={size}
+            style={{ width: "100%" }}
+            data-size={size}
             type="date"
             placeholder={hideLabel ? name : undefined}
             value={value}
@@ -122,10 +123,11 @@ export const DateInput = (props: DateInputProps) => {
         >
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           <Input
+            aria-label={name}
             className="nodrag"
             readOnly={readOnly}
-            width="8.75rem"
-            size={size}
+            style={{ width: "8.75rem" }}
+            data-size={size}
             type="date"
             placeholder={hideLabel ? name : undefined}
             value={value}

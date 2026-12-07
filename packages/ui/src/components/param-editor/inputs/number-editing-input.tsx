@@ -1,4 +1,4 @@
-import { Input } from "@chakra-ui/react";
+import { Input } from "@ui-sdk/react/input";
 import { useRef } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
 import { AlertMessage } from "@/components/primitives/alert";
@@ -54,9 +54,8 @@ export const NumberEditingInput = (props: NumberInputProps) => {
         <Input
           id={id}
           aria-label={label}
-          size={size}
-          w={hideLabel ? "full" : "5rem"}
-          flexShrink="0"
+          data-size={size}
+          style={{ width: hideLabel ? "100%" : "5rem", flexShrink: 0 }}
           type="number"
           min={min}
           max={max}

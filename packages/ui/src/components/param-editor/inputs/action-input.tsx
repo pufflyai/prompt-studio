@@ -1,4 +1,4 @@
-import { Button } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { useEffect, useState } from "react";
 import type { ActionOption } from "../param-editor.types";
 import { ParamEditorControlItem } from "../param-editor-control-item";
@@ -50,12 +50,10 @@ export const ActionInput = (props: ActionInputProps) => {
       {options.map((option) => (
         <Button
           key={option.id}
-          size="xs"
-          variant={active === option.id ? "subtle" : "outline"}
+          data-size="xs"
+          data-variant={active === option.id ? "secondary" : "outline"}
+          aria-pressed={active === option.id}
           disabled={option.disabled || readOnly}
-          _hover={{ bg: "bg.hover", borderColor: "border.accent-light" }}
-          _active={{ bg: "bg.active", borderColor: "border.accent-light" }}
-          _focusVisible={{ borderColor: "border.accent-light", outline: "none", boxShadow: "none" }}
           onClick={() => run(option.id)}
         >
           {option.name}

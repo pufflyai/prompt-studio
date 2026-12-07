@@ -1,7 +1,9 @@
-import { Box, Input, Textarea } from "@chakra-ui/react";
+import { Input } from "@ui-sdk/react/input";
+import { Textarea } from "@ui-sdk/react/textarea";
 import { useEffect, useRef, useState } from "react";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
+import "./text-field-editor.css";
 
 interface HorizontalTextInputProps {
   id: string;
@@ -102,9 +104,8 @@ export const HorizontalTextInput = (props: HorizontalTextInputProps) => {
               aria-label={name}
               className="nodrag"
               readOnly={readOnly}
-              flex="1"
-              maxW="12.5rem"
-              size={size}
+              style={{ flex: 1, maxWidth: "12.5rem" }}
+              data-size={size}
               type="text"
               placeholder={hideLabel ? name : undefined}
               value={value}
@@ -118,24 +119,7 @@ export const HorizontalTextInput = (props: HorizontalTextInputProps) => {
             />
           </div>
         ) : (
-          <Box
-            position="absolute"
-            top="0"
-            left="0"
-            right="0"
-            zIndex="10"
-            bg="bg"
-            borderWidth="1px"
-            borderStyle="solid"
-            borderColor="border"
-            borderRadius="lg"
-            p="2"
-            transition="border-color 0.2s ease-in-out"
-            boxShadow="none"
-            _hover={{ borderColor: "border.accent-light" }}
-            _active={{ borderColor: "border.accent-light" }}
-            _focusWithin={{ borderColor: "border.accent-light", boxShadow: "none" }}
-          >
+          <div className="pstdio-expanded-text-field">
             {!hideLabel && (
               <div style={{ marginBottom: "var(--pstdio-space-lg)" }}>
                 <ParamEditorLabel name={name} description={description} />
@@ -145,18 +129,17 @@ export const HorizontalTextInput = (props: HorizontalTextInputProps) => {
               aria-label={name}
               className="nodrag"
               readOnly={readOnly}
-              width="100%"
-              size={size}
+              style={{ width: "100%", resize: "vertical" }}
+              data-size={size}
               placeholder={hideLabel ? name : undefined}
               value={value}
               onChange={(e) => handleChange(e.target.value)}
               onBlur={handleBlur}
               onKeyDown={handleKeyDown}
               rows={3}
-              resize="vertical"
               autoFocus
             />
-          </Box>
+          </div>
         )}
       </div>
     </div>

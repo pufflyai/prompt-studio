@@ -1,0 +1,28 @@
+.pstdio-expanded-text-field {
+  position: absolute;
+  z-index: 10;
+  inset: 0 0 auto;
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  padding: var(--pstdio-space-xs);
+  background: var(--ui-background);
+  transition: border-color 200ms ease-in-out;
+}
+
+.pstdio-expanded-text-field:is(:hover, :focus-within) {
+  border-color: var(--ui-ring);
+}
+
+.pstdio-markdown-field {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 7rem;
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pstdio-expanded-text-field {
+    transition: none;
+  }
+}

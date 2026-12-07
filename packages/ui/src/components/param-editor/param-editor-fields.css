@@ -1,0 +1,60 @@
+.pstdio-param-section-title,
+.pstdio-param-field-label {
+  display: block;
+  overflow: hidden;
+  font-weight: var(--pstdio-font-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstdio-param-section-description {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-caption);
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.pstdio-param-field-label {
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-label);
+}
+
+.pstdio-param-field-label[data-compact] {
+  font-size: var(--pstdio-font-caption);
+  letter-spacing: var(--pstdio-letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+.pstdio-param-field-description {
+  flex: none;
+  color: var(--ui-muted-foreground);
+}
+
+.pstdio-param-section-trigger[data-slot="button"] {
+  justify-content: space-between;
+  inline-size: 100%;
+  block-size: auto;
+  min-block-size: 2.25rem;
+  padding: var(--pstdio-space-xs) var(--pstdio-space-sm);
+  border: 0;
+  border-radius: 0;
+}
+
+.pstdio-param-section-trigger[data-slot="button"] > svg {
+  flex: none;
+  color: var(--ui-muted-foreground);
+  transition: transform 120ms ease;
+}
+
+.pstdio-param-section-trigger[aria-expanded="false"] > svg {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pstdio-param-section-trigger[data-slot="button"] > svg {
+    transition: none;
+  }
+}

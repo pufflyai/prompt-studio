@@ -1,4 +1,5 @@
-import { Input, Textarea } from "@chakra-ui/react";
+import { Input } from "@ui-sdk/react/input";
+import { Textarea } from "@ui-sdk/react/textarea";
 import { useEffect, useRef, useState } from "react";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
@@ -115,9 +116,8 @@ export const TextInput = (props: TextInputProps) => {
             aria-label={name}
             className="nodrag"
             readOnly={readOnly}
-            flex="1"
-            maxW="12.5rem"
-            size={size}
+            style={{ flex: 1, maxWidth: "12.5rem" }}
+            data-size={size}
             type="text"
             placeholder={hideLabel ? name : undefined}
             value={value}
@@ -142,8 +142,8 @@ export const TextInput = (props: TextInputProps) => {
               aria-label={name}
               className="nodrag"
               readOnly={readOnly}
-              width="100%"
-              size={size}
+              style={{ width: "100%" }}
+              data-size={size}
               type="text"
               placeholder={hideLabel ? name : undefined}
               value={value}
@@ -160,14 +160,13 @@ export const TextInput = (props: TextInputProps) => {
               aria-label={name}
               className="nodrag"
               readOnly={readOnly}
-              width="100%"
-              size={size}
+              style={{ width: "100%", resize: "vertical" }}
+              data-size={size}
               placeholder={hideLabel ? name : undefined}
               value={value}
               onChange={(e) => handleChange(e.target.value)}
               onBlur={handleBlur}
               rows={3}
-              resize="vertical"
             />
           )}
         </div>

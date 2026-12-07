@@ -1,8 +1,9 @@
-import { Box, Input } from "@chakra-ui/react";
+import { Input } from "@ui-sdk/react/input";
 import { useEffect, useState } from "react";
 import { LazyMarkdownEditor } from "@/components/rich-text/lazy-markdown-editor";
 import { ParamEditorFieldLabel } from "../param-editor-field-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
+import "./text-field-editor.css";
 
 interface MarkdownInputProps {
   id: string;
@@ -41,7 +42,7 @@ export const MarkdownInput = (props: MarkdownInputProps) => {
   };
 
   const editor = (editorValue: string) => (
-    <Box borderWidth="1px" borderColor="border" borderRadius="xs" minH="7rem" minW="0" overflow="visible" width="full">
+    <div className="pstdio-markdown-field">
       <LazyMarkdownEditor
         defaultState={editorValue}
         isEditable={!readOnly}
@@ -49,7 +50,7 @@ export const MarkdownInput = (props: MarkdownInputProps) => {
         scrollable={false}
         onChange={commit}
       />
-    </Box>
+    </div>
   );
   const label = <ParamEditorFieldLabel name={name} description={description} />;
 
@@ -69,10 +70,10 @@ export const MarkdownInput = (props: MarkdownInputProps) => {
         <div style={{ position: "relative", minHeight: "2rem" }}>
           {!isExpanded ? (
             <Input
+              aria-label={name}
               className="nodrag"
-              flex="1"
-              maxW="12.5rem"
-              size={size}
+              style={{ flex: 1, maxWidth: "12.5rem" }}
+              data-size={size}
               type="text"
               placeholder={name}
               value={value}
@@ -82,20 +83,9 @@ export const MarkdownInput = (props: MarkdownInputProps) => {
               onChange={(event) => commit(event.target.value)}
             />
           ) : (
-            <Box
-              position="absolute"
-              top="0"
-              left="0"
-              right="0"
-              zIndex="10"
-              bg="bg"
-              borderWidth="1px"
-              borderColor="border"
-              borderRadius="lg"
-              p="2"
-              transition="border-color 0.2s ease-in-out"
-              _hover={{ borderColor: "border.accent-light" }}
-              _focusWithin={{ borderColor: "border.accent-light" }}
+            // biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the expanded editor from any of its controls.
+            <div
+              className="pstdio-expanded-text-field"
               onKeyDown={(event) => {
                 if (event.key === "Escape") {
                   setIsExpanded(false);
@@ -104,7 +94,7 @@ export const MarkdownInput = (props: MarkdownInputProps) => {
               }}
             >
               {editor(value)}
-            </Box>
+            </div>
           )}
         </div>
       </div>

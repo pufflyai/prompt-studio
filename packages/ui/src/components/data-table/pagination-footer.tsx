@@ -88,9 +88,16 @@ export function PaginationFooter(props: PaginationFooterProps) {
           min={1}
           max={totalPages}
           value={pageIndex + 1}
-          onValueChange={(value) => onPageChange(Math.min(totalPages, Math.max(1, value ?? 1)) - 1)}
+          onValueChange={(value) => onPageChange(Math.min(totalPages, Math.max(1, Math.trunc(value ?? 1))) - 1)}
         >
-          <NumberInputControl aria-label="Page number" className="nodrag" />
+          <NumberInputControl
+            role="spinbutton"
+            aria-label="Page number"
+            aria-valuemin={1}
+            aria-valuemax={totalPages}
+            aria-valuenow={pageIndex + 1}
+            className="nodrag"
+          />
           <div className="pstdio-data-table-page-stepper">
             <NumberInputIncrement aria-label="Next page">
               <ChevronUp size={12} aria-hidden />

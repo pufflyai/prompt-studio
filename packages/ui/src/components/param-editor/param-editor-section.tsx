@@ -1,8 +1,10 @@
-import { Button, Collapsible, Icon, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { Collapsible, CollapsiblePanel } from "@ui-sdk/react/collapsible";
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorRow } from "./param-editor-row";
+import "./param-editor-fields.css";
 
 interface ParamEditorSectionProps {
   title?: string;
@@ -26,14 +28,8 @@ const ParamEditorSectionTitle = (props: { title: string; description?: string })
 
   return (
     <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0, textAlign: "left" }}>
-      <Text textStyle="label/M/medium" color="fg" truncate>
-        {title}
-      </Text>
-      {description ? (
-        <Text textStyle="label/XS/regular" color="fg.muted" lineClamp={2}>
-          {description}
-        </Text>
-      ) : null}
+      <span className="pstdio-param-section-title">{title}</span>
+      {description ? <span className="pstdio-param-section-description">{description}</span> : null}
     </div>
   );
 };
@@ -43,9 +39,10 @@ const ParamEditorSectionHeader = (props: {
   description?: string;
   open: boolean;
   collapsible?: boolean;
+  contentId: string;
   onToggle: () => void;
 }) => {
-  const { title, description, open, collapsible, onToggle } = props;
+  const { title, description, open, collapsible, contentId, onToggle } = props;
 
   if (!collapsible) {
     return (
@@ -66,28 +63,15 @@ const ParamEditorSectionHeader = (props: {
 
   return (
     <Button
+      className="pstdio-param-section-trigger"
+      aria-controls={contentId}
       aria-expanded={open}
-      borderRadius="0"
-      height="auto"
-      justifyContent="space-between"
-      minHeight="2.25rem"
       onClick={onToggle}
-      px="sm"
-      py="xs"
-      size="xs"
-      variant="ghost"
-      width="full"
-      _expanded={{ bg: "transparent" }}
+      data-size="xs"
+      data-variant="ghost"
     >
       <ParamEditorSectionTitle title={title} description={description} />
-      <Icon
-        as={ChevronDown}
-        boxSize="14px"
-        color="fg.muted"
-        flexShrink={0}
-        transform={open ? "rotate(0deg)" : "rotate(-90deg)"}
-        transition="transform 120ms ease"
-      />
+      <ChevronDown size={14} aria-hidden />
     </Button>
   );
 };
@@ -95,11 +79,10 @@ const ParamEditorSectionHeader = (props: {
 const ParamEditorSectionBody = (props: Omit<ParamEditorSectionProps, "title" | "description" | "collapsible">) => {
   const { params, defaultValues, onChange, onOpenResource, readOnly, fullWidth, defaultCollapsed, isFirst, variant } =
     props;
-  let sectionPadding = defaultCollapsed || isFirst ? "2xs" : "xs";
-  if (variant === "small") sectionPadding = "none";
+  const sectionPadding = defaultCollapsed || isFirst ? "var(--pstdio-space-2xs)" : "var(--pstdio-space-xs)";
 
   return (
-    <Stack gap="0" py={sectionPadding}>
+    <div className="pstdio-stack" style={{ gap: 0, paddingBlock: variant === "small" ? 0 : sectionPadding }}>
       {params.map((param) => (
         <ParamEditorRow
           key={param.id}
@@ -113,7 +96,7 @@ const ParamEditorSectionBody = (props: Omit<ParamEditorSectionProps, "title" | "
           variant={variant}
         />
       ))}
-    </Stack>
+    </div>
   );
 };
 
@@ -132,6 +115,7 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
     isFirst = false,
     variant = "default",
   } = props;
+  const contentId = useId();
   const [open, setOpen] = useState(!defaultCollapsed);
   const hasTitle = Boolean(title);
   const canCollapse = Boolean(hasTitle && collapsible);
@@ -154,11 +138,12 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
           description={description}
           open={contentOpen}
           collapsible={canCollapse}
+          contentId={contentId}
           onToggle={() => setOpen((current) => !current)}
         />
       ) : null}
-      <Collapsible.Root open={contentOpen}>
-        <Collapsible.Content>
+      <Collapsible open={contentOpen}>
+        <CollapsiblePanel id={contentId} keepMounted>
           <ParamEditorSectionBody
             params={params}
             defaultValues={defaultValues}
@@ -171,8 +156,8 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
             isFirst={isFirst}
             variant={variant}
           />
-        </Collapsible.Content>
-      </Collapsible.Root>
+        </CollapsiblePanel>
+      </Collapsible>
     </section>
   );
 };
