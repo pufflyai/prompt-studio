@@ -1,4 +1,4 @@
-import { mkdir, rename, rm, rmdir, stat } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type { AssetOwner, AssetReference } from "pstdio-api-contracts";
 import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
@@ -11,6 +11,7 @@ import {
 } from "pstdio-extensions";
 import type { createAssetTransferService } from "../asset-transfer-service";
 import { blobHash } from "./file-state";
+import { isLocalOnlyName } from "./file-tree";
 
 export interface FileIdentity {
   kind: "file" | "directory" | null;
@@ -76,6 +77,18 @@ export const createFileProjectionIO = (input: {
   };
   const unchanged = async (path: string, expected: FileIdentity) =>
     sameFile((await source(path)) ?? absentFile, expected);
+  // Local-only entries never sync, so nothing else would ever remove them and the folder could not go.
+  const removeFolder = async (path: string) => {
+    for (const name of await readdir(path))
+      if (isLocalOnlyName(name)) await rm(join(path, name), { recursive: true, force: true });
+    try {
+      await rmdir(path);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOTEMPTY") return false;
+      throw error;
+    }
+  };
   const clearOldKind = async (
     path: string,
     target: FileIdentity,
@@ -89,14 +102,7 @@ export const createFileProjectionIO = (input: {
     const parentWrite = input.onWrite && observeArtifactParentWrite(join(input.root, path));
     if (expected.kind === "file") {
       await rm(removal.operationPath, { recursive: true, force: true });
-    } else {
-      try {
-        await rmdir(removal.operationPath);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOTEMPTY") return false;
-        throw error;
-      }
-    }
+    } else if (!(await removeFolder(removal.operationPath))) return false;
     if (parentWrite) parentWrites.push(parentWrite());
     return true;
   };

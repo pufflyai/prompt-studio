@@ -34,10 +34,7 @@ export interface ProjectSyncStatus {
   pendingItems?: number;
   /** Verified sync documents, including their required files. Total is null until every directory is known. */
   download?: { completed: number; total: number | null };
-  /**
-   * Folder capture, download and restore progress, separate from records: records can be
-   * ready while folder bytes are still pending. Absent until this project connects to Cloud.
-   */
+  /** @deprecated Folder copies were removed; this is never set. */
   folder?: ProjectFolderRecoveryStatus;
   /** Independent data owners, pending internal work and recent file transfers. */
   sources?: ProjectSyncSource[];

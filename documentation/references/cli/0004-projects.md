@@ -16,12 +16,6 @@ pst projects bind <project-id> --environment <environment-id> --name <name> --pa
 pst projects recovery-points <project-id>   # on main
 pst projects restore <project-id> --hours <1|12|24> --captured-at <time> [--extension-id <extension-id>]   # on main
 pst projects returned-changes <project-id> [apply|discard|dismiss]   # unreleased
-pst projects folder sources <project-id>   # unreleased
-pst projects folder status <project-id>    # unreleased
-pst projects folder capture <project-id>   # unreleased
-pst projects folder download <project-id> --device <device-id> --source <source-id> [--no-wait]   # unreleased
-pst projects folder restore <project-id> --device <device-id> --source <source-id> --path <new-folder> [--no-wait]   # unreleased
-pst projects folder cancel <project-id>    # unreleased
 ```
 
 `create` uses the current directory and its folder name unless you pass `--path` or a name. Git is optional. Numeric and Unicode folder names work. Choosing the same folder again, including through a symlink, opens its existing project. Choosing a child folder creates a separate project, even inside a Git repository.
@@ -54,16 +48,6 @@ Run `pst projects <command> --help` for current options.
 `recovery-points` and `restore` are on `main` and first ship in 0.46.0. `recovery-points` prints this device's recovery points for a cloud project as JSON, with each point's period, capture time and restorable extensions. `restore` writes the difference to one of those points as a normal edit, so it syncs to your other devices. Pass the exact `capturedAt` from the list. See [Restore project data](../../guides/concepts/0006-restore-project-data.md).
 
 `returned-changes` is unreleased. Without an action it lists the changes this device made while signed out of a cloud project's account, and this device's changes that Cloud replaced because another device changed them first. A large return after signing out waits on this device: `apply` uploads it, keeping fields other devices changed meanwhile, and `discard` drops it and shows Cloud's copy. `dismiss` clears the replaced list. See [ADR 0139](../../adrs/0139-devices-that-return-never-override-in-sync-devices.md).
-
-`projects folder` is unreleased and works on macOS and Linux. It recovers a cloud project's folder from a copy that one of your devices captured, without a Git host or the source device online. Each device whose folder has a root `.pstignore` captures it under that file and uploads an encrypted copy; a folder without one is not copied. Your other devices download every completed copy automatically.
-
-- `sources` prints the copies as JSON: device, source, original folder, capture times, included files and bytes, the applied `.pstignore`, Git state, and whether every byte is already on this device (`available`).
-- `restore` creates the new folder. The path must not exist, not even as an empty folder, and its parent must exist. The copy is downloaded first if needed, written into a hidden sibling staging folder, verified and then moved into place with a rename that refuses an existing folder. If something creates the folder meanwhile, the restore fails and that folder stays unchanged. The restored folder becomes the project's folder through the normal attach flow, unless the project already has a folder on this device. A relative `--path` is resolved from your current folder. Restored hooks, scripts and automations are not run, and the folder's own extensions stay disabled until you enable them. Working Git administration that lived outside the source folder is rebuilt under `.pstdio/recovery/`, which Git ignores. Git links to administration that was not restored are left out, so the restored folder never changes another repository on this computer. Restored files keep permission bits only. A restored folder that became the project's folder is captured at once and uploaded as this device's own copy when it has a root `.pstignore` (copies taken before PS-1130 may restore without one and are then not copied again); the source device's copy stays listed and restorable.
-- `download` and `restore` wait and print progress to stderr, then print the same JSON as `status` and the project's sync status. A failed or cancelled operation exits with status 1 and prints its error code and message. Ctrl-C cancels it and removes only its staging folder. Pass `--no-wait` to return immediately.
-- `capture` captures this device's folder now. `cancel` stops a running download or restore.
-
-The device must have connected to Cloud once since Prompt Studio started, so it can unlock its private copies.
-
 
 Cloud JSON listing retains `account` and `membershipKnown`. When `membershipKnown` is false, `presence: "unknown"` on a locally listed copy means its Cloud membership has not been established. Projects recorded as local on this device still show `presence: "local"`. When membership is unknown, empty Cloud and deletion arrays are incomplete. Use `list --team <team-account-id>` to verify a team project’s presence. `delete-cloud --confirm` requires a signed-in catalog account and pins the deletion to it.
 
@@ -106,4 +90,4 @@ Use `pst teams members <team-account-id>` to get the stable recipient ID, then `
 
 Use `pst teams answer-ownership <team-account-id> <offer-id> accept` as the recipient, or substitute `decline`. The owner uses `cancel` to close the pending offer before starting another. After acceptance, the former owner can run `pst teams leave <team-account-id>`.
 
-*Updated at: 2026-11-24*
+*Updated at: 2026-12-07*

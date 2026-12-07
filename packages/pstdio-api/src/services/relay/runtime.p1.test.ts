@@ -215,9 +215,11 @@ test("a queued relay refresh cannot recreate a copy removed while identity refre
   const entered = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
   let stale: Promise<void> | undefined;
+  // The project information owner runs only while the copy holds a relay connection.
+  const connected = async () => (await relay.status(project.id)).sources?.[0]?.canRetry;
   try {
     await relay.update([config]);
-    expect(relay.folders(project.id)).toBeDefined();
+    expect(await connected()).toBe(true);
     await relay.withdraw(project.id);
     app.deps.projectService.work.hide(project.id);
     await copies.write({ ...copy, phase: "removing" });
@@ -232,11 +234,11 @@ test("a queued relay refresh cannot recreate a copy removed while identity refre
     app.deps.projectService.work.release(project.id);
     resume.resolve();
     await stale;
-    expect(relay.folders(project.id)).toBeUndefined();
+    expect(await connected()).toBe(false);
     history.refreshIdentity = original;
     await copies.write({ ...copy, phase: "downloading" });
     await relay.update([config]);
-    expect(relay.folders(project.id)).toBeDefined();
+    expect(await connected()).toBe(true);
   } finally {
     resume.resolve();
     await stale?.catch(() => {});

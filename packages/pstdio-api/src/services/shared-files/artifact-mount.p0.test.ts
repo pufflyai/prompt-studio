@@ -335,3 +335,28 @@ test("shared projection preserves an outside parent change during placement look
   expect(edited).toBe(true);
   expect(ledger.dropEchoes([folder, child], options)).toEqual([folder]);
 });
+
+test("dependency and version-control folders stay on this device instead of syncing", async () => {
+  const f = await fixture();
+  const mount = f.mount();
+  await mount.writeText("keep.md", "synced");
+  for (const path of ["node_modules/pkg/index.js", ".git/HEAD", "nested/node_modules/dep.js", ".DS_Store"]) {
+    await mkdir(dirname(f.pathFor(`documents/${path}`)), { recursive: true });
+    await writeFile(f.pathFor(`documents/${path}`), "local only");
+  }
+  await f.mount().refresh();
+  const ids = (await f.storage.records.list()).filter((record) => !record.deleted).map((record) => record.recordId);
+  expect(ids).toContain(f.recordId("documents/keep.md"));
+  expect(ids).toContain(f.recordId("documents/nested"));
+  expect(ids.filter((id) => /node_modules|\.git|\.DS_Store/.test(id))).toEqual([]);
+  await expectRejection(mount.writeText("node_modules/pkg/index.js", "synced")).toThrow("does not sync");
+  await expectRejection(mount.writeText("Node_Modules/pkg/index.js", "synced")).toThrow("does not sync");
+  expect(await mount.exists("node_modules/pkg/index.js")).toBe(false);
+  // A synced folder with local-only entries inside can still be deleted.
+  await mount.writeText("sales/q3.json", "{}");
+  await writeFile(f.pathFor("documents/sales/.DS_Store"), "finder");
+  await mkdir(f.pathFor("documents/sales/node_modules/dep"), { recursive: true });
+  await mount.refresh();
+  await mount.delete("sales");
+  expect(await mount.exists("sales")).toBe(false);
+});

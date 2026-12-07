@@ -2,11 +2,11 @@ import { dlopen, ptr, toArrayBuffer } from "bun:ffi";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { getSystemErrorName } from "node:util";
-import { supportsNativeRecovery } from "./platform";
+import { supportsNativeFolderPublish } from "./native-folder-platform";
 
 const component = (name: string) => {
   if (!name || name === "." || name === ".." || name.includes("/") || name.includes("\0"))
-    throw new Error("Recovery publication requires one directory entry");
+    throw new Error("Native publication requires one directory entry");
   return Buffer.from(`${name}\0`);
 };
 
@@ -23,14 +23,14 @@ const loadLibrary = (darwin: boolean) =>
  * replace a destination created in between, so there is no weaker fallback.
  * `parent` must still be the directory identified by `identity` when it is opened.
  */
-export const publishRecoveryStaging = async (input: {
+export const publishNativeFolder = async (input: {
   parent: string;
   identity: { dev: bigint; ino: bigint };
   from: string;
   to: string;
 }) => {
-  if (!supportsNativeRecovery())
-    throw Object.assign(new Error("Restoring a folder is not supported on this platform yet"), {
+  if (!supportsNativeFolderPublish())
+    throw Object.assign(new Error("Native folder publication is not supported on this platform"), {
       code: "ENOTSUP",
     });
   const darwin = process.platform === "darwin";

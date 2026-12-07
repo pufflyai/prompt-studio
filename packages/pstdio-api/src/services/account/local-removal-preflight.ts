@@ -14,11 +14,9 @@ const uploadState = (
   const uploading = status?.sources?.some((source) =>
     source.files.some((file) => file.direction === "upload" && file.status !== "completed"),
   );
-  const capture = status?.folder?.capture.state;
-  if (capture === "running" || capture === "pending") return "pending";
   if (uploading || (status?.pendingItems ?? 0) > 0 || returned === "pending") return "pending";
   // Record sync cannot certify untracked or excluded bytes in a folder or provider workspace.
-  if (cleanup.removesManagedFolder || cleanup.providerWorkspaceCount || capture === "needs-attention") return "unknown";
+  if (cleanup.removesManagedFolder || cleanup.providerWorkspaceCount) return "unknown";
   if (returned === "verified" && online && status?.state === "synced" && status.offlineReady) return "verified";
   return "unknown";
 };

@@ -3,24 +3,24 @@ import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expectRejection } from "../../test-utils/expect-rejection";
-import { nativeRecoverySupported } from "./native-recovery.fixture";
-import { publishRecoveryStaging } from "./publish-posix";
+import { supportsNativeFolderPublish } from "./native-folder-platform";
+import { publishNativeFolder } from "./publish-posix";
 
-const test = baseTest.skipIf(!nativeRecoverySupported);
+const test = baseTest.skipIf(!supportsNativeFolderPublish());
 
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
 const fixture = async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "recovery-publish-")));
+  const root = await realpath(await mkdtemp(join(tmpdir(), "native-publish-")));
   roots.push(root);
   await mkdir(join(root, "staging"));
   await writeFile(join(root, "staging", "file"), "restored");
   const { dev, ino } = await stat(root, { bigint: true });
   return {
     root,
-    publish: (to: string) => publishRecoveryStaging({ parent: root, identity: { dev, ino }, from: "staging", to }),
+    publish: (to: string) => publishNativeFolder({ parent: root, identity: { dev, ino }, from: "staging", to }),
   };
 };
 
@@ -46,7 +46,7 @@ test("publication refuses a parent folder that was replaced after it was checked
   const { root } = await fixture();
   const other = await stat(tmpdir(), { bigint: true });
   await expectRejection(
-    publishRecoveryStaging({ parent: root, identity: { dev: other.dev, ino: other.ino }, from: "staging", to: "x" }),
+    publishNativeFolder({ parent: root, identity: { dev: other.dev, ino: other.ino }, from: "staging", to: "x" }),
   ).toThrow("moved");
   expect((await readdir(root)).sort()).toEqual(["staging"]);
 });

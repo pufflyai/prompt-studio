@@ -10,7 +10,6 @@ import { documentPeer } from "../../features/extensions/publication/document-pee
 import { createTestApp } from "../../test-utils/create-test-app";
 import { startCoreDocumentSync } from "../relay/core-documents";
 import { startCoreRecordSync } from "../relay/core-records";
-import { startFolderRecovery } from "../relay/folder-recovery";
 import { projectOwnerProgress, readOwnerStatus } from "../relay/project-owner-progress";
 import { createProjectSyncRetry } from "../relay/project-sync-retry";
 import { startPublishedExtensions } from "../relay/publications";
@@ -81,13 +80,11 @@ const createSourceRelay = (origin: string, sources: ReturnType<typeof sourceTraf
 
 export const createDownloadSourcesFixture = async ({
   stored = true,
-  failedFolder = false,
   afterStatus,
   beforeLiveAccess,
   publications = false,
 }: {
   stored?: boolean;
-  failedFolder?: boolean;
   afterStatus?: () => Promise<void>;
   beforeLiveAccess?: () => Promise<void>;
   publications?: boolean;
@@ -122,18 +119,10 @@ export const createDownloadSourcesFixture = async ({
     });
     const coreId = await space.documentId(JSON.stringify([coreOwnerId, projectInfoDocumentId]));
     const activityId = await space.documentId(extensionTransportName(resourceActivityOwnerId, "owner"));
-    const personal = await createSyncSpace({
-      projectId: id,
-      spaceOwner: "alice",
-      keys: [{ generation: 1, secret: "B".repeat(43) }],
-    });
-    const folderId = await personal.documentId(JSON.stringify(["pstdio.folder-recovery", "catalog-v1"]));
     const traffic = {
       core: sourceTraffic(coreId),
       activity: sourceTraffic(activityId, "Activity unavailable"),
-      folder: sourceTraffic(folderId, failedFolder ? "Folder catalog unavailable" : undefined),
     };
-    let folderRetries = 0;
     const relay = createSourceRelay(peer.origin, Object.values(traffic));
     resources.push(() => relay.stop(true));
     const access = async () => ({ token: "device", expiresAt: new Date(Date.now() + 60_000).toISOString() });
@@ -177,11 +166,6 @@ export const createDownloadSourcesFixture = async ({
       activity.close();
       await activity.done;
     });
-    const folder = startFolderRecovery({ config, deps: host.deps, access, live, signal: controller.signal });
-    resources.push(async () => {
-      folder.close();
-      await folder.done;
-    });
     const publication = publications
       ? startPublishedExtensions({ config, deps: host.deps, access, live, signal: controller.signal })
       : undefined;
@@ -198,22 +182,6 @@ export const createDownloadSourcesFixture = async ({
         activity: { get: () => activity },
         publications: { get: () => publication },
       },
-      folders: {
-        get: () => ({
-          ...folder,
-          retry() {
-            folderRetries++;
-            return folder.retry();
-          },
-          prepareRetry() {
-            const retry = folder.prepareRetry();
-            return () => {
-              folderRetries++;
-              return retry();
-            };
-          },
-        }),
-      },
       extensions: new Map(),
     });
     host.deps.accountService.start(
@@ -224,7 +192,6 @@ export const createDownloadSourcesFixture = async ({
           await Promise.all([core, publication, undefined, activity].map(readOwnerStatus)),
           [],
           [],
-          await folder.folder(),
         ),
       async () => {},
       afterStatus
@@ -245,7 +212,6 @@ export const createDownloadSourcesFixture = async ({
     const close = async () => {
       traffic.core.finish.resolve();
       traffic.activity.finish.resolve();
-      traffic.folder.finish.resolve();
       await dispose();
     };
     await host.deps.projectService.create({ id, name: "Mixed source download" });
@@ -269,15 +235,11 @@ export const createDownloadSourcesFixture = async ({
       traffic,
       core,
       activity,
-      folder,
       publication,
       live,
       api,
       retry,
       close,
-      get folderRetries() {
-        return folderRetries;
-      },
       get selections() {
         return selections;
       },
