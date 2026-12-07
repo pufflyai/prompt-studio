@@ -1,4 +1,4 @@
-import { Button } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { AlertMessage } from "./alert";
 
@@ -37,18 +37,18 @@ export const UnresolvedSubmission = (props: UnresolvedSubmissionProps) => {
     <AlertMessage status="warning" title={submission.message} compact>
       <p>The draft is available. Inspect your resources before starting another submission.</p>
       <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
-        <Button size="xs" onClick={onInspect ?? onClose}>
+        <Button data-size="xs" onClick={onInspect ?? onClose}>
           Inspect resources
         </Button>
-        <Button size="xs" onClick={() => void submission.recovery.copyDraft().catch(() => setCopyError(true))}>
+        <Button data-size="xs" onClick={() => void submission.recovery.copyDraft().catch(() => setCopyError(true))}>
           Copy draft
         </Button>
-        <Button size="xs" onClick={dismiss}>
+        <Button data-size="xs" onClick={dismiss}>
           Dismiss
         </Button>
         <Button
-          size="xs"
-          variant="destructive"
+          data-size="xs"
+          data-variant="destructive"
           onClick={() => {
             submission.recovery.discard();
             onDiscard();

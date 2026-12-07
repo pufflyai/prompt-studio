@@ -1,0 +1,29 @@
+.pstdio-content-placeholder {
+  display: flex;
+  inline-size: 100%;
+  background-clip: padding-box;
+}
+
+.pstdio-content-placeholder-label {
+  padding: var(--pstdio-space-sm);
+}
+
+.pstdio-content-placeholder-label > p {
+  margin: 0;
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-small);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pstdio-content-placeholder.pstdio-render-fallback {
+  align-items: center;
+  justify-content: center;
+  block-size: 100%;
+  padding: var(--pstdio-space-md);
+}
+
+.pstdio-render-fallback > .pstdio-alert {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}

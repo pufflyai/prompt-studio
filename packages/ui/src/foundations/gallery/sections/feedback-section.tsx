@@ -55,7 +55,7 @@ export const FeedbackSection = () => {
       </GalleryCard>
 
       <GalleryCard title="Placeholder" names={["ContentPlaceholder"]}>
-        <ContentPlaceholder height="120px" width="100%" />
+        <ContentPlaceholder style={{ height: "120px" }} />
       </GalleryCard>
 
       <GalleryCard title="Cards" names={["InfoCard", "SimpleCard"]} gridColumn={{ base: "auto", xl: "span 2" }}>

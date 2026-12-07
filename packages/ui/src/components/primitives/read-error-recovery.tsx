@@ -1,4 +1,4 @@
-import { Button } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { ActionErrorSlot } from "./action-error-slot";
 import { AlertMessage } from "./alert";
@@ -16,8 +16,8 @@ export const ReadErrorRecovery = ({ title, error, retry, retryLabel = "Retry" }:
   return (
     <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", alignItems: "start", width: "100%" }}>
       <Button
-        size="xs"
-        variant="outline"
+        data-size="xs"
+        data-variant="outline"
         onClick={() => {
           setAttempt((value) => value + 1);
           retry();

@@ -1,4 +1,4 @@
-import { AbsoluteCenter, Button, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 import { AlertMessage } from "@/components/primitives/alert";
@@ -62,16 +62,20 @@ export const ErrorFallback = (props: ErrorFallbackProps) => {
   const { error, label, onReset } = props;
 
   return (
-    <ContentPlaceholder height="100%" width="100%">
-      <AbsoluteCenter>
-        <AlertMessage
-          status="error"
-          title={<Text textStyle="paragraph/M/medium">{label ?? "Something went wrong"}</Text>}
-          endElement={onReset ? <Button onClick={onReset}>Try again</Button> : undefined}
-        >
-          {error.message || "An unexpected error occurred while rendering this section."}
-        </AlertMessage>
-      </AbsoluteCenter>
+    <ContentPlaceholder className="pstdio-render-fallback">
+      <AlertMessage
+        status="error"
+        title={label ?? "Something went wrong"}
+        endElement={
+          onReset ? (
+            <Button data-variant="ghost" data-size="2xs" onClick={onReset}>
+              Try again
+            </Button>
+          ) : undefined
+        }
+      >
+        {error.message || "An unexpected error occurred while rendering this section."}
+      </AlertMessage>
     </ContentPlaceholder>
   );
 };
