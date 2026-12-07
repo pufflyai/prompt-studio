@@ -1,8 +1,8 @@
 import { EmptyState, PopoverHeader, ScrollArea } from "@pstdio/ui";
 import { Button } from "@ui-sdk/react/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/react/popover";
 import { Pause, Play, Square } from "lucide-react";
-import type { ReactElement } from "react";
+import { type ReactElement, useId } from "react";
 import type { AutoBuildButtonProps } from "./auto-build-button";
 import { AutoBuildHelp } from "./auto-build-help";
 import { AutoBuildRequests } from "./auto-build-requests";
@@ -49,6 +49,7 @@ interface AutoBuildActivityProps
 
 export function AutoBuildActivity(props: AutoBuildActivityProps) {
   const { open, trigger, onOpenChange, paused, t } = props;
+  const activityLabelId = useId();
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger render={trigger} />
@@ -56,16 +57,19 @@ export function AutoBuildActivity(props: AutoBuildActivityProps) {
         side="bottom"
         align="end"
         initialFocus="content"
-        aria-label="Auto Build activity"
+        aria-labelledby={activityLabelId}
         className="planner-auto-build-popover"
       >
+        <span id={activityLabelId} hidden>
+          Auto Build activity
+        </span>
         <PopoverHeader
           icon={<Play />}
           title={
-            <span>
+            <PopoverTitle>
               {t("timeline.autoBuild.start", "Auto Build")}
               {paused ? ` · ${t("timeline.autoBuild.paused", "Paused")}` : ""}
-            </span>
+            </PopoverTitle>
           }
           actions={<AutoBuildHelp t={t} />}
         />

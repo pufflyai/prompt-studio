@@ -70,7 +70,12 @@ export const PendingSend = {
     return (
       <div
         className="dashboard-stack"
-        style={{ gap: "var(--ui-spacing)", height: "100vh", padding: "var(--pstdio-space-lg)" }}
+        style={{
+          boxSizing: "border-box",
+          gap: "var(--ui-spacing)",
+          height: "100vh",
+          padding: "var(--pstdio-space-lg)",
+        }}
       >
         <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
           <SdkButton onClick={() => acknowledgement.resolve({})}>Accept send</SdkButton>

@@ -15,7 +15,13 @@ export const StickyFooter = () => {
   return (
     <div
       className="dashboard-stack"
-      style={{ gap: "var(--pstdio-space-lg)", height: "100%", minHeight: 0, padding: "var(--pstdio-space-xl)" }}
+      style={{
+        boxSizing: "border-box",
+        gap: "var(--pstdio-space-lg)",
+        height: "100%",
+        minHeight: 0,
+        padding: "var(--pstdio-space-xl)",
+      }}
     >
       <div style={{ display: "flex", gap: "var(--pstdio-space-md)" }}>
         <SdkButton data-size="xs" onClick={() => setError(true)}>

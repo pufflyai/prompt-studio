@@ -9,7 +9,7 @@ const page = (id: string) => ({ kind: "page" as const, extensionId: "preview", i
 
 export const PageReturn = () => {
   const [workbench] = useState(() => {
-    const w = createWorkbench();
+    const w = createWorkbench({ initialSidePanelMode: "closed" });
     w.modes.registerMode({ id: "project", chrome: { sidenav: "navigation" }, activate() {} });
     w.views.registerView({
       id: "navigation",
