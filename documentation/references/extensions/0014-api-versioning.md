@@ -622,4 +622,8 @@ Panel pages can set `main.fixedTabs` to keep their declared static slots open. E
 the additive API 0.6.3 step, after the released API 0.6.2 in 0.50.0. Older hosts ignore the folder and give the
 project a managed folder.
 
-*Updated at: 2026-12-01*
+## Folder copies deprecated (API 0.6.4)
+
+Cloud folder copies were removed. The `/client` folder copy methods and their contract types are deprecated and always reject. Nothing else changes, so existing `^0.6.0` ranges still load.
+
+*Updated at: 2026-12-07*
