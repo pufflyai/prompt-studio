@@ -24,10 +24,11 @@ export const ConversationContent = ({ children, className, ...props }: Conversat
   const { contentRef, scrollRef } = useStickToBottomContext();
   useConversationVisibility();
 
+  // Keep the viewport attributes used by the frozen streaming benchmark.
   return (
-    <div {...props} className={["pstdio-conversation-scroll", className].filter(Boolean).join(" ")}>
+    <div {...props} data-part="root" className={["pstdio-conversation-scroll", className].filter(Boolean).join(" ")}>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: The viewport receives native keyboard scrolling. */}
-      <div ref={scrollRef} data-conversation-viewport tabIndex={0}>
+      <div ref={scrollRef} data-part="viewport" data-conversation-viewport tabIndex={0}>
         {/* biome-ignore lint/a11y/useSemanticElements: Virtual transcript rows require a div measurement surface. */}
         <div ref={contentRef} className="pstdio-conversation-column" aria-live="polite" role="list">
           {children}

@@ -73,7 +73,7 @@ await runScenario("B4", (capture) =>
         await first.page.evaluate(() => {
           window.criticalStream.visible = false;
         });
-        const history = first.page.getByRole("log").locator("[data-conversation-viewport]");
+        const history = first.page.getByRole("log").locator(':scope > [data-part="root"] > [data-part="viewport"]');
         await history.evaluate((element) => {
           element.scrollTop = 0;
         });
