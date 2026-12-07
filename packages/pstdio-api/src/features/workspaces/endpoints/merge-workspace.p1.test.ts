@@ -663,6 +663,27 @@ test.each([
   expect(await readFile(join(repo, localPath), "utf8")).toBe("Keep this local file");
 });
 
+test.each([false, true])("protects only edited ignored metadata (edited=%s)", async (edited) => {
+  const { repo, workspace } = await newWorkspace(`ignored-metadata-${edited}`);
+  await writeFile(join(workspace.root_path, ".gitignore"), ".pstdio/\n");
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Ignore workspace metadata"]);
+  const configIgnore = join(workspace.root_path, ".pstdio", ".gitignore");
+  if (edited) await writeFile(configIgnore, "config.json\ncustom-local-drafts/\n");
+  expect(await git(workspace.root_path, ["status", "--porcelain"])).toBe("");
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    cleanup: edited ? { status: "failed", error: "The workspace has ignored files." } : { status: "succeeded" },
+    commitSha: await git(repo, ["rev-parse", "HEAD"]),
+  });
+  expect(existsSync(workspace.root_path)).toBe(edited);
+  if (edited) expect(await readFile(configIgnore, "utf8")).toContain("custom-local-drafts/");
+});
+
 test("preserves ordinary untracked drafts when repository status hides them", async () => {
   const { repo, workspace } = await newWorkspace("hidden-untracked-draft");
   await git(repo, ["config", "status.showUntrackedFiles", "no"]);
@@ -787,6 +808,39 @@ done
   expect((await handle.deps.workspaceService.get(workspace.id))?.deleted_at).toBeTruthy();
   expect(await git(repo, ["rev-parse", workspace.branch])).toBe(sourceSha);
 });
+
+test("restores the source ref if another checkout adopts it during branch deletion", async () => {
+  const { repo, workspace } = await newWorkspace("branch-adoption");
+  const other = join(root, "other-branch-adoption");
+  await git(repo, ["worktree", "add", "-b", "other-checkout", other]);
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+  await writeFile(
+    join(repo, ".git", "hooks", "reference-transaction"),
+    `#!/bin/sh
+[ "$1" = prepared ] || exit 0
+while read -r old new ref; do
+  [ "$old" = "${sourceSha}" ] && [ "$ref" = "refs/heads/${workspace.branch}" ] || continue
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+  git -C ${JSON.stringify(other)} switch ${workspace.branch}
+done
+`,
+    { mode: 0o755 },
+  );
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    cleanup: { status: "failed", error: expect.stringContaining("checked out") },
+    event: { status: "succeeded" },
+    commitSha: await git(repo, ["rev-parse", "HEAD"]),
+  });
+  expect(await git(other, ["symbolic-ref", "--short", "HEAD"])).toBe(workspace.branch);
+  expect(await git(other, ["rev-parse", "HEAD"])).toBe(sourceSha);
+}, 12_000);
 
 test("fences source deletion against a concurrent target ref update", async () => {
   const { repo, workspace } = await newWorkspace("guarded-source-delete");

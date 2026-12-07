@@ -39,6 +39,8 @@ const readConfig = async (path: string) => {
     return null;
   }
 };
+const generatedConfigGitignore = "config.json\n";
+
 const ensureConfigGitignore = async (dir: string) => {
   const path = join(dir, ".pstdio", ".gitignore");
   let content = "";
@@ -48,7 +50,7 @@ const ensureConfigGitignore = async (dir: string) => {
     if (!missing(error)) throw error;
   }
   if (!content.split(/\r?\n/).includes("config.json"))
-    await writeFile(path, `${content}${content && !content.endsWith("\n") ? "\n" : ""}config.json\n`);
+    await writeFile(path, `${content}${content && !content.endsWith("\n") ? "\n" : ""}${generatedConfigGitignore}`);
 };
 const canReplaceConfig = async (deps: ConfigDeps, base: Config, dir: string, workspaceId: string) => {
   const previous = base.workspace_id
@@ -130,4 +132,15 @@ export const isGeneratedWorkspaceConfig = async (
   const project = projectDir ? await readConfig(configPath(projectDir)) : null;
   const template = project?.project_id === projectId ? project : {};
   return isDeepStrictEqual(local, { ...template, project_id: projectId, workspace_id: workspaceId });
+};
+
+export const isGeneratedWorkspaceGitignore = async (workspaceDir: string) => {
+  const path = join(workspaceDir, ".pstdio", ".gitignore");
+  if (await findSymlink(dirname(path), path)) return false;
+  try {
+    return (await readFile(path, "utf8")) === generatedConfigGitignore;
+  } catch (error) {
+    if (missing(error)) return false;
+    throw error;
+  }
 };
