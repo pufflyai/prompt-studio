@@ -1,4 +1,4 @@
-import { Box, Button, Icon, IconButton, Tabs } from "@chakra-ui/react";
+import { Box, Icon, IconButton, Tabs } from "@chakra-ui/react";
 import {
   DndContext,
   type DragOverEvent,

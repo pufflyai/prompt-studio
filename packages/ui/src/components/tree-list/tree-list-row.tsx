@@ -1,6 +1,6 @@
-import type { StackProps } from "@chakra-ui/react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import type { TreeListLinkComponent, TreeListNavigateEvent } from "./tree-list.types";
+import type { TreeListGap } from "./tree-list-gap";
 import { TreeListGroupHeader } from "./tree-list-group-header";
 import type { VirtualRow } from "./tree-list-model";
 import { TreeListNodeRow } from "./tree-list-node-row";
@@ -15,7 +15,7 @@ interface TreeListRowProps {
   activeNodeId?: string | string[] | null;
   focusRowId?: string;
   rowVariant: TreeListRowVariant;
-  nodeGap: StackProps["gap"];
+  nodeGap: TreeListGap;
   linkComponent?: TreeListLinkComponent;
   onRowFocus: (rowId: string) => void;
   onNavigate?: (event: TreeListNavigateEvent) => void;

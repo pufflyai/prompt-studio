@@ -54,6 +54,7 @@ candidate UI package before updating an extension's published dependency pin.
 | --- | --- |
 | `@pstdio/ui/workbench` | Import the Workbench, panels, and layout hooks together so they share a React context. Load `@pstdio/ui/workbench.css` beside the SDK stylesheet. |
 | `Header` and `ListRow` | Pass native attributes and `style` for custom layout. The existing compact variants and commonly used layout aliases still work. Use CSS color values or theme variables for custom colors. |
+| `TreeList` | Supply one CSS length or an existing named spacing value for `sectionGap` and `nodeGap`. Use a CSS variable whose value changes in media queries for responsive spacing. |
 | `ResourceContextMenu` and `ResourceActionMenu` | Supply the existing action definitions. `onSelect` runs during selection and `onClick` waits for closing focus restoration unless the action keeps the menu open. |
 | `toaster` and `useToaster` | Prefer contextual feedback or the Workbench status bar. Existing clients can call the SDK toaster directly or use the deprecated `create` alias. The SDK toaster handles update, dismissal and Promise results. |
 

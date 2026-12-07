@@ -68,6 +68,29 @@ fieldset.workbench-header-actions {
   place-items: center;
   pointer-events: none;
 }
+[data-workbench-panel-drag][data-panel-draggable] {
+  cursor: grab;
+}
+[data-workbench-panel-drag][data-panel-draggable]:has(
+    :is(
+        button,
+        a,
+        input,
+        textarea,
+        select,
+        iframe,
+        [role="tab"],
+        [role="treeitem"],
+        [role="button"],
+        [role="menuitem"],
+        [contenteditable="true"]
+      ):hover
+  ) {
+  cursor: auto;
+}
+[data-workbench-panel-drag][data-panel-dragging] {
+  cursor: grabbing;
+}
 [data-workbench-page-drag][data-panel-draggable] [data-workbench-page-drag-handle] {
   cursor: grab;
   user-select: none;

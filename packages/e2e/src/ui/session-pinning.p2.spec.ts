@@ -16,8 +16,7 @@ test("dragging into Pinned saves sessions across reloads", async ({ page, reques
   await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations`);
   const nav = page.locator('[data-workbench-region="sidenav"]');
   const row = (title: string) => nav.getByRole("option", { name: title, exact: true });
-  const menuItem = (name: string) =>
-    page.locator("[role=menu][data-state=open]").getByRole("menuitem", { name, exact: true });
+  const menuItem = (name: string) => page.getByRole("menu").getByRole("menuitem", { name, exact: true });
   await expect(row(first)).toBeVisible();
   await row(first).click();
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText(first);

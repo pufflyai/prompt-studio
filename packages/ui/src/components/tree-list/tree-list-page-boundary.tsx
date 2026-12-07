@@ -1,5 +1,7 @@
-import { Box, Button, Spinner, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef } from "react";
+import "./tree-list.css";
 
 export interface TreeListPagination {
   loading?: boolean;
@@ -26,18 +28,18 @@ export const TreeListPageBoundary = (props: { pagination: TreeListPagination }) 
     return () => observer.disconnect();
   }, [pagination]);
   return (
-    <Box ref={boundary} minH="6" role="status" aria-live="polite">
-      {pagination.loading ? <Spinner size="xs" aria-label="Loading more items" /> : null}
+    <div ref={boundary} className="pstdio-tree-page-boundary" role="status" aria-live="polite">
+      {pagination.loading ? (
+        <LoaderCircle className="pstdio-tree-page-spinner" role="img" aria-label="Loading more items" />
+      ) : null}
       {pagination.error ? (
         <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
-          <Text color="fg.error" textStyle="label/XS">
-            {pagination.error}
-          </Text>
-          <Button variant="ghost" size="xs" onClick={pagination.loadMore}>
+          <span className="pstdio-tree-page-error">{pagination.error}</span>
+          <Button data-variant="ghost" data-size="xs" onClick={pagination.loadMore}>
             Retry
           </Button>
         </div>
       ) : null}
-    </Box>
+    </div>
   );
 };

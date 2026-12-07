@@ -1,9 +1,9 @@
-import { Box, type StackProps } from "@chakra-ui/react";
 import { useDroppable } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import type { ReactNode } from "react";
-import { DropIndicator } from "../primitives/drop-indicator";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 import type { TreeListDropIndicator } from "./tree-list-drop-indicator";
+import { type TreeListGap, treeListGap } from "./tree-list-gap";
 import { toGapDragId } from "./tree-list-reorder";
 
 const edgePosition = {
@@ -21,7 +21,7 @@ export const canStartTreeListDrag = (target: EventTarget | null) => {
 // The accent line marks the drop slot on the target's edge without shifting the rows.
 export const DropLine = (props: { edge: TreeListDropIndicator["edge"] }) => {
   const { edge } = props;
-  return <DropIndicator data-tree-list-drop-indicator={edge} {...edgePosition[edge]} />;
+  return <div aria-hidden data-tree-list-drop-indicator={edge} style={edgePosition[edge]} />;
 };
 
 interface SortableHostProps {
@@ -45,15 +45,13 @@ export const SortableHost = (props: SortableHostProps) => {
   const edge = indicator?.lineId === id ? indicator.edge : undefined;
   const lifted = sortable.isDragging ? liftedBg : undefined;
   return (
-    <Box
+    <div
       ref={sortable.setNodeRef}
-      position="relative"
-      w="full"
-      minW="0"
-      borderRadius="xs"
-      opacity={sortable.isDragging ? 0.5 : 1}
-      bg={highlighted ? undefined : lifted}
-      layerStyle={highlighted ? "dropTarget" : undefined}
+      className="pstdio-tree-sortable-host"
+      style={{
+        opacity: sortable.isDragging ? 0.5 : 1,
+        backgroundColor: highlighted ? undefined : semanticUiColor(lifted),
+      }}
       data-tree-list-drop-group={highlighted ? "" : undefined}
       onPointerDownCapture={
         handle === "self"
@@ -65,14 +63,14 @@ export const SortableHost = (props: SortableHostProps) => {
     >
       {children(sortable.listeners)}
       {edge ? <DropLine edge={edge} /> : null}
-    </Box>
+    </div>
   );
 };
 
 interface SectionGapProps {
   sectionId: string;
   nextSectionId?: string;
-  gap: StackProps["gap"];
+  gap: TreeListGap;
   indicator: TreeListDropIndicator | null;
 }
 
@@ -82,15 +80,17 @@ export const SectionGap = (props: SectionGapProps) => {
   const id = toGapDragId(sectionId);
   const droppable = useDroppable({ id, data: { nextSectionId } });
   return (
-    <Box
+    <div
       ref={droppable.setNodeRef}
-      position={nextSectionId ? "relative" : "absolute"}
-      top={nextSectionId ? undefined : "100%"}
-      w="full"
-      pt={nextSectionId ? gap : "xs"}
-      flexShrink={0}
+      style={{
+        position: nextSectionId ? "relative" : "absolute",
+        top: nextSectionId ? undefined : "100%",
+        width: "100%",
+        paddingBlockStart: treeListGap(nextSectionId ? gap : "xs"),
+        flexShrink: 0,
+      }}
     >
       {indicator?.lineId === id ? <DropLine edge="middle" /> : null}
-    </Box>
+    </div>
   );
 };

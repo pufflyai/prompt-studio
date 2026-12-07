@@ -1,5 +1,3 @@
-import type { StackProps } from "@chakra-ui/react";
-import { Stack } from "@chakra-ui/react";
 import {
   type FocusEventHandler,
   type KeyboardEvent,
@@ -9,12 +7,13 @@ import {
   useState,
 } from "react";
 import { ListRow } from "../list-row/list-row";
-import { DropIndicator } from "../primitives/drop-indicator";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode } from "./tree-list.types";
 import { hasDraggedTreeNode, readDraggedTreeNodeId, writeDraggedTreeNodeId } from "./tree-list-drag";
+import { type TreeListGap, treeListGap } from "./tree-list-gap";
 import { TreeListInlineInputRow } from "./tree-list-inline-input";
 import { hasExpandableChildren, isActiveNode, isInList, isNavigableNode } from "./tree-list-model";
 import { TreeListMoveContext, TreeListSelectionContext } from "./tree-list-selection-context";
+import { DropLine } from "./tree-list-sortable-host";
 
 type TreeListRowVariant = "compact" | "tree";
 
@@ -25,7 +24,7 @@ interface TreeListNodeRowProps {
   expandedNodeIds: string[];
   activeNodeId?: string | string[] | null;
   rowVariant: TreeListRowVariant;
-  nodeGap: StackProps["gap"];
+  nodeGap: TreeListGap;
   linkComponent?: TreeListLinkComponent;
   tabIndex?: number;
   onFocus?: FocusEventHandler<HTMLElement>;
@@ -173,13 +172,11 @@ export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
     );
 
   return (
-    <Stack
-      gap={nodeGap}
-      w="full"
-      minW="0"
-      maxW="full"
-      position="relative"
-      layerStyle={dropPosition === "inside" ? "dropTarget" : undefined}
+    // biome-ignore lint/a11y/noStaticElementInteractions: Drag and drop are supplemental to the row keyboard controls.
+    <div
+      className="pstdio-tree-stack"
+      style={{ gap: treeListGap(nodeGap), position: "relative" }}
+      data-tree-list-drop-group={dropPosition === "inside" ? "" : undefined}
       draggable={Boolean(onMoveNode && node.canDrag)}
       onDragStart={node.canDrag ? handleDragStart : undefined}
       onDragOver={onMoveNode ? handleDragOver : undefined}
@@ -190,18 +187,12 @@ export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
       }}
     >
       {row}
-      <NodeDropIndicator position={dropPosition} />
-    </Stack>
+      <NodeDropLine position={dropPosition} />
+    </div>
   );
 };
 
-const NodeDropIndicator = (props: { position: "before" | "after" | "inside" | null }) => {
-  const { position } = props;
-  if (position === "before") {
-    return <DropIndicator data-tree-list-drop-indicator={position} top="0" transform="translateY(-50%)" />;
-  }
-  if (position === "after") {
-    return <DropIndicator data-tree-list-drop-indicator={position} bottom="0" transform="translateY(50%)" />;
-  }
-  return null;
+const NodeDropLine = ({ position }: { position: "before" | "after" | "inside" | null }) => {
+  if (!position || position === "inside") return null;
+  return <DropLine edge={position} />;
 };

@@ -88,7 +88,6 @@ export const usePanelDragSurface = (workbench: WorkbenchCore, region: WorkbenchP
     "data-workbench-page-drag": content?.widgetId,
     "data-panel-draggable": !disabled || undefined,
     "data-panel-dragging": drag.isDragging || undefined,
-    layerStyle: "panelDragSurface",
     onMouseDown: (event: MouseEvent<HTMLElement>) => {
       if (empty(event)) drag.listeners?.onMouseDown?.(event);
     },

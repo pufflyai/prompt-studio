@@ -1,4 +1,4 @@
-import { Box, HStack, Text, useRecipe } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronRight } from "lucide-react";
 import type { FocusEventHandler, MouseEvent as ReactMouseEvent } from "react";
 import { ActionIconButton } from "../list-row/action-icon-button";
@@ -7,6 +7,7 @@ import { SearchableActionMenu } from "../list-row/searchable-action-menu";
 import { ResourceActionMenu, ResourceContextMenu } from "../overlays/resource-context-menu";
 import type { TreeListAction, TreeListSection } from "./tree-list.types";
 import { TreeListInlineInputRow } from "./tree-list-inline-input";
+import "./tree-list.css";
 
 interface TreeListSectionActionsProps {
   sectionId: string;
@@ -15,11 +16,10 @@ interface TreeListSectionActionsProps {
 
 const TreeListSectionActions = (props: TreeListSectionActionsProps) => {
   const { sectionId, actions } = props;
-  const accessory = useRecipe({ key: "listRowAccessory" });
   if (actions.length === 0) return null;
 
   return (
-    <HStack gap="0" css={accessory({ visibility: "hover" })} onClick={(event) => event.stopPropagation()}>
+    <div className="pstdio-tree-section-actions">
       {actions.map((action) => {
         if (action.menuItems && action.menuItems.length >= 8) {
           return <SearchableActionMenu key={action.id} action={action} />;
@@ -38,16 +38,13 @@ const TreeListSectionActions = (props: TreeListSectionActionsProps) => {
             key={action.id}
             tooltip={action.tooltip ?? action.label}
             aria-label={action.label}
-            onClick={(event) => {
-              event.stopPropagation();
-              action.onAction?.({ sectionId });
-            }}
+            onClick={() => action.onAction?.({ sectionId })}
           >
             {action.icon}
           </ActionIconButton>
         );
       })}
-    </HStack>
+    </div>
   );
 };
 
@@ -64,34 +61,27 @@ interface TreeListSectionHeaderProps {
 
 export const TreeListSectionHeader = (props: TreeListSectionHeaderProps) => {
   const { section, collapsible, expanded, focusId, tabIndex, onFocus, onToggle, onContextMenu } = props;
-  const chevron = useRecipe({ key: "treeChevron" });
 
   if (section.inlineInput) {
     return <TreeListInlineInputRow input={section.inlineInput} level={0} />;
   }
 
   const contextActions = createResourceContextActions(section.contextMenuItems ?? []);
+  const heading = (
+    <>
+      {section.icon}
+      <span className="pstdio-tree-section-label">{section.label}</span>
+      {collapsible ? (
+        <ChevronRight className="pstdio-tree-section-chevron" size={14} data-open={expanded} aria-hidden />
+      ) : null}
+    </>
+  );
 
   return (
     <ResourceContextMenu actions={contextActions}>
-      <HStack
-        className="group"
-        justify="space-between"
-        align="center"
-        w="full"
-        minW="0"
-        maxW="full"
-        px="sm"
-        py="2xs"
-        height="7"
-        cursor={collapsible ? "pointer" : "default"}
-        tabIndex={collapsible ? tabIndex : undefined}
-        data-tree-list-focus-id={collapsible ? focusId : undefined}
-        aria-expanded={collapsible ? expanded : undefined}
-        _hover={collapsible ? { bg: "bg.hover" } : undefined}
-        _focusVisible={collapsible ? { bg: "bg.hover" } : undefined}
-        onFocus={collapsible ? onFocus : undefined}
-        onClick={collapsible ? onToggle : undefined}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: The context-menu trigger supplies the keyboard gesture. */}
+      <div
+        className="pstdio-tree-section-header"
         onContextMenu={
           onContextMenu
             ? (event) => {
@@ -101,21 +91,23 @@ export const TreeListSectionHeader = (props: TreeListSectionHeaderProps) => {
             : undefined
         }
       >
-        <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 1)", flex: "1", minWidth: 0 }}>
-          {section.icon}
-          <Text textStyle="label/XS" textTransform="uppercase" color="fg.muted" letterSpacing="0.08em" truncate>
-            {section.label}
-          </Text>
-          {collapsible ? (
-            <div style={{ color: "var(--ui-muted-foreground)", flexShrink: "0" }}>
-              <Box asChild css={chevron()} data-open={expanded}>
-                <ChevronRight size={14} />
-              </Box>
-            </div>
-          ) : null}
-        </div>
+        {collapsible ? (
+          <Button
+            className="pstdio-tree-section-heading"
+            data-variant="ghost"
+            tabIndex={tabIndex}
+            data-tree-list-focus-id={focusId}
+            aria-expanded={expanded}
+            onFocus={onFocus}
+            onClick={onToggle}
+          >
+            {heading}
+          </Button>
+        ) : (
+          <div className="pstdio-tree-section-heading">{heading}</div>
+        )}
         <TreeListSectionActions sectionId={section.id} actions={section.actions ?? []} />
-      </HStack>
+      </div>
     </ResourceContextMenu>
   );
 };

@@ -212,6 +212,7 @@ export const KeyboardHelpAndReturn: Story = {
         })),
       ]}
     >
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Verify focus returns to the inner control even when the wrapper can receive it. */}
       <div tabIndex={0} style={{ padding: "var(--pstdio-space-xl)" }}>
         <button type="button">Focus this session</button>
       </div>

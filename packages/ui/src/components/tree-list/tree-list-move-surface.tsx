@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { DragEvent as ReactDragEvent, ReactNode } from "react";
 import { readDraggedTreeNodeId } from "./tree-list-drag";
 
@@ -24,17 +23,21 @@ export const TreeListMoveSurface = (props: TreeListMoveSurfaceProps) => {
   };
 
   return (
-    <Box
-      p="xs"
-      w="full"
-      minW="0"
-      maxW="full"
-      minH="full"
-      flex="1 0 auto"
+    // biome-ignore lint/a11y/noStaticElementInteractions: The tree supplies a separate keyboard path for moving rows.
+    <div
+      style={{
+        boxSizing: "border-box",
+        padding: "var(--pstdio-space-xs)",
+        width: "100%",
+        minWidth: 0,
+        maxWidth: "100%",
+        minHeight: "100%",
+        flex: "1 0 auto",
+      }}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
       {children}
-    </Box>
+    </div>
   );
 };

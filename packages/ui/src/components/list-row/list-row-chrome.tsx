@@ -54,11 +54,7 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
   // The context menu clones its direct child, so the tooltip trigger part must be that child: both then attach
   // their handlers to the row. The row keeps its own id when the props merge, so the tooltip finds it by that id.
   const triggerId = (children.props as { id?: string }).id ?? generatedTriggerId;
-  const trigger = item.tooltip ? (
-    <TooltipTrigger id={triggerId} render={children} />
-  ) : (
-    children
-  );
+  const trigger = item.tooltip ? <TooltipTrigger id={triggerId} render={children} /> : children;
   const row =
     item.contextMenuItems && item.contextMenuItems.length > 0 ? (
       <ResourceContextMenu actions={createResourceContextActions(item.contextMenuItems)}>{trigger}</ResourceContextMenu>
@@ -70,13 +66,19 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
   return <RowTooltip content={item.tooltip}>{row}</RowTooltip>;
 };
 
-function RowTooltip({children, content}: {children: ReactElement; content: ListRowItem["tooltip"]}) {
+function RowTooltip({ children, content }: { children: ReactElement; content: ListRowItem["tooltip"] }) {
   const container = useUiPortalContainer();
-  const scoped = useScopedOpen<{open?: boolean; onOpenChange?: (details: {open:boolean}) => void}>({});
+  const scoped = useScopedOpen<{ open?: boolean; onOpenChange?: (details: { open: boolean }) => void }>({});
   return (
     <TooltipPresence value={true}>
-      <SdkTooltip container={container} type="description" delay={tooltipOpenDelay} closeDelay={100}
-        open={scoped.open} onOpenChange={(open) => scoped.onOpenChange?.({open})}>
+      <SdkTooltip
+        container={container}
+        type="description"
+        delay={tooltipOpenDelay}
+        closeDelay={100}
+        open={scoped.open}
+        onOpenChange={(open) => scoped.onOpenChange?.({ open })}
+      >
         {children}
         <TooltipContent className="pstdio-tooltip">{content}</TooltipContent>
       </SdkTooltip>

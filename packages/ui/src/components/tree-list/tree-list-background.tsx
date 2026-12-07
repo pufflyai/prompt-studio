@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 
@@ -23,7 +22,7 @@ export const TreeListBackground = (props: TreeListBackgroundProps) => {
       }}
     >
       <ResourceContextMenu actions={actions} closeOnSelect={false}>
-        <Box position="absolute" inset="0" zIndex={0} aria-hidden data-tree-list-background="true" />
+        <div style={{ position: "absolute", inset: 0, zIndex: 0 }} aria-hidden data-tree-list-background="true" />
       </ResourceContextMenu>
       <div style={{ position: "relative", zIndex: "1", width: "100%", minWidth: 0, maxWidth: "100%" }}>{children}</div>
     </div>

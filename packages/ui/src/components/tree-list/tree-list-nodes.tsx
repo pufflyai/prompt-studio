@@ -1,7 +1,7 @@
-import { Box, type StackProps } from "@chakra-ui/react";
 import type { ComponentProps } from "react";
 import type { TreeListNode } from "./tree-list.types";
 import type { TreeListDropIndicator } from "./tree-list-drop-indicator";
+import { type TreeListGap, treeListGap } from "./tree-list-gap";
 import { TreeListGroupHeader } from "./tree-list-group-header";
 import { getNodeChildren, isFixedTreeListGroup, isNodeExpanded } from "./tree-list-model";
 import { TreeListNodeRow } from "./tree-list-node-row";
@@ -14,14 +14,14 @@ interface TreeListNodesProps
   nodes: TreeListNode[];
   level?: number;
   visualLevel?: number;
-  sectionGap?: StackProps["gap"];
+  sectionGap?: TreeListGap;
   focusRowId?: string;
   onRowFocus?: (id: string) => void;
   sortable?: boolean;
   indicator?: TreeListDropIndicator | null;
 }
 
-const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; gapBefore: StackProps["gap"] }) => {
+const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; gapBefore: TreeListGap }) => {
   const {
     node,
     gapBefore,
@@ -53,7 +53,7 @@ const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; ga
   const descendants =
     children.length || node.pagination ? (
       <TreeListReveal open={isNodeExpanded(node, rowProps.expandedNodeIds)}>
-        <Box pt={rowProps.nodeGap}>
+        <div style={{ paddingBlockStart: treeListGap(rowProps.nodeGap) }}>
           <TreeListNodes
             {...props}
             sectionGap={sectionGap}
@@ -64,13 +64,13 @@ const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; ga
           {node.pagination && isNodeExpanded(node, rowProps.expandedNodeIds) ? (
             <TreeListPageBoundary pagination={node.pagination} />
           ) : null}
-        </Box>
+        </div>
       </TreeListReveal>
     ) : null;
 
   if (sortable && level === 0 && !group) {
     return (
-      <Box position="relative" minW="0" mt={gapBefore}>
+      <div style={{ position: "relative", minWidth: 0, marginBlockStart: treeListGap(gapBefore) }}>
         <SortableHost
           id={node.id}
           disabled={node.canReorder === false}
@@ -79,26 +79,26 @@ const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; ga
           liftedBg="bg.hover"
         >
           {(listeners) => (
-            <Box
+            <div
               onPointerDownCapture={(event) => {
                 if (canStartTreeListDrag(event.target)) listeners?.onPointerDown?.(event);
               }}
             >
               {row}
-            </Box>
+            </div>
           )}
         </SortableHost>
         {descendants}
         {indicator?.lineId === node.id && indicator.edge === "after" ? <DropLine edge="after" /> : null}
-      </Box>
+      </div>
     );
   }
   return (
-    <Box position="relative" minW="0" mt={gapBefore}>
+    <div style={{ position: "relative", minWidth: 0, marginBlockStart: treeListGap(gapBefore) }}>
       {row}
       {descendants}
       {indicator?.lineId === node.id ? <DropLine edge={indicator.edge} /> : null}
-    </Box>
+    </div>
   );
 };
 

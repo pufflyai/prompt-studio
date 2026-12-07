@@ -1,9 +1,9 @@
-import { Box } from "@chakra-ui/react";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { type ReactNode, type RefObject, useContext, useLayoutEffect } from "react";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import type { TreeListProps } from "./tree-list";
 import type { TreeListDropIndicator } from "./tree-list-drop-indicator";
+import { treeListGap } from "./tree-list-gap";
 import type { VirtualRow } from "./tree-list-model";
 import { toSectionDragId } from "./tree-list-reorder";
 import { TreeListRow } from "./tree-list-row";
@@ -98,16 +98,12 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
   }, [editingRow, virtualizer]);
 
   const content = (
-    <Box
+    <div
       ref={keyboard.rootRef}
       data-tree-list-virtual=""
       role="listbox"
       aria-multiselectable={Boolean(selection) || undefined}
-      w="full"
-      minW="0"
-      maxW="full"
-      position="relative"
-      style={{ height: totalSize }}
+      style={{ width: "100%", minWidth: 0, maxWidth: "100%", position: "relative", height: totalSize }}
       onKeyDown={keyboard.handleKeyDown}
     >
       {virtualItems.map((virtualItem) => {
@@ -119,17 +115,19 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
         const rowGap = endsSection || startsNextGroup ? sectionGap : nodeGap;
 
         return (
-          <Box
+          <div
             key={virtualItem.key}
             ref={virtualizer.measureElement}
             data-index={virtualItem.index}
             data-tree-list-row={row.kind}
-            position="absolute"
-            top="0"
-            left="0"
-            w="full"
-            pb={!nextRow || (sortable && endsSection) ? "0" : rowGap}
-            style={{ transform: `translateY(${virtualItem.start}px)` }}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              paddingBlockEnd: !nextRow || (sortable && endsSection) ? 0 : treeListGap(rowGap),
+              transform: `translateY(${virtualItem.start}px)`,
+            }}
           >
             <VirtualRowContent sortable={sortable} row={row} indicator={indicator}>
               <TreeListRow
@@ -156,10 +154,10 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
                 indicator={indicator}
               />
             ) : null}
-          </Box>
+          </div>
         );
       })}
-    </Box>
+    </div>
   );
   return sortable ? (
     <SortableContext

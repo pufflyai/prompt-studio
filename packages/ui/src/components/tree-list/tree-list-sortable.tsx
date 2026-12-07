@@ -1,4 +1,3 @@
-import { Box, Stack, type StackProps } from "@chakra-ui/react";
 import { DndContext, PointerSensor, useDndContext, useDndMonitor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Fragment, type MouseEvent as ReactMouseEvent, type RefObject, useContext, useState } from "react";
@@ -11,6 +10,7 @@ import {
 } from "./tree-list-drag-handling";
 import { SharedTreeListDragContext } from "./tree-list-drag-provider";
 import { type TreeListDropIndicator, treeListDropIndicator } from "./tree-list-drop-indicator";
+import type { TreeListGap } from "./tree-list-gap";
 import { buildVirtualRows, isFixedTreeListGroup, type VirtualRow } from "./tree-list-model";
 import { TreeListNodes } from "./tree-list-nodes";
 import { TreeListPageBoundary } from "./tree-list-page-boundary";
@@ -30,8 +30,8 @@ interface SortableSectionGroupProps {
   expandedNodeIds: string[];
   activeNodeId?: string | string[] | null;
   rowVariant: TreeListRowVariant;
-  nodeGap: StackProps["gap"];
-  sectionGap?: StackProps["gap"];
+  nodeGap: TreeListGap;
+  sectionGap?: TreeListGap;
   linkComponent?: TreeListLinkComponent;
   onNavigate?: (event: TreeListNavigateEvent) => void;
   onToggleSection?: (sectionId: string) => void;
@@ -83,7 +83,7 @@ const SortableSectionGroup = (props: SortableSectionGroupProps) => {
             // Drag listeners live on the header so dragging the section moves
             // it, while click-to-collapse still works via the activation
             // distance on the pointer sensor.
-            <Box
+            <div
               onPointerDownCapture={(event) => {
                 if (canStartTreeListDrag(event.target)) listeners?.onPointerDown?.(event);
               }}
@@ -98,7 +98,7 @@ const SortableSectionGroup = (props: SortableSectionGroupProps) => {
                 onToggle={() => onToggleSection?.(headerRow.sectionId)}
                 onContextMenu={onSectionContextMenu}
               />
-            </Box>
+            </div>
           ) : null}
           {/* An empty bare section is invisible until a drag starts; then it offers a row-sized drop zone. */}
           {dragging && !headerRow && nodeRows.length === 0 ? (
@@ -172,16 +172,13 @@ const SortableSections = (props: SortableSectionsProps) => {
       items={sections.map((section) => toSectionDragId(section.id))}
       strategy={verticalListSortingStrategy}
     >
-      <Stack
+      <div
         ref={keyboard.rootRef}
         role="listbox"
         aria-multiselectable={Boolean(selection) || undefined}
         onKeyDown={keyboard.handleKeyDown}
-        gap="0"
-        w="full"
-        minW="0"
-        maxW="full"
-        position="relative"
+        className="pstdio-tree-stack"
+        style={{ position: "relative" }}
       >
         {sections.map((section, index) => (
           <Fragment key={section.id}>
@@ -212,7 +209,7 @@ const SortableSections = (props: SortableSectionsProps) => {
             />
           </Fragment>
         ))}
-      </Stack>
+      </div>
     </SortableContext>
   );
 };
@@ -225,8 +222,8 @@ interface TreeListSortableProps {
   expandedNodeIds?: string[];
   activeNodeId?: string | string[] | null;
   rowVariant?: TreeListRowVariant;
-  sectionGap?: StackProps["gap"];
-  nodeGap?: StackProps["gap"];
+  sectionGap?: TreeListGap;
+  nodeGap?: TreeListGap;
   linkComponent?: TreeListLinkComponent;
   onNavigate?: (event: TreeListNavigateEvent) => void;
   onToggleSection?: (sectionId: string) => void;

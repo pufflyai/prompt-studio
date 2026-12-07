@@ -17,8 +17,7 @@ const row = (page: Page, title: string) =>
   page
     .locator('[data-workbench-region="sidenav"]')
     .getByRole("option", { name: title, exact: true, includeHidden: true });
-const menuItem = (page: Page, name: string) =>
-  page.locator("[role=menu][data-state=open]").getByRole("menuitem", { name, exact: true });
+const menuItem = (page: Page, name: string) => page.getByRole("menu").getByRole("menuitem", { name, exact: true });
 const breadcrumbMenu = async (page: Page) => page.locator("[data-workbench-breadcrumb-resource-actions]").click();
 const commandRoute = (name: string) => `**/extensions/commands/pstdio.session-browser.command.${name}/execute`;
 const rejectCommand = (page: Page, name: string, sessionId: string, message: string) =>
@@ -51,9 +50,10 @@ test("drafts omit management actions and workspace session rows explain guarded 
   await request.patch(`/v1/sessions/${session.id}/status`, { data: { status: "awaiting_input" } });
   await row(page, session.title).focus();
   await page.keyboard.press("ContextMenu");
-  await expect(
-    page.locator("[role=menu][data-state=open]").getByRole("menuitem", { name: /^Delete session/ }),
-  ).toHaveAttribute("data-disabled");
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: /^Delete session/ })).toHaveAttribute(
+    "data-disabled",
+  );
+  await page.keyboard.press("Tab");
   await expect(page.getByLabel("Stop active or queued work before deleting.", { exact: true })).toBeFocused();
   await expect(page.getByText("Stop active or queued work before deleting.", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -69,9 +69,9 @@ test("drafts omit management actions and workspace session rows explain guarded 
   await row(page, session.title).click({ button: "right" });
   await expect(menuItem(page, "Rename session")).toBeVisible();
   await expect(menuItem(page, "Archive session")).toBeVisible();
-  await expect(
-    page.locator("[role=menu][data-state=open]").getByRole("menuitem", { name: /^Delete session/ }),
-  ).toHaveAttribute("data-disabled");
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: /^Delete session/ })).toHaveAttribute(
+    "data-disabled",
+  );
   await menuItem(page, "Archive session").click();
   await expect(page.getByRole("dialog")).toContainText("will continue");
   await page.getByRole("button", { name: "Archive session", exact: true }).click();

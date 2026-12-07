@@ -1,8 +1,8 @@
-import { Stack, type StackProps } from "@chakra-ui/react";
 import type { MouseEvent as ReactMouseEvent, ReactNode, RefObject } from "react";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListSection } from "./tree-list.types";
 import { TreeListBackground } from "./tree-list-background";
+import { type TreeListGap, treeListGap } from "./tree-list-gap";
 import { buildVirtualRows } from "./tree-list-model";
 import { TreeListMoveSurface } from "./tree-list-move-surface";
 import { TreeListNodes } from "./tree-list-nodes";
@@ -41,8 +41,8 @@ export interface TreeListProps {
   moveSelection?: boolean;
   /** Compact rows suit app navigation; tree rows suit file/resource hierarchies. */
   rowVariant?: TreeListRowVariant;
-  sectionGap?: StackProps["gap"];
-  nodeGap?: StackProps["gap"];
+  sectionGap?: TreeListGap;
+  nodeGap?: TreeListGap;
   /** Link renderer used when nodes provide `href`. */
   linkComponent?: TreeListLinkComponent;
   /** Called when a navigable node is activated. */
@@ -97,27 +97,22 @@ const StackTreeList = (props: TreeListProps) => {
   }
 
   return (
-    <Stack
+    <div
       ref={keyboard.rootRef}
       role="listbox"
       aria-multiselectable={Boolean(props.onSelectionChange) || undefined}
-      gap={sectionGap}
-      w="full"
-      minW="0"
-      maxW="full"
-      overflowX="hidden"
+      className="pstdio-tree-stack"
+      style={{ gap: treeListGap(sectionGap), overflowX: "hidden" }}
       onKeyDown={keyboard.handleKeyDown}
     >
       {sections.map((section) => {
         const sectionRows = rows.filter((row) => row.sectionId === section.id);
 
         return (
-          <Stack
+          <div
             key={section.id}
-            gap={nodeGap}
-            w="full"
-            minW="0"
-            maxW="full"
+            className="pstdio-tree-stack"
+            style={{ gap: treeListGap(nodeGap) }}
             data-testid={`tree-list-section-${section.id}`}
           >
             {sectionRows
@@ -169,10 +164,10 @@ const StackTreeList = (props: TreeListProps) => {
                 <TreeListPageBoundary pagination={section.pagination} />
               ) : null}
             </TreeListReveal>
-          </Stack>
+          </div>
         );
       })}
-    </Stack>
+    </div>
   );
 };
 

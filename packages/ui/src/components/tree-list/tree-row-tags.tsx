@@ -1,7 +1,8 @@
-import { Badge, Icon, Text, VisuallyHidden } from "@chakra-ui/react";
 import type { TreeNodeTag } from "@pstdio/sdk/extensions";
+import type { ComponentProps, CSSProperties } from "react";
 import { getIconComponent } from "../primitives/icon-options";
 import { Tooltip } from "../primitives/tooltip";
+import "./tree-list.css";
 
 export interface TreeRowTagsProps {
   tags?: TreeNodeTag[];
@@ -11,30 +12,31 @@ export interface TreeRowTagsProps {
   maxVisible?: number;
 }
 
-interface TreeRowTagProps {
-  tag: TreeNodeTag;
-}
+const treeTagColors = new Set(["gray", "red", "orange", "yellow", "green", "teal", "blue", "cyan", "purple", "pink"]);
 
-// Plain badges, not interactive collection badges: a click on a tag must still activate the row.
-const TreeRowTag = (props: TreeRowTagProps) => {
-  const { tag } = props;
+const TreeTagBadge = ({ color, shrink, style, ...props }: ComponentProps<"span"> & { shrink?: boolean }) => {
+  const palette = color && treeTagColors.has(color) ? color : "gray";
+  return (
+    <span
+      {...props}
+      className="pstdio-tree-tag"
+      data-tree-tag-colored={Boolean(color) || undefined}
+      data-tree-tag-shrink={shrink || undefined}
+      style={
+        { "--pstdio-tree-tag-color": color ? `var(--pstdio-tag-${palette})` : undefined, ...style } as CSSProperties
+      }
+    />
+  );
+};
+
+// A click on a tag still activates the row.
+const TreeRowTag = ({ tag }: { tag: TreeNodeTag }) => {
+  const Icon = tag.icon ? getIconComponent(tag.icon) : undefined;
   const badge = (
-    <Badge
-      size="sm"
-      variant={tag.color ? "subtle" : "ticket"}
-      colorPalette={tag.color ?? "gray"}
-      display="inline-flex"
-      alignItems="center"
-      gap="2xs"
-      minW="0"
-      maxW="6rem"
-      flexShrink={1}
-    >
-      {tag.icon ? <Icon as={getIconComponent(tag.icon)} boxSize="3" flexShrink={0} aria-hidden="true" /> : null}
-      <Text as="span" textStyle="label/XS/medium" minW="0" truncate>
-        {tag.label}
-      </Text>
-    </Badge>
+    <TreeTagBadge color={tag.color} shrink>
+      {Icon ? <Icon aria-hidden /> : null}
+      <span className="pstdio-tree-tag-label">{tag.label}</span>
+    </TreeTagBadge>
   );
   return tag.tooltip ? <Tooltip content={tag.tooltip}>{badge}</Tooltip> : badge;
 };
@@ -59,24 +61,18 @@ export const TreeRowTags = (props: TreeRowTagsProps) => {
           content={
             <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
               {hidden.map((tag) => (
-                <Text key={tag.id} textStyle="label/XS/regular">
-                  {tag.label}
-                </Text>
+                <span key={tag.id}>{tag.label}</span>
               ))}
             </div>
           }
         >
-          <Badge size="sm" variant="ticket" colorPalette="gray" flexShrink={0}>
+          <TreeTagBadge>
             <span aria-hidden="true">+{hidden.length}</span>
-            <VisuallyHidden>{hidden.map((tag) => tag.label).join(", ")}</VisuallyHidden>
-          </Badge>
+            <span className="pstdio-tree-tag-hidden">{hidden.map((tag) => tag.label).join(", ")}</span>
+          </TreeTagBadge>
         </Tooltip>
       ) : null}
-      {badge ? (
-        <Badge size="sm" variant="subtle" colorPalette={badge.color ?? "gray"} flexShrink={0}>
-          {badge.label}
-        </Badge>
-      ) : null}
+      {badge ? <TreeTagBadge color={badge.color ?? "gray"}>{badge.label}</TreeTagBadge> : null}
     </div>
   );
 };
