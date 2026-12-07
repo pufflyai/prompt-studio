@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { withFileMutationLock } from "pstdio-paths";
 import { type PreparedExtensionRevision, preparedCacheRoot } from "./prepared-revision";
 
-export { preparationHostIdentity, preparedCacheRoot, revisionDigest } from "./prepared-revision";
+export { preparationHostIdentity, preparedCacheRoot, revisionDigest, revisionId } from "./prepared-revision";
 
 export {
   initializePublishedWebviewRevision,
