@@ -1,4 +1,4 @@
-import { Text } from "@chakra-ui/react";
+import "../performance.css";
 
 export const SectionLabel = (props: { title: string; detail?: string }) => {
   const { title, detail } = props;
@@ -12,14 +12,8 @@ export const SectionLabel = (props: { title: string; detail?: string }) => {
         paddingBottom: "var(--pstdio-space-xs)",
       }}
     >
-      <Text textStyle="label/XS/caps" color="fg.subtle">
-        {title}
-      </Text>
-      {detail ? (
-        <Text textStyle="label/2XS" color="fg.subtle">
-          {detail}
-        </Text>
-      ) : null}
+      <span className="performance-section-label">{title}</span>
+      {detail ? <span className="performance-caption performance-faint">{detail}</span> : null}
     </div>
   );
 };

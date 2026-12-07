@@ -1,13 +1,12 @@
-import { Box, Text } from "@chakra-ui/react";
-import { Tooltip } from "@pstdio/ui";
 import { formatBytes, formatCpu, formatMs } from "../format";
 import { HISTORY_SAMPLES, type MemoryKind, type PerformanceHistory, type ProcessPoint } from "../performance-history";
 import { useTranslations } from "../translations";
 import { type MetricBar, MetricBars } from "./metric-bars";
+import { PerformanceTooltip } from "./performance-tooltip";
 import { SectionLabel } from "./section-label";
 
-const BACKEND_COLOR = "fg.muted";
-const WORKBENCH_COLOR = "fg.subtle";
+const BACKEND_COLOR = "var(--ui-muted-foreground)";
+const WORKBENCH_COLOR = "var(--pstdio-fg-disabled)";
 
 // A restart starts a new process, so its column is flagged instead of joined to the old line.
 const processBars = (points: ProcessPoint[], value: (point: ProcessPoint) => number | null): MetricBar[] =>
@@ -31,12 +30,8 @@ const ChartRow = (props: ChartRowProps) => {
           gap: "var(--pstdio-space-lg)",
         }}
       >
-        <Text textStyle="label/XS/medium" color="fg.muted">
-          {title}
-        </Text>
-        <Text textStyle="mono/XS" color="fg.muted" truncate>
-          {value}
-        </Text>
+        <span className="performance-small performance-muted">{title}</span>
+        <span className="performance-numeral performance-muted performance-truncate">{value}</span>
       </div>
       {children}
     </div>
@@ -47,10 +42,8 @@ const LegendDot = (props: { color: string; label: string }) => {
   const { color, label } = props;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)" }}>
-      <Box boxSize="status-dot" borderRadius="full" bg={color} />
-      <Text textStyle="label/2XS" color="fg.subtle">
-        {label}
-      </Text>
+      <span className="performance-legend-dot" style={{ backgroundColor: color }} />
+      <span className="performance-caption performance-faint">{label}</span>
     </div>
   );
 };
@@ -113,7 +106,6 @@ export const BackendSection = (props: BackendSectionProps) => {
           ]}
           colors={[BACKEND_COLOR]}
           count={HISTORY_SAMPLES}
-          height="performance-chart"
         />
       </ChartRow>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)" }}>
@@ -128,19 +120,18 @@ export const BackendSection = (props: BackendSectionProps) => {
           ]}
           colors={[BACKEND_COLOR, WORKBENCH_COLOR]}
           count={HISTORY_SAMPLES}
-          height="performance-chart"
         />
       </ChartRow>
       <ChartRow
         title={t("popover.memory", "Memory")}
         value={
-          <Tooltip
+          <PerformanceTooltip
             content={[backend, workbench]
               .flatMap((point) => (point?.memoryKind ? [memoryKinds[point.memoryKind]] : []))
               .join(" · ")}
           >
             <span>{[...memory(backend), ...memory(workbench)].join(" · ")}</span>
-          </Tooltip>
+          </PerformanceTooltip>
         }
       >
         <MetricBars
@@ -150,7 +141,6 @@ export const BackendSection = (props: BackendSectionProps) => {
           ]}
           colors={[BACKEND_COLOR, WORKBENCH_COLOR]}
           count={HISTORY_SAMPLES}
-          height="performance-chart"
         />
       </ChartRow>
     </div>

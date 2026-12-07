@@ -1,4 +1,5 @@
-import "@pstdio/ui/style.css";
+import "@ui-sdk/core/web.css";
+import "./performance.css";
 import { createWebviewClient, defineExtensionView, type WebviewClient } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { createRoot } from "react-dom/client";

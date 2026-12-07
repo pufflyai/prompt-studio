@@ -1,5 +1,5 @@
-import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { PerformancePopoverContent } from "./performance-popover-content";
 import { smoothSnapshot } from "./performance-snapshot.fixtures";
@@ -13,7 +13,7 @@ const PerformanceActionFeedback = () => {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
       <Button
-        size="sm"
+        data-size="sm"
         onClick={() => {
           if (requested !== undefined) setConfirmed(requested);
           setRequested(undefined);

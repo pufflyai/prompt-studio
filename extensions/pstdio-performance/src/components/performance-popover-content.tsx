@@ -1,12 +1,20 @@
-import { IconButton, Text } from "@chakra-ui/react";
-import { AlertMessage, PopoverHeader, ScrollArea, Tooltip } from "@pstdio/ui";
-import { Check, Copy, Gauge } from "lucide-react";
+import { Button } from "@ui-sdk/react/button";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
+import { Check, Copy, Gauge, LoaderCircle } from "lucide-react";
 import { extensionName } from "../cpu-sources";
 import { performanceHistory } from "../performance-history";
 import { useTranslations } from "../translations";
 import { BackendSection } from "./backend-section";
 import { CpuSection, type CpuSectionProps } from "./cpu-section";
 import { FrameRateBars, frameRateColor } from "./frame-rate-bars";
+import { PerformanceNotice } from "./performance-notice";
+import { PerformanceTooltip } from "./performance-tooltip";
 import { ReactRenderControl, type ReactRenderControlProps } from "./react-render-control";
 
 // Electron names only utility processes, so the others need a readable role.
@@ -34,21 +42,19 @@ const FrameRateSection = (props: FrameRateSectionProps) => {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
       <div style={{ display: "flex", alignItems: "end", gap: "var(--pstdio-space-xs)" }}>
-        <Text
-          textStyle="mono/3XL/semibold"
+        <span
+          className="performance-headline"
           // The readout is the popover's headline, so a smooth rate keeps full contrast.
-          color={current !== undefined && current >= 50 ? "fg" : frameRateColor(current)}
+          style={{ color: current !== undefined && current >= 50 ? "var(--ui-foreground)" : frameRateColor(current) }}
         >
           {current ?? "–"}
-        </Text>
-        <Text textStyle="label/S/regular" color="fg.muted">
-          fps
-        </Text>
-        <Text textStyle="mono/XS" color="fg.muted" marginLeft="auto">
+        </span>
+        <span className="performance-small performance-muted">fps</span>
+        <span className="performance-numeral performance-muted" style={{ marginInlineStart: "auto" }}>
           {t("popover.avgMin", "avg {{avg}} · min {{min}}", { avg: average ?? "–", min: minimum ?? "–" })}
-        </Text>
+        </span>
       </div>
-      <FrameRateBars buckets={buckets} count={30} height="performance-chart" width="auto" gap="3xs" />
+      <FrameRateBars buckets={buckets} count={30} />
       <div
         style={{
           display: "flex",
@@ -57,12 +63,8 @@ const FrameRateSection = (props: FrameRateSectionProps) => {
           justifyContent: "space-between",
         }}
       >
-        <Text textStyle="label/2XS" color="fg.subtle">
-          {t("popover.ago", "30 s ago")}
-        </Text>
-        <Text textStyle="label/2XS" color="fg.subtle">
-          {t("popover.now", "now")}
-        </Text>
+        <span className="performance-caption performance-faint">{t("popover.ago", "30 s ago")}</span>
+        <span className="performance-caption performance-faint">{t("popover.now", "now")}</span>
       </div>
     </div>
   );
@@ -94,12 +96,19 @@ export const PerformancePopoverContent = (props: PerformancePopoverContentProps)
   const copyLabel = copied
     ? t("popover.copied", "Performance snapshot copied")
     : t("popover.copy", "Copy performance snapshot");
+  const CopyIcon = copied ? Check : Copy;
   const actionAlert = actionError ? (
-    <AlertMessage status="error" title={actionError.message} onClose={onDismissActionError} />
+    <PerformanceNotice
+      key={actionError.message}
+      status="error"
+      title={actionError.message}
+      onClose={onDismissActionError}
+    />
   ) : null;
 
   return (
     <div
+      className="performance-popover"
       data-testid="performance-popover"
       style={{
         display: "flex",
@@ -110,42 +119,59 @@ export const PerformancePopoverContent = (props: PerformancePopoverContentProps)
         overflow: "hidden",
       }}
     >
-      <PopoverHeader
-        icon={<Gauge />}
-        title={t("popover.title", "Performance")}
-        flexShrink="0"
-        actions={
-          <Tooltip content={copyLabel}>
-            <IconButton size="2xs" variant="ghost" aria-label={copyLabel} loading={copying} onClick={onCopy}>
-              {copied ? <Check /> : <Copy />}
-            </IconButton>
-          </Tooltip>
-        }
-      />
-      <ScrollArea minH="0" contentProps={{ paddingX: "md", paddingBottom: "sm" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
-          {actionError?.source === "metrics" ? actionAlert : null}
-          <FrameRateSection buckets={buckets} />
-          {sustained ? (
-            <AlertMessage status="warning" title={t("popover.sustainedTitle", "Sustained high CPU")}>
-              {t("popover.sustainedBody", "{{process}} averaged {{cpu}} CPU over the last {{seconds}} seconds.", {
-                process: sustainedName(),
-                cpu: `${sustained.averageCpuPercent}%`,
-                seconds: (snapshot?.warning?.windowMs ?? 0) / 1000,
-              })}
-            </AlertMessage>
-          ) : null}
-          {snapshot?.version === 2 ? (
-            <>
+      <header className="performance-popover-header">
+        <Gauge aria-hidden size={16} />
+        <h2>{t("popover.title", "Performance")}</h2>
+        <PerformanceTooltip content={copyLabel}>
+          <Button
+            data-variant="ghost"
+            className="performance-icon-button"
+            aria-label={copyLabel}
+            aria-busy={copying}
+            disabled={copying}
+            onClick={onCopy}
+          >
+            {copying ? <LoaderCircle aria-hidden className="performance-spinner" /> : <CopyIcon aria-hidden />}
+          </Button>
+        </PerformanceTooltip>
+      </header>
+      <ScrollArea className="performance-popover-scroll">
+        <ScrollAreaViewport>
+          <ScrollAreaContent>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
+              {actionError?.source === "metrics" ? actionAlert : null}
+              <FrameRateSection buckets={buckets} />
+              {sustained ? (
+                <PerformanceNotice status="warning" title={t("popover.sustainedTitle", "Sustained high CPU")}>
+                  {t("popover.sustainedBody", "{{process}} averaged {{cpu}} CPU over the last {{seconds}} seconds.", {
+                    process: sustainedName(),
+                    cpu: `${sustained.averageCpuPercent}%`,
+                    seconds: (snapshot?.warning?.windowMs ?? 0) / 1000,
+                  })}
+                </PerformanceNotice>
+              ) : null}
+              {snapshot?.version === 2 ? (
+                <>
+                  <div
+                    style={{
+                      borderTopWidth: "1px",
+                      borderTopStyle: "solid",
+                      borderColor: "var(--pstdio-border-subtle)",
+                    }}
+                  />
+                  <BackendSection history={performanceHistory(snapshot)} />
+                </>
+              ) : null}
               <div
                 style={{ borderTopWidth: "1px", borderTopStyle: "solid", borderColor: "var(--pstdio-border-subtle)" }}
               />
-              <BackendSection history={performanceHistory(snapshot)} />
-            </>
-          ) : null}
-          <div style={{ borderTopWidth: "1px", borderTopStyle: "solid", borderColor: "var(--pstdio-border-subtle)" }} />
-          <CpuSection {...cpu} />
-        </div>
+              <CpuSection {...cpu} />
+            </div>
+          </ScrollAreaContent>
+        </ScrollAreaViewport>
+        <ScrollAreaScrollbar orientation="vertical">
+          <ScrollAreaThumb />
+        </ScrollAreaScrollbar>
       </ScrollArea>
       {renderOverlay ? (
         <div

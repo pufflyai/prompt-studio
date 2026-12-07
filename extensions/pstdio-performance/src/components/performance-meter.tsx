@@ -1,5 +1,5 @@
-import { Button, Text } from "@chakra-ui/react";
 import type { PerformanceSnapshot } from "@pstdio/sdk/extensions";
+import { Button } from "@ui-sdk/react/button";
 import { Gauge, TriangleAlert } from "lucide-react";
 import { formatBytes, formatCpu, formatMs } from "../format";
 import { type PerformanceHistory, performanceHistory } from "../performance-history";
@@ -30,27 +30,21 @@ const BackendReadout = (props: { history: PerformanceHistory }) => {
               flag: point.missed ? "warning" : undefined,
             })),
           ]}
-          colors={["fg.subtle"]}
+          colors={["var(--pstdio-fg-disabled)"]}
           count={RECENT_SAMPLES}
-          height="performance-meter"
+          compact
         />
       </div>
       {history.connection === "reconnecting" ? (
-        <Text textStyle="mono/XS" color="fg.warning" whiteSpace="nowrap">
-          {t("popover.reconnecting", "Reconnecting")}
-        </Text>
+        <span className="performance-numeral performance-warning">{t("popover.reconnecting", "Reconnecting")}</span>
       ) : (
-        <Text textStyle="mono/XS" whiteSpace="nowrap">
-          {latest?.durationMs == null ? "– ms" : formatMs(latest.durationMs)}
-        </Text>
+        <span className="performance-numeral">{latest?.durationMs == null ? "– ms" : formatMs(latest.durationMs)}</span>
       )}
       {backend?.cpuPercent == null ? null : (
-        <Text textStyle="mono/XS" whiteSpace="nowrap">{`CPU ${formatCpu(backend.cpuPercent)}`}</Text>
+        <span className="performance-numeral">{`CPU ${formatCpu(backend.cpuPercent)}`}</span>
       )}
       {backend?.memoryBytes == null ? null : (
-        <Text textStyle="mono/XS" whiteSpace="nowrap">
-          {formatBytes(backend.memoryBytes)}
-        </Text>
+        <span className="performance-numeral">{formatBytes(backend.memoryBytes)}</span>
       )}
     </div>
   );
@@ -71,12 +65,9 @@ export const PerformanceMeter = (props: PerformanceMeterProps) => {
   return (
     // The host's status item owns focus and opening; the button only shows that the meter is clickable.
     <Button
-      variant="ghost"
-      size="2xs"
+      data-variant="ghost"
+      className="performance-status-meter"
       tabIndex={-1}
-      h="100dvh"
-      gap="xs"
-      color="fg.muted"
       data-testid="performance-status-item"
       aria-label={t("popover.statusLabel", "Frame rate {{fps}} fps. Show performance details.", {
         fps: current ?? "–",
@@ -89,23 +80,16 @@ export const PerformanceMeter = (props: PerformanceMeterProps) => {
       ) : (
         <Gauge size={14} />
       )}
-      <FrameRateBars
-        buckets={snapshot.frameRate}
-        count={RECENT_SECONDS}
-        height="performance-meter"
-        width="performance-bar"
-        gap="performance-bar-gap"
-      />
-      <Text
-        textStyle="mono/XS"
-        color={frameRateColor(current)}
+      <FrameRateBars buckets={snapshot.frameRate} count={RECENT_SECONDS} compact />
+      <span
+        className="performance-numeral"
+        style={{ color: frameRateColor(current) }}
         data-testid="performance-status-fps"
-        whiteSpace="nowrap"
       >
         {current === undefined ? "– fps" : `${current} fps`}
-      </Text>
+      </span>
       {sustained ? (
-        <Text textStyle="mono/XS" color="fg.warning" whiteSpace="nowrap">{`CPU ${sustained.averageCpuPercent}%`}</Text>
+        <span className="performance-numeral performance-warning">{`CPU ${sustained.averageCpuPercent}%`}</span>
       ) : null}
       {history.connection === "unavailable" ? null : <BackendReadout history={history} />}
     </Button>
@@ -117,19 +101,14 @@ export const PerformanceMeterOff = () => {
   const { t } = useTranslations();
   return (
     <Button
-      variant="ghost"
-      size="2xs"
+      data-variant="ghost"
+      className="performance-status-meter performance-faint"
       tabIndex={-1}
-      h="100dvh"
-      gap="xs"
-      color="fg.subtle"
       data-testid="performance-status-item"
       aria-label={t("meter.offLabel", "Performance monitoring is off. Show performance details.")}
     >
       <Gauge size={14} />
-      <Text textStyle="mono/XS" whiteSpace="nowrap">
-        {t("meter.off", "Off")}
-      </Text>
+      <span className="performance-numeral">{t("meter.off", "Off")}</span>
     </Button>
   );
 };

@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { PerformanceMeter } from "./performance-meter";
 import {
@@ -15,9 +14,9 @@ const meta = {
   args: { snapshot: backendSnapshot },
   decorators: [
     (Story) => (
-      <Box layerStyle="statusBarItem" h="6" bg="bg.subtle" display="inline-flex">
+      <div className="performance-meter-preview">
         <Story />
-      </Box>
+      </div>
     ),
   ],
 } satisfies CanvasMeta<typeof PerformanceMeter>;

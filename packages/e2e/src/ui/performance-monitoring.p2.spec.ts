@@ -56,7 +56,7 @@ test("measures while the Performance Monitoring extension is loaded and shows it
   await expect.poll(() => details.evaluate(() => document.visibilityState)).toBe("visible");
   await expect.poll(operations).toContain("observe");
   await expect(details.getByText("CPU is measured in the desktop app", { exact: true })).toBeVisible();
-  const highlighting = details.getByRole("checkbox", { name: "Highlight React renders" });
+  const highlighting = details.getByRole("switch", { name: "Highlight React renders" });
   await expect(highlighting).toBeEnabled();
   await expect(highlighting).not.toBeChecked();
   // Critical: the extension controls the workbench's scanner, not its own iframe.

@@ -1,4 +1,5 @@
-import "@pstdio/ui/style.css";
+import "@ui-sdk/core/web.css";
+import "./performance.css";
 import { createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { useEffect, useState, useSyncExternalStore } from "react";

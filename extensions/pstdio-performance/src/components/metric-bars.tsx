@@ -1,4 +1,4 @@
-import { Box, HStack } from "@chakra-ui/react";
+import "../performance.css";
 
 export interface MetricBar {
   value: number | null;
@@ -11,38 +11,42 @@ interface MetricBarsProps {
   series: MetricBar[][];
   colors: string[];
   count: number;
-  height: string;
+  compact?: boolean;
 }
 
-const flagColor = { warning: "fg.warning", error: "fg.error" } as const;
+const flagColor = { warning: "var(--pstdio-fg-warning)", error: "var(--pstdio-fg-error)" } as const;
 
 // Columns share the frame-rate bars' clock: newest on the right, missing readings as a flat line.
 export const MetricBars = (props: MetricBarsProps) => {
-  const { series, colors, count, height } = props;
+  const { series, colors, count, compact } = props;
   const max = Math.max(1, ...series.flat().map((bar) => bar.value ?? 0));
   const padded = series.map((bars) => {
     const recent = bars.slice(-count);
     return [...Array<MetricBar | undefined>(count - recent.length).fill(undefined), ...recent];
   });
   return (
-    <HStack h={height} gap="3xs" alignItems="end" aria-hidden>
+    <div className="performance-bars" data-compact={compact || undefined} aria-hidden>
       {Array.from({ length: count }, (_, column) => (
         // Columns are positional; a sample has no identity of its own here.
         <div key={column} style={{ display: "flex", flex: "1", height: "100%", gap: "1px", alignItems: "end" }}>
           {padded.map((bars, index) => {
             const bar = bars[column];
-            let color = bar?.value === null || !bar ? "border" : colors[index];
+            let color = bar?.value === null || !bar ? "var(--ui-border)" : colors[index];
             if (bar?.flag) color = flagColor[bar.flag];
             let size = 8;
             if (bar?.flag) size = 100;
             else if (bar?.value != null) size = Math.max(8, (bar.value / max) * 100);
             return (
               // Series are positional too: the first is always the backend.
-              <Box key={index} flex="1" h={`${size}%`} bg={color} borderTopRadius="2xs" />
+              <span
+                key={index}
+                className="performance-metric-bar"
+                style={{ height: `${size}%`, backgroundColor: color }}
+              />
             );
           })}
         </div>
       ))}
-    </HStack>
+    </div>
   );
 };

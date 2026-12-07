@@ -1,11 +1,12 @@
-import { Box, Button, IconButton, Stack, Text } from "@chakra-ui/react";
 import type { PerformanceSnapshot } from "@pstdio/sdk/extensions";
-import { AlertMessage, Tooltip } from "@pstdio/ui";
-import { AppWindow, ChevronDown, ChevronUp, Layers, Pause, Play, Puzzle } from "lucide-react";
+import { Button } from "@ui-sdk/react/button";
+import { AppWindow, ChevronDown, ChevronUp, Layers, LoaderCircle, Pause, Play, Puzzle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type CpuSource, cpuSources, foldSources, keepOrder, SHOWN_EXTENSIONS } from "../cpu-sources";
 import { formatBytes, formatCpu } from "../format";
 import { useTranslations } from "../translations";
+import { PerformanceNotice } from "./performance-notice";
+import { PerformanceTooltip } from "./performance-tooltip";
 import { SectionLabel } from "./section-label";
 
 const OWN_EXTENSION_ID = "pstdio.performance";
@@ -48,56 +49,47 @@ const CpuRow = (props: CpuRowProps) => {
         paddingBlock: "var(--pstdio-space-xs)",
       }}
     >
-      <Box
-        bg="bg.muted"
-        borderRadius="xs"
-        boxSize="5"
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-        color="fg.muted"
-        opacity={paused ? 0.5 : 1}
-        flexShrink={0}
-      >
+      <span className="performance-cpu-icon" style={{ opacity: paused ? 0.5 : 1 }}>
         <RowIcon icon={icon} />
-      </Box>
+      </span>
       <div style={{ display: "flex", flexDirection: "column", gap: 0, flex: "1", minWidth: 0 }}>
-        <Text textStyle="label/S/regular" color={paused ? "fg.muted" : undefined} truncate>
+        <span className="performance-small performance-truncate" data-muted={paused || undefined}>
           {name}
-        </Text>
-        <Text textStyle="label/2XS" color="fg.subtle" truncate>
-          {detail}
-        </Text>
+        </span>
+        <span className="performance-caption performance-faint performance-truncate">{detail}</span>
       </div>
       {cpuPercent !== null ? (
-        <Text textStyle="mono/XS" color={busy ? "fg.warning" : "fg.muted"} data-testid="performance-cpu-value">
+        <span className="performance-numeral" data-warning={busy || undefined} data-testid="performance-cpu-value">
           {formatCpu(cpuPercent)}
-        </Text>
+        </span>
       ) : null}
       {paused && onResume ? (
         <Button
-          size="2xs"
-          variant="outline"
-          loading={pending}
+          data-size="2xs"
+          data-variant="outline"
+          aria-busy={pending}
+          disabled={pending}
           aria-label={t("popover.resumeLabel", "Resume {{name}}", { name })}
           onClick={onResume}
         >
-          <Play />
+          {pending ? <LoaderCircle aria-hidden className="performance-spinner" /> : <Play aria-hidden />}
           {t("popover.resume", "Resume")}
         </Button>
       ) : null}
       {!paused && onPause ? (
-        <Tooltip content={t("popover.pauseTooltip", "Pause {{name}} · unloads its views", { name })}>
-          <IconButton
-            size="2xs"
-            variant="ghost"
-            loading={pending}
+        <PerformanceTooltip content={t("popover.pauseTooltip", "Pause {{name}} · unloads its views", { name })}>
+          <Button
+            data-size="2xs"
+            data-variant="ghost"
+            className="performance-icon-button"
+            aria-busy={pending}
+            disabled={pending}
             aria-label={t("popover.pause", "Pause {{name}}", { name })}
             onClick={onPause}
           >
-            <Pause />
-          </IconButton>
-        </Tooltip>
+            {pending ? <LoaderCircle aria-hidden className="performance-spinner" /> : <Pause aria-hidden />}
+          </Button>
+        </PerformanceTooltip>
       ) : null}
       {!onPause && !onResume ? (
         <div style={{ width: "calc(var(--ui-spacing) * 6)", height: "calc(var(--ui-spacing) * 6)", flexShrink: "0" }} />
@@ -151,8 +143,8 @@ export const CpuSection = (props: CpuSectionProps) => {
   let sectionDetail = processMetrics ? t("popover.window", "last 30 s") : undefined;
   if (error) sectionDetail = t("popover.cpuUnavailableTitle", "Could not read CPU.");
   return (
-    <Stack
-      gap="0"
+    <section
+      aria-label={t("popover.cpu", "CPU")}
       onPointerEnter={freeze}
       onPointerLeave={() => setFrozenOrder(null)}
       onFocus={freeze}
@@ -162,9 +154,9 @@ export const CpuSection = (props: CpuSectionProps) => {
     >
       <SectionLabel title={t("popover.cpu", "CPU")} detail={sectionDetail} />
       {snapshot && !processMetrics ? (
-        <AlertMessage status="info" title={t("popover.browserTitle", "CPU is measured in the desktop app")}>
+        <PerformanceNotice status="info" title={t("popover.browserTitle", "CPU is measured in the desktop app")}>
           {t("popover.browserBody", "A browser tab cannot read CPU.")}
-        </AlertMessage>
+        </PerformanceNotice>
       ) : null}
       {sources.workbench ? (
         <CpuRow
@@ -196,10 +188,9 @@ export const CpuSection = (props: CpuSectionProps) => {
       })}
       {sources.extensions.length > SHOWN_EXTENSIONS ? (
         <Button
-          size="2xs"
-          variant="ghost"
-          justifyContent="start"
-          paddingX="0"
+          data-size="2xs"
+          data-variant="ghost"
+          className="performance-more-extensions"
           onClick={() => setExpanded((open) => !open)}
           data-testid="performance-more-extensions"
         >
@@ -208,12 +199,12 @@ export const CpuSection = (props: CpuSectionProps) => {
             ? t("popover.fewer", "Show the {{count}} busiest", { count: SHOWN_EXTENSIONS })
             : plural("popover.more", folded.hidden, "{{count}} more extension", "{{count}} more extensions")}
           {expanded ? null : (
-            <Text as="span" textStyle="mono/XS" color="fg.muted" marginLeft="auto">
+            <span className="performance-numeral performance-muted" style={{ marginInlineStart: "auto" }}>
               {formatCpu(folded.hiddenCpuPercent)}
-            </Text>
+            </span>
           )}
         </Button>
       ) : null}
-    </Stack>
+    </section>
   );
 };

@@ -1,7 +1,7 @@
-import { Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { Switch } from "@pstdio/ui";
-import { useState } from "react";
+import { Button } from "@ui-sdk/react/button";
+import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
+import { useId, useState } from "react";
 import { PerformancePopoverContent, type PerformancePopoverContentProps } from "./performance-popover-content";
 import {
   backendSnapshot,
@@ -47,12 +47,16 @@ const RenderHighlightingDesign = () => {
   const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(true);
   const [supported, setSupported] = useState(true);
+  const supportedId = useId();
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
-      <Switch checked={supported} onCheckedChange={({ checked }) => setSupported(checked)}>
-        Supported build
-      </Switch>
-      <Button size="sm" variant="ghost" onClick={() => setOpen(!open)}>
+      <label className="performance-switch" htmlFor={supportedId}>
+        <Switch id={supportedId} checked={supported} onCheckedChange={setSupported}>
+          <SwitchThumb />
+        </Switch>
+        <span>Supported build</span>
+      </label>
+      <Button data-size="sm" data-variant="ghost" onClick={() => setOpen(!open)}>
         {open ? "Close popover" : "Open popover"}
       </Button>
       {open ? (
@@ -70,9 +74,9 @@ const RenderHighlightingDesign = () => {
           />
         </div>
       ) : (
-        <Text textStyle="label/S/regular">
+        <span className="performance-small">
           {enabled && supported ? "Workbench highlighting stays active" : "Highlighting off"}
-        </Text>
+        </span>
       )}
     </div>
   );
