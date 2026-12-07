@@ -2,7 +2,7 @@ import { Box, Button, HStack, Popover, Portal, Stack, Text, useRecipe, useSlotRe
 import { EmptyState, PopoverHeader, ScrollArea } from "@pstdio/ui";
 import { psTheme } from "@pstdio/ui/theme";
 import { Pause, Play, Square } from "lucide-react";
-import { type ReactElement, useRef } from "react";
+import { type ReactElement, useId, useRef } from "react";
 import type { AutoBuildButtonProps } from "./auto-build-button";
 import { AutoBuildHelp } from "./auto-build-help";
 import { AutoBuildRequests } from "./auto-build-requests";
@@ -49,7 +49,7 @@ interface AutoBuildActivityProps
 export function AutoBuildActivity(props: AutoBuildActivityProps) {
   const { open, trigger, onOpenChange, paused, t } = props;
   const content = useRef<HTMLDivElement>(null);
-  const activityLabel = "Auto Build activity";
+  const activityLabelId = useId();
   const styles = useSlotRecipe({ recipe: psTheme.getSlotRecipe("popover") })({ variant: "widget" });
   return (
     <Popover.Root
@@ -69,12 +69,15 @@ export function AutoBuildActivity(props: AutoBuildActivityProps) {
             display="flex"
             flexDirection="column"
             maxH="min({sizes.filter-picker-height}, var(--available-height))"
-            aria-label={activityLabel}
+            aria-labelledby={activityLabelId}
           >
+            <span id={activityLabelId} hidden>
+              Auto Build activity
+            </span>
             <PopoverHeader
               icon={<Play />}
               title={
-                <Popover.Title aria-label={activityLabel}>
+                <Popover.Title>
                   {t("timeline.autoBuild.start", "Auto Build")}
                   {paused ? ` · ${t("timeline.autoBuild.paused", "Paused")}` : ""}
                 </Popover.Title>
