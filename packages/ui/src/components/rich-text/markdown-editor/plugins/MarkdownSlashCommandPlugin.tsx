@@ -27,15 +27,15 @@ interface SlashCommandOption {
   id: "table" | "image" | "code" | "divider";
   key: string;
   label: string;
-  icon: ElementType;
+  iconComponent: ElementType;
   setRefElement: (element: HTMLElement | null) => void;
 }
 
 const commandDefinitions: Array<Omit<SlashCommandOption, "key" | "setRefElement">> = [
-  { id: "table", label: "Table", icon: Table2 },
-  { id: "image", label: "Image", icon: ImageIcon },
-  { id: "code", label: "Code block", icon: Code2 },
-  { id: "divider", label: "Divider", icon: Minus },
+  { id: "table", label: "Table", iconComponent: Table2 },
+  { id: "image", label: "Image", iconComponent: ImageIcon },
+  { id: "code", label: "Code block", iconComponent: Code2 },
+  { id: "divider", label: "Divider", iconComponent: Minus },
 ];
 
 const slashTrigger = (text: string): MenuTextMatch | null => {
@@ -78,7 +78,7 @@ const SlashCommandMenu = (props: SlashCommandMenuProps) => {
       <div className="pstdio-markdown-menu-label">Insert</div>
       {options.length === 0 ? <div className="pstdio-markdown-menu-label">No matching commands</div> : null}
       {options.map((option, index) => {
-        const Icon = option.icon;
+        const Icon = option.iconComponent;
         return (
           <button
             key={option.id}

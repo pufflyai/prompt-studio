@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { buildCanvases, resolveOut } from "./build";
 import type { CanvasBuildManifest } from "./manifest";
@@ -121,4 +122,36 @@ test("work folders left by a killed build are removed", async () => {
   mkdirSync(join(out, ".work-killed", "entries"), { recursive: true });
   await buildCanvases({ root });
   expect(existsSync(join(out, ".work-killed"))).toBe(false);
+});
+
+test("Prism grammars use the core selected by the preview", async () => {
+  const root = project({
+    "src/standalone.canvas.tsx": `
+      import core from "prismjs/components/prism-core.js";
+      import "prismjs/components/prism-python.js";
+      export const Default = () => core.highlight("print(42)", core.languages.python, "python");
+    `,
+    "src/default-core.canvas.tsx": `
+      import "prismjs/components/prism-python.js";
+      export const Default = () => Prism.highlight("print(42)", Prism.languages.python, "python");
+    `,
+  });
+  const prismPath = dirname(fileURLToPath(import.meta.resolve("prismjs/package.json")));
+  symlinkSync(prismPath, join(root, "node_modules/prismjs"), "dir");
+  const { manifest } = await buildCanvases({ root });
+  const out = resolveOut(root);
+  for (const [name, module] of Object.entries(manifest.frames.modules)) {
+    if (name.endsWith(".js"))
+      writeFileSync(join(root, name), decode(join(out, module.file)).replaceAll("canvas-preview:", "./"));
+  }
+
+  for (const id of ["src/default-core.canvas.tsx", "src/standalone.canvas.tsx"]) {
+    const source = manifest.frames.sources[id]!;
+    const run = Bun.spawnSync([process.execPath, "-e", `console.log((await import("./${source.script}")).Default())`], {
+      cwd: root,
+    });
+    expect(run.stderr.toString()).toBe("");
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout.toString()).toContain('<span class="token number">42</span>');
+  }
 });

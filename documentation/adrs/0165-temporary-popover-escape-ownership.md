@@ -10,7 +10,7 @@ Escape dismisses the topmost open popover and returns focus to its trigger. A co
 
 ## External limitation
 
-Zag 1.35.3 waits for an animation frame to register a dismissable layer. React can commit a visible popover before that frame. During the gap, Zag still sends Escape to the containing dialog. Prompt Studio currently pins Chakra releases that use this version of Zag. Published UI consumers resolve Chakra as a peer dependency, so a repository patch would leave independent installations exposed.
+Zag 1.35.3 waits for an animation frame to register a dismissable layer. React can commit a visible popover before that frame. During the gap, Zag still sends Escape to the containing dialog. The workspace originally used Chakra with that Zag version. The current workspace resolves Zag 1.49.0, which registers the reopened popover before animation frames run. Keep delegation for independently installed consumers whose Chakra peer can still resolve an earlier Zag. Published UI consumers resolve Chakra as a peer dependency, so a repository patch would leave independent installations exposed.
 
 ## Decision
 
