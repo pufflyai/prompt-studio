@@ -1,6 +1,6 @@
 import { type ChildProcess, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -41,7 +41,9 @@ const createRepository = (root: string) => {
   );
   writeFileSync(
     join(repo, "tool/extension.ts"),
-    `export default ${JSON.stringify({ commands }).replaceAll('"() => null"', "() => null")};`,
+    `import { writeFileSync } from "node:fs";
+    writeFileSync(${JSON.stringify(join(root, "fixture-entry-imported"))}, "");
+    export default ${JSON.stringify({ commands }).replaceAll('"() => null"', "() => null")};`,
   );
   for (const args of [
     ["init", "-q"],
@@ -128,6 +130,12 @@ const extensionsRuntime = (root: string, catalog: string, registry: string) =>
     PSTDIO_EXTENSION_CATALOG: catalog,
     PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry}`,
   });
+
+const expectMetadataOnly = (requests: string[], root: string) => {
+  expect(requests.some((path) => path.startsWith("/api/acme/tool/1.0.0/preview/"))).toBe(true);
+  expect(requests.some((path) => path.endsWith("/file"))).toBe(false);
+  expect(existsSync(join(root, "fixture-entry-imported"))).toBe(false);
+};
 
 // Route identity and fixed controls must survive browsing long extension lists and contribution details.
 test("extension pages keep headers reachable and restore nested navigation", async () => {
@@ -238,7 +246,6 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     const detailUrl = page.url();
     await expect(availableDetail).toBeVisible();
     await expect(availableDetail.getByText("Example command 49", { exact: true })).toBeVisible();
-    expect(registry.requests.some((path) => path.endsWith("/file"))).toBe(false);
     const title = availableDetail.getByText("Example tool 0", { exact: true });
     const detailTop = (await title.boundingBox())!.y;
     const availableTabs = availableDetail.getByRole("tablist");
@@ -271,10 +278,12 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     await parent.click();
     await expect(page).toHaveURL(listUrl);
     await row.click();
+    expectMetadataOnly(registry.requests, root);
     await availableDetail.getByTestId("available-extension-install").click();
     const installedDetail = page.getByTestId("extension-detail").filter({ visible: true });
     await expect(installedDetail).toBeVisible();
     expect(registry.requests).toContain("/api/acme/tool/1.0.0/file");
+    expect(existsSync(join(root, "fixture-entry-imported"))).toBe(true);
     await parent.click();
     await expect(page).toHaveURL(listUrl);
     const installed = page
