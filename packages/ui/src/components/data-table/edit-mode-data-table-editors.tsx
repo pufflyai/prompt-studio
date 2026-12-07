@@ -1,9 +1,11 @@
-import { chakra, IconButton } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { Popover, PopoverContent } from "@ui-sdk/react/popover";
 import { Check, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
-import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { useLegacyDialogEscape } from "@/utils/legacy-dialog-escape";
+import { useUiPortalContainer } from "@/utils/ui-scope";
+import { useScopedOpen } from "@/utils/use-scoped-open";
 
 interface InlineEditActionsProps {
   cancelLabel: string;
@@ -17,19 +19,33 @@ const InlineEditActions = (props: InlineEditActionsProps) => {
 
   return (
     <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-xs)", flexShrink: "0" }}>
-      <IconButton type="button" size="2xs" variant="ghost" aria-label={saveLabel} onClick={onSave}>
-        <Check />
-      </IconButton>
-      <IconButton type="button" size="2xs" variant="ghost" aria-label={cancelLabel} onClick={onCancel}>
-        <X />
-      </IconButton>
+      <Button
+        type="button"
+        data-size="xs"
+        data-variant="ghost"
+        data-icon="true"
+        aria-label={saveLabel}
+        onClick={onSave}
+      >
+        <Check size={14} aria-hidden />
+      </Button>
+      <Button
+        type="button"
+        data-size="xs"
+        data-variant="ghost"
+        data-icon="true"
+        aria-label={cancelLabel}
+        onClick={onCancel}
+      >
+        <X size={14} aria-hidden />
+      </Button>
     </div>
   );
 };
 
 interface EditModeTextSurfaceProps {
   accessibleName: string;
-  textStyle: string;
+  header?: boolean;
   value: string;
   onCancel: () => void;
   onChange: (value: string) => void;
@@ -37,24 +53,16 @@ interface EditModeTextSurfaceProps {
 }
 
 const EditModeTextSurface = (props: EditModeTextSurfaceProps) => {
-  const { accessibleName, textStyle, value, onCancel, onChange, onSave } = props;
-  const elementRef = useRef<HTMLDivElement>(null);
-  const initialValueRef = useRef(value);
+  const { accessibleName, header, value, onCancel, onChange, onSave } = props;
+  const elementRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const element = elementRef.current;
-    if (!element) return;
-
-    element.textContent = initialValueRef.current;
-    element.focus();
-    const selection = globalThis.getSelection();
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    selection?.removeAllRanges();
-    selection?.addRange(range);
+    elementRef.current?.focus();
+    elementRef.current?.select();
   }, []);
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter") {
       event.preventDefault();
       onSave();
@@ -63,25 +71,14 @@ const EditModeTextSurface = (props: EditModeTextSurfaceProps) => {
   };
 
   return (
-    <chakra.div
+    <input
       ref={elementRef}
-      role="textbox"
+      type="text"
       aria-label={accessibleName}
-      contentEditable
-      suppressContentEditableWarning
-      height="10"
-      width="100%"
-      paddingX="xs"
-      paddingY="xs"
-      overflow="hidden"
-      background="transparent"
-      border="none"
-      borderRadius="0"
-      outline="none"
-      textStyle={textStyle}
-      textOverflow="ellipsis"
-      whiteSpace="nowrap"
-      onInput={(event) => onChange(event.currentTarget.textContent ?? "")}
+      defaultValue={value}
+      className="pstdio-edit-table-text-editor"
+      data-header={header || undefined}
+      onChange={(event) => onChange(event.currentTarget.value)}
       onKeyDown={handleKeyDown}
     />
   );
@@ -111,7 +108,7 @@ export const EditModeHeaderEditor = (props: EditModeHeaderEditorProps) => {
     >
       <EditModeTextSurface
         accessibleName={`Rename column ${accessibleName}`}
-        textStyle="label/S/medium"
+        header
         value={draft}
         onChange={onChange}
         onSave={onSave}
@@ -149,71 +146,55 @@ interface EditModeCellEditorProps {
 export const EditModeCellEditor = (props: EditModeCellEditorProps) => {
   const { anchorRef, customEditor, draft, onCancel, onChange, onSave } = props;
 
+  const container = useUiPortalContainer();
+  const scope = useScopedOpen({ open: true });
+  const contentRef = useRef<HTMLDivElement>(null);
+  useLegacyDialogEscape(Boolean(scope.open), (event) => {
+    if (!contentRef.current?.checkVisibility({ visibilityProperty: true })) return false;
+    event.preventDefault();
+    onCancel();
+    return true;
+  });
+
   return (
-    <Popover.Root
-      open
-      closeOnInteractOutside={false}
-      positioning={{
-        placement: "bottom-start",
-        offset: { mainAxis: -40 },
-        getAnchorElement: () => anchorRef.current,
+    <Popover
+      container={container}
+      open={scope.open}
+      onOpenChange={(open, details) => {
+        if (open) return;
+        if (details.reason === "escape-key") onCancel();
+        else details.cancel();
       }}
     >
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content
-            data-table-cell-editor
-            width="calc(var(--reference-width) + 3rem)"
-            minWidth="calc(var(--reference-width) + 3rem)"
-            maxWidth="calc(100vw - 2rem)"
-            padding="0"
-            overflow="hidden"
-            background="bg"
-            animation="none"
-            zIndex="popover"
-          >
-            <ScrollArea
-              data-table-cell-editor-body
-              contentProps={{ style: { minHeight: "2.5rem" } }}
-              viewportProps={{ style: { maxHeight: "12rem", overscrollBehavior: "contain" } }}
-              style={{ width: "100%", minHeight: "2.5rem", maxHeight: "12rem" }}
-            >
-              {customEditor ?? (
-                <EditModeTextSurface
-                  accessibleName="Edit cell"
-                  textStyle="paragraph/S/regular"
-                  value={draft}
-                  onChange={onChange}
-                  onSave={onSave}
-                  onCancel={onCancel}
-                />
-              )}
-            </ScrollArea>
-            <div
-              className="pstdio-flex"
-              data-table-cell-editor-footer
-              style={{
-                height: "calc(var(--ui-spacing) * 8)",
-                flexShrink: "0",
-                alignItems: "center",
-                justifyContent: "flex-end",
-                paddingInline: "var(--pstdio-space-md)",
-                borderTopWidth: "1px",
-                borderTopStyle: "solid",
-                borderColor: "var(--pstdio-border-subtle)",
-                background: "var(--pstdio-surface-subtle)",
-              }}
-            >
-              <InlineEditActions
-                saveLabel="Save cell"
-                cancelLabel="Cancel cell edit"
-                onSave={onSave}
-                onCancel={onCancel}
-              />
-            </div>
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover.Root>
+      <PopoverContent
+        ref={contentRef}
+        anchor={anchorRef.current ?? undefined}
+        aria-label="Cell editor"
+        align="start"
+        sideOffset={-40}
+        initialFocus="none"
+        data-table-cell-editor
+      >
+        <ScrollArea
+          data-table-cell-editor-body
+          contentProps={{ style: { minHeight: "2.5rem" } }}
+          viewportProps={{ style: { maxHeight: "12rem", overscrollBehavior: "contain" } }}
+          style={{ width: "100%", minHeight: "2.5rem", maxHeight: "12rem" }}
+        >
+          {customEditor ?? (
+            <EditModeTextSurface
+              accessibleName="Edit cell"
+              value={draft}
+              onChange={onChange}
+              onSave={onSave}
+              onCancel={onCancel}
+            />
+          )}
+        </ScrollArea>
+        <div className="pstdio-row" data-table-cell-editor-footer>
+          <InlineEditActions saveLabel="Save cell" cancelLabel="Cancel cell edit" onSave={onSave} onCancel={onCancel} />
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 };

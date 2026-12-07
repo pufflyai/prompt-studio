@@ -1,4 +1,3 @@
-import { Icon as ChakraIcon } from "@chakra-ui/react";
 import { createColumnHelper } from "@tanstack/react-table";
 import { CalendarClock, CheckCircle2, Hash, Type } from "lucide-react";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
@@ -31,16 +30,17 @@ export const getType = (values: unknown[]): ColumnType => {
 };
 
 const headerIconProps = {
-  boxSize: "14px",
-  marginRight: "2px",
+  size: 14,
+  style: { marginInlineEnd: "2px", flexShrink: 0 },
+  "aria-hidden": true,
 };
 
 export const getIcon = (values: unknown[]): ReactElement | null => {
   const type = getType(values);
-  if (type === "date") return <ChakraIcon as={CalendarClock} {...headerIconProps} />;
-  if (type === "string") return <ChakraIcon as={Type} {...headerIconProps} />;
-  if (type === "number") return <ChakraIcon as={Hash} {...headerIconProps} />;
-  if (type === "boolean") return <ChakraIcon as={CheckCircle2} {...headerIconProps} />;
+  if (type === "date") return <CalendarClock {...headerIconProps} />;
+  if (type === "string") return <Type {...headerIconProps} />;
+  if (type === "number") return <Hash {...headerIconProps} />;
+  if (type === "boolean") return <CheckCircle2 {...headerIconProps} />;
   return null;
 };
 

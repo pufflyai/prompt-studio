@@ -1,4 +1,4 @@
-import { Button, Icon, Table } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { Plus, Trash2 } from "lucide-react";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import { EditModeDataTableCell } from "./edit-mode-data-table-cell";
@@ -60,39 +60,25 @@ export const EditModeDataTableBody = (props: EditModeDataTableBodyProps) => {
     rowIdFor,
   } = props;
 
-  const rowHeight = wrapRows ? undefined : "10";
-  const verticalAlign = wrapRows ? "top" : "middle";
-
   return (
-    <Table.Body>
+    <tbody>
       {pageRows.map((row, visibleIndex) => {
         const rowIndex = pageIndex * pageSize + visibleIndex;
         const sourceIndex = data.indexOf(row);
         const rowId = rowIdFor(row, sourceIndex);
         const tableRow = (
-          <Table.Row
+          <tr
             key={rowId}
             data-document-row="true"
             data-selected={selectedRowIds.has(rowId) ? "true" : undefined}
             aria-selected={selectedRowIds.has(rowId)}
-            height={rowHeight}
-            background="bg"
+            className="pstdio-edit-table-row"
+            data-wrap={wrapRows || undefined}
           >
             {rowNumbers ? (
-              <Table.Cell
-                data-column-id="rowIndex"
-                height={rowHeight}
-                padding="xs"
-                textAlign="center"
-                textStyle="paragraph/S/regular"
-                background="bg.subtle"
-                borderRightWidth="1px"
-                borderBottomWidth="1px"
-                borderColor="border.subtle"
-                verticalAlign={verticalAlign}
-              >
+              <td data-column-id="rowIndex" className="pstdio-edit-table-cell pstdio-edit-table-row-index">
                 {rowIndex + 1}
-              </Table.Cell>
+              </td>
             ) : null}
             {enableSelection ? (
               <EditModeSelectionCell
@@ -126,21 +112,9 @@ export const EditModeDataTableBody = (props: EditModeDataTableBodyProps) => {
               );
             })}
             {!isReadOnly ? (
-              <Table.Cell
-                data-column-id="editControl"
-                width="min-content"
-                height={rowHeight}
-                position="sticky"
-                right="0"
-                zIndex="1"
-                background="bg"
-                borderLeftWidth="1px"
-                borderBottomWidth="1px"
-                borderColor="border.subtle"
-                verticalAlign={verticalAlign}
-              />
+              <td data-column-id="editControl" className="pstdio-edit-table-cell pstdio-edit-table-controls" />
             ) : null}
-          </Table.Row>
+          </tr>
         );
 
         if (isReadOnly) return tableRow;
@@ -153,7 +127,7 @@ export const EditModeDataTableBody = (props: EditModeDataTableBodyProps) => {
               {
                 key: "delete-row",
                 label: "Delete row",
-                icon: <Icon as={Trash2} boxSize="14px" />,
+                icon: <Trash2 size={14} aria-hidden />,
                 onClick: () => onRemoveRow(rowId),
               },
             ]}
@@ -163,23 +137,15 @@ export const EditModeDataTableBody = (props: EditModeDataTableBodyProps) => {
         );
       })}
       {!isReadOnly && showNewRow ? (
-        <Table.Row>
-          <Table.Cell colSpan={columns.length + 1 + (rowNumbers ? 1 : 0) + (enableSelection ? 1 : 0)} padding="0">
-            <Button
-              size="xs"
-              variant="ghost-static"
-              width="100%"
-              justifyContent="flex-start"
-              paddingX="xs"
-              color="fg.muted"
-              onClick={onAddRow}
-            >
-              <Icon as={Plus} />
+        <tr>
+          <td colSpan={columns.length + 1 + (rowNumbers ? 1 : 0) + (enableSelection ? 1 : 0)}>
+            <Button data-size="xs" data-variant="ghost" className="pstdio-edit-table-new-row" onClick={onAddRow}>
+              <Plus size={14} aria-hidden />
               New row
             </Button>
-          </Table.Cell>
-        </Table.Row>
+          </td>
+        </tr>
       ) : null}
-    </Table.Body>
+    </tbody>
   );
 };

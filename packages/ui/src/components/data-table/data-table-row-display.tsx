@@ -1,8 +1,8 @@
-import { Icon, IconButton, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { Settings2 } from "lucide-react";
 import { Switch } from "@/components/primitives/switch";
-import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { useScopedPopover } from "@/utils/use-scoped-popover";
 
 interface DataTableRowDisplaySwitchProps {
   showDivider?: boolean;
@@ -27,9 +27,7 @@ export const DataTableRowDisplaySwitch = (props: DataTableRowDisplaySwitchProps)
         style={{ width: "100%", flexDirection: "row-reverse", justifyContent: "space-between" }}
         onCheckedChange={(details) => onWrapRowsChange(details.checked === true)}
       >
-        <Text as="span" textStyle="label/S/regular">
-          Wrap rows
-        </Text>
+        <span style={{ fontSize: "var(--pstdio-font-label)" }}>Wrap rows</span>
       </Switch>
     </div>
   );
@@ -41,22 +39,24 @@ interface DataTableRowDisplayMenuProps extends DataTableRowDisplaySwitchProps {
 
 export const DataTableRowDisplayMenu = (props: DataTableRowDisplayMenuProps) => {
   const { compact = false, wrapRows, onWrapRowsChange } = props;
-  const content = (
-    <Popover.Positioner>
-      <Popover.Content width="min(240px, calc(100vw - 32px))" p="0" bg="bg" overflow="hidden">
-        <DataTableRowDisplaySwitch wrapRows={wrapRows} onWrapRowsChange={onWrapRowsChange} />
-      </Popover.Content>
-    </Popover.Positioner>
-  );
-
+  const { popover, contentRef } = useScopedPopover();
   return (
-    <Popover.Root positioning={{ placement: compact ? "bottom-start" : "bottom-end", offset: { mainAxis: 8 } }}>
-      <Popover.Trigger asChild>
-        <IconButton aria-label="Display settings" variant="ghost" size={compact ? "2xs" : "sm"}>
-          <Icon as={Settings2} boxSize="14px" />
-        </IconButton>
-      </Popover.Trigger>
-      <Portal>{content}</Portal>
-    </Popover.Root>
+    <Popover {...popover}>
+      <PopoverTrigger
+        aria-label="Display settings"
+        render={<Button data-size={compact ? "xs" : "sm"} data-variant="ghost" data-icon="true" />}
+      >
+        <Settings2 size={14} aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent
+        ref={contentRef}
+        aria-label="Display settings"
+        align={compact ? "start" : "end"}
+        sideOffset={8}
+        className="pstdio-edit-table-display-menu"
+      >
+        <DataTableRowDisplaySwitch wrapRows={wrapRows} onWrapRowsChange={onWrapRowsChange} />
+      </PopoverContent>
+    </Popover>
   );
 };

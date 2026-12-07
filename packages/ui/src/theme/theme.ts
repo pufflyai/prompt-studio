@@ -10,7 +10,6 @@ import { chartRecipe } from "./recipes/chart";
 import { chatOutlineRecipe } from "./recipes/chat-outline";
 import { chatQuestionBubbleRecipe } from "./recipes/chat-question-bubble";
 import { colorPickerSlotRecipe } from "./recipes/color-picker";
-import { dataTableRecipe } from "./recipes/data-table";
 import { dialogSlotRecipe } from "./recipes/dialog";
 import { dividerRecipe } from "./recipes/divider";
 import { drawerSlotRecipe } from "./recipes/drawer";
@@ -101,7 +100,6 @@ const config = defineConfig({
     slotRecipes: {
       statusBar: statusBarSlotRecipe,
       chart: chartRecipe,
-      dataTable: dataTableRecipe,
       stickyUserMessage: stickyUserMessageRecipe,
       queuedFollowUp: queuedFollowUpRecipe,
       tag: tagSlotRecipe,

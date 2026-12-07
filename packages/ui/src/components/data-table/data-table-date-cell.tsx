@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { HighlightedText } from "../collection-view/highlighted-text";
@@ -44,9 +43,10 @@ export const DataTableDateCell = (props: DataTableDateCellProps) => {
 
   return (
     <Tooltip content={fullDate}>
-      <Text as="span" tabIndex={0} textStyle="paragraph/S/regular" color="fg.muted" whiteSpace="nowrap">
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard focus reveals the exact timestamp. */}
+      <time dateTime={value} tabIndex={0} style={{ color: "var(--ui-muted-foreground)", whiteSpace: "nowrap" }}>
         <HighlightedText text={relativeLabel ?? ""} query={search} />
-      </Text>
+      </time>
     </Tooltip>
   );
 };

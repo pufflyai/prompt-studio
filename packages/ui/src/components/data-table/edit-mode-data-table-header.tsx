@@ -1,4 +1,4 @@
-import { Icon, IconButton, Table, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
@@ -56,33 +56,26 @@ export const EditModeDataTableHeader = (props: EditModeDataTableHeaderProps) => 
   } = props;
 
   return (
-    <Table.Header>
-      <Table.Row height="10" background="bg.subtle">
+    <thead>
+      <tr className="pstdio-edit-table-head">
         {rowNumbers ? (
-          <Table.ColumnHeader
+          <th
+            scope="col"
             data-column-id="rowIndex"
-            width="fit-content"
-            padding={rowDisplayControl ? "2xs" : "xs"}
-            background="bg.subtle"
-            borderRightWidth="1px"
-            borderBottomWidth="1px"
-            borderColor="border.subtle"
+            className="pstdio-data-table-edit-header-cell"
+            style={rowDisplayControl ? { padding: "var(--pstdio-space-2xs)" } : undefined}
           >
             {rowDisplayControl}
-          </Table.ColumnHeader>
+          </th>
         ) : null}
         {selectionHeader ? (
-          <Table.ColumnHeader
+          <th
+            scope="col"
             data-column-id="rowSelection"
-            padding="xs"
-            textAlign="center"
-            background="bg.subtle"
-            borderRightWidth="1px"
-            borderBottomWidth="1px"
-            borderColor="border.subtle"
+            className="pstdio-data-table-edit-header-cell pstdio-edit-table-cell-centered"
           >
             {selectionHeader}
-          </Table.ColumnHeader>
+          </th>
         ) : null}
         {columns.map((column, index) => {
           const isEditing = activeHeader?.columnId === column.id;
@@ -116,9 +109,9 @@ export const EditModeDataTableHeader = (props: EditModeDataTableHeaderProps) => 
                   style={{ alignItems: "center", gap: "calc(var(--ui-spacing) * 1)", minWidth: 0, overflow: "hidden" }}
                 >
                   {headerIcon}
-                  <Text as="div" textStyle="label/S/medium" truncate>
+                  <div className="pstdio-data-table-header-label">
                     {editMode.renderHeader?.(column) ?? column.label}
-                  </Text>
+                  </div>
                   {!rowNumbers && index === 0 ? rowDisplayControl : null}
                 </div>
               )}
@@ -135,13 +128,13 @@ export const EditModeDataTableHeader = (props: EditModeDataTableHeaderProps) => 
                 {
                   key: "edit-header",
                   label: "Rename column",
-                  icon: <Icon as={Pencil} boxSize="14px" />,
+                  icon: <Pencil size={14} aria-hidden />,
                   onClick: () => onHeaderEdit(column),
                 },
                 {
                   key: "delete-column",
                   label: "Delete column",
-                  icon: <Icon as={Trash2} boxSize="14px" />,
+                  icon: <Trash2 size={14} aria-hidden />,
                   isDisabled: columns.length === 1,
                   separatorBefore: true,
                   onClick: () => onDeleteColumn(column.id),
@@ -153,25 +146,23 @@ export const EditModeDataTableHeader = (props: EditModeDataTableHeaderProps) => 
           );
         })}
         {!isReadOnly ? (
-          <Table.ColumnHeader
+          <th
+            scope="col"
             data-column-id="editControl"
-            width="min-content"
-            padding="2xs"
-            textAlign="center"
-            position="sticky"
-            right="0"
-            zIndex="3"
-            background="bg.subtle"
-            borderLeftWidth="1px"
-            borderBottomWidth="1px"
-            borderColor="border.subtle"
+            className="pstdio-data-table-edit-header-cell pstdio-edit-table-controls pstdio-edit-table-cell-centered"
           >
-            <IconButton size="xs" variant="ghost" aria-label="Insert column" onClick={onAddColumn}>
-              <Plus />
-            </IconButton>
-          </Table.ColumnHeader>
+            <Button
+              data-size="xs"
+              data-variant="ghost"
+              data-icon="true"
+              aria-label="Insert column"
+              onClick={onAddColumn}
+            >
+              <Plus size={14} aria-hidden />
+            </Button>
+          </th>
         ) : null}
-      </Table.Row>
-    </Table.Header>
+      </tr>
+    </thead>
   );
 };

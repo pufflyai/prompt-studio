@@ -1,8 +1,6 @@
-import { Table, useSlotRecipe } from "@chakra-ui/react";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useEffect, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
-import { dataTableRecipe } from "@/theme/recipes/data-table";
 import { DataTableColumnDrag } from "./data-table-column-drag";
 import {
   DataTableColumnWidths,
@@ -21,6 +19,7 @@ import { SelectionToolbar } from "./selection-toolbar";
 import type { DataTableProps } from "./types";
 import { useDataTableDrafts } from "./use-data-table-drafts";
 import { useDataTableView } from "./use-data-table-view";
+import "./data-table.css";
 
 const createId = (kind: "column" | "row") => {
   const unique = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -62,7 +61,6 @@ export const EditModeDataTable = (props: DataTableProps) => {
   const pageRows = filteredData.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
   const enableSelection = shouldEnableSelection(props);
   const selectionActions = resolveSelectionActions(props);
-  const styles = useSlotRecipe({ recipe: dataTableRecipe })();
   const { widths, setWidth } = useDataTableColumnWidths();
   const layout = resolveDataTableColumnLayout(
     [
@@ -153,15 +151,7 @@ export const EditModeDataTable = (props: DataTableProps) => {
           style={{ maxWidth: "100%" }}
         >
           <DataTableColumnDrag columnIds={columnKeys} onMove={moveColumn}>
-            <Table.Root
-              css={styles.root}
-              data-edit-mode="true"
-              size="sm"
-              tableLayout="fixed"
-              style={{ width: layout.width }}
-              borderWidth="1px"
-              borderColor="border.subtle"
-            >
+            <table className="data-table pstdio-edit-table" data-edit-mode="true" style={{ width: layout.width }}>
               <DataTableColumnWidths columns={layout.columns} />
               <EditModeDataTableHeader
                 activeHeader={drafts.activeHeader}
@@ -216,7 +206,7 @@ export const EditModeDataTable = (props: DataTableProps) => {
                 onToggleRowSelection={toggleRowSelection}
                 rowIdFor={rowIdFor}
               />
-            </Table.Root>
+            </table>
           </DataTableColumnDrag>
         </ScrollArea>
         {enableSelection && selectedRows.length > 0 ? (

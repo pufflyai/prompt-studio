@@ -1,4 +1,3 @@
-import { Icon as ChakraIcon, Table } from "@chakra-ui/react";
 import { Check, Minus } from "lucide-react";
 import { Checkbox } from "@/components/primitives/checkbox";
 
@@ -14,12 +13,13 @@ interface EditModeSelectionHeaderProps {
 
 export const EditModeSelectionHeader = (props: EditModeSelectionHeaderProps) => {
   const { checked, indeterminate, onChange } = props;
+  const Indicator = indeterminate ? Minus : Check;
 
   return (
     <Checkbox
       checked={checked || (indeterminate ? "indeterminate" : false)}
       aria-label="Select all"
-      icon={<ChakraIcon as={indeterminate ? Minus : Check} boxSize="12px" strokeWidth="3" />}
+      icon={<Indicator size={12} strokeWidth={3} aria-hidden />}
       onClick={stopControlPropagation}
       onCheckedChange={(details) => onChange(details.checked === true)}
     />
@@ -35,23 +35,14 @@ export const EditModeSelectionCell = (props: EditModeSelectionCellProps) => {
   const { checked, onChange } = props;
 
   return (
-    <Table.Cell
-      data-column-id="rowSelection"
-      height="10"
-      padding="xs"
-      textAlign="center"
-      background="bg"
-      borderRightWidth="1px"
-      borderBottomWidth="1px"
-      borderColor="border.subtle"
-    >
+    <td data-column-id="rowSelection" className="pstdio-edit-table-cell pstdio-edit-table-cell-centered">
       <Checkbox
         checked={checked}
         aria-label="Select row"
-        icon={<ChakraIcon as={Check} boxSize="12px" strokeWidth="3" />}
+        icon={<Check size={12} strokeWidth={3} aria-hidden />}
         onClick={stopControlPropagation}
         onCheckedChange={(details) => onChange(details.checked === true)}
       />
-    </Table.Cell>
+    </td>
   );
 };
