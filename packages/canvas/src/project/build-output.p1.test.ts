@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { buildCanvases, resolveOut } from "./build";
 import type { CanvasBuildManifest } from "./manifest";
@@ -135,7 +136,8 @@ test("Prism grammars use the core selected by the preview", async () => {
       export const Default = () => Prism.highlight("print(42)", Prism.languages.python, "python");
     `,
   });
-  symlinkSync(join(import.meta.dir, "../../node_modules/prismjs"), join(root, "node_modules/prismjs"), "dir");
+  const prismPath = dirname(fileURLToPath(import.meta.resolve("prismjs/package.json")));
+  symlinkSync(prismPath, join(root, "node_modules/prismjs"), "dir");
   const { manifest } = await buildCanvases({ root });
   const out = resolveOut(root);
   for (const [name, module] of Object.entries(manifest.frames.modules)) {
