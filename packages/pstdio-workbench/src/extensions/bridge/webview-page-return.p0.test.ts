@@ -52,11 +52,21 @@ test("a pinned webview defers new writes while its page is away", async () => {
   }
 });
 
-test("a deferred write returns its value without leaving the tab selected after admission", async () => {
+test.each([
+  "another tab",
+  "a hidden companion",
+])("a deferred write preserves the view after selecting %s", async (destination) => {
   const { w, openMain, other } = createResourceViewerFixture({ tabs: true });
   const cancellation = new AbortController();
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
+  let visible = { value: false };
+  let started = false;
+  const listeners = new Set<() => void>();
+  const setVisible = (value: boolean) => {
+    visible = { value };
+    for (const listener of listeners) listener();
+  };
   try {
     await openMain("pinned");
     const placement = w.layout.getActivePanel("main")!;
@@ -68,12 +78,26 @@ test("a deferred write returns its value without leaving the tab selected after 
       placement,
       projectId: "project",
       isBackgroundRead: () => false,
+      frameVisibility: {
+        isVisible: () => visible.value,
+        capture() {
+          const captured = visible;
+          return () => captured.value && captured === visible;
+        },
+        subscribe(listener) {
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+      },
       executeCommand: (request, signal, invocation) =>
         executeWorkbenchExtensionCommandResponse(
           {
             workbench: w,
             projectId: "project",
             async executeCommand() {
+              started = true;
               entered.resolve();
               await release.promise;
               return response;
@@ -87,8 +111,15 @@ test("a deferred write returns its value without leaving the tab selected after 
     const pending = adapters.executeCommand({ commandId: "example.readers.command.write" }, cancellation.signal);
     void pending.catch(() => {});
     await openMain("pinned");
+    await Promise.resolve();
+    expect(started).toBe(false);
+    setVisible(true);
     await entered.promise;
-    await openMain("another-tab");
+    if (destination === "another tab") await openMain("another-tab");
+    else {
+      setVisible(false);
+      setVisible(true);
+    }
     const selected = w.pages.store.getState().location;
     release.resolve();
     expect(await pending).toBe(response);
@@ -206,6 +237,44 @@ test("a retained static tab keeps the same read authority while its resource pag
     expect(navigate("reader", "a").ok).toBe(true);
     expect(read.isViewerCurrent?.()).toBe(false);
     expect(w.viewers.captureDataContext(placement.placementIdentity).isViewerCurrent?.()).toBe(true);
+  } finally {
+    await w.dispose();
+  }
+});
+
+test("a mode placement keeps its read lifetime while its Main landing is cached", async () => {
+  const panel = { kind: "placement" as const, extensionId: "test", id: "mode-landing" };
+  const { w, navigate } = modePanelFixture();
+  w.modePlacements.registerPlacement({
+    id: "mode-landing",
+    ref: panel,
+    modeId: "alpha",
+    region: "main",
+    item: { kind: "view", view: { kind: "view", id: "document" }, presence: "closed" },
+  });
+  w.pages.registerPage({
+    id: "landing",
+    ref: pageRef("landing"),
+    path: "landing",
+    modeId: "alpha",
+    main: { kind: "panels", landing: panel },
+    slots: [],
+  });
+  try {
+    expect(navigate("landing").ok).toBe(true);
+    const placement = w.layout.getActivePanel("main")!;
+    const identity = placement.placementIdentity!;
+    expect(identity.kind).toBe("mode");
+    const generation = w.viewers.getDataGeneration(identity);
+    const read = w.viewers.captureDataContext(identity);
+    expect(navigate("alpha-list").ok).toBe(true);
+    expect(w.host.getOpenPlacementIds().has(placement.instanceId)).toBe(true);
+    expect(read.isViewerCurrent?.()).toBe(true);
+    expect(w.viewers.getDataGeneration(identity)).toBe(generation);
+    expect(navigate("landing").ok).toBe(true);
+    expect(w.viewers.getDataGeneration(identity)).toBe(generation);
+    await w.closePlacement(identity);
+    expect(read.isViewerCurrent?.()).toBe(false);
   } finally {
     await w.dispose();
   }

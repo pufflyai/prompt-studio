@@ -2,7 +2,7 @@ import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
 import type { WebviewCommandQueryDefinition, WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
 import type { WorkbenchCore } from "../../core";
-import { subscribeWebviewViewer } from "./wait-for-webview-viewer";
+import { subscribeWebviewViewer, type WebviewFrameVisibility } from "./wait-for-webview-viewer";
 import { getWebviewCommandQueryContext } from "./webview-command-query-context";
 import { getWebviewCommandQuerySources } from "./webview-command-query-source";
 import { serveWebviewQuery } from "./webview-query-members";
@@ -35,6 +35,7 @@ export const createWebviewCommandQueryAdapter = (input: {
   extensionId: string;
   events: HostEventPublisher;
   workbench?: WorkbenchCore;
+  frameVisibility?: WebviewFrameVisibility;
   requireCurrent(request: WebviewCommandQueryRequest, requireReadOnly?: true): void;
   prepare?(request: WebviewCommandQueryRequest, signal: AbortSignal, requireReadOnly?: true): Promise<void> | undefined;
   observeWhile?(request: WebviewCommandQueryRequest, requireReadOnly?: true): (() => boolean) | undefined;
@@ -57,8 +58,8 @@ export const createWebviewCommandQueryAdapter = (input: {
       const assertConnected = () => {
         if (!isFrameCurrent()) throw new Error("The calling webview is no longer connected");
       };
-      const { workbench } = input;
-      const isObserving = request.operation === "observe" && input.observeWhile?.(request, requireReadOnly);
+      const { workbench, frameVisibility } = input;
+      const isObserving = request.operation !== "close" && input.observeWhile?.(request, requireReadOnly);
       return serveWebviewQuery({
         channel: "commands.query",
         owner,
@@ -66,7 +67,10 @@ export const createWebviewCommandQueryAdapter = (input: {
         request,
         observation:
           workbench && isObserving
-            ? { isActive: isObserving, subscribe: (listener) => subscribeWebviewViewer(workbench, listener) }
+            ? {
+                isActive: isObserving,
+                subscribe: (listener) => subscribeWebviewViewer(workbench, listener, frameVisibility),
+              }
             : undefined,
         prepare:
           input.prepare &&

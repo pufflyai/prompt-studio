@@ -3,6 +3,8 @@ import type { WorkbenchCore, WorkbenchPanelInstance } from "@pstdio/workbench";
 import {
   createExtensionSlot,
   createWebviewCommandQueryAdapter,
+  isWebviewViewerPresented,
+  type WebviewFrameVisibility,
   waitForWebviewViewer,
 } from "@pstdio/workbench/extensions";
 import type { WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
@@ -24,9 +26,10 @@ export const createDashboardWebviewCommandQueries = (input: {
   resource?: ResourceRef;
   workbench?: WorkbenchCore;
   placement?: WorkbenchPanelInstance;
+  frameVisibility?: WebviewFrameVisibility;
   events: HostEventPublisher;
 }) => {
-  const { runtime, projectId, extensionId, webviewId, workbench, resource, queryScope } = input;
+  const { runtime, projectId, extensionId, webviewId, workbench, resource, queryScope, frameVisibility } = input;
   const queries = getDashboardScopedQueries(runtime);
   const owner = JSON.stringify([
     queryScope,
@@ -69,19 +72,28 @@ export const createDashboardWebviewCommandQueries = (input: {
     extensionId,
     events: input.events,
     workbench,
+    frameVisibility,
     isBackgroundRead: input.isBackgroundRead,
     captureRead: reader.captureRead,
     prepare(request, signal, requireReadOnly) {
       assertProject();
       if (!workbench || !identity || !retained() || canReadInBackground(request, requireReadOnly)) return;
       // The viewer may return and leave again before a waiting request resumes.
-      const needsPresentation = awaitingPresentation.has(signal) && !workbench.viewers.isViewerPresented(identity);
+      const needsPresentation =
+        awaitingPresentation.has(signal) && !isWebviewViewerPresented(workbench, identity, frameVisibility);
       if (!needsPresentation && hasViewerInLayout()) return;
       awaitingPresentation.add(signal);
-      return waitForWebviewViewer(workbench, identity, retained, signal);
+      return waitForWebviewViewer(workbench, identity, retained, signal, frameVisibility);
     },
     observeWhile(request, requireReadOnly) {
-      if (identity && !canReadInBackground(request, requireReadOnly)) return hasViewerInLayout;
+      if (!identity || canReadInBackground(request, requireReadOnly)) return;
+      // Calls made through a still-open inactive tab keep their existing admission.
+      let needsFrame = !hasViewerInLayout() || frameVisibility?.isVisible() !== false;
+      return () => {
+        const inLayout = hasViewerInLayout();
+        if (!inLayout) needsFrame = true;
+        return inLayout && (!needsFrame || frameVisibility?.isVisible() !== false);
+      };
     },
     requireCurrent() {
       assertProject();

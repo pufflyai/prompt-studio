@@ -6,6 +6,7 @@ import {
   createExtensionWebviewHostCapabilities,
   getBridgeWebviewHostEventPublisher,
   isWorkbenchWebviewReadCommand,
+  type WebviewFrameVisibility,
 } from "@pstdio/workbench/extensions";
 import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
@@ -84,16 +85,25 @@ const useWebviewLocale = () => {
   }, []);
   return locale;
 };
-const useWebviewVisibility = (visible = true) => {
+const useWebviewVisibility = (visible = true): WebviewFrameVisibility => {
   const visibility = useRef({ visible });
+  const [listeners] = useState(() => new Set<() => void>());
   useLayoutEffect(() => {
-    if (visibility.current.visible !== visible) visibility.current = { visible };
-  }, [visible]);
+    if (visibility.current.visible === visible) return;
+    visibility.current = { visible };
+    for (const listener of listeners) listener();
+  }, [listeners, visible]);
   return {
-    isFrameVisible: () => visibility.current.visible,
-    captureFrameVisibility: () => {
+    isVisible: () => visibility.current.visible,
+    capture: () => {
       const captured = visibility.current;
       return () => captured.visible && visibility.current === captured;
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 };
@@ -163,6 +173,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
         resource: resource ?? props.placement?.resource,
         workbench: props.workbench,
         placement: props.placement,
+        frameVisibility: visibility,
         events: hostEvents,
       })
     : undefined;
@@ -192,7 +203,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
         resource: resource ?? props.placement?.resource,
         slot: webviewCommandSlot({ projectId, webviewId, slotKind: props.slotKind }),
         declarations,
-        captureFrameVisibility: visibility.captureFrameVisibility,
+        captureFrameVisibility: visibility.capture,
         clearError,
         execute: ({ commandId, ...body }, signal, canPresent) =>
           executeCommand.mutateAsync({ signal, commandId, body: { ...body, source: "dashboard" }, canPresent }),
@@ -227,7 +238,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
     workbench: props.workbench,
     placement: props.placement,
     textTarget: props.textTarget,
-    isFrameVisible: visibility.isFrameVisible,
+    frameVisibility: visibility,
     isBackgroundRead,
     ownedPreferences: createDashboardOwnedPreferences({
       runtime: owner,

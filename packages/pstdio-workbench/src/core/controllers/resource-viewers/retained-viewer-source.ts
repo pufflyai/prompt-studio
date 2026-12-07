@@ -3,7 +3,9 @@ import { pageSlots } from "../../registries/pages/page-main";
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
 import { pageStateKey } from "../../registries/pages/page-state-key";
 import type { WorkbenchCore } from "../../workbench-core-types";
-import { viewerResourceKey } from "./displayed-viewers";
+import { captureCachedWorkbenchPlacement } from "../page-runtime/workbench-layout-context";
+import { sameViewer, viewerResourceKey } from "./displayed-viewers";
+import type { currentViewerSource } from "./viewer-source";
 
 type PageViewer = Extract<PlacementIdentity, { kind: "page" }>;
 
@@ -21,13 +23,12 @@ export const retainedViewerSource = (core: WorkbenchCore, identity: PlacementIde
 };
 
 /** A contextual slot can have the same placement identity in several page states. */
-export const captureRetainedViewer = (
+const captureRetainedPageViewer = (
   core: WorkbenchCore,
-  identity: PlacementIdentity,
+  identity: PageViewer,
   location: PageLocation | undefined,
   resource: ResourceRef | undefined,
 ) => {
-  if (identity.kind !== "page") return;
   const page = core.pages.getPage(identity.pageId);
   const slot = page && pageSlots(page).find((candidate) => candidate.id === identity.slotId);
   if (!page || !slot) return;
@@ -44,5 +45,38 @@ export const captureRetainedViewer = (
           viewerResourceKey(core, instance.resource, identity) === resourceKey,
       ) === true
     );
+  };
+};
+
+export const captureRetainedViewer = (
+  core: WorkbenchCore,
+  source: NonNullable<ReturnType<typeof currentViewerSource>>,
+) => {
+  const { identity, resource, widget, region } = source;
+  if (widget.tabRetention === "preview") return;
+  if (identity.kind === "page")
+    return { isRetained: captureRetainedPageViewer(core, identity, widget.pageOwnerLocation, resource) };
+
+  const cached = captureCachedWorkbenchPlacement(core, region, widget.widgetId);
+  if (!cached) return;
+  const modePlacement =
+    identity.kind === "mode" &&
+    core.modePlacements.listPlacements(identity.modeId).find((p) => p.id === identity.placementId);
+  const shellPlacement = identity.kind === "shell" && core.shellPlacements.getPlacement(identity.placementId);
+  if (!modePlacement && !shellPlacement) return;
+  const sourceKey = resource && viewerResourceKey(core, resource, identity);
+  return {
+    mayPark: cached.isLeavingOwner,
+    isRetained() {
+      if (modePlacement && core.modePlacements.getPlacement(modePlacement.ref) !== modePlacement) return false;
+      if (shellPlacement && core.shellPlacements.getPlacement(shellPlacement.id) !== shellPlacement) return false;
+      const placement = cached.getPlacement();
+      return (
+        placement?.placementIdentity !== undefined &&
+        sameViewer(placement.placementIdentity, identity) &&
+        placement.viewId === widget.viewId &&
+        (placement.resource && viewerResourceKey(core, placement.resource, identity)) === sourceKey
+      );
+    },
   };
 };

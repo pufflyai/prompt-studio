@@ -2,6 +2,12 @@ import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { WorkbenchCore } from "../../core";
 import { isWorkbenchRetiring, registerWorkbenchRequiredWork } from "../../core/workbench-required-work";
 
+export interface WebviewFrameVisibility {
+  isVisible(): boolean;
+  capture(): () => boolean;
+  subscribe(listener: () => void): () => void;
+}
+
 const watchPresentation = (workbench: WorkbenchCore, check: () => void) => [
   workbench.layout.store.subscribe(check),
   workbench.pages.store.subscribe(check),
@@ -10,14 +16,21 @@ const watchPresentation = (workbench: WorkbenchCore, check: () => void) => [
   workbench.fullscreen.store.subscribe(check),
 ];
 
-export const subscribeWebviewViewer = (workbench: WorkbenchCore, check: () => void) => {
+export const subscribeWebviewViewer = (workbench: WorkbenchCore, check: () => void, frame?: WebviewFrameVisibility) => {
   const removed = workbench.resources.onDidRemove(check);
   const subscriptions = watchPresentation(workbench, check);
+  if (frame) subscriptions.push(frame.subscribe(check));
   return () => {
     removed.dispose();
     for (const unsubscribe of subscriptions) unsubscribe();
   };
 };
+
+export const isWebviewViewerPresented = (
+  workbench: WorkbenchCore,
+  identity: PlacementIdentity,
+  frame?: WebviewFrameVisibility,
+) => workbench.viewers.isViewerPresented(identity) && frame?.isVisible() !== false;
 
 /** A result can present UI only when the caller stayed visible from admission to completion. */
 export const captureWebviewPresentation = (workbench: WorkbenchCore, identity?: PlacementIdentity) => {
@@ -46,6 +59,7 @@ export const waitForWebviewViewer = (
   identity: PlacementIdentity,
   isRetained: () => boolean,
   signal: AbortSignal,
+  frame?: WebviewFrameVisibility,
 ) =>
   new Promise<void>((resolve, reject) => {
     const cleanups: (() => void)[] = [];
@@ -58,11 +72,11 @@ export const waitForWebviewViewer = (
     const close = () => finish(new Error("The calling viewer is no longer open"));
     const check = () => {
       if (!isRetained()) close();
-      else if (workbench.viewers.isViewerPresented(identity)) finish();
+      else if (isWebviewViewerPresented(workbench, identity, frame)) finish();
     };
     cleanups.push(registerWorkbenchRequiredWork(workbench, close));
     signal.addEventListener("abort", abort, { once: true });
-    cleanups.push(() => signal.removeEventListener("abort", abort), subscribeWebviewViewer(workbench, check));
+    cleanups.push(() => signal.removeEventListener("abort", abort), subscribeWebviewViewer(workbench, check, frame));
     if (signal.aborted) abort();
     else check();
   });

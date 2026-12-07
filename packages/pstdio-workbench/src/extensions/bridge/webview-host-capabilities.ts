@@ -4,7 +4,12 @@ import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adap
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
 import { updateOverlayPageParams } from "./overlay-page-params";
 import { updatePortablePageParams } from "./portable-page-params";
-import { captureWebviewPresentation, waitForWebviewViewer } from "./wait-for-webview-viewer";
+import {
+  captureWebviewPresentation,
+  isWebviewViewerPresented,
+  type WebviewFrameVisibility,
+  waitForWebviewViewer,
+} from "./wait-for-webview-viewer";
 import { createWorkbenchEditingSessionAdapter } from "./webview-editing-adapter";
 import { createWebviewPreferenceQueries } from "./webview-preference-queries";
 import { createWebviewPreferencesAdapter, type WebviewOwnedPreferences } from "./webview-preferences-capability";
@@ -18,12 +23,12 @@ interface CreateWorkbenchWebviewHostAdaptersInput extends WorkbenchTextEditingIn
   queryAuthority?: { id: string; assertCurrent(): void };
   warn?: (message: string) => void;
   isBackgroundRead?(commandId: string): boolean;
-  isFrameVisible?(): boolean;
+  frameVisibility?: WebviewFrameVisibility;
   executeCommand?: ExtensionWebviewHostAdapters["executeCommand"];
 }
 
 export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebviewHostAdaptersInput) => {
-  const { workbench, placement, extensionId, projectId, hostEvents } = input;
+  const { workbench, placement, extensionId, projectId, hostEvents, frameVisibility } = input;
   const identity = placement?.placementIdentity;
   const captured = workbench.viewers.captureContext(identity);
   const invokingProjectId = projectId ?? captured.projectId;
@@ -124,12 +129,17 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
       if (data && identity && signal && !isForegroundCurrent()) {
         requireCurrentViewer(isRetained);
         do {
-          await waitForWebviewViewer(workbench, identity, isRetained, signal);
+          await waitForWebviewViewer(workbench, identity, isRetained, signal, frameVisibility);
           signal.throwIfAborted();
-        } while (!workbench.viewers.isViewerPresented(identity));
+        } while (!isWebviewViewerPresented(workbench, identity, frameVisibility));
         const resumed = workbench.viewers.captureContext(identity);
         const presentation = captureWebviewPresentation(workbench, identity);
-        const isCurrent = () => isInLayout() && resumed.isViewerCurrent?.() === true && presentation.isCurrent();
+        const isFramePresented = frameVisibility?.capture();
+        const isCurrent = () =>
+          isInLayout() &&
+          resumed.isViewerCurrent?.() === true &&
+          presentation.isCurrent() &&
+          isFramePresented?.() !== false;
         signal.addEventListener("abort", presentation.dispose, { once: true });
         try {
           signal.throwIfAborted();
@@ -175,7 +185,7 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
           isViewerCurrent: () =>
             invocation.isViewerCurrent() &&
             workbench.activation.isActive() &&
-            input.isFrameVisible?.() !== false &&
+            frameVisibility?.isVisible() !== false &&
             (!identity || workbench.viewers.isViewerPresented(identity)),
           projectId: projectId ?? invocation.projectId,
         });

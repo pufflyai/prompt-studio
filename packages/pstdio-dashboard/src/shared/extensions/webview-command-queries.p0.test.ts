@@ -181,7 +181,7 @@ test("dashboard built-in queries use each actual core's command and retire its p
   }
 });
 
-test("an undeclared query waits while its pinned page is away and preserves admitted data", async () => {
+test.each([false, true])("a query keeps its admitted read while parked (invalidated: %s)", async (invalidated) => {
   const f = await fixture();
   const held = Promise.withResolvers<Response>();
   const value = { title: "first" };
@@ -230,6 +230,7 @@ test("an undeclared query waits while its pinned page is away and preserves admi
     expect(open().ok).toBe(true);
     await f.entered;
     expect(workbench.pageLocations.navigate({ kind: "page", page: page("home") }).ok).toBe(true);
+    if (invalidated) publishExtensionEvent({ id: "example.tool.event.changed", projectId: "project" }, f.runtime);
     held.resolve(
       Response.json({
         commandId: "example.tool.command.read",
@@ -238,8 +239,15 @@ test("an undeclared query waits while its pinned page is away and preserves admi
         outcome: { ok: true, status: "success", value },
       }),
     );
+    if (invalidated) {
+      await turn();
+      expect(f.calls).toHaveLength(1);
+      f.hold(undefined);
+      expect(open().ok).toBe(true);
+    }
     expect((await waiting)?.data).toEqual(value);
-    expect(f.calls).toHaveLength(1);
+    const admittedCalls = invalidated ? 2 : 1;
+    expect(f.calls).toHaveLength(admittedCalls);
 
     expect(open().ok).toBe(true);
     f.hold(undefined);
@@ -248,10 +256,10 @@ test("an undeclared query waits while its pinned page is away and preserves admi
     const refreshed = f.waitForNextCall();
     publishExtensionEvent({ id: "example.tool.event.changed", projectId: "project" }, f.runtime);
     await turn();
-    expect(f.calls).toHaveLength(1);
+    expect(f.calls).toHaveLength(admittedCalls);
     expect(open().ok).toBe(true);
     await refreshed;
-    expect(f.calls).toHaveLength(2);
+    expect(f.calls).toHaveLength(admittedCalls + 1);
   } finally {
     held.resolve(Response.json({}));
     await f.dispose();

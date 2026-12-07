@@ -240,10 +240,7 @@ export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore
     return {
       resource,
       isResourceCurrent: resource && (() => !core.resources.wasRemovedSince(resource, removalVersion)),
-      isRetained:
-        source.widget.tabRetention !== "preview"
-          ? captureRetainedViewer(core, source.identity, source.widget.pageOwnerLocation, source.resource)
-          : undefined,
+      ...captureRetainedViewer(core, source),
     };
   });
   const captureContext = (capture: typeof captures.capture, identity?: PlacementIdentity) => {

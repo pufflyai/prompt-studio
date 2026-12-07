@@ -8,6 +8,7 @@ interface CaptureSource {
   resource?: ResourceRef;
   isRetained?(): boolean;
   isResourceCurrent?(): boolean;
+  mayPark?(): boolean;
 }
 
 interface CaptureLease {
@@ -19,6 +20,7 @@ interface CaptureLease {
   parked: boolean;
   isRetained?: CaptureSource["isRetained"];
   isResourceCurrent?: CaptureSource["isResourceCurrent"];
+  mayPark?: CaptureSource["mayPark"];
 }
 
 export const createViewerCaptures = (
@@ -39,7 +41,7 @@ export const createViewerCaptures = (
       const source = sameProject && retained && resolveSource(core, lease.identity);
       if (source) {
         const resourceKey = source.resource && viewerResourceKey(core, source.resource, lease.identity);
-        const next = { parked: false, isRetained: source.isRetained };
+        const next = { parked: false, isRetained: source.isRetained, mayPark: source.mayPark };
         if (lease.resourceKey === resourceKey) Object.assign(lease, next);
         else {
           // Resource switches renew command authority within the same open viewer.
@@ -54,7 +56,12 @@ export const createViewerCaptures = (
         }
         continue;
       }
-      if (sameProject && lease.isResourceCurrent?.() !== false && lease.isRetained?.()) {
+      if (
+        sameProject &&
+        lease.isResourceCurrent?.() !== false &&
+        (lease.parked || lease.mayPark?.() !== false) &&
+        lease.isRetained?.()
+      ) {
         lease.parked = true;
         continue;
       }
@@ -96,6 +103,7 @@ export const createViewerCaptures = (
           parked: false,
           isRetained: source.isRetained,
           isResourceCurrent: source.isResourceCurrent,
+          mayPark: source.mayPark,
         };
         leases.set(key, lease);
       }
