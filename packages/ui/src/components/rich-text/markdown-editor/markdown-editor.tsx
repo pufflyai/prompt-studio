@@ -1,6 +1,5 @@
 import "../theme/rich-text-theme.css";
 
-import { Box, Flex } from "@chakra-ui/react";
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
@@ -11,6 +10,7 @@ import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { TabIndentationPlugin } from "@lexical/react/LexicalTabIndentationPlugin";
 import { $addUpdateTag, $getRoot } from "lexical";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { documentPadding } from "../markdown-editor-presentation";
 import { ContentEditable } from "../shared/components/content-editable";
 import { editorNodes, editorTheme, editorTransformers } from "../shared/editor-config";
 import { type MarkdownDocumentBinding, MarkdownDocumentContext } from "../shared/markdown-document-context";
@@ -89,26 +89,11 @@ const MarkdownIntentPlugins = (props: {
 
 // Starts where typed text starts: full-width editors do not cap or center it.
 const MarkdownPlaceholder = (props: { text: string; padding?: string; fullWidth: boolean }) => (
-  <Flex
-    position="absolute"
-    layerStyle="markdownEditorInset"
-    padding={props.padding}
-    top="0"
-    left="0"
-    right="0"
-    pointerEvents="none"
-    userSelect="none"
-    justifyContent="center"
-  >
-    <Box
-      width="100%"
-      maxWidth={props.fullWidth ? "100%" : "document-content"}
-      color="fg.muted"
-      textStyle="paragraph/M/regular"
-    >
+  <div className="pstdio-markdown-placeholder" style={{ padding: documentPadding(props.padding) }}>
+    <div className="pstdio-markdown-document-width" data-full-width={props.fullWidth || undefined}>
       {props.text}
-    </Box>
-  </Flex>
+    </div>
+  </div>
 );
 
 const MarkdownFloatingPlugins = (props: { editable: boolean; anchor: HTMLElement | null; actions?: ReactNode }) => {
@@ -176,16 +161,10 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   };
 
   return (
-    <Flex
+    <div
       ref={editorContainerRef}
-      className="rich-text"
-      justifyContent="space-between"
-      width="100%"
-      maxWidth="100%"
-      height={scrollable ? "100%" : "auto"}
-      position="relative"
-      direction="column"
-      overflow="visible"
+      className="rich-text pstdio-markdown-editor-shell"
+      style={{ height: scrollable ? "100%" : "auto" }}
     >
       <MarkdownUrlProvider resolver={resolveMarkdownUrl}>
         <MarkdownDocumentContext.Provider value={collaboration ? collaborationRef : null}>
@@ -231,7 +210,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
                     tabIndex={0}
                     fullWidth={fullWidth}
                     padding={padding}
-                    layerStyle="markdownEditorInset"
+                    documentInset
                     scrollable={scrollable}
                   />
                 }
@@ -288,6 +267,6 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
           </LexicalComposer>
         </MarkdownDocumentContext.Provider>
       </MarkdownUrlProvider>
-    </Flex>
+    </div>
   );
 }

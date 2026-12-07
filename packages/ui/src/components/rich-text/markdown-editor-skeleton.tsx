@@ -1,4 +1,6 @@
-import { Box, Skeleton, SkeletonText, Stack } from "@chakra-ui/react";
+import { Skeleton } from "@pstdio/ui-core/components";
+import { documentPadding } from "./markdown-editor-presentation";
+import "./theme/markdown-editor-presentation.css";
 
 interface MarkdownEditorSkeletonProps {
   fullWidth?: boolean;
@@ -8,19 +10,21 @@ interface MarkdownEditorSkeletonProps {
 export const MarkdownEditorSkeleton = (props: MarkdownEditorSkeletonProps = {}) => {
   const { fullWidth = false, padding } = props;
   return (
-    <Box
-      w="full"
-      minW="0"
-      layerStyle="markdownEditorInset"
-      padding={padding}
+    <div
+      style={{ width: "100%", minWidth: 0, padding: documentPadding(padding) }}
       role="status"
       aria-label="Loading document"
     >
-      <Stack layerStyle="documentContent" maxWidth={fullWidth ? "full" : "document-content"} gap="lg">
-        <Skeleton aria-hidden="true" variant="none" height="6" width="2/5" borderRadius="xs" />
-        <SkeletonText aria-hidden="true" variant="none" noOfLines={4} gap="sm" />
-        <SkeletonText aria-hidden="true" variant="none" noOfLines={3} gap="sm" />
-      </Stack>
-    </Box>
+      <div className="pstdio-markdown-skeleton pstdio-markdown-document-width" data-full-width={fullWidth || undefined}>
+        <Skeleton className="pstdio-markdown-skeleton-title" />
+        {[4, 3].map((lines) => (
+          <div className="pstdio-markdown-skeleton-lines" key={lines}>
+            {Array.from({ length: lines }, (_, index) => (
+              <Skeleton key={index} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 };

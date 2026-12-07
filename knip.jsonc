@@ -118,6 +118,7 @@
         "src/{index,components,theme,runtime,collection-action-bar,data-table,dashboard-renderer,kanban-renderer,timeline,calendar,icons,visualizations,rich-text,rich-text-view,canvas,code-editor,workflow,workbench,mermaid,styles.d.css}.{ts,tsx}",
         "src/**/*.test.{ts,tsx}",
         "examples/gallery/gallery-theme.ts",
+        "examples/gallery/workbench-preview/main.tsx",
         "examples/**/*.test.{ts,tsx}",
         "examples/**/*.canvas.tsx"
       ],
@@ -321,7 +322,6 @@
         "vite.config.ts",
         "vite.monaco.config.ts",
         "vite.workbench.config.ts",
-        "preview/main.tsx",
         "rolldown.*.config.ts",
         "playwright.*.config.ts",
         ".canvas/**/*.{ts,tsx}",
@@ -341,7 +341,7 @@
         "src/**/*.test.ts",
         "src/**/*.test.tsx"
       ],
-      "project": ["*.ts", "preview/**/*.tsx", ".canvas/**/*.{ts,tsx}", "scripts/**/*.ts", "src/**/*.{ts,tsx}"],
+      "project": ["*.ts", ".canvas/**/*.{ts,tsx}", "scripts/**/*.ts", "src/**/*.{ts,tsx}"],
       "ignore": ["dist/**", "canvas-test-static/**"]
     },
     "packages/workbench-fixture": {

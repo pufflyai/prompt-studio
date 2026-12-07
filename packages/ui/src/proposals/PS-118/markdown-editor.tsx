@@ -151,12 +151,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
             <EquationPlugin />
             <RichTextPlugin
               contentEditable={
-                <ContentEditable
-                  fullWidth={fullWidth}
-                  padding={padding}
-                  layerStyle="markdownEditorInset"
-                  scrollable={scrollable}
-                />
+                <ContentEditable fullWidth={fullWidth} padding={padding} documentInset scrollable={scrollable} />
               }
               placeholder={
                 placeholder ? (

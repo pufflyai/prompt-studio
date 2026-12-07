@@ -59,7 +59,12 @@ export const ResourceSidebar = (props: ResourceSidebarProps) => {
         <Text css={styles.sidebarHeading}>GET INVOLVED</Text>
         {EXTERNAL_LINKS.map((link) => (
           <Link key={link.label} href={link.href} target="_blank" rel="noopener" variant="plain">
-            <ListRow icon={<link.icon />} label={link.label} endContent={<ArrowUpRight size={12} />} width="full" />
+            <ListRow
+              icon={<link.icon />}
+              label={link.label}
+              endContent={<ArrowUpRight size={12} />}
+              style={{ width: "100%" }}
+            />
           </Link>
         ))}
       </Box>

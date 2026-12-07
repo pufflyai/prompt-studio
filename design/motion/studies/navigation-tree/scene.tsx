@@ -22,7 +22,7 @@ const NavigationTree = (props: SceneProps) => {
   return (
     <PanelSurface>
       <Stack h="full" bg="bg.subtle" gap="0" position="relative">
-        <Header px="compact">
+        <Header px="0.625rem">
           <Text textStyle="label/S/medium">Prompt Studio</Text>
         </Header>
         <Stack px="compact" gap="0">
@@ -55,15 +55,16 @@ const NavigationTree = (props: SceneProps) => {
             />
           </Box>
           <Box h={`${expansion * (84 + nested * 72)}px`} overflow="hidden" flexShrink="0" px="xs">
-            <ListRow
-              variant="tree"
-              label="motion-studies"
-              icon={<Folder />}
-              isContainer
-              showExpandToggle
-              isExpanded={nested > 0}
-              css={{ "& .lucide-chevron-right": { transform: `rotate(${nested * 90}deg)` } }}
-            />
+            <Box css={{ "& .lucide-chevron-right": { transform: `rotate(${nested * 90}deg)` } }}>
+              <ListRow
+                variant="tree"
+                label="motion-studies"
+                icon={<Folder />}
+                isContainer
+                showExpandToggle
+                isExpanded={nested > 0}
+              />
+            </Box>
             <Box h={`${nested * 72}px`} overflow="hidden">
               <Box pl="2xs" h="72px">
                 <TreeList

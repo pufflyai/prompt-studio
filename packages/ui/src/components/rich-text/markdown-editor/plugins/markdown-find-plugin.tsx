@@ -1,6 +1,9 @@
-import { Button, CloseButton, HStack, Input, Text } from "@chakra-ui/react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
+import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import "../../theme/markdown-editor-presentation.css";
 import { findMarkdownRanges, paintMarkdownRanges, revealMarkdownRange } from "./markdown-find-ranges";
 
 export const MarkdownFindPlugin = () => {
@@ -60,14 +63,9 @@ export const MarkdownFindPlugin = () => {
   const summary = matches.length ? `${activeIndex + 1} of ${matches.length}` : "No matches";
 
   return (
-    <HStack
-      role="search"
+    <search
+      className="pstdio-markdown-find"
       aria-label="Find in document"
-      gap="xs"
-      p="xs"
-      flexShrink={0}
-      borderBottomWidth="1px"
-      borderColor="border.subtle"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
@@ -79,7 +77,7 @@ export const MarkdownFindPlugin = () => {
       <Input
         ref={input}
         autoFocus
-        size="sm"
+        data-size="sm"
         aria-label="Find in document"
         placeholder="Find in document"
         value={query}
@@ -94,16 +92,16 @@ export const MarkdownFindPlugin = () => {
           }
         }}
       />
-      <Text role="status" textStyle="label/S/regular" whiteSpace="nowrap">
-        {query ? summary : ""}
-      </Text>
-      <Button size="xs" variant="ghost" onClick={() => move(-1)} disabled={matches.length === 0}>
+      <span role="status">{query ? summary : ""}</span>
+      <Button data-size="xs" data-variant="ghost" onClick={() => move(-1)} disabled={matches.length === 0}>
         Previous
       </Button>
-      <Button size="xs" variant="ghost" onClick={() => move(1)} disabled={matches.length === 0}>
+      <Button data-size="xs" data-variant="ghost" onClick={() => move(1)} disabled={matches.length === 0}>
         Next
       </Button>
-      <CloseButton size="sm" aria-label="Close Find" onClick={close} />
-    </HStack>
+      <Button data-size="sm" data-variant="ghost" aria-label="Close Find" onClick={close}>
+        <X size={14} aria-hidden />
+      </Button>
+    </search>
   );
 };

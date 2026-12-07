@@ -18,7 +18,14 @@ export const PanelSurface = (props: { children: ReactNode; header?: ReactNode })
       borderRadius="sm"
     >
       {header && (
-        <Header h="view-bar" px="compact" gap="2xs" bg="bg.subtle" borderBottomWidth="1px" borderColor="border.subtle">
+        <Header
+          height="2.5rem"
+          px="0.625rem"
+          gap="2xs"
+          bg="bg.subtle"
+          borderBottomWidth="1px"
+          borderColor="border.subtle"
+        >
           {header}
         </Header>
       )}
@@ -29,7 +36,7 @@ export const PanelSurface = (props: { children: ReactNode; header?: ReactNode })
 
 export const Navigation = () => (
   <Stack gap="0" h="full" bg="bg.subtle">
-    <Header px="compact">
+    <Header px="0.625rem">
       <Text textStyle="label/S/medium">Prompt Studio</Text>
     </Header>
     <Box px="compact">
@@ -76,7 +83,7 @@ export const WorkbenchFrame = (props: WorkbenchFrameProps) => {
           <PanelSurface>{navigation}</PanelSurface>
         </Box>
         <Flex direction="column" flex="1" minW="0" minH="0" gap="panel-gap">
-          <Header h="view-bar" px="compact" bg="bg.subtle" borderRadius="sm" gap="xs">
+          <Header height="2.5rem" px="0.625rem" bg="bg.subtle" gap="xs" style={{ borderRadius: "var(--ui-radius)" }}>
             <ArrowLeft size={14} />
             <ArrowRight size={14} />
             <Text textStyle="label/S/regular" color="fg.muted" truncate>

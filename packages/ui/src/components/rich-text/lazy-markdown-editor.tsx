@@ -1,4 +1,4 @@
-import { Button } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { type ComponentType, useEffect, useState } from "react";
 import { AlertMessage } from "@/components/primitives/alert";
 import { installPrismGlobal } from "@/utils/prism";

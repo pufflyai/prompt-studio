@@ -1,6 +1,7 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import type { createMarkdownSessionDocument } from "../../shared/markdown-session-document";
+import "../../theme/markdown-editor-presentation.css";
 
 interface MarkdownCompositionRecoveryProps {
   binding: ReturnType<typeof createMarkdownSessionDocument>;
@@ -11,7 +12,7 @@ export const MarkdownCompositionRecovery = (props: MarkdownCompositionRecoveryPr
   const { binding } = props;
   const [discardError, setDiscardError] = useState(false);
   return (
-    <Stack gap="xs" flex="none" layerStyle="documentNotice">
+    <div className="pstdio-markdown-recovery pstdio-stack">
       <div
         className="pstdio-flex"
         style={{
@@ -22,17 +23,15 @@ export const MarkdownCompositionRecovery = (props: MarkdownCompositionRecoveryPr
         }}
       >
         <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-md)", alignItems: "center" }}>
-          <Text color="fg.muted" textStyle="label/S/regular">
-            Your draft is kept here.
-          </Text>
+          <span>Your draft is kept here.</span>
         </div>
         <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-md)" }}>
-          <Button size="2xs" variant="ghost" onClick={() => setDiscardError(!binding.cancelComposition())}>
+          <Button data-size="2xs" data-variant="ghost" onClick={() => setDiscardError(!binding.cancelComposition())}>
             Discard draft
           </Button>
           <Button
-            size="2xs"
-            variant="subtle"
+            data-size="2xs"
+            data-variant="secondary"
             onClick={() => {
               setDiscardError(false);
               void Promise.resolve(binding.retry()).catch(() => {});
@@ -43,10 +42,10 @@ export const MarkdownCompositionRecovery = (props: MarkdownCompositionRecoveryPr
         </div>
       </div>
       {discardError && (
-        <Text textStyle="label/S/regular" color="fg.error">
+        <span role="alert" className="pstdio-markdown-recovery-error">
           Wait for this save before discarding the draft.
-        </Text>
+        </span>
       )}
-    </Stack>
+    </div>
   );
 };

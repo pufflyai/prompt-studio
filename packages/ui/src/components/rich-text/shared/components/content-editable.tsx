@@ -1,8 +1,14 @@
-import { Box, chakra } from "@chakra-ui/react";
 import { ContentEditable as LexicalContentEditable } from "@lexical/react/LexicalContentEditable";
-import { ScrollArea } from "@/components/primitives/scroll-area";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 
-const StyledEditable = chakra(LexicalContentEditable);
+import { documentPadding } from "../../markdown-editor-presentation";
+import "../../theme/markdown-editor-presentation.css";
 
 interface ContentEditableProps {
   ariaLabel?: string;
@@ -10,7 +16,7 @@ interface ContentEditableProps {
   onRef?: (elem: HTMLDivElement) => void;
   fullWidth?: boolean;
   padding?: string;
-  layerStyle?: "markdownEditorInset";
+  documentInset?: boolean;
   isRichMessage?: boolean;
   scrollable?: boolean;
 }
@@ -21,41 +27,32 @@ export function ContentEditable({
   onRef,
   fullWidth = false,
   padding,
-  layerStyle,
+  documentInset = false,
   isRichMessage = false,
   scrollable = true,
 }: ContentEditableProps) {
   const editor = (
-    <Box ref={onRef} width="100%" minH="100%" layerStyle={layerStyle} padding={padding}>
-      <StyledEditable
+    <div ref={onRef} style={{ width: "100%", minHeight: "100%", padding: documentPadding(padding, documentInset) }}>
+      <LexicalContentEditable
         aria-label={ariaLabel}
         tabIndex={tabIndex}
         data-testid="content-editable"
-        height="fit-content"
-        minH="100%"
-        width="100%"
-        maxWidth={fullWidth ? "100%" : "document-content"}
-        marginInline={fullWidth ? "0" : "auto"}
-        textStyle="paragraph/M/regular"
-        fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
-        position="relative"
-        outline="none"
+        className="pstdio-markdown-editable pstdio-markdown-document-width"
+        data-full-width={fullWidth || undefined}
       />
-    </Box>
+    </div>
   );
 
   if (!scrollable) return editor;
 
   return (
-    <ScrollArea
-      className="rich-text"
-      data-rich-message={isRichMessage ? "true" : undefined}
-      height="100%"
-      minH="0"
-      position="relative"
-      contentProps={{ width: "100%", minH: "100%" }}
-    >
-      {editor}
+    <ScrollArea className="pstdio-markdown-scroll rich-text" data-rich-message={isRichMessage ? "true" : undefined}>
+      <ScrollAreaViewport>
+        <ScrollAreaContent>{editor}</ScrollAreaContent>
+      </ScrollAreaViewport>
+      <ScrollAreaScrollbar orientation="vertical">
+        <ScrollAreaThumb />
+      </ScrollAreaScrollbar>
     </ScrollArea>
   );
 }

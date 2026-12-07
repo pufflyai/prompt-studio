@@ -14,6 +14,9 @@ test("the language setting offers system, English and Swedish and writes to the 
   const previous = getDashboardLocalePreference();
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const wasActEnvironment = environment.IS_REACT_ACT_ENVIRONMENT;
+  // The SDK checks the trigger ref against HTMLElement even when the test renderer supplies null.
+  const needsHTMLElement = typeof HTMLElement === "undefined";
+  if (needsHTMLElement) Object.defineProperty(globalThis, "HTMLElement", { value: class {}, configurable: true });
   environment.IS_REACT_ACT_ENVIRONMENT = true;
   const root = Object.assign(new EventTarget(), {
     nodeType: 9,
@@ -48,5 +51,6 @@ test("the language setting offers system, English and Swedish and writes to the 
     });
     await workbench.dispose();
     environment.IS_REACT_ACT_ENVIRONMENT = wasActEnvironment;
+    if (needsHTMLElement) Reflect.deleteProperty(globalThis, "HTMLElement");
   }
 });

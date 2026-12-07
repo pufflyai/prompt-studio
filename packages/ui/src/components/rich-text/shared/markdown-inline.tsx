@@ -1,10 +1,10 @@
-import { Code, Link } from "@chakra-ui/react";
 import type { PhrasingContent } from "mdast";
 import { Fragment, type ReactNode } from "react";
 import { isChatWebLink, parseChatLink } from "@/components/chat-ui/links/chat-link";
 import { ChatLinkAnchor } from "@/components/chat-ui/links/chat-link-anchor";
 import { useChatLinkHandler } from "@/components/chat-ui/links/chat-link-context";
 import { ChatWebLink } from "@/components/chat-ui/links/chat-web-link";
+import "../theme/markdown-editor-presentation.css";
 import { parseMarkdownInline } from "./markdown-ast";
 import { resolveMarkdownUrl } from "./markdown-url";
 import { useMarkdownUrlResolver } from "./markdown-url-context";
@@ -60,7 +60,7 @@ const InlineChildren = (props: InlineChildrenProps) => {
       case "inlineCode":
         return (
           <ChatLinkAnchor key={key} candidate={{ source: node.value, origin: "inline-code" }}>
-            <Code>{node.value}</Code>
+            <code className="pstdio-markdown-inline-code">{node.value}</code>
           </ChatLinkAnchor>
         );
       case "break":
@@ -79,9 +79,16 @@ const InlineChildren = (props: InlineChildrenProps) => {
         const href = resolveMarkdownUrl(node.url, "link", resolver);
         if (!href) return <InlineChildren key={key} nodes={node.children} />;
         return (
-          <Link key={key} href={href} title={node.title ?? undefined} target="_blank" rel="noopener noreferrer">
+          <a
+            className="pstdio-markdown-inline-link"
+            key={key}
+            href={href}
+            title={node.title ?? undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <InlineChildren nodes={node.children} />
-          </Link>
+          </a>
         );
       }
       case "image":
@@ -89,7 +96,11 @@ const InlineChildren = (props: InlineChildrenProps) => {
       case "html":
         return <RawHtml key={key} source={node.value} display="inline" />;
       case "inlineMath":
-        return <Code key={key}>{node.value}</Code>;
+        return (
+          <code className="pstdio-markdown-inline-code" key={key}>
+            {node.value}
+          </code>
+        );
       default:
         return null;
     }

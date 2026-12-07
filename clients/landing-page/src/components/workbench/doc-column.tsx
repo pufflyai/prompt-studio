@@ -66,12 +66,9 @@ const CompiledDocHtml = (props: DocHtmlProps) => {
       <Box ref={root} css={styles.html} dangerouslySetInnerHTML={markup} />
       {blocks.map((block, index) =>
         createPortal(
-          <CopyButton
-            label="Copy code"
-            size="2xs"
-            css={styles.codeCopy}
-            text={() => block.querySelector("code")?.textContent ?? ""}
-          />,
+          <Box as="span" css={styles.codeCopy}>
+            <CopyButton label="Copy code" size="2xs" text={() => block.querySelector("code")?.textContent ?? ""} />
+          </Box>,
           block,
           String(index),
         ),

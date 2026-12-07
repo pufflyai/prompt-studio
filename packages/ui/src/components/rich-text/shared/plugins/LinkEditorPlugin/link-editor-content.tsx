@@ -1,7 +1,9 @@
-import { Link as ChakraLink, IconButton, Input, Stack } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import type React from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
+import "../../../theme/markdown-editor-presentation.css";
 
 interface LinkEditorContentProps {
   isActive: boolean;
@@ -42,12 +44,11 @@ export function LinkEditorContent(props: LinkEditorContentProps) {
 
   if (isLinkEditMode) {
     return (
-      <Stack className="link-editor-content" direction="row" gap="1" alignItems="center" p="1">
+      <div className="link-editor-content pstdio-markdown-link-controls">
         <Input
           ref={inputRef}
           className="link-editor-url-field"
-          size="sm"
-          fontSize="sm"
+          data-size="sm"
           value={editedLinkUrl}
           placeholder="https://"
           aria-label="Link URL"
@@ -58,63 +59,61 @@ export function LinkEditorContent(props: LinkEditorContentProps) {
           onKeyDown={onInputKeyDown}
         />
         <Tooltip content="Cancel">
-          <IconButton
-            variant="ghost"
-            size="xs"
+          <Button
+            data-variant="ghost"
+            data-size="xs"
             aria-label="Cancel link edit"
             onMouseDown={preventFocusLoss}
             onClick={onClose}
           >
-            <X size={14} />
-          </IconButton>
+            <X size={14} aria-hidden />
+          </Button>
         </Tooltip>
         <Tooltip content="Confirm">
-          <IconButton
-            variant="ghost"
-            size="xs"
+          <Button
+            data-variant="ghost"
+            data-size="xs"
             aria-label="Confirm link edit"
             disabled={!editedLinkUrlIsValid}
             onMouseDown={preventFocusLoss}
             onClick={onSubmit}
           >
-            <Check size={14} />
-          </IconButton>
+            <Check size={14} aria-hidden />
+          </Button>
         </Tooltip>
-      </Stack>
+      </div>
     );
   }
 
   return (
-    <Stack className="link-editor-content" direction="row" gap="1" alignItems="center" p="1">
-      <ChakraLink
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="link-editor-url-field"
-        fontSize="sm"
-        textDecoration="underline"
-        px="2"
-        truncate
-      >
+    <div className="link-editor-content pstdio-markdown-link-controls">
+      <a href={href} target="_blank" rel="noopener noreferrer" className="link-editor-url-field">
         {linkUrl}
-      </ChakraLink>
+      </a>
       <Tooltip content="Edit link">
-        <IconButton variant="ghost" size="xs" aria-label="Edit link" onMouseDown={preventFocusLoss} onClick={onEdit}>
-          <Pencil size={14} />
-        </IconButton>
+        <Button
+          data-variant="ghost"
+          data-size="xs"
+          aria-label="Edit link"
+          onMouseDown={preventFocusLoss}
+          onClick={onEdit}
+        >
+          <Pencil size={14} aria-hidden />
+        </Button>
       </Tooltip>
       <Tooltip content="Remove link">
-        <IconButton
-          variant="destructive-ghost"
-          size="xs"
+        <Button
+          data-variant="ghost"
+          className="pstdio-markdown-link-remove"
+          data-size="xs"
           aria-label="Remove link"
           onMouseDown={preventFocusLoss}
           onClick={onRemove}
         >
-          <Trash2 size={14} />
-        </IconButton>
+          <Trash2 size={14} aria-hidden />
+        </Button>
       </Tooltip>
-    </Stack>
+    </div>
   );
 }
 
