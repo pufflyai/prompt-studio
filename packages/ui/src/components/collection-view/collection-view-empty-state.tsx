@@ -1,4 +1,4 @@
-import { Button, Icon } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { SearchX, X } from "lucide-react";
 import { EmptyState } from "@/components/primitives/empty-state";
 
@@ -13,11 +13,11 @@ export const CollectionViewEmptyState = (props: CollectionViewEmptyStateProps) =
   return (
     <EmptyState
       style={{ height: "100%" }}
-      icon={<Icon as={SearchX} />}
+      icon={<SearchX aria-hidden />}
       title={`No results for “${search.trim()}”`}
       description="Search looks at the titles and properties this view shows."
     >
-      <Button size="2xs" variant="outline" onClick={onClearSearch}>
+      <Button data-size="xs" data-variant="outline" onClick={onClearSearch}>
         <X /> Clear search
       </Button>
     </EmptyState>

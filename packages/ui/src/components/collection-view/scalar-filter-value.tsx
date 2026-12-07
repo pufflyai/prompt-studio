@@ -1,4 +1,5 @@
-import { Button, Input, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
 import { useRef, useState } from "react";
 import { NumberInputField, NumberInputRoot } from "../primitives/number-input";
 import { dayLabel } from "./collection-view-labels";
@@ -40,8 +41,8 @@ export const ScalarValueEditor = (props: RuleValueProps) => {
         <Input
           aria-label="Value"
           type="date"
-          size="sm"
-          width="full"
+          data-size="sm"
+          style={{ width: "100%" }}
           value={ISO_DAY.test(value) ? value : ""}
           onChange={(event) => onChange(event.target.value || undefined)}
         />
@@ -54,9 +55,9 @@ export const ScalarValueEditor = (props: RuleValueProps) => {
       ) : (
         <Input
           aria-label="Value"
-          size="sm"
+          data-size="sm"
           placeholder="Enter text…"
-          width="full"
+          style={{ width: "100%" }}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -77,11 +78,14 @@ export const DateBubbleValue = (props: RuleValueProps) => {
       <Button
         ref={anchorRef}
         aria-label="Values"
-        variant={variant ?? "subtle"}
-        size="2xs"
+        data-variant={variant === "filter-segment" ? "ghost" : "subtle"}
+        data-size="xs"
+        className={variant === "filter-segment" ? "pstdio-filter-segment" : undefined}
         onClick={() => setOpen(!open)}
       >
-        <Text textStyle="label/XS">{typeof rule.value === "string" ? dayLabel(rule.value) : "Choose date…"}</Text>
+        <span className="pstdio-filter-caption">
+          {typeof rule.value === "string" ? dayLabel(rule.value) : "Choose date…"}
+        </span>
       </Button>
       <ViewBarPopover
         label="Choose date"

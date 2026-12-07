@@ -1,5 +1,5 @@
-import { Box } from "@chakra-ui/react";
 import { findSearchRanges } from "./collection-view-search";
+import "./collection-filter.css";
 
 export interface HighlightedTextProps {
   text: string;
@@ -22,9 +22,9 @@ export const HighlightedText = (props: HighlightedTextProps) => {
 
   return parts.map((part) =>
     part.match ? (
-      <Box as="mark" key={part.start} bg="bg.warning" color="inherit" borderRadius="2xs">
+      <mark className="pstdio-collection-search-match" key={part.start}>
         {part.text}
-      </Box>
+      </mark>
     ) : (
       part.text
     ),

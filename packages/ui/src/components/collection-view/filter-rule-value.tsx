@@ -1,7 +1,10 @@
-import { Badge, Editable, Icon, Input, Text } from "@chakra-ui/react";
 import type { ViewFilterRule } from "@pstdio/sdk/extensions";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
+import { useLayoutEffect, useRef, useState } from "react";
 import { getIconComponent } from "@/components/primitives/icon-options";
 import { ScrollArea } from "@/components/primitives/scroll-area";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { ListRow } from "../list-row/list-row";
 import { MenuSelectionCheck } from "../overlays/menu-selection-check";
@@ -56,9 +59,9 @@ const NumberValue = (props: RuleValueProps & { width?: string }) => {
     <Input
       aria-label="Value"
       type="number"
-      variant={props.variant === "filter-segment" ? "borderless" : "outline"}
-      size="2xs"
-      width={width}
+      className={props.variant === "filter-segment" ? "pstdio-filter-value-input" : undefined}
+      data-size="xs"
+      style={{ width }}
       value={typeof rule.value === "number" ? String(rule.value) : ""}
       onChange={(event) => onChange(event.target.value === "" ? undefined : Number(event.target.value))}
     />
@@ -70,8 +73,8 @@ const TextValue = (props: RuleValueProps & { width?: string }) => {
   return (
     <Input
       aria-label="Value"
-      size="2xs"
-      width={width}
+      data-size="xs"
+      style={{ width }}
       value={typeof rule.value === "string" ? rule.value : ""}
       onChange={(event) => onChange(event.target.value)}
     />
@@ -79,23 +82,59 @@ const TextValue = (props: RuleValueProps & { width?: string }) => {
 };
 
 const TextBubbleValue = (props: RuleValueProps) => {
-  const { rule, onChange, open, onOpenChange } = props;
-  return (
-    <Editable.Root
-      size="xs"
-      variant="filter-segment"
-      value={typeof rule.value === "string" ? rule.value : ""}
+  const value = typeof props.rule.value === "string" ? props.rule.value : "";
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = props.open ?? localOpen;
+  const setOpen = props.onOpenChange ?? setLocalOpen;
+  const field = useRef<HTMLInputElement>(null);
+  const preview = useRef<HTMLButtonElement>(null);
+  const original = useRef(value);
+  const restoreFocus = useRef(false);
+
+  useLayoutEffect(() => {
+    if (open) {
+      field.current?.focus();
+      field.current?.select();
+    } else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      preview.current?.focus();
+    }
+  }, [open]);
+
+  return open ? (
+    <Input
+      ref={field}
+      aria-label="Value"
+      size={Math.min(24, Math.max(6, value.length + 1))}
+      data-size="xs"
+      className="pstdio-filter-value-input"
       placeholder="Value…"
-      edit={open}
-      activationMode="click"
-      selectOnFocus
-      onEditChange={(details) => onOpenChange?.(details.edit)}
-      onValueChange={(details) => onChange(details.value)}
-      onValueRevert={(details) => onChange(details.value)}
+      value={value}
+      onFocus={() => {
+        original.current = value;
+      }}
+      onChange={(event) => props.onChange(event.target.value)}
+      onBlur={() => setOpen(false)}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || (event.key !== "Escape" && event.key !== "Enter")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === "Escape") props.onChange(original.current);
+        restoreFocus.current = true;
+        setOpen(false);
+      }}
+    />
+  ) : (
+    <Button
+      ref={preview}
+      aria-label="Edit filter value"
+      data-size="xs"
+      data-variant="ghost"
+      className="pstdio-filter-segment"
+      onClick={() => setOpen(true)}
     >
-      <Editable.Preview />
-      <Editable.Input aria-label="Value" />
-    </Editable.Root>
+      {value || "Value…"}
+    </Button>
   );
 };
 
@@ -107,9 +146,12 @@ export const RuleValueControl = (props: RuleValueProps) => {
   if (kind === "none") return null;
   if (kind === "boolean")
     return (
-      <Text textStyle={props.variant === "filter-segment" ? "label/XS" : "label/S/medium"} paddingX="xs">
+      <span
+        className={props.variant === "filter-segment" ? "pstdio-filter-caption" : "pstdio-filter-label"}
+        style={{ paddingInline: "var(--pstdio-space-xs)", fontWeight: 500 }}
+      >
         {field.label}
-      </Text>
+      </span>
     );
   if (kind === "number") return <NumberValue {...props} width="9rem" />;
   if (kind === "text")
@@ -153,6 +195,7 @@ const OptionChecklist = (props: RuleValueProps) => {
       <ScrollArea viewportProps={{ style: { overscrollBehavior: "contain" } }} style={{ flex: 1, minHeight: 0 }}>
         {options.map((option) => {
           const checked = selected.includes(option.value);
+          const Icon = option.icon ? getIconComponent(option.icon) : undefined;
           return (
             <ListRow
               key={option.value}
@@ -163,24 +206,22 @@ const OptionChecklist = (props: RuleValueProps) => {
               variant="compact"
               label={
                 <div className="pstdio-row" style={{ minWidth: 0, gap: "var(--pstdio-space-md)" }}>
-                  {option.icon ? (
-                    <Icon
-                      as={getIconComponent(option.icon)}
-                      boxSize="3"
-                      color={option.color ? `${option.color}.500` : "fg.muted"}
-                    />
+                  {Icon ? (
+                    <span
+                      className="pstdio-filter-option-icon"
+                      style={{ color: semanticUiColor(option.color ? `${option.color}.500` : "fg.muted") }}
+                      aria-hidden
+                    >
+                      <Icon />
+                    </span>
                   ) : null}
-                  <Text textStyle="label/S/regular" truncate>
-                    {option.label}
-                  </Text>
+                  <span className="pstdio-filter-label pstdio-filter-select-label">{option.label}</span>
                 </div>
               }
               endContent={
                 <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
                   {option.count !== undefined ? (
-                    <Badge variant="number" size="xs" colorPalette="gray">
-                      {option.count}
-                    </Badge>
+                    <span className="pstdio-filter-option-count">{option.count}</span>
                   ) : null}
                   <MenuSelectionCheck selected={checked} />
                 </div>
@@ -202,7 +243,9 @@ export const RuleValueEditor = (props: RuleValueProps) => {
   if (kind === "boolean")
     return (
       <FilterValuePanel>
-        <Text textStyle="label/S/medium">{field.label}</Text>
+        <span className="pstdio-filter-label" style={{ fontWeight: 500 }}>
+          {field.label}
+        </span>
       </FilterValuePanel>
     );
   if (kind === "options")

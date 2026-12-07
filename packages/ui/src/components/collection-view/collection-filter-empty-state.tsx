@@ -1,4 +1,4 @@
-import { Button, Icon } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ListFilter } from "lucide-react";
 import { EmptyState } from "@/components/primitives/empty-state";
 
@@ -16,12 +16,12 @@ export const CollectionFilterEmptyState = (props: CollectionFilterEmptyStateProp
       role="status"
       size="sm"
       style={{ flexShrink: 0 }}
-      icon={<Icon as={ListFilter} />}
+      icon={<ListFilter aria-hidden />}
       title="Nothing matches this view"
       description={`${ruleCount} filter ${ruleCount === 1 ? "rule hides" : "rules hide"} all ${hiddenCount} ${hiddenCount === 1 ? "item" : "items"}.`}
     >
       {onEditFilter ? (
-        <Button size="2xs" variant="outline" onClick={onEditFilter}>
+        <Button data-size="xs" data-variant="outline" onClick={onEditFilter}>
           <ListFilter /> Edit filter
         </Button>
       ) : null}

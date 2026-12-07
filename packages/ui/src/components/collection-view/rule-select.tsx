@@ -1,7 +1,9 @@
-import { Button, Icon, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronDown } from "lucide-react";
 import type { ElementType } from "react";
 import { SearchableMenu } from "@/components/overlays/searchable-menu";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
+import "./collection-filter.css";
 
 export interface RuleSelectOption {
   value: string;
@@ -42,7 +44,8 @@ export const RuleSelect = (props: RuleSelectProps) => {
   const selected = toList(value);
   const selectedOptions = options.filter((option) => selected.includes(option.value));
   const label = selectedOptions.map((option) => option.label).join(", ") || placeholder;
-  const icon = selectedOptions.length === 1 ? selectedOptions[0]?.icon : undefined;
+  const Icon = selectedOptions.length === 1 ? selectedOptions[0]?.icon : undefined;
+  const segment = props.variant === "filter-segment" || props.variant === "filter-condition";
 
   return (
     <SearchableMenu
@@ -54,11 +57,7 @@ export const RuleSelect = (props: RuleSelectProps) => {
       closeOnSelect={!multiple}
       showSearch={showSearch ?? options.length > 8}
       searchPlaceholder="Search…"
-      emptyState={
-        <Text textStyle="label/S/regular" color="fg.muted" padding="xs">
-          No matches
-        </Text>
-      }
+      emptyState={<span className="pstdio-filter-label pstdio-filter-muted">No matches</span>}
       width="14rem"
       items={options.map((option) => ({
         id: option.value,
@@ -74,30 +73,18 @@ export const RuleSelect = (props: RuleSelectProps) => {
       trigger={
         <Button
           aria-label={props["aria-label"]}
-          variant={props.variant ?? "subtle"}
-          size={props.size ?? "2xs"}
-          width={width}
-          minW="0"
-          justifyContent="flex-start"
-          gap="2xs"
-          flexShrink={0}
+          data-variant={segment ? "ghost" : (props.variant ?? "subtle")}
+          data-size={props.size === "sm" ? "sm" : "xs"}
+          className="pstdio-filter-select"
+          data-filter-segment={segment || undefined}
+          data-filter-condition={props.variant === "filter-condition" || undefined}
+          style={{ width }}
         >
-          {icon && props.showSelectedIcon !== false ? (
-            <Icon as={icon} color={selectedOptions[0]?.iconColor ?? "fg.muted"} />
+          {Icon && props.showSelectedIcon !== false ? (
+            <Icon size={14} color={semanticUiColor(selectedOptions[0]?.iconColor ?? "fg.muted")} aria-hidden />
           ) : null}
-          <Text
-            as="span"
-            flex="1"
-            minW="0"
-            textAlign="start"
-            textStyle={props.size === "sm" ? "label/S/regular" : "label/XS"}
-            truncate
-          >
-            {props.selectedLabel ?? label}
-          </Text>
-          {props.variant !== "filter-segment" && props.variant !== "filter-condition" ? (
-            <Icon as={ChevronDown} color="fg.subtle" />
-          ) : null}
+          <span className="pstdio-filter-select-label">{props.selectedLabel ?? label}</span>
+          {segment ? null : <ChevronDown size={14} color="var(--pstdio-fg-disabled)" aria-hidden />}
         </Button>
       }
     />

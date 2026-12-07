@@ -1,5 +1,5 @@
-import { HStack, Icon, IconButton, Text } from "@chakra-ui/react";
 import { normalizeBooleanViewRule, type ViewFilterRule } from "@pstdio/sdk/extensions";
+import { Button } from "@ui-sdk/react/button";
 import { X } from "lucide-react";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { useCollectionItemLabel } from "./collection-item-label";
@@ -27,10 +27,11 @@ export const FilterRulePill = (props: FilterRulePillProps) => {
   const label = field?.label ?? rule.attributeId;
   const boolean = field?.type.kind === "boolean";
   return (
-    <HStack role="group" aria-label={`${label} filter`} layerStyle="filterPill" gap="0" flexShrink={0}>
-      <Text as="span" textStyle="label/XS" layerStyle="filterLabel" alignItems="center" flexShrink="0">
+    // biome-ignore lint/a11y/useSemanticElements: Toolbar criteria are a named group of actions, outside the filter form.
+    <div role="group" aria-label={`${label} filter`} className="pstdio-filter-pill">
+      <span className="pstdio-filter-pill-subject">
         {boolean && typeof rule.value === "boolean" ? itemLabel : label}
-      </Text>
+      </span>
       {field ? (
         <>
           <ConditionSelect
@@ -52,11 +53,17 @@ export const FilterRulePill = (props: FilterRulePillProps) => {
           />
         </>
       ) : (
-        <Text textStyle="label/XS">Unavailable field</Text>
+        <span className="pstdio-filter-caption">Unavailable field</span>
       )}
-      <IconButton aria-label={`Remove ${label} filter`} variant="ghost" size="2xs" onClick={onRemove}>
-        <Icon as={X} />
-      </IconButton>
-    </HStack>
+      <Button
+        aria-label={`Remove ${label} filter`}
+        data-variant="ghost"
+        data-size="xs"
+        data-icon-button=""
+        onClick={onRemove}
+      >
+        <X size={14} aria-hidden />
+      </Button>
+    </div>
   );
 };

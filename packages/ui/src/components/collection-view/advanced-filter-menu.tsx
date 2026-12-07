@@ -1,5 +1,5 @@
-import { Button, Text } from "@chakra-ui/react";
 import type { ViewFilterGroup } from "@pstdio/sdk/extensions";
+import { Button } from "@ui-sdk/react/button";
 import { Plus } from "lucide-react";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { addRule, newRule, setConjunction, setRuleAt } from "./collection-view-rules";
@@ -40,9 +40,9 @@ export const AdvancedFilterMenu = (props: AdvancedFilterMenuProps) => {
           />
         ))}
         {filter.rules.length === 0 ? (
-          <Text textStyle="label/S/regular" color="fg.muted" paddingY="xs">
+          <div className="pstdio-filter-label pstdio-filter-muted" style={{ paddingBlock: "var(--pstdio-space-xs)" }}>
             No filter rules. Add one to narrow this view.
-          </Text>
+          </div>
         ) : null}
       </div>
       <div style={{ borderTopWidth: "1px", borderTopStyle: "solid", borderColor: "var(--pstdio-border-subtle)" }} />
@@ -55,8 +55,8 @@ export const AdvancedFilterMenu = (props: AdvancedFilterMenuProps) => {
         }}
       >
         {firstField ? (
-          <Button size="2xs" variant="ghost" onClick={() => onChange(addRule(filter, newRule(firstField)))}>
-            <Plus />
+          <Button data-size="xs" data-variant="ghost" onClick={() => onChange(addRule(filter, newRule(firstField)))}>
+            <Plus size={14} aria-hidden />
             Add filter rule
           </Button>
         ) : null}

@@ -1,5 +1,5 @@
-import { Button, HStack, Icon, IconButton } from "@chakra-ui/react";
 import type { ViewFilterGroup } from "@pstdio/sdk/extensions";
+import { Button } from "@ui-sdk/react/button";
 import { ListFilter, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
@@ -34,20 +34,28 @@ export const AdvancedFilterPill = (props: AdvancedFilterPillProps) => {
     })
     .join(group.conjunction === "and" ? " and " : " or ");
   return (
-    <HStack role="group" aria-label="Advanced filter" layerStyle="filterPill" gap="0" flexShrink={0}>
+    // biome-ignore lint/a11y/useSemanticElements: Toolbar criteria are a named group of actions, outside the filter form.
+    <div role="group" aria-label="Advanced filter" className="pstdio-filter-pill">
       <Button
         ref={anchorRef}
         aria-label="Edit advanced filter"
-        variant="filter-segment"
-        size="2xs"
+        data-variant="ghost"
+        data-size="xs"
+        className="pstdio-filter-segment"
         onClick={() => setOpen(!open)}
       >
-        <Icon as={ListFilter} />
+        <ListFilter size={14} aria-hidden />
         {summary || "Advanced filter"}
       </Button>
-      <IconButton aria-label="Remove advanced filter" variant="ghost" size="2xs" onClick={onRemove}>
-        <Icon as={X} />
-      </IconButton>
+      <Button
+        aria-label="Remove advanced filter"
+        data-variant="ghost"
+        data-size="xs"
+        data-icon-button=""
+        onClick={onRemove}
+      >
+        <X size={14} aria-hidden />
+      </Button>
       <ViewBarPopover
         label="Advanced filter"
         open={open}
@@ -58,6 +66,6 @@ export const AdvancedFilterPill = (props: AdvancedFilterPillProps) => {
       >
         <AdvancedFilterMenu fields={fields} filter={group} optionsFor={optionsFor} onChange={onChange} />
       </ViewBarPopover>
-    </HStack>
+    </div>
   );
 };

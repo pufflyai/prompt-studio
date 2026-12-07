@@ -1,5 +1,5 @@
-import { Icon, IconButton, Text } from "@chakra-ui/react";
 import { normalizeBooleanViewRule, type ViewFilterGroup, type ViewFilterRule } from "@pstdio/sdk/extensions";
+import { Button } from "@ui-sdk/react/button";
 import { X } from "lucide-react";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { useCollectionItemLabel } from "./collection-item-label";
@@ -36,9 +36,9 @@ export const RuleLead = (props: RuleLeadProps) => {
       />
     );
   return (
-    <Text width="3.75rem" flexShrink={0} paddingX="xs" textStyle="label/S/regular" color="fg.muted">
+    <span className="pstdio-filter-label pstdio-filter-muted pstdio-filter-rule-lead">
       {index === 0 ? "Where" : label}
-    </Text>
+    </span>
   );
 };
 
@@ -87,14 +87,19 @@ export const FilterRuleRow = (props: FilterRuleRowProps) => {
           />
         </>
       ) : (
-        <Text textStyle="label/S/regular" color="fg.muted">
-          This field is no longer available
-        </Text>
+        <span className="pstdio-filter-label pstdio-filter-muted">This field is no longer available</span>
       )}
       <div className="pstdio-row" style={{ flex: "1" }} />
-      <IconButton aria-label="Remove filter" variant="ghost" size="2xs" flexShrink={0} onClick={onDelete}>
-        <Icon as={X} />
-      </IconButton>
+      <Button
+        aria-label="Remove filter"
+        data-variant="ghost"
+        data-size="xs"
+        data-icon-button=""
+        style={{ flexShrink: 0 }}
+        onClick={onDelete}
+      >
+        <X size={14} aria-hidden />
+      </Button>
     </div>
   );
 };

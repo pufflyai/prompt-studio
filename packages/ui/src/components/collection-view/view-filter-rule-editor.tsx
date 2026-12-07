@@ -1,5 +1,5 @@
-import { Icon, IconButton, Text } from "@chakra-ui/react";
 import type { ViewFilterCondition, ViewFilterRule } from "@pstdio/sdk/extensions";
+import { Button } from "@ui-sdk/react/button";
 import { X } from "lucide-react";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { useCollectionItemLabel } from "./collection-item-label";
@@ -132,13 +132,20 @@ export const ViewFilterRuleEditor = (props: ViewFilterRuleEditorProps) => {
           paddingTop: "var(--pstdio-space-xs)",
         }}
       >
-        <Text textStyle="label/S/regular" color="fg.muted" flexShrink={0}>
+        <span className="pstdio-filter-label pstdio-filter-muted" style={{ flexShrink: 0 }}>
           {field.type.kind === "boolean" && typeof rule.value === "boolean" ? itemLabel : field.label}
-        </Text>
+        </span>
         <ConditionSelect field={field} rule={rule} onChange={onChange} />
-        <IconButton aria-label="Remove filter" variant="ghost" size="2xs" marginLeft="auto" onClick={onDelete}>
-          <Icon as={X} />
-        </IconButton>
+        <Button
+          aria-label="Remove filter"
+          data-variant="ghost"
+          data-size="xs"
+          data-icon-button=""
+          style={{ marginInlineStart: "auto" }}
+          onClick={onDelete}
+        >
+          <X size={14} aria-hidden />
+        </Button>
       </div>
       <RuleValueEditor
         field={field}

@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { ViewSort } from "@pstdio/sdk/extensions";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { fieldIcon } from "./collection-view-field-icon";
@@ -27,9 +26,9 @@ export const DisplaySortControl = (props: DisplaySortControlProps) => {
           gap: "var(--pstdio-space-md)",
         }}
       >
-        <Text textStyle="label/S/regular" flex="1">
+        <span className="pstdio-filter-label" style={{ flex: 1 }}>
           Ordering
-        </Text>
+        </span>
         <RuleSelect
           aria-label="Ordering"
           width="9rem"
@@ -56,9 +55,9 @@ export const DisplaySortControl = (props: DisplaySortControlProps) => {
             gap: "var(--pstdio-space-md)",
           }}
         >
-          <Text textStyle="label/S/regular" flex="1">
+          <span className="pstdio-filter-label" style={{ flex: 1 }}>
             Direction
-          </Text>
+          </span>
           <RuleSelect
             aria-label="Sort direction"
             width="9rem"
