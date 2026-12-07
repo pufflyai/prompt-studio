@@ -18,7 +18,7 @@ const SourceLabel = chakra("label");
 
 const extensionPresets = [
   { label: "Project Planner", path: "./extensions/pstdio-planner" },
-  { label: "Extension Lab", path: "./extensions/extension-lab" },
+  { label: "Extension Lab", path: "./.pstdio/extensions/extension-lab" },
 ] as const;
 
 const initialSourcePath = () => new URLSearchParams(window.location.search).get("source") ?? defaultSourcePath;

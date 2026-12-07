@@ -39,7 +39,7 @@ The [method reference](0003-api.md) lists the client groups and what each entry 
 
 ## Where to start
 
-Extension authors should start with the [workbench cookbook](../../guides/extensions/0002-workbench-cookbook.md) and [Extension Lab](../../../extensions/extension-lab/README.md). These examples use public contracts for editing, persistence, inspectors, shared mode panels, and navigation. The [Extension API](../extensions/0001-api.md) reference covers every contribution.
+Extension authors should start with the [workbench cookbook](../../guides/extensions/0002-workbench-cookbook.md) and [Extension Lab](../../../.pstdio/extensions/extension-lab/README.md). These examples use public contracts for editing, persistence, inspectors, shared mode panels, and navigation. The [Extension API](../extensions/0001-api.md) reference covers every contribution.
 
 Scripts and services that call a running Prompt Studio use `@pstdio/sdk/client`. See the [client guide](../../guides/sdk/0001-client.md).
 

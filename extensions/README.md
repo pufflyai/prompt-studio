@@ -9,7 +9,7 @@ Use `pst extensions add` to install an extension into the scope declared by its 
 ### From a local folder
 
 ```bash
-pst extensions add ./extensions/extension-lab
+pst extensions add ./.pstdio/extensions/extension-lab
 ```
 
 This:
@@ -141,7 +141,7 @@ Use the watch command inside the running container, from its seeded project fold
 
 ```bash
 docker exec -it -w /workspace/project extension-dev-prompt-studio-1 \
-  /home/bun/.local/bin/pstdio extensions dev <mounted-repo-path>/extensions/extension-lab
+  /home/bun/.local/bin/pstdio extensions dev <mounted-repo-path>/.pstdio/extensions/extension-lab
 ```
 
 Replace `<mounted-repo-path>` with the checkout's absolute path on macOS or Linux, or `/workspace/prompt-studio` on Windows. The launcher mounts the source there. The watcher installs each valid snapshot into the container's isolated extension root. Stop the watcher before a production-like `extensions add --force` smoke test against the same isolated runtime.
@@ -195,7 +195,7 @@ extensions/<name>/
   README.md          # extension-specific docs
 ```
 
-Reference: `extensions/extension-lab/` shows commands, middleware, hooks, schedules, harnesses, views, placements, navigation, templates, and skills.
+Reference: `.pstdio/extensions/extension-lab/` shows commands, middleware, hooks, schedules, harnesses, views, placements, navigation, templates, and skills.
 
 See [manifest rules](../documentation/references/extensions/0002-manifest-and-installation.md) for the required fields.
 

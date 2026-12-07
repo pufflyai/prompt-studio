@@ -15,7 +15,6 @@ const WORKING_TREE_EXTENSIONS = [
   ["github", "extensions/github"],
   ["planner", "extensions/pstdio-planner"],
   ["skills", "extensions/pstdio-skills"],
-  ["extension-lab", "extensions/extension-lab"],
   ["local-example", "infra/local/extensions/local-example"],
 ] as const;
 

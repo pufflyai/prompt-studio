@@ -12,6 +12,7 @@
     "@pstdio/landing-page",
     "bookmarks",
     "e2e",
+    "extension-lab",
     "font-editor",
     "github",
     "local-example",

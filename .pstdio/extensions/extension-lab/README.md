@@ -15,12 +15,11 @@ Each example adds its own page, mode, resource kind, views, sample data, and the
 
 ## Install
 
-Extension Lab is not in the built-in extension catalog. Install it from a copy of the Prompt Studio repository. Use the release tag that matches `pst --version`, then run the install from inside a linked project folder:
+Open a Prompt Studio checkout as a local project. The project discovers Extension Lab from `.pstdio/extensions/extension-lab`. To try the examples in another linked project, install the source into that project:
 
 ```sh
-git clone --depth 1 --branch pstdio@<version> https://github.com/pufflyai/prompt-studio.git
-pst extensions add <path-to>/prompt-studio/extensions/extension-lab
-pst extensions check
+pst extensions add /absolute/path/to/prompt-studio/.pstdio/extensions/extension-lab
+pst extensions check --scope repo
 ```
 
 Open an example from the project's **Examples** group. You do not need a setup command or an external account. Boombox and Pigeon use local sample data. They do not play audio or send email.
@@ -50,17 +49,17 @@ Open **Examples → Marmalade** to edit the Great Wave sample. Its canvas, tools
 
 `chrome` replaces mode navigation, sidenav, or activity content. Status views contribute `statusBarItems` with a mode condition, keeping host status items visible. Set a region to `false` to hide it. Leave a region out to keep the host's default. Declare only the panels a mode uses in `regions`. Scribble and Pigeon use Main and Side. Boombox’s Queue uses Side and its player uses Bottom; both panels set `canClose: false`. Put sizing, tab acceptance, floating, and close permissions in `regionSettings`. Set `showHeader: false` on a docked panel when the example draws its own controls, as Boombox does for its player.
 
-Start with [the example definitions](src/examples), [view mounting](src/create-view.tsx), and [state commands](src/state-commands.ts). See [Modes and layout](../../documentation/references/extensions/0009-modes-and-layout.md) for the host API.
+Start with [the example definitions](src/examples), [view mounting](src/create-view.tsx), and [state commands](src/state-commands.ts). See [Modes and layout](../../../documentation/references/extensions/0009-modes-and-layout.md) for the host API.
 
 ## Contributing
 
 Inside the Prompt Studio repository, watch the extension while you change it:
 
 ```sh
-pst extensions dev ./extensions/extension-lab
+pst extensions dev ./.pstdio/extensions/extension-lab
 ```
 
-The dev command copies the extension and installs its own dependencies. To check the dashboard, run the repository's isolated Docker stack with `bun run dev:isolated` from a repository checkout.
+The dev command validates the repo extension in place when the running host owns this checkout. To check the dashboard, run the repository's isolated Docker stack with `bun run dev:isolated` from a repository checkout.
 
 The examples' layouts, data, and themes come from the workbench Showcase stories. Host contract fixtures, including the fake agent and the webview that fails on purpose, live in `packages/workbench-fixture`.
 
