@@ -14,3 +14,9 @@ export const authorizeResourceReopen = (registry: ResourceRegistry, resource: Re
   openings.set(opened, { epoch: registry.getRemovalEpoch(), version: registry.getRemovalVersion() });
   return opened;
 };
+
+export const preserveResourceReopenAuthority = (original: ResourceRef, canonical: ResourceRef) => {
+  const opening = openings.get(original);
+  if (opening) openings.set(canonical, opening);
+  return canonical;
+};

@@ -31,29 +31,35 @@ test("a fresh authoritative opening can use the identity of a recreated resource
 test.each([
   "placement",
   "navigation",
+  "page",
 ])("reopening through %s gives a recreated resource a fresh read lease", async (path) => {
-  const { w, side } = createResourceViewerFixture({ viewerCardinality: "one" });
+  const { w, side, openMain } = createResourceViewerFixture(
+    path === "page" ? { tabs: true } : { viewerCardinality: "one" },
+  );
   const resource = viewerResource("recreated");
-  const open = () =>
-    path === "placement"
-      ? w.modePlacements.openPlacement({ panel: viewerPanel, resource })
-      : w.navigation.openPanel({ panel: viewerPanel, resource, region: "side" });
+  const open = () => {
+    if (path === "page") return w.navigation.openPage({ page: viewerPage("reader"), resource, open: "pin" });
+    if (path === "placement") return w.modePlacements.openPlacement({ panel: viewerPanel, resource });
+    return w.navigation.openPanel({ panel: viewerPanel, resource, region: "side" });
+  };
+  const selected = () => (path === "page" ? w.layout.getActivePanel("main")! : side());
   try {
-    await open();
-    const identity = side().placementIdentity!;
+    if (path === "page") await openMain(resource.id);
+    else await open();
+    const identity = selected().placementIdentity!;
     const original = w.viewers.captureDataContext(identity);
     const generation = w.viewers.getDataGeneration(identity);
     const hold = w.resources.onWillRemove(() => [identity]);
     try {
       w.resources.removed(resource);
-      w.layout.activatePanel(side().instanceId);
+      if (path !== "page") w.layout.activatePanel(selected().instanceId);
       expect(w.viewers.captureDataContext(identity).isViewerCurrent?.()).toBe(false);
     } finally {
       hold.dispose();
     }
 
     await open();
-    expect(side().placementIdentity).toEqual(identity);
+    expect(selected().placementIdentity).toEqual(identity);
     expect(w.viewers.isViewerPresented(identity)).toBe(true);
     expect(original.isViewerCurrent?.()).toBe(false);
     expect(w.viewers.captureDataContext(identity).isViewerCurrent?.()).toBe(true);
