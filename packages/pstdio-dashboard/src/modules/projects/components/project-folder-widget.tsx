@@ -1,9 +1,8 @@
-import { Dialog } from "@chakra-ui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { getApiClient } from "@/lib/api";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
-import { FolderPicker } from "@/shared/filesystem/folder-picker";
+import { FolderPickerDialog } from "@/shared/filesystem/folder-picker";
 import { useProjectFolderAssignment } from "@/shared/projects/project-folder-operations";
 import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
 import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
@@ -73,26 +72,13 @@ export const ProjectFolderWidget = (props: { input: WorkbenchPanelRenderInput })
         onNotNow={close}
         onContinue={() => (activeMethod === "clone" ? void chooseFolder(target, true) : setBrowsing("existing"))}
       />
-      <Dialog.Root
-        open={browsing !== undefined}
-        onOpenChange={(event) => {
-          if (!event.open) setBrowsing(undefined);
-        }}
-        closeOnInteractOutside={false}
-        lazyMount
-        unmountOnExit
-      >
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <FolderPicker
-              onClose={() => setBrowsing(undefined)}
-              onSelect={pickFolder}
-              selectionDisabled={folderAssignment.busy}
-            />
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+      {browsing !== undefined && (
+        <FolderPickerDialog
+          onClose={() => setBrowsing(undefined)}
+          onSelect={pickFolder}
+          selectionDisabled={folderAssignment.busy}
+        />
+      )}
     </>
   );
 };

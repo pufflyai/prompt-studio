@@ -2,12 +2,23 @@ import type { SessionMessage } from "@pstdio/sdk/extensions";
 import { AlertMessage, EmptyState } from "@pstdio/ui";
 import { ChatPanel } from "@pstdio/ui/chat-ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { createChatSession } from "../../extension-host/contributions/chat-session";
+import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
 import type { NativeChatHostProps } from "./native-chat-host";
 import { NativeChatView } from "./native-chat-view";
 
-export default { title: "UI V1/Renderers/Native chat", fullscreen: true };
+export default {
+  title: "UI V1/Renderers/Native chat",
+  fullscreen: true,
+  decorators: [
+    (Story: () => ReactNode) => (
+      <WorkbenchThemeProvider>
+        <Story />
+      </WorkbenchThemeProvider>
+    ),
+  ],
+};
 const composer = {
   emptyStateTitle: "No messages yet",
   emptyStateDescription: "Send a message to start this session.",

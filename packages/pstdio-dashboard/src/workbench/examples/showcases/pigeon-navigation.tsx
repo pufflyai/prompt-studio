@@ -1,5 +1,5 @@
-import { Box, Input } from "@chakra-ui/react";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { pigeonThreads } from "./pigeon-data";
@@ -30,7 +30,7 @@ export const PigeonNav = () => {
           Pigeon
         </p>
       </div>
-      <Box position="relative" flex="1" maxW="2xl">
+      <div style={{ position: "relative", flex: 1, maxWidth: "42rem" }}>
         <div
           style={{
             position: "absolute",
@@ -45,10 +45,10 @@ export const PigeonNav = () => {
           aria-label="Search mail"
           value={state.query}
           onChange={(event) => pigeonStore.setState({ query: event.target.value })}
-          ps="2xl"
+          style={{ paddingInlineStart: "2.5rem" }}
           placeholder="Search mail"
         />
-      </Box>
+      </div>
       <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", marginInlineStart: "auto" }}>
         <SdkButton aria-label="Help" data-size="xs" data-variant="ghost">
           <WorkbenchIcon name="CircleHelp" />

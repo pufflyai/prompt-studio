@@ -1,7 +1,6 @@
-import { IconButton } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { Activity, AlertMessage, ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
-import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Button as ReplyButton, Button as SdkButton } from "@ui-sdk/react/button";
 import { Reply, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { WorkbenchCore } from "../../model";
@@ -110,13 +109,6 @@ export const ResourceActivityComposer = (props: {
   );
 };
 
-// Shown on hover or focus of its comment, and kept visible while a reply is unsent.
-const revealWithComment = {
-  opacity: 0,
-  "article:hover &, article:focus-within &, &[data-state=open], &[data-pending]": { opacity: 1 },
-  "@media (hover: none)": { opacity: 1 },
-};
-
 /** Opens the thread's reply composer in a popover; the draft survives closing it. */
 export const ResourceActivityReplyButton = (props: {
   workbench: WorkbenchCore;
@@ -152,15 +144,16 @@ export const ResourceActivityReplyButton = (props: {
     >
       <Tooltip content={label}>
         <Popover.Trigger asChild>
-          <IconButton
-            size="2xs"
-            variant="ghost"
+          <ReplyButton
+            data-dashboard-icon-button=""
+            data-size="xs"
+            data-variant="ghost"
             aria-label={label}
             data-pending={pending || undefined}
-            css={revealWithComment}
+            className="workbench-reply-action"
           >
             <Reply aria-hidden="true" style={{ width: "1em", height: "1em", flexShrink: 0 }} />
-          </IconButton>
+          </ReplyButton>
         </Popover.Trigger>
       </Tooltip>
       <Portal>

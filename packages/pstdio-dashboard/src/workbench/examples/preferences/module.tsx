@@ -1,4 +1,3 @@
-import { Grid } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
 import { Badge } from "@pstdio/ui-core/components";
 import { Button as SdkButton } from "@ui-sdk/react/button";
@@ -125,18 +124,18 @@ const PreferenceSchemasPanel = (props: { input: WorkbenchPanelRenderInput }) => 
         <p className="dashboard-label-body" style={{ fontWeight: 600 }}>
           1. The module declares the contract
         </p>
-        <Grid templateColumns={{ base: "1fr", lg: "repeat(2, minmax(0, 1fr))" }} gap="md">
+        <div className="dashboard-preference-grid">
           {preferenceNames.map((name) => (
             <SchemaRow key={name} name={name} schema={schemas[name] ?? preferenceSchema.properties[name]!} />
           ))}
-        </Grid>
+        </div>
       </div>
 
       <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
         <p className="dashboard-label-body" style={{ fontWeight: 600 }}>
           2. The settings UI writes values
         </p>
-        <Grid templateColumns={{ base: "1fr", lg: "repeat(2, minmax(0, 1fr))" }} gap="md">
+        <div className="dashboard-preference-grid">
           <div
             style={{
               borderWidth: "1px",
@@ -200,14 +199,14 @@ const PreferenceSchemasPanel = (props: { input: WorkbenchPanelRenderInput }) => 
               </div>
             </div>
           </div>
-        </Grid>
+        </div>
       </div>
 
       <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
         <p className="dashboard-label-body" style={{ fontWeight: 600 }}>
           3. Features read the current values
         </p>
-        <Grid templateColumns={{ base: "1fr", lg: "repeat(2, minmax(0, 1fr))" }} gap="md">
+        <div className="dashboard-preference-grid">
           <div
             style={{
               borderWidth: "1px",
@@ -271,7 +270,7 @@ const PreferenceSchemasPanel = (props: { input: WorkbenchPanelRenderInput }) => 
               </div>
             </div>
           </div>
-        </Grid>
+        </div>
       </div>
     </ScrollArea>
   );

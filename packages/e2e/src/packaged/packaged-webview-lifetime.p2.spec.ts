@@ -38,6 +38,12 @@ test("built settings frames own independent captures through replacement and dis
       const headers = { "access-control-allow-origin": "*" };
       if (path === "/runtime")
         return route.fulfill({ contentType: "text/html", headers, body: renderInlineExtensionRuntimeHtml(runtime) });
+      if (path === "/host.css")
+        return route.fulfill({
+          contentType: "text/css",
+          headers,
+          body: readFileSync(join(root, "settings-lifetime.fixture.css")),
+        });
       if (path === "/guest.js" || path === "/host.js")
         return route.fulfill({
           contentType: "text/javascript",
@@ -48,7 +54,7 @@ test("built settings frames own independent captures through replacement and dis
         });
       return route.fulfill({
         contentType: "text/html",
-        body: '<div id="app"></div><output id="ownership"></output><output id="replayed"></output><button id="close">Close host</button><button id="emit">Emit sample</button><button id="replay">Replay disposed frame request</button><script type="module" src="/host.js"></script>',
+        body: '<link rel="stylesheet" href="/host.css"><div id="app"></div><output id="ownership"></output><output id="replayed"></output><button id="close">Close host</button><button id="emit">Emit sample</button><button id="replay">Replay disposed frame request</button><script type="module" src="/host.js"></script>',
       });
     });
     await page.goto("http://lifetime-fixture.test/");

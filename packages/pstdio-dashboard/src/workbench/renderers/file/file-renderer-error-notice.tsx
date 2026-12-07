@@ -1,16 +1,18 @@
-import { Flex } from "@chakra-ui/react";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 
 export const FileRendererErrorNotice = (props: { message: string; onRetry?: () => void }) => {
   const { message, onRetry } = props;
   return (
-    <Flex
-      flex="none"
-      layerStyle="documentNotice"
-      alignItems="center"
-      justifyContent="space-between"
-      gap="sm"
-      wrap="wrap"
+    <div
+      className="dashboard-document-notice"
+      style={{
+        display: "flex",
+        flex: "none",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "var(--pstdio-space-lg)",
+        flexWrap: "wrap",
+      }}
     >
       <p className="dashboard-label-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
         {message}
@@ -20,6 +22,6 @@ export const FileRendererErrorNotice = (props: { message: string; onRetry?: () =
           Retry
         </SdkButton>
       ) : null}
-    </Flex>
+    </div>
   );
 };

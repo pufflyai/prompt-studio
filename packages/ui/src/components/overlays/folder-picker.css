@@ -1,0 +1,77 @@
+.folder-picker-content {
+  width: min(36.5rem, calc(100vw - 2rem));
+  height: min(31rem, calc(100dvh - 2rem));
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.folder-picker-header,
+.folder-picker-footer,
+.folder-picker-navigation,
+.folder-picker-creation,
+.folder-picker-drive-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.folder-picker-header,
+.folder-picker-footer {
+  padding-inline: 1rem;
+}
+.folder-picker-header {
+  min-height: 3.25rem;
+}
+.folder-picker-header h2 {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.folder-picker-footer {
+  min-height: 3.5rem;
+  justify-content: flex-end;
+}
+.folder-picker-body {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  gap: 0.75rem;
+  padding: 1rem;
+  flex: 1;
+  min-height: 0;
+}
+.folder-picker-navigation-button {
+  width: 2rem;
+  min-width: 2rem;
+  padding-inline: 0;
+}
+.folder-picker-path {
+  flex: 1;
+  min-width: 0;
+}
+.folder-picker-filter {
+  width: 100%;
+  flex-shrink: 0;
+}
+.folder-picker-filter svg,
+.folder-picker-drive-trigger svg {
+  width: 1rem;
+  height: 1rem;
+}
+.folder-picker-drive-label {
+  padding: 0.5rem 1rem 0.25rem;
+}
+.folder-picker-drive-label,
+.folder-picker-hint {
+  color: var(--ui-muted-foreground);
+}
+.folder-picker-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.folder-picker-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}

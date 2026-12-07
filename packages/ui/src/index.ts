@@ -1,3 +1,5 @@
+import "./ui-foundation.css";
+
 export { ChakraProvider } from "@chakra-ui/react";
 // Feature modules (light, reused). Heavy features live behind their own subpaths.
 export type {
@@ -154,6 +156,7 @@ export {
   UiScopeActivity,
   UiScopeProvider,
   UiScopeRoot,
+  useUiPortalContainer,
   useUiScope,
   useUiScopeViewActivity,
 } from "./utils/ui-scope";

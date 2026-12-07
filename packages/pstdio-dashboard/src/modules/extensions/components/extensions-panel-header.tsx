@@ -1,10 +1,8 @@
-import { HStack } from "@chakra-ui/react";
 import { InputGroup, Input as SdkInput } from "@ui-sdk/react/input";
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ExtensionFilters } from "./extension-filters";
-import { wideExtensionPanel } from "./extension-layout";
 
 interface ExtensionsPanelHeaderProps {
   searchId?: string;
@@ -50,20 +48,11 @@ export const ExtensionsColumnHeader = () => {
   const { t } = useTranslation("projects");
   const key = "projectSettings.extensionsPanel";
   return (
-    <HStack
-      display="none"
-      css={{ [wideExtensionPanel]: { display: "flex" } }}
-      paddingX="lg"
-      paddingY="sm"
-      gap="md"
-      borderBottomWidth="1px"
-      borderColor="border.subtle"
-      color="fg.subtle"
-    >
+    <div className="extension-list-columns">
       <p className="dashboard-label-caption" style={{ fontWeight: 500, flex: "1" }}>
         {t(`${key}.columns.extension`)}
       </p>
-      <HStack display="none" css={{ [wideExtensionPanel]: { display: "flex" } }} gap="md">
+      <div className="extension-list-extra">
         <p className="dashboard-label-caption" style={{ fontWeight: 500, width: "calc(var(--ui-spacing) * 28)" }}>
           {t(`${key}.author.label`)}
         </p>
@@ -76,7 +65,7 @@ export const ExtensionsColumnHeader = () => {
         >
           {t(`${key}.columns.enabled`)}
         </p>
-      </HStack>
-    </HStack>
+      </div>
+    </div>
   );
 };

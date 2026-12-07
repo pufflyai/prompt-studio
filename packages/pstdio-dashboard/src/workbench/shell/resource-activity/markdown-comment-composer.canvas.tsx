@@ -1,4 +1,4 @@
-import { HStack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import { ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { MessageSquare } from "lucide-react";
@@ -35,7 +35,10 @@ const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) =
           {quote}
         </Text>
       </p>
-      <HStack layerStyle="floatingBar" w="fit-content">
+      <div
+        className="workbench-floating-label"
+        style={{ display: "flex", alignItems: "center", gap: "var(--ui-spacing)", width: "fit-content" }}
+      >
         <Popover.Root
           open={open}
           onOpenChange={({ open }) => {
@@ -69,7 +72,7 @@ const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) =
             </Popover.Positioner>
           </Portal>
         </Popover.Root>
-      </HStack>
+      </div>
       {posted && <p>{posted}</p>}
     </div>
   );

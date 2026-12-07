@@ -34,7 +34,7 @@ const ManualMarkdownFile = () => {
   });
   return (
     <WorkbenchThemeProvider>
-      <div style={{ height: "var(--pstdio-space-2xl)" }}>
+      <div style={{ height: "32rem" }}>
         <SdkButton onClick={() => setOpen(false)}>Close file</SdkButton>
         <output aria-label="Save count">{saved.count}</output>
         <output aria-label="Saved content">{saved.content}</output>

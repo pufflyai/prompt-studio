@@ -1,11 +1,22 @@
 import { Button as SdkButton } from "@ui-sdk/react/button";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { BusyButton } from "../../../shared/components/busy-button";
 import { createWorkbench } from "../../../workbench/model";
+import { WorkbenchThemeProvider } from "../../../workbench/shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../workbench/shell/workbench/workbench";
 import { createDesktopUpgrade, DesktopUpgradeConfirmation } from "../desktop-upgrade";
 
-export default { title: "UI V1/Product/Desktop/Upgrade", fullscreen: true };
+export default {
+  title: "UI V1/Product/Desktop/Upgrade",
+  fullscreen: true,
+  decorators: [
+    (Story: () => ReactNode) => (
+      <WorkbenchThemeProvider>
+        <Story />
+      </WorkbenchThemeProvider>
+    ),
+  ],
+};
 
 export const UpgradeEntryPoints = () => {
   const [state, setState] = useState<"current" | "downloading" | "ready" | "installed">("current");
@@ -24,7 +35,7 @@ export const UpgradeEntryPoints = () => {
   }, [state, upgrade]);
 
   return (
-    <div style={{ height: "100%", minHeight: "var(--pstdio-space-md)" }}>
+    <div style={{ height: "100%", minHeight: "20rem" }}>
       <DesktopUpgradeConfirmation workbench={workbench} upgrade={upgrade} />
       <Workbench
         workbench={workbench}

@@ -1,4 +1,3 @@
-import { Box, Flex } from "@chakra-ui/react";
 import { floatingPanelGeometry, Portal } from "@pstdio/ui";
 import { sidePanelAlignments } from "./use-side-panel-position";
 
@@ -14,26 +13,29 @@ export const SidePanelDropTargets = (props: SidePanelDropTargetsProps) => {
   const inset = surface === "bubble" ? "6" : `${floatingPanelGeometry.inset}px`;
   return (
     <Portal>
-      <Flex
+      <div
         aria-hidden
-        position="fixed"
-        left={inset}
-        right={inset}
-        bottom={bottom}
-        justify="space-between"
-        zIndex="overlay"
-        pointerEvents="none"
+        style={{
+          display: "flex",
+          position: "fixed",
+          left: inset,
+          right: inset,
+          bottom: bottom,
+          justifyContent: "space-between",
+          zIndex: "1300",
+          pointerEvents: "none",
+        }}
       >
         {sidePanelAlignments.map((slot) => (
-          <Box
+          <div
             key={slot}
             data-side-panel-drop-slot={slot}
             data-drop-surface={surface}
             data-drop-active={slot === alignment || undefined}
-            layerStyle="panelSnapIndicator"
+            className="workbench-snap-indicator"
           />
         ))}
-      </Flex>
+      </div>
     </Portal>
   );
 };

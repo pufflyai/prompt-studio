@@ -1,8 +1,8 @@
-import { Dialog } from "@chakra-ui/react";
 import type { ChatAttachment } from "@pstdio/sdk/extensions";
-import { ResourceBadge, Tooltip } from "@pstdio/ui";
+import { ResourceBadge, Tooltip, useUiPortalContainer } from "@pstdio/ui";
 import { AttachmentList } from "@pstdio/ui/chat-ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { Paperclip, X } from "lucide-react";
 import { useState } from "react";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
@@ -40,6 +40,7 @@ export const NativeChatAttachmentList = (props: {
   const attachments = props.attachments.map(
     (attachment) => props.resolvedAttachments?.find((resolved) => resolved.id === attachment.id) ?? attachment,
   );
+  const container = useUiPortalContainer();
   const [previewId, setPreviewId] = useState<string>();
   const preview = attachments.find((attachment) => attachment.id === previewId);
   if (!attachments.length) return null;
@@ -69,35 +70,33 @@ export const NativeChatAttachmentList = (props: {
           );
         }}
       />
-      <Dialog.Root
+      <Dialog
+        container={container}
         open={Boolean(preview)}
-        onOpenChange={({ open }) => {
+        onOpenChange={(open) => {
           if (!open) setPreviewId(undefined);
         }}
       >
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content maxW="min(48rem, calc(100vw - 2rem))">
-            <Dialog.Header>
-              <Dialog.Title>{preview?.name}</Dialog.Title>
-              <Dialog.CloseTrigger asChild>
-                <SdkButton aria-label="Close preview" data-size="sm" data-variant="ghost">
-                  <X size={16} />
-                </SdkButton>
-              </Dialog.CloseTrigger>
-            </Dialog.Header>
-            <Dialog.Body p="md">
-              {preview && (
-                <img
-                  src={preview.url}
-                  alt={`${preview.name} preview`}
-                  style={{ maxHeight: "70vh", maxWidth: "100%", marginInline: "auto", objectFit: "contain" }}
-                />
-              )}
-            </Dialog.Body>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+        <DialogBackdrop />
+
+        <DialogContent style={{ width: "min(48rem, calc(100vw - 2rem))" }}>
+          <header className="dashboard-dialog-header">
+            <DialogTitle>{preview?.name}</DialogTitle>
+            <DialogClose aria-label="Close preview" data-size="sm" data-variant="ghost">
+              <X size={16} />
+            </DialogClose>
+          </header>
+          <div className="dashboard-dialog-body">
+            {preview && (
+              <img
+                src={preview.url}
+                alt={`${preview.name} preview`}
+                style={{ maxHeight: "70vh", maxWidth: "100%", marginInline: "auto", objectFit: "contain" }}
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 };

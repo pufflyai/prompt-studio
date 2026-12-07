@@ -211,6 +211,18 @@
   block-size: var(--pstdio-effective-control-height);
 }
 
+:where([data-pstdio-theme]) :is([data-slot="button"], [data-slot="input"], [data-slot="input-group"]) {
+  &[data-size="xs"] {
+    block-size: var(--pstdio-control-height-xs);
+    padding-inline: var(--pstdio-space-sm);
+    font-size: var(--pstdio-font-small);
+  }
+  &[data-size="sm"] {
+    block-size: var(--pstdio-control-height-sm);
+    padding-inline: var(--pstdio-space-md);
+  }
+}
+
 :where([data-pstdio-theme]) [data-slot="button"] {
   &[data-variant="list-row"] {
     border: 0;

@@ -1,10 +1,11 @@
-import { Box, Portal as ChakraPortal, type createToaster, type PortalProps } from "@chakra-ui/react";
+import { Portal as ChakraPortal, type createToaster, type PortalProps } from "@chakra-ui/react";
 import {
   createContext,
   type HTMLAttributes,
   type ReactNode,
   type RefObject,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -65,10 +66,10 @@ export const UiScopeActivity = (props: { active: boolean; children: ReactNode })
         </UiScopePortalContext>
       </UiScopeContext>
       <ChakraPortal container={parentContainer}>
-        <Box
+        <div
           ref={attachPortal}
           data-ui-view-overlays=""
-          display={enabled ? "contents" : "none"}
+          style={{ display: enabled ? "contents" : "none" }}
           hidden={!enabled}
           inert={!enabled}
         />
@@ -77,29 +78,23 @@ export const UiScopeActivity = (props: { active: boolean; children: ReactNode })
   );
 };
 
-/** Render inside the host's Chakra provider; the scope itself creates no provider or DOM. */
-export const UiScopeRoot = ({ children, ...attributes }: HTMLAttributes<HTMLDivElement>) => {
+/** Owns focus and popup placement for this themed surface. */
+export const UiScopeRoot = ({ children, style, ...attributes }: HTMLAttributes<HTMLDivElement>) => {
   const scope = useUiScope();
+  const fallbackRoot = useRef<HTMLDivElement>(null);
+  const container = scope?.root ?? fallbackRoot;
   const modalContainer = useContext(PortalContainerContext);
   return (
-    <Box
+    <div
       {...attributes}
-      ref={scope?.root}
-      data-ui-scope=""
+      ref={container}
+      data-ui-scope={scope ? "" : undefined}
       hidden={scope ? !scope.active : false}
       inert={scope ? !scope.active : false}
-      h="full"
-      minH="0"
-      minW="0"
-      w="full"
-      position="relative"
+      style={{ height: "100%", width: "100%", minHeight: 0, minWidth: 0, position: "relative", ...style }}
     >
-      {scope ? (
-        <UiScopePortalContext value={{ container: scope.root, modalContainer }}>{children}</UiScopePortalContext>
-      ) : (
-        children
-      )}
-    </Box>
+      <UiScopePortalContext value={{ container, modalContainer }}>{children}</UiScopePortalContext>
+    </div>
   );
 };
 
@@ -115,6 +110,16 @@ const useDefaultPortalContainer = () => {
   // A deeper modal owns its choices; a boundary inside that modal owns their visibility.
   if (modalContainer && modalContainer !== owner?.modalContainer) return modalContainer;
   return owner?.container ?? modalContainer ?? scope?.root;
+};
+
+/** Portal destination for controls that accept a mounted element. */
+export const useUiPortalContainer = () => {
+  const owner = useDefaultPortalContainer();
+  const [container, setContainer] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setContainer(owner?.current ?? null);
+  }, [owner]);
+  return container;
 };
 
 /** Defaults to the closest modal, view or surface owner or the standalone document body. */

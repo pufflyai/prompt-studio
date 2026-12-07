@@ -155,7 +155,7 @@ test("clears failed upgrade alerts while keeping their recovery details availabl
     const alerts = () => details!.root.findAll((node) => node.type === "div" && node.props.role === "alert");
     expect(alerts()).toHaveLength(1);
     expect(clearAll().props.disabled).toBeFalsy();
-    await act(async () => clearAll().props.onClick());
+    await act(async () => clearAll().props.onClick({ nativeEvent: new Event("click") }));
 
     expect(alerts()).toHaveLength(0);
     expect(tree!.root.findByType("span").children).toEqual([]);
@@ -239,7 +239,7 @@ test("live recovery follows the selected project and unavailable project recover
     });
     const clear = item!.root.findAllByType("button").find((button) => button.children.includes("Clear"));
     expect(clear).toBeDefined();
-    await act(async () => clear!.props.onClick());
+    await act(async () => clear!.props.onClick({ nativeEvent: new Event("click") }));
     expect(operations.getSnapshot().recovery).toEqual([]);
     expect(tree!.root.findByType("span").children).toEqual([]);
     expect(workbench.commands.getCommand(recoverChangesCommandId)).toBeUndefined();

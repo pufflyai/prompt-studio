@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import { DropIndicator, PaletteShortcut, Tooltip } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { TabsTab } from "@ui-sdk/react/tabs";
@@ -77,16 +76,18 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
   const active = placement.widgetId === activeWidgetId;
   return (
     <>
-      <Box
+      <div
         ref={(node: HTMLDivElement | null) => {
           drag.setNodeRef(node);
           target.setNodeRef(node);
         }}
-        position="relative"
         data-workbench-tab={placement.widgetId}
-        minW={placement.closable ? "tab-min" : undefined}
-        flex={placement.closable ? "1 1 0" : "0 0 auto"}
-        maxW="fit-content"
+        style={{
+          position: "relative",
+          minWidth: placement.closable ? "3rem" : undefined,
+          flex: placement.closable ? "1 1 0" : "0 0 auto",
+          maxWidth: "fit-content",
+        }}
         className="group"
       >
         <RegionTabTooltip label={label} detail={snapshot.tooltip} labelRef={labelRef}>
@@ -132,41 +133,41 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
               }
               icon={icon}
             />
-            <Text asChild>
-              <span ref={labelRef} id={labelId} data-tab-label>
-                {label}
-              </span>
-            </Text>
+
+            <span ref={labelRef} id={labelId} data-tab-label>
+              {label}
+            </span>
+
             {placement.resource ? (
               <ActivityDot id={`${labelId}-activity`} workbench={workbench} resource={placement.resource} />
             ) : null}
-            {placement.closable ? (
-              <SdkButton
-                render={<span />}
-                aria-label={`Close ${label}`}
-                disabled={disabled}
-                data-tab-close
-                data-active={active || undefined}
-                onPointerDown={(event) => event.stopPropagation()}
-                onMouseDown={(event) => event.stopPropagation()}
-                onTouchStart={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  if (disabled) return;
-                  void runUserAction(workbench, "Close tab", () =>
-                    closeWorkbenchTab(workbench, placement.widgetId, placement.placementIdentity),
-                  );
-                }}
-                data-variant="ghost"
-                data-size="xs"
-              >
-                <X aria-hidden="true" size={14} />
-              </SdkButton>
-            ) : null}
           </TabsTab>
         </RegionTabTooltip>
+        {placement.closable ? (
+          <SdkButton
+            tabIndex={-1}
+            aria-label={`Close ${label}`}
+            disabled={disabled}
+            data-tab-close
+            data-active={active || undefined}
+            onPointerDown={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()}
+            onTouchStart={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (disabled) return;
+              void runUserAction(workbench, "Close tab", () =>
+                closeWorkbenchTab(workbench, placement.widgetId, placement.placementIdentity),
+              );
+            }}
+            data-variant="ghost"
+            data-size="xs"
+          >
+            <X aria-hidden="true" size={14} />
+          </SdkButton>
+        ) : null}
         <TabDropIndicator drop={drop} />
-      </Box>
+      </div>
       <RegionTabMenu
         menu={behavior.menu}
         label={label}

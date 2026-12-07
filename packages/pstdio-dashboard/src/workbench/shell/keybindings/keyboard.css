@@ -1,0 +1,49 @@
+.workbench-keyboard-root {
+  position: fixed;
+  left: 50%;
+  bottom: var(--pstdio-space-lg);
+  transform: translateX(-50%);
+  z-index: 1500;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--pstdio-space-2xs);
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  overflow: hidden;
+  outline: none;
+}
+.workbench-keyboard-root[data-expanded="true"] {
+  width: 20rem;
+}
+.workbench-keyboard-sequence {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--pstdio-space-xs);
+  padding: var(--pstdio-space-xs);
+  min-height: 2rem;
+  outline: none;
+}
+.workbench-keyboard-choices {
+  border-bottom: 1px solid var(--pstdio-border-subtle);
+}
+.workbench-keyboard-title,
+.workbench-keyboard-status {
+  padding: var(--pstdio-space-md) var(--pstdio-space-lg);
+  font-family: var(--pstdio-font-interface);
+  font-size: var(--pstdio-font-caption);
+}
+.workbench-keyboard-title {
+  font-weight: 500;
+  color: var(--ui-muted-foreground);
+}
+.workbench-keyboard-picker {
+  width: min(44rem, calc(100vw - 2rem));
+  overflow: hidden;
+}
+.workbench-keyboard-results {
+  min-height: 0;
+  overflow-y: auto;
+}

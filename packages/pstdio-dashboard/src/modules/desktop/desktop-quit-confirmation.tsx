@@ -1,5 +1,11 @@
-import { Dialog, Portal } from "@chakra-ui/react";
-import { AlertMessage, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { AlertMessage, SimpleCard, SimpleCardBody, useUiPortalContainer } from "@pstdio/ui";
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@ui-sdk/react/alert-dialog";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useRef, useSyncExternalStore } from "react";
 import type { DesktopActivity, DesktopActivityItem, DesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
@@ -62,91 +68,86 @@ export const DesktopQuitConfirmationDialog = (props: DesktopQuitConfirmationDial
   const { activity, pending, error, onCheck, onKeepOpen, onQuit } = props;
   const keepOpenRef = useRef<HTMLButtonElement>(null);
 
+  const container = useUiPortalContainer();
   return (
-    <Dialog.Root
-      role="alertdialog"
+    <AlertDialog
+      container={container}
       open={activity !== null}
-      scrollBehavior="inside"
-      initialFocusEl={() => keepOpenRef.current}
-      closeOnInteractOutside={false}
-      closeOnEscape={!pending}
-      onOpenChange={(details) => {
-        if (!details.open) onKeepOpen();
+      dismissible={!pending}
+      onOpenChange={(open) => {
+        if (!open) onKeepOpen();
       }}
     >
-      <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <Dialog.Header>
-              <Dialog.Title>Active work is still running</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body>
-              <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
-                {error && (
-                  <AlertMessage
-                    compact
-                    status="error"
-                    title="Desktop quit"
-                    endElement={
-                      onCheck && (
-                        <SdkButton data-size="sm" onClick={onCheck}>
-                          Check status
-                        </SdkButton>
-                      )
-                    }
-                  >
-                    {error}
-                  </AlertMessage>
-                )}
-                <Dialog.Description color="fg.muted" textStyle="paragraph/M/regular">
-                  Quitting will stop these activities.
-                </Dialog.Description>
-                {activity && (
-                  <ul
-                    className="dashboard-stack"
-                    style={{ gap: "var(--pstdio-space-md)", listStyle: "none", padding: 0, margin: 0 }}
-                  >
-                    {activityGroups(activity).flatMap((group) =>
-                      group.items.map((item) => (
-                        <ActiveWorkCard
-                          key={`${group.label}:${item.id}`}
-                          item={item}
-                          kind={group.label}
-                          icon={group.icon}
-                        />
-                      )),
-                    )}
-                  </ul>
-                )}
-              </div>
-            </Dialog.Body>
-            <Dialog.Footer flexWrap="wrap">
-              <BusyButton
-                ref={keepOpenRef}
-                disabled={pending === "quit"}
-                onClick={onKeepOpen}
-                data-size="sm"
-                busy={pending === "keep-open"}
-                busyLabel="Keeping Prompt Studio open…"
+      <AlertDialogBackdrop />
+
+      <AlertDialogContent initialFocus={() => keepOpenRef.current}>
+        <header className="dashboard-dialog-header">
+          <AlertDialogTitle>Active work is still running</AlertDialogTitle>
+        </header>
+        <div className="dashboard-dialog-body">
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+            {error && (
+              <AlertMessage
+                compact
+                status="error"
+                title="Desktop quit"
+                endElement={
+                  onCheck && (
+                    <SdkButton data-size="sm" onClick={onCheck}>
+                      Check status
+                    </SdkButton>
+                  )
+                }
               >
-                Keep Prompt Studio open
-              </BusyButton>
-              <BusyButton
-                disabled={pending === "keep-open"}
-                onClick={onQuit}
-                data-size="sm"
-                data-variant="destructive"
-                busy={pending === "quit"}
-                busyLabel="Quitting…"
+                {error}
+              </AlertMessage>
+            )}
+            <AlertDialogDescription className="dashboard-text-muted">
+              Quitting will stop these activities.
+            </AlertDialogDescription>
+            {activity && (
+              <ul
+                className="dashboard-stack"
+                style={{ gap: "var(--pstdio-space-md)", listStyle: "none", padding: 0, margin: 0 }}
               >
-                Cancel work and quit
-              </BusyButton>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+                {activityGroups(activity).flatMap((group) =>
+                  group.items.map((item) => (
+                    <ActiveWorkCard
+                      key={`${group.label}:${item.id}`}
+                      item={item}
+                      kind={group.label}
+                      icon={group.icon}
+                    />
+                  )),
+                )}
+              </ul>
+            )}
+          </div>
+        </div>
+        <footer className="dashboard-dialog-footer">
+          <BusyButton
+            ref={keepOpenRef}
+            disabled={pending === "quit"}
+            onClick={onKeepOpen}
+            data-size="sm"
+            busy={pending === "keep-open"}
+            busyLabel="Keeping Prompt Studio open…"
+          >
+            Keep Prompt Studio open
+          </BusyButton>
+          <BusyButton
+            disabled={pending === "keep-open"}
+            onClick={onQuit}
+            data-size="sm"
+            data-variant="destructive"
+            busy={pending === "quit"}
+            busyLabel="Quitting…"
+          >
+            Cancel work and quit
+          </BusyButton>
+        </footer>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 };
 

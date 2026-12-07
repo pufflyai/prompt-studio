@@ -1,5 +1,5 @@
-import { Box, Text, useSlotRecipe } from "@chakra-ui/react";
-import { ScopedDialog as Dialog, Portal, ScrollArea, useUiScope } from "@pstdio/ui";
+import { Portal, useUiPortalContainer, useUiScope } from "@pstdio/ui";
+import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WorkbenchCore } from "../../model";
@@ -19,8 +19,7 @@ export const WorkbenchKeyboardLayer = (props: { workbench: WorkbenchCore }) => {
   const state = useWorkbenchStore(workbench.keyboard.store, (state) => state);
   const { catalog } = useShortcutCatalog(workbench, active && (state.active || state.preview));
   useWorkbenchStore(workbench.layout.store, (state) => state.layout);
-  const bubble = useSlotRecipe({ key: "keyboardBubble" })();
-  const palette = useSlotRecipe({ key: "palette" })();
+  const container = useUiPortalContainer();
   const content = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLElement>(null);
   const queryInput = useRef<HTMLInputElement>(null);
@@ -63,16 +62,7 @@ export const WorkbenchKeyboardLayer = (props: { workbench: WorkbenchCore }) => {
       focusKeyboardChoice(content.current, browseDirection);
   }, [browseDirection, active]);
   const entries = selection?.choices ?? shortcutMenuEntries(catalog, state.path);
-  const filtered =
-    search && !selection
-      ? catalog
-          .filter((shortcut) =>
-            `${shortcut.label} ${shortcut.binding.sourceExtensionLabel ?? ""} ${shortcut.keys.join(" ")}`
-              .toLowerCase()
-              .includes(query.toLowerCase()),
-          )
-          .map((shortcut) => ({ key: shortcut.id, label: shortcut.label, disabled: shortcut.disabled }))
-      : entries.filter((entry) => entry.label.toLowerCase().includes(query.toLowerCase()));
+  const filtered = filterChoices(entries, catalog, query, search && !selection);
   const activate = (key: string) =>
     void runUserAction(workbench, "Keyboard shortcut", () => {
       if (selection) return workbench.keyboard.choose(key);
@@ -92,97 +82,113 @@ export const WorkbenchKeyboardLayer = (props: { workbench: WorkbenchCore }) => {
       />
     ) : null;
   const choices = <KeyboardChoices entries={filtered} search={search && !selection} onActivate={activate} />;
+  const finishSelection = (open: boolean) => {
+    if (!open) workbench.keyboard.finish();
+  };
   if (selection)
     return (
-      <Dialog.Root
-        open={state.active}
-        restoreFocus={false}
-        initialFocusEl={() => heading.current}
-        onInteractOutside={(event) => event.preventDefault()}
-        onEscapeKeyDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          workbench.keyboard.finish();
-        }}
-        onOpenChange={(details) => {
-          if (!details.open) workbench.keyboard.finish();
-        }}
+      <Dialog
+        container={container}
+        open={active && state.active}
+        closeOnOutsidePress={false}
+        onOpenChange={finishSelection}
       >
-        <Dialog.Backdrop />
-        <Dialog.Positioner css={palette.positioner}>
-          <Dialog.Content ref={content} css={palette.content} aria-label={selection.title}>
-            <Dialog.Header>
-              <Dialog.Title
-                ref={(node) => {
-                  heading.current = node;
-                }}
-                tabIndex={-1}
-              >
-                {selection.title}
-              </Dialog.Title>
-            </Dialog.Header>
-            {input}
-            <Dialog.Body p="0">
-              <ScrollArea maxH="palette-results-height" showHorizontalScrollbar={false}>
-                {choices}
-              </ScrollArea>
-            </Dialog.Body>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+        <DialogBackdrop />
+
+        <DialogContent
+          initialFocus={() => heading.current}
+          finalFocus="none"
+          ref={content}
+          className="workbench-keyboard-picker"
+          aria-label={selection.title}
+        >
+          <header>
+            <DialogTitle
+              ref={(node) => {
+                heading.current = node;
+              }}
+              tabIndex={-1}
+            >
+              {selection.title}
+            </DialogTitle>
+          </header>
+          {input}
+
+          <div className="workbench-keyboard-results" style={{ maxHeight: "24rem" }}>
+            {choices}
+          </div>
+        </DialogContent>
+      </Dialog>
     );
   if (!state.active && !state.preview) return null;
   // The preview names the chord that enters shortcut mode, where sequences such as G → H work.
   if (!state.active)
     return (
       <Portal>
-        <Box css={bubble.root} role="status" aria-label="Shortcut mode chord">
-          <Box css={bubble.sequence}>
+        <div className="workbench-keyboard-root" role="status" aria-label="Shortcut mode chord">
+          <div className="workbench-keyboard-sequence">
             <KeyboardSequence state={state} catalog={catalog} />
-          </Box>
-        </Box>
+          </div>
+        </div>
       </Portal>
     );
   return (
     <Portal>
-      <Box
-        ref={content}
-        css={bubble.root}
+      <section
+        ref={(node) => {
+          content.current = node as HTMLDivElement | null;
+        }}
+        className="workbench-keyboard-root"
         data-expanded={expanded}
-        role="region"
         aria-label="Keyboard shortcut mode"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
         {expanded ? (
-          <Box css={bubble.choices}>
-            {title ? <Text css={bubble.title}>{title}</Text> : null}
+          <div className="workbench-keyboard-choices">
+            {title ? <p className="workbench-keyboard-title">{title}</p> : null}
             {input}
-            <ScrollArea maxH="keyboard-bubble-results" showHorizontalScrollbar={false}>
+            <div className="workbench-keyboard-results" style={{ maxHeight: "min(50dvh, 24rem)" }}>
               {choices}
-              {!filtered.length ? <Text css={bubble.status}>No applicable shortcuts.</Text> : null}
-            </ScrollArea>
-          </Box>
+              {!filtered.length ? <p className="workbench-keyboard-status">No applicable shortcuts.</p> : null}
+            </div>
+          </div>
         ) : null}
-        <Box
+        <div
           ref={(node: HTMLDivElement | null) => {
             heading.current = node;
           }}
           tabIndex={-1}
-          css={bubble.sequence}
+          className="workbench-keyboard-sequence"
           role="status"
           aria-label="Pressed shortcut sequence"
           aria-live="polite"
           aria-atomic="true"
         >
           <KeyboardSequence state={state} catalog={catalog} />
-        </Box>
+        </div>
         {state.message ? (
-          <Text role="status" css={bubble.status}>
+          <p role="status" className="workbench-keyboard-status">
             {state.message}
-          </Text>
+          </p>
         ) : null}
-      </Box>
+      </section>
     </Portal>
   );
 };
+
+const filterChoices = (
+  entries: readonly { key: string; label: string; disabled?: boolean }[],
+  catalog: ReturnType<typeof useShortcutCatalog>["catalog"],
+  query: string,
+  searchCatalog: boolean,
+) =>
+  searchCatalog
+    ? catalog
+        .filter((shortcut) =>
+          `${shortcut.label} ${shortcut.binding.sourceExtensionLabel ?? ""} ${shortcut.keys.join(" ")}`
+            .toLowerCase()
+            .includes(query.toLowerCase()),
+        )
+        .map((shortcut) => ({ key: shortcut.id, label: shortcut.label, disabled: shortcut.disabled }))
+    : entries.filter((entry) => entry.label.toLowerCase().includes(query.toLowerCase()));

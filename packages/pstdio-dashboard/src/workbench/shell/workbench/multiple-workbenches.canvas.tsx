@@ -43,7 +43,7 @@ const Editor = (props: {
       <SdkInput aria-label={`${name} draft`} value={draft} onChange={(event) => setDraft(event.target.value)} />
       <ColorInput id="color" name={`${name} color`} defaultValue="#ff0000" description="" onChange={() => {}} />
       {richText ? (
-        <fieldset aria-label={`${name} rich text`} style={{ minHeight: "var(--pstdio-space-md)" }}>
+        <fieldset aria-label={`${name} rich text`} style={{ minHeight: "20rem" }}>
           <MarkdownEditor defaultState="" isEditable fullWidth scrollable={false} />
         </fieldset>
       ) : null}

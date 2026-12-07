@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useId, useRef, useState } from "react";
@@ -162,7 +161,15 @@ const WindowChrome = (props: {
       >
         <div aria-hidden="true" className="dashboard-row" style={{ gap: "calc(var(--ui-spacing) * 1.5)" }}>
           {["#ff5f57", "#febc2e", "#28c840"].map((color) => (
-            <Box key={color} boxSize="2.5" borderRadius="full" bg={active ? color : "border.emphasized"} />
+            <span
+              key={color}
+              style={{
+                width: ".625rem",
+                height: ".625rem",
+                borderRadius: "50%",
+                background: active ? color : "var(--ui-border)",
+              }}
+            />
           ))}
         </div>
         <p

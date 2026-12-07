@@ -70,7 +70,7 @@ export const SharedPendingAndRecovery = () => {
   return (
     <div
       className="dashboard-stack"
-      style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)", width: "var(--pstdio-space-2xl)" }}
+      style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)", width: "32rem" }}
     >
       <p>{settings.notifications_enabled ? "Home · Notifications" : "Home"}</p>
       {open ? (

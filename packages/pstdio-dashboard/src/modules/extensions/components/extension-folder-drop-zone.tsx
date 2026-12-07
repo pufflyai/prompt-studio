@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { FolderPlus } from "lucide-react";
 import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -50,19 +49,25 @@ export const ExtensionFolderDropZone = (props: ExtensionFolderDropZoneProps) => 
   };
 
   return (
-    <Stack
-      position="relative"
-      layerStyle={dragging ? "dropZone.active" : "dropZone.idle"}
-      alignItems="center"
-      gap="2xs"
-      paddingX="lg"
-      paddingY="md"
-      color="fg.muted"
+    <section
+      aria-label={t("projectSettings.extensionsPanel.dropZone.title")}
+      className="dashboard-file-drop"
+      data-dragging={dragging || undefined}
       onDragEnter={handleDragOver}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       data-testid="extension-folder-drop-zone"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--pstdio-space-xs)",
+        position: "relative",
+        alignItems: "center",
+        paddingInline: "var(--pstdio-space-2xl)",
+        paddingBlock: "var(--pstdio-space-xl)",
+        color: "var(--ui-muted-foreground)",
+      }}
     >
       {errorNotice}
       <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
@@ -78,6 +83,6 @@ export const ExtensionFolderDropZone = (props: ExtensionFolderDropZoneProps) => 
       <p className="dashboard-label-caption" style={{ color: "var(--pstdio-fg-disabled)" }}>
         {t("projectSettings.extensionsPanel.dropZone.hint")}
       </p>
-    </Stack>
+    </section>
   );
 };

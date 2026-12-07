@@ -1,4 +1,3 @@
-import { Box, chakra, Input } from "@chakra-ui/react";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect } from "react";
 import type { WorkbenchCore } from "../../model";
@@ -205,20 +204,14 @@ export const KilnTimeline = (props: { workbench: WorkbenchCore }) => {
                   {tick}
                 </p>
               ))}
-              <Input
+              <input
+                className="kiln-scrubber"
                 aria-label="Animation frame"
                 type="range"
                 min={1}
                 max={kilnFrameCount}
                 value={state.frame}
                 onChange={(event) => seek(Number(event.target.value))}
-                position="absolute"
-                inset="0"
-                w="full"
-                h="full"
-                opacity="0"
-                cursor="ew-resize"
-                _focusVisible={{ opacity: "0.25" }}
               />
             </div>
             {kilnTracks.map((track) => {
@@ -248,21 +241,17 @@ export const KilnTimeline = (props: { workbench: WorkbenchCore }) => {
                     }}
                   />
                   {track.keys.map((key) => (
-                    <chakra.button
+                    <button
+                      type="button"
+                      className="kiln-keyframe"
                       key={key.frame}
                       aria-label={`${object.name} keyframe ${key.frame}`}
                       title={`${track.label}: ${key.value}`}
-                      position="absolute"
-                      top="50%"
-                      left={framePosition(key.frame)}
-                      boxSize="2"
-                      transform="translate(-50%, -50%) rotate(45deg)"
-                      bg={`${object.tint}.300`}
-                      borderWidth="1px"
-                      borderColor={active ? "fg" : `${object.tint}.300`}
-                      cursor="pointer"
-                      _hover={{ bg: "fg" }}
-                      _focusVisible={{ outline: "2px solid", outlineColor: "border.accent", outlineOffset: "2px" }}
+                      style={{
+                        left: framePosition(key.frame),
+                        color: `var(--pstdio-swatch-${object.tint})`,
+                        borderColor: active ? "var(--ui-foreground)" : "currentColor",
+                      }}
                       onClick={() => {
                         seek(key.frame);
                         workbench.pageLocations.updateParams({ selection: object.id });
@@ -284,19 +273,7 @@ export const KilnTimeline = (props: { workbench: WorkbenchCore }) => {
                 pointerEvents: "none",
               }}
             >
-              <Box
-                transform="translateX(-50%)"
-                bg="bg.accent-primary.default"
-                color="fg.button.primary.default"
-                px="xs"
-                minW="6"
-                borderBottomRadius="sm"
-                textAlign="center"
-                textStyle="paragraph/XS/semibold"
-                fontVariantNumeric="tabular-nums"
-              >
-                {state.frame}
-              </Box>
+              <div className="kiln-current-frame dashboard-text-caption">{state.frame}</div>
             </div>
           </div>
         </div>

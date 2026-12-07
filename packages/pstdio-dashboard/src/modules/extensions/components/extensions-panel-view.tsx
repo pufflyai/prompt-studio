@@ -27,7 +27,7 @@ export interface ExtensionsPanelViewProps {
   header?: ReactNode;
   filters?: ExtensionFilters;
   onFiltersChange?: (filters: ExtensionFilters) => void;
-  rowRef?: (id: string, node: HTMLDivElement | null) => void;
+  rowRef?: (id: string, node: HTMLButtonElement | null) => void;
   searchRef?: (node: HTMLInputElement | null) => void;
   extensions: ProjectExtensionInstance[];
   sourceChangingIds?: ReadonlySet<string>;

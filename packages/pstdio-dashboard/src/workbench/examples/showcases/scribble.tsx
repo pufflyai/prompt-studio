@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { PageRef, ResourceRef } from "@pstdio/sdk/extensions";
 import { ScrollArea } from "@pstdio/ui";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
@@ -43,7 +42,7 @@ const DocumentCanvas = (props: DocumentCanvasProps) => {
   const favorite = state.favoriteIds.includes(doc.id);
   return (
     <ScrollArea h="full" bg="bg">
-      <Stack maxW="3xl" mx="auto" px={{ base: "lg", md: "3xl" }} py="2xl" gap="xl">
+      <div className="dashboard-stack scribble-document">
         <div
           style={{ display: "flex", alignItems: "start", gap: "var(--ui-spacing)", justifyContent: "space-between" }}
         >
@@ -86,7 +85,7 @@ const DocumentCanvas = (props: DocumentCanvasProps) => {
             store.setState((current) => ({ ...current, contentById: { ...current.contentById, [doc.id]: content } }))
           }
         />
-      </Stack>
+      </div>
     </ScrollArea>
   );
 };

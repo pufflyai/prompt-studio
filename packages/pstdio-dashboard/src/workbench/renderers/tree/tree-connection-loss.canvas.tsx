@@ -47,7 +47,7 @@ const NavigationConnection = (props: NavigationConnectionProps) => {
   );
   const [connected, setConnected] = useState(initiallyConnected);
   return (
-    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", height: "var(--pstdio-space-xl)" }}>
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", height: "28rem" }}>
       <SdkButton onClick={() => fixture.refresh(new PstdioConnectionError(new TypeError("Failed to fetch")))}>
         Drop response
       </SdkButton>

@@ -15,7 +15,7 @@ export const LinkChangeFeedback = () => {
         style={{
           gap: "calc(var(--ui-spacing) * 3)",
           padding: "calc(var(--ui-spacing) * 4)",
-          maxWidth: "var(--pstdio-space-xl)",
+          maxWidth: "28rem",
         }}
       >
         <ResourceLinkProgress pending={state === "pending"} unconfirmed={state === "unconfirmed"} />

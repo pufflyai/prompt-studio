@@ -12,7 +12,7 @@ export const verifyPackagedPanelMenuTabs = async (page: Page, origin: string, pr
   const tab = tray.getByRole("tab", { name: "Menu content", exact: true });
   await expect(tab).toBeVisible();
   await expect(tray.getByRole("tab")).toHaveCount(1);
-  await expect(tab.getByRole("button", { name: "Close Menu content", exact: true })).toBeVisible();
+  await expect(tab.locator("..").getByRole("button", { name: "Close Menu content", exact: true })).toBeVisible();
   await expect(header.getByRole("button", { name: "Open Main left menu", exact: true })).toHaveCount(0);
   await subheader.getByRole("button", { name: "Open Main left menu", exact: true }).click();
   await expect(attachedMenu).toBeVisible();

@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Input as SdkInput } from "@ui-sdk/react/input";
 import { Textarea as SdkTextarea } from "@ui-sdk/react/textarea";
@@ -12,15 +11,7 @@ export const PigeonComposer = (props: { input: WorkbenchPanelRenderInput }) => {
   const state = useShowcaseStore(pigeonStore);
   const close = () => input.workbench.overlays.closeOverlay(input.instance.instanceId);
   return (
-    <Stack
-      w={{ base: "calc(100vw - 2rem)", md: "xl" }}
-      maxH="80dvh"
-      bg="bg.panel"
-      borderRadius="xl"
-      overflow="hidden"
-      boxShadow="2xl"
-      gap="0"
-    >
+    <div className="dashboard-stack pigeon-composer">
       <div
         className="dashboard-row"
         style={{
@@ -78,6 +69,6 @@ export const PigeonComposer = (props: { input: WorkbenchPanelRenderInput }) => {
           </SdkButton>
         </div>
       </div>
-    </Stack>
+    </div>
   );
 };

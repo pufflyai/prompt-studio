@@ -1,4 +1,3 @@
-import { Center } from "@chakra-ui/react";
 import type { LocalizableString } from "@pstdio/sdk/api";
 import { useUiScope } from "@pstdio/ui";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
@@ -32,10 +31,20 @@ const WebviewLoadError = (props: { detail?: string }) => {
   const { detail } = props;
 
   return (
-    <Center position="absolute" inset="0" px="md" zIndex={1} bg="bg/80">
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        paddingInline: "var(--pstdio-space-xl)",
+        zIndex: 1,
+        display: "grid",
+        placeItems: "center",
+        background: "color-mix(in srgb, var(--ui-background) 80%, transparent)",
+      }}
+    >
       <div
         className="dashboard-stack"
-        style={{ gap: "var(--pstdio-space-md)", maxWidth: "var(--pstdio-space-xl)", textAlign: "center" }}
+        style={{ gap: "var(--pstdio-space-md)", maxWidth: "28rem", textAlign: "center" }}
       >
         <p className="dashboard-text-small" style={{ fontWeight: 500, color: "var(--pstdio-fg-error)" }}>
           Extension view failed to load.
@@ -46,7 +55,7 @@ const WebviewLoadError = (props: { detail?: string }) => {
           </p>
         ) : null}
       </div>
-    </Center>
+    </div>
   );
 };
 

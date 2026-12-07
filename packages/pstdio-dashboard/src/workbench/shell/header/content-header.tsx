@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { Header, ResourceContextMenu } from "@pstdio/ui";
 import { useLayoutEffect, useState } from "react";
@@ -79,19 +78,23 @@ export const WorkbenchContentHeader = (props: {
   const toolbar = (
     <DndContext {...drag.context}>
       <ResourceContextMenu actions={actions}>
-        <Stack
+        <div
           ref={drag.viewport}
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: the toolbar owns keyboard reordering and accepts focus.
           tabIndex={0}
           {...dockDrag}
           role="toolbar"
           aria-label={inlinePage ? "Page controls" : "Menu header"}
           aria-orientation={horizontal ? "horizontal" : "vertical"}
-          direction={horizontal ? "row" : "column"}
-          gap="2xs"
-          align="center"
-          minW="0"
-          w="full"
-          h="full"
+          style={{
+            display: "flex",
+            flexDirection: horizontal ? "row" : "column",
+            gap: "var(--pstdio-space-xs)",
+            alignItems: "center",
+            minWidth: 0,
+            width: "100%",
+            height: "100%",
+          }}
           onKeyDownCapture={(event) => {
             if (!event.altKey || event.shiftKey || event.ctrlKey || event.metaKey) return;
             const button = event.target as HTMLElement;
@@ -150,7 +153,7 @@ export const WorkbenchContentHeader = (props: {
             );
           })}
           {!horizontal ? <div style={{ flex: "1", width: "100%", touchAction: "none" }} /> : null}
-        </Stack>
+        </div>
       </ResourceContextMenu>
       <ActionBarDragPreview label={controls.find((item) => item.id === drag.activeId)?.label} />
     </DndContext>

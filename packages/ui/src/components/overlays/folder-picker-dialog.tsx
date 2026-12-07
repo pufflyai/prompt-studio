@@ -1,8 +1,10 @@
-import { Box, Button, Input, InputGroup, useSlotRecipe } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogContent } from "@ui-sdk/react/dialog";
+import { Input, InputGroup } from "@ui-sdk/react/input";
+import "./folder-picker.css";
 import { ArrowUp, FolderPlus, Home, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
-import { useUiScope } from "@/utils/ui-scope";
+import { useUiPortalContainer, useUiScope } from "@/utils/ui-scope";
 import { ActionErrorSlot } from "../primitives/action-error-slot";
 import { AlertMessage } from "../primitives/alert";
 import { type FolderPickerDrive, FolderPickerDriveMenu } from "./folder-picker-drive-menu";
@@ -44,7 +46,6 @@ export const FolderPicker = (props: FolderPickerProps) => {
     onCreateFolder,
   } = props;
   const surfaceActive = useUiScope()?.active ?? true;
-  const styles = useSlotRecipe({ key: "folderPicker" })({});
   const [path, setPath] = useState(currentPath);
   const [previousPath, setPreviousPath] = useState(currentPath);
   const [query, setQuery] = useState("");
@@ -94,15 +95,15 @@ export const FolderPicker = (props: FolderPickerProps) => {
   };
   return (
     <>
-      <Dialog.Header css={styles.header}>
-        <Dialog.Title>Open project folder</Dialog.Title>
-      </Dialog.Header>
-      <Dialog.Body position="relative" css={styles.body} aria-keyshortcuts="Meta+Shift+. Control+Shift+.">
-        <Box css={styles.navigation}>
+      <header className="folder-picker-header">
+        <h2>Open project folder</h2>
+      </header>
+      <div className="folder-picker-body" aria-keyshortcuts="Meta+Shift+. Control+Shift+.">
+        <div className="folder-picker-navigation">
           <Button
-            size="sm"
-            variant="outline"
-            css={styles.navigationButton}
+            data-size="sm"
+            data-variant="outline"
+            className="folder-picker-navigation-button"
             aria-label="Go to home directory"
             disabled={isLoading || isOpening || saving}
             onClick={() => navigate("~")}
@@ -110,9 +111,9 @@ export const FolderPicker = (props: FolderPickerProps) => {
             <Home />
           </Button>
           <Button
-            size="sm"
-            variant="outline"
-            css={styles.navigationButton}
+            data-size="sm"
+            data-variant="outline"
+            className="folder-picker-navigation-button"
             aria-label="Go to parent directory"
             disabled={isLoading || isOpening || saving || atRoot || !currentPath || isUnavailable}
             onClick={() => navigate(parent)}
@@ -128,9 +129,9 @@ export const FolderPicker = (props: FolderPickerProps) => {
             />
           )}
           <Input
-            css={styles.path}
-            size="sm"
-            variant="borderless"
+            className="folder-picker-path"
+            data-size="sm"
+            data-variant="ghost"
             title={path}
             aria-label="Folder path"
             value={path}
@@ -142,8 +143,8 @@ export const FolderPicker = (props: FolderPickerProps) => {
           />
           {!creating && (
             <Button
-              variant="outline"
-              size="sm"
+              data-variant="outline"
+              data-size="sm"
               disabled={!currentPath || isUnavailable || isLoading || isOpening}
               onClick={() => setCreating(true)}
             >
@@ -151,11 +152,12 @@ export const FolderPicker = (props: FolderPickerProps) => {
               New folder
             </Button>
           )}
-        </Box>
+        </div>
         {!creating && (
-          <InputGroup css={styles.filter} startElement={<Search />}>
+          <InputGroup className="folder-picker-filter">
+            <Search aria-hidden />
             <Input
-              size="sm"
+              data-size="sm"
               aria-label="Filter folders"
               placeholder="Filter folders"
               value={query}
@@ -165,9 +167,9 @@ export const FolderPicker = (props: FolderPickerProps) => {
           </InputGroup>
         )}
         {creating && (
-          <Box css={styles.creation}>
+          <div className="folder-picker-creation">
             <Input
-              size="sm"
+              data-size="sm"
               aria-label="New folder name"
               placeholder="New folder name"
               autoFocus
@@ -177,11 +179,17 @@ export const FolderPicker = (props: FolderPickerProps) => {
                 if (event.key === "Enter") void createFolder();
               }}
             />
-            <Button size="sm" variant="primary" disabled={!folderName.trim()} loading={saving} onClick={createFolder}>
+            <Button
+              data-size="sm"
+              data-variant="solid"
+              disabled={saving || !folderName.trim()}
+              aria-busy={saving}
+              onClick={createFolder}
+            >
               <FolderPlus />
               Create folder
             </Button>
-          </Box>
+          </div>
         )}
         {error && (
           <ActionErrorSlot>
@@ -196,46 +204,42 @@ export const FolderPicker = (props: FolderPickerProps) => {
           disabled={Boolean(isLoading || isOpening || saving)}
           onNavigate={navigate}
         />
-      </Dialog.Body>
-      <Dialog.Footer css={styles.footer}>
-        <Button size="sm" variant="outline" onClick={onClose} disabled={isLoading || isOpening || saving}>
+      </div>
+      <footer className="folder-picker-footer">
+        <Button data-size="sm" data-variant="outline" onClick={onClose} disabled={isLoading || isOpening || saving}>
           Cancel
         </Button>
         {!creating && (
           <Button
-            size="sm"
-            variant="primary"
+            data-size="sm"
+            data-variant="solid"
             onClick={onSelect}
-            loading={isOpening}
-            disabled={selectionDisabled || !currentPath || isUnavailable || isLoading || saving}
+            aria-busy={isOpening}
+            disabled={isOpening || selectionDisabled || !currentPath || isUnavailable || isLoading || saving}
           >
             Open folder
           </Button>
         )}
-      </Dialog.Footer>
+      </footer>
     </>
   );
 };
 export const FolderPickerDialog = (props: FolderPickerProps & { open: boolean }) => {
-  const styles = useSlotRecipe({ key: "folderPicker" })({});
+  const container = useUiPortalContainer();
+  const active = useUiScope()?.active ?? true;
   return (
-    <Dialog.Root
-      placement="center"
-      scrollBehavior="inside"
-      open={props.open}
-      onOpenChange={(event) => {
-        if (!event.open) props.onClose();
+    <Dialog
+      container={container}
+      open={active && props.open}
+      closeOnOutsidePress={false}
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
       }}
-      closeOnInteractOutside={false}
-      lazyMount
-      unmountOnExit
     >
-      <Dialog.Backdrop />
-      <Dialog.Positioner>
-        <Dialog.Content css={styles.content}>
-          <FolderPicker {...props} />
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+      <DialogBackdrop />
+      <DialogContent className="folder-picker-content" aria-label="Open project folder">
+        <FolderPicker {...props} />
+      </DialogContent>
+    </Dialog>
   );
 };

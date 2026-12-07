@@ -29,6 +29,4 @@ const workbenchRegionBackgrounds = {
   "side-bottom-menu": workbenchBackgrounds.main,
 } as const satisfies Record<WorkbenchRegion, string>;
 
-export const workbenchCommandPaletteBackground = workbenchBackgrounds.widget;
-
 export const getWorkbenchRegionBackground = (region: WorkbenchRegion) => workbenchRegionBackgrounds[region];

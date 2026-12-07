@@ -16,9 +16,13 @@ const frame = css({
 export const separator = css({
   '&[data-orientation="horizontal"]': {
     inlineSize: "var(--pstdio-space-xs)",
+    "&[data-closed]": { translate: "var(--workbench-handle-offset, 0px) 0" },
+    '&[data-closed][data-position="before"]': { marginInlineEnd: "calc(-1 * var(--pstdio-space-xs))" },
+    '&[data-closed][data-position="after"]': { marginInlineStart: "calc(-1 * var(--pstdio-space-xs))" },
   },
   '&[data-orientation="vertical"]': {
     blockSize: "var(--pstdio-space-xs)",
+    "&[data-closed]": { translate: "0 var(--workbench-handle-offset, 0px)" },
     '&[data-closed][data-position="before"]': { marginBlockEnd: "calc(-1 * var(--pstdio-space-xs))" },
     '&[data-closed][data-position="after"]': { marginBlockStart: "calc(-1 * var(--pstdio-space-xs))" },
   },

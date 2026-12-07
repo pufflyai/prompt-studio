@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { WorkbenchRegion } from "../../../model";
 
 interface RegionMapPlaceholderProps {
@@ -121,7 +120,18 @@ export const RegionMapPlaceholder = (props: RegionMapPlaceholderProps) => {
           padding: "var(--pstdio-space-md)",
         }}
       >
-        <Stack alignItems="center" gap="xs" maxH="full" minW="0" overflow="hidden" css={{ writingMode: "vertical-rl" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--pstdio-space-md)",
+            alignItems: "center",
+            maxHeight: "100%",
+            minWidth: 0,
+            overflow: "hidden",
+            ...{ writingMode: "vertical-rl" },
+          }}
+        >
           <p
             className="dashboard-label-caption"
             style={{
@@ -146,7 +156,7 @@ export const RegionMapPlaceholder = (props: RegionMapPlaceholderProps) => {
           >
             {role}
           </p>
-        </Stack>
+        </div>
       </div>
     );
   }

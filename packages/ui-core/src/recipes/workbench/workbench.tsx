@@ -62,6 +62,28 @@ const useSidePanelHost = (isFloating: boolean, hasSide: boolean) => {
   return { sideHost, attachedSlot, floatingSlot };
 };
 
+const closedHandleOffsets = (
+  { position, visible, splitPolicy }: Pick<ReturnType<typeof useDockLayout>, "position" | "visible" | "splitPolicy">,
+  stacked: boolean,
+) => {
+  // Closed handles share the boundary with Main. Give each visible handle on the
+  // same edge its own hit area without changing the size of the primary content.
+  const closedOffsets = new Map<DockId, number>();
+  const edgeCounts = new Map<DockPosition, number>();
+  for (const id of ["activity", "navigation", "side", "bottom"] as const) {
+    const edge = visiblePosition(position(id), stacked && id !== "activity");
+    if (splitPolicy(id).hideHandle) continue;
+    if (visible(id)) {
+      edgeCounts.delete(edge);
+    } else {
+      const count = edgeCounts.get(edge) ?? 0;
+      closedOffsets.set(id, count);
+      edgeCounts.set(edge, count + 1);
+    }
+  }
+  return closedOffsets;
+};
+
 export const Workbench = ({
   main,
   tabDrop,
@@ -101,6 +123,7 @@ export const Workbench = ({
   const sidePosition = position("side");
   const isFloating = sidePosition === "floating";
   const { sideHost, attachedSlot, floatingSlot } = useSidePanelHost(isFloating, Boolean(side));
+  const closedOffsets = closedHandleOffsets({ position, visible, splitPolicy }, stacked);
   const docked = (id: DockId, primary: ReactNode) => {
     // Keep the primary subtree mounted when a page adds or removes an optional dock.
     const dock: WorkbenchDock = docks[id] ?? { label: id, content: null };
@@ -113,6 +136,7 @@ export const Workbench = ({
     const split = (
       <WorkbenchSplit
         boundary={id}
+        closedOffset={closedOffsets.get(id)}
         highlightedEdge={tabDrop?.pane === id ? tabDrop.edge : undefined}
         {...splitPolicy(id)}
         label={`Layout for ${dock.label}`}

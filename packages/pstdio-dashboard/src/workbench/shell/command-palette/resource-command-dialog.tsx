@@ -90,7 +90,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
         placeholder="Search resources"
         inputIcon={<WorkbenchIcon name="Search" />}
         footerStart={
-          <div style={{ position: "relative", width: "100%", minWidth: "var(--pstdio-space-xs)" }}>
+          <div style={{ position: "relative", width: "100%", minWidth: "16rem" }}>
             {error ? (
               <ActionErrorSlot edge="above">
                 <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />

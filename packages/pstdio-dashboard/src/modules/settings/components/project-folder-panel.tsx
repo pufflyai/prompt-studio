@@ -1,11 +1,10 @@
-import { Dialog } from "@chakra-ui/react";
 import { workbenchCommands } from "@pstdio/sdk/extensions";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { getApiClient } from "@/lib/api";
-import { FolderPicker } from "@/shared/filesystem/folder-picker";
+import { FolderPickerDialog } from "@/shared/filesystem/folder-picker";
 import { useProjectFolderAssignment } from "@/shared/projects/project-folder-operations";
 import { useProjectNameOperations } from "@/shared/projects/project-name-operations";
 import { useProjectSetupPending } from "@/shared/projects/project-setup-requests";
@@ -96,33 +95,22 @@ export const ProjectFolderPanel = (props: { projectId?: string; workbench: Workb
             Attach project folder
           </SdkButton>
         )}
-      <Dialog.Root
-        open={attaching}
-        onOpenChange={(event) => setAttaching(event.open)}
-        closeOnInteractOutside={false}
-        lazyMount
-        unmountOnExit
-      >
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <FolderPicker
-              isOpening={folderAssignment.working}
-              selectionDisabled={folderAssignment.busy}
-              error={
-                attach.error?.message ??
-                (folderAssignment.error instanceof Error ? folderAssignment.error.message : undefined)
-              }
-              onClose={() => setAttaching(false)}
-              onSelect={async (path) => {
-                try {
-                  await attach.mutateAsync(path);
-                } catch {}
-              }}
-            />
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+      {attaching && (
+        <FolderPickerDialog
+          isOpening={folderAssignment.working}
+          selectionDisabled={folderAssignment.busy}
+          error={
+            attach.error?.message ??
+            (folderAssignment.error instanceof Error ? folderAssignment.error.message : undefined)
+          }
+          onClose={() => setAttaching(false)}
+          onSelect={async (path) => {
+            try {
+              await attach.mutateAsync(path);
+            } catch {}
+          }}
+        />
+      )}
     </div>
   );
 };

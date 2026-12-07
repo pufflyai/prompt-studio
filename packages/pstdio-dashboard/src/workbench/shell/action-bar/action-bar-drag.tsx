@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import {
   type CollisionDetection,
   type DragOverEvent,
@@ -132,15 +131,21 @@ export const SortableActionBarItem = (props: SortableActionBarItemProps) => {
 
 export const ActionBarDragPreview = (props: { label?: string }) => (
   <Portal>
-    {props.label ? <Box position="fixed" inset="0" zIndex="overlay" layerStyle="panelDragging" /> : null}
-    <Box asChild pointerEvents="none">
-      <DragOverlay dropAnimation={null}>
-        {props.label ? (
-          <Box layerStyle="floatingBar" textStyle="label/XS/medium" w="max-content">
-            {props.label}
-          </Box>
-        ) : null}
-      </DragOverlay>
-    </Box>
+    {props.label ? <div style={{ position: "fixed", inset: 0, zIndex: "1300", cursor: "grabbing" }} /> : null}
+    <DragOverlay style={{ pointerEvents: "none" }} dropAnimation={null}>
+      {props.label ? (
+        <div
+          className="workbench-floating-label"
+          style={{
+            fontFamily: "var(--pstdio-font-interface)",
+            fontSize: "var(--pstdio-font-caption)",
+            fontWeight: 500,
+            width: "max-content",
+          }}
+        >
+          {props.label}
+        </div>
+      ) : null}
+    </DragOverlay>
   </Portal>
 );

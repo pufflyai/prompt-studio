@@ -1,4 +1,3 @@
-import { Dialog, Stack } from "@chakra-ui/react";
 import { Radio, RadioGroup } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Input as SdkInput } from "@ui-sdk/react/input";
@@ -42,17 +41,18 @@ export const ProjectFolderChoice = (props: ProjectFolderChoiceProps) => {
   const cloning = method === "clone";
   return (
     <>
-      <Dialog.Header flexDirection="column" alignItems="stretch" gap="2xs">
-        <Dialog.Title>{t("folder.title", { name: projectName })}</Dialog.Title>
-        <Dialog.Description textStyle="paragraph/S/regular" color="fg.muted">
-          {t("folder.description")}
-        </Dialog.Description>
-      </Dialog.Header>
-      <Dialog.Body>
+      <header className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+        <h2>{t("folder.title", { name: projectName })}</h2>
+        <p className="dashboard-text-small dashboard-text-muted">{t("folder.description")}</p>
+      </header>
+      <div className="dashboard-dialog-body">
         <RadioGroup value={method} onValueChange={(details) => onMethodChange(details.value as ProjectFolderMethod)}>
           <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
             {gitRemote ? (
-              <Stack layerStyle="optionCard" gap="xs">
+              <div
+                className="dashboard-option-card"
+                style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}
+              >
                 <Radio value="clone">{t("folder.clone", { remote: gitRemote })}</Radio>
                 <div
                   className="dashboard-row"
@@ -69,14 +69,17 @@ export const ProjectFolderChoice = (props: ProjectFolderChoiceProps) => {
                     {t("folder.browse")}
                   </SdkButton>
                 </div>
-              </Stack>
+              </div>
             ) : null}
-            <Stack layerStyle="optionCard" gap="2xs">
+            <div
+              className="dashboard-option-card"
+              style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}
+            >
               <Radio value="existing">{t("folder.existing")}</Radio>
               <p className="dashboard-label-small" style={{ fontWeight: 400, color: "var(--pstdio-fg-disabled)" }}>
                 {gitRemote ? t("folder.existingHint") : t("folder.existingHintNoRemote")}
               </p>
-            </Stack>
+            </div>
           </div>
         </RadioGroup>
         {error ? (
@@ -88,8 +91,8 @@ export const ProjectFolderChoice = (props: ProjectFolderChoiceProps) => {
             {error}
           </p>
         ) : null}
-      </Dialog.Body>
-      <Dialog.Footer gap="xs">
+      </div>
+      <footer className="dashboard-dialog-footer">
         <SdkButton data-variant="outline" data-size="sm" onClick={onNotNow}>
           {t("folder.notNow")}
         </SdkButton>
@@ -102,7 +105,7 @@ export const ProjectFolderChoice = (props: ProjectFolderChoiceProps) => {
         >
           {cloning ? t("folder.cloneAndContinue") : t("folder.chooseFolder")}
         </BusyButton>
-      </Dialog.Footer>
+      </footer>
     </>
   );
 };

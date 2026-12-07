@@ -1,4 +1,3 @@
-import type { UseMenuReturn } from "@chakra-ui/react";
 import { ScopedMenu as Menu, Portal, type ResourceContextAction, ResourceMenuItems, useUiScope } from "@pstdio/ui";
 import { useId, useRef } from "react";
 import type { WorkbenchCore, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../model";
@@ -6,6 +5,7 @@ import { findPlacementByWidgetId } from "../../model/registries/layout/layout-op
 import { useWorkbenchResourceActionResolver } from "../../shell/menus/resource-actions";
 import { createWorkbenchResourceMenu } from "../../shell/menus/resource-menu";
 import { getPanelLabel } from "../../shell/region/panel-widget-open";
+import type { useTabContextMenu } from "../../shell/region/use-tab-context-menu";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
 // PS-1128: the tab menu can move a tab into its own window or into another open window.
@@ -15,7 +15,7 @@ export interface WindowTarget {
 }
 
 interface RegionTabMenuProps {
-  menu: UseMenuReturn;
+  menu: ReturnType<typeof useTabContextMenu>["menu"];
   label: string;
   groups: readonly WorkbenchTabMenuGroup[];
   placement: WorkbenchWidgetPlacement;

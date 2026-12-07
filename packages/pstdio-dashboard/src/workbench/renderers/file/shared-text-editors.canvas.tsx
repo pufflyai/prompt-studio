@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { DocumentParticipants } from "@pstdio/ui";
 import { LazyMarkdownEditor } from "@pstdio/ui/rich-text";
@@ -137,7 +136,7 @@ export const SharedTextEditors = () => {
             <p className="dashboard-label-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
               Markdown
             </p>
-            <div style={{ height: "var(--pstdio-space-2xl)", backgroundColor: "var(--ui-background)" }}>
+            <div style={{ height: "32rem", backgroundColor: "var(--ui-background)" }}>
               <LazyMarkdownEditor defaultState="" collaboration={{ document: preview }} isEditable={editable} />
             </div>
             {message && (
@@ -168,7 +167,7 @@ export const SharedTextEditors = () => {
               style={{
                 fontFamily: "var(--ui-font-mono)",
                 fontSize: "var(--ui-font-size)",
-                height: "var(--pstdio-space-2xl)",
+                height: "32rem",
               }}
             />
             {message && (
@@ -191,7 +190,10 @@ const EditorNotice = (props: { mode: Mode; message: string; retry: () => void; d
   const [discardError, setDiscardError] = useState(false);
   const recovering = mode === "Draft recovery" || mode === "Draft waiting";
   return (
-    <Stack gap="xs" layerStyle="documentNotice">
+    <div
+      className="dashboard-document-notice"
+      style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}
+    >
       <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", justifyContent: "space-between" }}>
         <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
           {mode === "Restoring editing" && (
@@ -231,7 +233,7 @@ const EditorNotice = (props: { mode: Mode; message: string; retry: () => void; d
           Wait for this save before discarding the draft.
         </p>
       )}
-    </Stack>
+    </div>
   );
 };
 

@@ -1,4 +1,3 @@
-import { mergeRefs } from "@chakra-ui/react";
 import { useDraggable } from "@dnd-kit/core";
 import { Header } from "@pstdio/ui";
 import type { ComponentProps, MouseEvent, TouchEvent } from "react";
@@ -107,7 +106,17 @@ export const PanelDragHeader = (props: PanelDragHeaderProps) => {
   const { workbench, region, children, ref, ...rest } = props;
   const drag = usePanelDragSurface(workbench, region);
   return (
-    <Header {...drag} {...rest} ref={mergeRefs(drag.ref, ref)}>
+    <Header
+      {...drag}
+      {...rest}
+      ref={(element) => {
+        drag.ref(element);
+        if (typeof ref === "function") {
+          const release = ref(element);
+          if (release) return () => {drag.ref(null); release();};
+        } else if (ref) ref.current = element;
+      }}
+    >
       {children}
     </Header>
   );

@@ -1,5 +1,5 @@
-import { Tag } from "@chakra-ui/react";
 import { AlertMessage, PopoverHeader, ScrollArea } from "@pstdio/ui";
+import { Badge } from "@pstdio/ui-core/components";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Bell, TriangleAlert, X } from "lucide-react";
 import { createElement, useLayoutEffect } from "react";
@@ -86,7 +86,7 @@ const SystemNoticeIndicator = ({ workbench }: { workbench: WorkbenchCore }) => {
         className="dashboard-label-caption"
         style={{
           fontWeight: 500,
-          maxWidth: "var(--pstdio-space-xs)",
+          maxWidth: "16rem",
           overflow: "hidden",
           textOverflow: "ellipsis",
           whiteSpace: "nowrap",
@@ -113,14 +113,9 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
         title={label}
         actions={
           <>
-            <Tag.Root
-              size="sm"
-              variant="subtle"
-              colorPalette={error ? "red" : "gray"}
-              aria-label={`${count} ${label.toLowerCase()}`}
-            >
-              <Tag.Label>{count}</Tag.Label>
-            </Tag.Root>
+            <Badge tone={error ? "error" : "neutral"} aria-label={`${count} ${label.toLowerCase()}`}>
+              {count}
+            </Badge>
             <SdkButton
               data-size="xs"
               data-variant="ghost"

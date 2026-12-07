@@ -31,7 +31,7 @@ const ControlsRebinding = () => {
     <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       <SdkButton onClick={() => setId("second")}>Select second resource</SdkButton>
       <SdkButton onClick={() => fixture.pending.resolve()}>Finish loading</SdkButton>
-      <div style={{ height: "var(--pstdio-space-lg)" }}>
+      <div style={{ height: "24rem" }}>
         <WorkbenchControlsView
           workbench={fixture.workbench}
           contribution={fixture.contribution}
@@ -71,7 +71,7 @@ const FileContributionReplacement = () => {
     <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       <SdkButton onClick={() => setContribution(fixture.register("New contribution"))}>Replace contribution</SdkButton>
       <SdkButton onClick={() => fixture.renderers.refreshFileRenderer("file")}>Refresh file</SdkButton>
-      <div style={{ height: "var(--pstdio-space-lg)" }}>
+      <div style={{ height: "24rem" }}>
         <WorkbenchFileRendererView workbench={fixture.workbench} contribution={contribution} />
       </div>
     </div>
@@ -100,7 +100,7 @@ const KanbanViewRefresh = () => {
   return (
     <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       <SdkButton onClick={() => fixture.pending.resolve()}>Finish loading</SdkButton>
-      <div style={{ height: "var(--pstdio-space-xl)" }}>
+      <div style={{ height: "28rem" }}>
         <WorkbenchKanbanView
           workbench={fixture.workbench}
           contribution={fixture.contribution}

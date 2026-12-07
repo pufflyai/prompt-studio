@@ -1,4 +1,3 @@
-import { Box, HStack, Stack } from "@chakra-ui/react";
 import type { MarketplaceExtension } from "@pstdio/sdk/api";
 import { Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -6,11 +5,10 @@ import { ExtensionActionButton } from "./extension-action-button";
 import type { ExtensionActionState } from "./extension-action-feedback";
 import { ExtensionIcon } from "./extension-icon";
 import { ExtensionAuthorBadge } from "./extension-labels";
-import { wideExtensionPanel } from "./extension-layout";
 
 interface MarketplaceExtensionRowProps {
   extension: MarketplaceExtension;
-  rowRef?: (node: HTMLDivElement | null) => void;
+  rowRef?: (node: HTMLButtonElement | null) => void;
   action?: ExtensionActionState;
   onDismissAction?: (action: ExtensionActionState) => void;
   onRetryAction?: () => void;
@@ -23,31 +21,14 @@ export const MarketplaceExtensionRow = (props: MarketplaceExtensionRowProps) => 
   const { t } = useTranslation("projects");
 
   return (
-    <HStack
-      ref={props.rowRef}
-      data-testid="marketplace-extension-entry"
-      flexWrap="wrap"
-      css={{ [wideExtensionPanel]: { flexWrap: "nowrap" } }}
-      gap="md"
-      paddingX="lg"
-      paddingY="sm"
-      borderBottomWidth="1px"
-      borderColor="border.subtle"
-      cursor="pointer"
-      role="button"
-      tabIndex={0}
-      _hover={{ bg: "bg.subtle" }}
-      onClick={(event) => {
-        if (event.target instanceof Element && !event.target.closest("[data-row-action]")) onOpen();
-      }}
-      onKeyDown={(event) => {
-        if (event.currentTarget !== event.target) return;
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
-    >
+    <div className="extension-list-row" data-testid="marketplace-extension-entry">
+      <button
+        type="button"
+        className="extension-row-open"
+        ref={props.rowRef}
+        aria-label={extension.displayName}
+        onClick={onOpen}
+      />
       <div
         className="dashboard-row"
         style={{
@@ -65,7 +46,7 @@ export const MarketplaceExtensionRow = (props: MarketplaceExtensionRowProps) => 
       >
         <ExtensionIcon name={extension.icon} />
       </div>
-      <Stack gap="0" flex="1" minW="0" flexBasis="60%" css={{ [wideExtensionPanel]: { flexBasis: "0" } }}>
+      <div className="extension-list-copy">
         <p
           className="dashboard-label-small"
           style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
@@ -95,11 +76,11 @@ export const MarketplaceExtensionRow = (props: MarketplaceExtensionRowProps) => 
           {extension.publisher ? `${extension.publisher} · ` : ""}
           {extension.origin.url}@{extension.origin.ref}#{extension.origin.path}
         </p>
-      </Stack>
-      <Box css={{ [wideExtensionPanel]: { width: "28" } }} maxW="full" minW="0">
+      </div>
+      <div className="extension-list-author">
         <ExtensionAuthorBadge author={extension.author} />
-      </Box>
-      <Box display="none" css={{ [wideExtensionPanel]: { display: "block", width: "28" } }} />
+      </div>
+      <div className="extension-list-spacer" />
       <div data-row-action="">
         <ExtensionActionButton
           variant="outline"
@@ -114,6 +95,6 @@ export const MarketplaceExtensionRow = (props: MarketplaceExtensionRowProps) => 
           {t("projectSettings.extensionsPanel.marketplace.install")}
         </ExtensionActionButton>
       </div>
-    </HStack>
+    </div>
   );
 };

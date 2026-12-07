@@ -66,7 +66,7 @@ export const MinimumWidth: Story = {
   args: { workbench: createCrowdedWorkbench() },
   render: (args) => (
     <ChakraProvider value={psTheme}>
-      <div style={{ width: "var(--pstdio-space-lg)" }}>
+      <div style={{ width: "24rem" }}>
         <WorkbenchStory {...args} />
       </div>
     </ChakraProvider>
@@ -77,8 +77,8 @@ export const ScrollingStaysInPanel: Story = {
   args: { workbench: createCrowdedWorkbench() },
   render: (args) => (
     <ChakraProvider value={psTheme}>
-      <div data-testid="outer-viewport" style={{ width: "var(--pstdio-space-md)", overflow: "hidden" }}>
-        <div style={{ width: "var(--pstdio-space-lg)" }}>
+      <div data-testid="outer-viewport" style={{ width: "20rem", overflow: "hidden" }}>
+        <div style={{ width: "24rem" }}>
           <WorkbenchStory {...args} />
         </div>
       </div>

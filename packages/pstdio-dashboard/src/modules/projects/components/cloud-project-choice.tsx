@@ -1,9 +1,8 @@
-import { Dialog, Field } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Input as SdkInput } from "@ui-sdk/react/input";
-import { useState } from "react";
-import { FolderPicker } from "@/shared/filesystem/folder-picker";
+import { useId, useState } from "react";
+import { FolderPickerDialog } from "@/shared/filesystem/folder-picker";
 import { BusyButton } from "../../../shared/components/busy-button";
 import { Spinner } from "../../../shared/components/spinner";
 import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
@@ -145,12 +144,15 @@ export const CloudProjectFolderField = (props: {
   onChange: (folder: string) => void;
 }) => {
   const { folder, name, disabled, onChange } = props;
+  const folderId = useId();
   const [browsing, setBrowsing] = useState(false);
   return (
-    <Field.Root>
-      <Field.Label>Project folder</Field.Label>
+    <div className="dashboard-stack">
+      <label htmlFor={folderId}>Project folder</label>
       <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)", width: "100%" }}>
         <SdkInput
+          id={folderId}
+          aria-describedby={folderId + "-hint"}
           data-size="sm"
           value={folder}
           disabled={disabled}
@@ -160,38 +162,25 @@ export const CloudProjectFolderField = (props: {
           Browse
         </SdkButton>
       </div>
-      <Field.HelperText>
+      <p id={folderId + "-hint"} className="dashboard-text-small">
         A new folder for the project's files. A folder copy from another device is restored there.
-      </Field.HelperText>
-      <Dialog.Root
-        open={browsing}
-        onOpenChange={(event) => {
-          if (!event.open) setBrowsing(false);
-        }}
-        closeOnInteractOutside={false}
-        lazyMount
-        unmountOnExit
-      >
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <FolderPicker
-              onClose={() => setBrowsing(false)}
-              onSelect={async (path) => {
-                setBrowsing(false);
-                // Browsing picks where the new folder goes; the folder keeps its name.
-                const kept = folder
-                  .trim()
-                  .replace(/[/\\]+$/, "")
-                  .split(/[/\\]/)
-                  .pop();
-                const separator = path.includes("\\") && !path.includes("/") ? "\\" : "/";
-                onChange(`${path.replace(/[/\\]+$/, "")}${separator}${kept || projectFolderName(name)}`);
-              }}
-            />
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
-    </Field.Root>
+      </p>
+      {browsing && (
+        <FolderPickerDialog
+          onClose={() => setBrowsing(false)}
+          onSelect={async (path) => {
+            setBrowsing(false);
+            // Browsing picks where the new folder goes; the folder keeps its name.
+            const kept = folder
+              .trim()
+              .replace(/[/\\]+$/, "")
+              .split(/[/\\]/)
+              .pop();
+            const separator = path.includes("\\") && !path.includes("/") ? "\\" : "/";
+            onChange(`${path.replace(/[/\\]+$/, "")}${separator}${kept || projectFolderName(name)}`);
+          }}
+        />
+      )}
+    </div>
   );
 };

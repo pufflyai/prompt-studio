@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+import "./showcases.css";
 import { useSyncExternalStore } from "react";
 import type { WorkbenchCore } from "../../model";
 

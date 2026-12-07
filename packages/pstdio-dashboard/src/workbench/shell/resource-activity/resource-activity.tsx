@@ -1,4 +1,3 @@
-import { Box, HStack, Text } from "@chakra-ui/react";
 import type { ResourceActivityEntry, ResourceRef } from "@pstdio/sdk/extensions";
 import { Activity, AlertMessage, EmptyState, LazyRichMessage } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
@@ -223,7 +222,7 @@ export const WorkbenchResourceActivity = (props: {
   );
   const error = controller.error ?? (history.failed ? "Cannot retrieve earlier activity." : undefined);
   return (
-    <Box layerStyle={props.menu ? undefined : "markdownEditorInset"} p={props.menu ? "sm" : undefined} flexShrink="0">
+    <div style={{ padding: props.menu ? "var(--pstdio-space-lg)" : "var(--pstdio-space-2xl)", flexShrink: 0 }}>
       <Activity.Root
         aria-label="Resource activity"
         layerStyle={props.menu ? undefined : "documentContent"}
@@ -236,10 +235,24 @@ export const WorkbenchResourceActivity = (props: {
           </>
         ) : null}
         {error && (
-          <HStack role="status" layerStyle="resourceActivityNotice">
-            <Text flex="1" minW="0" lineClamp={2} title={error}>
+          <div
+            role="status"
+            className="dashboard-activity-notice"
+            style={{ display: "flex", alignItems: "center", gap: "var(--ui-spacing)" }}
+          >
+            <p
+              style={{
+                flex: 1,
+                minWidth: 0,
+                display: "-webkit-box",
+                WebkitBoxOrient: "vertical",
+                WebkitLineClamp: 2,
+                overflow: "hidden",
+              }}
+              title={error}
+            >
               {error}
-            </Text>
+            </p>
             {!controller.actionError && (
               <SdkButton
                 data-variant="ghost"
@@ -260,10 +273,10 @@ export const WorkbenchResourceActivity = (props: {
             >
               <X />
             </SdkButton>
-          </HStack>
+          </div>
         )}
         {controller.cursor && (
-          <Box ref={history.boundary} role="status" aria-label="Loading earlier activity" minH="px" />
+          <div ref={history.boundary} role="status" aria-label="Loading earlier activity" style={{ minHeight: 1 }} />
         )}
         <ActivityEntries
           binding={binding}
@@ -273,6 +286,6 @@ export const WorkbenchResourceActivity = (props: {
         />
         {controller.capabilities.comments && <ResourceActivityComposer controller={controller.composer} />}
       </Activity.Root>
-    </Box>
+    </div>
   );
 };

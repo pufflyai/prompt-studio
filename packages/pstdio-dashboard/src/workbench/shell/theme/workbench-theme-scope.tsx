@@ -1,7 +1,10 @@
+/// <reference types="vite/client" />
 import "./workbench-shell.css";
 import { UiScopeRoot, useThemePreference } from "@pstdio/ui";
 import { resolveThemeFromTokens } from "@pstdio/ui-core/theme";
 import { type CSSProperties, type ReactNode, useMemo } from "react";
+
+import { WorkbenchColorTokens } from "./workbench-color-tokens";
 
 export const WorkbenchThemeScope = ({ children }: { children: ReactNode }) => {
   const { themePreference, themePreferences } = useThemePreference();
@@ -18,7 +21,7 @@ export const WorkbenchThemeScope = ({ children }: { children: ReactNode }) => {
       data-pstdio-tab-style={theme.variables["--pstdio-tab-style"]}
       style={{ ...theme.variables, colorScheme: theme.mode } as CSSProperties}
     >
-      {children}
+      <WorkbenchColorTokens value={theme.tokens}>{children}</WorkbenchColorTokens>
     </UiScopeRoot>
   );
 };

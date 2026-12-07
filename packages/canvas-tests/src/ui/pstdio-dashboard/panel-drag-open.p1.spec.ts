@@ -70,18 +70,26 @@ test("reopen the navigation, side, and bottom panels from their closed dividers"
   }
 });
 
-test("reopen Side when the navigation divider shares its edge", async ({ page }) => {
-  const preview = await openCanvasPreview(page, bottomTabs);
-  await preview.locator('[data-workbench-region="sidenav"]').click({ button: "right" });
-  await preview.getByRole("menuitem", { name: "Move panel to right", exact: true }).click();
-  await preview.getByRole("button", { name: "Hide Sidenav" }).click();
+for (const stacked of [false, true]) {
+  test(`reopen Side when navigation shares its edge in the ${stacked ? "stacked" : "wide"} layout`, async ({
+    page,
+  }) => {
+    const preview = await openCanvasPreview(page, bottomTabs);
+    if (stacked) {
+      await preview.owner().evaluate((frame) => frame.style.setProperty("width", "760px", "important"));
+    }
+    await preview.locator('[data-workbench-region="sidenav"]').click({ button: "right" });
+    await preview.getByRole("menuitem", { name: "Move panel to right", exact: true }).click();
+    await preview.getByRole("button", { name: "Hide Sidenav" }).click();
 
-  const side = preview.getByRole("separator", { name: "Resize Side Panel", exact: true });
-  await expect(side).toHaveAttribute("aria-valuenow", "0");
-  await side.hover();
-  await startDividerDrag(page, side, -350, 0);
-  await page.mouse.up();
+    const side = preview.getByRole("separator", { name: "Resize Side Panel", exact: true });
+    await expect(side).toHaveAttribute("aria-valuenow", "0");
+    await expect(side).toHaveAttribute("aria-orientation", stacked ? "horizontal" : "vertical");
+    await side.hover();
+    await startDividerDrag(page, side, stacked ? 0 : -350, stacked ? -180 : 0);
+    await page.mouse.up();
 
-  await expect(preview.getByRole("button", { name: "Hide Side Panel" })).toBeVisible();
-  await expect(preview.getByRole("button", { name: "Show Sidenav" })).toBeVisible();
-});
+    await expect(preview.getByRole("button", { name: "Hide Side Panel" })).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Show Sidenav" })).toBeVisible();
+  });
+}

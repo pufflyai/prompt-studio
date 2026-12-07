@@ -1,4 +1,3 @@
-import { chakra } from "@chakra-ui/react";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useRef, useState } from "react";
 import type { WorkbenchPanelRenderInput } from "../../model";
@@ -88,11 +87,9 @@ export const KilnViewport = (props: { input: WorkbenchPanelRenderInput }) => {
         </div>
       </div>
       <div style={{ position: "relative", flex: "1", minHeight: 0 }}>
-        <chakra.canvas
+        <canvas
           ref={canvas}
-          display="block"
-          w="full"
-          h="full"
+          style={{ display: "block", width: "100%", height: "100%" }}
           tabIndex={0}
           aria-label="3D scene. Drag to orbit, scroll to zoom. Select objects here or in the scene collection."
         />

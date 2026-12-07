@@ -24,7 +24,7 @@ const meta = {
   component: ProjectPickerRows,
   decorators: [
     (Story) => (
-      <div style={{ width: "var(--pstdio-space-xl)" }}>
+      <div style={{ width: "28rem" }}>
         <Story />
       </div>
     ),

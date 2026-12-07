@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import {
   DndContext,
   type DragOverEvent,
@@ -191,15 +190,20 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
         }}
       >
         {children}
-        <Box asChild pointerEvents="none">
-          <DragOverlay dropAnimation={null}>
-            {placement ? (
-              <Box layerStyle="floatingBar" textStyle="label/XS/medium">
-                {placement.title ?? placement.resource?.label}
-              </Box>
-            ) : null}
-          </DragOverlay>
-        </Box>
+        <DragOverlay style={{ pointerEvents: "none" }} dropAnimation={null}>
+          {placement ? (
+            <div
+              className="workbench-floating-label"
+              style={{
+                fontFamily: "var(--pstdio-font-interface)",
+                fontSize: "var(--pstdio-font-caption)",
+                fontWeight: 500,
+              }}
+            >
+              {placement.title ?? placement.resource?.label}
+            </div>
+          ) : null}
+        </DragOverlay>
       </DndContext>
     </TabDragContext>
   );
@@ -214,18 +218,18 @@ export const WorkbenchTabDropTarget = (props: { region: WorkbenchPanelRegion; vi
   const { setNodeRef } = useDroppable({ id, data: { region }, disabled: !allowed });
   const highlighted = allowed && drop?.region === region && !drop.panelPosition;
   return (
-    <Box
+    <div
       ref={setNodeRef}
       data-workbench-tab-drop={region}
       data-drop-active={highlighted || undefined}
-      position="absolute"
-      inset="0"
-      zIndex="dropdown"
-      // Keep tab drag events out of iframes, including release over a disallowed
-      // destination. Native file drops still reach the guest outside tab drags.
-      pointerEvents={dragging ? "auto" : "none"}
-      visibility={dragging ? "visible" : "hidden"}
-      layerStyle={highlighted ? "tabDropZone" : undefined}
+      className={highlighted ? "workbench-tab-drop-highlight" : undefined}
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: "1000",
+        pointerEvents: dragging ? "auto" : "none",
+        visibility: dragging ? "visible" : "hidden",
+      }}
     />
   );
 };

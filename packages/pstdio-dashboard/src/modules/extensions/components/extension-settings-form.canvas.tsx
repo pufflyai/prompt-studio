@@ -54,7 +54,7 @@ const meta: CanvasMeta<typeof ExtensionSettingsForm> = {
   component: ExtensionSettingsForm,
   decorators: [
     (Story) => (
-      <div style={{ maxWidth: "var(--pstdio-space-3xl)", padding: "var(--pstdio-space-2xl)" }}>
+      <div style={{ maxWidth: "36rem", padding: "var(--pstdio-space-2xl)" }}>
         <Story />
       </div>
     ),

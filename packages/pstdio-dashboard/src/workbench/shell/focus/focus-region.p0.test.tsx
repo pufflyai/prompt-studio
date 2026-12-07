@@ -69,18 +69,14 @@ const fixture = async () => {
   );
   let tree: ReactTestRenderer | undefined;
   await act(async () => {
-    tree = create(view());
+    tree = create(view(), {
+      createNodeMock: (element) => {
+        const region = (element.props as { "data-workbench-focus-region"?: string })["data-workbench-focus-region"];
+        if (region === "main") return main;
+        return region === "side" ? side : null;
+      },
+    });
   });
-  // Emotion's server renderer omits host refs. Supply the same nodes that a DOM renderer attaches.
-  for (const [region, element] of [
-    ["main", main],
-    ["side", side],
-  ] as const) {
-    const mounted = tree!.root.findAllByProps({ "data-workbench-focus-region": region });
-    const reference = mounted.map((node) => node.props.ref).find((ref) => ref && "current" in ref);
-    if (!reference) throw new Error(`Missing ${region} host ref`);
-    reference.current = element;
-  }
   return {
     workbench,
     content,

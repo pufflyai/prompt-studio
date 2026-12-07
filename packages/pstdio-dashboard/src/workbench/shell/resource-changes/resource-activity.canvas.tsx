@@ -43,7 +43,7 @@ export const SharedActivity = () => {
           className="dashboard-stack"
           style={{
             gap: "var(--ui-spacing)",
-            width: "var(--pstdio-space-md)",
+            width: "20rem",
             flexShrink: "0",
             borderWidth: "1px",
             borderStyle: "solid",

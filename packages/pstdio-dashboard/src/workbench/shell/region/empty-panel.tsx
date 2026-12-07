@@ -1,4 +1,3 @@
-import { SimpleGrid } from "@chakra-ui/react";
 import { EmptyState, PaletteShortcut, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useLayoutEffect, useRef } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
@@ -50,13 +49,20 @@ export const EmptyPanel = (props: EmptyPanelProps) => {
     >
       <div
         className="dashboard-stack"
-        style={{ gap: "var(--ui-spacing)", width: "100%", maxWidth: "var(--pstdio-space-2xl)", marginInline: "auto" }}
+        style={{ gap: "var(--ui-spacing)", width: "100%", maxWidth: "32rem", marginInline: "auto" }}
       >
-        <SimpleGrid
-          role="group"
+        <fieldset
           aria-label="Available tabs"
-          gridTemplateColumns="repeat(auto-fit, minmax(min(100%, max(var(--chakra-sizes-3xs), calc((100% - var(--chakra-spacing-sm)) / 2))), 1fr))"
-          gap="sm"
+          style={{
+            display: "grid",
+            border: 0,
+            padding: 0,
+            margin: 0,
+            minWidth: 0,
+            gridTemplateColumns:
+              "repeat(auto-fit, minmax(min(100%, max(14rem, calc((100% - var(--pstdio-space-lg)) / 2))), 1fr))",
+            gap: "var(--pstdio-space-lg)",
+          }}
         >
           {panels.map((panel) => {
             const shortcut = numberedTargetShortcut(
@@ -127,7 +133,7 @@ export const EmptyPanel = (props: EmptyPanelProps) => {
               </button>
             </SimpleCard>
           ))}
-        </SimpleGrid>
+        </fieldset>
       </div>
     </div>
   );

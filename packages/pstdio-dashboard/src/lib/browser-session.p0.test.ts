@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   browserSessionStorageKey,
   browserSessionWebSocketProtocols,
+  readBrowserSession,
   takeBrowserLoginCode,
   waitForBrowserLoginLink,
 } from "./browser-session";
@@ -54,4 +55,20 @@ it("waits for the initial native login link without accepting unrelated fragment
   target.location.hash = "#panel=files&browser-login=one-time";
   target.dispatchEvent(new Event("hashchange"));
   expect(await login).toEqual({ code: "one-time", hash: "#panel=files" });
+});
+
+it("reads no session in an opaque-origin preview", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new DOMException("Storage unavailable", "SecurityError");
+    },
+  });
+  try {
+    expect(readBrowserSession("http://localhost")).toBeUndefined();
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
 });

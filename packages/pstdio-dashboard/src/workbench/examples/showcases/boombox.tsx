@@ -1,4 +1,3 @@
-import { Box, HStack, Stack, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { createWorkbench, type WorkbenchCore, type WorkbenchPanelRenderInput } from "../../model";
@@ -11,19 +10,15 @@ import { boomboxTheme } from "./themes";
 const homePage: PageRef = { extensionId: "preview.showcases", kind: "page", id: "boombox" };
 const store = createShowcaseStore({ playing: true, likedIds: ["paper-moon"], queueIds: ["afterimage", "still-life"] });
 const Artwork = (props: { size?: string; track: BoomboxTrack }) => (
-  <Box
-    flexShrink={0}
-    w={props.size ?? "12"}
-    aspectRatio="1"
-    borderRadius="md"
-    bgGradient="to-br"
-    gradientFrom={`${props.track.tint}.500`}
-    gradientTo="bg.panel"
-    display="grid"
-    placeItems="center"
+  <div
+    className="boombox-artwork"
+    style={{
+      width: props.size ?? "3rem",
+      backgroundImage: `linear-gradient(to bottom right,var(--pstdio-swatch-${props.track.tint}), var(--pstdio-editor-background))`,
+    }}
   >
     <WorkbenchIcon name="AudioWaveform" color="white" size={20} />
-  </Box>
+  </div>
 );
 const Playlist = (props: { input: WorkbenchPanelRenderInput }) => {
   const { input } = props;
@@ -38,19 +33,10 @@ const Playlist = (props: { input: WorkbenchPanelRenderInput }) => {
       className="dashboard-stack"
       style={{ gap: 0, height: "100%", overflow: "hidden", backgroundColor: "var(--ui-background)" }}
     >
-      <HStack p={{ base: "lg", md: "xl" }} align="end" bgGradient="to-b" gradientFrom="bg.muted" gradientTo="bg">
-        <Box
-          boxSize={{ base: "28", md: "40" }}
-          borderRadius="lg"
-          bgGradient="to-br"
-          gradientFrom="purple.500"
-          gradientTo="orange.500"
-          display="grid"
-          placeItems="center"
-          boxShadow="lg"
-        >
+      <div className="dashboard-row boombox-hero">
+        <div className="boombox-artwork boombox-cover">
           <WorkbenchIcon name="SunMedium" color="white" size={44} />
-        </Box>
+        </div>
         <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
           <p className="dashboard-label-caption">PLAYLIST</p>
           <p className="dashboard-label-title" style={{ fontWeight: 600 }}>
@@ -61,8 +47,8 @@ const Playlist = (props: { input: WorkbenchPanelRenderInput }) => {
             Ari Park · 5 songs · 19 min
           </p>
         </div>
-      </HStack>
-      <Stack flex="1" minH="0" overflowY="auto" gap="xs" px={{ base: "md", md: "xl" }} py="lg">
+      </div>
+      <div className="dashboard-stack boombox-tracks">
         <div
           className="dashboard-row dashboard-label-caption"
           style={{
@@ -73,24 +59,15 @@ const Playlist = (props: { input: WorkbenchPanelRenderInput }) => {
         >
           <p style={{ width: "calc(var(--ui-spacing) * 8)" }}>#</p>
           <p style={{ flex: "1" }}>TITLE</p>
-          <Text display={{ base: "none", lg: "block" }} flex="1">
-            ALBUM
-          </Text>
+          <p className="boombox-album">ALBUM</p>
           <WorkbenchIcon name="Clock3" />
         </div>
         {boomboxTracks.map((track) => {
           const active = activeId === track.id;
           return (
-            <HStack
-              key={track.id}
-              p="sm"
-              borderRadius="md"
-              bg={active ? "bg.active" : undefined}
-              _hover={{ bg: "bg.hover" }}
-              cursor="pointer"
-              onClick={() => play(track)}
-            >
+            <div key={track.id} className="dashboard-row boombox-track" data-active={active || undefined}>
               <SdkButton
+                className="showcase-row-primary"
                 aria-label={`Play ${track.title} by ${track.artist}`}
                 data-size="xs"
                 data-variant="ghost"
@@ -131,9 +108,7 @@ const Playlist = (props: { input: WorkbenchPanelRenderInput }) => {
                   </p>
                 </div>
               </div>
-              <Text display={{ base: "none", lg: "block" }} flex="1" color="fg.muted" textStyle="paragraph/S/regular">
-                {track.album}
-              </Text>
+              <p className="boombox-album dashboard-text-small dashboard-text-muted">{track.album}</p>
               <SdkButton
                 aria-label={state.likedIds.includes(track.id) ? `Unlike ${track.title}` : `Like ${track.title}`}
                 data-size="xs"
@@ -156,10 +131,10 @@ const Playlist = (props: { input: WorkbenchPanelRenderInput }) => {
               >
                 {track.duration}
               </p>
-            </HStack>
+            </div>
           );
         })}
-      </Stack>
+      </div>
     </div>
   );
 };

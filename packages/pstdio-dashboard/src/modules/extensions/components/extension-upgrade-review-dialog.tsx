@@ -1,7 +1,6 @@
-import { Dialog, Field, Portal } from "@chakra-ui/react";
 import { PstdioApiError } from "@pstdio/sdk/client";
-import { AlertMessage } from "@pstdio/ui";
-import { Button as SdkButton } from "@ui-sdk/react/button";
+import { AlertMessage, useUiPortalContainer } from "@pstdio/ui";
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { Textarea as SdkTextarea } from "@ui-sdk/react/textarea";
 import { X } from "lucide-react";
 import {
@@ -9,7 +8,7 @@ import {
   type ProjectExtensionInstance,
   staleExtensionUpgradeReviewDetailsSchema,
 } from "pstdio-api-contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 import { useApplyExtensionUpgradeReview } from "@/shared/extensions/use-project-extensions";
@@ -91,6 +90,7 @@ export const ExtensionUpgradeReviewDialog = ({ projectId, target, onClose, onApp
   const [review, setReview] = useState<ExtensionUpgradeReview>();
   const [error, setError] = useState<string>();
   const [stale, setStale] = useState(false);
+  const instructionsId = useId();
   const [instructions, setInstructions] = useState("");
   const [starting, setStarting] = useState(false);
   const [keeping, setKeeping] = useState(false);
@@ -211,86 +211,78 @@ export const ExtensionUpgradeReviewDialog = ({ projectId, target, onClose, onApp
     }
   };
 
+  const container = useUiPortalContainer();
   return (
-    <Dialog.Root
+    <Dialog
+      container={container}
       open
-      placement="center"
-      size="sm"
-      scrollBehavior="inside"
-      closeOnInteractOutside={false}
-      onOpenChange={({ open }) => !open && !busy && onClose()}
+      closeOnOutsidePress={false}
+      dismissible={!busy}
+      onOpenChange={(open) => !open && onClose()}
     >
-      <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <Dialog.Header>
-              <Dialog.Title>
-                {t("title", "Review {{name}} upgrade", { name: target.extension.displayName })}
-              </Dialog.Title>
-              <Dialog.CloseTrigger asChild>
-                <SdkButton aria-label={t("close", "Close review")} disabled={busy} data-variant="ghost" data-size="xs">
-                  <X aria-hidden="true" size={14} />
-                </SdkButton>
-              </Dialog.CloseTrigger>
-            </Dialog.Header>
-            <Dialog.Body>
-              <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
-                {error && (
-                  <AlertMessage status="error" title={t("error", "Upgrade review")}>
-                    {error}
-                  </AlertMessage>
-                )}
-                {!review && (
-                  <p>{t("currentStaysActive", "Your extension stays active until you apply the upgrade.")}</p>
-                )}
-                {review && <ReviewSummary review={review} stale={stale} />}
-                {localEdits && <AgentReplyStatus ready={ready} stale={stale} reply={reply} />}
-                {noComposer && <p>{t("agentUnavailable", "The session composer is unavailable in this project.")}</p>}
-                {showAgentAction && !working && (
-                  <Field.Root>
-                    <Field.Label>{t("agentInstructions", "Additional instructions (optional)")}</Field.Label>
-                    <SdkTextarea
-                      rows={3}
-                      value={instructions}
-                      maxLength={4000}
-                      disabled={busy}
-                      onChange={(event) => setInstructions(event.target.value)}
-                    />
-                  </Field.Root>
-                )}
+      <DialogBackdrop />
+
+      <DialogContent>
+        <header className="dashboard-dialog-header">
+          <DialogTitle>{t("title", "Review {{name}} upgrade", { name: target.extension.displayName })}</DialogTitle>
+          <DialogClose aria-label={t("close", "Close review")} disabled={busy} data-variant="ghost" data-size="xs">
+            <X aria-hidden="true" size={14} />
+          </DialogClose>
+        </header>
+        <div className="dashboard-dialog-body">
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+            {error && (
+              <AlertMessage status="error" title={t("error", "Upgrade review")}>
+                {error}
+              </AlertMessage>
+            )}
+            {!review && <p>{t("currentStaysActive", "Your extension stays active until you apply the upgrade.")}</p>}
+            {review && <ReviewSummary review={review} stale={stale} />}
+            {localEdits && <AgentReplyStatus ready={ready} stale={stale} reply={reply} />}
+            {noComposer && <p>{t("agentUnavailable", "The session composer is unavailable in this project.")}</p>}
+            {showAgentAction && !working && (
+              <div className="dashboard-stack">
+                <label htmlFor={instructionsId}>{t("agentInstructions", "Additional instructions (optional)")}</label>
+                <SdkTextarea
+                  id={instructionsId}
+                  rows={3}
+                  value={instructions}
+                  maxLength={4000}
+                  disabled={busy}
+                  onChange={(event) => setInstructions(event.target.value)}
+                />
               </div>
-            </Dialog.Body>
-            <Dialog.Footer flexWrap="wrap">
-              <BusyButton disabled={busy} onClick={() => void keepCurrent()} data-variant="outline" busy={keeping}>
-                {t("keepMyVersion", "Keep my version")}
-              </BusyButton>
-              <BusyButton
-                disabled={!review || busy}
-                onClick={() => void submit(true)}
-                data-variant="outline"
-                busy={submitting}
-              >
-                {t("useTheirVersion", "Use their version")}
-              </BusyButton>
-              {canApplyMerge && (
-                <BusyButton disabled={busy || working} onClick={() => void submit()} busy={submitting}>
-                  {t("apply", "Apply upgrade")}
-                </BusyButton>
-              )}
-              {showAgentAction && (
-                <BusyButton
-                  disabled={busy || working || (!review && Boolean(error))}
-                  onClick={() => void startAgent()}
-                  busy={starting}
-                >
-                  {t("askAgentAction", "Ask agent")}
-                </BusyButton>
-              )}
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+            )}
+          </div>
+        </div>
+        <footer className="dashboard-dialog-footer">
+          <BusyButton disabled={busy} onClick={() => void keepCurrent()} data-variant="outline" busy={keeping}>
+            {t("keepMyVersion", "Keep my version")}
+          </BusyButton>
+          <BusyButton
+            disabled={!review || busy}
+            onClick={() => void submit(true)}
+            data-variant="outline"
+            busy={submitting}
+          >
+            {t("useTheirVersion", "Use their version")}
+          </BusyButton>
+          {canApplyMerge && (
+            <BusyButton disabled={busy || working} onClick={() => void submit()} busy={submitting}>
+              {t("apply", "Apply upgrade")}
+            </BusyButton>
+          )}
+          {showAgentAction && (
+            <BusyButton
+              disabled={busy || working || (!review && Boolean(error))}
+              onClick={() => void startAgent()}
+              busy={starting}
+            >
+              {t("askAgentAction", "Ask agent")}
+            </BusyButton>
+          )}
+        </footer>
+      </DialogContent>
+    </Dialog>
   );
 };

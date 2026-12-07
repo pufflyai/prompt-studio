@@ -74,7 +74,7 @@ export const WorkspacePage = ({ narrow = false }: { narrow?: boolean }) => {
       style={{
         gap: 0,
         height: "100%",
-        maxWidth: narrow ? "var(--pstdio-space-2xl)" : undefined,
+        maxWidth: narrow ? "32rem" : undefined,
         marginInline: "auto",
         width: "100%",
         backgroundColor: "var(--ui-background)",
@@ -144,7 +144,7 @@ export const WorkspacePage = ({ narrow = false }: { narrow?: boolean }) => {
           {!narrow && filesOpen ? (
             <div
               style={{
-                width: "var(--pstdio-space-xs)",
+                width: "16rem",
                 flexShrink: "0",
                 borderRightWidth: "1px",
                 borderRightStyle: "solid",
@@ -217,7 +217,7 @@ export const WorkspacePage = ({ narrow = false }: { narrow?: boolean }) => {
           {!narrow && right ? (
             <div
               style={{
-                width: "var(--pstdio-space-xs)",
+                width: "16rem",
                 flexShrink: "0",
                 borderLeftWidth: "1px",
                 borderLeftStyle: "solid",

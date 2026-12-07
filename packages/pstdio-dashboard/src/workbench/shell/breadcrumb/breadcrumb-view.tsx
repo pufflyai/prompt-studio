@@ -1,4 +1,3 @@
-import { HStack, Text } from "@chakra-ui/react";
 import { Breadcrumb, type ResourceContextAction, Tooltip } from "@pstdio/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { WorkbenchBreadcrumbItem, WorkbenchCore } from "../../model";
@@ -54,26 +53,16 @@ const WorkbenchBreadcrumbTitle = (props: { item: WorkbenchBreadcrumbItem; dragga
 
   return (
     <Tooltip content={title} overflowRef={clippedByTrail ? undefined : labelRef} positioning={{ placement: "bottom" }}>
-      <HStack
-        as="span"
-        alignItems="center"
-        gap="2xs"
-        minW="0"
+      <span
+        className="dashboard-row"
+        style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}
         data-workbench-page-drag-handle={draggable || undefined}
-        css={
-          draggable
-            ? {
-                "[data-workbench-page-drag][data-panel-draggable] &": { cursor: "grab", userSelect: "none" },
-                "[data-workbench-page-drag][data-panel-dragging] &": { cursor: "grabbing" },
-              }
-            : undefined
-        }
       >
         <WorkbenchBreadcrumbIcon item={item} />
-        <Text asChild layerStyle="navigationLabel" minW="0" maxW="15rem" lineHeight="1.25rem" truncate>
-          <span ref={labelRef}>{title}</span>
-        </Text>
-      </HStack>
+        <span className="workbench-breadcrumb-label" ref={labelRef}>
+          {title}
+        </span>
+      </span>
     </Tooltip>
   );
 };

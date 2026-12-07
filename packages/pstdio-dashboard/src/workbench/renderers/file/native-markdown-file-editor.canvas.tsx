@@ -56,7 +56,7 @@ const meta = {
   decorators: [
     (Story) => (
       <WorkbenchThemeProvider>
-        <div style={{ height: "var(--pstdio-space-2xl)" }}>
+        <div style={{ height: "32rem" }}>
           <Story />
         </div>
       </WorkbenchThemeProvider>

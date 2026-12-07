@@ -1,4 +1,3 @@
-import { Box, HStack, Stack } from "@chakra-ui/react";
 import type {
   ExtensionDiagnostic,
   ProjectExtensionInstance,
@@ -13,13 +12,12 @@ import { ExtensionHealthPopover } from "./extension-health-popover";
 import { ExtensionIcon } from "./extension-icon";
 import { ExtensionIdentity } from "./extension-identity";
 import { ExtensionAuthorBadge, ExtensionScopeBadge } from "./extension-labels";
-import { wideExtensionPanel } from "./extension-layout";
 import { ExtensionManagementNotice } from "./extension-management-notice";
 import { ExtensionToggle } from "./extension-toggle";
 
 export interface ExtensionListRowProps {
   projectId?: string;
-  rowRef?: (node: HTMLDivElement | null) => void;
+  rowRef?: (node: HTMLButtonElement | null) => void;
   extension: ProjectExtensionInstance;
   diagnostics: ExtensionDiagnostic[];
   automations: WorkbenchExtensionAutomationRecord[];
@@ -59,33 +57,14 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
   const changing = toggling || upgrading || sourceChanging;
 
   return (
-    <HStack
-      ref={props.rowRef}
-      data-testid="extension-entry"
-      data-extension-id={extension.id}
-      flexWrap="wrap"
-      css={{ [wideExtensionPanel]: { flexWrap: "nowrap" } }}
-      position="relative"
-      gap="md"
-      paddingX="lg"
-      paddingY="sm"
-      borderBottomWidth="1px"
-      borderColor="border.subtle"
-      cursor="pointer"
-      role="button"
-      tabIndex={0}
-      _hover={{ bg: "bg.subtle" }}
-      onClick={(event) => {
-        if (event.target instanceof Element && !event.target.closest("[data-row-action]")) onOpen();
-      }}
-      onKeyDown={(event) => {
-        if (event.currentTarget !== event.target) return;
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
-    >
+    <div className="extension-list-row" data-testid="extension-entry" data-extension-id={extension.id}>
+      <button
+        type="button"
+        className="extension-row-open"
+        ref={props.rowRef}
+        aria-label={extension.displayName}
+        onClick={onOpen}
+      />
       <div
         className="dashboard-row"
         style={{
@@ -104,7 +83,7 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
         <ExtensionIcon name={extension.icon} />
       </div>
 
-      <Stack gap="0" flex="1" minW="0" flexBasis="60%" css={{ [wideExtensionPanel]: { flexBasis: "0" } }}>
+      <div className="extension-list-copy">
         <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
           <p
             className="dashboard-label-small"
@@ -141,7 +120,7 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
           {extension.description ?? t("projectSettings.extensionsPanel.noDescription")}
         </p>
         <ExtensionManagementNotice extension={extension} />
-      </Stack>
+      </div>
 
       <div
         data-row-action=""
@@ -175,21 +154,14 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
         )}
       </div>
 
-      <Box css={{ [wideExtensionPanel]: { width: "28" } }} maxW="full" minW="0" flexShrink="1">
+      <div className="extension-list-author">
         <ExtensionAuthorBadge author={extension.author} />
-      </Box>
-      <Box css={{ [wideExtensionPanel]: { width: "28" } }} flexShrink="0">
+      </div>
+      <div className="extension-list-scope">
         <ExtensionScopeBadge scope={extension.scope} />
-      </Box>
+      </div>
 
-      <Box
-        marginLeft="auto"
-        css={{ [wideExtensionPanel]: { width: "16", marginLeft: "0" } }}
-        display="flex"
-        justifyContent="end"
-        flexShrink="0"
-        data-row-action=""
-      >
+      <div className="extension-list-actions" data-row-action="">
         <ExtensionActionFeedback
           action={toggleAction}
           onDismiss={toggleAction && (() => onDismissAction?.(toggleAction))}
@@ -203,7 +175,7 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
           disabled={changing || Boolean(extension.choiceRestriction)}
           onToggle={onToggle}
         />
-      </Box>
-    </HStack>
+      </div>
+    </div>
   );
 };

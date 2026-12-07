@@ -56,7 +56,7 @@ const DeferredMove = (props: { viewMode?: "board" | "list" }) => {
   };
   return (
     <WorkbenchThemeProvider>
-      <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", height: "var(--pstdio-space-3xl)" }}>
+      <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", height: "36rem" }}>
         <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
           <SdkButton onClick={() => finish(true)}>Finish save</SdkButton>
           <SdkButton onClick={() => finish(false)}>Reject save</SdkButton>

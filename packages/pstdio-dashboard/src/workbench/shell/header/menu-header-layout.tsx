@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { type ReactNode, useRef } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { menuHeaderPositions } from "../../model/controllers/panel-menus/menu-header-settings";
@@ -48,25 +47,14 @@ export const WorkbenchMenuHeaderLayout = (props: {
         ? menuHeaderPositions.map((position) => {
             const horizontal = position === "top" || position === "bottom";
             return (
-              <Box
+              <div
+                className="workbench-header-drop dashboard-label-caption"
                 key={position}
                 data-menu-header-drop={position}
-                position="absolute"
-                zIndex="tooltip"
-                bg="bg.muted"
-                borderWidth="1px"
-                borderColor="border.accent"
-                textStyle="label/XS"
-                display="flex"
-                alignItems="center"
-                justifyContent="center"
-                w={horizontal ? "full" : "8"}
-                h={horizontal ? "8" : "full"}
-                {...{ [position]: "0" }}
-                pointerEvents="none"
+                style={{ [position]: 0, width: horizontal ? "100%" : "2rem", height: horizontal ? "2rem" : "100%" }}
               >
                 {position}
-              </Box>
+              </div>
             );
           })
         : null}

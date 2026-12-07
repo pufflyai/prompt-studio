@@ -1,6 +1,6 @@
-import { Button } from "@chakra-ui/react";
 import { RotateCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { BusyButton } from "../../../shared/components/busy-button";
 import { ExtensionActionButton } from "./extension-action-button";
 import type { ExtensionDetailProps } from "./extension-detail";
 import { ExtensionToggle } from "./extension-toggle";
@@ -57,18 +57,18 @@ export const ExtensionDetailControls = (props: ExtensionDetailControlsProps) => 
         </ExtensionActionButton>
       )}
       {showReload && (
-        <Button
-          variant="primary"
-          size="2xs"
+        <BusyButton
+          data-variant="solid"
+          data-size="xs"
           onClick={onReload}
-          loading={reloading}
+          busy={reloading}
           disabled={sourceDisabled}
           data-testid="extension-reload"
-          flexShrink="0"
+          style={{ flexShrink: 0 }}
         >
           <RotateCw size={12} />
           {t("projectSettings.extensionsPanel.reload.action")}
-        </Button>
+        </BusyButton>
       )}
       <ExtensionToggle
         name={extension.displayName}

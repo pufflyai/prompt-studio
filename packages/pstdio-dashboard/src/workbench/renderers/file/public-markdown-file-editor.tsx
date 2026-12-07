@@ -1,4 +1,3 @@
-import { Flex } from "@chakra-ui/react";
 import { LazyMarkdownEditor, preloadMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
@@ -73,11 +72,11 @@ export const PublicMarkdownFileEditor = (props: PublicMarkdownFileEditorProps) =
         />
       )}
       {state && !state.editable && !error && (
-        <Flex flex="none" layerStyle="documentNotice">
+        <div className="dashboard-document-notice" style={{ display: "flex", flex: "none" }}>
           <p className="dashboard-label-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
             This document is read only.
           </p>
-        </Flex>
+        </div>
       )}
     </div>
   );

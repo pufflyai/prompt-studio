@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { Badge } from "@pstdio/ui-core/components";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Input as SdkInput } from "@ui-sdk/react/input";
@@ -8,7 +7,11 @@ import { type KilnObject, type KilnVector, kilnObjects } from "./kiln-data";
 import { kilnStore, toggleKilnVisibility, updateKilnVector } from "./kiln-state";
 import { usePageSelection, useShowcaseStore } from "./showcase-store";
 
-const axisColors = { X: "red.fg", Y: "green.fg", Z: "blue.fg" } as const;
+const axisColors = {
+  X: "var(--pstdio-swatch-red)",
+  Y: "var(--pstdio-swatch-green)",
+  Z: "var(--pstdio-swatch-blue)",
+} as const;
 
 const VectorEditor = (props: {
   label: string;
@@ -25,9 +28,9 @@ const VectorEditor = (props: {
       <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
         {(["X", "Y", "Z"] as const).map((axis, index) => (
           <div key={axis} className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)", flex: "1", minWidth: 0 }}>
-            <Text color={axisColors[axis]} textStyle="paragraph/XS/semibold">
+            <p className="dashboard-text-caption" style={{ color: axisColors[axis], fontWeight: 600 }}>
               {axis}
-            </Text>
+            </p>
             <SdkInput
               aria-label={`${object.name} ${label.toLowerCase()} ${axis}`}
               type="number"

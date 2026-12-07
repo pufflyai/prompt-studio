@@ -1,4 +1,3 @@
-import { HStack, Stack, Text } from "@chakra-ui/react";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { WorkbenchPanelRenderInput } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
@@ -50,17 +49,7 @@ export const PigeonInbox = (props: { input: WorkbenchPanelRenderInput }) => {
       </div>
       <div className="dashboard-stack" style={{ gap: 0, overflowY: "auto" }}>
         {threads.map((thread) => (
-          <HStack
-            key={thread.id}
-            px="lg"
-            py="md"
-            borderBottomWidth="1px"
-            borderColor="border.subtle"
-            bg={thread.unread ? "bg.subtle" : undefined}
-            _hover={{ bg: "bg.hover" }}
-            cursor="pointer"
-            onClick={() => selectPigeonThread(props.input.workbench, thread.id)}
-          >
+          <div className="dashboard-row pigeon-thread" key={thread.id} data-unread={thread.unread || undefined}>
             <SdkButton
               aria-label={thread.starred ? `Unstar ${thread.subject}` : `Star ${thread.subject}`}
               data-size="xs"
@@ -70,6 +59,7 @@ export const PigeonInbox = (props: { input: WorkbenchPanelRenderInput }) => {
               <WorkbenchIcon name="Star" color={thread.starred ? "fg.warning" : "fg.subtle"} />
             </SdkButton>
             <SdkButton
+              className="showcase-row-primary"
               aria-label={`Open message: ${thread.subject}`}
               data-size="xs"
               data-variant="ghost"
@@ -96,16 +86,19 @@ export const PigeonInbox = (props: { input: WorkbenchPanelRenderInput }) => {
             </div>
             <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", minWidth: 0, flex: "1" }}>
               <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
-                <Text truncate flex="1" textStyle={thread.unread ? "paragraph/S/semibold" : "paragraph/S/regular"}>
+                <p
+                  className="dashboard-text-small pigeon-thread-label"
+                  style={{ flex: 1, fontWeight: thread.unread ? 600 : 400 }}
+                >
                   {thread.sender}
-                </Text>
+                </p>
                 <p className="dashboard-text-caption" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
                   {thread.time}
                 </p>
               </div>
-              <Text truncate textStyle={thread.unread ? "paragraph/S/semibold" : "paragraph/S/regular"}>
+              <p className="dashboard-text-small pigeon-thread-label" style={{ fontWeight: thread.unread ? 600 : 400 }}>
                 {thread.subject}
-              </Text>
+              </p>
               <p
                 className="dashboard-text-small"
                 style={{
@@ -119,13 +112,13 @@ export const PigeonInbox = (props: { input: WorkbenchPanelRenderInput }) => {
                 {thread.preview}
               </p>
             </div>
-          </HStack>
+          </div>
         ))}
         {threads.length === 0 ? (
-          <Stack align="center" py="3xl">
+          <div className="dashboard-stack" style={{ alignItems: "center", paddingBlock: "3rem" }}>
             <WorkbenchIcon name="Inbox" size={30} color="fg.muted" />
             <p style={{ color: "var(--ui-muted-foreground)" }}>Your inbox is clear.</p>
-          </Stack>
+          </div>
         ) : null}
       </div>
     </div>

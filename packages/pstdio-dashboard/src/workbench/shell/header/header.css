@@ -58,3 +58,30 @@ fieldset.workbench-header-actions {
   align-items: center;
   gap: var(--pstdio-space-xs);
 }
+
+.workbench-header-drop {
+  position: absolute;
+  z-index: 1800;
+  background: var(--ui-muted);
+  border: 1px solid var(--ui-ring);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+[data-workbench-page-drag][data-panel-draggable] [data-workbench-page-drag-handle] {
+  cursor: grab;
+  user-select: none;
+}
+[data-workbench-page-drag][data-panel-dragging] [data-workbench-page-drag-handle] {
+  cursor: grabbing;
+}
+.workbench-breadcrumb-label {
+  position: relative;
+  top: 1px;
+  min-width: 0;
+  max-width: 15rem;
+  line-height: 1.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

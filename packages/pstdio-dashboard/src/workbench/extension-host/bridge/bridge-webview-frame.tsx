@@ -57,7 +57,7 @@ export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
         >
           <div
             className="dashboard-stack"
-            style={{ gap: "var(--pstdio-space-md)", maxWidth: "var(--pstdio-space-xl)", textAlign: "center" }}
+            style={{ gap: "var(--pstdio-space-md)", maxWidth: "28rem", textAlign: "center" }}
           >
             <p className="dashboard-text-small" style={{ fontWeight: 500, color: "var(--pstdio-fg-error)" }}>
               Extension view failed to load.

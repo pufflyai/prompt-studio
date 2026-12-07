@@ -17,8 +17,15 @@ export const browserSessionStorageKey = (apiUrl: string, pageUrl = globalThis.lo
   return `${STORAGE_KEY}:${origin}`;
 };
 
-export const readBrowserSession = (apiUrl = resolveApiBaseUrl()) =>
-  globalThis.localStorage?.getItem(browserSessionStorageKey(apiUrl)) ?? undefined;
+export const readBrowserSession = (apiUrl = resolveApiBaseUrl()) => {
+  try {
+    return globalThis.localStorage?.getItem(browserSessionStorageKey(apiUrl)) ?? undefined;
+  } catch (error) {
+    // Opaque-origin preview frames have no browser session or accessible storage.
+    if (error instanceof DOMException && error.name === "SecurityError") return undefined;
+    throw error;
+  }
+};
 
 export const storeBrowserSession = (secret: string) =>
   globalThis.localStorage.setItem(browserSessionStorageKey(resolveApiBaseUrl()), secret);

@@ -1,5 +1,6 @@
 import type { FilesystemDrive } from "@pstdio/sdk/client";
-import { FolderPicker as FolderPickerUI } from "@pstdio/ui";
+import { FolderPickerDialog as FolderPickerDialogUI, FolderPicker as FolderPickerUI } from "@pstdio/ui";
+import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { createDirectory, type DirectoryListResponse, listDirectory, listDrives } from "./file-system-api";
 
@@ -11,7 +12,7 @@ interface FolderPickerProps {
   initialPath?: string;
   error?: string;
 }
-export const FolderPicker = (props: FolderPickerProps) => {
+const useFolderPicker = (props: FolderPickerProps): ComponentProps<typeof FolderPickerUI> => {
   const [navigation, setNavigation] = useState({ path: props.initialPath ?? "~" });
   const setPath = (path: string) => setNavigation({ path });
   const [listing, setListing] = useState<DirectoryListResponse>();
@@ -61,22 +62,25 @@ export const FolderPicker = (props: FolderPickerProps) => {
       throw err;
     }
   };
-  return (
-    <FolderPickerUI
-      currentPath={currentPath}
-      entries={listing?.entries ?? []}
-      drives={drives}
-      isUnavailable={!listing && !loading}
-      isLoading={loading}
-      isOpening={props.isOpening}
-      selectionDisabled={props.selectionDisabled}
-      error={error || props.error}
-      onClose={props.onClose}
-      onSelect={() => {
-        void props.onSelect(currentPath);
-      }}
-      onNavigate={setPath}
-      onCreateFolder={createFolder}
-    />
-  );
+  return {
+    currentPath,
+    entries: listing?.entries ?? [],
+    drives,
+    isUnavailable: !listing && !loading,
+    isLoading: loading,
+    isOpening: props.isOpening,
+    selectionDisabled: props.selectionDisabled,
+    error: error || props.error,
+    onClose: props.onClose,
+    onSelect: () => {
+      void props.onSelect(currentPath);
+    },
+    onNavigate: setPath,
+    onCreateFolder: createFolder,
+  };
 };
+export const FolderPicker = (props: FolderPickerProps) => <FolderPickerUI {...useFolderPicker(props)} />;
+
+export const FolderPickerDialog = (props: FolderPickerProps) => (
+  <FolderPickerDialogUI open {...useFolderPicker(props)} />
+);

@@ -1,4 +1,4 @@
-import { Button, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronDown, HardDrive } from "lucide-react";
 import { SearchableMenu } from "./searchable-menu";
 
@@ -16,7 +16,6 @@ interface FolderPickerDriveMenuProps {
 
 export const FolderPickerDriveMenu = (props: FolderPickerDriveMenuProps) => {
   const { drives, currentPath, disabled, onNavigate } = props;
-  const styles = useSlotRecipe({ key: "folderPicker" })({});
   const currentRoot = currentPath
     .match(/^[a-z]:[\\/]/i)?.[0]
     .replaceAll("\\", "/")
@@ -25,7 +24,13 @@ export const FolderPickerDriveMenu = (props: FolderPickerDriveMenuProps) => {
   return (
     <SearchableMenu
       trigger={
-        <Button size="sm" variant="ghost" css={styles.driveTrigger} aria-label="Drive" disabled={disabled}>
+        <Button
+          data-size="sm"
+          data-variant="ghost"
+          className="folder-picker-drive-trigger"
+          aria-label="Drive"
+          disabled={disabled}
+        >
           <HardDrive />
           {selected?.name ?? currentRoot?.slice(0, 2) ?? "Drive"}
           <ChevronDown />
@@ -38,7 +43,7 @@ export const FolderPickerDriveMenu = (props: FolderPickerDriveMenuProps) => {
         isSelected: drive === selected,
         onSelect: () => onNavigate(drive.path),
       }))}
-      header={<Text css={styles.driveLabel}>Drives</Text>}
+      header={<p className="folder-picker-drive-label">Drives</p>}
       width="60"
       showSearch={false}
       searchPlaceholder="Search drives"

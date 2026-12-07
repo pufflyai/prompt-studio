@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { AutomationTokenRecord } from "@pstdio/sdk/api";
 import { AlertMessage, SettingsContentSkeleton } from "@pstdio/ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
@@ -54,7 +53,18 @@ export const MachineTokensPanelView = (props: MachineTokensPanelViewProps) => {
   return (
     <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       {issuedToken && (
-        <Stack gap="sm" borderWidth="1px" borderColor="border.success" borderRadius="md" padding="md">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--pstdio-space-lg)",
+            borderWidth: "1px",
+            borderStyle: "solid",
+            borderColor: "var(--pstdio-fg-success)",
+            borderRadius: "var(--ui-radius)",
+            padding: "var(--pstdio-space-xl)",
+          }}
+        >
           <div className="dashboard-stack" style={{ gap: 0 }}>
             <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
               {t("projectSettings.machineTokens.issuedTitle")}
@@ -69,7 +79,7 @@ export const MachineTokensPanelView = (props: MachineTokensPanelViewProps) => {
               {t("projectSettings.machineTokens.copy")}
             </SdkButton>
           </div>
-        </Stack>
+        </div>
       )}
 
       <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>

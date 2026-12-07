@@ -24,7 +24,13 @@ test("the keyboard tab menu reopens the latest closed tab in its own panel", asy
   const firstSideTab = preview.getByRole("tab", { name: "side first" });
   const secondSideTab = preview.getByRole("tab", { name: "side second" });
   await secondSideTab.click();
-  await secondSideTab.getByRole("button", { name: "Close side second" }).click();
+  const close = preview.getByRole("button", { name: "Close side second" });
+  await expect(close).toHaveCSS("height", await close.evaluate((node) => getComputedStyle(node).width));
+  await expect(close).toHaveAttribute("tabindex", "-1");
+  await secondSideTab.press("Tab");
+  await expect(close).not.toBeFocused();
+  await expect(preview.getByRole("button", { name: "Close side first" })).not.toBeFocused();
+  await preview.getByRole("button", { name: "Close side second" }).click();
   await expect(secondSideTab).toHaveCount(0);
 
   await firstSideTab.focus();

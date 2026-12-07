@@ -6,7 +6,7 @@ import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { WorkbenchBreadcrumbView } from "./breadcrumb-view";
 
 const DocumentBreadcrumb = () => {
-  const [width, setWidth] = useState<"full" | "60" | "24" | "16">("full");
+  const [width, setWidth] = useState("100%");
   const [workbench] = useState(() => {
     const w = createWorkbench();
     const ref = (id: string) => ({ kind: "page" as const, extensionId: "story", id });
@@ -72,20 +72,20 @@ const DocumentBreadcrumb = () => {
     <WorkbenchThemeProvider>
       <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", alignItems: "start" }}>
         <div style={{ display: "flex", flexDirection: "row", gap: "var(--ui-spacing)", flexWrap: "wrap" }}>
-          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("60")}>
+          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("15rem")}>
             Narrow breadcrumb
           </SdkButton>
-          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("24")}>
+          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("6rem")}>
             Narrow to parent
           </SdkButton>
-          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("16")}>
+          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("4rem")}>
             Narrow to parent icon
           </SdkButton>
-          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("full")}>
+          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("100%")}>
             Restore breadcrumb width
           </SdkButton>
         </div>
-        <div style={{ width: width, maxWidth: "100%" }}>
+        <div style={{ width, maxWidth: "100%" }}>
           <WorkbenchBreadcrumbView workbench={workbench} />
         </div>
       </div>

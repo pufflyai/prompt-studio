@@ -1,6 +1,14 @@
 /** @jsxImportSource @emotion/react */
 import { createResizableController, Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/react/resizable";
-import { type ReactNode, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { PixelResizeHandle } from "./pixel-resize-handle";
 import { separator, split } from "./styles";
 import type { TabDockEdge } from "./tab-destination";
@@ -21,6 +29,7 @@ export const useStackedWorkbench = () =>
 
 interface SplitProps {
   boundary: string;
+  closedOffset?: number;
   tabEdges?: readonly string[];
   highlightedEdge?: TabDockEdge;
   label: string;
@@ -44,6 +53,7 @@ interface SplitProps {
 
 export const WorkbenchSplit = ({
   boundary,
+  closedOffset = 0,
   tabEdges,
   highlightedEdge,
   label,
@@ -173,6 +183,11 @@ export const WorkbenchSplit = ({
   return (
     <Resizable
       ref={group}
+      style={
+        {
+          "--workbench-handle-offset": `calc(${ahead ? closedOffset : -closedOffset} * var(--pstdio-space-xs))`,
+        } as CSSProperties
+      }
       css={split}
       data-pixel-dock={tracksSize || undefined}
       data-dock-boundary={boundary}

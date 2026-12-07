@@ -1,4 +1,3 @@
-import type { UseMenuReturn } from "@chakra-ui/react";
 import { ScopedMenu as Menu, Portal, type ResourceContextAction, ResourceMenuItems, useUiScope } from "@pstdio/ui";
 import { useContext, useId, useRef } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../model";
@@ -13,9 +12,10 @@ import { WorkbenchIcon } from "../shared/icon";
 import { getPanelLabel } from "./panel-widget-open";
 import { WorkbenchTabWindowContext } from "./tab-window-context";
 import { usePanelPositionIcons } from "./use-panel-position-icons";
+import type { useTabContextMenu } from "./use-tab-context-menu";
 
 interface RegionTabMenuProps {
-  menu: UseMenuReturn;
+  menu: ReturnType<typeof useTabContextMenu>["menu"];
   label: string;
   groups: readonly WorkbenchTabMenuGroup[];
   placement: WorkbenchWidgetPlacement;

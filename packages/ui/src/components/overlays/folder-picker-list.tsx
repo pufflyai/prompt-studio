@@ -1,7 +1,5 @@
-import { Box, Text, useSlotRecipe } from "@chakra-ui/react";
 import { Folder } from "lucide-react";
 import { ListRow } from "@/components/list-row/list-row";
-import { ScrollArea } from "@/components/primitives/scroll-area";
 import type { FolderPickerEntry } from "./folder-picker-dialog";
 
 interface FolderPickerListProps {
@@ -15,19 +13,18 @@ interface FolderPickerListProps {
 
 export const FolderPickerList = (props: FolderPickerListProps) => {
   const { entries, query, isLoading, isUnavailable, disabled, onNavigate } = props;
-  const styles = useSlotRecipe({ key: "folderPicker" })({});
   const folders = entries.filter(
     (entry) => entry.isDirectory && entry.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
   );
   return (
-    <ScrollArea css={styles.list}>
-      <Box css={styles.rows} aria-label="Folders">
-        {isLoading && <Text color="fg.muted">Loading folders...</Text>}
+    <div className="folder-picker-list">
+      <section className="folder-picker-rows" aria-label="Folders">
+        {isLoading && <p className="folder-picker-hint">Loading folders...</p>}
         {!isLoading && isUnavailable && (
-          <Text color="fg.muted">Choose another drive, enter a folder path, or go Home.</Text>
+          <p className="folder-picker-hint">Choose another drive, enter a folder path, or go Home.</p>
         )}
         {!isLoading && !isUnavailable && folders.length === 0 && (
-          <Text color="fg.muted">{query ? "No matching folders." : "This folder is empty."}</Text>
+          <p className="folder-picker-hint">{query ? "No matching folders." : "This folder is empty."}</p>
         )}
         {!isLoading &&
           folders.map((entry) => (
@@ -40,7 +37,7 @@ export const FolderPickerList = (props: FolderPickerListProps) => {
               onActivate={() => onNavigate(entry.path)}
             />
           ))}
-      </Box>
-    </ScrollArea>
+      </section>
+    </div>
   );
 };

@@ -2,8 +2,11 @@
 @import "@pstdio/ui-core/fonts.css";
 @import "@pstdio/ui-core/base.css";
 @import "./dashboard-primitives.css";
+@import "../../../modules/extensions/components/extension-actions.css";
 @import "../header/header.css";
+@import "../keybindings/keyboard.css";
 @import "../workbench/status-bar.css";
+@import "../region/dock-indicators.css";
 
 .workbench-theme-scope {
   height: 100%;
@@ -199,15 +202,44 @@
   background: var(--ui-background);
 }
 
+.workbench-region-tabs [data-workbench-tab]:has(> [data-tab-close]) [data-tab-value] {
+  padding-inline-end: calc(var(--pstdio-icon-size) + var(--pstdio-space-md));
+}
 .workbench-region-tabs [data-tab-close] {
+  position: absolute;
+  inset-inline-end: var(--pstdio-space-2xs);
+  top: 50%;
+  transform: translateY(-50%);
   flex: none;
+  block-size: var(--pstdio-icon-size);
+  min-block-size: 0;
   width: var(--pstdio-icon-size);
   min-width: 0;
   padding: 0;
-  margin-inline-end: calc(-1 * var(--ui-spacing));
+  margin-inline-end: 0;
   color: var(--ui-muted-foreground);
 }
-.workbench-region-tabs [data-slot="tabs-tab"]:not(:hover, :focus-within) [data-tab-close]:not([data-active]) {
+.workbench-region-tabs [data-workbench-tab]:not(:hover, :focus-within) > [data-tab-close]:not([data-active]) {
   opacity: 0;
   pointer-events: none;
+}
+
+.workbench-palette-surface {
+  display: contents;
+}
+.workbench-palette-surface
+  :is([data-scope="dialog"][data-part="backdrop"], [data-scope="dialog"][data-part="positioner"]) {
+  position: absolute;
+  inset: 0;
+}
+.workbench-palette-surface [data-scope="dialog"][data-part="positioner"] {
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+  padding: var(--pstdio-space-xl);
+  width: 100%;
+}
+.workbench-palette-surface [data-scope="dialog"][data-part="content"] {
+  background: var(--pstdio-widget-background);
 }

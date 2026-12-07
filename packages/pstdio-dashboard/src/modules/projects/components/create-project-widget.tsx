@@ -1,4 +1,3 @@
-import { Dialog } from "@chakra-ui/react";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Input as SdkInput } from "@ui-sdk/react/input";
@@ -50,10 +49,10 @@ export const CreateProjectWidget = (props: CreateProjectWidgetProps) => {
   if (teamAccountId && (!canCreateTeamProject || (!choosingFolder && !presentation.path)))
     return (
       <>
-        <Dialog.Header>
-          <Dialog.Title>Create team project</Dialog.Title>
-        </Dialog.Header>
-        <Dialog.Body>
+        <header className="dashboard-dialog-header">
+          <h2>Create team project</h2>
+        </header>
+        <div className="dashboard-dialog-body">
           <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
             {team ? <p>Account {team.name}</p> : <p>This team is unavailable.</p>}
             <SdkInput
@@ -63,8 +62,8 @@ export const CreateProjectWidget = (props: CreateProjectWidgetProps) => {
               onChange={(event) => setTeamName(event.target.value)}
             />
           </div>
-        </Dialog.Body>
-        <Dialog.Footer>
+        </div>
+        <footer className="dashboard-dialog-footer">
           <SdkButton
             data-variant="outline"
             onClick={() => input.workbench.layout.removeWidgetPlacement(input.instance.instanceId)}
@@ -74,7 +73,7 @@ export const CreateProjectWidget = (props: CreateProjectWidgetProps) => {
           <SdkButton data-variant="solid" disabled={!canCreateTeamProject} onClick={() => setChoosingFolder(true)}>
             Choose folder
           </SdkButton>
-        </Dialog.Footer>
+        </footer>
       </>
     );
   return (

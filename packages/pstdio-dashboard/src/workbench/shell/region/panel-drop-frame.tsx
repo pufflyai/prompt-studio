@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { useDroppable } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -35,33 +34,28 @@ const PanelInsertionTarget = (props: PanelInsertionTargetProps) => {
   });
   const highlighted = panel ? panelDrop === edge : drop?.region === region && drop.panelPosition === edge;
   const vertical = edge === "left" || edge === "right";
-  const footprint = vertical
-    ? { w: "3", h: "full", "data-orientation": "vertical" }
-    : { w: "full", h: "3", "data-orientation": "horizontal" };
+  const footprint = vertical ? { width: "0.75rem", height: "100%" } : { width: "100%", height: "0.75rem" };
   const targetId = panel ? `panel-${edge}` : region;
   return (
     <>
       {!panel ? (
-        <Box
+        <div
           ref={setNodeRef}
           data-workbench-edge-hit={region}
           data-workbench-edge-position={edge}
-          position="absolute"
-          {...tabEdgeAnchors[edge]}
-          {...footprint}
-          zIndex="overlay"
+          style={{ position: "absolute", ...tabEdgeAnchors[edge], ...footprint, zIndex: 1300 }}
+          data-orientation={vertical ? "vertical" : "horizontal"}
         />
       ) : null}
       {panel || highlighted ? (
-        <Box
+        <div
           ref={panel ? setNodeRef : undefined}
           data-workbench-edge-drop={targetId}
           data-workbench-edge-position={edge}
           data-drop-active={highlighted || undefined}
-          position="relative"
-          flexShrink={0}
-          {...footprint}
-          layerStyle="panelDropZone"
+          style={{ position: "relative", flexShrink: 0, ...footprint }}
+          data-orientation={vertical ? "vertical" : "horizontal"}
+          className="workbench-dock-insertion"
         />
       ) : null}
     </>
@@ -123,13 +117,10 @@ export const WorkbenchPanelDropFrame = (props: WorkbenchPanelDropFrameProps) => 
       {targets.bottom}
       {region === "activity" && activePanel ? (
         // Keep pointer movement and release in the host, including over Navigation and other iframe views.
-        <Box
+        <div
           data-workbench-panel-drag-shield=""
           aria-hidden
-          layerStyle="panelDragging"
-          position="absolute"
-          inset="0"
-          zIndex="overlay"
+          style={{ cursor: "grabbing", position: "absolute", inset: 0, zIndex: "1300" }}
         />
       ) : null}
     </div>

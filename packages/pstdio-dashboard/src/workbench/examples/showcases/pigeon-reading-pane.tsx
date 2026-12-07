@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { Badge } from "@pstdio/ui-core/components";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { WorkbenchPanelRenderInput } from "../../model";
@@ -82,9 +81,9 @@ export const PigeonReadingPane = (props: { input: WorkbenchPanelRenderInput }) =
       </div>
       <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
         {thread.body.map((paragraph) => (
-          <Text key={paragraph} textStyle="paragraph/M/regular" lineHeight="tall">
+          <p key={paragraph} className="dashboard-text-body" style={{ lineHeight: 1.75 }}>
             {paragraph}
-          </Text>
+          </p>
         ))}
       </div>
       <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>

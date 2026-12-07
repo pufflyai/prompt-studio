@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { Badge } from "@pstdio/ui-core/components";
 import {
@@ -113,14 +112,23 @@ export const ResourceMenuSlotsExample = () => (
       ))}
     </div>
     {result.unresolved.map((item) => (
-      <Box key={item.contribution.id} borderWidth="1px" borderColor="border.warning" borderRadius="md" p="sm">
+      <div
+        key={item.contribution.id}
+        style={{
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-fg-warning)",
+          borderRadius: "var(--ui-radius)",
+          padding: "var(--pstdio-space-lg)",
+        }}
+      >
         <p className="dashboard-text-small" style={{ fontWeight: 600 }}>
           Unresolved target
         </p>
         <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
           {item.targetId}
         </p>
-      </Box>
+      </div>
     ))}
   </div>
 );

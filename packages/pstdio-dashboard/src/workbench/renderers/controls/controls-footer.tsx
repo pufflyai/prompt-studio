@@ -1,4 +1,3 @@
-import { Flex } from "@chakra-ui/react";
 import { ScopedDialog as Dialog } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { BusyButton } from "../../../shared/components/busy-button";
@@ -46,7 +45,16 @@ export const ControlsFooter = (props: ControlsFooterProps) => {
       </Dialog.Footer>
     );
   return props.visible ? (
-    <Flex borderTopWidth="1px" borderColor="border.muted" pl="sm" pr="4xl" py="xs" gap="xs" justifyContent="flex-end">
+    <div
+      className="dashboard-row"
+      style={{
+        borderTop: "1px solid var(--ui-border)",
+        paddingInline: "var(--pstdio-space-lg) 4rem",
+        paddingBlock: "var(--pstdio-space-md)",
+        gap: "var(--pstdio-space-md)",
+        justifyContent: "flex-end",
+      }}
+    >
       {props.contribution.reset || props.contribution.apply ? (
         <SdkButton data-size="xs" data-variant="ghost" disabled={props.pending} onClick={() => void props.submit(true)}>
           Reset
@@ -62,6 +70,6 @@ export const ControlsFooter = (props: ControlsFooterProps) => {
           Apply
         </SdkButton>
       ) : null}
-    </Flex>
+    </div>
   ) : null;
 };

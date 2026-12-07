@@ -1,3 +1,5 @@
+import { applyTheme as applySdkTheme } from "@pstdio/ui-core/runtime";
+import { resolveThemeFromTokens } from "@pstdio/ui-core/theme";
 import { promptContrastThemes } from "../theme/custom/prompt-contrast";
 
 export type ThemePreference = string;
@@ -95,6 +97,7 @@ export const applyThemePreferenceToElement = (
   removeTrackedThemeTokens(el);
   removeThemeTokens(el, previousPreference);
   applyThemeTokens(el, preference);
+  applySdkTheme(el, resolveThemeFromTokens(mode, preference.tokens));
   el.classList.add(...getThemePreferenceClassNames(theme, mode));
   el.setAttribute("data-theme", theme);
   el.setAttribute("data-color-mode", mode);

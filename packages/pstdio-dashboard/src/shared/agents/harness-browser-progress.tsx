@@ -1,4 +1,3 @@
-import { Button, Stack } from "@chakra-ui/react";
 import { CopyButton, EmptyState, LogoLoader } from "@pstdio/ui";
 import { SelectionInput } from "@pstdio/ui/param-editor";
 import { Button as SdkButton } from "@ui-sdk/react/button";
@@ -24,47 +23,47 @@ const AccountQuestion = (props: { question: HarnessAuthenticationQuestion; onRep
     question.type === "select" ? (question.initial ?? question.options[0]?.id ?? "") : "",
   );
   return (
-    <Stack asChild gap="sm" w="full">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          onReply(value);
-          setValue("");
-        }}
-      >
-        {question.type === "select" ? (
-          <SelectionInput
-            id="account-choice"
-            name={question.title}
-            description=""
-            defaultValue={value}
-            options={question.options.map((option) => ({
-              id: option.id,
-              name: option.label,
-              description: option.description,
-            }))}
-            onChange={(_, next) => setValue(String(next))}
-            hideLabel
-            searchable
-            fullWidth
-          />
-        ) : (
-          <SdkInput
-            aria-label={question.title}
-            placeholder={question.placeholder}
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            type={question.secret ? "password" : "text"}
-            autoComplete="off"
-            autoFocus
-            data-size="sm"
-          />
-        )}
-        <SdkButton type="submit" data-size="sm" data-variant="outline" disabled={!value}>
-          {t("harnessAccount.continue")}
-        </SdkButton>
-      </form>
-    </Stack>
+    <form
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-lg)", width: "100%" }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onReply(value);
+        setValue("");
+      }}
+    >
+      {question.type === "select" ? (
+        <SelectionInput
+          id="account-choice"
+          name={question.title}
+          description=""
+          defaultValue={value}
+          options={question.options.map((option) => ({
+            id: option.id,
+            name: option.label,
+            description: option.description,
+          }))}
+          onChange={(_, next) => setValue(String(next))}
+          hideLabel
+          searchable
+          fullWidth
+        />
+      ) : (
+        <SdkInput
+          aria-label={question.title}
+          placeholder={question.placeholder}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          type={question.secret ? "password" : "text"}
+          autoComplete="off"
+          autoFocus
+          data-size="sm"
+        />
+      )}
+      <SdkButton type="submit" data-size="sm" data-variant="outline" disabled={!value}>
+        {t("harnessAccount.continue")}
+      </SdkButton>
+    </form>
   );
 };
 export const HarnessBrowserProgress = (props: HarnessBrowserProgressProps) => {
@@ -86,7 +85,7 @@ export const HarnessBrowserProgress = (props: HarnessBrowserProgressProps) => {
           gap: "var(--pstdio-space-lg)",
           alignItems: "center",
           width: "100%",
-          maxWidth: "var(--pstdio-space-lg)",
+          maxWidth: "24rem",
         }}
       >
         {prompt?.code ? (
@@ -96,11 +95,15 @@ export const HarnessBrowserProgress = (props: HarnessBrowserProgressProps) => {
           </div>
         ) : null}
         {prompt ? (
-          <Button asChild size="sm" variant="outline">
-            <a href={prompt.url} target="_blank" rel="noopener noreferrer">
-              {t("harnessAccount.openPage")}
-            </a>
-          </Button>
+          <SdkButton
+            data-size="sm"
+            data-variant="outline"
+            render={
+              <a href={prompt.url} target="_blank" rel="noopener noreferrer">
+                {t("harnessAccount.openPage")}
+              </a>
+            }
+          />
         ) : null}
         {question && onReply ? (
           <AccountQuestion key={JSON.stringify(question)} question={question} onReply={onReply} />

@@ -1,4 +1,3 @@
-import { Box, HStack } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { EmptyState, SettingsContentSkeleton, SettingsPage } from "@pstdio/ui";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
@@ -173,9 +172,24 @@ export const SettingsSurfacePanel = (props: SettingsSurfacePanelProps) => {
           title={title}
           icon={<WorkbenchIcon name={panel?.icon ?? "settings"} size="1em" />}
           changes={changes}
-          headerActions={<HStack ref={setActions} gap="sm" _empty={{ display: "none" }} />}
+          headerActions={
+            <div
+              ref={setActions}
+              className="workbench-settings-actions"
+              style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)" }}
+            />
+          }
           description={
-            <Box ref={setDescription} color="fg.muted" textStyle="paragraph/S/regular" _empty={{ display: "none" }} />
+            <div
+              ref={setDescription}
+              className="workbench-settings-description"
+              style={{
+                color: "var(--ui-muted-foreground)",
+                fontFamily: "var(--ui-font-sans)",
+                fontSize: "var(--pstdio-font-small)",
+                fontWeight: 400,
+              }}
+            />
           }
           contentLayout={contentLayout}
         >

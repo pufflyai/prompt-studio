@@ -1,5 +1,5 @@
-import { IconButton } from "@chakra-ui/react";
 import { PANEL_HEADER_CONTROL_SIZE, ScopedPopover as Popover, Portal, ResourceContextMenu, Tooltip } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { openOwnedViewMenu, selectViewMenuPlacement } from "../../model/controllers/panel-menus/open-view-menu";
 import { useMenuHeaderSettings } from "../header/use-menu-header-settings";
@@ -77,14 +77,15 @@ export const WorkbenchPanelMenuButton = (props: {
   }));
   const button = (
     <Tooltip content={entry.title}>
-      <IconButton
+      <Button
+        data-dashboard-icon-button=""
         {...triggerProps}
-        size={PANEL_HEADER_CONTROL_SIZE}
-        variant="ghost"
+        data-size={PANEL_HEADER_CONTROL_SIZE}
+        data-variant="ghost"
         onClick={view.canAttach ? () => select(!open) : undefined}
       >
         {icon}
-      </IconButton>
+      </Button>
     </Tooltip>
   );
   return (
@@ -114,9 +115,14 @@ export const WorkbenchPanelMenuButton = (props: {
           >
             <Tooltip content={entry.title} ids={{ trigger: triggerProps.id }}>
               <Popover.Trigger asChild>
-                <IconButton {...triggerProps} size={PANEL_HEADER_CONTROL_SIZE} variant="ghost">
+                <Button
+                  data-dashboard-icon-button=""
+                  {...triggerProps}
+                  data-size={PANEL_HEADER_CONTROL_SIZE}
+                  data-variant="ghost"
+                >
                   {icon}
-                </IconButton>
+                </Button>
               </Popover.Trigger>
             </Tooltip>
             <Portal>

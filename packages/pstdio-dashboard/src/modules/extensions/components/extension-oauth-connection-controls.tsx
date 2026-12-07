@@ -1,4 +1,3 @@
-import { Button } from "@chakra-ui/react";
 import type { ExtensionOAuthStatus } from "@pstdio/sdk/extensions";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { ReactNode } from "react";
@@ -83,11 +82,14 @@ export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsP
           </BusyButton>
         )}
         {authorizing && authorizationUrl && (
-          <Button size="2xs" asChild>
-            <a href={authorizationUrl} target="_blank" rel="noopener noreferrer">
-              {t(`${key}.openProviderSignIn`)}
-            </a>
-          </Button>
+          <SdkButton
+            data-size="xs"
+            render={
+              <a href={authorizationUrl} target="_blank" rel="noopener noreferrer">
+                {t(`${key}.openProviderSignIn`)}
+              </a>
+            }
+          />
         )}
         {(connected || authorizing || status === "reconnect_required") && (
           <BusyButton

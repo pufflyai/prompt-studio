@@ -302,7 +302,7 @@ const WorkbenchMainCommandPalette = (props: WorkbenchCommandPaletteProps) => {
         placeholder={({ mode }) => getPalettePlaceholder({ view, mode })}
         emptyLabel="No results found."
         footerStart={
-          <div style={{ position: "relative", width: "100%", minWidth: "var(--pstdio-space-xs)" }}>
+          <div style={{ position: "relative", width: "100%", minWidth: "16rem" }}>
             <WorkbenchActionErrors workbench={workbench} target="command-palette" edge="above" />
           </div>
         }

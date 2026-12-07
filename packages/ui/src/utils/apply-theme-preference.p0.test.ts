@@ -41,6 +41,14 @@ const applyTheme = (theme: ThemePreferenceOption) => {
 };
 
 describe("applyThemePreference", () => {
+  test("applies the SDK palette and control geometry to the same surface", () => {
+    const root = applyTheme({ id: "night", mode: "dark", tokens: { "colors.bg": "#171923", "colors.fg": "#ffffff" } });
+    expect(root.style.getPropertyValue("--ui-background")).toBe("#171923");
+    expect(root.style.getPropertyValue("--ui-foreground")).toBe("#ffffff");
+    expect(root.getAttribute("data-pstdio-theme")).toBe("");
+    expect(root.getAttribute("data-pstdio-tab-style")).toBeTruthy();
+  });
+
   test("mixes the pressed color from the theme surface when the theme leaves it out", () => {
     const root = applyTheme({
       id: "lab.kiln",
