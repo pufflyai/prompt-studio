@@ -704,6 +704,34 @@ test("preserves ordinary untracked drafts when repository status hides them", as
   expect(await readFile(draft, "utf8")).toBe("Keep this draft\n");
 });
 
+test("keeps a checkout usable if a tracked file is removed during cleanup preparation", async () => {
+  const { workspace } = await newWorkspace("tracked-draft-during-cleanup");
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const update = handle.deps.workspaceService.updateProviderProjection;
+  const file = join(workspace.root_path, "file.txt");
+  handle.deps.workspaceService.updateProviderProjection = async (id, patch) => {
+    const result = await update(id, patch);
+    if (id === workspace.id && patch.provider_error_json?.code.startsWith("merge_cleanup_pending.")) await rm(file);
+    return result;
+  };
+  try {
+    const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      cleanup: { status: "failed", error: "The workspace has uncommitted changes." },
+      event: { status: "succeeded" },
+    });
+    expect((await handle.deps.workspaceService.get(workspace.id))?.provider_state).toBe("ready");
+    expect(existsSync(workspace.root_path)).toBe(true);
+    expect(existsSync(file)).toBe(false);
+  } finally {
+    handle.deps.workspaceService.updateProviderProjection = update;
+  }
+});
+
 test("keeps a locked checkout usable when Git refuses removal and allows cleanup retry", async () => {
   const { repo, workspace } = await newWorkspace("locked-cleanup");
   await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
@@ -800,7 +828,7 @@ done
 
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({
-    cleanup: { status: "failed", error: expect.stringContaining("workspace branch was retained") },
+    cleanup: { status: "failed", error: expect.stringContaining("branch cleanup did not complete") },
     event: { status: "succeeded" },
     commitSha: await git(repo, ["rev-parse", "HEAD"]),
   });

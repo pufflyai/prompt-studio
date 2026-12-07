@@ -69,7 +69,7 @@ const finishWorkspaceMergeCleanup = (
         await removeMergedBranch({ ...recorded, branch });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        throw new Error(`The checkout was removed, but the workspace branch was retained. ${message}`, {
+        throw new Error(`The checkout was removed, but branch cleanup did not complete. ${message}`, {
           cause: error,
         });
       }
