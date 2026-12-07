@@ -87,17 +87,34 @@ export const mergeWorkspace = async (deps: WorkspaceMergeRouteDeps, initial: Wor
       event: { status: "failed" as const, error },
     };
   }
+  if (!(await workspaceMergeOnTarget(repo, recorded))) {
+    const error =
+      "Git recorded the squash commit, but it no longer appears on the original target branch. Reconcile this merge manually.";
+    return {
+      repo,
+      commitSha,
+      sourceSha,
+      cleanup: deleteAfter ? { status: "failed" as const, error } : { status: "skipped" as const },
+      event: { status: "failed" as const, error, replayable: false },
+    };
+  }
   const cleanup = deleteAfter
     ? await effect(() =>
         deleteWorkspace(deps, workspace, {
           preserveMergedWork: true,
           deleteProviderBackedWorkspace: (cleanupDeps, current) =>
-            removeMergedWorktree(cleanupDeps, current, { repo, workspace, branch, worktreePath, sourceSha }),
+            removeMergedWorktree(cleanupDeps, current, { ...recorded, workspace, branch, worktreePath }),
         }),
       )
     : { status: "skipped" as const };
 
-  const event = await sendMergeEvent(deps, recorded, commitSha, true);
+  const event = (await workspaceMergeOnTarget(repo, recorded))
+    ? await sendMergeEvent(deps, recorded, commitSha, true)
+    : {
+        status: "failed" as const,
+        replayable: false,
+        error: "The squash commit is no longer on the original target branch. Reconcile this merge manually.",
+      };
   return { repo, commitSha, sourceSha, cleanup, event };
 };
 

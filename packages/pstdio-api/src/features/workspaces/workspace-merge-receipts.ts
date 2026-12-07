@@ -76,7 +76,7 @@ export const createWorkspaceMergeReceipts = (storageRoot: string) => {
       ]);
     },
     async findByCommit(projectId: string, commitSha: string) {
-      return (await read(byCommit(projectId, commitSha))) ?? (await read(byCommit(projectId, commitSha, true)));
+      return (await read(byCommit(projectId, commitSha, true))) ?? (await read(byCommit(projectId, commitSha)));
     },
     async remove(projectId: string, operation: string, commitSha?: string) {
       await remove(pending(projectId, operation));

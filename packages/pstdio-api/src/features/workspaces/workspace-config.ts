@@ -1,5 +1,6 @@
 import { lstat, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { ExtensionEventDeps } from "../extensions/extension-event-runtime";
 
 type Config = Record<string, unknown> & { project_id: string; workspace_id?: string };
@@ -117,4 +118,16 @@ export const removeWorkspaceConfig = async (workspaceDir: string, projectId: str
   if (config?.project_id !== projectId) return;
   if (config.workspace_id !== undefined && config.workspace_id !== workspaceId) return;
   await rm(path, { force: true });
+};
+
+export const isGeneratedWorkspaceConfig = async (
+  workspaceDir: string,
+  projectDir: string | null | undefined,
+  workspaceId: string,
+  projectId: string,
+) => {
+  const local = await readConfig(configPath(workspaceDir));
+  const project = projectDir ? await readConfig(configPath(projectDir)) : null;
+  const template = project?.project_id === projectId ? project : {};
+  return isDeepStrictEqual(local, { ...template, project_id: projectId, workspace_id: workspaceId });
 };

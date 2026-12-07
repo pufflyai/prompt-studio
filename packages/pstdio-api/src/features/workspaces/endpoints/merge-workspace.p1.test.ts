@@ -309,3 +309,65 @@ test("replays a commit when Git advanced the target before receipt finalization"
     receipts.finalize = finalize;
   }
 });
+
+test("keeps unrelated changes staged by a failing hook", async () => {
+  const { repo, workspace } = await newWorkspace("failed-hook");
+  await writeFile(join(repo, "unrelated.txt"), "original\n");
+  await git(repo, ["add", "unrelated.txt"]);
+  await git(repo, ["commit", "-m", "Unrelated tracked file"]);
+  const before = await git(repo, ["rev-parse", "HEAD"]);
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "file.txt"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  await writeFile(
+    join(repo, ".git", "hooks", "pre-commit"),
+    "#!/bin/sh\nprintf 'keep me\\n' > unrelated.txt\ngit add unrelated.txt\nexit 1\n",
+    { mode: 0o755 },
+  );
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(response.status).toBe(409);
+  expect(await git(repo, ["rev-parse", "HEAD"])).toBe(before);
+  expect(await git(repo, ["show", ":unrelated.txt"])).toBe("keep me");
+  expect(await readFile(join(repo, "unrelated.txt"), "utf8")).toBe("keep me\n");
+});
+
+test("keeps ignored files during guarded cleanup", async () => {
+  const { repo, workspace } = await newWorkspace("ignored-draft");
+  await writeFile(join(workspace.root_path, ".gitignore"), "private.txt\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Ignore a local file"]);
+  await writeFile(join(workspace.root_path, "private.txt"), "Keep this draft");
+  expect(await git(workspace.root_path, ["status", "--porcelain"])).toBe("");
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    commitSha: await git(repo, ["rev-parse", "HEAD"]),
+    cleanup: { status: "failed", error: "The workspace has ignored files." },
+  });
+  expect(await readFile(join(workspace.root_path, "private.txt"), "utf8")).toBe("Keep this draft");
+});
+
+test("keeps the source and suppresses delivery if a post-commit hook removes the squash from the target", async () => {
+  const { repo, workspace } = await newWorkspace("rewound-target");
+  const originalTarget = await git(repo, ["rev-parse", "HEAD"]);
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "file.txt"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+  await writeFile(join(repo, ".git", "hooks", "post-commit"), "#!/bin/sh\ngit reset --hard HEAD~1\n", { mode: 0o755 });
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    sourceSha,
+    cleanup: { status: "failed" },
+    event: { status: "failed", replayable: false },
+  });
+  expect(await git(repo, ["rev-parse", "HEAD"])).toBe(originalTarget);
+  expect(await git(repo, ["rev-parse", workspace.branch])).toBe(sourceSha);
+});
