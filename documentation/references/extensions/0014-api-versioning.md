@@ -18,6 +18,10 @@ Stable app and SDK releases share the same number. SDK and UI previews can be pu
 
 The host decides what loads. It compares its own extension API version with `engines.pstdio`. Updating `@pstdio/sdk` in your extension does not update the app. A newer SDK can compile code that calls APIs your app does not have yet.
 
+API 0.6.4 adds `follow: true` to `ctx.sessions.stream` for conversation observers.
+The host includes the observation identity in its `ready` event and sends run status
+through `/session_status` patches. The default stream still completes with the run.
+
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
 runtime capabilities. The host does not import its entry module or build its
