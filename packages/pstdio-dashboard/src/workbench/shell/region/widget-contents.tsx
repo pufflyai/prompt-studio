@@ -1,6 +1,7 @@
 import { Activity, type ReactNode, startTransition, useContext, useEffect, useState } from "react";
 import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistration } from "../../model";
 import { afterPaint } from "../shared/after-paint";
+import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ViewActivityContext } from "../shared/view-activity-context";
 
 interface WorkbenchWidgetContentsProps {
@@ -12,7 +13,10 @@ interface WorkbenchWidgetContentsProps {
 
 export const WorkbenchWidgetContents = (props: WorkbenchWidgetContentsProps) => {
   const { input, renderer, defer, webview } = props;
-  const active = useContext(ViewActivityContext);
+  const presenting = useContext(ViewActivityContext);
+  const surfaceActive = useWorkbenchStore(input.workbench.activation.store, (state) => state.active);
+  // A workbench can suspend a renderer without changing which view its slot presents.
+  const active = presenting && surfaceActive;
   // Static rendering has no browser paint cycle to wait for.
   const [mounted, setMounted] = useState(!defer || typeof requestAnimationFrame !== "function");
   useEffect(() => {

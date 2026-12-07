@@ -34,18 +34,19 @@ test("switching retains keyboard search without replaying a completed focus requ
 // Critical: a hidden picker must release dismissable-layer listeners and retain its draft/open state.
 test("switching suspends a color picker and restores its open state", async ({ page }) => {
   const preview = await openCanvasPreview(page, `${prefix}RetainedProjects`);
-  const picker = preview.locator('[data-scope="color-picker"][data-part="root"]').first();
-  await picker.locator('[data-part="trigger"]').click();
-  await expect(picker.locator('[data-part="content"]')).toBeVisible();
+  const trigger = preview.getByRole("button", { name: "Choose a color", exact: true });
+  const picker = preview.getByRole("dialog", { name: "Choose a color", exact: true });
+  await trigger.click();
+  await expect(picker).toBeVisible();
   await select(preview, "B");
   await preview.getByRole("textbox", { name: "B draft", exact: true }).fill("B stays editable");
-  await expect(picker.locator('[data-part="content"]')).toBeHidden();
+  await expect(picker).toBeHidden();
   await select(preview, "A");
-  await expect(picker.locator('[data-part="content"]')).toBeVisible();
+  await expect(picker).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(picker.locator('[data-part="content"]')).toBeHidden();
-  await picker.locator('[data-part="trigger"]').click();
-  await expect(picker.locator('[data-part="content"]')).toBeVisible();
+  await expect(picker).toBeHidden();
+  await trigger.click();
+  await expect(picker).toBeVisible();
 });
 
 // Critical: switching projects must preserve unfinished uncontrolled fields in an open popover.
