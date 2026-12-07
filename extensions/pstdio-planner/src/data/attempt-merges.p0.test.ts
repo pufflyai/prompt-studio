@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { loadAttemptReadiness } from "../commands/attempt-readiness";
 import { stackSubmissionFixture } from "../commands/stack-submission.fixture";
 import { gitMergedHook } from "../hooks/git-merged";
-import { attemptEventsCollection, putAttempt } from "./attempt-storage";
+import { attemptEventsCollection, attemptSelectionsCollection, putAttempt } from "./attempt-storage";
 import { ticketsCollection } from "./collections";
 
 test("a recorded squash merge satisfies code dependencies only in targets containing it", async () => {
@@ -94,16 +94,75 @@ test("replaying an earlier merge records its exact revision without completing n
     };
 
     await gitMergedHook.run(ctx as never, event);
+    const original = await attemptEventsCollection(f.storage).list();
     await gitMergedHook.run(ctx as never, event);
 
-    expect(await attemptEventsCollection(f.storage).list()).toEqual([
-      expect.objectContaining({ type: "attempt_merged", revision: 1, metadata: { headSha: earlier } }),
+    expect(original).toEqual([
+      expect.objectContaining({
+        type: "attempt_merged",
+        revision: 1,
+        commitSha: f.base,
+        metadata: { headSha: earlier },
+      }),
     ]);
+    expect(await attemptEventsCollection(f.storage).list()).toEqual(original);
     expect((await ticketsCollection(ctx).get("Child"))?.statusId).toBe("in-progress");
 
     const newestMerge = { ...event, commitSha: newer, sourceCommitSha: newer };
     await gitMergedHook.run(ctx as never, newestMerge);
-    expect((await ticketsCollection(ctx).get("Child"))?.statusId).toBe("done");
+    const tickets = ticketsCollection(ctx);
+    const done = (await tickets.get("Child"))!;
+    expect(done.statusId).toBe("done");
+    await tickets.put("Child", { ...done, statusId: "in-progress" });
+    await gitMergedHook.run(ctx as never, newestMerge);
+    expect((await tickets.get("Child"))?.statusId).toBe("in-progress");
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("leaves completion pending when an exact source is ambiguous, unsubmitted, or superseded", async () => {
+  const f = await stackSubmissionFixture();
+  try {
+    const sourceCommitSha = await f.commit("change.txt");
+    const revision = {
+      revision: 1,
+      baseSha: f.base,
+      headSha: sourceCommitSha,
+      changeRequestReportId: "report",
+      submittedAt: new Date().toISOString(),
+      submittedBy: { type: "agent" as const, id: "owner", displayName: "Owner" },
+      reviews: [],
+    };
+    const event = {
+      projectId: f.ctx.projectId,
+      commitSha: f.base,
+      sourceCommitSha,
+      workspace: { id: f.attempt.workspaceId, anchors_json: [{ type: "ticket", id: "Child" }] } as never,
+    };
+    await putAttempt(f.storage, { ...f.attempt, revisions: [] });
+    expect(
+      await Promise.resolve(gitMergedHook.run(f.ctx as never, event)).catch((error: Error) => error.message),
+    ).toMatch(/does not match a submitted attempt revision/);
+    await putAttempt(f.storage, { ...f.attempt, revisions: [revision, { ...revision, revision: 2 }] });
+    expect(
+      await Promise.resolve(gitMergedHook.run(f.ctx as never, event)).catch((error: Error) => error.message),
+    ).toMatch(/multiple submitted attempt revisions/);
+    expect(await attemptEventsCollection(f.storage).list()).toEqual([]);
+
+    await putAttempt(f.storage, { ...f.attempt, revisions: [revision] });
+    await attemptSelectionsCollection(f.storage).put(f.attempt.ticketId, {
+      ticketId: f.attempt.ticketId,
+      workspaceId: "replacement",
+      selectedBy: revision.submittedBy,
+      reviewRequestId: null,
+      selectedAt: new Date().toISOString(),
+    });
+    await gitMergedHook.run(f.ctx as never, event);
+    expect(await attemptEventsCollection(f.storage).list()).toEqual([
+      expect.objectContaining({ type: "attempt_merged", metadata: { headSha: sourceCommitSha } }),
+    ]);
+    expect((await ticketsCollection(f.ctx).get("Child"))?.statusId).toBe("in-progress");
   } finally {
     await f.cleanup();
   }
