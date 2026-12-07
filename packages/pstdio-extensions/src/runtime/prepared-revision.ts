@@ -9,15 +9,23 @@ import type { ExtensionApiProvider, PackageManifest } from "./package-manifest";
 import { isPreparationHost, type PreparationOptions, runExtensionPreparation } from "./preparation-client";
 import { runtimeHostKey } from "./runtime-cache";
 
-// Bump when snapshotting, runtime bundling, or revision/webview formats change.
+// Bump when runtime bundling, or revision/webview formats change.
 export const PREPARATION_FORMAT = 4;
+// Bump when the file layout of a prepared copy changes. Release bundles carry no layout,
+// so this stays out of their host and published bundles remain usable.
+export const SNAPSHOT_FORMAT = 2;
 export const preparationHostIdentity = () =>
-  `${PREPARATION_FORMAT}:${EXTENSION_API_VERSION}:${runtimeHostKey}:${process.platform}:${process.arch}`;
+  [PREPARATION_FORMAT, SNAPSHOT_FORMAT, EXTENSION_API_VERSION, runtimeHostKey, process.platform, process.arch].join(
+    ":",
+  );
 // A release runtime is compiled once for every executable sharing this identity.
 export const releaseBundleHost = () =>
   [PREPARATION_FORMAT, EXTENSION_API_VERSION, Bun.version, Bun.revision, process.platform, process.arch].join(":");
 export const releaseBundleManifest = "release-bundle.json";
 export const revisionDigest = (value: string) => createHash("sha256").update(value).digest("hex");
+// Revision ids name cache folders that agent executables start from. 64 bits stay unique
+// across revisions while leaving room within Windows' path limit.
+export const revisionId = (value: string) => revisionDigest(value).slice(0, 16);
 export const preparedCacheRoot = () => join(resolvePstdioHome(), "cache", "extension-revisions");
 export const acceptedRevisionPath = (sourcePath: string) =>
   join(preparedCacheRoot(), "accepted", `${revisionDigest(resolve(sourcePath))}.json`);

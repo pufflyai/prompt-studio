@@ -13,6 +13,7 @@
     "@pstdio/ui-core",
     "bookmarks",
     "e2e",
+    "extension-lab",
     "font-editor",
     "github",
     "local-example",

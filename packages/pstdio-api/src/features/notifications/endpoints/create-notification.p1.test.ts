@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { waitForSyncEvent } from "../../../test-utils/wait-for-sync-event";
 import type { AppBindings } from "../../../types";
+import { writeExtension } from "../../extensions/default-extensions-test-fixtures";
 
 let app: OpenAPIHono<AppBindings>;
 let appHandle: Awaited<ReturnType<typeof createTestApp>>;
@@ -147,34 +148,39 @@ describe("notification routes", () => {
 
   test("creates webview notifications with extension attribution", async () => {
     const project = await createProject();
+    const sourcePath = join(tempRoot, "notification-fixture");
+    writeExtension(sourcePath, "notification-fixture");
     await appHandle.deps.extensionService.enableInstalledSourceForProject({
       projectId: project.id,
-      sourcePath: resolve(import.meta.dir, "../../../../../../extensions/extension-lab"),
+      sourcePath,
       sourceKind: "local_path",
-      installName: "extension-lab",
-      extensionId: "pstdio.extension-lab",
-      name: "extension-lab",
-      displayName: "Extension Lab",
-      version: "0.4.5",
-      manifest: { id: "pstdio.extension-lab", name: "extension-lab" },
+      installName: "notification-fixture",
+      extensionId: "pstdio.notification-fixture",
+      name: "notification-fixture",
+      displayName: "Notification fixture",
+      version: "1.0.0",
+      manifest: { id: "pstdio.notification-fixture", name: "notification-fixture" },
     });
 
-    const createRes = await app.request(`/v1/projects/${project.id}/extensions/pstdio.extension-lab/notifications`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        title: "Extension Lab action",
-        kind: "needs_review",
-        priority: "normal",
-      }),
-    });
+    const createRes = await app.request(
+      `/v1/projects/${project.id}/extensions/pstdio.notification-fixture/notifications`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title: "Extension action",
+          kind: "needs_review",
+          priority: "normal",
+        }),
+      },
+    );
 
     expect(createRes.status).toBe(201);
     expect(await createRes.json()).toMatchObject({
       origin: "extension",
       source: "api",
       sourceExtensionId: expect.any(String),
-      title: "Extension Lab action",
+      title: "Extension action",
     });
   });
 });

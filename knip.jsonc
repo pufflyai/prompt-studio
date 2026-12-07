@@ -193,7 +193,6 @@
       "ignoreDependencies": [
         "github",
         "canvas",
-        "extension-lab",
         "workspaces",
         "harness-claude-code",
         "harness-codex",
@@ -241,7 +240,6 @@
       // Tests install these extensions and fixtures from source. Declared so CI treats their changes as API changes.
       "ignoreDependencies": [
         "github",
-        "extension-lab",
         "base-themes",
         "pstdio-terminal",
         "planner",
@@ -299,9 +297,7 @@
         "src/**/*.canvas.tsx"
       ],
       "project": ["scripts/**/*.ts", "src/**/*.{ts,tsx}"],
-      "ignore": ["dist/**"],
-      // Tests load the documented examples from source. Declared so CI treats their changes as extension runtime changes.
-      "ignoreDependencies": ["extension-lab"]
+      "ignore": ["dist/**"]
     },
     "packages/sdk": {
       "entry": [
@@ -429,7 +425,7 @@
       // home.css imports the SDK baseline and font faces in the isolated webview.
       "ignoreDependencies": ["@ui-sdk/core", "@fontsource/inter", "@fontsource/onest"]
     },
-    "extensions/extension-lab": {
+    ".pstdio/extensions/extension-lab": {
       "entry": [
         "package.json",
         "extension.ts",

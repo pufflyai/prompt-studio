@@ -148,7 +148,7 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    A host package that loads another workspace package from source in its tests
    declares it as a development dependency, without importing it. Pull request
    CI then runs those tests when the loaded package changes. `pstdio-api`
-   declares `extension-lab`, `workspaces`, `pstdio-base-themes`, `pstdio-planner`,
+   declares `workspaces`, `pstdio-base-themes`, `pstdio-planner`,
    `pstdio-skills` and `workbench-fixture`.
 
 5. **Primitive UI**

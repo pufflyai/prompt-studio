@@ -16,6 +16,29 @@
         "node-gyp": "12.2.0",
       },
     },
+    ".pstdio/extensions/extension-lab": {
+      "name": "extension-lab",
+      "version": "0.48.0",
+      "dependencies": {
+        "@chakra-ui/react": "^3.0.0",
+        "@emotion/react": "^11.0.0",
+        "@pstdio/sdk": "0.49.0-preview.sha-0af682534b95e58e07d472ddf0df2c118901bede",
+        "@pstdio/ui": "0.49.0-preview.sha-0af682534b95e58e07d472ddf0df2c118901bede",
+        "@tanstack/react-query": "^5.90.21",
+        "lucide-react": "^0.556.0",
+        "react": "19.2.4",
+        "react-dom": "19.2.4",
+        "three": "^0.185.1",
+        "zustand": "^5.0.8",
+      },
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "@types/react": "^19.0.0",
+        "@types/react-dom": "^19.0.0",
+        "@types/three": "^0.185.4",
+        "typescript": "6.0.2",
+      },
+    },
     ".pstdio/extensions/font-editor": {
       "name": "font-editor",
       "version": "0.1.1",
@@ -250,29 +273,6 @@
         "@types/react": "19.2.14",
         "@types/react-dom": "19.2.3",
         "typescript": "5.9.3",
-      },
-    },
-    "extensions/extension-lab": {
-      "name": "extension-lab",
-      "version": "0.48.0",
-      "dependencies": {
-        "@chakra-ui/react": "^3.0.0",
-        "@emotion/react": "^11.0.0",
-        "@pstdio/sdk": "0.49.0-preview.sha-0af682534b95e58e07d472ddf0df2c118901bede",
-        "@pstdio/ui": "0.49.0-preview.sha-0af682534b95e58e07d472ddf0df2c118901bede",
-        "@tanstack/react-query": "^5.90.21",
-        "lucide-react": "^0.556.0",
-        "react": "19.2.4",
-        "react-dom": "19.2.4",
-        "three": "^0.185.1",
-        "zustand": "^5.0.8",
-      },
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "@types/react": "^19.0.0",
-        "@types/react-dom": "^19.0.0",
-        "@types/three": "^0.185.4",
-        "typescript": "6.0.2",
       },
     },
     "extensions/github": {
@@ -747,7 +747,6 @@
         "canvas": "workspace:*",
         "cloud": "workspace:*",
         "cmd-shim": "7.0.0",
-        "extension-lab": "workspace:*",
         "github": "workspace:*",
         "harness-claude-code": "workspace:*",
         "harness-codex": "workspace:*",
@@ -857,7 +856,6 @@
         "@types/cmd-shim": "5.0.2",
         "base-themes": "workspace:*",
         "cmd-shim": "7.0.0",
-        "extension-lab": "workspace:*",
         "github": "workspace:*",
         "planner": "workspace:*",
         "pstdio-scripts": "workspace:*",
@@ -3636,7 +3634,7 @@
 
     "extendable-error": ["extendable-error@0.1.7", "", {}, "sha512-UOiS2in6/Q0FK0R0q6UY9vYpQ21mr/Qn1KOnte7vsACuNJf514WvCCUHSRCPcgjPT2bAhNIJdlE6bVap1GKmeg=="],
 
-    "extension-lab": ["extension-lab@workspace:extensions/extension-lab"],
+    "extension-lab": ["extension-lab@workspace:.pstdio/extensions/extension-lab"],
 
     "external-editor": ["external-editor@3.1.0", "", { "dependencies": { "chardet": "^0.7.0", "iconv-lite": "^0.4.24", "tmp": "^0.0.33" } }, "sha512-hMQ4CX1p1izmuLYyZqLMO/qGNw10wSv9QDCPfzXfyFrOaCSSoRfqE1Kf1s5an66J5JZC62NewG+mK49jOCtQew=="],
 
