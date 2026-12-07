@@ -24,6 +24,8 @@ The project catalog resolves enablement/settings and normalizes those sources in
 
 Project command execution, metadata, settings, templates, scheduler, and harness consumers read this catalog. A project harness registry keys its cache by snapshot identity. Host-wide harness discovery is a separate scope.
 
+[Runtime preparation](../../../packages/pstdio-api/src/features/extensions/project-runtime-preparation.ts) resolves sources and migrations before the catalog installs indexes and publishes the generation. Warm lookups return the published snapshot. The explicit project-open step still sends its notification once per project after setup. An early lookup can prepare a generation without sending that notification.
+
 ## Invalidation reasons
 
 | Reason | Meaning |
@@ -40,7 +42,9 @@ Source edits watched outside the development adoption loop rebuild webviews; the
 
 A rejected source import must not poison the source cache permanently; a subsequent read can retry. Diagnostics retain source identity so failures can be attributed to an installed package.
 
-A whole-project load failure can retain the previous healthy snapshot with an explicit stale diagnostic. Callers must not mistake that for a successfully refreshed project.
+A whole-project load failure can retain the previous healthy snapshot with an explicit stale diagnostic in workbench metadata and command lists. After an enablement change, the fallback requires proof that each source in that snapshot is still enabled.
+
+Commands and events hold their admitted generation while they run. When index definitions change, activation waits for admitted finite work to finish and cancels open command streams before reconciling indexes. A view asset rebuild can publish without waiting for unrelated work when index definitions stay the same.
 
 Atomic install replacement briefly removes a source directory. While the source is still enabled, the source cache can retain its last healthy value through that replacement gap to avoid tearing down all of its views. Uninstall removes enablement and does not use this exception to keep contributions alive.
 

@@ -37,6 +37,15 @@ export type ProjectExtensionRuntimeSnapshot = {
   stale: SnapshotStaleMarker | null;
 };
 
+export const runtimeStaleDiagnostic = (snapshot: ProjectExtensionRuntimeSnapshot) =>
+  snapshot.stale
+    ? {
+        code: snapshot.stale.code,
+        severity: "warning" as const,
+        message: "Extension contributions could not be refreshed. The last available version is still in use.",
+      }
+    : undefined;
+
 // Freezes only the levels the catalog itself creates. Nested loader and DB
 // records stay untouched so their owners keep their own mutation rules.
 export const freezeSnapshot = (snapshot: ProjectExtensionRuntimeSnapshot) => {

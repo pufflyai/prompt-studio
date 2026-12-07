@@ -1,10 +1,14 @@
 import type { ProjectExtensionRuntimeSnapshot, RuntimeInvalidationReason } from "./project-extension-runtime-snapshot";
+import { createProjectRuntimeExecutions } from "./project-runtime-execution";
 
 export type ProjectState = {
   /** Bumped on every invalidation; a read waits for a snapshot loaded at its starting revision or later. */
   revision: number;
   /** Bumped by invalidations that can change contributions; a load may publish only if it still matches. */
   contributionRevision: number;
+  enablementRevision: number;
+  loadedContributionRevision: number;
+  loadedEnablementRevision: number;
   /** Revision the current snapshot was built from; differing from revision means dirty. */
   loadedRevision: number;
   dirtyReason: RuntimeInvalidationReason | null;
@@ -15,11 +19,15 @@ export type ProjectState = {
   /** Source paths from the last read of enabled sources; drives reverse lookup. */
   knownSourcePaths: Set<string>;
   loadCount: number;
+  executions: ReturnType<typeof createProjectRuntimeExecutions>;
 };
 
 const createProjectState = (): ProjectState => ({
   revision: 0,
   contributionRevision: 0,
+  enablementRevision: 0,
+  loadedContributionRevision: -1,
+  loadedEnablementRevision: -1,
   loadedRevision: -1,
   dirtyReason: null,
   current: null,
@@ -27,6 +35,7 @@ const createProjectState = (): ProjectState => ({
   loading: null,
   knownSourcePaths: new Set(),
   loadCount: 0,
+  executions: createProjectRuntimeExecutions(),
 });
 
 export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason) => {
@@ -34,6 +43,8 @@ export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason
   // A webview build only refreshes later reads: the load in flight still serves the reads that
   // started before the build, and the next read loads again and rechecks the source.
   if (reason !== "webviews_built") state.contributionRevision += 1;
+  if (reason === "enablement_changed") state.enablementRevision += 1;
+  state.staleView = null;
   state.dirtyReason = reason;
 };
 

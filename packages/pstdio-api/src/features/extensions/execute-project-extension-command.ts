@@ -22,6 +22,8 @@ import { createCommandEnvironment } from "./command-environment";
 import type { ExtensionsRouteDeps } from "./deps";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
 import { createExtensionLogger } from "./extension-logger";
+import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
+import { runWithRuntimeSnapshot } from "./project-runtime-execution";
 
 export class ExtensionCommandNotFoundError extends Error {
   constructor(readonly commandId: string) {
@@ -76,10 +78,10 @@ const executeCommand = async (
     resourceLinksReadOnly?: boolean;
     onChunk?: (chunk: JsonValue) => Promise<void>;
   },
+  snapshot: ProjectExtensionRuntimeSnapshot,
 ) => {
   const { body, projectId } = input;
   const { workbenchOrigin: rawWorkbenchOrigin, ...runnerMetadata } = body.metadata ?? {};
-  const snapshot = await createReadBoundary(input.signal)(() => deps.extensionRuntimeCatalog.get(projectId));
   const commandId = canonicalRuntimeId(snapshot.runtime, input.commandId);
   const command = snapshot.runtime.commands.find((candidate) => candidate.id === commandId);
   const handler = command ?? snapshot.runtime.privateHandlers.find((candidate) => candidate.id === commandId);
@@ -188,6 +190,14 @@ export const executeProjectExtensionCommand = (
   deps: ExtensionsRouteDeps,
   input: Parameters<typeof executeCommand>[1],
 ) =>
-  deps.projectService.work.run(input.projectId, (signal) => executeCommand(deps, { ...input, signal }), input.signal, {
-    cancelOnFreeze: Boolean(input.onChunk),
-  });
+  deps.projectService.work.run(
+    input.projectId,
+    (signal) =>
+      runWithRuntimeSnapshot(
+        () => createReadBoundary(signal)(() => deps.extensionRuntimeCatalog.get(input.projectId)),
+        { signal, streaming: Boolean(input.onChunk) },
+        (snapshot, commandSignal) => executeCommand(deps, { ...input, signal: commandSignal }, snapshot),
+      ),
+    input.signal,
+    { cancelOnFreeze: Boolean(input.onChunk) },
+  );

@@ -84,7 +84,7 @@ describe("project extension runtime catalog failures", () => {
     });
 
     const healthy = await catalog.get("p1");
-    catalog.invalidate({ projectId: "p1", reason: "enablement_changed" });
+    catalog.invalidate({ projectId: "p1", reason: "runtime_refresh" });
     failing = true;
 
     const stale = await catalog.get("p1");
@@ -115,11 +115,37 @@ describe("project extension runtime catalog failures", () => {
     });
 
     const healthy = await catalog.get("p1");
-    catalog.invalidate({ projectId: "p1", reason: "enablement_changed" });
+    catalog.invalidate({ projectId: "p1", reason: "runtime_refresh" });
     failing = true;
     const stale = await catalog.get("p1");
 
     expect(healthy.stale).toBeNull();
     expect(stale).not.toBe(healthy);
+  });
+
+  test("a failed refresh after disabling an extension cannot re-admit its previous generation", async () => {
+    const dir = makeSourceDir();
+    let enabled = true;
+    let failing = false;
+    const catalog = createProjectExtensionRuntimeCatalog({
+      extensionService: { listEnabledSourcesForProject: async () => (enabled ? [sourceRow(dir)] : []) } as never,
+      projectService: { get: async (id: string) => ({ id, name: "Project", shorthand: "PS" }) } as never,
+      workspaceService: {
+        getDefault: async () => {
+          if (failing) throw new Error("Cannot prepare the replacement");
+          return null;
+        },
+      } as never,
+      loadSources: async () => ({ sources: [], diagnostics: [] }),
+    });
+
+    expect((await catalog.get("p1")).enabledSources).toHaveLength(1);
+    enabled = false;
+    failing = true;
+    catalog.invalidate({ projectId: "p1", reason: "enablement_changed" });
+
+    await expect(catalog.get("p1")).rejects.toMatchObject({ code: "extension_runtime_load_failed" });
+    failing = false;
+    expect((await catalog.get("p1")).enabledSources).toHaveLength(0);
   });
 });
