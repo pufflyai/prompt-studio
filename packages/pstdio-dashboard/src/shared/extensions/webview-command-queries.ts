@@ -48,6 +48,7 @@ export const createDashboardWebviewCommandQueries = (input: {
     context: { panelId: webviewId },
   });
   const reader = createDashboardCommandQueryReader({ runtime, projectId, queryScope, resource, workbench, slot });
+  const awaitingPresentation = new WeakSet<AbortSignal>();
   const retained = () => data?.isViewerCurrent?.() !== false;
   const isCurrent = (request: WebviewCommandQueryRequest, requireReadOnly?: true) => {
     if (
@@ -78,8 +79,12 @@ export const createDashboardWebviewCommandQueries = (input: {
     captureRead: reader.captureRead,
     prepare(request, signal, requireReadOnly) {
       assertProject();
-      if (workbench && identity && !isCurrent(request, requireReadOnly) && retained())
-        return waitForWebviewViewer(workbench, identity, retained, signal);
+      if (!workbench || !identity || !retained()) return;
+      // The viewer may return and leave again before a waiting request resumes.
+      const needsPresentation = awaitingPresentation.has(signal) && !workbench.viewers.isViewerPresented(identity);
+      if (!needsPresentation && isCurrent(request, requireReadOnly)) return;
+      awaitingPresentation.add(signal);
+      return waitForWebviewViewer(workbench, identity, retained, signal);
     },
     requireCurrent(request, requireReadOnly) {
       assertProject();

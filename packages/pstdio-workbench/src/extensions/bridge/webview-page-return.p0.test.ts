@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
 import { modePanelFixture, pageRef } from "../../core/controllers/page-runtime/mode-panel-state.fixture";
-import { createResourceViewerFixture } from "../../core/controllers/resource-viewers/resource-viewer-test-fixture";
+import {
+  createResourceViewerFixture,
+  viewerPage,
+} from "../../core/controllers/resource-viewers/resource-viewer-test-fixture";
 import { retainRecentViewPlacements } from "../../react/region/retained-view-lifetime";
+import { executeWorkbenchExtensionCommandResponse } from "../host/workbench-extension-command";
 import { getBridgeWebviewHostEventPublisher } from "./bridge-webview-renderer";
 import { withFrameSignal } from "./webview-command-streams";
 import { createWorkbenchWebviewHostAdapters } from "./webview-host-capabilities";
@@ -43,6 +47,54 @@ test("a pinned webview defers new writes while its page is away", async () => {
     await adapters.executeCommand({ commandId: write }, cancellation.signal);
     expect(calls).toEqual([read, write, write]);
   } finally {
+    cancellation.abort();
+    await w.dispose();
+  }
+});
+
+test("a deferred write returns its value without leaving the tab selected after admission", async () => {
+  const { w, openMain, other } = createResourceViewerFixture({ tabs: true });
+  const cancellation = new AbortController();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  try {
+    await openMain("pinned");
+    const placement = w.layout.getActivePanel("main")!;
+    const response = {
+      outcome: { status: "success", value: "saved", navigationRequests: [{ kind: "page", page: viewerPage("home") }] },
+    };
+    const adapters = createWorkbenchWebviewHostAdapters({
+      workbench: w,
+      placement,
+      projectId: "project",
+      isBackgroundRead: () => false,
+      executeCommand: (request, signal, invocation) =>
+        executeWorkbenchExtensionCommandResponse(
+          {
+            workbench: w,
+            projectId: "project",
+            async executeCommand() {
+              entered.resolve();
+              await release.promise;
+              return response;
+            },
+          },
+          request.commandId,
+          { placement: placement.placementIdentity, signal, isViewerCurrent: invocation?.isViewerCurrent },
+        ),
+    });
+    other();
+    const pending = adapters.executeCommand({ commandId: "example.readers.command.write" }, cancellation.signal);
+    void pending.catch(() => {});
+    await openMain("pinned");
+    await entered.promise;
+    await openMain("another-tab");
+    const selected = w.pages.store.getState().location;
+    release.resolve();
+    expect(await pending).toBe(response);
+    expect(w.pages.store.getState().location).toBe(selected);
+  } finally {
+    release.resolve();
     cancellation.abort();
     await w.dispose();
   }

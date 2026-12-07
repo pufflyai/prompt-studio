@@ -186,7 +186,7 @@ test("an undeclared query waits while its pinned page is away", async () => {
     ref: page("home"),
     path: "home",
     modeId: "project",
-    main: { kind: "panels" },
+    main: { kind: "view", view: { kind: "view", id: "note" }, presentation: "page", cardinality: "one" },
     slots: [],
   });
   workbench.pages.registerPage({
@@ -199,15 +199,22 @@ test("an undeclared query waits while its pinned page is away", async () => {
     main: { kind: "view", view: { kind: "view", id: "note" }, presentation: "tabs", cardinality: "many" },
     slots: [],
   });
-  const open = () => workbench.pageLocations.navigate({ kind: "page", page: page("notes"), resource, open: "pin" });
+  const open = (id = resource.id) =>
+    workbench.pageLocations.navigate({ kind: "page", page: page("notes"), resource: { ...resource, id }, open: "pin" });
   try {
     expect(open().ok).toBe(true);
     const placement = workbench.layout.getActivePanel("main")!;
     const frame = f.frame(workbench, { placement });
     expect(workbench.pageLocations.navigate({ kind: "page", page: page("home") }).ok).toBe(true);
     expect(workbench.viewers.captureContext(placement.placementIdentity).isViewerCurrent?.()).toBe(true);
+    expect(workbench.viewers.isViewerPresented(placement.placementIdentity!)).toBe(false);
     const waiting = frame.request();
     void waiting.catch(() => {});
+    await turn();
+    expect(f.calls).toHaveLength(0);
+    expect(open().ok).toBe(true);
+    expect(open("another-tab").ok).toBe(true);
+    expect(workbench.viewers.isViewerPresented(placement.placementIdentity!)).toBe(false);
     await turn();
     expect(f.calls).toHaveLength(0);
     expect(open().ok).toBe(true);

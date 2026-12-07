@@ -4,7 +4,7 @@ import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adap
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
 import { updateOverlayPageParams } from "./overlay-page-params";
 import { updatePortablePageParams } from "./portable-page-params";
-import { waitForWebviewViewer } from "./wait-for-webview-viewer";
+import { captureWebviewPresentation, waitForWebviewViewer } from "./wait-for-webview-viewer";
 import { createWorkbenchEditingSessionAdapter } from "./webview-editing-adapter";
 import { createWebviewPreferenceQueries } from "./webview-preference-queries";
 import { createWebviewPreferencesAdapter, type WebviewOwnedPreferences } from "./webview-preferences-capability";
@@ -127,10 +127,17 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
           signal.throwIfAborted();
         } while (!workbench.viewers.isViewerPresented(identity));
         const resumed = workbench.viewers.captureContext(identity);
-        const isCurrent = () => isInLayout() && resumed.isViewerCurrent?.() === true;
-        signal.throwIfAborted();
-        requireCurrentViewer(isCurrent);
-        return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isCurrent });
+        const presentation = captureWebviewPresentation(workbench, identity);
+        const isCurrent = () => isInLayout() && resumed.isViewerCurrent?.() === true && presentation.isCurrent();
+        signal.addEventListener("abort", presentation.dispose, { once: true });
+        try {
+          signal.throwIfAborted();
+          requireCurrentViewer(isCurrent);
+          return await executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isCurrent });
+        } finally {
+          signal.removeEventListener("abort", presentation.dispose);
+          presentation.dispose();
+        }
       }
       requireCurrentViewer(isForegroundCurrent);
       return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isForegroundCurrent });
