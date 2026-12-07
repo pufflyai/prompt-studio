@@ -161,6 +161,8 @@ export interface CommandDefinition<
   };
   /** Records CLI invocations of this command as mutations. */
   mutating?: true;
+  /** Declares a read eligible to run while its webview is retained. */
+  readOnly?: true;
   stream?: CommandStreamDeclaration<TChunk>;
   run: CommandRunHandler<SchemaParams<TSchema>, TResult, TSettings, TChunk>;
 }

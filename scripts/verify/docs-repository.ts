@@ -82,7 +82,8 @@ export const indexRepository = (root: string): RepositoryIndex => {
   return { root, files, symlinks, directories };
 };
 
-const CHECKED_MARKDOWN = /^(documentation\/.*|extensions\/[^/]+\/(docs|skills)\/.*|(.*\/)?README)\.md$/;
+const CHECKED_MARKDOWN =
+  /^(documentation\/.*|(?:\.pstdio\/)?extensions\/[^/]+\/docs\/.*|extensions\/[^/]+\/skills\/.*|(.*\/)?README)\.md$/;
 
 /** Documentation, every README, extension docs, and every Markdown file in a skill. */
 export const checkedMarkdownFiles = (repo: RepositoryIndex) =>

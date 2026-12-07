@@ -7,7 +7,8 @@ import type { HostEventMessage } from "../contract";
  */
 export interface HostEventPublisher {
   emit(message: HostEventMessage): void;
-  bind(sink: (message: HostEventMessage) => void): void;
+  bind(sink: (message: HostEventMessage) => void, isFrameCurrent?: () => boolean): void;
+  captureConnection(): () => boolean;
   onDisconnect(listener: () => void): () => void;
   /** Drop the current sink and return to buffering until the next bind. */
   unbind(): void;
@@ -15,6 +16,8 @@ export interface HostEventPublisher {
 
 export const createHostEventPublisher = (): HostEventPublisher => {
   let sink: ((message: HostEventMessage) => void) | null = null;
+  let revision = 0;
+  let isFrameCurrent: (() => boolean) | undefined;
   const pending: HostEventMessage[] = [];
   const disconnectListeners = new Set<() => void>();
 
@@ -23,16 +26,24 @@ export const createHostEventPublisher = (): HostEventPublisher => {
       if (sink) sink(message);
       else pending.push(message);
     },
-    bind(next) {
+    bind(next, isCurrent) {
       sink = next;
+      isFrameCurrent = isCurrent;
       while (pending.length > 0) next(pending.shift() as HostEventMessage);
+    },
+    captureConnection() {
+      const connected = revision;
+      const isCurrent = isFrameCurrent;
+      return () => connected === revision && isCurrent?.() !== false;
     },
     onDisconnect(listener) {
       disconnectListeners.add(listener);
       return () => disconnectListeners.delete(listener);
     },
     unbind() {
+      revision++;
       sink = null;
+      isFrameCurrent = undefined;
       for (const listener of disconnectListeners) listener();
     },
   };

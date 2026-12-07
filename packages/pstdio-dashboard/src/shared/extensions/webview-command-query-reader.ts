@@ -35,7 +35,7 @@ const createBackendReader = (input: BackendReaderInput) => {
   };
   return {
     assertAuthority,
-    capture(command: WebviewCommandQueryDefinition["command"]) {
+    capture(command: WebviewCommandQueryDefinition["command"], requireReadOnly?: true) {
       return async (signal: AbortSignal) => {
         assertAuthority();
         signal.throwIfAborted();
@@ -46,13 +46,19 @@ const createBackendReader = (input: BackendReaderInput) => {
             projectId,
             slot,
             source: "dashboard",
+            requireReadOnly,
             resource: command.resource ?? resource,
           },
           { signal },
         );
         assertAuthority();
         signal.throwIfAborted();
-        publishExtensionCommandEvent(response, { projectId }, runtime);
+        publishExtensionCommandEvent(
+          response,
+          { projectId },
+          runtime,
+          requireReadOnly ? { publishOutcome: false } : undefined,
+        );
         return getCommandValue(response.outcome);
       };
     },
@@ -89,7 +95,7 @@ export const createDashboardCommandQueryReader = (input: BackendReaderInput & { 
   const builtin = createBuiltinReader({ workbench, projectId, resource, assertAuthority: backend.assertAuthority });
   return {
     assertAuthority: backend.assertAuthority,
-    captureRead: (command: WebviewCommandQueryDefinition["command"]) =>
-      command.commandId.includes(".command.") ? backend.capture(command) : builtin(command),
+    captureRead: (command: WebviewCommandQueryDefinition["command"], requireReadOnly?: true) =>
+      command.commandId.includes(".command.") ? backend.capture(command, requireReadOnly) : builtin(command),
   };
 };

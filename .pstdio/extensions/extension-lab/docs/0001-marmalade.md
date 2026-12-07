@@ -57,7 +57,7 @@ read from starting a stale export.
 This requires the outcome-aware save and native resource-action menu additions
 in a supporting host and published SDK. The independently released consumer
 must pin that SDK before release; a local development link is not publication
-evidence. See [webview files](../../../documentation/references/extensions/0005-webview-and-storage-api.md#webview-files)
+evidence. See [webview files](../../../../documentation/references/extensions/0005-webview-and-storage-api.md#webview-files)
 for the platform's delivery semantics.
 
 ## Use the same commands from an agent
@@ -90,7 +90,7 @@ The extension owns its document, selected IDs, order, groups, expansion, visibil
 
 The public command editing session owns the shared document, previews and pending commands. It subscribes to `marmalade.changed` and refreshes after external changes. Older acknowledgements cannot clear newer edits. Failed commands retain intent and show inline **Retry** in the canvas and inspector. Retry uses the same accepted operation identity. Normal saving stays silent. Closing a view leaves accepted commands with their host owner; changing projects binds a separate owner. There is no polling or browser-storage copy.
 
-For this inspector composition, use `ResizableSplitLayout` with a bottom panel, sensible minimum sizes and `collapsible={false}`. Put each group's header outside its own shrinking `ScrollArea`. Save completed `onSizeChange` values through `client.preferences`; do not dispatch a document action. See [numeric editing callbacks](../../../documentation/guides/extensions/0012-numeric-property-editing.md) for the shared control contract (RB 4.A.7 and RB 6.A.13).
+For this inspector composition, use `ResizableSplitLayout` with a bottom panel, sensible minimum sizes and `collapsible={false}`. Put each group's header outside its own shrinking `ScrollArea`. Save completed `onSizeChange` values through `client.preferences`; do not dispatch a document action. See [numeric editing callbacks](../../../../documentation/guides/extensions/0012-numeric-property-editing.md) for the shared control contract (RB 4.A.7 and RB 6.A.13).
 
 `TreeList` owns generic focus, range-selection gestures, explicit insertion feedback, and keyboard move intent. `ListRow` supplies preview slots, persistent toggle actions, and separate expansion controls. The example supplies image rendering and lock/group rules. See the **Tree List / Outliner** Canvas stories for a domain-free composition.
 

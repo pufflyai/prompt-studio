@@ -11,6 +11,9 @@
   "engines": {
     "pstdio": "^0.6.0"
   },
+  "pstdio": {
+    "scope": "repo"
+  },
   "private": true,
   "type": "module",
   "scripts": {

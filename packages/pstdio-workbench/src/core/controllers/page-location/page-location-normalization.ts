@@ -11,6 +11,7 @@ import { isFileSourcePosition } from "@pstdio/sdk/extensions";
 import { normalizePageParams } from "pstdio-api-contracts";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { WorkbenchPageContribution, WorkbenchPageResourceCodec } from "../../registries/pages/page-registry";
+import { preserveResourceReopenAuthority } from "../../registries/resources/resource-reopen";
 import { resolvePageGroupDefault } from "./page-group-default";
 
 export const workbenchPageRefKey = (ref: PageRef) => `${canonicalExtensionId(ref.extensionId ?? "")}:page:${ref.id}`;
@@ -57,7 +58,7 @@ const canonicalResource = (resource: ResourceRef | undefined, resources: Workben
     ...(normalized.device ? { device: Object.freeze({ ...normalized.device }) } : {}),
     ...(normalized.metadata ? { metadata: cloneMetadata(normalized.metadata) } : {}),
   };
-  return Object.freeze(canonical) as ResourceRef;
+  return preserveResourceReopenAuthority(resource, Object.freeze(canonical));
 };
 
 const canonicalPageRef = (page: WorkbenchPageContribution) =>

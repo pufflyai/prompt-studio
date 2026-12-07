@@ -165,6 +165,11 @@ const ResourceContextMenuMachine = (props: ResourceContextMenuMachineProps) => {
   const menu = useMenu({
     ids: { contextTrigger: triggerId },
     positioning: { ...positioning, strategy: "fixed", getAnchorRect },
+    // Positioned menus restore focus through the keyboard and action handlers below.
+    finalFocusEl: () => {
+      const active = document.activeElement;
+      return active instanceof HTMLElement ? active : document.body;
+    },
     closeOnSelect,
     onEscapeKeyDown,
   });

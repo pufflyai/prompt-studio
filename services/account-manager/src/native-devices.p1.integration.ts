@@ -88,6 +88,9 @@ beforeAll(async () => {
 });
 afterAll(() => cleanup());
 
+// Cold native host startup can exceed Bun’s default hook timeout on slower runners.
+const nativeStartupTimeoutMs = 20_000;
+
 const nativeFixture = (file: string, subjects: Record<string, string>) => {
   const child = Bun.spawn(
     [process.execPath, resolve(import.meta.dir, "../../../packages/pstdio-api/src/services/account", file)],
@@ -146,7 +149,7 @@ describe("Google native sign-in", () => {
       OWNER_TEST_SUBJECT_B: `native-b-${crypto.randomUUID()}`,
     });
     await native.ready();
-  });
+  }, nativeStartupTimeoutMs);
   afterAll(() => native?.close());
 
   test("two native hosts log in as devices of one user and manage each other through the real manager", () =>
@@ -161,7 +164,7 @@ describe("Microsoft native sign-in", () => {
       OWNER_TEST_MICROSOFT_ACCOUNT: microsoftAccount,
     });
     await native.ready();
-  });
+  }, nativeStartupTimeoutMs);
   afterAll(() => native?.close());
 
   test("the native host saves its Microsoft device login across a restart", () => native!.run());

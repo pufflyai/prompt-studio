@@ -164,7 +164,7 @@
         // Specs install fixture extensions by path.
         "src/fixtures/**/extension.ts",
         // Extension manifests load this webview entry by packageAsset path.
-        "src/fixtures/{editing-session,document,mode,settings,file-download,render-highlights}/view.ts",
+        "src/fixtures/{editing-session,document,mode,settings,file-download,render-highlights,background-webview}/view.ts",
         "src/fixtures/file-download/export-view.ts",
         "src/fixtures/panel-views/letter-{browser,reader,toolbar}.tsx",
         "src/fixtures/public-text-editor/view.tsx"
@@ -176,7 +176,6 @@
       "ignoreDependencies": [
         "github",
         "canvas",
-        "extension-lab",
         "workspaces",
         "harness-claude-code",
         "harness-codex",
@@ -224,7 +223,6 @@
       // Tests install these extensions and fixtures from source. Declared so CI treats their changes as API changes.
       "ignoreDependencies": [
         "github",
-        "extension-lab",
         "base-themes",
         "pstdio-terminal",
         "planner",
@@ -295,9 +293,7 @@
         "src/**/*.canvas.tsx"
       ],
       "project": ["scripts/**/*.ts", "src/**/*.{ts,tsx}"],
-      "ignore": ["dist/**"],
-      // Tests load the documented examples from source. Declared so CI treats their changes as extension runtime changes.
-      "ignoreDependencies": ["extension-lab"]
+      "ignore": ["dist/**"]
     },
     "packages/sdk": {
       "entry": [
@@ -421,7 +417,7 @@
       ],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
-    "extensions/requirement-book": {
+    ".pstdio/extensions/pstdio-requirement-book": {
       "entry": ["package.json", "extension.ts", "src/**/*.test.ts", "src/**/*.canvas.tsx", "src/view.tsx"],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
@@ -440,7 +436,7 @@
       ],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
-    "extensions/extension-lab": {
+    ".pstdio/extensions/extension-lab": {
       "entry": [
         "package.json",
         "extension.ts",

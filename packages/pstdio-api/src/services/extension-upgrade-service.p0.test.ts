@@ -129,8 +129,8 @@ describe("extension upgrade service", () => {
     // A host folder that still exists keeps its upgrade even without a catalog entry.
     const unlisted = {
       ...retired,
-      install_name: "requirement-book",
-      source_ref: retired.source_ref.replace("#extensions/git-workspaces", "#extensions/requirement-book"),
+      install_name: "remote-testing",
+      source_ref: retired.source_ref.replace("#extensions/git-workspaces", "#extensions/remote-testing"),
     };
     expect(await service.canUpgrade(unlisted)).toBe(true);
   });
