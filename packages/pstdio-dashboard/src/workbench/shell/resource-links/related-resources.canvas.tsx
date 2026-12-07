@@ -1,6 +1,7 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ResourceAnchorPage, ResourceRef } from "@pstdio/sdk/extensions";
-import { ScopedDialog as Dialog } from "@pstdio/ui";
+import { ScopedDialogContent } from "@pstdio/ui";
+import { Dialog } from "@ui-sdk/react/dialog";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { RelatedResources } from "./related-resources";
 import type { ResourceLinksService } from "./resource-links-types";
@@ -53,13 +54,11 @@ const meta = {
   decorators: [
     (Story) => (
       <WorkbenchThemeProvider>
-        <Dialog.Root open>
-          <Dialog.Positioner>
-            <Dialog.Content maxW="md" textAlign="start">
-              <Story />
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Dialog.Root>
+        <Dialog open>
+          <ScopedDialogContent style={{ maxWidth: "28rem", textAlign: "start" }}>
+            <Story />
+          </ScopedDialogContent>
+        </Dialog>
       </WorkbenchThemeProvider>
     ),
   ],

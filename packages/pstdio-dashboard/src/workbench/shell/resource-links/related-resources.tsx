@@ -1,6 +1,7 @@
 import { type ResourceRef, type ResourceRole, resourceKey } from "@pstdio/sdk/extensions";
 import { AlertMessage, ListRow, ScrollArea } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { DialogTitle } from "@ui-sdk/react/dialog";
 import { useEffect, useRef, useState } from "react";
 import { WorkbenchIcon } from "../shared/icon";
 import { ResourceLinkPicker } from "./resource-link-picker";
@@ -173,7 +174,7 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
   return (
     <>
       <header className="workbench-dialog-header">
-        <h2>{picker ? "Link resource" : "Related resources"}</h2>
+        <DialogTitle>{picker ? "Link resource" : "Related resources"}</DialogTitle>
       </header>
       <div className="workbench-dialog-body">
         <div className="dashboard-stack" style={{ gap: "calc(var(--ui-spacing) * 3)" }}>
