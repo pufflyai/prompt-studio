@@ -2,7 +2,9 @@
 
 [book.json](book.json) is the sole product-requirement authority for this repository revision. Read **RB1 — Mission and product boundaries** before making product decisions. The [migration ledger](migration.md) maps former PRDs and guidance sections to stable rule identities without repeating their requirements.
 
-Open Requirement book in Prompt Studio LOCAL and select a workspace containing this book to inspect its working source. Accepted intent reads the target branch; it will contain the book only after repository review and merge. Different Git revisions are review states, not independently editable authorities.
+Run `bun install --frozen-lockfile` in the checkout, then open it in Prompt Studio LOCAL. The project discovers the [Requirement Book extension](../../.pstdio/extensions/pstdio-requirement-book/README.md) from the checkout. If the project already uses an installed copy, enable the checkout copy in Extensions. The source path in the extension details identifies the copy. Keep any local edits from the older folder before removing it.
+
+Open Requirement book and select a workspace containing this book to inspect its working source. Accepted intent reads the target branch; it will contain the book only after repository review and merge. Different Git revisions are review states, not independently editable authorities.
 
 Each rule has a stable reference, chapter, L0–L3 detail level, statement, status, governing/related references and acceptance conditions. `accepted` describes governing intent in this revision; it does not mean implemented, released or verified. `proposed` retains unaccepted plans and source-derived candidates. Do not silently promote these while importing them.
 

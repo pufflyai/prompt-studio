@@ -2,8 +2,9 @@
 
 A working local prototype for PS-104. The sole requirement authority is `documentation/requirement-book/book.json` in Git.
 
+Run `bun install --frozen-lockfile` from the checkout, then open it as a local Prompt Studio project. Prompt Studio discovers Requirement Book from `.pstdio/extensions/pstdio-requirement-book`.
+
 ```sh
-pst extensions add /absolute/path/to/extensions/requirement-book --force
 pst pstdio.requirement-book workspace select --workspace-id <workspace-id>
 pst pstdio.requirement-book open
 ```
@@ -18,4 +19,4 @@ Evidence collection, observations, source inspectors and automatic evidence chec
 
 People and agents use the same public commands. `read --query` searches intent, `get --reference` retrieves one rule, and `read --revision accepted` reads the configured target branch. `book validate` and `book import` support complete-book changes with schema, reference, retired-identity and target-digest checks. Import refuses surviving legacy requirement authorities.
 
-The populated working migration remains subject to repository review. The accepted branch changes only after merge. Install Requirement Book from a local checkout. Marketplace downloads and packaged releases exclude it.
+The populated working migration remains subject to repository review. The accepted branch changes only after merge. The checkout supplies Requirement Book as a repo-scoped extension.

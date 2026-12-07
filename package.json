@@ -71,6 +71,7 @@
     ".pstdio/extensions/font-editor",
     ".pstdio/extensions/pstdio-dev",
     ".pstdio/extensions/relay-monitor",
+    ".pstdio/extensions/pstdio-requirement-book",
     "scripts",
     ".pstdio/extensions/social-radar",
     ".pstdio/extensions/shape-art",
