@@ -83,6 +83,36 @@ test("Git creation persists a cleanup reference before checkout and resolves an 
   expect(await f.git("branch", "--list", ready.branch!)).toBe("");
   expect(existsSync(join(f.root, "README.md"))).toBe(true);
 });
+test("guarded merge cleanup keeps ignored drafts and deletes only the recorded source", async () => {
+  const f = await fixture();
+  writeFileSync(join(f.root, ".gitignore"), "*.draft\n");
+  await f.git("add", ".gitignore");
+  await f.git("commit", "-m", "Ignore drafts");
+  const prepared = await gitWorkspace.create(f.ctx, f.input);
+  const input = { ...f.input, providerRef: prepared.providerRef! };
+  const ready = await gitWorkspace.resolve(f.ctx, input);
+  const sourceBranch = ready.branch!;
+  const sourceRevision = await f.git("rev-parse", sourceBranch);
+  const draft = join(f.target, "keep.draft");
+  const cleanup = {
+    ...input,
+    authorizeRemoval: async () => ({ state: "present" as const, ignoredPaths: [] }),
+  };
+  writeFileSync(draft, "Keep this draft");
+  await expect(gitWorkspace.removeMergedCheckout(f.ctx, cleanup)).rejects.toThrow("ignored files");
+  expect(existsSync(draft)).toBe(true);
+  rmSync(draft);
+
+  await gitWorkspace.removeMergedCheckout(f.ctx, cleanup);
+  expect(existsSync(f.target)).toBe(false);
+  expect(await f.git("rev-parse", sourceBranch)).toBe(sourceRevision);
+  const targetRef = "refs/heads/main";
+  const mergeRevision = await f.git("rev-parse", targetRef);
+  await gitWorkspace.removeMergedSource(f.ctx, { ...input, sourceBranch, sourceRevision, targetRef, mergeRevision });
+  expect(await f.git("branch", "--list", sourceBranch)).toBe("");
+  expect(await f.git("rev-parse", targetRef)).toBe(mergeRevision);
+});
+
 test("cancelling an accepted creation removes only its managed directory", async () => {
   const f = await fixture();
   const prepared = await gitWorkspace.create(f.ctx, f.input);
