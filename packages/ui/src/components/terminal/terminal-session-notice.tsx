@@ -1,13 +1,16 @@
-import { Box, useRecipe } from "@chakra-ui/react";
-import { terminalSessionNoticeRecipe } from "../../theme/recipes/terminal-session-notice";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 import type { TerminalSessionError } from "./types";
+import "./terminal-session-notice.css";
 
 export const TerminalSessionNotice = ({ error, color }: { error?: TerminalSessionError; color?: string }) => {
-  const styles = useRecipe({ recipe: terminalSessionNoticeRecipe })({ state: error ? "error" : "pending" });
   return (
-    <Box css={styles} role={error ? "alert" : "status"} color={color}>
+    <div
+      className="pstdio-terminal-session-notice"
+      role={error ? "alert" : "status"}
+      style={{ color: semanticUiColor(color) }}
+    >
       {error ? "Could not open terminal" : "Opening terminal…"}
       {error && <div>{error.message}</div>}
-    </Box>
+    </div>
   );
 };

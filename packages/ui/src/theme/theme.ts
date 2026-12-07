@@ -29,10 +29,8 @@ import { skeletonRecipe } from "./recipes/skeleton";
 import { statusBarSlotRecipe } from "./recipes/status-bar";
 import { tabsSlotRecipe } from "./recipes/tabs";
 import { tagSlotRecipe } from "./recipes/tag";
-import { terminalSessionNoticeRecipe } from "./recipes/terminal-session-notice";
 import { textareaRecipe } from "./recipes/textarea";
 import { tooltipRecipe } from "./recipes/tooltip";
-import { windowTabsRecipe, windowTitleBarRecipe } from "./recipes/window-title-bar";
 import { shadowlessDefaultConfig } from "./shadowless-default-config";
 import { borders } from "./tokens/borders";
 import { semanticColors } from "./tokens/colors";
@@ -68,7 +66,6 @@ const config = defineConfig({
       link: linkRecipe,
       listRowAccessory: listRowAccessoryRecipe,
       skeleton: skeletonRecipe,
-      terminalSessionNotice: terminalSessionNoticeRecipe,
       textarea: textareaRecipe,
     },
     tokens: {

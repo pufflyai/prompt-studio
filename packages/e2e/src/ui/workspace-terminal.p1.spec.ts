@@ -338,17 +338,15 @@ test("keeps tab-menu focus when the terminal renderer finishes loading", async (
     const tab = header.getByRole("tab").first();
     await tab.focus();
     await page.keyboard.press("Shift+F10");
-    const reset = page.getByRole("menuitem", { name: "Reset layout", exact: true });
-    await expect(reset).toBeVisible();
-    const menu = page.getByRole("menu");
-    await expect(menu).toBeFocused();
+    const menu = page.getByRole("menu", { name: "Terminal 1 context menu" });
+    const reset = menu.getByRole("menuitem", { name: "Reset layout", exact: true });
+    await expect(menu.locator(":focus")).toHaveRole("menuitem");
     await page.keyboard.press("End");
-    await expect(reset).toHaveAttribute("data-highlighted", "");
-    await expect(menu).toBeFocused();
+    await expect(reset).toBeFocused();
     release.resolve();
     await expect(page.getByRole("textbox", { name: "Terminal input" })).toBeVisible();
-    await expect(menu).toBeFocused();
-    await reset.click();
+    await expect(reset).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(tab).toHaveCount(0);
   } finally {
     release.resolve();

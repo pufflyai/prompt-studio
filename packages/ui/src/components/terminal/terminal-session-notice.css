@@ -1,0 +1,14 @@
+.pstdio-terminal-session-notice {
+  position: absolute;
+  inset: 0;
+  padding: var(--pstdio-space-xl);
+  overflow: auto;
+  color: var(--ui-foreground);
+  font-size: var(--pstdio-font-label);
+  line-height: var(--pstdio-leading-content);
+  overflow-wrap: anywhere;
+}
+
+.pstdio-terminal-session-notice[role="status"] {
+  pointer-events: none;
+}
