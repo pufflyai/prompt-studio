@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
-import { createHandler } from "./merge";
+import yargs from "yargs/yargs";
+import { builder, createHandler } from "./merge";
 
 const baseDeps = {
   cwd: () => "/repo",
@@ -33,6 +34,19 @@ describe("workspaces merge", () => {
       workspaceShorthand: "PS-1_A1",
       deleteAfter: true,
     });
+  });
+
+  test.each(["--replay-commit", "--replay-commit="])("rejects a missing replay commit: %s", async (option) => {
+    const mergeWorkspace = mock(async () => {});
+    const handler = createHandler({ ...baseDeps, mergeWorkspace });
+    const parser = yargs()
+      .exitProcess(false)
+      .fail((message, error) => {
+        throw error ?? new Error(message);
+      })
+      .command("merge", "", builder, handler);
+    await expect(parser.parseAsync(["merge", "--id", "PS-1_A1", option])).rejects.toThrow();
+    expect(mergeWorkspace).not.toHaveBeenCalled();
   });
 
   test("throws when outside a project folder", async () => {

@@ -315,6 +315,46 @@ test("replays a commit when Git advanced the target before receipt finalization"
   }
 });
 
+test("rolls back its staged squash when a Git hook refuses the commit", async () => {
+  const { repo, workspace } = await newWorkspace("rejected-hook");
+  const before = await git(repo, ["rev-parse", "HEAD"]);
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await writeFile(join(workspace.root_path, "added.txt"), "new file\n");
+  await git(workspace.root_path, ["add", "file.txt", "added.txt"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const hook = join(repo, ".git", "hooks", "pre-commit");
+  await writeFile(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+
+  const rejected = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(rejected.status).toBe(409);
+  expect(await git(repo, ["rev-parse", "HEAD"])).toBe(before);
+  expect(await git(repo, ["status", "--porcelain"])).toBe("");
+
+  await rm(hook);
+  const retry = await post(`/workspaces/${workspace.id}/merge`, {});
+  expect(retry.status).toBe(200);
+  expect(await readFile(join(repo, "added.txt"), "utf8")).toBe("new file\n");
+});
+
+test("includes the files staged by a post-merge hook in the squash commit", async () => {
+  const { repo, workspace } = await newWorkspace("post-merge-generated");
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "file.txt"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  await writeFile(
+    join(repo, ".git", "hooks", "post-merge"),
+    "#!/bin/sh\n[ \"$1\" = 1 ] || exit 1\nprintf 'generated\\n' > generated.txt\ngit add generated.txt\n",
+    { mode: 0o755 },
+  );
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(response.status).toBe(200);
+  expect(await git(repo, ["show", "HEAD:generated.txt"])).toBe("generated");
+  expect(await git(repo, ["status", "--porcelain"])).toBe("");
+});
+
 test("keeps unrelated changes staged independently during a successful Git hook", async () => {
   const { repo, workspace } = await newWorkspace("failed-hook");
   await writeFile(join(repo, "unrelated.txt"), "original\n");

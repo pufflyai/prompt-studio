@@ -216,7 +216,6 @@ const stageSquash = async (repo: string, prepared: PreparedMerge, verifyCheckout
   await verifyCheckout();
   await protectIgnoredPaths(repo, before, tree);
   await git(repo, ["read-tree", "-m", "-u", before, tree]);
-  await runHook(repo, "post-merge", ["1"]).catch(() => {});
   return tree;
 };
 
@@ -226,6 +225,7 @@ const writeMergeCommit = async (repo: string, prepared: PreparedMerge, stagedTre
   const env = { GIT_INDEX_FILE: join(temporary, "index") };
   try {
     await git(repo, ["read-tree", stagedTree], { env });
+    await runHook(repo, "post-merge", ["1"], env).catch(() => {});
     await runHook(repo, "pre-commit", [], env);
     await writeFile(file, message, { mode: 0o600 });
     await runHook(repo, "prepare-commit-msg", [file, "message"], env);
@@ -248,6 +248,15 @@ const writeMergeCommit = async (repo: string, prepared: PreparedMerge, stagedTre
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
+};
+
+const restoreStagedSquash = async (repo: string, before: string, stagedTree?: string) => {
+  if (stagedTree === undefined) return;
+  // Avoid overwriting changes made independently of the squash.
+  if ((await git(repo, ["write-tree"])) !== stagedTree)
+    throw new WorkspaceMergeError("The target index changed during the merge.");
+  await protectIgnoredPaths(repo, stagedTree, before);
+  await git(repo, ["read-tree", "-m", "-u", stagedTree, before]);
 };
 
 export const mergeWorkspaceCommit = async (
@@ -286,8 +295,9 @@ export const mergeWorkspaceCommit = async (
   const subject = `workspace(${shorthand}): squash merge`;
   const message = `${subject}\n\nPstdio-Merge: ${operation} ${sourceSha}\n`;
   let commitSha: string | undefined;
+  let stagedTree: string | undefined;
   try {
-    const stagedTree = await stageSquash(repo, prepared, verifyCheckout);
+    stagedTree = await stageSquash(repo, prepared, verifyCheckout);
     const candidate = await writeMergeCommit(repo, prepared, stagedTree, message);
     commitSha = candidate.commitSha;
     await receipt.prepareCommit({ ...prepared, commitSha });
@@ -314,7 +324,15 @@ export const mergeWorkspaceCommit = async (
         cause: error,
       });
     await receipt.discard(operation, commitSha);
-    const reason = "Git could not complete the squash merge. Inspect staged changes before retrying.";
+    await restoreStagedSquash(repo, before, stagedTree).catch(() => {
+      throw new WorkspaceMergeError(
+        "Git could not complete the squash merge. Inspect staged changes before retrying.",
+        {
+          cause: error,
+        },
+      );
+    });
+    const reason = "Git could not complete the squash merge. Resolve the Git error before retrying.";
     throw new WorkspaceMergeError(error instanceof WorkspaceMergeError ? error.message : reason, { cause: error });
   }
   await runHook(repo, "post-commit").catch(() => {});

@@ -10,7 +10,7 @@ afterEach(async () => {
   await fixture.cleanup();
 });
 
-test("git merge events restore the trusted repository path", async () => {
+test("git merge events restore repository context and reserve source identity for verified delivery", async () => {
   const snapshot = await fixture.deps.extensionRuntimeCatalog.get("project-1");
   let payload: unknown;
   snapshot.runtime.hooks.push({
@@ -25,10 +25,12 @@ test("git merge events restore the trusted repository path", async () => {
     },
   });
   await fireExtensionEvent(fixture.deps, "project-1", "git.merged", {
-    repoPath: "/forged",
+    repoPath: "/unverified",
+    sourceCommitSha: "a".repeat(40),
     workspaceId: fixture.workspace.id,
   });
   expect(payload).toMatchObject({ repoPath: fixture.root, workspaceId: fixture.workspace.id });
+  expect(payload).not.toHaveProperty("sourceCommitSha");
 });
 
 test("deleted workspace hooks receive the committed snapshot without mounting its removed files", async () => {

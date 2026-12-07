@@ -35,6 +35,8 @@ const defaultDeps: Deps = {
 export const createHandler =
   (deps: Deps = defaultDeps) =>
   async (argv: Arguments<MergeArgs>) => {
+    const replayCommit = argv["replay-commit"];
+    if (replayCommit !== undefined && !replayCommit.trim()) throw new Error("--replay-commit requires a commit SHA.");
     const root = deps.findProjectRoot(deps.cwd());
     if (!root) throw new Error("Not inside a pstdio project.");
 
@@ -45,7 +47,7 @@ export const createHandler =
       projectId: config.project_id,
       workspaceShorthand: argv.id,
       deleteAfter: argv["delete-workspace"],
-      ...(argv["replay-commit"] ? { replayCommit: argv["replay-commit"] } : {}),
+      ...(replayCommit === undefined ? {} : { replayCommit }),
     });
   };
 
