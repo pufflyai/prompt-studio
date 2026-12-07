@@ -100,10 +100,7 @@ export const buildEntryHere = async ({ entryPath, outDir, bundlePath, preserveRo
     // while building, then move only the JS entry to our stable cached module path. Each build
     // writes its own name, so another process building the same copy never publishes a partial file.
     naming: `[name].${process.pid}-${randomUUID()}.pstdio-runtime-bundle.[ext]`,
-    plugins: [
-      preserveImportMetaUrlPlugin(preserveRoot),
-      ...(snapshot ? [frozenAbsoluteImportsPlugin(snapshot)] : []),
-    ],
+    plugins: [preserveImportMetaUrlPlugin(preserveRoot), ...(snapshot ? [frozenAbsoluteImportsPlugin(snapshot)] : [])],
   });
 
   if (!result.success) {

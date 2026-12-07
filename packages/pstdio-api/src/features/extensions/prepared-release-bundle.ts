@@ -106,9 +106,7 @@ export const importPreparedReleaseBundle = async (
   const { manifest, diagnostics } = readPackageManifest(sourcePath);
   if (!manifest) throw new Error("Extension manifest could not be read for its runtime bundle.");
   const host = preparationHostIdentity();
-  const id = warmOnly
-    ? warmedRevisionId(bundle.descriptor)
-    : revisionId(`release:${bundle.descriptor.sha256}:${host}`);
+  const id = warmOnly ? warmedRevisionId(bundle.descriptor) : revisionId(`release:${bundle.descriptor.sha256}:${host}`);
   const root = revisionRoot(id);
   const packagePath = join(root, "package");
   const entryPath = join(packagePath, ".pstdio-release-runtime.mjs");
