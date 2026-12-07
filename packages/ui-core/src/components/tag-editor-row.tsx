@@ -66,9 +66,14 @@ export const TagEditorName = ({
   );
 };
 
-interface TagEditorRowProps extends Pick<TagEditorProps, "colors" | "icons" | "actions" | "actionsLabel" | "readOnly"> {
+interface TagEditorRowProps
+  extends Pick<
+    TagEditorProps,
+    "colors" | "icons" | "actions" | "actionsLabel" | "readOnly" | "container" | "emptyIcon"
+  > {
   value: TagEditorValue;
   isDefault: boolean;
+  disabled: boolean;
   editing: boolean;
   reorder: ReactNode;
   onEdit: () => void;
@@ -81,9 +86,12 @@ export const TagEditorRow = ({
   value,
   colors,
   icons,
+  emptyIcon,
   actions,
   actionsLabel,
+  container,
   readOnly,
+  disabled,
   isDefault,
   editing,
   reorder,
@@ -98,7 +106,15 @@ export const TagEditorRow = ({
   return (
     <>
       {reorder}
-      <TagAppearancePicker value={value} colors={colors} icons={icons} disabled={readOnly} onChange={onChange} />
+      <TagAppearancePicker
+        value={value}
+        colors={colors}
+        icons={icons}
+        emptyIcon={emptyIcon}
+        container={container}
+        disabled={disabled}
+        onChange={onChange}
+      />
       <div className="pstdio-tag-label">
         {readOnly ? (
           <span>{value.name}</span>
@@ -107,6 +123,7 @@ export const TagEditorRow = ({
             name={value.name}
             label={`Rename ${value.name}`}
             editing={editing}
+            disabled={disabled}
             onStart={onEdit}
             onFinish={onFinish}
           />
@@ -114,13 +131,14 @@ export const TagEditorRow = ({
         {isDefault && <Badge>Default</Badge>}
       </div>
       {actions && (
-        <Menu>
+        <Menu container={container}>
           <MenuTrigger
             className="pstdio-tag-commands"
             aria-label={`${actionsLabel} for ${value.name}`}
             aria-description={selectedActions.map(({ label }) => label).join(", ")}
-            disabled={readOnly}
+            disabled={disabled}
           >
+            {selectedActions[0]?.icon}
             <span>
               {selectedActions[0]?.label ?? "None"}
               {selectedActions.length > 1 && ` +${selectedActions.length - 1}`}
@@ -128,7 +146,7 @@ export const TagEditorRow = ({
             <ChevronDown aria-hidden="true" data-pstdio-icon="small" />
           </MenuTrigger>
           <MenuContent className="pstdio-collection-menu">
-            {actions.map(({ id, label }) => (
+            {actions.map(({ id, label, icon }) => (
               <MenuCheckboxItem
                 key={id}
                 value={id}
@@ -141,6 +159,7 @@ export const TagEditorRow = ({
                 <MenuItemIndicator>
                   <Check aria-hidden="true" />
                 </MenuItemIndicator>
+                {icon}
                 {label}
               </MenuCheckboxItem>
             ))}
@@ -151,7 +170,7 @@ export const TagEditorRow = ({
         data-variant="destructive"
         className="pstdio-tag-icon-button"
         aria-label={`Delete ${value.name}`}
-        disabled={readOnly || isDefault}
+        disabled={disabled || isDefault || value.isDefault}
         onClick={onDelete}
       >
         <Trash2 aria-hidden="true" data-pstdio-icon="small" />

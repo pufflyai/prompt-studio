@@ -14,10 +14,20 @@
 
 .pstdio-tag-header {
   justify-content: space-between;
+}
+
+.pstdio-tag-header-copy {
+  min-inline-size: 0;
 
   & > .pstdio-tag-heading {
-    min-inline-size: 0;
+    margin: 0;
     font-size: var(--pstdio-font-subtitle);
+  }
+
+  & > p {
+    margin: 0;
+    color: var(--ui-muted-foreground);
+    font-size: var(--pstdio-font-small);
   }
 }
 
@@ -26,7 +36,11 @@
     var(--pstdio-control-height-xs);
 
   min-inline-size: 0;
-  border: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  &[data-framed] {
+    overflow: hidden;
+    border: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+    border-radius: var(--ui-radius);
+  }
 
   &[data-has-actions] {
     --pstdio-tag-columns: var(--pstdio-control-height-xs) var(--pstdio-control-height-compact) minmax(0, 1fr)

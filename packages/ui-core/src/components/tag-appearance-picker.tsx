@@ -11,19 +11,23 @@ export const TagAppearancePicker = ({
   value,
   colors,
   icons,
+  emptyIcon,
+  container,
   disabled,
   onChange,
 }: {
   value: TagEditorValue;
   colors: readonly TagEditorColor[];
   icons?: readonly TagEditorIcon[];
+  emptyIcon?: Omit<TagEditorIcon, "id">;
+  container?: HTMLElement | null;
   disabled?: boolean;
   onChange: (patch: Partial<TagEditorValue>) => void;
 }) => {
   const color = colors.find(({ id }) => id === value.color);
   const icon = icons?.find(({ id }) => id === value.icon);
   return (
-    <Popover>
+    <Popover container={container}>
       <IconButtonTooltip label={`Change ${value.name} appearance`}>
         <PopoverTrigger
           aria-description={[color?.label, icon?.label].filter(Boolean).join(", ")}
@@ -55,12 +59,12 @@ export const TagAppearancePicker = ({
             <legend>Icon</legend>
             <div className="pstdio-tag-options">
               <IconButton
-                aria-label="No icon"
-                aria-pressed={!value.icon}
+                aria-label={emptyIcon?.label ?? "No icon"}
+                aria-pressed={!icon}
                 data-variant="ghost"
                 onClick={() => onChange({ icon: null })}
               >
-                <Ban aria-hidden="true" data-pstdio-icon="small" />
+                {emptyIcon?.icon ?? <Ban aria-hidden="true" data-pstdio-icon="small" />}
               </IconButton>
               {icons.map(({ id, label, icon }) => (
                 <IconButton

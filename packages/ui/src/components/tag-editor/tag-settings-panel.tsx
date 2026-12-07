@@ -1,6 +1,6 @@
-import { Spinner, Text } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { AlertMessage } from "@/components/primitives/alert";
+import { LoadingState } from "@/components/primitives/loading-state";
 import { TagEditor } from "./tag-editor";
 import type { TagEditorProps, TagEditorValue } from "./tag-editor.types";
 import { TagEditorSaveBar } from "./tag-editor-save-bar";
@@ -159,10 +159,7 @@ export const TagSettingsPanel = <TValue extends SortableValue>(props: TagSetting
         </AlertMessage>
       ) : null}
       {loadedValues === undefined ? (
-        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", color: "var(--ui-muted-foreground)" }}>
-          <Spinner size="sm" />
-          <Text textStyle="paragraph/S/regular">{loadingText}</Text>
-        </div>
+        <LoadingState title={loadingText} />
       ) : (
         <TagEditor
           {...editorProps}

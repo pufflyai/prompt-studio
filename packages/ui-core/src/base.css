@@ -4,6 +4,7 @@
 @import "./search-dialog.css";
 @import "./themed-controls.css";
 @import "./visualizations.css";
+@import "./tag-editor.css";
 @import "./nested-tree-navigation.css";
 
 :where(.pstdio-flex, .pstdio-row, .pstdio-stack, .pstdio-stack-center, .pstdio-center) {

@@ -1,5 +1,5 @@
-import { Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
+import "./tag-editor.css";
 
 export interface TagEditorHeadingProps {
   children: ReactNode;
@@ -16,13 +16,11 @@ export const TagEditorHeading = (props: TagEditorHeadingProps) => {
 
   return (
     <div className="pstdio-row" style={{ gap: "var(--pstdio-space-2xs)", minWidth: 0 }}>
-      <Text textStyle="label/L/medium" truncate>
-        {children}
-      </Text>
+      <h2 className="pstdio-tag-settings-heading">{children}</h2>
       {hasChanges ? (
-        <Text textStyle="label/L/medium" color="fg.muted" aria-label="Unsaved changes">
+        <span className="pstdio-tag-settings-unsaved" role="img" aria-label="Unsaved changes">
           *
-        </Text>
+        </span>
       ) : null}
     </div>
   );

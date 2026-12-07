@@ -1,0 +1,17 @@
+.pstdio-tag-settings-editor {
+  max-inline-size: none;
+}
+
+.pstdio-tag-settings-heading {
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pstdio-font-subtitle);
+  font-weight: var(--pstdio-font-medium);
+}
+
+.pstdio-tag-settings-unsaved {
+  color: var(--ui-muted-foreground);
+}

@@ -76,6 +76,8 @@ candidate UI package before updating an extension's published dependency pin.
 | `Breadcrumb` | Pass native navigation attributes and `style`. Use a CSS length or custom property for `separatorGap`. |
 | `HorizontalMenuStack` and `DialogFormFooter` | Use native element attributes, `style` and `className` for layout. |
 | `AttachedMenu` and `AttachedPanel` | Use native element attributes, `style` and `className`. `AttachedPanel` still accepts `width`, `minWidth` and `resizable`. |
+| `BubbleButton` and `BubblePanel` | Give `BubbleButton` UI SDK button props. Both components accept native `containerProps`. Set offsets and dimensions with `containerProps.style`. |
+| `TagEditor` and `TagSettingsPanel` | Use the existing value and save callbacks. Per-option commands use checkbox menu items, and the default selector uses radio items. Press Alt plus Up or Down on a row's reorder control to change its position. |
 | `SegmentedControl` | Options are radios and support arrow-key selection. Use `size`, `style` and `className` to customize the control. |
 | `toaster` and `useToaster` | Prefer contextual feedback or the Workbench status bar. Existing clients can call the SDK toaster directly or use the deprecated `create` alias. The SDK toaster handles update, dismissal and Promise results. |
 
