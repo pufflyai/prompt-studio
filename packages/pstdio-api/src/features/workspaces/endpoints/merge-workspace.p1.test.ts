@@ -2,9 +2,11 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { git } from "pstdio-wt";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { enableGitWorkspaceProvider } from "../../../test-utils/git-workspace-provider.fixture";
+import { mergeWorkspaceCommit } from "../workspace-merge-git";
 
 let root: string;
 let handle: Awaited<ReturnType<typeof createTestApp>>;
@@ -54,7 +56,45 @@ const newWorkspace = async (name: string) => {
     await git(repo, ["add", "-A"]);
     await git(repo, ["commit", "-m", "Set up the Prompt Studio checkout"]);
   }
-  return { repo, workspace };
+  return { repo, workspace, projectId: project.id as string };
+};
+
+const enableMergeObserver = async (projectId: string) => {
+  const sourcePath = join(root, "merge-observer");
+  await mkdir(sourcePath);
+  const manifest = {
+    name: "merge-observer",
+    publisher: "test",
+    version: "1.0.0",
+    main: "./extension.ts",
+    engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+  };
+  await writeFile(join(sourcePath, "package.json"), JSON.stringify(manifest));
+  await writeFile(
+    join(sourcePath, "extension.ts"),
+    `export default { hooks: [{
+    id: "capture", ref: { kind: "hook", id: "capture" },
+    event: { extensionId: "pstdio", kind: "event", id: "git.merged" },
+    async run(ctx, { workspace, commitSha, sourceCommitSha, anchors, repoPath, worktreePath }) {
+      const deliveries = ctx.storage.collection("deliveries");
+      const received = { commitSha, sourceCommitSha, anchors, repoPath, worktreePath, workspaceId: workspace.id };
+      if (await deliveries.createIfAbsent("first", received)) throw new Error("Delivery interrupted");
+      await deliveries.put("replayed", received);
+    }
+  }] };`,
+  );
+  const response = await post(`/projects/${projectId}/extensions/installed/merge-observer/enable`, {
+    name: manifest.name,
+    displayName: "Merge observer",
+    extensionId: "test.merge-observer",
+    manifest,
+    sourcePath,
+    sourceHash: null,
+    sourceKind: "local_path",
+    sourceRef: null,
+    version: manifest.version,
+  });
+  expect(response.status).toBe(200);
 };
 
 test("commits the exact workspace revision and keeps it available when cleanup fails", async () => {
@@ -101,14 +141,19 @@ test("clears a failed squash without changing the existing target commit", async
 });
 
 test("replays the recorded merge after workspace cleanup and a later target commit", async () => {
-  const { repo, workspace } = await newWorkspace("merge-replay");
+  const { repo, workspace, projectId } = await newWorkspace("merge-replay");
+  await enableMergeObserver(projectId);
   await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
   await git(workspace.root_path, ["add", "-A"]);
   await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
   const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
   const merged = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
   const receipt = await merged.json();
-  expect(receipt).toMatchObject({ sourceSha, cleanup: { status: "succeeded" } });
+  expect(receipt).toMatchObject({
+    sourceSha,
+    cleanup: { status: "succeeded" },
+    event: { status: "failed", error: expect.stringContaining("Delivery interrupted") },
+  });
 
   await writeFile(join(repo, "later.txt"), "unrelated change");
   await git(repo, ["add", "later.txt"]);
@@ -127,7 +172,51 @@ test("replays the recorded merge after workspace cleanup and a later target comm
       event: { status: "succeeded" },
     },
   });
+  const sources = await handle.deps.extensionService.listEnabledSourcesForProject(projectId);
+  const observer = sources.find((source) => source.installedSource.extension_id === "test.merge-observer")!;
+  const deliveries = (id: string) =>
+    handle.deps.extensionStorageService.getCollectionItem(
+      {
+        extension_instance_id: observer.instance.id,
+        scope_type: "project",
+        scope_id: projectId,
+        collection: "deliveries",
+      },
+      id,
+    );
+  const delivery = await deliveries("replayed");
+  expect(delivery?.value_json).toEqual({
+    commitSha: receipt.commitSha,
+    sourceCommitSha: sourceSha,
+    repoPath: await git(repo, ["rev-parse", "--show-toplevel"]),
+    worktreePath: workspace.root_path,
+    workspaceId: workspace.id,
+    anchors: [],
+  });
+  expect(delivery?.value_json).toEqual((await deliveries("first"))?.value_json);
   const copiedMarker = await post(`/workspaces/${workspace.id}/merge`, { replayCommit: laterHead });
   expect(copiedMarker.status).toBe(409);
   expect(await git(repo, ["rev-parse", "HEAD"])).toBe(laterHead);
+});
+
+test("keeps both branches unchanged if the root checkout moves while recording intent", async () => {
+  const { repo, workspace } = await newWorkspace("checkout-moved");
+  await git(repo, ["branch", "release"]);
+  const main = await git(repo, ["rev-parse", "main"]);
+  const release = await git(repo, ["rev-parse", "release"]);
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+
+  const failure = await mergeWorkspaceCommit(repo, workspace.branch, "WS", {
+    prepare: async () => {
+      await git(repo, ["checkout", "release"]);
+    },
+    discard: async () => {},
+  }).catch((error: Error) => error.message);
+
+  expect(failure).toBe("The target checkout changed while preparing the merge. Try again.");
+  expect(await git(repo, ["rev-parse", "main"])).toBe(main);
+  expect(await git(repo, ["rev-parse", "release"])).toBe(release);
+  expect(await git(repo, ["status", "--porcelain"])).toBe("");
 });

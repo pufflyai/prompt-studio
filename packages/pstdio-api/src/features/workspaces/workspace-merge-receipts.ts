@@ -23,6 +23,7 @@ const receiptSchema = z.strictObject({
   operation: z.string().uuid(),
   workspace: workspaceMergeSnapshotSchema,
   repo: z.string(),
+  worktreePath: z.string(),
   targetRef: z.string().startsWith("refs/heads/"),
   before: gitSha,
   sourceSha: gitSha,
