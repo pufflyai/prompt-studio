@@ -114,7 +114,7 @@ export function GraphCard(props: GraphCardProps) {
         }}
       >
         {/* The shared placement indicator marks the insertion point in the gap above the card. */}
-        {dropBefore ? <DropIndicator top="-12px" /> : null}
+        {dropBefore ? <DropIndicator style={{ top: -12 }} /> : null}
         <KanbanRendererCard
           eyebrow={
             !interaction || interaction.displayProperties.includes("id")

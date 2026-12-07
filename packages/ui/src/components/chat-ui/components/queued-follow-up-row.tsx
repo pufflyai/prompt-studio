@@ -140,8 +140,8 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
       <QueueDropZone item={item} index={index} kind="before" />
       <QueueDropZone item={item} index={index} kind="combine" />
       <QueueDropZone item={item} index={index} kind="after" />
-      {destination === "before" ? <DropIndicator top="0" /> : null}
-      {destination === "after" ? <DropIndicator bottom="0" /> : null}
+      {destination === "before" ? <DropIndicator style={{ top: 0 }} /> : null}
+      {destination === "after" ? <DropIndicator style={{ bottom: 0 }} /> : null}
     </Box>
   );
 };

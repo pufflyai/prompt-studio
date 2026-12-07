@@ -105,8 +105,7 @@ const WindowTabItem = (props: WindowTabItemProps) => {
           <DropIndicator
             data-window-tab-drop={dropEdge}
             orientation="vertical"
-            left={dropEdge === "before" ? "0" : undefined}
-            right={dropEdge === "after" ? "0" : undefined}
+            style={dropEdge === "before" ? { left: 0 } : { right: 0 }}
           />
         ) : null}
       </Tab>

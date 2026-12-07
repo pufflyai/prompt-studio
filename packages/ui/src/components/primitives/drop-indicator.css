@@ -1,0 +1,17 @@
+.pstdio-drop-indicator {
+  position: absolute;
+  z-index: 1;
+  border-radius: var(--pstdio-radius-compact, 2px);
+  background: var(--pstdio-drop);
+  pointer-events: none;
+}
+
+.pstdio-drop-indicator[data-orientation="horizontal"] {
+  inset-inline: 0;
+  block-size: 0.125rem;
+}
+
+.pstdio-drop-indicator[data-orientation="vertical"] {
+  inset-block: 0;
+  inline-size: 0.125rem;
+}

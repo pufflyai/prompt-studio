@@ -38,7 +38,7 @@ export const TimelineItems = (props: ItemsProps) => {
             }}
           >
             {dropTarget?.beforeId === item.id && dropTarget.sectionId === section.id ? (
-              <DropIndicator top="-sm" />
+              <DropIndicator style={{ top: "calc(-1 * var(--pstdio-space-sm))" }} />
             ) : null}
             {item.content}
           </TimelineItemBox>

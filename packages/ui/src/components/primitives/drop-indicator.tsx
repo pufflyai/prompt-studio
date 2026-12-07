@@ -1,16 +1,18 @@
-import { Box, type BoxProps } from "@chakra-ui/react";
+import type { ComponentPropsWithRef } from "react";
+import "./drop-indicator.css";
 
-interface DropIndicatorProps extends BoxProps {
+interface DropIndicatorProps extends ComponentPropsWithRef<"div"> {
   orientation?: "horizontal" | "vertical";
 }
+
 export const DropIndicator = (props: DropIndicatorProps) => {
-  const { orientation = "horizontal", ...rest } = props;
+  const { orientation = "horizontal", className, ...rest } = props;
   return (
-    <Box
+    <div
       aria-hidden
-      layerStyle="dropIndicator"
-      {...(orientation === "vertical" ? { insetY: "0", w: "drop-indicator" } : { insetX: "0", h: "drop-indicator" })}
       {...rest}
+      className={["pstdio-drop-indicator", className].filter(Boolean).join(" ")}
+      data-orientation={orientation}
     />
   );
 };

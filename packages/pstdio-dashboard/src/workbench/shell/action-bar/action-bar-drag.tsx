@@ -123,7 +123,7 @@ export const SortableActionBarItem = (props: SortableActionBarItemProps) => {
     >
       {children}
       {dropEdge ? (
-        <DropIndicator orientation={horizontal ? "vertical" : "horizontal"} {...{ [edges[dropEdge]]: 0 }} />
+        <DropIndicator orientation={horizontal ? "vertical" : "horizontal"} style={{ [edges[dropEdge]]: 0 }} />
       ) : null}
     </div>
   );

@@ -93,15 +93,6 @@ export const layerStyles = defineLayerStyles({
       "&[data-dragging]": { opacity: 0.5 },
     },
   },
-  dropIndicator: {
-    value: {
-      position: "absolute",
-      zIndex: "1",
-      borderRadius: "2xs",
-      bg: "bg.drop",
-      pointerEvents: "none",
-    },
-  },
   tabDropZone: {
     value: {
       _after: {

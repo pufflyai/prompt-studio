@@ -89,7 +89,6 @@ export const sizes = {
   "window-tab-min": { value: sp[800] },
   "mobile-titlebar": { value: "3.25rem" },
   "collection-row": { value: "2.125rem" },
-  "drop-indicator": { value: sp[25] },
   "tree-empty-drop-zone": { value: "1.75rem" },
   "filter-pill": { value: sp[300] },
   "icon-2xs": { value: sp[150] },

@@ -183,11 +183,5 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
 const TabDropIndicator = (props: { drop: ReturnType<typeof useRegionTab>["drop"] }) => {
   const { drop } = props;
   if (!drop) return null;
-  return (
-    <DropIndicator
-      orientation="vertical"
-      left={drop.edge === "before" ? "0" : undefined}
-      right={drop.edge === "after" ? "0" : undefined}
-    />
-  );
+  return <DropIndicator orientation="vertical" style={drop.edge === "before" ? { left: 0 } : { right: 0 }} />;
 };

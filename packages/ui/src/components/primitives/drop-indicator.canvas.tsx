@@ -21,11 +21,11 @@ export default {
 type Story = CanvasFrame<typeof meta>;
 const Horizontal: Story = {
   id: "components-drop-indicator--horizontal",
-  args: { orientation: "horizontal", bottom: "0" },
+  args: { orientation: "horizontal", style: { bottom: 0 } },
 };
 const Vertical: Story = {
   id: "components-drop-indicator--vertical",
-  args: { orientation: "vertical", left: "0" },
+  args: { orientation: "vertical", style: { left: 0 } },
 };
 
 const SurfaceFeedback = () => {
@@ -85,7 +85,7 @@ const SurfaceFeedback = () => {
               height: "calc(var(--ui-spacing) * 6)",
             }}
           >
-            <DropIndicator orientation="horizontal" bottom="0" />
+            <DropIndicator orientation="horizontal" style={{ bottom: 0 }} />
           </div>
           <p>Selected row</p>
           <Box layerStyle={active ? "dropTarget" : undefined}>
