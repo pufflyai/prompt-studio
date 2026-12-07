@@ -111,8 +111,7 @@ const protectIgnoredPaths = async (repo: string, before: string, tree: string) =
     throw new WorkspaceMergeError("The merge would overwrite ignored files in the target checkout.");
 };
 
-// The verification files belong to the real checkout, not the scratch worktree.
-const verificationFileSettings = new Set(["gpg.ssh.allowedsignersfile", "gpg.ssh.revocationfile"]);
+const checkoutFileSettings = new Set(["core.attributesfile", "gpg.ssh.allowedsignersfile", "gpg.ssh.revocationfile"]);
 
 const effectiveMergeSettings = async (repo: string) => {
   const pattern =
@@ -128,7 +127,7 @@ const effectiveMergeSettings = async (repo: string) => {
       if (split < 0) return [entry, "true"] as const;
       const key = entry.slice(0, split);
       const value = entry.slice(split + 1);
-      if (!value || !verificationFileSettings.has(key.toLowerCase())) return [key, value] as const;
+      if (!value || !checkoutFileSettings.has(key.toLowerCase())) return [key, value] as const;
       return [key, resolve(repo, await git(repo, ["config", "--path", "--get", key]))] as const;
     }),
   );
@@ -273,12 +272,10 @@ const restoreStagedSquash = async (repo: string, before: string, stagedTree?: st
   await protectIgnoredPaths(repo, hookTree, before);
   // A hook can stage its own edits in the private index before rejecting the commit.
   // Git's two-tree reset then protects changes that were never staged by the merge.
-  if (hookTree !== stagedTree) {
-    await git(repo, ["read-tree", "-m", "-i", stagedTree, hookTree]);
-    await git(repo, ["update-index", "--refresh"]).catch((error: unknown) => {
-      if (!(error instanceof GitError) || error.exitCode !== 1) throw error;
-    });
-  }
+  if (hookTree !== stagedTree) await git(repo, ["read-tree", "-m", "-i", stagedTree, hookTree]);
+  await git(repo, ["update-index", "--refresh"]).catch((error: unknown) => {
+    if (!(error instanceof GitError) || error.exitCode !== 1) throw error;
+  });
   await git(repo, ["read-tree", "-m", "-u", hookTree, before]);
 };
 
@@ -335,13 +332,12 @@ export const mergeWorkspaceCommit = async (
       throw new WorkspaceMergeError(
         "The target index changed during the merge. Inspect staged changes before retrying.",
       );
-    // Advance the named target only while its captured parent still matches.
+    // Publish the commit only after the index reflects changes staged by hooks.
+    if (candidate.tree !== stagedTree) {
+      await git(repo, ["read-tree", "-m", "-i", stagedTree, candidate.tree]);
+      stagedTree = candidate.tree;
+    }
     await git(repo, ["update-ref", "--no-deref", "-m", `commit: ${subject}`, targetRef, commitSha, before]);
-    if (
-      candidate.tree !== stagedTree &&
-      (await git(repo, ["symbolic-ref", "HEAD"]).catch(() => undefined)) === targetRef
-    )
-      await git(repo, ["read-tree", "-m", stagedTree, candidate.tree]);
   } catch (error) {
     if (commitSha && (await workspaceMergeOnTarget(repo, { ...prepared, commitSha })))
       return { ...prepared, commitSha };

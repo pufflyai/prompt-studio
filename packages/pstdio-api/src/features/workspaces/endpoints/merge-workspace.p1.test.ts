@@ -9,6 +9,7 @@ import { git } from "pstdio-wt";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { enableGitWorkspaceProvider } from "../../../test-utils/git-workspace-provider.fixture";
 import { mergeWorkspaceCommit } from "../workspace-merge-git";
+import { workspaceMergeSnapshotSchema } from "../workspace-merge-receipts";
 
 let root: string;
 let handle: Awaited<ReturnType<typeof createTestApp>>;
@@ -321,6 +322,60 @@ test("does not commit to another branch when a Git hook switches the checkout", 
   expect(await git(repo, ["rev-parse", "release"])).toBe(before);
 });
 
+test("replays the commit if the process stops after Git updates the ref but before it returns the SHA", async () => {
+  const { repo, workspace } = await newWorkspace("interrupted-merge-process");
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+  const marker = join(repo, ".git", "merge-post-commit-entered");
+  const release = join(repo, ".git", "merge-post-commit-release");
+  await writeFile(
+    join(repo, ".git", "hooks", "post-commit"),
+    "#!/bin/sh\ngit rev-parse HEAD > .git/merge-post-commit-entered\nwhile [ ! -f .git/merge-post-commit-release ]; do sleep 0.05; done\n",
+    { mode: 0o755 },
+  );
+  const stored = await handle.deps.workspaceService.get(workspace.id);
+  const input = {
+    repo,
+    worktreePath: workspace.root_path,
+    workspace: workspaceMergeSnapshotSchema.parse({ ...stored, anchors_json: stored?.anchors_json ?? [] }),
+  };
+  const gitModule = new URL("../workspace-merge-git.ts", import.meta.url).href;
+  const receiptModule = new URL("../workspace-merge-receipts.ts", import.meta.url).href;
+  const command = `
+    import { mergeWorkspaceCommit } from ${JSON.stringify(gitModule)};
+    import { createWorkspaceMergeReceipts } from ${JSON.stringify(receiptModule)};
+    const input = ${JSON.stringify(input)};
+    const receipts = createWorkspaceMergeReceipts(${JSON.stringify(join(root, "storage"))});
+    await mergeWorkspaceCommit(input.repo, input.workspace.branch, input.workspace.workspace_shorthand, {
+      prepare: (merge) => receipts.prepare({ ...input, ...merge }),
+      prepareCommit: (merge) => receipts.prepareCommit({ ...input, ...merge }),
+      discard: (operation, sha) => receipts.remove(input.workspace.project_id, operation, sha),
+    });
+  `;
+  const child = Bun.spawn([process.execPath, "-e", command], { stdout: "ignore", stderr: "inherit" });
+  try {
+    const deadline = Date.now() + 8_000;
+    while (!existsSync(marker) && !child.killed && child.exitCode === null && Date.now() < deadline)
+      await Bun.sleep(20);
+    const commitSha = (await readFile(marker, "utf8")).trim();
+    expect(commitSha).toBe(await git(repo, ["rev-parse", "HEAD"]));
+    expect(child.exitCode).toBeNull();
+    child.kill("SIGKILL");
+    expect(await child.exited).not.toBe(0);
+
+    const replay = await post(`/workspaces/${workspace.id}/merge`, { replayCommit: commitSha });
+
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toMatchObject({ commitSha, sourceSha, event: { status: "succeeded" } });
+  } finally {
+    await writeFile(release, "");
+    if (child.exitCode === null) child.kill();
+    await child.exited;
+  }
+}, 20_000);
+
 test("replays a commit when Git advanced the target before receipt finalization", async () => {
   const { repo, workspace } = await newWorkspace("merge-finalization");
   await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
@@ -424,7 +479,16 @@ test("includes the files staged by a post-merge hook in the squash commit", asyn
     { mode: 0o755 },
   );
 
+  await writeFile(
+    join(repo, hooks, "reference-transaction"),
+    '#!/bin/sh\nif [ "$1" = committed ]; then : > .git/index.lock; fi\n',
+    { mode: 0o755 },
+  );
+
   const response = await post(`/workspaces/${workspace.id}/merge`, {});
+  const lock = join(repo, ".git", "index.lock");
+  expect(existsSync(lock)).toBe(true);
+  await rm(lock);
 
   expect(response.status).toBe(200);
   expect(await git(repo, ["show", "HEAD:generated.txt"])).toBe("generated");
@@ -486,6 +550,32 @@ test("preserves ignored files written while validating the generated workspace c
   } finally {
     handle.deps.workspaceService.getDefault = originalGetDefault;
   }
+});
+
+test.each([
+  "--assume-unchanged",
+  "--skip-worktree",
+])("preserves tracked drafts that Git hides from status (%s)", async (flag) => {
+  const { repo, workspace } = await newWorkspace(`hidden-draft-${flag}`);
+  await writeFile(join(workspace.root_path, "merge.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+  await git(workspace.root_path, ["update-index", flag, "file.txt"]);
+  const draft = join(workspace.root_path, "file.txt");
+  await writeFile(draft, "Keep this draft\n");
+  expect(await git(workspace.root_path, ["status", "--porcelain"])).toBe("");
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    commitSha: await git(repo, ["rev-parse", "HEAD"]),
+    sourceSha,
+    cleanup: { status: "failed", error: "Git hides tracked workspace files from change detection." },
+  });
+  expect(await readFile(draft, "utf8")).toBe("Keep this draft\n");
+  expect(await git(repo, ["rev-parse", workspace.branch])).toBe(sourceSha);
 });
 
 test("keeps ignored files during guarded cleanup", async () => {
@@ -569,6 +659,36 @@ test.each([
   expect(await readFile(join(repo, localPath), "utf8")).toBe("Keep this local file");
 });
 
+test("reports a retained branch without leaving a ready workspace after checkout removal", async () => {
+  const { repo, workspace } = await newWorkspace("blocked-branch-cleanup");
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+  await writeFile(
+    join(repo, ".git", "hooks", "reference-transaction"),
+    `#!/bin/sh
+[ "$1" = prepared ] || exit 0
+while read -r old new ref; do
+  [ "$ref" != "refs/heads/${workspace.branch}" ] || exit 1
+done
+`,
+    { mode: 0o755 },
+  );
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    cleanup: { status: "failed", error: expect.stringContaining("workspace branch was retained") },
+    event: { status: "succeeded" },
+    commitSha: await git(repo, ["rev-parse", "HEAD"]),
+  });
+  expect(existsSync(workspace.root_path)).toBe(false);
+  expect((await handle.deps.workspaceService.get(workspace.id))?.deleted_at).toBeTruthy();
+  expect(await git(repo, ["rev-parse", workspace.branch])).toBe(sourceSha);
+});
+
 test("fences source deletion against a concurrent target ref update", async () => {
   const { repo, workspace } = await newWorkspace("guarded-source-delete");
   const originalTarget = await git(repo, ["rev-parse", "HEAD"]);
@@ -600,11 +720,17 @@ done
   expect(await readFile(join(repo, ".git", "rewind-result"), "utf8")).not.toBe("0");
 });
 
-test("uses the repository's local attributes and custom merge driver", async () => {
-  const { repo, workspace } = await newWorkspace("merge-driver");
+test.each([
+  ".git/info/attributes",
+  ".git/repo-attributes",
+])("uses the repository's local attributes from %s with a custom merge driver", async (attributes) => {
+  const { repo, workspace } = await newWorkspace(
+    attributes.endsWith("repo-attributes") ? "config-attrs" : "info-attrs",
+  );
   await git(repo, ["config", "branch.main.mergeOptions", "--no-edit"]);
   await git(repo, ["config", "merge.keep-local.driver", "true"]);
-  await writeFile(join(repo, ".git", "info", "attributes"), "file.txt merge=keep-local\n");
+  if (attributes.endsWith("repo-attributes")) await git(repo, ["config", "core.attributesFile", attributes]);
+  await writeFile(join(repo, attributes), "file.txt merge=keep-local\n");
   await writeFile(join(repo, "file.txt"), "target\n");
   await git(repo, ["add", "file.txt"]);
   await git(repo, ["commit", "-m", "Target change"]);

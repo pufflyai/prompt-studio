@@ -3,7 +3,7 @@ import { gitEvents } from "pstdio-api-contracts/extension-kernel";
 import { fireExtensionEvent } from "../extensions/extension-event-runtime";
 import type { WorkspaceMergeRouteDeps } from "./deps";
 import { deleteWorkspace } from "./workspace-deletion";
-import { removeMergedWorktree } from "./workspace-merge-cleanup";
+import { removeMergedBranch, removeMergedWorktree } from "./workspace-merge-cleanup";
 import {
   mergeWorkspaceCommit,
   serializeRepositoryMerge,
@@ -99,13 +99,21 @@ export const mergeWorkspace = async (deps: WorkspaceMergeRouteDeps, initial: Wor
     };
   }
   const cleanup = deleteAfter
-    ? await effect(() =>
-        deleteWorkspace(deps, workspace, {
+    ? await effect(async () => {
+        await deleteWorkspace(deps, workspace, {
           preserveMergedWork: true,
           deleteProviderBackedWorkspace: (cleanupDeps, current) =>
             removeMergedWorktree(cleanupDeps, current, { ...recorded, workspace, branch, worktreePath }),
-        }),
-      )
+        });
+        try {
+          await removeMergedBranch({ ...recorded, branch });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          throw new Error(`The checkout was removed, but the workspace branch was retained. ${message}`, {
+            cause: error,
+          });
+        }
+      })
     : { status: "skipped" as const };
 
   const event = (await workspaceMergeOnTarget(repo, recorded))
