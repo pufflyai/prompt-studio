@@ -7,6 +7,8 @@ const selectTabAction = async (page: Page, tab: Locator, action: string) => {
   await selectMenuAction(page, action);
 };
 
+const tabPlacement = (tab: Locator) => tab.locator("xpath=ancestor::*[@data-workbench-tab][1]");
+
 export const verifyPackagedDocumentState = async (page: Page, origin: string, projectId: string) => {
   const resource = `pstdio://extension-resource/document/layout?extensionId=test.document&projectId=${projectId}`;
   const url = (document: string, route = "document-layout", section?: string) => {
@@ -35,7 +37,7 @@ export const verifyPackagedDocumentState = async (page: Page, origin: string, pr
   await navigate("a", "document-layout", "second");
   await expect(section).toHaveText("second");
   await optional.focus();
-  await optional.getByRole("button", { name: "Close Optional panel", exact: true }).click();
+  await tabPlacement(optional).getByRole("button", { name: "Close Optional panel", exact: true }).click();
   await expect(optional).toHaveCount(0);
   await navigate("a", "document-layout", "first");
   await expect(section).toHaveText("first");
@@ -54,7 +56,7 @@ export const verifyPackagedDocumentState = async (page: Page, origin: string, pr
   await expect(optional).toBeVisible();
   await page.goto(url("a", "document-preview"));
   await expect(optional).toBeVisible();
-  const placement = optional.locator("xpath=ancestor::*[@data-workbench-tab]");
+  const placement = tabPlacement(optional);
   const a = (await placement.getAttribute("data-workbench-tab")) ?? "";
   expect(a).not.toBe("");
   await navigate("b", "document-preview");
@@ -85,7 +87,7 @@ export const verifyPackagedDocumentState = async (page: Page, origin: string, pr
   await expect(foreign).toHaveCSS("font-style", "italic");
   await selectTabAction(page, foreign, "Pin tab");
   await expect(foreign).toHaveCSS("font-style", "normal");
-  await foreign.getByRole("button", { name: "Close Optional panel", exact: true }).click();
+  await tabPlacement(foreign).getByRole("button", { name: "Close Optional panel", exact: true }).click();
   await expect(foreign).toHaveCount(0);
   await expect(main.locator(`[data-workbench-tab=${JSON.stringify(b)}]`)).toBeVisible();
   await expect(page).toHaveURL(url("b", "document-preview"));
@@ -104,7 +106,7 @@ export const verifyPackagedDocumentState = async (page: Page, origin: string, pr
   await selectTabAction(page, side, "Move to Main");
   await expect(optional).toBeVisible();
   await optional.focus();
-  await optional.getByRole("button", { name: "Close Optional panel", exact: true }).click();
+  await tabPlacement(optional).getByRole("button", { name: "Close Optional panel", exact: true }).click();
   await expect(optional).toHaveCount(0);
   const fallbackA = await fallback.getAttribute("data-workbench-instance");
   expect(fallbackA).not.toBeNull();
