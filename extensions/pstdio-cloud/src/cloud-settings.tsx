@@ -1,12 +1,13 @@
-import { Input, Stack, Text } from "@chakra-ui/react";
 import type { AccountDevice, AccountSignInProvider } from "@pstdio/sdk/extensions";
-import { AlertMessage, DeleteConfirmationModal, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { Input } from "@ui-sdk/react/input";
 import { type ReactNode, useState } from "react";
 import { AccountSignInActions, AccountSignInNotice } from "./account-sign-in-actions";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
 import { CloudIcon, CloudLabel } from "./cloud-label";
+import { CloudScroll } from "./cloud-scroll";
+import { ConfirmLocal } from "./confirm-local";
 import { useCloud } from "./use-cloud";
 import { useProjectSync } from "./use-project-sync";
 
@@ -15,7 +16,7 @@ const SectionTitle = (props: { icon: string; children: ReactNode }) => {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
       <CloudIcon name={icon} />
-      <Text textStyle="label/M/medium">{children}</Text>
+      <h2>{children}</h2>
     </div>
   );
 };
@@ -63,7 +64,7 @@ const DeviceRow = (props: { device: AccountDevice; onChange: () => void }) => {
         >
           {renaming ? (
             <Input
-              size="sm"
+              data-size="sm"
               aria-label={t("devices.name", "Device name")}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
@@ -71,9 +72,7 @@ const DeviceRow = (props: { device: AccountDevice; onChange: () => void }) => {
           ) : (
             <p>{device.name}</p>
           )}
-          <Text textStyle="label/S/regular" color="fg.muted">
-            {presence}
-          </Text>
+          <p className="cloud-label-muted">{presence}</p>
         </div>
         <Button
           size="sm"
@@ -123,62 +122,56 @@ const ProjectSync = (props: {
   const { local, shown, syncing, error, clearError, sync, makeLocal } = useProjectSync(projectId, data, refresh);
   return (
     <>
-      <SimpleCard>
-        <SimpleCardBody>
+      <section className="cloud-card">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)", position: "relative" }}>
           <div
-            style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)", position: "relative" }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--pstdio-space-md, 0.5rem)",
+              justifyContent: "space-between",
+            }}
           >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "var(--pstdio-space-md, 0.5rem)",
-                justifyContent: "space-between",
-              }}
-            >
-              <SectionTitle icon="folder">{t("project.title", "This project")}</SectionTitle>
-              <CloudLabel data={shown} online={online} />
-            </div>
-            {local && (
-              <>
-                <Text textStyle="paragraph/S/regular" color="fg.muted">
-                  {t(
-                    "project.merge",
-                    "Syncing again merges the copies. Where both copies changed the same thing, one change is kept.",
-                  )}
-                </Text>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  alignSelf="flex-start"
-                  loading={syncing}
-                  disabled={busy || syncing}
-                  onClick={() => void sync()}
-                >
-                  <CloudIcon name="cloud-upload" />
-                  {t("project.sync", "Sync with Cloud")}
-                </Button>
-              </>
-            )}
+            <SectionTitle icon="folder">{t("project.title", "This project")}</SectionTitle>
+            <CloudLabel data={shown} online={online} />
           </div>
-        </SimpleCardBody>
-      </SimpleCard>
+          {local && (
+            <>
+              <p className="cloud-copy-muted">
+                {t(
+                  "project.merge",
+                  "Syncing again merges the copies. Where both copies changed the same thing, one change is kept.",
+                )}
+              </p>
+              <Button
+                size="sm"
+                variant="primary"
+                style={{ alignSelf: "flex-start" }}
+                loading={syncing}
+                disabled={busy || syncing}
+                onClick={() => void sync()}
+              >
+                <CloudIcon name="cloud-upload" />
+                {t("project.sync", "Sync with Cloud")}
+              </Button>
+            </>
+          )}
+        </div>
+      </section>
       {!local && (
-        <AlertMessage
-          status="warning"
-          title={t("project.makeLocal", "Make this project local")}
-          endElement={
-            <Button size="2xs" variant="ghost" disabled={busy || syncing} onClick={() => setConfirming(true)}>
-              <CloudIcon name="cloud-off" />
-              {t("project.makeLocalButton", "Make local")}
-            </Button>
-          }
-        >
-          {t("project.localEffect", "Syncing stops on all devices. Each device keeps its copy.")}
-        </AlertMessage>
+        <div className="cloud-warning">
+          <div>
+            <h2>{t("project.makeLocal", "Make this project local")}</h2>
+            <p>{t("project.localEffect", "Syncing stops on all devices. Each device keeps its copy.")}</p>
+          </div>
+          <Button size="2xs" variant="ghost" disabled={busy || syncing} onClick={() => setConfirming(true)}>
+            <CloudIcon name="cloud-off" />
+            {t("project.makeLocalButton", "Make local")}
+          </Button>
+        </div>
       )}
       {error && <CloudError inline message={error} onClose={clearError} />}
-      <DeleteConfirmationModal
+      <ConfirmLocal
         open={confirming}
         onClose={() => setConfirming(false)}
         headline={t("project.confirmLocal", "Make this project local?")}
@@ -187,7 +180,7 @@ const ProjectSync = (props: {
           "project.confirmEffect",
           "Syncing stops on all devices. Each device keeps its copy. Syncing again merges the copies; where both copies changed the same thing, one change is kept.",
         )}
-        onDelete={makeLocal}
+        onConfirm={makeLocal}
       />
     </>
   );
@@ -231,9 +224,9 @@ export const CloudSettings = (props: { projectId?: string }) => {
   if (earlyAccess) accessLabel = t("access.enabled", "Early access enabled");
   if (account?.features === null) accessLabel = t("access.loading", "Checking Cloud access…");
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>
-      <ScrollArea flex="1" minH="0">
-        <Stack gap="md" px="lg" pb="lg" maxW="3xl" w="full" mx="auto" position="relative">
+    <div className="cloud-settings">
+      <CloudScroll>
+        <div className="cloud-settings-body">
           {error && (
             <CloudError
               message={error}
@@ -244,104 +237,96 @@ export const CloudSettings = (props: { projectId?: string }) => {
               }
             />
           )}
-          <SimpleCard>
-            <SimpleCardBody>
+          <section className="cloud-card">
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--pstdio-space-lg)",
+                position: "relative",
+              }}
+            >
+              <SectionTitle icon="user-round">{t("account.title", "Account")}</SectionTitle>
               <div
                 style={{
                   display: "flex",
-                  flexDirection: "column",
-                  gap: "var(--pstdio-space-lg)",
-                  position: "relative",
+                  alignItems: "center",
+                  gap: "var(--pstdio-space-md, 0.5rem)",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
                 }}
               >
-                <SectionTitle icon="user-round">{t("account.title", "Account")}</SectionTitle>
+                <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
+                  <p>
+                    {account?.signInRequired
+                      ? t("status.signInAgain", "Sign in again")
+                      : (account?.login?.email ??
+                        (account?.login ? t("status.signedIn", "Signed in") : t("account.signedOut", "Not signed in")))}
+                  </p>
+                  {data?.signingIn && <CloudLabel data={data} online={online} />}
+                </div>
+                {signingOut && !data?.signingIn ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    loading={busy === "account"}
+                    disabled={!!busy}
+                    onClick={() => void run("account", () => client.account.logout())}
+                  >
+                    <CloudIcon name="log-out" />
+                    {t("account.signOut", "Sign out")}
+                  </Button>
+                ) : (
+                  <AccountSignInActions
+                    pending={!!data?.signingIn}
+                    disabled={!data}
+                    busy={!!busy}
+                    signIn={(provider) => void run("account", () => signIn(provider))}
+                    cancel={() => void run("account", cancelSignIn)}
+                  />
+                )}
+              </div>
+              <AccountSignInNotice
+                actionError={actionError?.section === "account" ? actionError.message : undefined}
+                attempt={busy || signingOut ? undefined : account?.loginAttempt}
+              />
+            </div>
+          </section>
+          {account?.login && (
+            <section className="cloud-card">
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
+                <SectionTitle icon="shield-check">{t("access.title", "Cloud access")}</SectionTitle>
                 <div
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: "var(--pstdio-space-md, 0.5rem)",
-                    justifyContent: "space-between",
-                    flexWrap: "wrap",
+                    gap: "var(--pstdio-space-md)",
+                    color: "var(--ui-muted-foreground)",
                   }}
                 >
-                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
-                    <p>
-                      {account?.signInRequired
-                        ? t("status.signInAgain", "Sign in again")
-                        : (account?.login?.email ??
-                          (account?.login
-                            ? t("status.signedIn", "Signed in")
-                            : t("account.signedOut", "Not signed in")))}
-                    </p>
-                    {data?.signingIn && <CloudLabel data={data} online={online} />}
-                  </div>
-                  {signingOut && !data?.signingIn ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      loading={busy === "account"}
-                      disabled={!!busy}
-                      onClick={() => void run("account", () => client.account.logout())}
-                    >
-                      <CloudIcon name="log-out" />
-                      {t("account.signOut", "Sign out")}
-                    </Button>
-                  ) : (
-                    <AccountSignInActions
-                      pending={!!data?.signingIn}
-                      disabled={!data}
-                      busy={!!busy}
-                      signIn={(provider) => void run("account", () => signIn(provider))}
-                      cancel={() => void run("account", cancelSignIn)}
-                    />
-                  )}
+                  <CloudIcon name={earlyAccess ? "circle-check" : "cloud"} />
+                  <p>{accessLabel}</p>
                 </div>
-                <AccountSignInNotice
-                  actionError={actionError?.section === "account" ? actionError.message : undefined}
-                  attempt={busy || signingOut ? undefined : account?.loginAttempt}
-                />
               </div>
-            </SimpleCardBody>
-          </SimpleCard>
-          {account?.login && (
-            <SimpleCard>
-              <SimpleCardBody>
-                <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
-                  <SectionTitle icon="shield-check">{t("access.title", "Cloud access")}</SectionTitle>
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "var(--pstdio-space-md)",
-                      color: "var(--ui-muted-foreground)",
-                    }}
-                  >
-                    <CloudIcon name={earlyAccess ? "circle-check" : "cloud"} />
-                    <p>{accessLabel}</p>
-                  </div>
-                </div>
-              </SimpleCardBody>
-            </SimpleCard>
+            </section>
           )}
           {account?.login && data && (
             <>
-              <SimpleCard>
-                <SimpleCardBody>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
-                    <SectionTitle icon="monitor">{t("devices.yours", "Your devices")}</SectionTitle>
-                    {data.devices.map((device) => (
-                      <DeviceRow key={device.id} device={device} onChange={refresh} />
-                    ))}
-                  </div>
-                </SimpleCardBody>
-              </SimpleCard>
+              <section className="cloud-card">
+                <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
+                  <SectionTitle icon="monitor">{t("devices.yours", "Your devices")}</SectionTitle>
+                  {data.devices.map((device) => (
+                    <DeviceRow key={device.id} device={device} onChange={refresh} />
+                  ))}
+                </div>
+              </section>
               {earlyAccess && projectId && (
                 <ProjectSync projectId={projectId} data={data} online={online} refresh={refresh} busy={!!busy} />
               )}
             </>
           )}
-        </Stack>
-      </ScrollArea>
+        </div>
+      </CloudScroll>
     </div>
   );
 };

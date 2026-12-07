@@ -1,7 +1,6 @@
-import "@pstdio/ui/style.css";
+import "./cloud.css";
 import { createWebviewClient, defineExtensionView, type WebviewHostProps } from "@pstdio/sdk/extensions";
 import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { Activity, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Button } from "./button";
@@ -16,7 +15,7 @@ const Status = (props: { projectId?: string }) => {
   const { projectId } = props;
   const { data, online, error } = useCloud(projectId, false);
   return (
-    <Button variant="ghost-static" size="xs" tabIndex={-1} h="100dvh" data-testid="cloud-status-item">
+    <Button variant="ghost-static" size="xs" tabIndex={-1} style={{ height: "100dvh" }} data-testid="cloud-status-item">
       <CloudLabel data={data} online={online} error={error} />
     </Button>
   );
@@ -33,11 +32,11 @@ export const cloudView = (screen: "status" | "details" | "settings") =>
         if (screen === "details") content = <CloudDetails key={projectId} projectId={projectId} />;
         if (screen === "settings") content = <CloudSettings key={projectId} projectId={projectId} />;
         return (
-          <ChakraProvider value={psTheme}>
-            <CloudContext value={{ client, t: context.t }}>
+          <CloudContext value={{ client, t: context.t }}>
+            <div className="cloud-view">
               <Activity mode={visible ? "visible" : "hidden"}>{content}</Activity>
-            </CloudContext>
-          </ChakraProvider>
+            </div>
+          </CloudContext>
         );
       };
       const root = createRoot(context.mount);

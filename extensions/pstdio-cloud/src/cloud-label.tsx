@@ -1,14 +1,54 @@
-import { HStack, Icon, Text } from "@chakra-ui/react";
-import { resolveIconComponent } from "@pstdio/ui";
+import {
+  Check,
+  CircleCheck,
+  Clock,
+  Cloud,
+  CloudDownload,
+  CloudOff,
+  CloudUpload,
+  Folder,
+  Laptop,
+  LogOut,
+  Monitor,
+  Pencil,
+  Settings,
+  ShieldCheck,
+  Trash2,
+  TriangleAlert,
+  UserRound,
+  UserRoundKey,
+  WifiOff,
+} from "lucide-react";
 import { useCloudContext } from "./cloud-context";
 import { cloudStatus } from "./status";
 import type { useCloud } from "./use-cloud";
 
-export const CloudIcon = (props: { name: string; compact?: boolean; color?: string }) => {
-  const { name, color } = props;
-  return (
-    <Icon as={resolveIconComponent(name)} boxSize={props.compact ? "3.5" : "4"} color={color} aria-hidden="true" />
-  );
+const icons = {
+  check: Check,
+  "circle-check": CircleCheck,
+  clock: Clock,
+  cloud: Cloud,
+  "cloud-download": CloudDownload,
+  "cloud-off": CloudOff,
+  "cloud-upload": CloudUpload,
+  folder: Folder,
+  laptop: Laptop,
+  "log-out": LogOut,
+  monitor: Monitor,
+  pencil: Pencil,
+  settings: Settings,
+  "shield-check": ShieldCheck,
+  "trash-2": Trash2,
+  "triangle-alert": TriangleAlert,
+  "user-round": UserRound,
+  "user-round-key": UserRoundKey,
+  "wifi-off": WifiOff,
+};
+
+export const CloudIcon = (props: { name: string; compact?: boolean; tone?: "muted" | "success" | "warning" }) => {
+  const { name, compact, tone } = props;
+  const Icon = icons[name as keyof typeof icons] ?? Cloud;
+  return <Icon size={compact ? 14 : 16} className="cloud-icon" data-tone={tone} aria-hidden />;
 };
 
 const CloudStatusIcon = (props: { status: ReturnType<typeof cloudStatus>; error?: string }) => {
@@ -71,16 +111,12 @@ export const CloudLabel = (props: { data: ReturnType<typeof useCloud>["data"]; o
         break;
     }
   }
-  const warning = error || status?.warning;
-  let color = "fg.muted";
-  if (status?.success) color = "fg.success";
-  if (warning) color = "fg.warning";
+  let tone = status?.success ? "success" : "muted";
+  if (error || status?.warning) tone = "warning";
   return (
-    <HStack gap="xs" color={color} title={error}>
+    <span className="cloud-status-label" data-tone={tone} title={error}>
       <CloudStatusIcon status={status} error={error} />
-      <Text textStyle="label/XS" whiteSpace="nowrap">
-        {label}
-      </Text>
-    </HStack>
+      {label}
+    </span>
   );
 };

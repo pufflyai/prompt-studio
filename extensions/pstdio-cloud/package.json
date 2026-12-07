@@ -19,13 +19,15 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "@chakra-ui/react": "^3.0.0",
-    "@emotion/react": "^11.0.0",
+    "@fontsource/inter": "^5.2.8",
+    "@fontsource/onest": "^5.2.8",
     "@pstdio/sdk": "0.49.0-preview.sha-4ce70b96c2387b861f9ccdf5fb421826357366ce",
-    "@pstdio/ui": "0.49.0-preview.sha-4ce70b96c2387b861f9ccdf5fb421826357366ce",
+    "@tanstack/react-query": "^5.90.21",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/react": "0.1.0-beta.24",
+    "lucide-react": "^0.564.0",
     "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "@tanstack/react-query": "^5.90.21"
+    "react-dom": "19.2.4"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

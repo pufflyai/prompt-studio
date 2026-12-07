@@ -1,7 +1,5 @@
-import { Text } from "@chakra-ui/react";
 import type { AccountSignInProvider } from "@pstdio/sdk/extensions";
 import { createWebviewClient } from "@pstdio/sdk/extensions";
-import { SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useState } from "react";
 import { AccountSignInActions, AccountSignInNotice } from "./account-sign-in-actions";
 import { CloudContext } from "./cloud-context";
@@ -23,41 +21,37 @@ export const AccountSignIn = () => {
   const [failed, setFailed] = useState(false);
   return (
     <CloudContext value={{ client, t: (key, fallback = key) => fallback }}>
-      <SimpleCard>
-        <SimpleCardBody>
-          <div
-            style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)", position: "relative" }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
-              <CloudIcon name="user-round" />
-              <Text textStyle="label/M/medium">Account</Text>
-            </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "var(--pstdio-space-md, 0.5rem)",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-              }}
-            >
-              <p>{provider ? "Waiting for sign-in…" : "Not signed in"}</p>
-              <AccountSignInActions
-                pending={!!provider}
-                signIn={(selected) => {
-                  setFailed(false);
-                  setProvider(selected);
-                }}
-                cancel={() => {
-                  setProvider(undefined);
-                  setFailed(true);
-                }}
-              />
-            </div>
-            <AccountSignInNotice attempt={failed ? { id: "cancelled", status: "failed" } : undefined} />
+      <section className="cloud-card">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)", position: "relative" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
+            <CloudIcon name="user-round" />
+            <h2>Account</h2>
           </div>
-        </SimpleCardBody>
-      </SimpleCard>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--pstdio-space-md, 0.5rem)",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+            }}
+          >
+            <p>{provider ? "Waiting for sign-in…" : "Not signed in"}</p>
+            <AccountSignInActions
+              pending={!!provider}
+              signIn={(selected) => {
+                setFailed(false);
+                setProvider(selected);
+              }}
+              cancel={() => {
+                setProvider(undefined);
+                setFailed(true);
+              }}
+            />
+          </div>
+          <AccountSignInNotice attempt={failed ? { id: "cancelled", status: "failed" } : undefined} />
+        </div>
+      </section>
     </CloudContext>
   );
 };

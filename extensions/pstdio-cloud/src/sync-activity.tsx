@@ -1,7 +1,8 @@
-import { Box, Progress as ProgressBar, Spinner, Text } from "@chakra-ui/react";
 import type { ProjectSyncFile, ProjectSyncSource, ProjectSyncStatus } from "@pstdio/sdk/extensions";
-import { TreeList, type TreeListNode } from "@pstdio/ui";
-import { useState } from "react";
+import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/react/progress";
+import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
+import { ChevronDown, LoaderCircle } from "lucide-react";
+import type { ReactNode } from "react";
 import { useCloudContext } from "./cloud-context";
 import { CloudIcon } from "./cloud-label";
 import { syncPhaseLabel } from "./sync-phase";
@@ -23,14 +24,53 @@ export const syncProgress = (sync: ProjectSyncStatus) => {
   );
 };
 
-// Ark names the bar by its percentage.
 export const SyncProgress = (props: { sync: ProjectSyncStatus }) => {
+  const { t } = useCloudContext();
+  const value = syncProgress(props.sync);
   return (
-    <ProgressBar.Root size="xs" value={syncProgress(props.sync)}>
-      <ProgressBar.Track>
-        <ProgressBar.Range />
-      </ProgressBar.Track>
-    </ProgressBar.Root>
+    <Progress
+      className="cloud-sync-progress"
+      value={value}
+      aria-label={value == null ? t("status.syncing", "Syncing…") : `${value}%`}
+    >
+      <ProgressTrack>
+        <ProgressIndicator />
+      </ProgressTrack>
+    </Progress>
+  );
+};
+
+interface SyncTreeNode {
+  id: string;
+  label: string;
+  icon: ReactNode;
+  tooltip: string;
+  progress?: string;
+  children?: SyncTreeNode[];
+}
+
+const SyncTreeRow = ({ node }: { node: SyncTreeNode }) => {
+  const branch = Boolean(node.children?.length);
+  return (
+    <TreeItem value={node.id} branch={branch}>
+      <TreeItemLabel title={node.tooltip} className="cloud-sync-row">
+        {branch ? (
+          <TreeItemIndicator>
+            <ChevronDown size={12} aria-hidden />
+          </TreeItemIndicator>
+        ) : null}
+        {node.icon}
+        <span className="cloud-sync-name">{node.label}</span>
+        {node.progress ? <span className="cloud-label-muted">{node.progress}</span> : null}
+      </TreeItemLabel>
+      {branch ? (
+        <TreeGroup>
+          {node.children?.map((child) => (
+            <SyncTreeRow key={child.id} node={child} />
+          ))}
+        </TreeGroup>
+      ) : null}
+    </TreeItem>
   );
 };
 
@@ -38,50 +78,43 @@ type Translate = ReturnType<typeof useCloudContext>["t"];
 
 const sourceIcon = (source: ProjectSyncSource) => {
   if (!source.connected) return <CloudIcon name="wifi-off" />;
-  if (source.error) return <CloudIcon name="triangle-alert" color="fg.warning" />;
-  if (source.busy || !source.downloaded) return <Spinner size="xs" />;
-  return <CloudIcon name="circle-check" color="fg.success" />;
+  if (source.error) return <CloudIcon name="triangle-alert" tone="warning" />;
+  if (source.busy || !source.downloaded) return <LoaderCircle className="cloud-spinner" size={16} aria-hidden />;
+  return <CloudIcon name="circle-check" tone="success" />;
 };
 
-const Progress = (props: { value: string }) => (
-  <Text textStyle="label/S/regular" color="fg.muted">
-    {props.value}
-  </Text>
-);
-
 // States show as icons; their words stay in the row's tooltip. Only progress numbers are written out.
-const fileNode = (t: Translate, sourceId: string, file: ProjectSyncFile): TreeListNode => {
+const fileNode = (t: Translate, sourceId: string, file: ProjectSyncFile): SyncTreeNode => {
   const name = file.name ?? t("activity.unnamedFile", "File (name unavailable)");
   const direction =
     file.direction === "download"
       ? t("activity.download", "Cloud → This device")
       : t("activity.upload", "This device → Cloud");
   const percentLabel = file.totalBytes ? `${percent(file.completedBytes, file.totalBytes)}%` : "";
-  let icon = <CloudIcon name={file.direction === "download" ? "cloud-download" : "cloud-upload"} color="fg.muted" />;
+  let icon = <CloudIcon name={file.direction === "download" ? "cloud-download" : "cloud-upload"} tone="muted" />;
   let state = percentLabel;
   if (file.status === "queued") {
-    icon = <CloudIcon name="clock" color="fg.muted" />;
+    icon = <CloudIcon name="clock" tone="muted" />;
     state = t("activity.file.queued", "Queued");
   }
   if (file.status === "completed") {
-    icon = <CloudIcon name="circle-check" color="fg.success" />;
+    icon = <CloudIcon name="circle-check" tone="success" />;
     state = t("activity.file.completed", "Completed");
   }
   if (file.status === "failed") {
-    icon = <CloudIcon name="triangle-alert" color="fg.warning" />;
+    icon = <CloudIcon name="triangle-alert" tone="warning" />;
     state = t("activity.file.failed", "Failed");
   }
   return {
     id: `${sourceId}:${file.id}`,
     label: name,
-    rowVariant: "file",
     icon,
     tooltip: [name, direction, state].filter(Boolean).join(" · "),
-    endContent: file.status === "active" && percentLabel ? <Progress value={percentLabel} /> : undefined,
+    progress: file.status === "active" ? percentLabel : undefined,
   };
 };
 
-const sourceNode = (t: Translate, source: ProjectSyncSource): TreeListNode => {
+const sourceNode = (t: Translate, source: ProjectSyncSource): SyncTreeNode => {
   const name = source.name ?? source.id;
   const state = source.connected
     ? t(`activity.phase.${source.phase}`, syncPhaseLabel(source.phase))
@@ -94,10 +127,9 @@ const sourceNode = (t: Translate, source: ProjectSyncSource): TreeListNode => {
   return {
     id: source.id,
     label: name,
-    rowVariant: "file",
     icon: sourceIcon(source),
     tooltip: [name, state, source.error].filter(Boolean).join(" · "),
-    endContent: progress ? <Progress value={progress} /> : undefined,
+    progress,
     // Newest transfers are reported last.
     children: [...source.files].reverse().map((file) => fileNode(t, source.id, file)),
   };
@@ -107,7 +139,6 @@ const sourceNode = (t: Translate, source: ProjectSyncSource): TreeListNode => {
 export const SyncActivity = (props: { sync: ProjectSyncStatus }) => {
   const { sync } = props;
   const { t } = useCloudContext();
-  const [expanded, setExpanded] = useState<string[]>([]);
   const sources = sync.sources;
   // Only pending sync work belongs here; folder setup and other project problems have their own alert.
   const pending =
@@ -119,22 +150,15 @@ export const SyncActivity = (props: { sync: ProjectSyncStatus }) => {
         source.files.some((file) => file.status === "active" || file.status === "queued"),
     );
   if (!sources?.length || !pending) return null;
+  const label = t("activity.data", "Project data");
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
-      <Text textStyle="label/S/medium" color="fg.muted">
-        {t("activity.data", "Project data")}
-      </Text>
-      {/* Full-bleed like the sidebar tree: its own inset and row padding line rows up with the heading. */}
-      <Box mx="-md" my="-xs">
-        <TreeList
-          sections={[{ id: "project-data", collapsible: false, nodes: sources.map((source) => sourceNode(t, source)) }]}
-          expandedSectionIds={["project-data"]}
-          expandedNodeIds={expanded}
-          onToggleNode={(id) =>
-            setExpanded(expanded.includes(id) ? expanded.filter((item) => item !== id) : [...expanded, id])
-          }
-        />
-      </Box>
-    </div>
+    <section className="cloud-sync-activity">
+      <h3 className="cloud-label-muted">{label}</h3>
+      <Tree aria-label={label} className="cloud-sync-tree">
+        {sources.map((source) => (
+          <SyncTreeRow key={source.id} node={sourceNode(t, source)} />
+        ))}
+      </Tree>
+    </section>
   );
 };

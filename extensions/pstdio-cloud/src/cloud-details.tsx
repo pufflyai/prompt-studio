@@ -1,11 +1,11 @@
-import { IconButton, Text } from "@chakra-ui/react";
 import { commandRef } from "@pstdio/sdk/extensions";
-import { PopoverHeader, ScrollArea, Tooltip } from "@pstdio/ui";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { useState } from "react";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
 import { CloudIcon, CloudLabel } from "./cloud-label";
 import { CloudProjectRecovery } from "./cloud-project-recovery";
+import { CloudScroll } from "./cloud-scroll";
 import { cloudStatus } from "./status";
 import { SyncActivity, SyncProgress } from "./sync-activity";
 import { useCloud } from "./use-cloud";
@@ -48,48 +48,38 @@ export const CloudDetailsView = (props: CloudDetailsViewProps) => {
   const status = cloudStatus(data?.account, data?.sync, data?.project, online);
   const settingsLabel = t("settings.open", "Cloud settings");
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 0,
-        minHeight: 0,
-        maxHeight: "100dvh",
-        overflow: "hidden",
-        position: "relative",
-      }}
-    >
-      <PopoverHeader
-        icon={<CloudIcon name="cloud" />}
-        title={t("popover.title", "Prompt Studio Cloud")}
-        flexShrink="0"
-        actions={
-          <Tooltip content={settingsLabel}>
-            <IconButton size="2xs" variant="ghost" aria-label={settingsLabel} onClick={() => void navigate()}>
-              <CloudIcon name="settings" />
-            </IconButton>
-          </Tooltip>
-        }
-      />
-      <ScrollArea minH="0" contentProps={{ paddingX: "md", paddingBottom: "sm" }}>
+    <div className="cloud-details">
+      <header className="cloud-details-header">
+        <CloudIcon name="cloud" />
+        <h2>{t("popover.title", "Prompt Studio Cloud")}</h2>
+        <Tooltip>
+          <TooltipTrigger
+            data-variant="ghost"
+            data-size="xs"
+            data-icon="true"
+            aria-label={settingsLabel}
+            onClick={() => void navigate()}
+          >
+            <CloudIcon name="settings" />
+          </TooltipTrigger>
+          <TooltipContent>{settingsLabel}</TooltipContent>
+        </Tooltip>
+      </header>
+      <CloudScroll>
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
-            <Text textStyle="label/S/medium" color="fg.muted">
-              {t("account.title", "Account")}
-            </Text>
+            <h3 className="cloud-label-muted">{t("account.title", "Account")}</h3>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
               <CloudIcon name="user-round" />
-              <Text textStyle="label/S/regular">
+              <span>
                 {data?.account.login?.email ??
                   (data?.account.login ? t("status.signedIn", "Signed in") : t("account.signedOut", "Not signed in"))}
-              </Text>
+              </span>
             </div>
           </div>
           {connected && (
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
-              <Text textStyle="label/S/medium" color="fg.muted">
-                {t("devices.title", "Devices")}
-              </Text>
+              <h3 className="cloud-label-muted">{t("devices.title", "Devices")}</h3>
               {data.devices
                 .filter((device) => device.online)
                 .map((device) => (
@@ -104,11 +94,11 @@ export const CloudDetailsView = (props: CloudDetailsViewProps) => {
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
                       <CloudIcon name={device.current ? "laptop" : "monitor"} />
-                      <Text textStyle="label/S/regular">{device.name}</Text>
+                      <span>{device.name}</span>
                     </div>
-                    <Text textStyle="label/S/regular" color="fg.muted">
+                    <span className="cloud-label-muted">
                       {device.current ? t("devices.current", "This device") : t("devices.online", "Online")}
-                    </Text>
+                    </span>
                   </div>
                 ))}
             </div>
@@ -120,7 +110,7 @@ export const CloudDetailsView = (props: CloudDetailsViewProps) => {
           </div>
           {data && <SyncActivity sync={data.sync} />}
         </div>
-      </ScrollArea>
+      </CloudScroll>
       {navigationError && <CloudError message={navigationError} onClose={() => setNavigationError(undefined)} />}
     </div>
   );

@@ -464,7 +464,8 @@
         "src/.canvas/**/*.{ts,tsx}",
         "src/{status,details,settings}-view.tsx"
       ],
-      "project": ["*.ts", "src/**/*.{ts,tsx}"]
+      "project": ["*.ts", "src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@ui-sdk/core", "@fontsource/inter", "@fontsource/onest"]
     },
     "extensions/pstdio-performance": {
       "entry": [
