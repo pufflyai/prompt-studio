@@ -32,7 +32,7 @@ export const SidePanelBubble = (props: SidePanelBubbleProps) => {
           tooltip="Open Side Panel"
           aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
           data-side-panel-bubble-alignment={position.alignment}
-          containerProps={{ ...position.frameProps, bottom, w: "fit-content" }}
+          containerProps={{ style: { ...position.frameStyle, bottom } }}
           {...position.dragProps}
           onClick={(event) => {
             if (position.consumeClick() && event.detail !== 0) {

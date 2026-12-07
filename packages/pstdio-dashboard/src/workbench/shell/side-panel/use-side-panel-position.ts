@@ -48,11 +48,11 @@ export const useSidePanelPosition = (workbench: WorkbenchCore, inset = `${floati
     alignment: shownAlignment,
     dropAlignment: preview?.drop,
     cancelDrag,
-    frameProps: {
+    frameStyle: {
       left: inset,
       right: inset,
       ...margins[shownAlignment],
-      style: { translate: `${preview?.offset ?? 0}px 0` },
+      translate: `${preview?.offset ?? 0}px 0`,
     },
     actions: sidePanelAlignments.map((value) => ({
       key: value,
@@ -61,8 +61,7 @@ export const useSidePanelPosition = (workbench: WorkbenchCore, inset = `${floati
       onClick: () => save(value),
     })),
     dragProps: {
-      cursor: preview?.drop ? "grabbing" : "grab",
-      touchAction: "pan-y",
+      style: { cursor: preview?.drop ? "grabbing" : "grab", touchAction: "pan-y" },
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
         if (event.button !== 0 || event.pointerType === "touch") return;
         suppressClick.current = false;

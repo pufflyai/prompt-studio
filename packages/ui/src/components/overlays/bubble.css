@@ -1,0 +1,80 @@
+.pstdio-bubble-launcher {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 10;
+  width: fit-content;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 100ms var(--pstdio-motion-enter),
+    transform 100ms var(--pstdio-motion-enter);
+
+  &[data-open="true"] {
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.9);
+    transition:
+      opacity 75ms ease-in,
+      transform 75ms ease-in,
+      visibility 0s 75ms;
+  }
+}
+
+.pstdio-bubble-button {
+  inline-size: 3rem;
+  block-size: 3rem;
+  padding: 0;
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  border-radius: var(--pstdio-radius-pill);
+  background: var(--ui-background);
+  transition-property: background-color, border-color, box-shadow, color;
+
+  &:is(:hover, :active) {
+    border-color: var(--ui-ring);
+  }
+
+  & svg {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+}
+
+.pstdio-bubble-panel {
+  box-sizing: border-box;
+  position: fixed;
+  bottom: 0.75rem;
+  right: 0.75rem;
+  z-index: 1000;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  overflow: hidden;
+  border: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  border-radius: var(--ui-radius);
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(0.5rem) scale(0.96);
+  transform-origin: bottom right;
+  transition:
+    opacity 140ms ease-in,
+    transform 140ms ease-in,
+    visibility 0s 140ms;
+
+  &[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity var(--pstdio-motion-panel-open) var(--pstdio-motion-enter),
+      transform var(--pstdio-motion-panel-open) var(--pstdio-motion-enter);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pstdio-bubble-launcher[data-open="true"],
+  .pstdio-bubble-panel {
+    transform: none;
+  }
+}

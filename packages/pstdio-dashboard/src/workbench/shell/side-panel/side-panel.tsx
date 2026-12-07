@@ -189,10 +189,9 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
         testId="workbench-side-panel-floating"
         closeLabel="Close Side Panel"
         containerProps={{
-          bottom: floatingPanelBottom(bottomOffset),
           ...position.frameProps,
           "data-workbench-panel": "side",
-          bg: workbenchBackgrounds.main,
+          style: { ...position.frameProps.style, background: workbenchBackgrounds.main },
         }}
         popOutLabel="Reattach Side Panel"
         header={

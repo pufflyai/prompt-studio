@@ -14,7 +14,7 @@ test("free mode keeps the bottom offset in its height limit until a positioned f
   const Capture = () => {
     const panelRef = useRef<HTMLDivElement>(null);
     const panel = useFloatingSidePanel({ workbench, panelRef, visible: false, resizable: true, bottom: "40px" });
-    return <span>{panel.frameProps.maxH}</span>;
+    return <span>{panel.frameProps.style.maxHeight}</span>;
   };
   try {
     await workbench.preferences.setValue(floatingSidePanelPreferences.movement, "free", { scope: "user" });

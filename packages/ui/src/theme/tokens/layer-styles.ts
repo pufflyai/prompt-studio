@@ -108,7 +108,6 @@ export const layerStyles = defineLayerStyles({
   },
   panelDropZone: { value: compactDropZone },
   widgetDropIndicator: { value: dropDot },
-  bubbleButton: { value: { aspectRatio: "square" } },
   dropTarget: {
     value: {
       bg: "bg.drop/20",

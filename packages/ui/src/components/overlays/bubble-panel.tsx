@@ -1,12 +1,13 @@
-import { chakra, type HTMLChakraProps, IconButton, Spacer, useRecipe } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { Minus, SquareArrowOutUpRight } from "lucide-react";
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 import { Header } from "@/components/layout/header";
 import { PANEL_HEADER_CONTROL_SIZE } from "@/components/layout/panel-header.constants";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { Portal } from "@/utils/ui-scope";
+import "./bubble.css";
 
-interface BubblePanelContainerProps extends HTMLChakraProps<"section"> {
+interface BubblePanelContainerProps extends HTMLAttributes<HTMLDivElement> {
   [attribute: `data-${string}`]: string | number | boolean | undefined;
 }
 
@@ -48,30 +49,17 @@ export const BubblePanel = forwardRef<HTMLDivElement, BubblePanelProps>(function
     overlay,
   } = props;
 
-  const motion = useRecipe({ key: "bubblePanel" });
-
+  const { style, className, ...container } = containerProps ?? {};
   return (
     <Portal>
-      <chakra.section
+      <div
         ref={ref}
         role="dialog"
         data-testid={testId}
         aria-label={ariaLabel ?? title}
-        position="fixed"
-        bottom="3"
-        right="3"
-        w={width}
-        maxW="calc(100vw - 2rem)"
-        h={height}
-        maxH="calc(100vh - 2rem)"
-        borderRadius="xs"
-        borderWidth="1px"
-        borderColor="border.subtle"
-        bg="bg"
-        overflow="hidden"
-        zIndex="dropdown"
-        {...containerProps}
-        css={motion()}
+        {...container}
+        className={className ? `pstdio-bubble-panel ${className}` : "pstdio-bubble-panel"}
+        style={{ width, height, ...style }}
         data-open={isOpen}
         inert={!isOpen}
         aria-hidden={!isOpen}
@@ -84,30 +72,30 @@ export const BubblePanel = forwardRef<HTMLDivElement, BubblePanelProps>(function
               <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 1)", minWidth: 0 }}>
                 {menu}
               </div>
-              <Spacer />
+              <div style={{ flex: 1 }} />
               <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 1)" }}>
                 {onPopOut ? (
                   <Tooltip content={popOutLabel}>
-                    <IconButton
-                      size={PANEL_HEADER_CONTROL_SIZE}
-                      variant="ghost"
+                    <Button
+                      data-size={PANEL_HEADER_CONTROL_SIZE}
+                      data-variant="ghost"
                       aria-label={popOutLabel}
                       onClick={onPopOut}
                     >
                       <SquareArrowOutUpRight size={16} />
-                    </IconButton>
+                    </Button>
                   </Tooltip>
                 ) : null}
                 {onClose ? (
                   <Tooltip content={closeLabel}>
-                    <IconButton
-                      size={PANEL_HEADER_CONTROL_SIZE}
-                      variant="ghost"
+                    <Button
+                      data-size={PANEL_HEADER_CONTROL_SIZE}
+                      data-variant="ghost"
                       aria-label={closeLabel}
                       onClick={onClose}
                     >
                       <Minus size={16} />
-                    </IconButton>
+                    </Button>
                   </Tooltip>
                 ) : null}
               </div>
@@ -120,7 +108,7 @@ export const BubblePanel = forwardRef<HTMLDivElement, BubblePanelProps>(function
           </div>
         </div>
         {overlay}
-      </chakra.section>
+      </div>
     </Portal>
   );
 });

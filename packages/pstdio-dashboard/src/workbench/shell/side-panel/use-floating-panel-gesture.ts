@@ -89,7 +89,6 @@ export const useFloatingPanelGesture = (options: FloatingPanelGestureOptions) =>
     ).finally(() => setFrame((value) => (value === accepted ? undefined : value)));
   };
   const pointerProps = (corner?: FloatingPanelResizeCorner) => ({
-    touchAction: "none",
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       if (event.button !== 0 || gesture.current || !panelRef.current || !visible) return;
       if (corner ? !resizable : movement !== "free") return;
@@ -142,7 +141,7 @@ export const useFloatingPanelGesture = (options: FloatingPanelGestureOptions) =>
     frame,
     dragProps: {
       ...pointerProps(),
-      cursor: gesture.current ? "grabbing" : "grab",
+      style: { cursor: gesture.current ? "grabbing" : "grab", touchAction: "none" },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         if (event.key === "Escape" && gesture.current) {
           event.preventDefault();
@@ -166,6 +165,7 @@ export const useFloatingPanelGesture = (options: FloatingPanelGestureOptions) =>
       },
     },
     resizeProps: (corner: FloatingPanelResizeCorner) => ({
+      style: { touchAction: "none" },
       ...pointerProps(corner),
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         if (event.key === "Escape" && gesture.current) {

@@ -1,5 +1,6 @@
-import { Button, Input } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
 import { MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { BubbleButton } from "./bubble-button";

@@ -20,7 +20,7 @@ import { keyframeTimelineRecipe } from "./recipes/keyframe-timeline";
 import { linkRecipe } from "./recipes/link";
 import { listRowAccessoryRecipe } from "./recipes/list-row-accessory";
 import { menuSlotRecipe } from "./recipes/menu";
-import { bubbleLauncherRecipe, bubblePanelRecipe, treeChevronRecipe, treeRevealRecipe } from "./recipes/motion";
+import { treeChevronRecipe, treeRevealRecipe } from "./recipes/motion";
 import { numberInputSlotRecipe } from "./recipes/number-input";
 import { popoverRecipe } from "./recipes/popover";
 import { progressButtonSlotRecipe } from "./recipes/progress-button";
@@ -54,8 +54,6 @@ const config = defineConfig({
     textStyles,
     layerStyles,
     recipes: {
-      bubbleLauncher: bubbleLauncherRecipe,
-      bubblePanel: bubblePanelRecipe,
       treeChevron: treeChevronRecipe,
       treeReveal: treeRevealRecipe,
       badge: badgeRecipe,

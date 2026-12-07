@@ -1,49 +1,38 @@
-import { chakra, type HTMLChakraProps, IconButton, type IconButtonProps, useRecipe } from "@chakra-ui/react";
-import { forwardRef, type ReactNode } from "react";
+import { Button } from "@ui-sdk/react/button";
+import { type ComponentProps, type ComponentPropsWithoutRef, forwardRef, type ReactNode } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
+import "./bubble.css";
 
-type BubbleButtonStyleProps = "transition" | "_hover" | "_active" | "borderColor" | "borderWidth";
-
-export interface BubbleButtonProps extends Omit<IconButtonProps, BubbleButtonStyleProps> {
-  containerProps?: HTMLChakraProps<"div">;
+export interface BubbleButtonProps extends ComponentProps<typeof Button> {
+  containerProps?: ComponentPropsWithoutRef<"div">;
   isOpen?: boolean;
   tooltip?: ReactNode;
 }
 
 export const BubbleButton = forwardRef<HTMLButtonElement, BubbleButtonProps>(function BubbleButton(props, ref) {
-  const { children, containerProps, isOpen = false, tooltip, ...rest } = props;
-  const motion = useRecipe({ key: "bubbleLauncher" });
+  const { children, className, containerProps, isOpen = false, tooltip, ...rest } = props;
+  const { className: containerClass, ...container } = containerProps ?? {};
   const button = (
-    <IconButton
+    <Button
+      type="button"
       ref={ref}
-      rounded="full"
-      size="lg"
-      layerStyle="bubbleButton"
-      borderWidth="1px"
-      borderColor="border"
-      _hover={{
-        borderColor: "border.accent",
-      }}
-      _active={{ borderColor: "border.accent" }}
+      data-variant="outline"
+      className={className ? `pstdio-bubble-button ${className}` : "pstdio-bubble-button"}
       {...rest}
     >
       {children}
-    </IconButton>
+    </Button>
   );
 
   return (
-    <chakra.div
-      position="fixed"
-      bottom="6"
-      right="6"
-      zIndex="docked"
-      {...containerProps}
-      css={motion()}
+    <div
+      {...container}
+      className={containerClass ? `pstdio-bubble-launcher ${containerClass}` : "pstdio-bubble-launcher"}
       data-open={isOpen}
       inert={isOpen}
       aria-hidden={isOpen}
     >
       {tooltip ? <Tooltip content={tooltip}>{button}</Tooltip> : button}
-    </chakra.div>
+    </div>
   );
 });

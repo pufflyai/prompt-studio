@@ -61,21 +61,25 @@ export const useFloatingSidePanel = (options: FloatingSidePanelOptions) => {
   const inset = floatingPanelGeometry.inset;
   return {
     frameProps: {
-      ...snap.frameProps,
       "data-floating-panel-movement": movement,
-      maxW: `calc(100dvw - ${2 * inset}px)`,
-      maxH: positioned ? `calc(100dvh - ${2 * inset}px)` : `calc(100dvh - ${bottom} - ${inset}px)`,
-      ...(shown ? { w: `${shown.width}px`, h: `${shown.height}px` } : {}),
-      ...(positioned
-        ? {
-            left: `${positioned.x}px`,
-            top: `${positioned.y}px`,
-            right: "auto",
-            bottom: "auto",
-            margin: "0",
-            style: { translate: "0 0" },
-          }
-        : {}),
+      style: {
+        ...snap.frameStyle,
+        bottom,
+        maxWidth: `calc(100dvw - ${2 * inset}px)`,
+        maxHeight: positioned ? `calc(100dvh - ${2 * inset}px)` : `calc(100dvh - ${bottom} - ${inset}px)`,
+        ...(shown ? { width: `${shown.width}px`, height: `${shown.height}px` } : {}),
+        ...(positioned
+          ? {
+              left: `${positioned.x}px`,
+              top: `${positioned.y}px`,
+              right: "auto",
+              bottom: "auto",
+              marginLeft: "0",
+              marginRight: "0",
+              translate: "0 0",
+            }
+          : {}),
+      },
     },
     dropAlignment: movement === "snap" ? snap.dropAlignment : undefined,
     dragProps: movement === "free" ? gesture.dragProps : snap.dragProps,

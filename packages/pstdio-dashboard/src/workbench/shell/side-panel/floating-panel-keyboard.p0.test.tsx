@@ -87,13 +87,13 @@ for (const action of ["move", "resize", "align"] as const) {
         controls().onPointerDown(pointer(700, 200));
         controls().onPointerMove(pointer(680, 190));
       });
-      const preview = action === "align" ? snap.frameProps : current.frame;
+      const preview = action === "align" ? snap.frameStyle : current.frame;
       expect(preview).toBeDefined();
       await act(async () => {
         controls().onKeyDown(keyboard("ArrowLeft"));
       });
       expect(workbench.preferences.getValue(preference)).toEqual(original);
-      expect(action === "align" ? snap.frameProps : current.frame).toEqual(preview);
+      expect(action === "align" ? snap.frameStyle : current.frame).toEqual(preview);
       expect(prevented).toBe(true);
       expect(stopped).toBe(true);
       await act(async () => {

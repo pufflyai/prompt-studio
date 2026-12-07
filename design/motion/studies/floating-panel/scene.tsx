@@ -51,10 +51,12 @@ const FloatingPanel = (props: SceneProps) => {
         <BubbleButton
           aria-label="Open Side Panel"
           containerProps={{
-            position: "absolute",
-            bottom: "calc(2rem + 1.5rem)",
-            opacity: launcher,
-            transform: `scale(${0.9 + 0.1 * launcherGrowth})`,
+            style: {
+              position: "absolute",
+              bottom: "calc(2rem + 1.5rem)",
+              opacity: launcher,
+              transform: `scale(${0.9 + 0.1 * launcherGrowth})`,
+            },
           }}
         >
           <MessageCircle size={20} strokeWidth={2} />
