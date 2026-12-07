@@ -138,7 +138,7 @@ export const WorkbenchPanelMenuButton = (props: {
                     floatingMenu.size.height
                       ? {
                           "--workbench-menu-max-height": `${Math.max(0, floatingMenu.size.height - 2)}px`,
-                          "& iframe, & [data-workbench-region-scroll] > [data-part=viewport]": {
+                          '& iframe, & [data-workbench-region-scroll] > [data-slot="scroll-area-viewport"]': {
                             maxHeight: `${Math.max(0, floatingMenu.size.height - 2)}px`,
                           },
                         }

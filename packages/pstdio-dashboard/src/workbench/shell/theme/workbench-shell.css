@@ -32,6 +32,34 @@
   min-inline-size: 0;
   padding: 0;
 }
+[data-workbench-region-scroll][data-slot="scroll-area"] {
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  inline-size: 100%;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+/* Let short views fill the viewport while tall views use the region scrollbar. */
+[data-workbench-region-scroll] > :where([data-slot="scroll-area-viewport"]) > [data-slot="scroll-area-content"] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+[data-workbench-region-scroll="horizontal"]
+  > :where([data-slot="scroll-area-viewport"])
+  > [data-slot="scroll-area-content"] {
+  flex-direction: row;
+  align-items: stretch;
+  block-size: 100%;
+}
+
 .workbench-region-tabs {
   position: relative;
   min-inline-size: 0;
