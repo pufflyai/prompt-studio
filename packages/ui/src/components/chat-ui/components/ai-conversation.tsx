@@ -1,82 +1,54 @@
-import type { HTMLChakraProps, IconButtonProps } from "@chakra-ui/react";
-import { AbsoluteCenter, chakra, IconButton } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ArrowDownIcon } from "lucide-react";
-import { StickToBottom as StickToBottomEl, useStickToBottomContext } from "use-stick-to-bottom";
-import { ScrollArea } from "@/components/primitives/scroll-area";
+import type { ComponentProps } from "react";
+import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 import { useConversationVisibility } from "./use-conversation-visibility";
+import "./ai-conversation.css";
 
-export type ConversationRootProps = HTMLChakraProps<"div", React.ComponentProps<typeof StickToBottomEl>>;
+export type ConversationRootProps = ComponentProps<typeof StickToBottom>;
 
-export const conversationRootDefaultProps = {
-  "aria-roledescription": "conversation",
-  initial: "instant",
-  resize: "instant",
-  role: "log",
-} as const;
-
-export const ConversationRoot = chakra(
-  StickToBottomEl,
-  {
-    base: {
-      position: "relative",
-      flex: 1,
-      overflow: "hidden",
-      height: "full",
-    },
-  },
-  {
-    forwardProps: ["initial", "resize"],
-    defaultProps: conversationRootDefaultProps,
-  },
+export const ConversationRoot = ({ className, ...props }: ConversationRootProps) => (
+  <StickToBottom
+    aria-roledescription="conversation"
+    initial="instant"
+    resize="instant"
+    role="log"
+    {...props}
+    className={["pstdio-conversation", className].filter(Boolean).join(" ")}
+  />
 );
 
-export type ConversationContentProps = Omit<React.ComponentProps<typeof ScrollArea>, "contentProps" | "viewportRef">;
+export type ConversationContentProps = ComponentProps<"div">;
 
-export const ConversationContent = (props: ConversationContentProps) => {
-  const { children, ...rest } = props;
+export const ConversationContent = ({ children, className, ...props }: ConversationContentProps) => {
   const { contentRef, scrollRef } = useStickToBottomContext();
   useConversationVisibility();
 
   return (
-    <ScrollArea
-      {...rest}
-      height="full"
-      width="full"
-      showHorizontalScrollbar={false}
-      viewportRef={scrollRef as React.Ref<HTMLDivElement>}
-      contentRef={contentRef as React.Ref<HTMLDivElement>}
-      verticalScrollbarProps={{ zIndex: 2 }}
-      contentProps={{
-        layerStyle: "chatContent",
-        py: "sm",
-        "aria-live": "polite",
-        role: "list",
-      }}
-    >
-      {children}
-    </ScrollArea>
+    <div {...props} className={["pstdio-conversation-scroll", className].filter(Boolean).join(" ")}>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: The viewport receives native keyboard scrolling. */}
+      <div ref={scrollRef} data-conversation-viewport tabIndex={0}>
+        {/* biome-ignore lint/a11y/useSemanticElements: Virtual transcript rows require a div measurement surface. */}
+        <div ref={contentRef} className="pstdio-conversation-column" aria-live="polite" role="list">
+          {children}
+        </div>
+      </div>
+    </div>
   );
 };
 
-export type ConversationScrollButtonProps = IconButtonProps;
-
-export const conversationScrollButtonContainerDefaultProps = {
-  axis: "horizontal",
-  bottom: "md",
-  zIndex: 2,
-} as const;
+export type ConversationScrollButtonProps = ComponentProps<typeof Button>;
 
 export const ConversationScrollButton = (props: ConversationScrollButtonProps) => {
   const { isAtBottom, scrollToBottom } = useStickToBottomContext();
+  if (isAtBottom) return null;
 
   return (
-    !isAtBottom && (
-      <AbsoluteCenter {...conversationScrollButtonContainerDefaultProps}>
-        <IconButton rounded="full" onClick={() => scrollToBottom()} variant="outline" size="xs" {...props}>
-          <ArrowDownIcon size={16} />
-        </IconButton>
-      </AbsoluteCenter>
-    )
+    <div className="pstdio-conversation-jump">
+      <Button data-variant="outline" data-size="xs" {...props} onClick={props.onClick ?? (() => void scrollToBottom())}>
+        <ArrowDownIcon size={16} aria-hidden />
+      </Button>
+    </div>
   );
 };
 

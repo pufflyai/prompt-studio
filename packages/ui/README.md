@@ -58,6 +58,7 @@ candidate UI package before updating an extension's published dependency pin.
 | `ResourceContextMenu` and `ResourceActionMenu` | Supply the existing action definitions. `onSelect` runs during selection and `onClick` waits for closing focus restoration unless the action keeps the menu open. |
 | `AlertMessage` | Pass native attributes and `style` for layout, such as `style={{ maxHeight: "10rem" }}`. Use `status` for the theme color and set a size or variant explicitly on recovery buttons. |
 | `ResourceBadge` | Pass native attributes and `style` for layout. Use `onSelect` for an activatable badge and `onRemove` for its separate removal action. |
+| `ChatPrimitives` | Pass native element props to `Root` and `Viewport`, and SDK button props to `ScrollToBottom`. Use `style` or `className` for custom layout. |
 | `toaster` and `useToaster` | Prefer contextual feedback or the Workbench status bar. Existing clients can call the SDK toaster directly or use the deprecated `create` alias. The SDK toaster handles update, dismissal and Promise results. |
 
 ## Package Layout
@@ -87,8 +88,8 @@ light or dark palette for the preference's color mode.
 ## Chat Layout
 
 `ChatPanel` fills its parent pane. The transcript and composer share a centered
-column with a maximum width of `52rem`, defined by the `chat-content` size token
-and `chatContent` layer style. Narrow panes use their available width. Keep the
+column with a default maximum width of `46rem`. Set `--pstdio-conversation-width`
+on the pane to override it. Narrow panes use their available width. Keep the
 scroll area at the full pane width so its scrollbar stays at the pane edge.
 
 The [chat width stories](src/components/chat-ui/components/chat-panel-width.canvas.tsx)

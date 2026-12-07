@@ -10,7 +10,7 @@ test("long activity stays virtualized within one reply", async ({ page }) => {
     "packages/ui/src/components/chat-ui/components/chat-panel-long-activity.canvas.tsx#LongActivity",
   );
   const log = preview.getByRole("log");
-  const viewport = log.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = log.locator("[data-conversation-viewport]");
   const answer = log.getByText("The review is complete.", { exact: true });
   const first = log.getByText(/^Reasoning step 1\./);
   const prompt = log.getByText("Review the workspace.", { exact: true });

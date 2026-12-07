@@ -190,7 +190,11 @@ const WorkbenchContent = (props: WorkbenchProps) => {
         <WorkbenchKeyboardLayer workbench={workbench} />
         <FullscreenKeyboard workbench={workbench} />
       </div>
-      <WorkbenchSidePanelRegionPortal workbench={workbench} sidePanelHost={sidePanelHost} />
+      <WorkbenchSidePanelRegionPortal
+        workbench={workbench}
+        sidePanelHost={sidePanelHost}
+        visible={hasSidePanel && presentedSideMode !== "closed"}
+      />
     </>
   );
 };

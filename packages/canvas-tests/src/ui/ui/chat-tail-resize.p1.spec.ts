@@ -7,7 +7,7 @@ test.afterEach(async ({ page }, testInfo) => {
   for (const frame of page.frames()) {
     const evidence = await frame
       .evaluate(() =>
-        Array.from(document.querySelectorAll('[data-scope="scroll-area"][data-part="viewport"]')).flatMap(
+        Array.from(document.querySelectorAll("[data-conversation-viewport]")).flatMap(
           (element) => Reflect.get(element, "__chatResizeEvidence") ?? [],
         ),
       )
@@ -26,7 +26,7 @@ test("chat follows a resizing stream and respects deliberate history reading", a
     page,
     "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
   );
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = preview.getByRole("log").locator("[data-conversation-viewport]");
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
   await preview.getByText(/^Step 2\./).waitFor();
   const resize = preview.getByRole("button", { name: "Resize panel", exact: true });
@@ -73,7 +73,7 @@ test("chat follows batched responses and preserves history through row remeasure
     page,
     "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
   );
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = preview.getByRole("log").locator("[data-conversation-viewport]");
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
   await preview.getByText(/^Step 2\./).waitFor();
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
@@ -86,6 +86,7 @@ test("chat follows batched responses and preserves history through row remeasure
   await expect(latest).toBeHidden();
 
   await viewport.press("PageUp");
+  await expect(latest).toBeVisible();
   await resize.click();
   await batch.click();
   await expect(preview.getByRole("status")).toHaveText("Responses: 58");
@@ -102,7 +103,7 @@ test("chat measures against a live follow lock after stopping and returning near
     page,
     "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
   );
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = preview.getByRole("log").locator("[data-conversation-viewport]");
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   const resize = preview.getByRole("button", { name: "Resize panel", exact: true });
@@ -143,7 +144,7 @@ test("chat restores hidden history and a hidden following tail independently", a
     page,
     "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
   );
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = preview.getByRole("log").locator("[data-conversation-viewport]");
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   await batch.click();
@@ -191,7 +192,7 @@ test("chat preserves stopped following at the tail across hidden arrivals", asyn
     page,
     "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
   );
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = preview.getByRole("log").locator("[data-conversation-viewport]");
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   await batch.click();
   await expect
@@ -215,7 +216,7 @@ test("chat stays stopped after a hidden round trip without arrivals", async ({ p
     page,
     "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
   );
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = preview.getByRole("log").locator("[data-conversation-viewport]");
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   await batch.click();
   await expect
@@ -242,19 +243,20 @@ test("chat resumes a follow requested immediately before hiding", async ({ page 
     page,
     "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
   );
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = preview.getByRole("log").locator("[data-conversation-viewport]");
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
   await batch.click();
   await expect(preview.getByText(/^Step 30\./)).toBeInViewport();
   await viewport.press("PageUp");
   await expect(latest).toBeVisible();
+  await expect
+    .poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop))
+    .toBeGreaterThan(70);
   const gapBeforeFollowing = await preview
     .getByRole("button", { name: "Follow latest and hide", exact: true })
     .evaluate((element) => {
-      const viewport = element
-        .closest('[role="log"]')!
-        .querySelector<HTMLElement>('[data-scope="scroll-area"][data-part="viewport"]')!;
+      const viewport = element.closest('[role="log"]')!.querySelector<HTMLElement>("[data-conversation-viewport]")!;
       const gap = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
       // Invoke the public action in one task, preserving the established reader position.
       (element as HTMLButtonElement).click();
@@ -274,7 +276,7 @@ test("chat stays stopped when a visible content shrink brings the tail near the 
     page,
     "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
   );
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = preview.getByRole("log").locator("[data-conversation-viewport]");
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   await batch.click();

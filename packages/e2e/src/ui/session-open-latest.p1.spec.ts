@@ -37,7 +37,7 @@ test("opens a session at its latest reply and keeps the reading position when re
   await openSessionSidePanel(page, "Long conversation");
   const side = page.locator('[data-workbench-panel="side"]');
   const tab = side.getByRole("tab", { name: "Long conversation", exact: true });
-  const viewport = side.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = side.getByRole("log").locator("[data-conversation-viewport]");
   const gap = () => viewport.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop);
   const scrollTop = () => viewport.evaluate((element) => element.scrollTop);
   const latestStep = side.getByText(/^Step 30\./).last();

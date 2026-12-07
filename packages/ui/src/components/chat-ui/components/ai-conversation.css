@@ -1,0 +1,62 @@
+.ps-chat-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  background: var(--ui-background);
+}
+
+.pstdio-conversation {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  block-size: 100%;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.pstdio-conversation-scroll {
+  inline-size: 100%;
+  block-size: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.pstdio-conversation-scroll > [data-conversation-viewport] {
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: auto;
+  outline-offset: -2px;
+}
+
+.pstdio-conversation-column {
+  flex-shrink: 0;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: var(--pstdio-conversation-width, 46rem);
+  margin-inline: auto;
+}
+
+[data-conversation-viewport] > .pstdio-conversation-column {
+  padding: var(--pstdio-space-sm) 0;
+}
+
+.pstdio-conversation-jump {
+  position: absolute;
+  z-index: 2;
+  inset-block-end: var(--pstdio-space-md);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+}
+
+:dir(rtl) .pstdio-conversation-jump {
+  transform: translateX(50%);
+}
+
+.pstdio-conversation-jump > [data-slot="button"] {
+  border-radius: var(--pstdio-radius-pill);
+}

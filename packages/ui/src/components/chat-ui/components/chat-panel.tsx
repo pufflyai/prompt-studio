@@ -1,9 +1,7 @@
-import { Box, Flex, useRecipe } from "@chakra-ui/react";
 import { MessageCircleIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { EmptyState } from "@/components/primitives/empty-state";
 import type { PromptCommand } from "@/components/rich-text";
-import { chatPanelRecipe } from "@/theme/recipes/chat-panel";
 import { ChatImageHistoryContext, indexChatImageSources } from "../links/chat-image-sources";
 import type { ChatLinkProps } from "../links/chat-link";
 import { ChatLinkProvider } from "../links/chat-link-context";
@@ -192,7 +190,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
   } = props;
 
   const [outlineHost, setOutlineHost] = useState<HTMLDivElement | null>(null);
-  const panelStyles = useRecipe({ recipe: chatPanelRecipe })();
   const { messages: merged, rows } = useMemo(() => buildChatTranscript(messages, streaming), [messages, streaming]);
   const hasMessages = merged.length > 0;
   const messageListKey = conversationKey ?? merged[0]?.id;
@@ -253,11 +250,11 @@ export const ChatPanel = (props: ChatPanelProps) => {
     <ChatImageHistoryContext value={indexChatImageSources(messages, linkHandler)}>
       <ChatLinkProvider handler={linkHandler}>
         <ChatQuestionNavigationContext value={questionNavigation.value}>
-          <Flex className="ps-chat-panel" css={panelStyles}>
-            <ChatPrimitives.Root key={messageListKey} containerType="inline-size">
+          <div className="ps-chat-panel">
+            <ChatPrimitives.Root key={messageListKey}>
               <ChatOutlineHost enabled={merged.length > 2} onAvailable={setOutlineHost} />
               <AutoScroll conversationKey={messageListKey ?? null} messages={merged} reading={props.reading} />
-              <ChatPrimitives.Viewport visibility={isMessageViewportReady ? "visible" : "hidden"}>
+              <ChatPrimitives.Viewport style={{ visibility: isMessageViewportReady ? "visible" : "hidden" }}>
                 {hasMessages ? (
                   <>
                     <ChatMessageList
@@ -284,7 +281,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
               {isMessageViewportReady ? <ChatPrimitives.ScrollToBottom aria-label="Scroll to latest message" /> : null}
             </ChatPrimitives.Root>
             {!hideComposer && (
-              <Box layerStyle="chatContent" flexShrink="0">
+              <div className="pstdio-conversation-column">
                 {approvalPrompt}
                 <ChatPanelComposer
                   conversationKey={conversationKey ?? messages[0]?.id}
@@ -333,9 +330,9 @@ export const ChatPanel = (props: ChatPanelProps) => {
                     ) : undefined
                   }
                 />
-              </Box>
+              </div>
             )}
-          </Flex>
+          </div>
         </ChatQuestionNavigationContext>
       </ChatLinkProvider>
     </ChatImageHistoryContext>
