@@ -1,5 +1,4 @@
-import { Box, chakra, Flex, Grid, Text } from "@chakra-ui/react";
-import { psTheme } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { useEffect, useRef, useState } from "react";
 import type { WorkspaceActivity } from "./workspace-history";
 import { drawWorkspaceHistory } from "./workspace-history-chart";
@@ -28,48 +27,37 @@ export function ActivityChart({ points, peak, locale, t }: ActivityChartProps) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
-      <Box
-        asChild
-        w="full"
-        h="3xs"
-        css={{
-          "--history-text": psTheme.token.var("colors.fg.muted"),
-          "--history-grid": psTheme.token.var("colors.border"),
-          "--history-line": psTheme.token.var("colors.vis.categorical.1"),
-          "--history-fill": psTheme.token.var("colors.bg.muted"),
+      <canvas
+        className="workspace-monitoring-history"
+        ref={canvas}
+        tabIndex={0}
+        role="img"
+        aria-label={t("cloud-workspaces.history-accessible-plot", "Running workspaces over time")}
+        aria-describedby="monitoring-activity-point"
+        onPointerMove={(event) => {
+          const first = points[0];
+          const last = points.at(-1);
+          if (!first || !last) return;
+          const position = (event.nativeEvent.offsetX - 36) / (event.currentTarget.clientWidth - 54);
+          const time = first.time + position * (last.time - first.time);
+          setCursor(
+            Math.max(
+              0,
+              points.findLastIndex((value) => value.time <= time),
+            ),
+          );
         }}
-      >
-        <canvas
-          ref={canvas}
-          tabIndex={0}
-          role="img"
-          aria-label={t("cloud-workspaces.history-accessible-plot", "Running workspaces over time")}
-          aria-describedby="monitoring-activity-point"
-          onPointerMove={(event) => {
-            const first = points[0];
-            const last = points.at(-1);
-            if (!first || !last) return;
-            const position = (event.nativeEvent.offsetX - 36) / (event.currentTarget.clientWidth - 54);
-            const time = first.time + position * (last.time - first.time);
-            setCursor(
-              Math.max(
-                0,
-                points.findLastIndex((value) => value.time <= time),
-              ),
-            );
-          }}
-          onPointerLeave={() => setCursor(undefined)}
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-            event.preventDefault();
-            setCursor(Math.min(points.length - 1, Math.max(0, selected + (event.key === "ArrowLeft" ? -1 : 1))));
-          }}
-        />
-      </Box>
-      <Text id="monitoring-activity-point" aria-live="polite" textStyle="label/S/regular" color="fg.muted">
+        onPointerLeave={() => setCursor(undefined)}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          setCursor(Math.min(points.length - 1, Math.max(0, selected + (event.key === "ArrowLeft" ? -1 : 1))));
+        }}
+      />
+      <p id="monitoring-activity-point" aria-live="polite" className="workspace-monitoring-label">
         {point &&
           `${new Date(point.time).toLocaleString(locale)} · ${t("cloud-workspaces.history-running-count", "{{count}} running", { count: point.count })}`}
-      </Text>
+      </p>
     </div>
   );
 }
@@ -86,16 +74,20 @@ export function CostChart({ buckets, locale, t }: { buckets: Bucket[]; locale: s
       ? t("cloud-workspaces.monitoring-missing-rates", "{{runtime}} without a rate", { runtime: format.hours(runtime) })
       : "";
 
+  if (!bucket) return null;
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
-      <Grid templateColumns={`repeat(${buckets.length}, minmax(0, 1fr))`} gap="xs" h="3xs" borderBottomWidth="1px">
+      <div
+        className="workspace-monitoring-cost"
+        style={{ gridTemplateColumns: `repeat(${buckets.length}, minmax(0, 1fr))` }}
+      >
         {buckets.map(({ from, costUsd, unpricedRuntimeMs }, index) => (
-          <chakra.button
+          <Button
             key={from}
             type="button"
-            h="full"
-            display="flex"
-            alignItems="end"
+            className="workspace-monitoring-cost-column"
+            data-variant="ghost"
             aria-label={[`${format.date.format(from)} · ${format.money(costUsd)}`, coverage(unpricedRuntimeMs)]
               .filter(Boolean)
               .join(" · ")}
@@ -103,21 +95,19 @@ export function CostChart({ buckets, locale, t }: { buckets: Bucket[]; locale: s
             onPointerEnter={() => setIndex(index)}
             onClick={() => setIndex(index)}
           >
-            <Box
-              w="full"
-              h={`${((costUsd ?? 0) / max) * 100}%`}
-              minH="1"
-              roundedTop="xs"
-              bg={unpricedRuntimeMs > 0 ? "fg.muted" : "vis.categorical.2"}
+            <span
+              className="workspace-monitoring-cost-bar"
+              data-unpriced={unpricedRuntimeMs > 0 || undefined}
+              style={{ height: `${((costUsd ?? 0) / max) * 100}%` }}
             />
-          </chakra.button>
+          </Button>
         ))}
-      </Grid>
-      <Flex justify="space-between" gap="xs" color="fg.muted" textStyle="label/XS/regular">
+      </div>
+      <div className="workspace-monitoring-cost-axis">
         <p>{format.date.format(buckets[0].from)}</p>
         <p>{format.date.format(buckets.at(-1)?.to)}</p>
-      </Flex>
-      <Text aria-live="polite" textStyle="label/S/regular" color="fg.muted">
+      </div>
+      <p aria-live="polite" className="workspace-monitoring-label">
         {[
           format.date.formatRange(bucket.from, bucket.to),
           format.money(bucket.costUsd),
@@ -125,7 +115,7 @@ export function CostChart({ buckets, locale, t }: { buckets: Bucket[]; locale: s
         ]
           .filter(Boolean)
           .join(" · ")}
-      </Text>
+      </p>
     </div>
   );
 }

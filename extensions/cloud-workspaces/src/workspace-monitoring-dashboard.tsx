@@ -1,6 +1,4 @@
-import { Grid, Text } from "@chakra-ui/react";
 import type { PageParams } from "@pstdio/sdk/extensions";
-import { ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import { ActivityChart, CostChart } from "./workspace-monitoring-chart";
 import type { MonitoringClient, MonitoringSummary } from "./workspace-monitoring-client";
@@ -9,6 +7,7 @@ import {
   MonitoringAction,
   MonitoringError,
   MonitoringRangeControl,
+  MonitoringScrollArea,
   monitoringFormat,
   type Translate,
 } from "./workspace-monitoring-ui";
@@ -27,7 +26,7 @@ function Overview(props: { summary: MonitoringSummary; range: string; locale: st
   const format = monitoringFormat(locale, t);
   return (
     <>
-      <Grid templateColumns={{ base: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }} gap="sm">
+      <div className="workspace-monitoring-grid workspace-monitoring-metrics">
         <Metric
           label={t("cloud-workspaces.history-running-now", "Running now")}
           value={format.number.format(summary.running)}
@@ -48,45 +47,41 @@ function Overview(props: { summary: MonitoringSummary; range: string; locale: st
           }
           value={format.money(usage.costUsd)}
         />
-      </Grid>
-      <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" }} gap="sm">
-        <SimpleCard style={{ minWidth: 0 }}>
-          <SimpleCardBody>
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
-              <Text as="h2" textStyle="heading/S">
-                {t("cloud-workspaces.history-running-title", "Running workspaces")}
-              </Text>
-              <ActivityChart key={range} points={summary.points} peak={summary.peak} locale={locale} t={t} />
-            </div>
-          </SimpleCardBody>
-        </SimpleCard>
-        <SimpleCard style={{ minWidth: 0 }}>
-          <SimpleCardBody>
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
-              <Text as="h2" textStyle="heading/S">
-                {t("cloud-workspaces.monitoring-estimate", "Estimated compute cost")}
-              </Text>
-              {usage.costUsd === null ? (
-                <p style={{ color: "var(--ui-muted-foreground)" }}>
-                  {t(
-                    "cloud-workspaces.monitoring-cost-unavailable",
-                    "Set a default hourly rate in Cloud Workspaces settings. Different template rates require per-template activity from the controller.",
-                  )}
-                </p>
-              ) : (
-                <CostChart key={range} buckets={summary.buckets} locale={locale} t={t} />
-              )}
-              {usage.unpricedRuntimeMs > 0 && (
-                <p style={{ color: "var(--ui-muted-foreground)" }}>
-                  {t("cloud-workspaces.monitoring-missing-rates", "{{runtime}} without a rate", {
-                    runtime: format.hours(usage.unpricedRuntimeMs),
-                  })}
-                </p>
-              )}
-            </div>
-          </SimpleCardBody>
-        </SimpleCard>
-      </Grid>
+      </div>
+      <div className="workspace-monitoring-grid workspace-monitoring-charts">
+        <div className="workspace-monitoring-card">
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
+            <h2 className="workspace-monitoring-subtitle">
+              {t("cloud-workspaces.history-running-title", "Running workspaces")}
+            </h2>
+            <ActivityChart key={range} points={summary.points} peak={summary.peak} locale={locale} t={t} />
+          </div>
+        </div>
+        <div className="workspace-monitoring-card">
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
+            <h2 className="workspace-monitoring-subtitle">
+              {t("cloud-workspaces.monitoring-estimate", "Estimated compute cost")}
+            </h2>
+            {usage.costUsd === null ? (
+              <p style={{ color: "var(--ui-muted-foreground)" }}>
+                {t(
+                  "cloud-workspaces.monitoring-cost-unavailable",
+                  "Set a default hourly rate in Cloud Workspaces settings. Different template rates require per-template activity from the controller.",
+                )}
+              </p>
+            ) : (
+              <CostChart key={range} buckets={summary.buckets} locale={locale} t={t} />
+            )}
+            {usage.unpricedRuntimeMs > 0 && (
+              <p style={{ color: "var(--ui-muted-foreground)" }}>
+                {t("cloud-workspaces.monitoring-missing-rates", "{{runtime}} without a rate", {
+                  runtime: format.hours(usage.unpricedRuntimeMs),
+                })}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
     </>
   );
 }
@@ -153,9 +148,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
             flexWrap: "wrap",
           }}
         >
-          <Text color="fg.muted" textStyle="label/S/regular">
-            {summary?.name}
-          </Text>
+          <p className="workspace-monitoring-label">{summary?.name}</p>
           <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
             <MonitoringRangeControl range={range} onChange={(value) => update({ "monitoring-range": value })} t={t} />
             <MonitoringAction
@@ -169,7 +162,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
           </div>
         </div>
       </header>
-      <ScrollArea flex="1" minH="0">
+      <MonitoringScrollArea>
         <div
           style={{
             display: "flex",
@@ -187,13 +180,13 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
             />
           )}
           {!error && !summary && (
-            <Text role="status" color="fg.muted">
+            <p role="status" className="workspace-monitoring-label">
               {t("cloud-workspaces.monitoring-loading", "Loading workspace monitoring…")}
-            </Text>
+            </p>
           )}
           {summary && <Overview summary={summary} range={range} locale={locale} t={t} />}
         </div>
-      </ScrollArea>
+      </MonitoringScrollArea>
     </div>
   );
 }

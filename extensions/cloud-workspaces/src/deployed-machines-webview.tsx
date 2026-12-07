@@ -1,9 +1,25 @@
-import "@pstdio/ui/style.css";
 import "./deployed-machines.css";
-import { Button, ChakraProvider, Input, Table, Text } from "@chakra-ui/react";
 import { createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
-import { Chip, DeleteConfirmationModal, psTheme, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
-import { SelectionInput } from "@pstdio/ui/param-editor";
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@ui-sdk/react/alert-dialog";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
+import {
+  Select,
+  SelectContent,
+  SelectInput,
+  SelectLabel,
+  SelectList,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/react/select";
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
@@ -17,7 +33,7 @@ import {
 } from "./deployed-machines-filters";
 import { deployedMachinePageRef, deployedPageRef } from "./lab-navigation";
 import { changed } from "./resources";
-import { MonitoringError, type Translate } from "./workspace-monitoring-ui";
+import { MonitoringError, MonitoringScrollArea, type Translate } from "./workspace-monitoring-ui";
 
 type CommandDefinitions = typeof deployedMachinesCommands & {
   "deployed.template-choices": typeof deployedTemplateChoices;
@@ -27,31 +43,30 @@ type CommandDefinitions = typeof deployedMachinesCommands & {
 
 const message = (failure: unknown) => (failure instanceof Error ? failure.message : String(failure));
 
-interface FilterSelectProps {
-  id: keyof DeployedMachineFilters;
+interface MachineChoiceProps {
   label: string;
+  placeholder?: string;
   value: string;
   options: { value: string; label: string }[];
-  t: Translate;
+  searchLabel?: string;
   onChange(value: string): void;
 }
 
-function FilterSelect(props: FilterSelectProps) {
-  const { id, label, value, options, t, onChange } = props;
-  const all = t("cloud-workspaces.all", "All");
+function MachineChoice({ label, placeholder, value, options, searchLabel, onChange }: MachineChoiceProps) {
   return (
-    <div style={{ minWidth: "9rem" }}>
-      <SelectionInput
-        id={id}
-        name={label}
-        description=""
-        defaultValue={value}
-        placeholder={all}
-        options={[{ id: "", name: all }, ...options.map((option) => ({ id: option.value, name: option.label }))]}
-        fullWidth
-        onChange={(_id, next) => onChange(typeof next === "string" ? next : "")}
-      />
-    </div>
+    <Select value={value || null} items={options} onValueChange={(next) => onChange(next ?? "")}>
+      <div className="deployed-machine-field">
+        <SelectLabel>{label}</SelectLabel>
+        <SelectTrigger data-size="sm">
+          <SelectValue placeholder={placeholder} />
+          <ChevronDown size={14} aria-hidden />
+        </SelectTrigger>
+      </div>
+      <SelectContent alignItemWithTrigger={false}>
+        {searchLabel && <SelectInput aria-label={searchLabel} placeholder={searchLabel} />}
+        <SelectList />
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -66,30 +81,29 @@ function MachineFilters({
   t: Translate;
   onChange(id: keyof DeployedMachineFilters, value: string): void;
 }) {
+  const all = t("cloud-workspaces.all", "All");
+  const allChoices = (choices: { value: string; label: string }[]) => [{ value: "", label: all }, ...choices];
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
-      <FilterSelect
-        id="state"
+      <MachineChoice
+        placeholder={all}
         label={t("cloud-workspaces.state", "State")}
         value={filters.state ?? ""}
-        options={options.states}
-        t={t}
+        options={allChoices(options.states)}
         onChange={(value) => onChange("state", value)}
       />
-      <FilterSelect
-        id="reason"
+      <MachineChoice
+        placeholder={all}
         label={t("cloud-workspaces.reason", "Reason")}
         value={filters.reason ?? ""}
-        options={options.reasons.map((value) => ({ value, label: value }))}
-        t={t}
+        options={allChoices(options.reasons.map((value) => ({ value, label: value })))}
         onChange={(value) => onChange("reason", value)}
       />
-      <FilterSelect
-        id="template"
+      <MachineChoice
+        placeholder={all}
         label={t("cloud-workspaces.template", "Template")}
         value={filters.template ?? ""}
-        options={options.templates.map((value) => ({ value, label: value }))}
-        t={t}
+        options={allChoices(options.templates.map((value) => ({ value, label: value })))}
         onChange={(value) => onChange("template", value)}
       />
     </div>
@@ -109,60 +123,54 @@ function MachinesTable({
   createdAt: Intl.DateTimeFormat;
   shutDown: string;
   open(row: DeployedMachineRow): void;
-  onStop(row: DeployedMachineRow): void;
+  onStop(row: DeployedMachineRow, trigger: HTMLElement): void;
 }) {
   return (
-    <SimpleCard style={{ minWidth: 0 }}>
-      <SimpleCardBody>
-        <div style={{ overflowX: "auto" }}>
-          <Table.Root size="sm" aria-label={t("cloud-workspaces.machines", "Machines")}>
-            <Table.Header>
-              <Table.Row>
-                <Table.ColumnHeader>{t("cloud-workspaces.workspace", "Workspace")}</Table.ColumnHeader>
-                <Table.ColumnHeader>{t("cloud-workspaces.template", "Template")}</Table.ColumnHeader>
-                <Table.ColumnHeader>{t("cloud-workspaces.state", "State")}</Table.ColumnHeader>
-                <Table.ColumnHeader>{t("cloud-workspaces.created-at", "Created at")}</Table.ColumnHeader>
-                <Table.ColumnHeader>{t("cloud-workspaces.reason", "Reason")}</Table.ColumnHeader>
-                <Table.ColumnHeader />
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {rows.map((row) => (
-                <Table.Row key={row.id}>
-                  <Table.Cell>
-                    <Button variant="plain" size="sm" px="0" onClick={() => open(row)}>
-                      {row.name}
-                    </Button>
-                  </Table.Cell>
-                  <Table.Cell>
-                    {row.template}@{row.version}
-                  </Table.Cell>
-                  <Table.Cell>
-                    <Chip>{row.status}</Chip>
-                  </Table.Cell>
-                  <Table.Cell whiteSpace="nowrap">{createdAt.format(new Date(row.createdAt))}</Table.Cell>
-                  <Table.Cell>{row.reason || "—"}</Table.Cell>
-                  <Table.Cell textAlign="end">
-                    {row.canStop && (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        aria-label={`${shutDown} ${row.name}`}
-                        onClick={() => {
-                          onStop(row);
-                        }}
-                      >
-                        {shutDown}
-                      </Button>
-                    )}
-                  </Table.Cell>
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table.Root>
-        </div>
-      </SimpleCardBody>
-    </SimpleCard>
+    <div className="workspace-monitoring-card deployed-machines-table-scroll">
+      <table className="deployed-machines-table" aria-label={t("cloud-workspaces.machines", "Machines")}>
+        <thead>
+          <tr>
+            <th scope="col">{t("cloud-workspaces.workspace", "Workspace")}</th>
+            <th scope="col">{t("cloud-workspaces.template", "Template")}</th>
+            <th scope="col">{t("cloud-workspaces.state", "State")}</th>
+            <th scope="col">{t("cloud-workspaces.created-at", "Created at")}</th>
+            <th scope="col">{t("cloud-workspaces.reason", "Reason")}</th>
+            <th scope="col" aria-label={shutDown} />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <td>
+                <Button data-variant="ghost" data-size="sm" className="deployed-machine-link" onClick={() => open(row)}>
+                  {row.name}
+                </Button>
+              </td>
+              <td>
+                {row.template}@{row.version}
+              </td>
+              <td>
+                <span className="deployed-machine-status">{row.status}</span>
+              </td>
+              <td className="deployed-machine-created">{createdAt.format(new Date(row.createdAt))}</td>
+              <td>{row.reason || "—"}</td>
+              <td className="deployed-machine-actions">
+                {row.canStop && (
+                  <Button
+                    data-size="xs"
+                    data-variant="outline"
+                    aria-label={`${shutDown} ${row.name}`}
+                    onClick={(event) => onStop(row, event.currentTarget)}
+                  >
+                    {shutDown}
+                  </Button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -189,6 +197,8 @@ export default defineExtensionView({
       const [name, setName] = useState("");
       const [pendingStop, setPendingStop] = useState<DeployedMachineRow>();
       const [stopError, setStopError] = useState<string>();
+      const stopTrigger = useRef<HTMLElement>(null);
+      const refreshButton = useRef<HTMLButtonElement>(null);
       const reload = useRef(() => {});
 
       // A controller list read takes seconds, while project events arrive every few seconds. A retained
@@ -301,12 +311,12 @@ export default defineExtensionView({
         <div className="deployed-machines">
           <div className="deployed-machines-header">
             <div className="deployed-machines-heading">
-              <Text textStyle="label/S/medium">{t("cloud-workspaces.machines", "Machines")}</Text>
+              <h1>{t("cloud-workspaces.machines", "Machines")}</h1>
               <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
-                <Button size="xs" onClick={() => void openLaunch()}>
+                <Button data-size="xs" onClick={() => void openLaunch()}>
                   {t("cloud-workspaces.launch-workspace", "Launch workspace")}
                 </Button>
-                <Button size="xs" variant="ghost" onClick={() => reload.current()}>
+                <Button ref={refreshButton} data-size="xs" data-variant="ghost" onClick={() => reload.current()}>
                   {t("cloud-workspaces.refresh", "Refresh")}
                 </Button>
               </div>
@@ -314,35 +324,33 @@ export default defineExtensionView({
             {launching && (
               <div style={{ display: "flex", alignItems: "end", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
                 <div style={{ minWidth: "12rem" }}>
-                  <SelectionInput
-                    id="template"
-                    name={t("cloud-workspaces.template", "Template")}
-                    description=""
-                    defaultValue={template}
-                    options={(templates ?? []).map((choice) => ({ id: choice.value, name: choice.label }))}
-                    searchable
-                    fullWidth
-                    onChange={(_id, next) => setTemplate(typeof next === "string" ? next : "")}
+                  <MachineChoice
+                    label={t("cloud-workspaces.template", "Template")}
+                    value={template}
+                    options={templates ?? []}
+                    searchLabel={t("cloud-workspaces.template", "Template")}
+                    onChange={setTemplate}
                   />
                 </div>
                 <div
                   style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)", minWidth: "12rem" }}
                 >
-                  <Text textStyle="label/XS" color="fg.muted">
+                  <label className="workspace-monitoring-label" htmlFor="deployed-machine-name">
                     {t("cloud-workspaces.workspace-name", "Workspace name")}
-                  </Text>
+                  </label>
                   <Input
-                    size="sm"
+                    id="deployed-machine-name"
+                    data-size="sm"
                     value={name}
                     aria-label={t("cloud-workspaces.workspace-name", "Workspace name")}
                     placeholder={t("cloud-workspaces.workspace-name-optional", "Optional")}
                     onChange={(event) => setName(event.target.value)}
                   />
                 </div>
-                <Button size="sm" disabled={!template || submitting} onClick={() => void launch()}>
+                <Button data-size="sm" disabled={!template || submitting} onClick={() => void launch()}>
                   {t("cloud-workspaces.launch", "Launch")}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setLaunching(false)}>
+                <Button data-size="sm" data-variant="ghost" onClick={() => setLaunching(false)}>
                   {t("cloud-workspaces.cancel", "Cancel")}
                 </Button>
               </div>
@@ -354,7 +362,7 @@ export default defineExtensionView({
               onChange={(id, value) => setFilters((current) => ({ ...current, [id]: value || undefined }))}
             />
           </div>
-          <ScrollArea flex="1" minH="0">
+          <MonitoringScrollArea>
             <div
               style={{
                 display: "flex",
@@ -373,9 +381,9 @@ export default defineExtensionView({
                 />
               )}
               {!listError && !rows && (
-                <Text role="status" color="fg.muted">
+                <p role="status" className="workspace-monitoring-label">
                   {t("cloud-workspaces.machines-loading", "Loading machines…")}
-                </Text>
+                </p>
               )}
               {rows && visible.length === 0 && (
                 <p style={{ color: "var(--ui-muted-foreground)" }}>
@@ -391,38 +399,57 @@ export default defineExtensionView({
                   createdAt={createdAt}
                   shutDown={shutDown}
                   open={open}
-                  onStop={(row) => {
+                  onStop={(row, trigger) => {
+                    stopTrigger.current = trigger;
                     setStopError(undefined);
                     setPendingStop(row);
                   }}
                 />
               )}
             </div>
-          </ScrollArea>
-          <DeleteConfirmationModal
+          </MonitoringScrollArea>
+          <AlertDialog
             open={Boolean(pendingStop)}
-            onClose={() => setPendingStop(undefined)}
-            headline={t("cloud-workspaces.shut-down-workspace-title", "Shut down workspace?")}
-            buttonText={shutDown}
-            notificationText={t(
-              "cloud-workspaces.shut-down-workspace-description",
-              "This stops the workspace and any app or test running inside it.",
-            )}
-            onDelete={async () => {
-              if (pendingStop) await stop(pendingStop);
+            onOpenChange={(open) => {
+              if (!open) setPendingStop(undefined);
             }}
           >
-            {stopError && <p style={{ color: "var(--pstdio-fg-error)" }}>{stopError}</p>}
-          </DeleteConfirmationModal>
+            <AlertDialogBackdrop />
+            <AlertDialogContent
+              finalFocus={() => (stopTrigger.current?.isConnected ? stopTrigger.current : refreshButton.current)}
+            >
+              <AlertDialogTitle>
+                {t("cloud-workspaces.shut-down-workspace-title", "Shut down workspace?")}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t(
+                  "cloud-workspaces.shut-down-workspace-description",
+                  "This stops the workspace and any app or test running inside it.",
+                )}
+              </AlertDialogDescription>
+              {stopError && (
+                <p role="alert" className="deployed-machine-stop-error">
+                  {stopError}
+                </p>
+              )}
+              <div className="deployed-machine-confirm-actions">
+                <AlertDialogClose data-variant="ghost">{t("cloud-workspaces.cancel", "Cancel")}</AlertDialogClose>
+                <AlertDialogClose
+                  data-variant="destructive"
+                  action={async () => {
+                    if (pendingStop) await stop(pendingStop);
+                  }}
+                >
+                  {shutDown}
+                </AlertDialogClose>
+              </div>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       );
     }
 
-    root.render(
-      <ChakraProvider value={psTheme}>
-        <MachinesView />
-      </ChakraProvider>,
-    );
+    root.render(<MachinesView />);
     return () => root.unmount();
   },
 });

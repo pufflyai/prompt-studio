@@ -1,7 +1,18 @@
-import { Button, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
 import { isLocalizedString } from "@pstdio/sdk/extensions";
-import { createGlyphIcon, getIconComponent, SegmentedControl, SimpleCard, SimpleCardBody, Tooltip } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
+import { Radio, RadioGroup } from "@ui-sdk/react/radio";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
+import { FileText, RefreshCw } from "lucide-react";
+import type { ReactNode } from "react";
 import { historyRanges } from "./workspace-history-range";
+import "./workspace-monitoring.css";
 
 export type Translate = (key: string, fallback: string, args?: Record<string, unknown>) => string;
 
@@ -26,66 +37,82 @@ export function monitoringFormat(locale: string, t: Translate) {
 export function MonitoringRangeControl(props: { range: string; onChange(value: string): void; t: Translate }) {
   const { range, onChange, t } = props;
   return (
-    <SegmentedControl
+    <RadioGroup
       aria-label={t("cloud-workspaces.time-range", "Time range")}
-      options={historyRanges.map(({ label, value, localizedLabel }) => ({
-        label: isLocalizedString(localizedLabel) ? t(localizedLabel.$l10n, label) : label,
-        value,
-      }))}
+      className="workspace-monitoring-range"
       value={range}
-      onValueChange={onChange}
-    />
+      onValueChange={(value) => {
+        if (value !== null) onChange(value);
+      }}
+    >
+      {historyRanges.map(({ label, value, localizedLabel }) => (
+        <Radio key={value} value={value} className="workspace-monitoring-range-option">
+          {isLocalizedString(localizedLabel) ? t(localizedLabel.$l10n, label) : label}
+        </Radio>
+      ))}
+    </RadioGroup>
   );
 }
 
 export function Metric(props: { label: string; value: string }) {
   const { label, value } = props;
   return (
-    <SimpleCard style={{ minWidth: 0 }}>
-      <SimpleCardBody>
-        <Text color="fg.muted" textStyle="label/S/regular">
-          {label}
-        </Text>
-        <Text textStyle="heading/M" overflowWrap="anywhere" fontVariantNumeric="tabular-nums">
-          {value}
-        </Text>
-      </SimpleCardBody>
-    </SimpleCard>
+    <div className="workspace-monitoring-card">
+      <p className="workspace-monitoring-label">{label}</p>
+      <p className="workspace-monitoring-value">{value}</p>
+    </div>
   );
 }
 
 export function MonitoringError(props: { message: string; retry?: () => void; dismiss?: () => void; t: Translate }) {
   const { message, retry, dismiss, t } = props;
   return (
-    <Stack role="status" gap="xs" p="sm" borderWidth="1px" rounded="xs">
+    <div role="status" className="workspace-monitoring-error">
       <p style={{ overflowWrap: "anywhere" }}>{message}</p>
       {(retry || dismiss) && (
         <div style={{ display: "flex", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
           {retry && (
-            <Button size="xs" onClick={retry}>
+            <Button data-size="xs" onClick={retry}>
               {t("cloud-workspaces.monitoring-retry", "Retry")}
             </Button>
           )}
           {dismiss && (
-            <Button size="xs" variant="ghost" onClick={dismiss}>
+            <Button data-size="xs" data-variant="ghost" onClick={dismiss}>
               {t("cloud-workspaces.monitoring-dismiss", "Dismiss")}
             </Button>
           )}
         </div>
       )}
-    </Stack>
+    </div>
   );
 }
 
-const RefreshIcon = createGlyphIcon("refresh");
-
 export function MonitoringAction(props: { icon: "refresh" | "file-text"; label: string; onClick(): void }) {
   const { icon, label, onClick } = props;
+  const Icon = icon === "refresh" ? RefreshCw : FileText;
   return (
-    <Tooltip content={label}>
-      <IconButton aria-label={label} variant="ghost" size="2xs" onClick={onClick}>
-        <Icon as={icon === "refresh" ? RefreshIcon : getIconComponent(icon)} />
-      </IconButton>
+    <Tooltip type="description">
+      <TooltipTrigger
+        render={
+          <Button aria-label={label} data-variant="ghost" data-size="xs" onClick={onClick}>
+            <Icon size={14} aria-hidden />
+          </Button>
+        }
+      />
+      <TooltipContent>{label}</TooltipContent>
     </Tooltip>
+  );
+}
+
+export function MonitoringScrollArea({ children }: { children: ReactNode }) {
+  return (
+    <ScrollArea className="workspace-monitoring-scroll">
+      <ScrollAreaViewport>
+        <ScrollAreaContent>{children}</ScrollAreaContent>
+      </ScrollAreaViewport>
+      <ScrollAreaScrollbar>
+        <ScrollAreaThumb />
+      </ScrollAreaScrollbar>
+    </ScrollArea>
   );
 }

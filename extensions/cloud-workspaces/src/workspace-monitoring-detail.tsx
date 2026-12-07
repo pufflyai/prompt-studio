@@ -1,5 +1,3 @@
-import { Grid, Text } from "@chakra-ui/react";
-import { ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { MonitoringClient, MonitoringDetail } from "./workspace-monitoring-client";
 import {
@@ -7,6 +5,7 @@ import {
   MonitoringAction,
   MonitoringError,
   MonitoringRangeControl,
+  MonitoringScrollArea,
   monitoringFormat,
   type Translate,
 } from "./workspace-monitoring-ui";
@@ -93,7 +92,7 @@ export function WorkspaceMonitoringDetail(props: DetailProps) {
           )}
         </div>
       </header>
-      <ScrollArea flex="1" minH="0">
+      <MonitoringScrollArea>
         <div
           style={{
             display: "flex",
@@ -111,16 +110,14 @@ export function WorkspaceMonitoringDetail(props: DetailProps) {
             />
           )}
           {!error && !detail && (
-            <Text role="status" color="fg.muted">
+            <p role="status" className="workspace-monitoring-label">
               {t("cloud-workspaces.monitoring-loading", "Loading workspace monitoring…")}
-            </Text>
+            </p>
           )}
           {detail && (
             <>
-              <Text as="h1" textStyle="heading/M">
-                {detail.name}
-              </Text>
-              <Grid templateColumns={{ base: "minmax(0, 1fr)", sm: "repeat(3, minmax(0, 1fr))" }} gap="sm">
+              <h1 className="workspace-monitoring-value">{detail.name}</h1>
+              <div className="workspace-monitoring-grid workspace-monitoring-detail-metrics">
                 <Metric label={t("cloud-workspaces.status", "Status")} value={detail.status} />
                 <Metric
                   label={t("cloud-workspaces.monitoring-runtime", "Ready time in range")}
@@ -130,31 +127,29 @@ export function WorkspaceMonitoringDetail(props: DetailProps) {
                   label={t("cloud-workspaces.monitoring-estimate", "Estimated compute cost")}
                   value={format.money(detail.costUsd)}
                 />
-              </Grid>
-              <SimpleCard>
-                <SimpleCardBody>
-                  <dl style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
-                    {fields.map(([label, value]) => (
-                      <div
-                        key={label}
-                        style={{
-                          display: "flex",
-                          gap: "var(--pstdio-space-lg)",
-                          justifyContent: "space-between",
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        <dt style={{ color: "var(--ui-muted-foreground)" }}>{label}</dt>
-                        <dd style={{ overflowWrap: "anywhere" }}>{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </SimpleCardBody>
-              </SimpleCard>
+              </div>
+              <div className="workspace-monitoring-card">
+                <dl style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
+                  {fields.map(([label, value]) => (
+                    <div
+                      key={label}
+                      style={{
+                        display: "flex",
+                        gap: "var(--pstdio-space-lg)",
+                        justifyContent: "space-between",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <dt style={{ color: "var(--ui-muted-foreground)" }}>{label}</dt>
+                      <dd style={{ overflowWrap: "anywhere" }}>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             </>
           )}
         </div>
-      </ScrollArea>
+      </MonitoringScrollArea>
     </div>
   );
 }

@@ -1,7 +1,4 @@
-import "@pstdio/ui/style.css";
-import { ChakraProvider } from "@chakra-ui/react";
 import { createWebviewClient, defineExtensionView, type PageParams } from "@pstdio/sdk/extensions";
-import { psTheme } from "@pstdio/ui";
 import { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { deployedMachineKind } from "./resources";
@@ -31,6 +28,7 @@ export default defineExtensionView({
       };
       return (
         <div
+          className="workspace-monitoring"
           style={{
             height: "100dvh",
             display: "flex",
@@ -67,11 +65,7 @@ export default defineExtensionView({
       );
     }
 
-    root.render(
-      <ChakraProvider value={psTheme}>
-        <Monitoring />
-      </ChakraProvider>,
-    );
+    root.render(<Monitoring />);
     return () => root.unmount();
   },
 });
