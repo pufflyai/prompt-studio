@@ -473,7 +473,8 @@
         "src/**/*.canvas.tsx",
         "src/{meter,details}-view.tsx"
       ],
-      "project": ["*.ts", "src/**/*.{ts,tsx}"]
+      "project": ["*.ts", "src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@fontsource/inter", "@fontsource/onest"]
     },
     "extensions/pstdio-agent-quotas": {
       "entry": [
