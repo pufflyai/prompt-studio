@@ -1,7 +1,9 @@
-import { HStack, Icon, IconButton, Input, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
 import { Search, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
+import "./collection-view-bar.css";
 
 export interface ViewSearchFieldProps {
   value: string;
@@ -14,69 +16,52 @@ export interface ViewSearchFieldProps {
 export const ViewSearchField = (props: ViewSearchFieldProps) => {
   const { value, onValueChange, resultLabel } = props;
   const [open, setOpen] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const close = () => {
     onValueChange("");
     setOpen(false);
+    requestAnimationFrame(() => trigger.current?.focus());
   };
 
   if (!open && !value) {
     return (
       <Tooltip content="Search">
-        <IconButton
+        <Button
+          ref={trigger}
           aria-label="Search this view"
-          variant="ghost"
-          size="2xs"
-          onClick={() => {
-            setOpen(true);
-            setTimeout(() => inputRef.current?.focus(), 0);
-          }}
+          data-variant="ghost"
+          data-size="2xs"
+          onClick={() => setOpen(true)}
         >
-          <Icon as={Search} />
-        </IconButton>
+          <Search size={16} aria-hidden />
+        </Button>
       </Tooltip>
     );
   }
 
   return (
-    <HStack
+    <search
       data-testid="view-search-field"
-      width="13.75rem"
-      height="filter-pill"
-      gap="2xs"
-      paddingX="xs"
-      borderWidth="1px"
-      borderColor="border"
-      borderRadius="xs"
-      bg="bg.subtle"
-      flexShrink={0}
+      className="pstdio-view-search"
+      onBlur={(event) => {
+        if (!value && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
     >
-      <Icon as={Search} boxSize="0.75rem" color="fg.muted" flexShrink={0} />
+      <Search size={12} aria-hidden />
       <Input
-        ref={inputRef}
         autoFocus
         aria-label="Search this view"
         value={value}
         placeholder="Search…"
-        variant="borderless"
-        size="2xs"
-        height="full"
-        padding="0"
-        textStyle="label/S/regular"
         onChange={(event) => onValueChange(event.target.value)}
-        onBlur={() => !value && setOpen(false)}
         onKeyDown={(event) => {
           if (event.key === "Escape") close();
         }}
       />
-      {value && resultLabel ? (
-        <Text textStyle="label/XS" color="fg.subtle" flexShrink={0}>
-          {resultLabel}
-        </Text>
-      ) : null}
-      <IconButton aria-label="Close search" variant="ghost" size="2xs" minW="1rem" h="1rem" onClick={close}>
-        <Icon as={X} boxSize="0.6875rem" color="fg.subtle" />
-      </IconButton>
-    </HStack>
+      {value && resultLabel ? <span className="pstdio-view-search-count">{resultLabel}</span> : null}
+      <Button aria-label="Close search" data-variant="ghost" data-size="2xs" onClick={close}>
+        <X size={11} aria-hidden />
+      </Button>
+    </search>
   );
 };

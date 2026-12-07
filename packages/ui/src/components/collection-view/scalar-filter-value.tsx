@@ -83,7 +83,14 @@ export const DateBubbleValue = (props: RuleValueProps) => {
       >
         <Text textStyle="label/XS">{typeof rule.value === "string" ? dayLabel(rule.value) : "Choose date…"}</Text>
       </Button>
-      <ViewBarPopover open={open} onOpenChange={setOpen} anchorRef={anchorRef} width="18rem" padding="0">
+      <ViewBarPopover
+        label="Choose date"
+        open={open}
+        onOpenChange={setOpen}
+        anchorRef={anchorRef}
+        width="18rem"
+        padding="0"
+      >
         <ScalarValueEditor {...props} />
       </ViewBarPopover>
     </>

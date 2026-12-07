@@ -18,3 +18,21 @@ test("a scalar filter stays reachable near the edge of a short viewport", async 
   await apply.click();
   await expect(preview.getByRole("group", { name: "Title filter", exact: true })).toBeVisible();
 });
+
+test("an advanced filter keeps its parent open while a nested option changes", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/src/components/collection-view/collection-filter.canvas.tsx#Advanced",
+  );
+  const edit = preview.getByRole("button", { name: "Edit advanced filter", exact: true });
+  await edit.click();
+  const picker = preview.getByRole("dialog", { name: "Advanced filter", exact: true });
+  const conjunction = picker.getByRole("button", { name: "Conjunction", exact: true });
+  await conjunction.click();
+  await picker.getByText("And", { exact: true }).click();
+  await expect(conjunction).toHaveText("And");
+  await expect(picker).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(edit).toBeFocused();
+});

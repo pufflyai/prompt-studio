@@ -1,13 +1,19 @@
-import { Badge, Button, HStack, Icon } from "@chakra-ui/react";
-import { ListFilter, RotateCcw } from "lucide-react";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { Alert } from "@pstdio/ui-core/components";
+import { Button } from "@ui-sdk/react/button";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
+import { RotateCcw, X } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
-import { AlertMessage } from "@/components/primitives/alert";
-import { ScrollArea } from "@/components/primitives/scroll-area";
-import { Tooltip } from "@/components/primitives/tooltip";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { addAdvancedGroup, normalFilter, setAdvancedGroup } from "./advanced-filter";
 import { AdvancedFilterPill } from "./advanced-filter-pill";
+import { CollectionFilterButton } from "./collection-filter-button";
 import { CollectionItemLabelContext } from "./collection-item-label";
 import { findField } from "./collection-view-fields";
 import { countFilterRules } from "./collection-view-filter";
@@ -45,31 +51,6 @@ export interface CollectionViewBarProps<TSettings> {
   displayControl: ReactNode;
   align?: "split" | "end";
 }
-
-interface CountButtonProps {
-  label: string;
-  icon: typeof ListFilter;
-  count: number;
-  buttonRef: RefObject<HTMLButtonElement | null>;
-  onClick: () => void;
-}
-
-/** An icon button while the view has no rules, then a button that shows the rule count. */
-const CountButton = (props: CountButtonProps) => {
-  const { label, icon, count, buttonRef, onClick } = props;
-  return (
-    <Tooltip content={label}>
-      <Button ref={buttonRef} aria-label={label} variant={count > 0 ? "subtle" : "ghost"} size="2xs" onClick={onClick}>
-        <Icon as={icon} />
-        {count > 0 && (
-          <Badge variant="number" size="xs" colorPalette="gray">
-            {count}
-          </Badge>
-        )}
-      </Button>
-    </Tooltip>
-  );
-};
 
 /** One view bar for data tables and both kanban displays: saved views, then Search, Filter, and Display. */
 export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSettings>) => {
@@ -126,7 +107,7 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
           borderColor: "var(--pstdio-border-subtle)",
         }}
       >
-        <HStack height="view-bar" minW="0" gap="2xs" paddingX="xs">
+        <div className="pstdio-view-bar-toolbar">
           {leading}
           <CollectionViewTabs
             views={views}
@@ -141,16 +122,15 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
           />
           {align === "split" ? <div style={{ flex: "1" }} /> : null}
           <ViewSearchField value={search} onValueChange={onSearchChange} resultLabel={searchResultLabel} />
-          <CountButton
-            label="Filter"
-            icon={ListFilter}
+          <CollectionFilterButton
             count={countFilterRules(filter)}
             buttonRef={filterButtonRef}
+            open={openMenu === "filter"}
             onClick={open}
           />
           {displayControl}
           {actions}
-        </HStack>
+        </div>
 
         {showCriteria ? (
           <div
@@ -166,50 +146,49 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
               borderColor: "var(--pstdio-border-subtle)",
             }}
           >
-            <ScrollArea
-              flex="1"
-              minW="0"
-              showHorizontalScrollbar
-              showVerticalScrollbar={false}
-              contentProps={{ height: "full", display: "flex", alignItems: "center" }}
-            >
-              <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", width: "max-content" }}>
-                {filter.rules.map((rule, index) => (
-                  <FilterRulePill
-                    key={`${index}:${rule.attributeId}`}
-                    fields={filterFields}
-                    rule={rule}
-                    options={optionsForId(rule.attributeId)}
-                    open={openRuleIndex === index}
-                    onOpenChange={(isOpen) => setOpenRuleIndex(isOpen ? index : null)}
-                    onChange={(next) => setFilter(setRuleAt(filter, index, next))}
-                    onRemove={() => {
-                      setOpenRuleIndex(null);
-                      setFilter(setRuleAt(filter, index, undefined));
-                    }}
-                  />
-                ))}
-                {filter.groups?.map((group, index) => (
-                  <AdvancedFilterPill
-                    key={index}
-                    fields={filterFields}
-                    group={group}
-                    optionsFor={optionsFor}
-                    onChange={(next) => setFilter(setAdvancedGroup(filter, index, next))}
-                    onRemove={() => setFilter(setAdvancedGroup(filter, index))}
-                  />
-                ))}
-              </div>
+            <ScrollArea className="pstdio-view-bar-criteria-scroll">
+              <ScrollAreaViewport>
+                <ScrollAreaContent className="pstdio-view-bar-criteria-content">
+                  {filter.rules.map((rule, index) => (
+                    <FilterRulePill
+                      key={`${index}:${rule.attributeId}`}
+                      fields={filterFields}
+                      rule={rule}
+                      options={optionsForId(rule.attributeId)}
+                      open={openRuleIndex === index}
+                      onOpenChange={(isOpen) => setOpenRuleIndex(isOpen ? index : null)}
+                      onChange={(next) => setFilter(setRuleAt(filter, index, next))}
+                      onRemove={() => {
+                        setOpenRuleIndex(null);
+                        setFilter(setRuleAt(filter, index, undefined));
+                      }}
+                    />
+                  ))}
+                  {filter.groups?.map((group, index) => (
+                    <AdvancedFilterPill
+                      key={index}
+                      fields={filterFields}
+                      group={group}
+                      optionsFor={optionsFor}
+                      onChange={(next) => setFilter(setAdvancedGroup(filter, index, next))}
+                      onRemove={() => setFilter(setAdvancedGroup(filter, index))}
+                    />
+                  ))}
+                </ScrollAreaContent>
+              </ScrollAreaViewport>
+              <ScrollAreaScrollbar orientation="horizontal">
+                <ScrollAreaThumb />
+              </ScrollAreaScrollbar>
             </ScrollArea>
             {dirty ? (
               <>
-                <Button size="2xs" variant="outline" onClick={() => activeView && activateView(activeView)}>
+                <Button data-size="2xs" data-variant="outline" onClick={() => activeView && activateView(activeView)}>
                   <RotateCcw />
                   Reset
                 </Button>
                 <Button
-                  size="2xs"
-                  variant="primary"
+                  data-size="2xs"
+                  data-variant="primary"
                   disabled={!viewsSource || busy}
                   onClick={() =>
                     viewsSource &&
@@ -226,11 +205,22 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
 
         {error ? (
           <ActionErrorSlot edge="below">
-            <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
+            <Alert
+              tone="error"
+              role="alert"
+              end={
+                <Button data-size="2xs" data-variant="ghost" aria-label="Dismiss" onClick={() => setError(undefined)}>
+                  <X size={12} aria-hidden />
+                </Button>
+              }
+            >
+              {error}
+            </Alert>
           </ActionErrorSlot>
         ) : null}
 
         <ViewBarPopover
+          label="Filter"
           open={openMenu === "filter"}
           onOpenChange={(isOpen) => setOpenMenu(isOpen ? "filter" : null)}
           anchorRef={filterButtonRef}

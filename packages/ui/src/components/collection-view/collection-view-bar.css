@@ -1,0 +1,82 @@
+.pstdio-view-bar-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-2xs);
+  block-size: 2.5rem;
+  min-inline-size: 0;
+  padding-inline: var(--pstdio-space-xs);
+}
+
+.pstdio-view-bar-count {
+  min-inline-size: 1rem;
+  padding-inline: var(--pstdio-space-2xs);
+  border-radius: var(--pstdio-radius-pill);
+  background: var(--ui-muted);
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.pstdio-view-bar-criteria-scroll {
+  flex: 1;
+  min-inline-size: 0;
+  block-size: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.pstdio-view-bar-criteria-scroll > [data-slot="scroll-area-viewport"] {
+  block-size: 100%;
+  /* biome-ignore lint/complexity/noImportantStyles: The SDK sets overflow inline. This strip scrolls horizontally. */
+  overflow-y: hidden !important;
+}
+
+.pstdio-view-bar-criteria-scroll .pstdio-view-bar-criteria-content {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+  inline-size: max-content;
+  block-size: 100%;
+  padding: 0;
+}
+
+.pstdio-view-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--pstdio-space-2xs);
+  inline-size: var(--pstdio-search-width);
+  block-size: 1.5rem;
+  padding-inline: var(--pstdio-space-xs);
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--pstdio-surface-subtle);
+  color: var(--ui-muted-foreground);
+}
+
+.pstdio-view-search > :is(svg, .pstdio-view-search-count) {
+  flex: none;
+}
+
+.pstdio-view-search > [data-slot="input"] {
+  flex: 1;
+  min-inline-size: 0;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--pstdio-font-small);
+}
+
+.pstdio-view-search > [data-slot="button"] {
+  min-inline-size: 1rem;
+  block-size: 1rem;
+  padding: 0;
+}
+
+.pstdio-view-search-count {
+  font-size: var(--pstdio-font-caption);
+}

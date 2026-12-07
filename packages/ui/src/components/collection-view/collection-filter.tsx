@@ -1,11 +1,9 @@
-import { Badge, Button, Icon } from "@chakra-ui/react";
 import type { ViewFilterGroup, ViewFilterRule } from "@pstdio/sdk/extensions";
-import { ListFilter } from "lucide-react";
 import { useRef, useState } from "react";
-import { Tooltip } from "@/components/primitives/tooltip";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { addAdvancedGroup, normalFilter, setAdvancedGroup } from "./advanced-filter";
 import { AdvancedFilterPill } from "./advanced-filter-pill";
+import { CollectionFilterButton } from "./collection-filter-button";
 import { CollectionItemLabelContext } from "./collection-item-label";
 import { countFilterRules } from "./collection-view-filter";
 import { FilterRulePill } from "./collection-view-pills";
@@ -53,25 +51,15 @@ export function CollectionFilter(props: CollectionFilterProps) {
         data-testid="collection-filter"
         style={{ minWidth: 0, gap: "var(--pstdio-space-xs)" }}
       >
-        <Tooltip content="Filter">
-          <Button
-            ref={anchorRef}
-            aria-label="Filter"
-            variant={count ? "subtle" : "ghost"}
-            size="2xs"
-            onClick={() => {
-              setRuleIndex(null);
-              setOpen(!open);
-            }}
-          >
-            <Icon as={ListFilter} />
-            {count > 0 && (
-              <Badge variant="number" size="xs" colorPalette="gray">
-                {count}
-              </Badge>
-            )}
-          </Button>
-        </Tooltip>
+        <CollectionFilterButton
+          buttonRef={anchorRef}
+          count={count}
+          open={open}
+          onClick={() => {
+            setRuleIndex(null);
+            setOpen(!open);
+          }}
+        />
         <div className="pstdio-row" style={{ minWidth: 0, gap: "var(--pstdio-space-xs)", overflowX: "auto" }}>
           {filter.rules.map((rule, index) => {
             const field = filterFields.find(({ id }) => id === rule.attributeId);
@@ -106,6 +94,7 @@ export function CollectionFilter(props: CollectionFilterProps) {
           ))}
         </div>
         <ViewBarPopover
+          label="Filter"
           open={open}
           onOpenChange={setOpen}
           anchorRef={anchorRef}

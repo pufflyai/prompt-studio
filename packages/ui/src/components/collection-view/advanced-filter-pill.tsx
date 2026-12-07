@@ -49,6 +49,7 @@ export const AdvancedFilterPill = (props: AdvancedFilterPillProps) => {
         <Icon as={X} />
       </IconButton>
       <ViewBarPopover
+        label="Advanced filter"
         open={open}
         onOpenChange={setOpen}
         anchorRef={anchorRef}

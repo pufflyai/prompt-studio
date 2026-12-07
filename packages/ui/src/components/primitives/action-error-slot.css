@@ -1,0 +1,32 @@
+.pstdio-action-error-slot {
+  position: absolute;
+  z-index: 10;
+  display: grid;
+  inset-inline: var(--pstdio-space-xs);
+  justify-items: start;
+  gap: var(--pstdio-space-2xs);
+  pointer-events: none;
+}
+
+.pstdio-action-error-slot > * {
+  pointer-events: auto;
+}
+
+.pstdio-action-error-slot[data-edge="top"] {
+  inset-block-start: var(--pstdio-space-xs);
+}
+
+.pstdio-action-error-slot[data-edge="bottom"] {
+  inset-block-end: var(--pstdio-space-xs);
+}
+
+.pstdio-action-error-slot[data-edge="above"] {
+  inset-block-end: 100%;
+}
+
+.pstdio-action-error-slot[data-edge="below"] {
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  min-inline-size: var(--pstdio-space-2xs);
+}
