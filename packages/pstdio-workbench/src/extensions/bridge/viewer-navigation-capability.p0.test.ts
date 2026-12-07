@@ -37,6 +37,26 @@ test("webview navigation changes its captured viewer and keeps Main unchanged", 
   expect(w.pages.store.getState().location).toBe(location);
 });
 
+test("an inactive tab can replace its own resource without selecting it", async () => {
+  const { w, gate, side, openSide } = await setup();
+  const caller = side();
+  await openSide("second");
+  const selected = side();
+  const focus = w.focus.getActiveRegion();
+  try {
+    await gate.call({
+      method: "navigation.open",
+      params: { target: { ...target("x", "saved"), operation: "replace" } },
+    });
+    expect(side().instanceId).toBe(selected.instanceId);
+    expect(w.focus.getActiveRegion()).toBe(focus);
+    const replaced = w.layout.listPanelInstances("side").find((panel) => panel.instanceId === caller.instanceId);
+    expect(replaced?.resource?.id).toBe("saved");
+  } finally {
+    await w.dispose();
+  }
+});
+
 test("guest navigation follows fullscreen and workbench activation", async () => {
   const { w, gate, side } = await setup();
   const identity = side().placementIdentity!;

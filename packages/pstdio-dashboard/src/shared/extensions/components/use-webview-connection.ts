@@ -21,10 +21,9 @@ export const useWebviewConnection = (workbench?: WorkbenchCore, identity?: Place
   const placement = identity && hashKey([identity]);
   const [connection, setConnection] = useState({ placement, generation: retainedGeneration, key: 0 });
   const samePlacement = connection.placement === placement;
-  const generation = retainedGeneration ?? (samePlacement ? connection.generation : undefined);
-  if (samePlacement && connection.generation === generation) return connection;
-  const reopened = samePlacement && connection.generation !== undefined;
-  const next = { placement, generation, key: connection.key + Number(reopened) };
+  if (samePlacement && connection.generation === retainedGeneration) return connection;
+  const replaced = samePlacement && connection.generation !== undefined && retainedGeneration !== undefined;
+  const next = { placement, generation: retainedGeneration, key: connection.key + Number(replaced) };
   setConnection(next);
   return next;
 };

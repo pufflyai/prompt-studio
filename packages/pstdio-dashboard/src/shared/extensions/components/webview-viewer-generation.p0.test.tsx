@@ -26,7 +26,7 @@ function RetainedViewer({ workbench, identity, createConnection }: HarnessProps)
   return <Connection key={key} createConnection={createConnection} />;
 }
 
-test("a visible webview reconnects after its placement is closed and reopened in one layout update", async () => {
+test("a webview renews its connection and preserves its mounted state on a separate close and reopen", async () => {
   const home = { kind: "page", extensionId: "example.viewer", id: "home" } as const;
   const workbench = createWorkbench({ defaultPage: home });
   const panel = { kind: "placement", extensionId: "example.viewer", id: "reader" } as const;
@@ -85,6 +85,16 @@ test("a visible webview reconnects after its placement is closed and reopened in
     await expect(runOldFrame()).rejects.toThrow("The calling viewer is no longer open");
     await run()();
     expect(calls).toBe(2);
+
+    const retainedFrame = run();
+    await act(async () => {
+      await workbench.closePlacement(identity);
+    });
+    await expect(retainedFrame()).rejects.toThrow("The calling viewer is no longer open");
+    await act(async () => {
+      expect(workbench.modePlacements.openPlacement({ panel })).toEqual(identity);
+    });
+    expect(run()).toBe(retainedFrame);
   } finally {
     await act(async () => renderer?.unmount());
     await workbench.dispose();
