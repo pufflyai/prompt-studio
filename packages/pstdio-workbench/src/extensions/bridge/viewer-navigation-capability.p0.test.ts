@@ -126,6 +126,40 @@ test("guest navigation follows fullscreen and workbench activation", async () =>
   }
 });
 
+test("an optimistically removed Main viewer cannot replace itself in the background", async () => {
+  const browser = createMemoryWorkbenchPageLocationBrowser();
+  const { w, openMain } = createResourceViewerFixture({ tabs: true, browser });
+  try {
+    await openMain("second");
+    const sibling = w.layout.getActivePanel("main")!;
+    await openMain("first");
+    const caller = w.layout.getActivePanel("main")!;
+    const capabilities = createWorkbenchWebviewHostCapabilities({
+      workbench: w,
+      placement: caller,
+      extensionId: "example.readers",
+      projectId: "project",
+    });
+    const gate = createHostCapabilityGate({ capabilities, declaredCapabilities: ["navigation.open"] });
+    const url = browser.current().url;
+    const removing = w.resources.preview.begin(caller.resource!, { removed: true });
+    try {
+      expect(w.viewers.isViewerPresented(sibling.placementIdentity!)).toBe(true);
+      await gate.call({
+        method: "navigation.open",
+        params: { target: { ...target("first", "saved"), operation: "replace" } },
+      });
+      expect(w.viewers.isViewerPresented(sibling.placementIdentity!)).toBe(true);
+      expect(w.layout.listPanelInstances("main").map((panel) => panel.resource?.id)).toEqual(["second", "first"]);
+      expect(browser.current().url).toBe(url);
+    } finally {
+      removing.rollback();
+    }
+  } finally {
+    await w.dispose();
+  }
+});
+
 test("the visible viewer follows optimistic tab removal", async () => {
   const { w, openSide, side } = await setup();
   const first = side();
