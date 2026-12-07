@@ -31,6 +31,8 @@ export interface RelaySocketInput {
 const readyTimeoutMs = 30_000;
 const closeTimeoutMs = 5_000;
 const probeTimeoutMs = 10_000;
+// Device and relay clocks agree on a lease's end only to within a few seconds, even after skew correction.
+const leaseEndLeewayMs = 10_000;
 // Access renewal retries transient manager failures; past this the attempt fails and backs off, even while renewing.
 export const accessTimeoutMs = 120_000;
 // A manual retry replaces a connection attempt only once it has been pending this long.
@@ -158,7 +160,11 @@ export const openRelaySocket = async (
     },
   );
   connection.addEventListener("close", (event) => {
-    if (event.code === 1008 && ready && !failed && Date.now() >= expiresAt) renewal = true;
+    // The relay ends the lease by its own clock. Renew then, with new access rather than the expired token.
+    if (event.code === 1008 && ready && !failed && Date.now() >= expiresAt - leaseEndLeewayMs) {
+      renewal = true;
+      input.discardAccess?.();
+    }
     reason ??= `Relay socket closed (${event.code})`;
     closed.resolve();
   });

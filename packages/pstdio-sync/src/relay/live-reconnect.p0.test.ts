@@ -254,3 +254,59 @@ test("a relay that is unavailable keeps the token and reconnects once it recover
     await server.stop(true);
   }
 }, 15_000);
+
+test("a relay that ends the lease just before the device's expiry renews without an error", async () => {
+  let current: { close(code: number): void } | undefined;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request, server) {
+      if (server.upgrade(request)) return;
+      return new Response(null, { status: 426 });
+    },
+    websocket: {
+      open(socket) {
+        current = socket;
+        socket.send(JSON.stringify({ type: "ready", protocolVersion: liveProtocolVersion }));
+      },
+      message() {},
+    },
+  });
+  const controller = new AbortController();
+  const errors: unknown[] = [];
+  const disconnects: string[] = [];
+  let issued = 0;
+  let cached: { token: string; expiresAt: string } | undefined;
+  const live = createLiveConnection({
+    origin: server.url.origin,
+    projectId: "project",
+    signal: controller.signal,
+    access: async () => {
+      cached ??= {
+        token: `token-${++issued}`,
+        expiresAt: new Date(Date.now() + (issued === 1 ? 3_000 : 60_000)).toISOString(),
+      };
+      return cached;
+    },
+    discardAccess: () => {
+      cached = undefined;
+    },
+    onError: (error) => errors.push(error),
+  });
+  const stop = live.listen((event) => {
+    if (event.type === "disconnected") disconnects.push(event.reason);
+  });
+  try {
+    await until(() => live.status().connected);
+    // The relay's clock reaches the lease end a little before the device's.
+    current!.close(1008);
+    await until(() => issued === 2 && live.status().connected, 10_000);
+    expect(errors).toEqual([]);
+    expect(disconnects).toEqual(["renewal"]);
+  } finally {
+    stop();
+    controller.abort();
+    await live.done;
+    await server.stop(true);
+  }
+}, 15_000);
