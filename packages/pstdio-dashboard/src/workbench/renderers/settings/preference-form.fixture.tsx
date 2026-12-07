@@ -45,6 +45,15 @@ const { settingsLeaveGuard } = await import("../../shell/settings/settings-leave
 const { createWorkbench } = await import("../../model");
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const buttonClick = () => {
+  const nativeEvent = new Event("click", { cancelable: true });
+  return {
+    nativeEvent,
+    isDefaultPrevented: () => nativeEvent.defaultPrevented,
+    preventDefault: () => nativeEvent.preventDefault(),
+  };
+};
+
 const schema = { properties: { size: { type: "number", scope: "user", default: 0 } } } as const;
 const render = (preferences: PreferenceRegistry, mode: "apply" | "live" = "apply") => (
   <ChakraProvider value={psTheme}>
@@ -234,7 +243,7 @@ const buttonRetry = async (mode: "apply" | "live") => {
     tree.root
       .findAllByType("button")
       .find((node) => node.children.includes("Save"))!
-      .props.onClick();
+      .props.onClick(buttonClick());
   try {
     await act(async () => editor.onChange("size", 7));
     if (mode === "apply")
@@ -249,7 +258,7 @@ const buttonRetry = async (mode: "apply" | "live") => {
       tree.root
         .findAllByType("button")
         .find((node) => node.props["aria-label"] === "Dismiss")!
-        .props.onClick();
+        .props.onClick(buttonClick());
     });
     assert.equal(editor.values.size, 7);
     assert.equal(tree.root.findAllByProps({ role: "alert" }).filter((node) => typeof node.type === "string").length, 0);
