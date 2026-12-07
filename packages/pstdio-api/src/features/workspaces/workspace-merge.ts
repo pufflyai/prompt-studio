@@ -50,30 +50,54 @@ type StoredReceipt = NonNullable<
   Awaited<ReturnType<WorkspaceMergeRouteDeps["workspaceMergeReceipts"]["findByCommit"]>>
 >;
 
+const finishWorkspaceMergeCleanup = (
+  deps: WorkspaceMergeRouteDeps,
+  workspace: WorkspaceRecord,
+  recorded: StoredReceipt & { commitSha: string },
+) =>
+  effect(() =>
+    serializeRepositoryMerge(recorded.repo, async () => {
+      const branch = recorded.workspace.branch;
+      if (!workspace.deleted_at) {
+        await deleteWorkspace(deps, workspace, {
+          preserveMergedWork: true,
+          deleteProviderBackedWorkspace: (cleanupDeps, current) =>
+            removeMergedWorktree(cleanupDeps, current, { ...recorded, branch }),
+        });
+      }
+      try {
+        await removeMergedBranch({ ...recorded, branch });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`The checkout was removed, but the workspace branch was retained. ${message}`, {
+          cause: error,
+        });
+      }
+    }),
+  );
+
 export const mergeWorkspace = async (deps: WorkspaceMergeRouteDeps, initial: WorkspaceRecord, deleteAfter: boolean) => {
   const repo = await realpath(mergeTarget(initial).repo);
   const receipts = deps.workspaceMergeReceipts;
-  const { workspace, branch, worktreePath, commitSha, sourceSha, recording, recorded } = await serializeRepositoryMerge(
-    repo,
-    () =>
-      deps.workspaceService.maintenance.runExclusive(initial.id, async () => {
-        const current = mergeTarget(await deps.workspaceService.get(initial.id));
-        if ((await realpath(current.repo)) !== repo)
-          throw new WorkspaceMergeError("The merge target changed. Try again.");
-        const snapshot = workspaceMergeSnapshotSchema.parse({
-          ...current.workspace,
-          anchors_json: current.workspace.anchors_json ?? [],
-        });
-        const location = { workspace: snapshot, repo, worktreePath: current.worktreePath };
-        const merged = await mergeWorkspaceCommit(repo, current.branch, snapshot.workspace_shorthand, {
-          prepare: (before) => receipts.prepare({ ...location, ...before }),
-          prepareCommit: (commit) => receipts.prepareCommit({ ...location, ...commit }),
-          discard: (operation, commitSha) => receipts.remove(snapshot.project_id, operation, commitSha),
-        });
-        const recorded = { ...location, ...merged };
-        const recording = await effect(() => receipts.finalize(recorded));
-        return { ...current, ...merged, recording, recorded };
-      }),
+  const { workspace, commitSha, sourceSha, recording, recorded } = await serializeRepositoryMerge(repo, () =>
+    deps.workspaceService.maintenance.runExclusive(initial.id, async () => {
+      const current = mergeTarget(await deps.workspaceService.get(initial.id));
+      if ((await realpath(current.repo)) !== repo)
+        throw new WorkspaceMergeError("The merge target changed. Try again.");
+      const snapshot = workspaceMergeSnapshotSchema.parse({
+        ...current.workspace,
+        anchors_json: current.workspace.anchors_json ?? [],
+      });
+      const location = { workspace: snapshot, repo, worktreePath: current.worktreePath };
+      const merged = await mergeWorkspaceCommit(repo, current.branch, snapshot.workspace_shorthand, {
+        prepare: (before) => receipts.prepare({ ...location, ...before }),
+        prepareCommit: (commit) => receipts.prepareCommit({ ...location, ...commit }),
+        discard: (operation, commitSha) => receipts.remove(snapshot.project_id, operation, commitSha),
+      });
+      const recorded = { ...location, ...merged };
+      const recording = await effect(() => receipts.finalize(recorded));
+      return { ...current, ...merged, recording, recorded };
+    }),
   );
 
   if (recording.status === "failed") {
@@ -99,21 +123,7 @@ export const mergeWorkspace = async (deps: WorkspaceMergeRouteDeps, initial: Wor
     };
   }
   const cleanup = deleteAfter
-    ? await effect(async () => {
-        await deleteWorkspace(deps, workspace, {
-          preserveMergedWork: true,
-          deleteProviderBackedWorkspace: (cleanupDeps, current) =>
-            removeMergedWorktree(cleanupDeps, current, { ...recorded, workspace, branch, worktreePath }),
-        });
-        try {
-          await removeMergedBranch({ ...recorded, branch });
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          throw new Error(`The checkout was removed, but the workspace branch was retained. ${message}`, {
-            cause: error,
-          });
-        }
-      })
+    ? await finishWorkspaceMergeCleanup(deps, workspace, recorded)
     : { status: "skipped" as const };
 
   const event = (await workspaceMergeOnTarget(repo, recorded))
@@ -150,10 +160,11 @@ const sendMergeEvent = (
     if (delivery.diagnostics?.length) throw new Error(delivery.diagnostics.map(({ message }) => message).join("\n"));
   });
 
-export const replayWorkspaceMerge = async (
+export const resumeWorkspaceMerge = async (
   deps: WorkspaceMergeRouteDeps,
   workspace: WorkspaceRecord,
   commitSha: string,
+  operation: "cleanup" | "event",
 ) => {
   const receipt = await deps.workspaceMergeReceipts.findByCommit(workspace.project_id, commitSha);
   if (
@@ -169,12 +180,17 @@ export const replayWorkspaceMerge = async (
   await verifyWorkspaceMergeMarker(receipt.repo, proof);
   if (!(await workspaceMergeOnTarget(receipt.repo, proof)))
     throw new WorkspaceMergeError("The verified merge commit is no longer on the original target branch.");
-  const event = await sendMergeEvent(deps, receipt, commitSha, false);
+  const cleanup =
+    operation === "cleanup"
+      ? await finishWorkspaceMergeCleanup(deps, workspace, proof)
+      : { status: "skipped" as const };
+  const event =
+    operation === "event" ? await sendMergeEvent(deps, receipt, commitSha, false) : { status: "skipped" as const };
   return {
     repo: receipt.repo,
     commitSha,
     sourceSha: receipt.sourceSha,
-    cleanup: { status: "skipped" as const },
+    cleanup,
     event,
   };
 };

@@ -36,7 +36,12 @@ describe("workspaces merge", () => {
     });
   });
 
-  test.each(["--replay-commit", "--replay-commit="])("rejects a missing replay commit: %s", async (option) => {
+  test.each([
+    "--replay-commit",
+    "--replay-commit=",
+    "--cleanup-commit",
+    "--cleanup-commit=",
+  ])("rejects a missing commit: %s", async (option) => {
     const mergeWorkspace = mock(async () => {});
     const handler = createHandler({ ...baseDeps, mergeWorkspace });
     const parser = yargs()

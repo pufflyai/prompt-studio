@@ -95,7 +95,7 @@ export const deleteWorkspace = (
       return;
     }
     if (current.deleted_at) return;
-    assertWorkspaceDeleteAllowed(current);
+    assertWorkspaceDeleteAllowed(current, overrides.preserveMergedWork);
     const remove = overrides.deleteProviderBackedWorkspace ?? deleteProviderBackedWorkspace;
     const removed = await remove(deps, current);
     await finalizeWorkspaceDelete(deps, current);

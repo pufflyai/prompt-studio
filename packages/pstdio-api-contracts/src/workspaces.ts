@@ -212,18 +212,22 @@ export type WorkspaceListItem = z.infer<typeof workspaceListItemSchema>;
 export type CreateWorkspaceInput = z.infer<typeof createWorkspaceInputSchema>;
 export type RenameWorkspaceInput = z.infer<typeof renameWorkspaceInputSchema>;
 export type RemoveWorktreeResponse = z.infer<typeof removeWorktreeResponseSchema>;
+const workspaceMergeSha = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/);
 export const mergeWorkspaceInputSchema = z
   .object({
     deleteAfter: z.boolean().optional(),
-    replayCommit: z
-      .string()
-      .regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/)
-      .optional(),
+    replayCommit: workspaceMergeSha.optional(),
+    cleanupCommit: workspaceMergeSha.optional(),
   })
   .strict()
-  .refine((value) => !value.deleteAfter || !value.replayCommit, {
-    message: "Merge event replay does not delete a workspace.",
-  });
+  .refine(
+    (value) =>
+      !(value.replayCommit && value.cleanupCommit) &&
+      (!value.deleteAfter || !(value.replayCommit || value.cleanupCommit)),
+    {
+      message: "Choose only one merge, replay, or cleanup operation.",
+    },
+  );
 export type MergeWorkspaceInput = z.infer<typeof mergeWorkspaceInputSchema>;
 const mergeEffectSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("skipped") }),
