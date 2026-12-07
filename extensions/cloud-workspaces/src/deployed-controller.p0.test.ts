@@ -6,9 +6,12 @@ const response = (status: number, body: unknown): Pick<ExtensionConnectionsApi, 
   request: async <T>() => ({ status, body: body as T, headers: {} }),
 });
 
-test("an expired Kaset session shows how to reconnect the deployed workspace connection", async () => {
-  const connections = response(401, { error: "sign_in_again" });
-  await expect(getDeployed(connections, "/v1/templates")).rejects.toThrow("Sign in to Kaset again");
+test.each([
+  { error: "sign_in_again" },
+  { error: { code: "auth.invalid_key", details: { reason: "sign_in_again" } } },
+])("an expired Kaset session shows how to reconnect the deployed workspace connection", async (body) => {
+  const connections = response(401, body);
+  await expect(getDeployed(connections, "/v1/templates")).rejects.toThrow("pcd auth logout");
   const status = await deployedStatus(connections);
   expect(status.state).toBe("Setup required");
   expect(status.error).toContain("session token");

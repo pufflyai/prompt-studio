@@ -80,14 +80,27 @@ function rejectsWorkspaceActivity(status: number, error: unknown) {
   );
 }
 
+function needsDeviceSignIn(error: unknown) {
+  if (error === "sign_in_again") return true;
+  if (!error || typeof error !== "object" || !("code" in error) || !("details" in error)) return false;
+  const { code, details } = error;
+  return (
+    code === "auth.invalid_key" &&
+    details !== null &&
+    typeof details === "object" &&
+    "reason" in details &&
+    details.reason === "sign_in_again"
+  );
+}
+
 async function requestDeployed<T>(connections: Connections, request: ExtensionConnectionRequest) {
   const { body, status } = await connections.request<T>(deployedConnection.id, { timeoutMs: 25_000, ...request });
   const failure = (message: string) => Object.assign(new Error(message), { status });
   const controllerError = typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
   if (status === 401) {
-    if (controllerError === "sign_in_again") {
+    if (needsDeviceSignIn(controllerError)) {
       const error = failure(
-        "Sign in to Kaset again with pcd auth login, then replace the session token in Cloud Workspaces settings.",
+        "Run pcd auth logout and pcd auth login with the same credential file, then replace the session token in Cloud Workspaces settings.",
       );
       throw Object.assign(error, { sessionExpired: true });
     }

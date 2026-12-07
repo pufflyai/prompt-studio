@@ -25,9 +25,10 @@ pcd auth login https://workspaces.kaset.dev
 
 Set **Endpoint** to `https://workspaces.kaset.dev` and paste the `sessionToken` from `~/.config/pocketcoder/device.json` into **Credential**. Select **Connect** (or **Reconnect**) and then **Check**. Open **Cloud Workspaces**. The Kaset service renews the short-lived PocketCoder key as needed. A device session expires after 30 days of inactivity. `pcd auth logout` revokes the same session if you use it in both clients.
 
-If the session expires or is revoked, run `pcd auth logout`, sign in again, and paste the new token into the same connection. To keep the extension session separate from your CLI session, set `POCKETCODER_CREDENTIAL_FILE` for the login:
+If the session expires or is revoked, run `pcd auth logout`, sign in again, and paste the new token into the same connection. To keep the extension session separate from your CLI session, use the same `POCKETCODER_CREDENTIAL_FILE` for its logout and login:
 
 ```sh
+POCKETCODER_CREDENTIAL_FILE="$HOME/.config/pocketcoder/kaset-extension.json" pcd auth logout
 POCKETCODER_CREDENTIAL_FILE="$HOME/.config/pocketcoder/kaset-extension.json" pcd auth login https://workspaces.kaset.dev
 ```
 
