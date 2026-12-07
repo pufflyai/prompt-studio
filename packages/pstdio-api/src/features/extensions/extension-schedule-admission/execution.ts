@@ -1,6 +1,5 @@
 import type { ExtensionLoggerApi, JsonObject, Localizable } from "pstdio-api-contracts/extension-kernel";
 import { createCommandRunner, type RuntimeScheduleRecord } from "pstdio-extensions";
-import type { RunContext } from "pstdio-scheduler";
 import { createCommandEnvironment } from "../command-environment";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createExtensionLogger } from "../extension-logger";
@@ -10,6 +9,7 @@ import {
   runtimeInvocationGuard,
   runWithRuntimeSnapshot,
 } from "../project-runtime-execution";
+import type { RunContext } from "../scheduler";
 
 const scheduleTitle = (title: Localizable<string>) =>
   typeof title === "string" ? title : (title.default ?? title.$l10n);

@@ -4,6 +4,13 @@ import type { WorkspacesRouteDeps } from "./deps";
 export type WorkspaceRecord = NonNullable<Awaited<ReturnType<WorkspacesRouteDeps["workspaceService"]["get"]>>>;
 export type WorkspaceProviderOperationKind = "create" | "cancel" | "archive" | "delete";
 
+const mergeCleanupPendingPrefix = "merge_cleanup_pending.";
+
+export const mergeCleanupPendingCode = (commitSha: string) => `${mergeCleanupPendingPrefix}${commitSha}`;
+
+export const isMergeCleanupPending = (workspace: WorkspaceRecord) =>
+  workspace.provider_state === "failed" && workspace.provider_error_json?.code.startsWith(mergeCleanupPendingPrefix);
+
 const MAX_PROVIDER_ERROR_CODE_LENGTH = 120;
 const MAX_PROVIDER_ERROR_MESSAGE_BYTES = 2 * 1024;
 const textEncoder = new TextEncoder();

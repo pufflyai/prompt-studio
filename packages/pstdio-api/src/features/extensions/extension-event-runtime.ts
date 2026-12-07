@@ -1,6 +1,13 @@
-import type { EventRef, JsonObject, QueryChangeEnvelope, Struct } from "pstdio-api-contracts/extension-kernel";
+import {
+  type EventRef,
+  gitEvents,
+  type JsonObject,
+  type QueryChangeEnvelope,
+  type Struct,
+} from "pstdio-api-contracts/extension-kernel";
 import { createCommandRunner } from "pstdio-extensions";
 import { apiLogger } from "../../lib/logger";
+import type { WorkspaceMergeSnapshot } from "../workspaces/workspace-merge-receipts";
 import { createCommandEnvironment } from "./command-environment";
 import type { ExtensionsRouteDeps } from "./deps";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
@@ -13,11 +20,54 @@ import {
 } from "./project-runtime-execution";
 
 export type ExtensionEventDeps = ExtensionsRouteDeps;
-type WorkspaceSnapshot = NonNullable<Awaited<ReturnType<ExtensionsRouteDeps["workspaceService"]["get"]>>>;
+type WorkspaceMergeContext = {
+  kind: "workspace-merge";
+  workspace: WorkspaceMergeSnapshot;
+  repoPath: string;
+  allowLiveWorkspace: boolean;
+};
+type WorkspaceSnapshot =
+  | NonNullable<Awaited<ReturnType<ExtensionsRouteDeps["workspaceService"]["get"]>>>
+  | WorkspaceMergeContext;
 
 const eventIdFor = (event: EventRef | string) => (typeof event === "string" ? event : event.id);
 
 const stringValue = (value: unknown) => (typeof value === "string" && value.length > 0 ? value : undefined);
+
+const resolveMergeEventContext = async (
+  deps: ExtensionEventDeps,
+  projectId: string,
+  payload: Struct,
+  workspaceSnapshot: WorkspaceMergeContext,
+  projectDir?: string,
+) => {
+  const snapshot = workspaceSnapshot.workspace;
+  if (snapshot.project_id !== projectId) throw new Error("Workspace not found for project.");
+  const current = await deps.workspaceService.get(snapshot.id);
+  const live =
+    workspaceSnapshot.allowLiveWorkspace &&
+    current?.project_id === projectId &&
+    !current.deleted_at &&
+    current.provider_state === "ready" &&
+    current.root_path === snapshot.root_path &&
+    current.branch === snapshot.branch &&
+    current.execution_kind === "local";
+  return {
+    trustedPayload: {
+      ...payload,
+      projectId,
+      workspaceId: snapshot.id,
+      workspace: snapshot,
+      workspaceDir: live ? snapshot.root_path : undefined,
+      projectDir: projectDir,
+      repoPath: workspaceSnapshot.repoPath,
+      branch: snapshot.branch,
+      providerId: snapshot.provider_id,
+    } as JsonObject,
+    workspaceDir: live ? snapshot.root_path : undefined,
+    workspaceId: live ? snapshot.id : undefined,
+  };
+};
 
 const resolveEventContext = async <TPayload extends Struct>(
   deps: ExtensionEventDeps,
@@ -26,6 +76,8 @@ const resolveEventContext = async <TPayload extends Struct>(
   workspaceSnapshot?: WorkspaceSnapshot,
 ) => {
   const home = await deps.workspaceService.getDefault(projectId);
+  if (workspaceSnapshot && "kind" in workspaceSnapshot)
+    return resolveMergeEventContext(deps, projectId, payload, workspaceSnapshot, home?.root_path ?? undefined);
   const requestedWorkspaceId = stringValue((payload as { workspaceId?: unknown }).workspaceId);
   const workspace =
     workspaceSnapshot ?? (requestedWorkspaceId ? await deps.workspaceService.get(requestedWorkspaceId) : home);
@@ -64,6 +116,8 @@ const dispatchExtensionEvent = async <TPayload extends Struct>(
 ) => {
   const eventId = eventIdFor(event);
   const context = await resolveEventContext(deps, projectId, payload, workspaceSnapshot);
+  if (eventId === gitEvents.merged.id && !(workspaceSnapshot && "kind" in workspaceSnapshot))
+    delete context.trustedPayload.sourceCommitSha;
   let initialDispatch = true;
   const runner = createCommandRunner(snapshot.runtime, {
     guardInvocation: runtimeInvocationGuard(snapshot),
