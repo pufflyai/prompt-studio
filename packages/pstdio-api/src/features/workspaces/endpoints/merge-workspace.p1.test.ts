@@ -120,8 +120,12 @@ test("commits the exact workspace revision and keeps it available when cleanup f
   expect(await readFile(join(workspace.root_path, "draft.txt"), "utf8")).toBe("uncommitted draft");
 });
 
-test("clears a failed squash without changing the existing target commit", async () => {
-  const { repo, workspace } = await newWorkspace("conflicting-merge");
+test.each([
+  "",
+  "--no-edit",
+])("clears a failed squash without changing the existing target commit (%s)", async (options) => {
+  const { repo, workspace } = await newWorkspace(options ? "conflicting-native-merge" : "conflicting-merge");
+  if (options) await git(repo, ["config", "branch.main.mergeOptions", options]);
   for (const [cwd, contents] of [
     [repo, "target\n"],
     [workspace.root_path, "workspace\n"],
@@ -392,11 +396,12 @@ test("uses the current target branch's Git merge options", async () => {
 
 test("refuses to overwrite the target checkout's ignored content", async () => {
   const { repo, workspace } = await newWorkspace("target-ignored");
-  await writeFile(join(repo, ".gitignore"), "private.txt\n");
+  await git(repo, ["config", "core.ignorecase", "true"]);
+  await writeFile(join(repo, ".gitignore"), "Private.txt\n");
   await git(repo, ["add", ".gitignore"]);
   await git(repo, ["commit", "-m", "Ignore a local file"]);
   const before = await git(repo, ["rev-parse", "HEAD"]);
-  await writeFile(join(repo, "private.txt"), "Keep this local file");
+  await writeFile(join(repo, "Private.txt"), "Keep this local file");
   await writeFile(join(workspace.root_path, "private.txt"), "Workspace candidate");
   await git(workspace.root_path, ["add", "-f", "private.txt"]);
   await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
@@ -405,7 +410,7 @@ test("refuses to overwrite the target checkout's ignored content", async () => {
 
   expect(response.status).toBe(409);
   expect(await git(repo, ["rev-parse", "HEAD"])).toBe(before);
-  expect(await readFile(join(repo, "private.txt"), "utf8")).toBe("Keep this local file");
+  expect(await readFile(join(repo, "Private.txt"), "utf8")).toBe("Keep this local file");
 });
 
 test("fences source deletion against a concurrent target ref update", async () => {
