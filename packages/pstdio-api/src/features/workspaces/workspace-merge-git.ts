@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { GitError, git } from "pstdio-wt";
+import { GitError, git, gitBytes } from "pstdio-wt";
 
 export class WorkspaceMergeError extends Error {}
 
@@ -56,76 +56,109 @@ const runHook = async (repo: string, name: string, args: string[] = [], env?: Re
   }
 };
 
-const pathsOverlap = (paths: Set<string>, other: string[]) =>
-  other.some((path) => {
-    while (path) {
-      if (paths.has(path)) return true;
-      const separator = path.lastIndexOf("/");
-      if (separator < 0) return false;
-      path = path.slice(0, separator);
-    }
-    return false;
-  });
+const pathList = async (repo: string, args: string[]) =>
+  (await gitBytes(repo, [...args, "-z"])).toString().split("\0").filter(Boolean);
+
+const diskPathIdentity = async (repo: string, path: string) => {
+  try {
+    const { dev, ino } = await lstat(join(repo, path), { bigint: true });
+    return `${dev}:${ino}`;
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return undefined;
+    throw error;
+  }
+};
+
+const ancestorPaths = (path: string) => {
+  const segments = path.split("/");
+  return segments.slice(0, -1).map((_, index) => segments.slice(0, index + 1).join("/"));
+};
 
 const protectIgnoredPaths = async (repo: string, before: string, tree: string) => {
-  const ignoreCase = (await configured(repo, "core.ignoreCase", "bool")) === "true";
-  const pathKey = (path: string) => {
-    const normalized = path.normalize("NFC");
-    return ignoreCase ? normalized.toLowerCase() : normalized;
-  };
-  const added = (
-    await git(repo, [
-      "diff-tree",
-      "-r",
-      "--no-commit-id",
-      "--name-only",
-      "--no-renames",
-      "--diff-filter=A",
-      "-z",
-      before,
-      tree,
-    ])
-  )
-    .split("\0")
-    .filter(Boolean);
+  const added = await pathList(repo, [
+    "diff-tree",
+    "-r",
+    "--no-commit-id",
+    "--name-only",
+    "--no-renames",
+    "--diff-filter=A",
+    before,
+    tree,
+  ]);
   if (!added.length) return;
-  const ignored = (await git(repo, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"]))
-    .split("\0")
-    .filter(Boolean);
+  const ignored = (
+    await pathList(repo, ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory"])
+  ).map((path) => path.replace(/\/$/, ""));
+  if (!ignored.length) return;
+  const identities = (paths: string[]) =>
+    Promise.all([...new Set(paths)].map((path) => diskPathIdentity(repo, path))).then(
+      (found) => new Set(found.filter((identity) => identity !== undefined)),
+    );
+  // Compare actual files, so case variations and filesystem-specific Unicode aliases
+  // are treated the same way as they are by checkout on this device.
+  const [existing, ancestors, ignoredFiles, ignoredAncestors] = await Promise.all([
+    identities(added),
+    identities(added.flatMap(ancestorPaths)),
+    identities(ignored),
+    identities(ignored.flatMap(ancestorPaths)),
+  ]);
   if (
-    pathsOverlap(new Set(added.map(pathKey)), ignored.map(pathKey)) ||
-    pathsOverlap(new Set(ignored.map(pathKey)), added.map(pathKey))
+    [...existing].some((id) => ignoredFiles.has(id) || ignoredAncestors.has(id)) ||
+    [...ancestors].some((id) => ignoredFiles.has(id))
   )
     throw new WorkspaceMergeError("The merge would overwrite ignored files in the target checkout.");
 };
 
-const computeNativeSquash = async (repo: string, prepared: PreparedMerge, mergeOptions?: string) => {
-  const { before, operation, sourceSha } = prepared;
+const computeNativeSquash = async (repo: string, prepared: PreparedMerge) => {
+  const { before, sourceSha, targetRef } = prepared;
   const temporary = await mkdtemp(join(tmpdir(), "pstdio-squash-tree-"));
   const checkout = join(temporary, "checkout");
+  const metadata = join(temporary, "repository");
   const hooks = join(temporary, "hooks");
-  const branch = `pstdio-merge/${operation}`;
-  const withoutHooks = ["-c", `core.hooksPath=${hooks}`];
-  await mkdir(hooks);
-  let attached = false;
   try {
-    await git(repo, [...withoutHooks, "worktree", "add", "-b", branch, checkout, before]);
-    attached = true;
-    const branchOptions = mergeOptions ? ["-c", `branch.${branch}.mergeOptions=${mergeOptions}`] : [];
+    await Promise.all([mkdir(checkout), mkdir(hooks)]);
+    const [format, sourceObjects, config] = await Promise.all([
+      git(repo, ["rev-parse", "--show-object-format"]),
+      git(repo, ["rev-parse", "--git-path", "objects"]),
+      git(repo, ["rev-parse", "--git-path", "config"]),
+    ]);
+    await git(repo, ["init", "--bare", "--template=", `--object-format=${format}`, metadata]);
+    await writeFile(join(metadata, "objects", "info", "alternates"), `${resolve(repo, sourceObjects)}\n`);
+    const args = [
+      `--git-dir=${metadata}`,
+      `--work-tree=${checkout}`,
+      "-c",
+      `include.path=${resolve(repo, config)}`,
+      "-c",
+      "core.bare=false",
+      "-c",
+      `core.hooksPath=${hooks}`,
+      "-c",
+      "gc.auto=0",
+      "-c",
+      "maintenance.auto=false",
+    ];
+    const env = { GIT_COMMON_DIR: metadata, GIT_INDEX_FILE: join(metadata, "index") };
+    const isolated = (...command: string[]) => git(checkout, [...args, ...command], { env });
+    await isolated("symbolic-ref", "HEAD", targetRef);
+    await isolated("update-ref", "--no-deref", targetRef, before);
+    await isolated("read-tree", "-m", "-u", before);
     try {
-      await git(checkout, [...withoutHooks, ...branchOptions, "merge", "--squash", sourceSha]);
+      await isolated("merge", "--squash", sourceSha);
     } catch (error) {
-      if (await git(checkout, ["ls-files", "--unmerged"]))
-        throw new WorkspaceMergeError("Merge conflict", { cause: error });
+      if (await isolated("ls-files", "--unmerged")) throw new WorkspaceMergeError("Merge conflict", { cause: error });
       throw error;
     }
-    return await git(checkout, ["write-tree"]);
+    const tree = await isolated("write-tree");
+    // Import only objects the squash created. A stopped process leaves no
+    // branch or worktree registration in the user's repository.
+    const pack = await gitBytes(checkout, [...args, "pack-objects", "--stdout", "--revs"], undefined, {
+      env,
+      stdin: `${tree}\n^${before}\n^${sourceSha}\n`,
+    });
+    await gitBytes(repo, ["unpack-objects", "-q"], undefined, { stdin: pack });
+    return tree;
   } finally {
-    if (attached || existsSync(join(checkout, ".git")))
-      await git(repo, [...withoutHooks, "worktree", "remove", "--force", checkout]);
-    await git(repo, [...withoutHooks, "update-ref", "--no-deref", "-d", `refs/heads/${branch}`, before]).catch(
-      () => {},
-    );
     await rm(temporary, { recursive: true, force: true });
   }
 };
@@ -143,7 +176,7 @@ const stageSquash = async (repo: string, prepared: PreparedMerge, verifyCheckout
         throw error;
       });
   // Branch options and older Git use native squash in an owned temporary checkout.
-  tree ??= await computeNativeSquash(repo, prepared, mergeOptions);
+  tree ??= await computeNativeSquash(repo, prepared);
   await verifyCheckout();
   await protectIgnoredPaths(repo, before, tree);
   await git(repo, ["read-tree", "-m", "-u", before, tree]);

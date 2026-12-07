@@ -74,7 +74,7 @@ export const requireGitExecutable = () => {
   return executable;
 };
 
-type GitOptions = { env?: Record<string, string>; stdin?: string };
+type GitOptions = { env?: Record<string, string>; stdin?: string | Buffer };
 
 export const gitBytes = (cwd: string, args: string[], signal?: AbortSignal, options?: GitOptions) =>
   new Promise<Buffer>((resolve, reject) => {
