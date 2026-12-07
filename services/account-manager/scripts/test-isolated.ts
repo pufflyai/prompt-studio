@@ -24,10 +24,7 @@ if (!entries.length) throw new Error("No account authority contracts selected");
 const withObjects = entries.some((file) => /(?:team-managed-extensions|managed-package-objects)\./.test(file));
 if (entries.some((file) => basename(file) === "native-devices.p1.integration.ts")) {
   // The native child imports built SDK exports from the read-only checkout mounted below.
-  const sdk = resolve(root, "packages/sdk");
-  if (!(await Bun.file(join(sdk, "dist/extensions/index.js")).exists())) {
-    await Bun.$`bun run --cwd ${sdk} build:js`;
-  }
+  await Bun.$`bun run --cwd ${resolve(root, "packages/sdk")} build:js`;
 }
 const directory = await mkdtemp(join(tmpdir(), "manager-authority-"));
 const file = join(directory, "compose.json");
