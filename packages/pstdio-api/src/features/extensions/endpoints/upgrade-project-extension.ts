@@ -2,7 +2,10 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { upgradeProjectExtensionResponseSchema } from "pstdio-api-contracts";
 import { createExtensionUpgradePool, extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
 import { extensionUpgradeConcurrency } from "pstdio-extensions/preparation-client";
-import { ExtensionUpgradeUnavailableError } from "../../../services/extension-upgrade-unavailable-error";
+import {
+  ExtensionAlreadyUpToDateError,
+  ExtensionUpgradeUnavailableError,
+} from "../../../services/extension-upgrade-unavailable-error";
 import type { AppRouteHandler } from "../../../types";
 import { AlwaysEnabledExtensionError } from "../always-on-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
@@ -64,17 +67,31 @@ export const upgradeInstance = async (
 ) => {
   const before = await deps.extensionService.getProjectExtensionInstance(projectId, instanceId);
   if (!before) return null;
+  let reconciled = false;
+  const reconcile = async (needsWorkspaceRefresh: boolean) => {
+    await completeUpgradeActivation(deps, projectId, before, needsWorkspaceRefresh);
+    reconciled = true;
+    return { instance: before.instance, installedSource: before.installedSource, changed: false };
+  };
   const pending = pendingUpgradeActivation(deps, projectId, before);
-  if (pending) {
-    await completeUpgradeActivation(deps, projectId, before, pending.workspaceRefresh);
-    return {
-      changed: false,
-      extension: toProjectExtensionInstance(before.instance, before.installedSource, undefined, { canUpgrade: false }),
-    };
-  }
   const hadWorkspaceContributions =
     before.instance.enabled && (await extensionChangesWorkspaceProvisioning(deps, before.installedSource));
-  const result = await perform(projectId, instanceId);
+  const result = pending
+    ? await reconcile(pending.workspaceRefresh)
+    : await perform(projectId, instanceId).catch(async (error: unknown) => {
+        if (!(error instanceof ExtensionAlreadyUpToDateError) || !before.instance.enabled) throw error;
+        if (before.installedSource.source_kind !== "git" && before.installedSource.source_kind !== "registry")
+          throw error;
+        const ready = deps.extensionRuntimeCatalog.readPublishedSnapshot(projectId);
+        if (
+          ready?.enabledSources.some(
+            ({ installedSource }) => extensionSourceKey(installedSource) === extensionSourceKey(before.installedSource),
+          )
+        )
+          throw error;
+        // Restart removed the pending action, but the registered source still needs the same readiness boundary.
+        return reconcile(true);
+      });
   if (!result) return null;
   // A toggle or uninstall may have completed while preparing the source.
   const current = await deps.extensionService.getProjectExtensionInstance(projectId, result.instance.id);
@@ -86,7 +103,7 @@ export const upgradeInstance = async (
     (!before.instance.enabled ||
       hadWorkspaceContributions ||
       (await extensionChangesWorkspaceProvisioning(deps, current.installedSource)));
-  await completeUpgradeActivation(deps, projectId, current, needsWorkspaceRefresh);
+  if (!reconciled) await completeUpgradeActivation(deps, projectId, current, needsWorkspaceRefresh);
   return {
     changed: result.changed,
     extension: toProjectExtensionInstance(current.instance, current.installedSource, undefined, {

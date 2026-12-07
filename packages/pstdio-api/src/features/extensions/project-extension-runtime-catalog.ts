@@ -24,7 +24,7 @@ import {
   runtimeIndexSignature,
   validateRuntimeReplacement,
 } from "./project-runtime-preparation";
-import { markDirty, type ProjectState, projectRuntimeState } from "./project-runtime-state";
+import { markDirty, type ProjectState, projectRuntimeState, readReadyRuntimeSnapshot } from "./project-runtime-state";
 
 const assertResourcePrefixes = (
   loaded: Awaited<ReturnType<ReturnType<typeof createExtensionSourceCache>["collect"]>>,
@@ -192,6 +192,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
           enabled.map((source) => canonicalSourcePath(source.installedSource.source_path)),
         );
       });
+      if (isStale(state, context)) throw discardStaleLoad(context);
       validateRuntimeReplacement(state.current?.runtime, loaded);
       return await installRuntimeCandidate({
         state,
@@ -204,6 +205,8 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
         publish: () => publishSnapshot(state, context, loaded),
       });
     } catch (error) {
+      if (isStale(state, context) && !(error instanceof ExtensionRuntimeGenerationStaleError))
+        throw discardStaleLoad(context);
       if (error instanceof ExtensionRuntimeProjectMissingError) states.delete(projectId);
       else if (!(error instanceof ExtensionRuntimeGenerationStaleError)) logLoadFailure(context, error);
       throw error;
@@ -218,16 +221,11 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     return loading;
   };
 
-  const readPublishedSnapshot = (projectId: string) => {
-    const state = states.get(projectId);
-    return state && !state.indexesUntrusted && state.loadedRevision === state.revision ? state.current : null;
-  };
-
   const ensureReady = async (projectId: string): Promise<ProjectExtensionRuntimeSnapshot> => {
     const state = stateFor(projectId);
     const inherited = state.executions.inheritedSnapshot(projectId);
     if (inherited) return inherited;
-    const published = readPublishedSnapshot(projectId);
+    const published = readReadyRuntimeSnapshot(state);
     if (published) return published;
     // A read reflects every invalidation made before it started. A later webview build only
     // refreshes the next read, so builds finishing one after another cannot hold this read back.
@@ -311,7 +309,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   return {
     get: ensureReady,
     ensureReady,
-    readPublishedSnapshot,
+    readPublishedSnapshot: (projectId: string) => readReadyRuntimeSnapshot(states.get(projectId)),
     getSourcesRuntime: sources.loadRuntime,
     getSourceWebview: sources.readWebview,
     ...createProjectRuntimeActivation(ensureReady),

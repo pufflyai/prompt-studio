@@ -30,7 +30,7 @@ import {
 } from "./extension-upgrade-input";
 import { findLocalProvider, localUpgradeFingerprint, type UpgradeInstance } from "./extension-upgrade-local-provider";
 import { createExtensionUpgradeReviewService } from "./extension-upgrade-review-service";
-import { ExtensionUpgradeUnavailableError } from "./extension-upgrade-unavailable-error";
+import { ExtensionAlreadyUpToDateError, ExtensionUpgradeUnavailableError } from "./extension-upgrade-unavailable-error";
 import { createPublishedExtensionAlternative } from "./published-extension-alternative";
 import { createRegistryExtensionSource } from "./registry-extension-source";
 
@@ -285,8 +285,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     const registrySource = pinned
       ? undefined
       : await registry.upgradeTarget(installedSource, recordedGitCatalogEntry(entry, parsed));
-    if (!registrySource && !(await canUpgrade(installedSource, selected)))
-      throw new ExtensionUpgradeUnavailableError("This extension is already up to date.");
+    if (!registrySource && !(await canUpgrade(installedSource, selected))) throw new ExtensionAlreadyUpToDateError();
     const destination = await extensionUpgradeDestination(deps, projectId, installedSource, repoPath);
     if (registrySource)
       return {

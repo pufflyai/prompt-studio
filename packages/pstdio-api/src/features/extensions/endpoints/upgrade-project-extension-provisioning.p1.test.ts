@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { workspaceEvents } from "pstdio-api-contracts/extension-kernel";
+import { ExtensionAlreadyUpToDateError } from "../../../services/extension-upgrade-unavailable-error";
 import type { AppBindings } from "../../../types";
 import { upgradeProjectExtensionHandler, upgradeProjectExtensionRoute } from "./upgrade-project-extension";
 
@@ -15,10 +16,11 @@ const requestUpgrade = async (input: {
   workspaceGate?: Promise<void>;
   staleRuntime?: boolean;
   retryActivation?: boolean;
+  alreadyRegistered?: boolean;
 }) => {
   let provisions = 0;
   let reads = 0;
-  let upgraded = false;
+  let upgraded = input.alreadyRegistered ?? false;
   let readinessChecks = 0;
   let availabilityChecks = 0;
   const installedSource = {
@@ -60,7 +62,7 @@ const requestUpgrade = async (input: {
       },
       extensionUpgradeService: {
         upgrade: async () => {
-          if (upgraded) throw new Error("This extension is already up to date.");
+          if (upgraded) throw new ExtensionAlreadyUpToDateError();
           upgraded = true;
           return { instance, installedSource, changed: input.changed ?? true };
         },
@@ -70,6 +72,7 @@ const requestUpgrade = async (input: {
         },
       },
       extensionRuntimeCatalog: {
+        readPublishedSnapshot: () => null,
         ensureReady: async () => {
           readinessChecks++;
           return {
@@ -155,4 +158,8 @@ test("returns the installed version while workspace provisioning is still in pro
 test("reports a registered source that fails runtime activation and rechecks an unchanged retry", async () => {
   expect(await requestUpgrade({ after: "skills", staleRuntime: true, retryActivation: true })).toBe(1);
   expect(await requestUpgrade({ changed: false, staleRuntime: true })).toBe(0);
+});
+
+test("can reconcile an already registered release on the first request after a restart", async () => {
+  expect(await requestUpgrade({ alreadyRegistered: true, sourceKind: "git" })).toBe(1);
 });

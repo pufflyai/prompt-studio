@@ -60,3 +60,6 @@ export const projectRuntimeState = (states: Map<string, ProjectState>, projectId
   states.set(projectId, created);
   return created;
 };
+
+export const readReadyRuntimeSnapshot = (state: ProjectState | undefined) =>
+  state && !state.indexesUntrusted && state.loadedRevision === state.revision ? state.current : null;
