@@ -1,4 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
+import { existsSync } from "node:fs";
 import * as fsPromises from "node:fs/promises";
 import { mkdir, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -359,4 +360,15 @@ test("dependency and version-control folders stay on this device instead of sync
   await mount.refresh();
   await mount.delete("sales");
   expect(await mount.exists("sales")).toBe(false);
+  expect(existsSync(f.pathFor("documents/sales"))).toBe(false);
+  // Git history may exist only on this device, so its folder stays on disk instead of being deleted.
+  await mount.writeText("code/readme.md", "synced");
+  await mkdir(f.pathFor("documents/code/.git"), { recursive: true });
+  await writeFile(f.pathFor("documents/code/.git/HEAD"), "ref: refs/heads/main");
+  await mount.refresh();
+  await mount.delete("code");
+  expect(await mount.exists("code")).toBe(false);
+  expect(existsSync(f.pathFor("documents/code/.git/HEAD"))).toBe(true);
+  await mount.refresh();
+  expect(await mount.exists("code")).toBe(false);
 });

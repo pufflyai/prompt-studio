@@ -1,4 +1,4 @@
-import { mkdir, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
+import { lstat, mkdir, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type { AssetOwner, AssetReference } from "pstdio-api-contracts";
 import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
@@ -60,13 +60,21 @@ export const createFileProjectionIO = (input: {
     return root ? { safe: root.safe, path: path.slice(root.path.length + 1) } : { safe, path };
   };
   const scratch = createSafeFileRoot(input.packageRoot);
+  const keptForGit = async (path: string) => {
+    const names = await readdir(path);
+    return names.every(isLocalOnlyName) && names.some((name) => name.toLowerCase() === ".git");
+  };
   const source = async (path: string) => {
     try {
       const target = boundary(path);
       const resolved = await target.safe.tryResolveExisting(target.path);
       if (!resolved) return null;
       const info = await stat(resolved.operationPath);
-      if (info.isDirectory()) return { kind: "directory" as const, hash: null, file: null };
+      if (info.isDirectory()) {
+        // A folder kept only for its `.git` (see removeFolder) is not part of the synced tree.
+        if (await keptForGit(resolved.operationPath)) return null;
+        return { kind: "directory" as const, hash: null, file: null };
+      }
       if (!info.isFile()) return null;
       const file = Bun.file(resolved.operationPath);
       return { kind: "file" as const, file, hash: await blobHash(file) };
@@ -78,9 +86,16 @@ export const createFileProjectionIO = (input: {
   const unchanged = async (path: string, expected: FileIdentity) =>
     sameFile((await source(path)) ?? absentFile, expected);
   // Local-only entries never sync, so nothing else would ever remove them and the folder could not go.
+  // They are deleted only when nothing else remains, and a `.git` folder never is: its history may exist
+  // only on this device, so the folder stays on disk with it.
   const removeFolder = async (path: string) => {
-    for (const name of await readdir(path))
-      if (isLocalOnlyName(name)) await rm(join(path, name), { recursive: true, force: true });
+    if ((await lstat(path)).isDirectory()) {
+      if (await keptForGit(path)) return true;
+      const names = await readdir(path);
+      if (names.length > 0 && names.every(isLocalOnlyName)) {
+        for (const name of names) await rm(join(path, name), { recursive: true, force: true });
+      }
+    }
     try {
       await rmdir(path);
       return true;

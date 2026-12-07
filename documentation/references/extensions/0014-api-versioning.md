@@ -624,6 +624,6 @@ project a managed folder.
 
 ## Folder copies deprecated (API 0.6.4)
 
-Cloud folder copies were removed. The `/client` folder copy methods and their contract types are deprecated and always reject. Nothing else changes, so existing `^0.6.0` ranges still load.
+Cloud folder copies were removed. The six `/client` folder copy methods and their contract types are deprecated, and the methods now always reject because the host no longer serves them. No first-party extension, dashboard or client calls them. Artifact mounts no longer sync `node_modules`, `.git`, `.DS_Store` or `Thumbs.db` in any letter case: writes through those names throw, and records already synced under them are hidden. Existing `^0.6.0` ranges still load.
 
 *Updated at: 2026-12-07*

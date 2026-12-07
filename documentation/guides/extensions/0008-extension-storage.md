@@ -37,6 +37,10 @@ This page describes `main`, which ships in the release after 0.43.x. Release 0.4
 - Planner and Reports keep their files in `.pstdio/tickets/` and `.pstdio/reports/`. The moves in [Move existing local files](#move-existing-local-files) apply only after you update to a release with the updated extensions.
 - Declared artifact mounts already live under `.pstdio/extension-storage/<package-name>/`.
 
+## Files that stay on each device
+
+Artifact mounts never sync `node_modules` or `.git` folders, or `.DS_Store` and `Thumbs.db` files, in any letter case. Writing a path through one of them throws an error that says it does not sync, and listings skip them. A synced folder that another device deletes is removed here together with its `node_modules`, `.DS_Store` and `Thumbs.db`. If it holds a `.git` folder, the folder and its history stay on disk and leave the synced tree.
+
 ## Drafts, prototypes, and published artifacts
 
 A prototype is a working draft, often an HTML page with TypeScript build sources and
@@ -73,4 +77,4 @@ move them for you; each extension starts fresh in its full-ID folder. Update loc
 links that use an old path. Refresh installed agent skills from their updated sources.
 Published artifact URLs and saved ticket and report identities stay valid.
 
-*Updated at: 2026-11-12*
+*Updated at: 2026-12-07*
