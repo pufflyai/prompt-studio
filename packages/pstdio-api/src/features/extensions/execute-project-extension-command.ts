@@ -48,7 +48,7 @@ const readOnlyRejection = (
     return { code: "command_resource_outside_project", reason: "The command resource belongs to another project." };
   const notRead = { code: "command_read_required", reason: "This command is no longer declared as a background read." };
   if (
-    !command?.readOnly ||
+    command?.readOnly !== true ||
     command.mutating ||
     command.confirmation ||
     command.resourceMutation ||

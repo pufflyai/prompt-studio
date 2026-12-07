@@ -26,7 +26,7 @@ export const isWorkbenchWebviewReadCommand = (commandId: string, metadata?: Webv
   if (!commandId.includes(".command.") || !metadata || isWorkspaceMutation(commandId)) return false;
   const command = metadata.commands.find((record) => record.id === commandId);
   return Boolean(
-    command?.readOnly &&
+    command?.readOnly === true &&
       !command.mutating &&
       !command.confirmation &&
       !command.copyResultToClipboard &&

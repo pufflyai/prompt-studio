@@ -333,7 +333,14 @@ test("a retained webview can read in the background without starting a write or 
     expect(await hiddenHeader).toBe(response);
     expect(workbench.pages.store.getState().location?.page).toEqual(page("notes"));
 
+    held = holdRead();
+    const acceptedEdit = frame.executeEditingCommand({ commandId: write });
+    await held.started.promise;
     navigate("home");
+    held.finish.resolve();
+    expect(await acceptedEdit).toBe(response);
+    expect(workbench.pages.store.getState().location?.page).toEqual(page("home"));
+
     held = holdRead();
     const pending = adapters.executeCommand({ commandId: read }, undefined);
     await held.started.promise;
@@ -343,7 +350,7 @@ test("a retained webview can read in the background without starting a write or 
     held.finish.resolve();
     await expect(pending).rejects.toThrow("no longer open");
     await expect(adapters.executeCommand({ commandId: read }, undefined)).rejects.toThrow("no longer open");
-    expect(requests).toEqual([read, legacy, read, read, read, read]);
+    expect(requests).toEqual([read, legacy, read, read, read, write, read]);
     expect(presentation).toEqual([false, false, false, false, false]);
   } finally {
     await workbench.dispose();

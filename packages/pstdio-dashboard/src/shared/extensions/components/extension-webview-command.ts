@@ -36,8 +36,10 @@ interface ExecuteWebviewCommandInput extends ExtensionCommandInput {
 }
 export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) => {
   const { commandId, executeExtensionCommand, metadata, params, workspaceId, resource, slot, workbench } = input;
-  if (input.isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
   const isRead = isWorkbenchWebviewReadCommand(commandId, input.declarations);
+  const isViewerCurrent =
+    input.isViewerCurrent ?? (isRead ? workbench?.viewers.captureContext(input.placement).isViewerCurrent : undefined);
+  if (isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
   const isExtensionCommand = commandId.includes(".command.");
   if (!isExtensionCommand && workbench?.commands.getCommand(commandId)) {
     const value = await workbench.commands.executeCommand(commandId, params, {
@@ -63,7 +65,7 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
       signal,
       canPresent,
     );
-    if (isRead && input.isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
+    if (isRead && isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
     return response;
   };
   const projectId = input.projectId;
@@ -71,7 +73,7 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
     const presentation = isRead ? captureWebviewPresentation(workbench, input.placement) : undefined;
     const isFramePresented = isRead ? input.captureFrameVisibility?.() : undefined;
     const canPresent = () =>
-      input.isViewerCurrent?.() !== false && presentation?.isCurrent() !== false && isFramePresented?.() !== false;
+      isViewerCurrent?.() !== false && presentation?.isCurrent() !== false && isFramePresented?.() !== false;
     const dispose = () => presentation?.dispose();
     input.signal?.addEventListener("abort", dispose, { once: true });
     const dispatch = (signal?: AbortSignal) =>
@@ -86,7 +88,7 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
         {
           placement: input.placement,
           signal,
-          isViewerCurrent: canPresent,
+          isViewerCurrent: isRead ? canPresent : input.isViewerCurrent,
           onNavigationCommit: input.onNavigationCommit,
         },
       );

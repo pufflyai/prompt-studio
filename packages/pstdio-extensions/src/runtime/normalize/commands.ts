@@ -221,7 +221,7 @@ export const registerCommands = (
       automation: command.automation === true,
       copyResultToClipboard: command.copyResultToClipboard,
       mutating: command.mutating === true,
-      readOnly: command.readOnly,
+      readOnly: command.readOnly === true ? true : undefined,
       stream: command.stream,
       resourceMutation: command.resourceMutation,
       confirmation: command.confirmation,
