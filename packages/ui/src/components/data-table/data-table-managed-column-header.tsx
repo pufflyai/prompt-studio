@@ -1,4 +1,3 @@
-import { chakra, Table } from "@chakra-ui/react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { type ComponentProps, useRef } from "react";
@@ -24,7 +23,7 @@ const DataTableResizeHandle = (props: ResizeHandleProps) => {
   const resizeRef = useRef<ColumnResize | null>(null);
 
   return (
-    <chakra.button
+    <button
       type="button"
       aria-label={`Resize ${label} column`}
       aria-description="Use Left and Right Arrow to resize. Press Home to reset."
@@ -81,7 +80,7 @@ const DataTableResizeHandle = (props: ResizeHandleProps) => {
   );
 };
 
-interface DataTableManagedColumnHeaderProps extends ComponentProps<typeof Table.ColumnHeader> {
+interface DataTableManagedColumnHeaderProps extends ComponentProps<"th"> {
   columnId: string;
   label: string;
   canMove?: boolean;
@@ -98,7 +97,7 @@ export const DataTableManagedColumnHeader = (props: DataTableManagedColumnHeader
   });
 
   return (
-    <Table.ColumnHeader
+    <th
       {...headerProps}
       ref={setNodeRef}
       aria-label={onResize || canMove ? label : undefined}
@@ -108,8 +107,7 @@ export const DataTableManagedColumnHeader = (props: DataTableManagedColumnHeader
       data-column-reorderable={canMove || undefined}
       data-column-drop-target={isOver || undefined}
       data-column-moving={isDragging || undefined}
-      paddingInlineEnd={onResize ? "lg" : headerProps.paddingInlineEnd}
-      position="relative"
+      data-column-resizable={Boolean(onResize) || undefined}
       style={{ ...style, transform: transform ? CSS.Translate.toString({ ...transform, y: 0 }) : undefined }}
       onPointerDown={(event) => {
         onPointerDown?.(event);
@@ -130,6 +128,6 @@ export const DataTableManagedColumnHeader = (props: DataTableManagedColumnHeader
     >
       {children}
       {onResize ? <DataTableResizeHandle label={label} width={columnWidth} onResize={onResize} /> : null}
-    </Table.ColumnHeader>
+    </th>
   );
 };

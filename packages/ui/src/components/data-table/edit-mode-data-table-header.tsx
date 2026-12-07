@@ -86,7 +86,6 @@ export const EditModeDataTableHeader = (props: EditModeDataTableHeaderProps) => 
         ) : null}
         {columns.map((column, index) => {
           const isEditing = activeHeader?.columnId === column.id;
-          const padding = isEditing ? "0" : "xs";
           const headerIcon = columnIcons?.[column.id] ?? getIcon(data.map((row) => row[column.id]));
           const header = (
             <DataTableManagedColumnHeader
@@ -97,17 +96,11 @@ export const EditModeDataTableHeader = (props: EditModeDataTableHeaderProps) => 
               columnWidth={columnWidths.get(column.id)}
               onResize={isEditing ? undefined : (width) => onResizeColumn(column.id, width)}
               data-data-column="true"
-              height="10"
-              paddingBlock={padding}
-              paddingInlineStart={padding}
-              paddingInlineEnd={padding}
-              overflow="hidden"
-              background="bg.subtle"
-              textAlign={column.alignment ?? "left"}
-              borderRightWidth="1px"
-              borderBottomWidth="1px"
-              borderColor="border.subtle"
-              cursor={isReadOnly ? "default" : "context-menu"}
+              scope="col"
+              className="pstdio-data-table-edit-header-cell"
+              data-editing={isEditing || undefined}
+              data-read-only={isReadOnly || undefined}
+              style={{ textAlign: column.alignment ?? "left" }}
             >
               {isEditing ? (
                 <EditModeHeaderEditor

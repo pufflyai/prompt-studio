@@ -1,4 +1,3 @@
-import { Table, useSlotRecipe } from "@chakra-ui/react";
 import type { Table as TanStackTable } from "@tanstack/react-table";
 import {
   ScrollArea,
@@ -8,7 +7,6 @@ import {
   ScrollAreaViewport,
 } from "@ui-sdk/react/scroll-area";
 import { Fragment } from "react";
-import { dataTableRecipe } from "@/theme/recipes/data-table";
 import { DataTableColumnDrag } from "./data-table-column-drag";
 import {
   type DataTableColumn,
@@ -65,7 +63,6 @@ export const DataTableGrid = (props: DataTableGridProps) => {
   const { columns, columnIds, onMoveColumn, columnWidths } = props;
   const { noBorder, fullWidth, onRowClick, isRowInteractive, activeRowId, columnDescriptions, columnStats } = props;
   const { enableRowActivation = false, getCellContextMenuActions } = props;
-  const styles = useSlotRecipe({ recipe: dataTableRecipe })({ rowHeight: settings.rowHeight ?? "compact" });
   const tableRowsById = new Map(table.getRowModel().rows.map((row) => [row.id, row]));
   const { widths, setWidth } = columnWidths;
   const layout = resolveDataTableColumnLayout(columns, widths, fullWidth ? "last" : undefined);
@@ -79,16 +76,17 @@ export const DataTableGrid = (props: DataTableGridProps) => {
         <ScrollAreaViewport>
           <ScrollAreaContent>
             <DataTableColumnDrag columnIds={columnIds} onMove={onMoveColumn}>
-              <Table.Root css={styles.root} className="data-table" tableLayout="fixed" style={{ width: layout.width }}>
+              <table
+                className="data-table"
+                data-row-height={settings.rowHeight ?? "compact"}
+                data-no-border={noBorder || undefined}
+                style={{ width: layout.width }}
+              >
                 <DataTableColumnWidths columns={layout.columns} />
-                <Table.Header>
+                <thead>
                   {table.getHeaderGroups().map((headerGroup) => (
                     <Fragment key={headerGroup.id}>
-                      <Table.Row
-                        className="data-table-column-header-row"
-                        borderRight={noBorder ? "none" : "1px solid"}
-                        borderColor="border.subtle"
-                      >
+                      <tr className="data-table-column-header-row">
                         {headerGroup.headers.map((header) => (
                           <DataTableColumnHeader
                             key={header.id}
@@ -100,7 +98,7 @@ export const DataTableGrid = (props: DataTableGridProps) => {
                             fieldMenu={fieldMenu}
                           />
                         ))}
-                      </Table.Row>
+                      </tr>
                       {columnStats && settings.showStats ? (
                         <DataTableStatsRow
                           headerGroup={headerGroup}
@@ -108,13 +106,12 @@ export const DataTableGrid = (props: DataTableGridProps) => {
                           columnStats={columnStats}
                           columnRenderers={props.columnRenderers}
                           summaries={props.page?.result?.statistics}
-                          noBorder={noBorder}
                         />
                       ) : null}
                     </Fragment>
                   ))}
-                </Table.Header>
-                <Table.Body>
+                </thead>
+                <tbody>
                   {entries.map((entry) => {
                     if (entry.kind === "group") {
                       const { key } = entry.group;
@@ -135,7 +132,6 @@ export const DataTableGrid = (props: DataTableGridProps) => {
                       <DataTableBodyRow
                         key={row.id}
                         row={row}
-                        noBorder={noBorder}
                         rowIsInteractive={onRowClick ? (isRowInteractive?.(row.original) ?? true) : false}
                         rowIsActive={shouldHighlightActiveRow({ enableRowActivation, activeRowId, rowId: row.id })}
                         rowIsSelected={row.getIsSelected()}
@@ -145,8 +141,8 @@ export const DataTableGrid = (props: DataTableGridProps) => {
                       />
                     );
                   })}
-                </Table.Body>
-              </Table.Root>
+                </tbody>
+              </table>
             </DataTableColumnDrag>
           </ScrollAreaContent>
         </ScrollAreaViewport>

@@ -1,11 +1,11 @@
-import { Icon as ChakraIcon, Flex, IconButton, Table, Text } from "@chakra-ui/react";
 import type { ViewSortDirection } from "@pstdio/sdk/extensions";
 import { type Cell, flexRender, type Header, type Row } from "@tanstack/react-table";
+import { Button } from "@ui-sdk/react/button";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronsUpDown, EyeOff, ListFilter } from "lucide-react";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { Portal, useUiPortalContainer } from "@/utils/ui-scope";
 import { ListRow } from "../list-row/list-row";
 import type { DataTableColumnMeta } from "./data-table-column-meta";
 import { DataTableManagedColumnHeader } from "./data-table-managed-column-header";
@@ -43,15 +43,9 @@ interface FieldMenuItemProps {
   onActivate: () => void;
 }
 
-const FieldMenuItem = (props: FieldMenuItemProps) => (
-  <Menu.Item value={props.value} asChild>
-    <ListRow
-      asChild
-      variant="full-width"
-      label={props.label}
-      icon={<ChakraIcon as={props.icon} boxSize="16px" />}
-      onActivate={props.onActivate}
-    />
+const FieldMenuItem = ({ value, label, icon: Icon, onActivate }: FieldMenuItemProps) => (
+  <Menu.Item value={value} asChild>
+    <ListRow asChild variant="full-width" label={label} icon={<Icon size={16} aria-hidden />} onActivate={onActivate} />
   </Menu.Item>
 );
 
@@ -59,6 +53,8 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
   const { header, canMove, columnWidth, onResize, hasDescription, fieldMenu } = props;
   const columnId = header.column.id;
   const sort = fieldMenu?.sortFor(columnId);
+  const SortIcon = sortIcon(sort);
+  const portal = useUiPortalContainer() ?? globalThis.document?.body ?? null;
   const isDataColumn = header.column.getCanResize();
   const meta = header.column.columnDef.meta as DataTableColumnMeta | undefined;
   const tooltipContent =
@@ -72,38 +68,26 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
       columnWidth={columnWidth}
       onResize={isDataColumn ? onResize : undefined}
       aria-sort={sort ? sortDirections[sort] : undefined}
-      textTransform="none"
-      borderRight="1px solid"
-      borderBottomWidth="1px"
-      _last={{ borderRight: "none" }}
-      borderColor="border.subtle"
-      paddingInlineStart="xs"
-      paddingInlineEnd="xs"
-      paddingY="xs"
-      key={header.id}
-      overflow="hidden"
-      verticalAlign="middle"
-      whiteSpace="nowrap"
+      scope="col"
+      className="pstdio-data-table-header-cell"
     >
-      <Tooltip content={tooltipContent} disabled={hasDescription}>
-        <Flex className="group" alignItems="center" justifyContent="space-between" gap="1" flex="1" minW="0">
-          <Text as="div" textStyle="label/S/medium" lineHeight="1.2" truncate>
+      <Tooltip content={tooltipContent} disabled={hasDescription} portalRef={{ current: portal }}>
+        <div className="group pstdio-data-table-header-content">
+          <div className="pstdio-data-table-header-label">
             {flexRender(header.column.columnDef.header, header.getContext())}
-          </Text>
+          </div>
           {isDataColumn && fieldMenu ? (
             <Menu.Root>
               <Menu.Trigger asChild>
-                <IconButton
-                  ml="2px"
-                  size="2xs"
-                  minW="auto"
-                  paddingX="2xs"
+                <Button
+                  className="pstdio-data-table-field-menu"
+                  data-size="2xs"
+                  data-variant="ghost"
+                  data-sorted={Boolean(sort) || undefined}
                   aria-label={sort ? `Sorted ${sort}` : "Column options"}
-                  variant="ghost"
-                  color={sort ? "fg" : "fg.subtle"}
                 >
-                  <ChakraIcon as={sortIcon(sort)} boxSize="14px" />
-                </IconButton>
+                  <SortIcon size={14} aria-hidden />
+                </Button>
               </Menu.Trigger>
               <Portal>
                 <Menu.Positioner>
@@ -138,7 +122,7 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
               </Portal>
             </Menu.Root>
           ) : null}
-        </Flex>
+        </div>
       </Tooltip>
     </DataTableManagedColumnHeader>
   );
@@ -170,27 +154,14 @@ const DataTableCellView = (props: DataTableCellViewProps) => {
       onClick: action.runOnSelect ? undefined : () => action.onSelect(cellContext),
     })) ?? [];
   const cellElement = (
-    <Table.Cell
+    <td
       data-column-id={cell.column.id}
-      width="fit-content"
-      maxWidth="12rem"
-      overflow="hidden"
-      overflowWrap={wrapRows ? "anywhere" : undefined}
-      padding="xs"
-      height="var(--table-row-height)"
-      borderRight="1px solid"
-      borderColor="border.subtle"
-      _last={{ borderRight: "none" }}
-      borderBottom="none"
-      key={cell.id}
-      textStyle="paragraph/S/regular"
-      textOverflow={wrapRows ? undefined : "ellipsis"}
-      verticalAlign={wrapRows ? "top" : "middle"}
-      whiteSpace={wrapRows ? "normal" : "nowrap"}
+      className="pstdio-data-table-body-cell"
+      data-wrap={wrapRows || undefined}
       style={cellStyle}
     >
       {flexRender(cell.column.columnDef.cell, cell.getContext())}
-    </Table.Cell>
+    </td>
   );
 
   if (contextActions.length === 0) return cellElement;
@@ -204,7 +175,6 @@ const DataTableCellView = (props: DataTableCellViewProps) => {
 
 interface DataTableBodyRowProps {
   row: Row<RowData>;
-  noBorder?: boolean;
   rowIsInteractive: boolean;
   rowIsActive: boolean;
   rowIsSelected: boolean;
@@ -214,32 +184,16 @@ interface DataTableBodyRowProps {
 }
 
 export const DataTableBodyRow = (props: DataTableBodyRowProps) => {
-  const {
-    row,
-    noBorder,
-    rowIsInteractive,
-    rowIsActive,
-    rowIsSelected,
-    wrapRows,
-    onRowClick,
-    getCellContextMenuActions,
-  } = props;
+  const { row, rowIsInteractive, rowIsActive, rowIsSelected, wrapRows, onRowClick, getCellContextMenuActions } = props;
 
   return (
-    <Table.Row
-      key={row.id}
-      data-active={rowIsActive ? "true" : undefined}
-      data-selected={rowIsSelected ? "true" : undefined}
-      aria-selected={rowIsSelected ? "true" : undefined}
-      height="var(--table-row-height)"
-      cursor={rowIsInteractive ? "pointer" : undefined}
+    <tr
+      className="pstdio-data-table-body-row"
+      data-active={rowIsActive || undefined}
+      data-selected={rowIsSelected || undefined}
+      data-interactive={rowIsInteractive || undefined}
+      aria-selected={rowIsSelected || undefined}
       onClick={rowIsInteractive ? () => onRowClick?.(row.original) : undefined}
-      borderTop={noBorder ? "none" : "1px solid"}
-      borderBottom="1px solid"
-      borderRight={noBorder ? "none" : "1px solid"}
-      _last={{ borderBottom: noBorder ? "none" : "1px solid", borderColor: "border.subtle" }}
-      borderColor="border.subtle"
-      background={rowIsActive ? "bg.active" : "bg"}
     >
       {row.getVisibleCells().map((cell) => (
         <DataTableCellView
@@ -250,6 +204,6 @@ export const DataTableBodyRow = (props: DataTableBodyRowProps) => {
           getCellContextMenuActions={getCellContextMenuActions}
         />
       ))}
-    </Table.Row>
+    </tr>
   );
 };

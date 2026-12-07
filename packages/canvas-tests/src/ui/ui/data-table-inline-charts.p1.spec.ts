@@ -31,7 +31,7 @@ test("inline chart tooltips expose individual measurements and keyboard summarie
     "packages/ui/src/components/data-table/data-table-charts.canvas.tsx#Performance",
   );
   const comparison = preview.getByRole("img", { name: "Base and head: Base: 4,800 ms, Head: 5,300 ms", exact: true });
-  const tooltip = preview.locator('[role="tooltip"][data-state="open"]');
+  const tooltip = preview.getByRole("tooltip");
   await comparison.locator("path").first().hover();
   await expect(tooltip).toHaveText("Base: 4,800 ms");
   await comparison.locator("path").nth(1).hover();
@@ -42,7 +42,8 @@ test("inline chart tooltips expose individual measurements and keyboard summarie
   if (!bounds) throw new Error("History plot is missing");
   await plot.hover({ position: { x: bounds.width * 0.592, y: bounds.height / 2 } });
   await expect(tooltip).toHaveText("Run 4: not measured");
-  await comparison.focus();
+  await sparkline.press("Tab");
+  await expect(comparison).toBeFocused();
   await expect(tooltip).toContainText("Base: 4,800 ms");
   await expect(tooltip).toContainText("Head: 5,300 ms");
   await page.keyboard.press("Escape");

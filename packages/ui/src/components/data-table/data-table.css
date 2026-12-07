@@ -1,5 +1,262 @@
+.data-table {
+  --table-row-height: calc(var(--ui-spacing) * 10);
+  --table-chart-height: calc(var(--ui-spacing) * 6);
+  --table-bar-height: calc(var(--ui-spacing) * 3);
+  --table-bar-gap: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: start;
+}
+
+.data-table[data-row-height="comfortable"] {
+  --table-row-height: calc(var(--ui-spacing) * 16);
+  --table-chart-height: calc(var(--ui-spacing) * 10);
+  --table-bar-height: calc(var(--ui-spacing) * 4);
+  --table-bar-gap: calc(var(--table-bar-height) * 0.2);
+}
+
+.data-table[data-row-height="tall"] {
+  --table-row-height: calc(var(--ui-spacing) * 24);
+  --table-chart-height: calc(var(--ui-spacing) * 16);
+  --table-bar-height: calc(var(--ui-spacing) * 5);
+  --table-bar-gap: calc(var(--table-bar-height) * 0.2);
+}
+
+.data-table :is(th, .pstdio-data-table-body-cell) {
+  padding: var(--pstdio-space-xs);
+  border-inline-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  vertical-align: middle;
+}
+
+.data-table :is(th, .pstdio-data-table-body-cell):last-child {
+  border-inline-end: 0;
+}
+
+.data-table:not([data-no-border])
+  :is(.data-table-column-header-row, .data-table-stats-row, .pstdio-data-table-body-row) {
+  border-inline-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+}
+
+.pstdio-data-table-header-cell,
+.pstdio-data-table-edit-header-cell {
+  position: relative;
+  overflow: hidden;
+  border-block-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  font-weight: var(--pstdio-font-medium);
+  text-align: inherit;
+}
+
+.pstdio-data-table-edit-header-cell {
+  block-size: calc(var(--ui-spacing) * 10);
+  padding: var(--pstdio-space-xs);
+  border-inline-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  background: var(--pstdio-surface-subtle);
+}
+
+.pstdio-data-table-edit-header-cell[data-editing] {
+  padding: 0;
+}
+
+.pstdio-data-table-edit-header-cell:not([data-read-only]) {
+  cursor: context-menu;
+}
+
+:is(.pstdio-data-table-header-cell, .pstdio-data-table-edit-header-cell)[data-column-resizable] {
+  padding-inline-end: var(--pstdio-space-lg);
+}
+
+:is(.pstdio-data-table-header-cell, .pstdio-data-table-edit-header-cell)[data-column-reorderable] {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+:is(.pstdio-data-table-header-cell, .pstdio-data-table-edit-header-cell)[data-column-reorderable]:focus-visible {
+  outline: var(--pstdio-focus-width) solid var(--ui-ring);
+  outline-offset: var(--pstdio-focus-inset);
+}
+
+:is(.pstdio-data-table-header-cell, .pstdio-data-table-edit-header-cell)[data-column-moving] {
+  z-index: 2;
+  box-shadow: var(--ui-shadow);
+  cursor: grabbing;
+}
+
+:is(.data-table, [data-edit-mode]) th[data-column-drop-target]:not([data-column-moving]) {
+  background: var(--pstdio-surface-hover);
+}
+
+:is(.pstdio-data-table-header-cell, .pstdio-data-table-edit-header-cell) [data-column-resize] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: calc(var(--ui-spacing) * 5);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+:is(.pstdio-data-table-header-cell, .pstdio-data-table-edit-header-cell) [data-column-resize]::after {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: var(--pstdio-space-2xs);
+  border-radius: var(--ui-radius);
+  background: var(--pstdio-fg-info);
+  opacity: 0;
+  pointer-events: none;
+  content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.pstdio-data-table-header-cell, .pstdio-data-table-edit-header-cell) [data-column-resize]::after {
+    transition: opacity 120ms ease;
+  }
+}
+
+:is(.pstdio-data-table-header-cell, .pstdio-data-table-edit-header-cell)
+  [data-column-resize]:is(:hover, :focus-visible, [data-resizing])::after {
+  opacity: 1;
+}
+
+.pstdio-data-table-header-content {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pstdio-space-xs);
+  min-inline-size: 0;
+}
+
+.pstdio-data-table-header-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: var(--pstdio-font-small);
+  line-height: var(--pstdio-leading-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstdio-data-table-header-content .pstdio-data-table-field-menu[data-slot="button"] {
+  min-inline-size: auto;
+  margin-inline-start: var(--pstdio-space-2xs);
+  padding-inline: var(--pstdio-space-2xs);
+}
+
+.pstdio-data-table-field-menu:not([data-sorted]) {
+  color: var(--pstdio-fg-disabled);
+}
+
+.pstdio-data-table-body-row {
+  block-size: var(--table-row-height);
+  border-block-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  background: var(--ui-background);
+}
+
+.data-table:not([data-no-border]) .pstdio-data-table-body-row {
+  border-block-start: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+}
+
+.data-table[data-no-border] .pstdio-data-table-body-row:last-child {
+  border-block-end: 0;
+}
+
+.pstdio-data-table-body-row[data-active] {
+  background: var(--pstdio-surface-selected);
+}
+
+.pstdio-data-table-body-row[data-interactive] {
+  cursor: pointer;
+}
+
+.pstdio-data-table-body-cell {
+  block-size: var(--table-row-height);
+  max-inline-size: 12rem;
+  overflow: hidden;
+  font-size: var(--pstdio-font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-table .pstdio-data-table-body-cell[data-wrap] {
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  white-space: normal;
+}
+
+.pstdio-data-table-group-row {
+  border-block-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  background: var(--pstdio-surface-subtle);
+}
+
+.pstdio-data-table-group-row:hover {
+  background: var(--pstdio-surface-hover);
+}
+
+.pstdio-data-table-group-row button {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+  inline-size: 100%;
+  min-block-size: 1.5rem;
+  padding: var(--pstdio-space-2xs) var(--pstdio-space-xs);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--pstdio-font-small);
+  font-weight: var(--pstdio-font-medium);
+  text-align: start;
+  cursor: pointer;
+}
+
+.pstdio-data-table-group-row svg,
+.pstdio-data-table-group-count,
+.pstdio-data-table-stat-caption,
+.pstdio-data-table-stat-share {
+  color: var(--ui-muted-foreground);
+}
+
+.pstdio-data-table-group-count,
+.pstdio-data-table-stat-caption {
+  font-size: var(--pstdio-font-caption);
+  font-weight: var(--pstdio-font-normal);
+}
+
+.pstdio-data-table-stat-cell {
+  overflow: hidden;
+  font-weight: var(--pstdio-font-normal);
+  text-align: inherit;
+}
+
+.pstdio-data-table-stat-value,
+.pstdio-data-table-stat-segment {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstdio-data-table-stat-value {
+  font-size: var(--ui-font-size);
+  font-weight: var(--pstdio-font-medium);
+  line-height: 1;
+}
+
+.pstdio-data-table-stat-segment,
+.pstdio-data-table-stat-share {
+  font-size: calc(var(--pstdio-font-caption) * 0.85);
+}
+
+.pstdio-data-table-stat-segment {
+  color: var(--ui-primary-foreground);
+}
+
 .data-table thead th {
-  background-color: var(--chakra-colors-bg-subtle, rgba(13, 17, 23, 0.02));
+  background-color: var(--pstdio-surface-subtle);
   white-space: nowrap;
 }
 
@@ -33,17 +290,17 @@
 }
 
 .data-table tbody td[data-column-id="rowIndex"] {
-  background-color: var(--chakra-colors-bg-subtle, rgba(13, 17, 23, 0.02));
+  background-color: var(--pstdio-surface-subtle);
 }
 
 .data-table tbody tr[data-active="true"] > td,
 .data-table tbody tr:hover > td {
-  background-color: var(--chakra-colors-bg-hover, rgba(13, 17, 23, 0.04));
+  background-color: var(--pstdio-surface-hover);
 }
 
 .data-table tbody tr[data-active="true"] > td[data-column-id="rowIndex"],
 .data-table tbody tr:hover > td[data-column-id="rowIndex"] {
-  background-color: var(--chakra-colors-bg-hover, rgba(13, 17, 23, 0.04));
+  background-color: var(--pstdio-surface-hover);
 }
 
 .pstdio-data-table {

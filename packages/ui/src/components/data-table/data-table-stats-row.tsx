@@ -1,4 +1,3 @@
-import { Table, Text } from "@chakra-ui/react";
 import type { CollectionPageStatistic } from "@pstdio/sdk/extensions";
 import type { Header, HeaderGroup } from "@tanstack/react-table";
 import { DataTableStatChart } from "./data-table-stat-chart";
@@ -22,12 +21,10 @@ const SingleValueStat = (props: SingleValueStatProps) => {
       data-single-value-stat
       style={{ flexDirection: "column", gap: "var(--pstdio-space-xs)", alignItems: "flex-start", minWidth: 0 }}
     >
-      <Text textStyle="label/L/medium" lineHeight="1" maxWidth="100%" truncate>
-        {value}
-      </Text>
-      <Text textStyle="label/XS" color="fg.muted">
+      <span className="pstdio-data-table-stat-value">{value}</span>
+      <span className="pstdio-data-table-stat-caption">
         {formatNumber(count)} {count === 1 ? "value" : "values"}
-      </Text>
+      </span>
     </div>
   );
 };
@@ -48,12 +45,8 @@ const UniqueStat = (props: UniqueStatProps) => {
       className="pstdio-flex"
       style={{ flexDirection: "column", gap: "var(--pstdio-space-xs)", alignItems: "flex-start" }}
     >
-      <Text textStyle="label/L/medium" lineHeight="1">
-        {formatNumber(count)}
-      </Text>
-      <Text textStyle="label/XS/regular" color="fg.muted">
-        unique values
-      </Text>
+      <span className="pstdio-data-table-stat-value">{formatNumber(count)}</span>
+      <span className="pstdio-data-table-stat-caption">unique values</span>
     </div>
   );
 };
@@ -73,11 +66,7 @@ const HistogramStat = (props: HistogramStatProps) => {
     : buildHistogramStat(rows, columnId, binCount, props.renderer);
 
   if (!histogram) {
-    return (
-      <Text textStyle="label/XS/regular" color="fg.muted">
-        No numeric values
-      </Text>
-    );
+    return <span className="pstdio-data-table-stat-caption">No numeric values</span>;
   }
 
   const valueCount = histogram.bins.reduce((total, bin) => total + bin.count, 0);
@@ -98,12 +87,8 @@ const HistogramStat = (props: HistogramStatProps) => {
         tooltipSeriesLabel="Count"
       />
       <div className="pstdio-flex" style={{ justifyContent: "space-between", gap: "var(--pstdio-space-md)" }}>
-        <Text textStyle="label/XS/regular" color="fg.muted">
-          {formatNumber(histogram.min)}
-        </Text>
-        <Text textStyle="label/XS/regular" color="fg.muted">
-          {formatNumber(histogram.max)}
-        </Text>
+        <span className="pstdio-data-table-stat-caption">{formatNumber(histogram.min)}</span>
+        <span className="pstdio-data-table-stat-caption">{formatNumber(histogram.max)}</span>
       </div>
     </div>
   );
@@ -154,12 +139,8 @@ const TopValuesStat = (props: TopValuesStatProps) => {
               pointerEvents: "none",
             }}
           >
-            <Text textStyle="label/2XS" color="fg.inverted" truncate>
-              {group.label}
-            </Text>
-            <Text textStyle="label/2XS/medium" color="fg.muted">
-              {group.percentage}%
-            </Text>
+            <span className="pstdio-data-table-stat-segment">{group.label}</span>
+            <span className="pstdio-data-table-stat-share">{group.percentage}%</span>
           </div>
         </div>
       ))}
@@ -222,16 +203,7 @@ const DataTableStatCell = (props: DataTableStatCellProps) => {
   const stat = columnStats[header.column.id];
 
   return (
-    <Table.ColumnHeader
-      data-column-id={header.column.id}
-      data-stat-type={stat?.type}
-      borderRight="1px solid"
-      _last={{ borderRight: "none" }}
-      borderColor="border.subtle"
-      padding="xs"
-      verticalAlign="middle"
-      overflow="hidden"
-    >
+    <th data-column-id={header.column.id} data-stat-type={stat?.type} className="pstdio-data-table-stat-cell">
       {stat ? (
         <DataTableStat
           renderer={props.columnRenderers?.[header.column.id]}
@@ -241,7 +213,7 @@ const DataTableStatCell = (props: DataTableStatCellProps) => {
           summary={props.summaries?.[header.column.id]}
         />
       ) : null}
-    </Table.ColumnHeader>
+    </th>
   );
 };
 
@@ -251,21 +223,16 @@ interface DataTableStatsRowProps {
   headerGroup: HeaderGroup<RowData>;
   rows: RowData[];
   columnStats: Partial<Record<string, DataTableColumnStat>>;
-  noBorder?: boolean;
 }
 
 export const DataTableStatsRow = (props: DataTableStatsRowProps) => {
-  const { headerGroup, rows, columnStats, noBorder } = props;
+  const { headerGroup, rows, columnStats } = props;
   const hasVisibleStats = headerGroup.headers.some((header) => columnStats[header.column.id]);
 
   if (!hasVisibleStats) return null;
 
   return (
-    <Table.Row
-      className="data-table-stats-row"
-      borderRight={noBorder ? "none" : "1px solid"}
-      borderColor="border.subtle"
-    >
+    <tr className="data-table-stats-row">
       {headerGroup.headers.map((header) => (
         <DataTableStatCell
           key={header.id}
@@ -276,6 +243,6 @@ export const DataTableStatsRow = (props: DataTableStatsRowProps) => {
           summaries={props.summaries}
         />
       ))}
-    </Table.Row>
+    </tr>
   );
 };
