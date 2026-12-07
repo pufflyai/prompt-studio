@@ -41,7 +41,7 @@ export function MonitoringRangeControl(props: { range: string; onChange(value: s
 export function Metric(props: { label: string; value: string }) {
   const { label, value } = props;
   return (
-    <SimpleCard minW="0">
+    <SimpleCard style={{ minWidth: 0 }}>
       <SimpleCardBody>
         <Text color="fg.muted" textStyle="label/S/regular">
           {label}

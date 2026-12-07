@@ -1,3 +1,4 @@
+import "@pstdio/ui/style.css";
 import type { CanvasPreview } from "@pstdio/canvas";
 import { ChakraProvider, psTheme, ThemePreferenceProvider } from "@pstdio/ui";
 

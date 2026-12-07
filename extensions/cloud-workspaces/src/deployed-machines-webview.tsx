@@ -284,7 +284,7 @@ export default defineExtensionView({
                 </Text>
               )}
               {visible.length > 0 && (
-                <SimpleCard minW="0">
+                <SimpleCard style={{ minWidth: 0 }}>
                   <SimpleCardBody>
                     <Box overflowX="auto">
                       <Table.Root size="sm" aria-label={t("cloud-workspaces.machines", "Machines")}>

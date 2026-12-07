@@ -1,3 +1,4 @@
+import "./artifact-library.css";
 import { Separator, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { EmptyState, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import type { ArtifactSummary } from "../artifacts";
@@ -44,11 +45,8 @@ export const ArtifactLibrary = (props: ArtifactLibraryProps) => {
                 <SimpleCard
                   asChild
                   key={item.artifactId}
-                  overflow="hidden"
-                  textAlign="left"
-                  cursor="pointer"
-                  focusVisibleRing="outside"
-                  _hover={{ borderColor: "border" }}
+                  className="artifact-library-card"
+                  style={{ overflow: "hidden", textAlign: "left", cursor: "pointer" }}
                 >
                   <button type="button" aria-label={item.title} onClick={() => onOpen(item)}>
                     <ArtifactThumbnail item={item} loadPreview={loadPreview} />

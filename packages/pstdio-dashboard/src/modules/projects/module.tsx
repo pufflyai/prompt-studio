@@ -82,10 +82,10 @@ const registerProjectWidgets = (ctx: WorkbenchModuleContext, input: CreateProjec
       placement: "center",
       scrollBehavior: "inside",
       closeOnInteractOutside: false,
-      contentWidth: "folder-picker-width",
-      contentHeight: "folder-picker-height",
-      contentMaxWidth: "calc(100vw - {spacing.xl})",
-      contentMaxHeight: "calc(100dvh - {spacing.xl})",
+      contentWidth: "36.5rem",
+      contentHeight: "31rem",
+      contentMaxWidth: "calc(100vw - var(--pstdio-space-3xl))",
+      contentMaxHeight: "calc(100dvh - var(--pstdio-space-3xl))",
     },
   });
 };

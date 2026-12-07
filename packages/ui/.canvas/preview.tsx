@@ -1,3 +1,4 @@
+import "../src/ui-foundation.css";
 import { ChakraProvider } from "@chakra-ui/react";
 import type { CanvasPreview } from "@pstdio/canvas";
 import { psTheme } from "@/theme";

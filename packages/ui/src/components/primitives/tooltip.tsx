@@ -1,22 +1,54 @@
+import { Tooltip as SdkTooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import * as React from "react";
-import { ScopedTooltip as ChakraTooltip } from "@/utils/scoped-tooltip";
-import { Portal } from "@/utils/ui-scope";
+import { TooltipPresence } from "@/utils/tooltip-presence";
+import { useUiPortalContainer } from "@/utils/ui-scope";
+import { useScopedOpen } from "@/utils/use-scoped-open";
+import "./tooltip.css";
 
-export interface TooltipProps extends React.ComponentProps<typeof ChakraTooltip.Root> {
+type TooltipSide = "top" | "right" | "bottom" | "left";
+type TooltipAlign = "start" | "center" | "end";
+export interface TooltipProps {
   children?: React.ReactElement;
   portalled?: boolean;
-  portalRef?: React.RefObject<HTMLElement>;
+  portalRef?: React.RefObject<HTMLElement | null>;
   content: React.ReactNode;
-  contentProps?: React.ComponentProps<typeof ChakraTooltip.Content>;
+  contentProps?: React.ComponentProps<typeof TooltipContent>;
   disabled?: boolean;
+  interactive?: boolean;
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (details: { open: boolean }) => void;
+  openDelay?: number;
+  closeDelay?: number;
+  ids?: { trigger?: string; content?: string };
+  positioning?: {
+    placement?: TooltipSide | `${TooltipSide}-${TooltipAlign}`;
+    strategy?: "fixed" | "absolute";
+    hideWhenDetached?: boolean;
+  };
   /** Show the tooltip only while this label is clipped. */
   overflowRef?: React.RefObject<HTMLElement | null>;
 }
-
 export const tooltipOpenDelay = 380;
 
 export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function Tooltip(props, ref) {
-  const { children, disabled, portalled = true, content, contentProps, portalRef, ids, overflowRef, ...rest } = props;
+  const {
+    children,
+    disabled,
+    portalled = true,
+    content,
+    contentProps,
+    portalRef,
+    ids,
+    overflowRef,
+    positioning,
+    interactive,
+    openDelay = tooltipOpenDelay,
+    closeDelay = 100,
+  } = props;
+  const container = useUiPortalContainer();
+  const scoped = useScopedOpen({ open: props.open, defaultOpen: props.defaultOpen, onOpenChange: props.onOpenChange });
+
   const [overflowing, setOverflowing] = React.useState(false);
 
   React.useLayoutEffect(() => {
@@ -66,28 +98,34 @@ export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function T
   // Keep overflow labels mounted so their observers and keyboard focus survive eligibility changes.
   const visibilityBlocked = Boolean(unavailable || (overflowRef && !overflowing));
 
-  // A trigger child's own id replaces the generated trigger id, and Zag finds the anchor by that id.
-  const childId = (children?.props as { id?: string } | undefined)?.id;
-
+  const [side, align] = (positioning?.placement ?? "top").split("-") as [TooltipSide, TooltipAlign?];
   return (
-    <ChakraTooltip.Root
-      openDelay={tooltipOpenDelay}
-      closeDelay={100}
-      ids={{ trigger: childId, ...ids }}
-      {...rest}
-      disabled={visibilityBlocked}
-      open={visibilityBlocked && rest.open !== undefined ? false : rest.open}
-    >
-      <ChakraTooltip.Trigger asChild>{children}</ChakraTooltip.Trigger>
-      {!visibilityBlocked ? (
-        <Portal disabled={!portalled} container={portalRef}>
-          <ChakraTooltip.Positioner>
-            <ChakraTooltip.Content ref={ref} {...contentProps}>
-              {content}
-            </ChakraTooltip.Content>
-          </ChakraTooltip.Positioner>
-        </Portal>
-      ) : null}
-    </ChakraTooltip.Root>
+    <TooltipPresence value={true}>
+      <SdkTooltip
+        type="description"
+        delay={openDelay}
+        closeDelay={closeDelay}
+        container={portalled ? (portalRef?.current ?? container) : undefined}
+        disabled={visibilityBlocked}
+        open={visibilityBlocked ? false : scoped.open}
+        defaultOpen={scoped.defaultOpen}
+        onOpenChange={(open) => scoped.onOpenChange?.({ open })}
+      >
+        <TooltipTrigger id={ids?.trigger} render={children} />
+        {!visibilityBlocked && (
+          <TooltipContent
+            id={ids?.content}
+            ref={ref}
+            side={side}
+            align={align}
+            data-interactive={interactive || undefined}
+            className="pstdio-tooltip"
+            {...contentProps}
+          >
+            {content}
+          </TooltipContent>
+        )}
+      </SdkTooltip>
+    </TooltipPresence>
   );
 });

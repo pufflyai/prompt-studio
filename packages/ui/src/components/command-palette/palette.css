@@ -1,5 +1,8 @@
 .pstdio-command-palette[data-slot="dialog-content"] {
   --palette-results-height: 24rem;
+  position: fixed;
+  inset: 0;
+  margin: auto;
   display: flex;
   flex-direction: column;
   inline-size: min(44rem, calc(100% - var(--pstdio-space-3xl)));

@@ -1,0 +1,31 @@
+[data-slot="simple-card"] {
+  --simple-card-body-padding: var(--pstdio-space-xl);
+  border: 1px solid var(--pstdio-border-subtle);
+  border-radius: var(--ui-radius);
+  background: var(--ui-background);
+  color: inherit;
+}
+[data-slot="simple-card"][data-variant="destructive"] {
+  border-color: var(--pstdio-fg-error);
+  background: var(--pstdio-bg-error);
+}
+[data-slot="simple-card"][data-variant="action"] {
+  --simple-card-body-padding: var(--pstdio-space-md);
+  border: 0;
+  background: var(--ui-muted);
+  cursor: pointer;
+  text-align: start;
+}
+[data-slot="simple-card"][data-variant="action"]:hover {
+  background: var(--pstdio-surface-hover);
+}
+[data-slot="simple-card"][data-variant="action"]:active {
+  background: var(--pstdio-surface-selected);
+}
+button[data-slot="simple-card"]:focus-visible {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: 2px;
+}
+[data-slot="simple-card-body"] {
+  padding: var(--simple-card-body-padding, var(--pstdio-space-xl));
+}

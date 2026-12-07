@@ -72,12 +72,14 @@ export function WidgetCard(props: WidgetCardProps) {
     <SimpleCard
       as="article"
       aria-label={widgetLabel(widget, source?.name)}
-      h="full"
-      minH="0"
-      display="flex"
-      flexDirection="column"
-      position="relative"
-      borderRadius="inherit"
+      style={{
+        height: "100%",
+        minHeight: 0,
+        display: "flex",
+        flexDirection: "column",
+        position: "relative",
+        borderRadius: "inherit",
+      }}
       data-dashboard-widget-body=""
     >
       <WidgetHeading title={widget.title.trim()} description={cardDescription} controls={controls} />

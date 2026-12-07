@@ -1,28 +1,28 @@
-import { Box, type BoxProps, type RecipeVariantProps, useRecipe } from "@chakra-ui/react";
-import { simpleCardRecipe } from "../../theme/recipes/simple-card";
+import { renderElement } from "@ui-sdk/react/primitive";
+import { Children, type ComponentPropsWithRef, type ReactElement } from "react";
+import "./simple-card.css";
 
-export interface SimpleCardProps extends BoxProps, RecipeVariantProps<typeof simpleCardRecipe> {}
+export interface SimpleCardBodyProps extends ComponentPropsWithRef<"div"> {
+  as?: "article" | "section" | "li" | "div";
+  asChild?: boolean;
+}
 
-export const SimpleCard = (props: SimpleCardProps) => {
-  const { children, ...rest } = props;
-  const recipe = useRecipe({ recipe: simpleCardRecipe });
-  const [variants, boxProps] = recipe.splitVariantProps(rest);
+export interface SimpleCardProps extends SimpleCardBodyProps {
+  variant?: "outline" | "action" | "destructive";
+}
 
-  return (
-    <Box css={recipe(variants)} {...boxProps}>
-      {children}
-    </Box>
-  );
+const cardPart = (
+  slot: string,
+  { as = "div", asChild, children, ...props }: SimpleCardBodyProps,
+  variant?: SimpleCardProps["variant"],
+) => {
+  const root = { ...props, "data-slot": slot, "data-variant": variant };
+  return asChild
+    ? renderElement(as, root, Children.only(children) as ReactElement)
+    : renderElement(as, { ...root, children });
 };
 
-export type SimpleCardBodyProps = BoxProps;
+export const SimpleCard = ({ variant = "outline", ...props }: SimpleCardProps) =>
+  cardPart("simple-card", props, variant);
 
-export const SimpleCardBody = (props: SimpleCardBodyProps) => {
-  const { children, ...rest } = props;
-
-  return (
-    <Box p="var(--simple-card-body-padding, var(--chakra-spacing-md))" {...rest}>
-      {children}
-    </Box>
-  );
-};
+export const SimpleCardBody = (props: SimpleCardBodyProps) => cardPart("simple-card-body", props);

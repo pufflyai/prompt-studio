@@ -1,10 +1,10 @@
 import { Tooltip, useTooltipContext } from "@chakra-ui/react";
-import { createContext, useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePortalPositioning } from "./portal-container";
+import { TooltipPresence } from "./tooltip-presence";
 import { useUiScopeViewActivity } from "./ui-scope";
 import { useScopedOpen } from "./use-scoped-open";
 
-export const TooltipPresence = createContext(false);
 const TooltipHoverReset = (props: { disabled: boolean }) => {
   const { disabled } = props;
   const api = useTooltipContext();

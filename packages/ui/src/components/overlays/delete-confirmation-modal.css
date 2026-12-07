@@ -1,0 +1,21 @@
+.delete-confirmation[data-slot="dialog-content"] {
+  width: min(28rem, calc(100vw - 2rem));
+  margin: auto;
+  padding: var(--pstdio-space-2xl);
+  gap: var(--pstdio-space-xl);
+}
+.delete-confirmation :is(header, footer) {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-md);
+}
+.delete-confirmation header {
+  justify-content: space-between;
+}
+.delete-confirmation footer {
+  justify-content: flex-end;
+}
+.delete-confirmation-body {
+  display: grid;
+  gap: var(--pstdio-space-lg);
+}

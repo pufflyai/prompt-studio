@@ -30,6 +30,7 @@ const Preview = (props: { completion: "row" | "menu" | "selection" | "tab" }) =>
                 <Tooltip content={reason}>
                   <Box
                     as="span"
+                    role="img"
                     tabIndex={0}
                     aria-label={reason}
                     onFocus={() => {

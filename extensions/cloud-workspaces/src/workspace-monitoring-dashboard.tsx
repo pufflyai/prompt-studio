@@ -50,7 +50,7 @@ function Overview(props: { summary: MonitoringSummary; range: string; locale: st
         />
       </Grid>
       <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" }} gap="sm">
-        <SimpleCard minW="0">
+        <SimpleCard style={{ minWidth: 0 }}>
           <SimpleCardBody>
             <Stack gap="sm">
               <Text as="h2" textStyle="heading/S">
@@ -60,7 +60,7 @@ function Overview(props: { summary: MonitoringSummary; range: string; locale: st
             </Stack>
           </SimpleCardBody>
         </SimpleCard>
-        <SimpleCard minW="0">
+        <SimpleCard style={{ minWidth: 0 }}>
           <SimpleCardBody>
             <Stack gap="sm">
               <Text as="h2" textStyle="heading/S">

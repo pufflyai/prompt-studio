@@ -1,4 +1,4 @@
-import { ScopedDialog as Dialog, ScrollArea } from "@pstdio/ui";
+import { ScrollArea } from "@pstdio/ui";
 import { useLayoutEffect } from "react";
 import type { WorkbenchCore } from "../../model";
 import { workbenchCommandPaletteMenuPath } from "../../model/registries/menus/workbench-menu-paths";
@@ -12,9 +12,9 @@ const DismissedRecovery = ({ workbench }: { workbench: WorkbenchCore }) => {
   const { recovery } = useOperationActivity(workbench);
   return (
     <>
-      <Dialog.Header>
-        <Dialog.Title>{title}</Dialog.Title>
-      </Dialog.Header>
+      <header className="workbench-dialog-header">
+        <h2>{title}</h2>
+      </header>
       <ScrollArea maxH="65dvh" contentProps={{ paddingX: "md", paddingBottom: "md" }}>
         <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
           {recovery

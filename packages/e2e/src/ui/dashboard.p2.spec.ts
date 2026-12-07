@@ -92,9 +92,7 @@ test("dashboard keeps the project mode and blocks controls behind the project sw
     await switchProject.click();
 
     const projectPicker = page.getByRole("dialog").filter({ hasText: project.name });
-    const positioner = page.locator('[data-scope="dialog"][data-part="positioner"]').filter({ has: projectPicker });
     await expect(projectPicker).toBeVisible();
-    await expect.poll(() => positioner.evaluate((element) => getComputedStyle(element).pointerEvents)).toBe("auto");
 
     await page.mouse.click(controlBox!.x + controlBox!.width / 2, controlBox!.y + controlBox!.height / 2);
     await expect

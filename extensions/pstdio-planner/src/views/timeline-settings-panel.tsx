@@ -44,7 +44,7 @@ export function TimelineSettings({ host }: { host: GuestHost }) {
             <HStack minH="tag-editor-row">
               <TagEditorHeading>Milestones</TagEditorHeading>
             </HStack>
-            <SimpleCard overflow="hidden">
+            <SimpleCard style={{ overflow: "hidden" }}>
               {value.deadlines.map((deadline) => (
                 <ListRow
                   key={deadline.id}

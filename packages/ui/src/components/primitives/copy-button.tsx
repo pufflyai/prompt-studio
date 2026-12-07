@@ -1,18 +1,20 @@
-import { IconButton, type IconButtonProps } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { Check, Copy } from "lucide-react";
+import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "./tooltip";
 
-export interface CopyButtonProps extends Omit<IconButtonProps, "children" | "onClick"> {
+export interface CopyButtonProps extends Omit<ComponentProps<typeof Button>, "children" | "onClick"> {
   text: string | (() => string);
   label?: string;
+  size?: "2xs" | "xs" | "sm" | "md" | "lg";
   onCopy?: () => void;
   onCopyError?: (error: unknown) => void;
 }
 
 /** Webviews must declare clipboard.write. Copy from a click so browser activation is preserved. */
 export const CopyButton = (props: CopyButtonProps) => {
-  const { text, label = "Copy", onCopy, onCopyError, disabled, ...rest } = props;
+  const { text, label = "Copy", onCopy, onCopyError, disabled, size = "sm", ...rest } = props;
   const [state, setState] = useState<"ready" | "copied" | "failed">("ready");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -38,9 +40,16 @@ export const CopyButton = (props: CopyButtonProps) => {
   if (state === "failed") status = "Copy failed. Try again.";
   return (
     <Tooltip content={status} closeDelay={150}>
-      <IconButton variant="ghost" size="sm" {...rest} aria-label={status} disabled={disabled || !text} onClick={copy}>
+      <Button
+        data-variant="ghost"
+        data-size={size}
+        {...rest}
+        aria-label={status}
+        disabled={disabled || !text}
+        onClick={copy}
+      >
         {state === "copied" ? <Check /> : <Copy />}
-      </IconButton>
+      </Button>
     </Tooltip>
   );
 };

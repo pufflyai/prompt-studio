@@ -16,10 +16,10 @@ const overlayConfig = {
   placement: "center" as const,
   scrollBehavior: "inside" as const,
   closeOnInteractOutside: false,
-  contentWidth: "2xl",
-  contentHeight: "xl",
-  contentMaxWidth: "calc(100vw - {spacing.xl})",
-  contentMaxHeight: "calc(100dvh - {spacing.xl})",
+  contentWidth: "42rem",
+  contentHeight: "36rem",
+  contentMaxWidth: "calc(100vw - var(--pstdio-space-3xl))",
+  contentMaxHeight: "calc(100dvh - var(--pstdio-space-3xl))",
 };
 type OpeningRequest = {
   projectId?: string;

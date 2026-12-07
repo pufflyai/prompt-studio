@@ -18,7 +18,7 @@ export const registerPageDialog = (page: WorkbenchPageContribution, overlays: Wo
     config: {
       size: "lg",
       scrollBehavior: "inside",
-      contentMaxHeight: "calc(100dvh - {spacing.lg} * 2)",
+      contentMaxHeight: "calc(100dvh - var(--pstdio-space-2xl) * 2)",
     },
   });
   const empty = page.resource && isSingleViewPage(page) && page.main.empty;

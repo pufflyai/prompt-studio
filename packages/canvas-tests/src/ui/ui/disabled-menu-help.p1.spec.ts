@@ -25,7 +25,9 @@ test("composer readiness keeps a chosen menu explanation focused", async ({ page
   await expect(preview.getByRole("menuitem", { name: /^Delete session/ })).toHaveAttribute("data-disabled");
   await page.keyboard.press("Tab");
   await expect(preview.getByRole("status")).toHaveText("Loading finished");
-  await expect(preview.getByLabel("Stop active or queued work before deleting.", { exact: true })).toBeFocused();
+  await expect(
+    preview.getByRole("img", { name: "Stop active or queued work before deleting.", exact: true }),
+  ).toBeFocused();
   await expect(preview.getByText("Stop active or queued work before deleting.", { exact: true })).toBeVisible();
   const menu = (await preview.getByRole("menu").boundingBox())!;
   const tip = (await preview.getByText("Stop active or queued work before deleting.", { exact: true }).boundingBox())!;

@@ -29,10 +29,8 @@ export const verifyEmptyPanelAddition = async (page: Page) => {
   if (await showBottom.isVisible()) await showBottom.click();
   await expect(side).toBeVisible();
   const closeSelected = async (region: typeof side) => {
-    await region
-      .getByRole("tab", { selected: true })
-      .getByRole("button", { name: /^Close / })
-      .click();
+    const title = await region.getByRole("tab", { selected: true }).innerText();
+    await region.getByRole("button", { name: `Close ${title.trim()}`, exact: true }).click();
   };
   await expect(side.getByRole("tab")).toHaveCount(0);
   await expect(bottom.getByRole("tab")).toHaveCount(0);

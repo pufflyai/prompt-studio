@@ -1,4 +1,7 @@
-import { ScopedDialog as Dialog, Portal, ScrollArea } from "@pstdio/ui";
+import { ScopedDialogContent, ScrollArea, useUiPortalContainer, useUiScope } from "@pstdio/ui";
+import { Dialog, DialogBackdrop, DialogClose, DialogTitle } from "@ui-sdk/react/dialog";
+import { resolveOverlayDialogConfig } from "./overlay-dialog-config";
+import "./overlay-dialog.css";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -7,98 +10,9 @@ import { getWorkbenchRenderers, type WorkbenchCore, type WorkbenchWidgetPlacemen
 import { toPanelContribution, toPanelInstance } from "../../model/registries/layout/panel-api";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { createOverlayCloseHandler } from "./overlay-dismissal";
+import { createOverlayCloseHandler, requestOverlayDismissal } from "./overlay-dismissal";
 
-export interface WorkbenchOverlayWidgetConfig {
-  size?: "xs" | "sm" | "md" | "lg" | "xl" | "cover" | "full";
-  placement?: "center" | "top" | "bottom";
-  scrollBehavior?: "inside" | "outside";
-  closeOnEscape?: boolean;
-  closeOnInteractOutside?: boolean;
-  /** Controls dialog semantics. Every workbench overlay blocks background pointer input. */
-  modal?: boolean;
-  preventScroll?: boolean;
-  trapFocus?: boolean;
-  motionPreset?: "scale" | "slide-in-bottom" | "slide-in-top" | "slide-in-left" | "slide-in-right" | "none";
-  role?: "dialog" | "alertdialog";
-  contentHeight?: string;
-  contentMaxHeight?: string;
-  contentMinHeight?: string;
-  contentWidth?: string;
-  contentMaxWidth?: string;
-  /** Overlays add a title header (page dialogs) and a close button by default. Turn this off when the view
-   * supplies its own header, including any close control. */
-  showHeader?: boolean;
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const stringValue = (record: Record<string, unknown>, key: string) => {
-  const value = record[key];
-  return typeof value === "string" ? value : undefined;
-};
-
-const booleanValue = (record: Record<string, unknown>, key: string) => {
-  const value = record[key];
-  return typeof value === "boolean" ? value : undefined;
-};
-
-const resolveOverlayConfig = (config: unknown): WorkbenchOverlayWidgetConfig => {
-  if (!isRecord(config)) return {};
-
-  const overlayConfig: WorkbenchOverlayWidgetConfig = {};
-  const size = stringValue(config, "size");
-  const placement = stringValue(config, "placement");
-  const scrollBehavior = stringValue(config, "scrollBehavior");
-  const closeOnEscape = booleanValue(config, "closeOnEscape");
-  const closeOnInteractOutside = booleanValue(config, "closeOnInteractOutside");
-  const modal = booleanValue(config, "modal");
-  const preventScroll = booleanValue(config, "preventScroll");
-  const trapFocus = booleanValue(config, "trapFocus");
-  const motionPreset = stringValue(config, "motionPreset");
-  const role = stringValue(config, "role");
-  const contentHeight = stringValue(config, "contentHeight");
-  const contentMaxHeight = stringValue(config, "contentMaxHeight");
-  const contentMinHeight = stringValue(config, "contentMinHeight");
-  const contentWidth = stringValue(config, "contentWidth");
-  const contentMaxWidth = stringValue(config, "contentMaxWidth");
-  const showHeader = booleanValue(config, "showHeader");
-
-  if (size) overlayConfig.size = size as WorkbenchOverlayWidgetConfig["size"];
-  if (placement) overlayConfig.placement = placement as WorkbenchOverlayWidgetConfig["placement"];
-  if (scrollBehavior) overlayConfig.scrollBehavior = scrollBehavior as WorkbenchOverlayWidgetConfig["scrollBehavior"];
-  if (closeOnEscape !== undefined) overlayConfig.closeOnEscape = closeOnEscape;
-  if (closeOnInteractOutside !== undefined) overlayConfig.closeOnInteractOutside = closeOnInteractOutside;
-  if (modal !== undefined) overlayConfig.modal = modal;
-  if (preventScroll !== undefined) overlayConfig.preventScroll = preventScroll;
-  if (trapFocus !== undefined) overlayConfig.trapFocus = trapFocus;
-  if (motionPreset) overlayConfig.motionPreset = motionPreset as WorkbenchOverlayWidgetConfig["motionPreset"];
-  if (role) overlayConfig.role = role as WorkbenchOverlayWidgetConfig["role"];
-  if (contentHeight) overlayConfig.contentHeight = contentHeight;
-  if (contentMaxHeight) overlayConfig.contentMaxHeight = contentMaxHeight;
-  if (contentMinHeight) overlayConfig.contentMinHeight = contentMinHeight;
-  if (contentWidth) overlayConfig.contentWidth = contentWidth;
-  if (contentMaxWidth) overlayConfig.contentMaxWidth = contentMaxWidth;
-  if (showHeader !== undefined) overlayConfig.showHeader = showHeader;
-  return overlayConfig;
-};
-
-export const resolveOverlayDialogConfig = (placement: Pick<WorkbenchWidgetPlacement, "closable">, config: unknown) => {
-  const closeable = placement.closable === true;
-  const overlayConfig = resolveOverlayConfig(config);
-
-  return {
-    size: "xl",
-    scrollBehavior: "inside",
-    modal: true,
-    preventScroll: true,
-    trapFocus: true,
-    ...overlayConfig,
-    closeOnEscape: closeable && (overlayConfig.closeOnEscape ?? true),
-    closeOnInteractOutside: closeable && (overlayConfig.closeOnInteractOutside ?? true),
-  } satisfies WorkbenchOverlayWidgetConfig;
-};
+export { resolveOverlayDialogConfig, type WorkbenchOverlayWidgetConfig } from "./overlay-dialog-config";
 
 /** Restored placements wait for a live owner, without hiding a registered dialog behind them. */
 export const resolveActiveOverlayPlacement = (
@@ -152,41 +66,33 @@ interface PageDialogBodyProps {
 const PageDialogBody = (props: PageDialogBodyProps) => {
   const { fill, children } = props;
   return (
-    <Dialog.Body p="0" minH="0" overflow="hidden" flex={fill ? "1" : undefined}>
+    <div className="workbench-page-dialog-body" style={{ flex: fill ? 1 : undefined }}>
       <ScrollArea h="full" contentProps={fill ? { h: "full" } : undefined}>
         {children}
       </ScrollArea>
-    </Dialog.Body>
+    </div>
   );
 };
 
 const PageDialogHeader = ({ title, closable }: { title: string; closable: boolean }) => (
-  <Dialog.Header>
-    <Dialog.Title>{title}</Dialog.Title>
+  <header className="workbench-dialog-header">
+    <DialogTitle>{title}</DialogTitle>
     {closable ? (
-      <Dialog.CloseTrigger asChild>
-        <SdkButton aria-label={`Close ${title}`} data-variant="ghost" data-size="xs">
-          <X aria-hidden="true" size={14} />
-        </SdkButton>
-      </Dialog.CloseTrigger>
+      <DialogClose aria-label={`Close ${title}`} render={<SdkButton data-variant="ghost" data-size="xs" />}>
+        <X aria-hidden size={14} />
+      </DialogClose>
     ) : null}
-  </Dialog.Header>
+  </header>
 );
 
 interface WorkbenchOverlayLayerProps {
   workbench: WorkbenchCore;
 }
 
-export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
-  const { workbench } = props;
-  const overlayRegion = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.overlay);
-  const widgets = useWorkbenchStore(workbench.layout.store, (state) => state.widgets);
-  const renderers = useWorkbenchStore(getWorkbenchRenderers(workbench).store, (state) => state.renderers);
-  useWorkbenchStore(getWorkbenchRenderers(workbench).store, (state) => state.refreshKeys);
+const useOverlayTransition = (activePlacement: WorkbenchWidgetPlacement | undefined) => {
   const [exitingPlacement, setExitingPlacement] = useState<WorkbenchWidgetPlacement | undefined>();
   const contentRef = useRef<HTMLDivElement>(null);
 
-  const activePlacement = resolveActiveOverlayPlacement(overlayRegion.widgets, overlayRegion.activeWidgetId, widgets);
   const renderState = resolveOverlayDialogRenderState(activePlacement, exitingPlacement);
   const exitingWidgetId = activePlacement ? undefined : exitingPlacement?.widgetId;
 
@@ -207,6 +113,25 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
       active = false;
     };
   }, [exitingWidgetId]);
+
+  return { renderState, contentRef, setExitingPlacement };
+};
+
+const dialogModality = (modal: boolean, preventScroll: boolean, trapFocus: boolean) => {
+  if (!trapFocus) return false;
+  return modal && preventScroll ? true : "trap-focus";
+};
+
+export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
+  const { workbench } = props;
+  const container = useUiPortalContainer();
+  const active = useUiScope()?.active ?? true;
+  const overlayRegion = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.overlay);
+  const widgets = useWorkbenchStore(workbench.layout.store, (state) => state.widgets);
+  const renderers = useWorkbenchStore(getWorkbenchRenderers(workbench).store, (state) => state.renderers);
+  useWorkbenchStore(getWorkbenchRenderers(workbench).store, (state) => state.refreshKeys);
+  const activePlacement = resolveActiveOverlayPlacement(overlayRegion.widgets, overlayRegion.activeWidgetId, widgets);
+  const { renderState, contentRef, setExitingPlacement } = useOverlayTransition(activePlacement);
 
   if (!renderState) return null;
 
@@ -244,74 +169,56 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
 
   const handleOpenChange = createOverlayCloseHandler({ workbench, placement, open, onExit: setExitingPlacement });
 
-  // Nested overlays (confirmation dialogs, popovers, menus) portal outside this
-  // dialog's content, so their clicks register as outside interactions here. If
-  // the interaction landed inside any overlay content, it cannot mean "dismiss
-  // the settings dialog" — the widget's own content never reaches this handler.
-  const handleInteractOutside = (event: CustomEvent<{ originalEvent?: Event }>) => {
-    const target = event.detail.originalEvent?.target;
-    if (target instanceof Element && target.closest('[data-part="content"]')) {
-      event.preventDefault();
-    }
-  };
+  const { modal, preventScroll, trapFocus, closeOnEscape, closeOnInteractOutside } = dialogRootConfig;
 
   return (
-    <Dialog.Root
-      {...dialogRootConfig}
-      variant={pageDialog ? "create" : undefined}
-      open={open}
-      onOpenChange={handleOpenChange}
-      // The placement owns this dialog. Retiring an earlier menu or popover
-      // must not dismiss it through the library's inferred layer hierarchy.
-      onRequestDismiss={(event) => event.preventDefault()}
-      onInteractOutside={handleInteractOutside}
+    <Dialog
+      container={container}
+      open={active && open}
+      modal={dialogModality(modal, preventScroll, trapFocus)}
+      closeOnOutsidePress={closeOnInteractOutside}
+      onOpenChange={(nextOpen, details) => {
+        if (!nextOpen) requestOverlayDismissal(details, canCloseOverlay, closeOnEscape, handleOpenChange);
+      }}
     >
-      <Portal>
-        <Dialog.Backdrop position="fixed" inset="0" pointerEvents="auto" />
-        <Dialog.Positioner
-          position="fixed"
-          inset="0"
-          overflow={dialogRootConfig.scrollBehavior === "outside" ? "auto" : "hidden"}
-          pointerEvents="auto"
-        >
-          <Dialog.Content
-            ref={contentRef}
-            aria-label={closeLabel}
-            position="relative"
-            overflow="hidden"
-            borderWidth="1px"
-            borderColor="border.subtle"
-            h={contentHeight ?? pageLayout.contentHeight}
-            maxH={contentMaxHeight}
-            minH={contentMinHeight}
-            w={contentWidth}
-            maxW={contentMaxWidth}
-            display={pageDialog ? "flex" : undefined}
-            flexDirection={pageDialog ? "column" : undefined}
+      <DialogBackdrop className="workbench-overlay-backdrop" />
+      <ScopedDialogContent
+        contentRef={contentRef}
+        role={dialogRootConfig.role}
+        aria-modal={modal || undefined}
+        aria-label={closeLabel}
+        className="workbench-overlay-content"
+        data-size={dialogRootConfig.size}
+        data-placement={dialogRootConfig.placement ?? "top"}
+        data-prevent-scroll={preventScroll || undefined}
+        data-scroll-behavior={dialogRootConfig.scrollBehavior}
+        data-motion={dialogRootConfig.motionPreset ?? "scale"}
+        style={{
+          height: contentHeight ?? pageLayout.contentHeight,
+          maxHeight: contentMaxHeight,
+          minHeight: contentMinHeight,
+          width: contentWidth,
+          maxWidth: contentMaxWidth,
+        }}
+      >
+        {pageDialog ? (
+          <>
+            {pageHeader ? <PageDialogHeader title={closeLabel} closable={canCloseOverlay} /> : null}
+            <PageDialogBody fill={pageLayout.fill}>{body}</PageDialogBody>
+          </>
+        ) : (
+          body
+        )}
+        {canCloseOverlay && !pageHeader && showHeader !== false ? (
+          <DialogClose
+            aria-label={`Close ${closeLabel}`}
+            className="workbench-dialog-close"
+            render={<SdkButton data-variant="ghost" data-size="xs" />}
           >
-            {pageDialog ? (
-              <>
-                {pageHeader ? <PageDialogHeader title={closeLabel} closable={canCloseOverlay} /> : null}
-                <PageDialogBody fill={pageLayout.fill}>{body}</PageDialogBody>
-              </>
-            ) : (
-              body
-            )}
-            {canCloseOverlay && !pageHeader && showHeader !== false ? (
-              <Dialog.CloseTrigger asChild>
-                <SdkButton
-                  aria-label={`Close ${closeLabel}`}
-                  data-variant="ghost"
-                  data-size="xs"
-                  style={{ position: "absolute", top: "var(--pstdio-space-md)", right: "var(--pstdio-space-md)" }}
-                >
-                  <X aria-hidden="true" size={14} />
-                </SdkButton>
-              </Dialog.CloseTrigger>
-            ) : null}
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+            <X aria-hidden size={14} />
+          </DialogClose>
+        ) : null}
+      </ScopedDialogContent>
+    </Dialog>
   );
 };

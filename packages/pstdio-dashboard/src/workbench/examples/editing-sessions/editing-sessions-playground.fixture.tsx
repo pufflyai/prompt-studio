@@ -25,7 +25,7 @@ const EditingView = (props: EditingViewProps) => {
     void action.catch((error: Error) => setError(error.message));
   };
   return (
-    <SimpleCard as="section" aria-label={label} flex="1" minW="0">
+    <SimpleCard as="section" aria-label={label} style={{ flex: 1, minWidth: 0 }}>
       <SimpleCardBody>
         <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
           <p className="dashboard-label-body" style={{ fontWeight: 500 }}>

@@ -1,13 +1,16 @@
 import {
   ActionErrorSlot,
   AlertMessage,
-  ScopedDialog as Dialog,
   handleDialogAcceptShortcut,
+  ScopedDialogContent,
   ScrollArea,
   UnresolvedSubmission,
   UnresolvedSubmissionError,
+  useUiPortalContainer,
+  useUiScope,
 } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogTitle } from "@ui-sdk/react/dialog";
 import { X } from "lucide-react";
 import { Fragment, useRef, useState } from "react";
 import { BusyButton } from "../../../shared/components/busy-button";
@@ -76,6 +79,8 @@ export const CommandParamsDialog = (props: CommandParamsDialogProps) => {
 };
 
 const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandParamsRequest }) => {
+  const container = useUiPortalContainer();
+  const active = useUiScope()?.active ?? true;
   const { request, renderParamField, prepareArgs, executeOptionCommand, onClose, onRun } = props;
   const [values, setValues] = useState<Record<string, CommandParamValue>>(() =>
     buildCommandParamInitialValues(
@@ -177,120 +182,119 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
     entries.every((entry) => !entry.required || isFilled(entry, values[entry.key]));
 
   return (
-    <Dialog.Root
-      initialFocusEl={
-        titleParam
-          ? () => contentRef.current?.querySelector<HTMLInputElement>("input:not(:disabled)") ?? null
-          : undefined
-      }
-      open={request !== null}
-      size="lg"
-      scrollBehavior="inside"
-      onOpenChange={(details) => !details.open && close()}
+    <Dialog
+      open={active}
+      container={container}
+      onOpenChange={(open, details) => {
+        if (!open) {
+          details.cancel();
+          close();
+        }
+      }}
     >
-      <Dialog.Backdrop />
-      <Dialog.Positioner>
-        <Dialog.Content
-          ref={contentRef}
-          display="flex"
-          flexDirection="column"
-          maxH="calc(100% - 48px)"
-          onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void run(), isValid && !submitting)}
-        >
-          <Dialog.Header>
-            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
-              <Dialog.Title>{request?.label ?? "Run command"}</Dialog.Title>
-              {request?.record.command.description ? (
-                <p
-                  className="dashboard-text-caption"
-                  style={{
-                    fontWeight: 400,
-                    color: "var(--ui-muted-foreground)",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {request.record.command.description}
-                </p>
-              ) : null}
-            </div>
-            <Dialog.CloseTrigger asChild>
-              <SdkButton disabled={submitting} data-variant="ghost" data-size="xs" aria-label="Close">
-                <X aria-hidden="true" size={14} />
-              </SdkButton>
-            </Dialog.CloseTrigger>
-          </Dialog.Header>
-          <Dialog.Body flex="1" minH="0" p="0">
-            <ScrollArea h="full" contentProps={{ px: "sm", py: "md" }}>
-              {/* Fields carry the param editor's own row padding, so the form is a
-                  flush stack of rows rather than rows spaced twice over. */}
-              <div className="dashboard-stack" style={{ gap: 0 }}>
-                {entries.map((entry) => {
-                  const state = options.states[entry.key];
-                  const dynamic = entry.options && !Array.isArray(entry.options);
-                  const fieldProps = {
-                    fullWidth: entry.key === titleParam,
-                    changeDelay: entry.key === titleParam ? 0 : undefined,
-                    entry: dynamic ? { ...entry, options: state?.options ?? [] } : entry,
-                    value: values[entry.key],
-                    disabled: submitting || Boolean(dynamic && state?.status !== "ready"),
-                    onChange: (value: CommandParamValue) => setValue(entry.key, value),
-                    onUpdateValue: (update: (current: CommandParamValue) => CommandParamValue) =>
-                      setValues((current) => ({ ...current, [entry.key]: update(current[entry.key]) })),
-                    onValidationChange: (error: string | undefined) =>
-                      setCustomFieldErrors((current) =>
-                        current[entry.key] === error ? current : { ...current, [entry.key]: error },
-                      ),
-                  };
-                  const custom = renderParamField?.({ ...fieldProps, context: request?.context });
-                  return (
-                    <Fragment key={entry.key}>
-                      {custom ?? <CommandParamField {...fieldProps} />}
-                      {dynamic ? <CommandOptionStatus state={state} onRetry={() => options.retry(entry.key)} /> : null}
-                      {fieldErrors[entry.key] ? (
-                        <p
-                          role="alert"
-                          className="dashboard-text-caption"
-                          style={{
-                            paddingInline: "var(--pstdio-space-lg)",
-                            fontWeight: 400,
-                            color: "var(--pstdio-fg-error)",
-                          }}
-                        >
-                          {fieldErrors[entry.key]}
-                        </p>
-                      ) : null}
-                    </Fragment>
-                  );
-                })}
-              </div>
-            </ScrollArea>
-          </Dialog.Body>
-          <Dialog.Footer position="relative">
-            {unresolved ? <UnresolvedSubmission submission={unresolved} onClose={close} onDiscard={close} /> : null}
-            {error ? (
-              <ActionErrorSlot edge="above">
-                <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
-              </ActionErrorSlot>
-            ) : null}
-            <div className="dashboard-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
-              <SdkButton data-size="sm" data-variant="ghost" disabled={submitting} onClick={close}>
-                Cancel
-              </SdkButton>
-              <BusyButton
-                disabled={!isValid}
-                onClick={() => void run()}
-                data-size="sm"
-                data-variant="solid"
-                busy={submitting}
+      <DialogBackdrop />
+      <ScopedDialogContent
+        className="workbench-overlay-content"
+        data-size="lg"
+        contentRef={contentRef}
+        style={{ maxHeight: "calc(100% - 48px)" }}
+        initialFocus={
+          titleParam ? () => contentRef.current?.querySelector<HTMLInputElement>("input:not(:disabled)") : undefined
+        }
+        onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void run(), isValid && !submitting)}
+      >
+        <header className="workbench-dialog-header">
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
+            <DialogTitle>{request?.label ?? "Run command"}</DialogTitle>
+            {request?.record.command.description ? (
+              <p
+                className="dashboard-text-caption"
+                style={{
+                  fontWeight: 400,
+                  color: "var(--ui-muted-foreground)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
               >
-                {request?.submitLabel ?? (titleParam ? "Rename" : "Run")}
-              </BusyButton>
+                {request.record.command.description}
+              </p>
+            ) : null}
+          </div>
+
+          <SdkButton disabled={submitting} data-variant="ghost" data-size="xs" aria-label="Close" onClick={close}>
+            <X aria-hidden="true" size={14} />
+          </SdkButton>
+        </header>
+        <div className="workbench-page-dialog-body" style={{ flex: 1 }}>
+          <ScrollArea h="full" contentProps={{ px: "sm", py: "md" }}>
+            {/* Fields carry the param editor's own row padding, so the form is a
+                  flush stack of rows rather than rows spaced twice over. */}
+            <div className="dashboard-stack" style={{ gap: 0 }}>
+              {entries.map((entry) => {
+                const state = options.states[entry.key];
+                const dynamic = entry.options && !Array.isArray(entry.options);
+                const fieldProps = {
+                  fullWidth: entry.key === titleParam,
+                  changeDelay: entry.key === titleParam ? 0 : undefined,
+                  entry: dynamic ? { ...entry, options: state?.options ?? [] } : entry,
+                  value: values[entry.key],
+                  disabled: submitting || Boolean(dynamic && state?.status !== "ready"),
+                  onChange: (value: CommandParamValue) => setValue(entry.key, value),
+                  onUpdateValue: (update: (current: CommandParamValue) => CommandParamValue) =>
+                    setValues((current) => ({ ...current, [entry.key]: update(current[entry.key]) })),
+                  onValidationChange: (error: string | undefined) =>
+                    setCustomFieldErrors((current) =>
+                      current[entry.key] === error ? current : { ...current, [entry.key]: error },
+                    ),
+                };
+                const custom = renderParamField?.({ ...fieldProps, context: request?.context });
+                return (
+                  <Fragment key={entry.key}>
+                    {custom ?? <CommandParamField {...fieldProps} />}
+                    {dynamic ? <CommandOptionStatus state={state} onRetry={() => options.retry(entry.key)} /> : null}
+                    {fieldErrors[entry.key] ? (
+                      <p
+                        role="alert"
+                        className="dashboard-text-caption"
+                        style={{
+                          paddingInline: "var(--pstdio-space-lg)",
+                          fontWeight: 400,
+                          color: "var(--pstdio-fg-error)",
+                        }}
+                      >
+                        {fieldErrors[entry.key]}
+                      </p>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
             </div>
-          </Dialog.Footer>
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+          </ScrollArea>
+        </div>
+        <footer className="workbench-dialog-footer">
+          {unresolved ? <UnresolvedSubmission submission={unresolved} onClose={close} onDiscard={close} /> : null}
+          {error ? (
+            <ActionErrorSlot edge="above">
+              <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
+            </ActionErrorSlot>
+          ) : null}
+          <div className="dashboard-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
+            <SdkButton data-size="sm" data-variant="ghost" disabled={submitting} onClick={close}>
+              Cancel
+            </SdkButton>
+            <BusyButton
+              disabled={!isValid}
+              onClick={() => void run()}
+              data-size="sm"
+              data-variant="solid"
+              busy={submitting}
+            >
+              {request?.submitLabel ?? (titleParam ? "Rename" : "Run")}
+            </BusyButton>
+          </div>
+        </footer>
+      </ScopedDialogContent>
+    </Dialog>
   );
 };

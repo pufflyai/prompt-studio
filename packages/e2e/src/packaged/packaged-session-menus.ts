@@ -63,7 +63,10 @@ const startNewSessionInViewer = async (page: Page, preview: Locator, workspaceNa
   await expect(
     page.locator('[data-workbench-panel="main"]').getByRole("button", { name: "Select workspace", exact: true }),
   ).toHaveText(workspaceName);
-  await draft.getByRole("button", { name: "Close New session", exact: true }).click();
+  await page
+    .locator('[data-workbench-tab-tray="main"]')
+    .getByRole("button", { name: "Close New session", exact: true })
+    .click();
   await expect(preview).toBeVisible();
   await preview.focus();
   await page.keyboard.press("Shift+F10");

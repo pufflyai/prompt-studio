@@ -26,8 +26,8 @@ export const createKeyboardShortcutsModule = () =>
           size: "md",
           placement: "center",
           scrollBehavior: "inside",
-          contentMaxWidth: "palette-width",
-          contentWidth: "full",
+          contentMaxWidth: "44rem",
+          contentWidth: "100%",
         },
       });
 

@@ -1,5 +1,5 @@
 import { type ResourceRef, type ResourceRole, resourceKey } from "@pstdio/sdk/extensions";
-import { AlertMessage, ScopedDialog as Dialog, ListRow, ScrollArea } from "@pstdio/ui";
+import { AlertMessage, ListRow, ScrollArea } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useRef, useState } from "react";
 import { WorkbenchIcon } from "../shared/icon";
@@ -172,10 +172,10 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
     });
   return (
     <>
-      <Dialog.Header textAlign="start">
-        <Dialog.Title>{picker ? "Link resource" : "Related resources"}</Dialog.Title>
-      </Dialog.Header>
-      <Dialog.Body textAlign="start">
+      <header className="workbench-dialog-header">
+        <h2>{picker ? "Link resource" : "Related resources"}</h2>
+      </header>
+      <div className="workbench-dialog-body">
         <div className="dashboard-stack" style={{ gap: "calc(var(--ui-spacing) * 3)" }}>
           <ListRow
             label={resource.label ?? resource.shorthand ?? resource.id}
@@ -254,7 +254,7 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
             </>
           )}
         </div>
-      </Dialog.Body>
+      </div>
     </>
   );
 };

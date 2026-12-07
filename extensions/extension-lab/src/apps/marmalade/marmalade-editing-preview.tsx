@@ -55,7 +55,7 @@ export const MarmaladeEditingPreview = () => {
         </Button>
       </HStack>
       <HStack align="stretch" gap="md" flexWrap="wrap">
-        <SimpleCard flex="1" minW="0">
+        <SimpleCard style={{ flex: 1, minWidth: 0 }}>
           <SimpleCardBody>
             <Stack gap="sm">
               <Text textStyle="label/M/medium">Canvas</Text>
@@ -76,7 +76,7 @@ export const MarmaladeEditingPreview = () => {
             </Stack>
           </SimpleCardBody>
         </SimpleCard>
-        <SimpleCard flex="1" minW="0">
+        <SimpleCard style={{ flex: 1, minWidth: 0 }}>
           <SimpleCardBody>
             <Stack gap="sm">
               <Text textStyle="label/M/medium">Layers</Text>
@@ -96,7 +96,7 @@ export const MarmaladeEditingPreview = () => {
             </Stack>
           </SimpleCardBody>
         </SimpleCard>
-        <SimpleCard flex="1" minW="0">
+        <SimpleCard style={{ flex: 1, minWidth: 0 }}>
           <SimpleCardBody>
             <Stack gap="sm">
               <Text textStyle="label/M/medium">Properties</Text>

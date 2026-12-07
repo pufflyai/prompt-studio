@@ -1,3 +1,4 @@
+import type { DialogOpenChangeDetails } from "@ui-sdk/react/dialog";
 import type { WorkbenchCore, WorkbenchWidgetPlacement } from "../../model";
 import { settingsLeaveGuard } from "../settings/settings-leave-guard";
 
@@ -20,4 +21,23 @@ export const createOverlayCloseHandler = (input: OverlayCloseInput) => {
     onExit(placement);
     if (isCurrent()) workbench.layout.closePanel(placement.widgetId);
   };
+};
+
+/** The workbench placement, including its async leave guard, owns when a modal closes. */
+export const requestOverlayDismissal = (
+  details: DialogOpenChangeDetails,
+  closable: boolean,
+  closeOnEscape: boolean,
+  dismiss: (state: { open: boolean }) => Promise<void>,
+) => {
+  details.cancel();
+  if (!closable || details.reason === "parent-close") return;
+  if (!closeOnEscape && (details.reason === "escape-key" || details.reason === "back")) return;
+  const target = details.event?.target;
+  if (
+    target instanceof Element &&
+    target.closest(':is([data-scope="menu"], [data-scope="popover"], [data-scope="dialog"])[data-part="content"]')
+  )
+    return;
+  void dismiss({ open: false });
 };

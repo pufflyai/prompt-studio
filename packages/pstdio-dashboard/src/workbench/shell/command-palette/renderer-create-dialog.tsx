@@ -1,7 +1,8 @@
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
-import { ScopedDialog as Dialog, LoadingState } from "@pstdio/ui";
+import { LoadingState, ScopedDialogContent, useUiPortalContainer, useUiScope } from "@pstdio/ui";
 import { KanbanRendererCreateDialog } from "@pstdio/ui/kanban-renderer";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogTitle } from "@ui-sdk/react/dialog";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { RegisteredKanbanRendererContribution, ResourceRef, WorkbenchCore } from "../../model";
@@ -23,6 +24,8 @@ interface RendererCreateDialogProps {
 }
 
 export const RendererCreateDialog = (props: RendererCreateDialogProps) => {
+  const container = useUiPortalContainer();
+  const active = useUiScope()?.active ?? true;
   const { onClose } = props;
   const { workbench } = props;
   const draftAuthority = useOperationAuthority(workbench);
@@ -96,34 +99,37 @@ export const RendererCreateDialog = (props: RendererCreateDialogProps) => {
       />
     );
   return (
-    <Dialog.Root open size="lg" onOpenChange={(details) => !details.open && onClose()}>
-      <Dialog.Backdrop />
-      <Dialog.Positioner>
-        <Dialog.Content>
-          <Dialog.Header>
-            <Dialog.Title>{contribution.createRow!.title}</Dialog.Title>
-            <Dialog.CloseTrigger asChild>
-              <SdkButton data-variant="ghost" data-size="xs" aria-label="Close">
-                <X aria-hidden="true" size={14} />
-              </SdkButton>
-            </Dialog.CloseTrigger>
-          </Dialog.Header>
-          <Dialog.Body>
-            {read.error ? (
-              <RendererReadNotice
-                error={read.error}
-                initial
-                retry={() => {
-                  setRead({ ready: false });
-                  setRevision(revision + 1);
-                }}
-              />
-            ) : (
-              <LoadingState />
-            )}
-          </Dialog.Body>
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+    <Dialog
+      open={active}
+      container={container}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogBackdrop />
+      <ScopedDialogContent className="workbench-overlay-content" data-size="lg">
+        <header className="workbench-dialog-header">
+          <DialogTitle>{contribution.createRow!.title}</DialogTitle>
+
+          <SdkButton data-variant="ghost" data-size="xs" aria-label="Close" onClick={onClose}>
+            <X aria-hidden="true" size={14} />
+          </SdkButton>
+        </header>
+        <div className="workbench-dialog-body">
+          {read.error ? (
+            <RendererReadNotice
+              error={read.error}
+              initial
+              retry={() => {
+                setRead({ ready: false });
+                setRevision(revision + 1);
+              }}
+            />
+          ) : (
+            <LoadingState />
+          )}
+        </div>
+      </ScopedDialogContent>
+    </Dialog>
   );
 };

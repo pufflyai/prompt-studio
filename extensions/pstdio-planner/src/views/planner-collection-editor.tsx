@@ -219,7 +219,7 @@ const CollectionFields = (props: {
                 </HStack>
               ) : null}
             </HStack>
-            <SimpleCard overflow="hidden">
+            <SimpleCard style={{ overflow: "hidden" }}>
               <TagEditor
                 values={group.values}
                 showColumnHeaders

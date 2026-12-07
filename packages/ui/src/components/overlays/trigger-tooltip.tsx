@@ -10,7 +10,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { TooltipPresence } from "@/utils/scoped-tooltip";
+import { TooltipPresence } from "@/utils/tooltip-presence";
 import { Tooltip, type TooltipProps } from "../primitives/tooltip";
 
 const triggerCaption = (element: HTMLElement) => {

@@ -1,4 +1,3 @@
-import { ScopedDialog as Dialog } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { BusyButton } from "../../../shared/components/busy-button";
 import type { RegisteredControlsRendererContribution } from "../../model";
@@ -14,7 +13,7 @@ export interface ControlsFooterProps {
 export const ControlsFooter = (props: ControlsFooterProps) => {
   if (props.dialog)
     return (
-      <Dialog.Footer>
+      <footer className="workbench-dialog-footer">
         <div className="dashboard-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
           {props.visible && (props.contribution.reset || props.contribution.apply) ? (
             <SdkButton
@@ -42,7 +41,7 @@ export const ControlsFooter = (props: ControlsFooterProps) => {
             </BusyButton>
           ) : null}
         </div>
-      </Dialog.Footer>
+      </footer>
     );
   return props.visible ? (
     <div

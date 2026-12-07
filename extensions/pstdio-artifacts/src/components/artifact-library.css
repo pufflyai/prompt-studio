@@ -1,0 +1,7 @@
+.artifact-library-card:hover {
+  border-color: var(--ui-border, currentColor);
+}
+.artifact-library-card:focus-visible {
+  outline: 2px solid var(--ui-ring, currentColor);
+  outline-offset: 2px;
+}

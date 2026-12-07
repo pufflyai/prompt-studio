@@ -1,0 +1,7 @@
+.pstdio-tooltip[data-slot="tooltip-content"] {
+  pointer-events: none;
+  max-width: min(28rem, calc(100vw - 1rem));
+}
+.pstdio-tooltip[data-interactive] {
+  pointer-events: auto;
+}

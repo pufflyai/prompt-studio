@@ -71,9 +71,12 @@ test("template header deletion requires confirmation and stays scoped to its pag
   await preview.getByText("Bug fix", { exact: true }).click();
   const header = preview.locator("header").filter({ has: preview.getByRole("heading", { name: "Bug fix" }) });
   await header.getByRole("button", { name: "Delete template", exact: true }).click();
-  await expect(preview.getByRole("dialog").filter({ hasText: "Deletion is permanent." })).toBeVisible();
-  await preview.getByText("Close", { exact: true }).click();
-  await expect(preview.getByRole("dialog").filter({ hasText: "Deletion is permanent." })).toHaveCount(0);
+  const confirmation = preview.getByRole("dialog", { name: "Delete template", exact: true });
+  await expect(confirmation).toContainText("Deletion is permanent.");
+  const cancel = confirmation.getByRole("button", { name: "Close", exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(confirmation).toHaveCount(0);
   await preview.getByText("Create ticket", { exact: true }).first().click();
   await expect(preview.getByRole("heading", { name: "Create ticket", exact: true })).toBeVisible();
   await expect(preview.getByRole("button", { name: "Delete template", exact: true })).toHaveCount(0);

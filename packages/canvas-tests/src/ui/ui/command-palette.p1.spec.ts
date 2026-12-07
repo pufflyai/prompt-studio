@@ -6,6 +6,19 @@ const canvas = "packages/ui/src/components/command-palette/palette.canvas.tsx";
 test("Escape clears the palette query before dismissing the dialog", async ({ page }) => {
   const preview = await openCanvasPreview(page, canvas + "#AsyncResults");
   const dialog = preview.getByRole("dialog", { name: "Command palette" });
+  const geometry = await dialog.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return {
+      width: rect.width,
+      expectedWidth: Math.min(44 * rem, window.innerWidth - 2 * rem),
+      offsetX: rect.left - (window.innerWidth - rect.width) / 2,
+      offsetY: rect.top - (window.innerHeight - rect.height) / 2,
+    };
+  });
+  expect(Math.abs(geometry.width - geometry.expectedWidth)).toBeLessThan(2);
+  expect(Math.abs(geometry.offsetX)).toBeLessThan(2);
+  expect(Math.abs(geometry.offsetY)).toBeLessThan(2);
   const input = dialog.getByRole("textbox");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await preview.getByRole("button", { name: "Open palette", exact: true }).click();
