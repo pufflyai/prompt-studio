@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { join, relative } from "node:path";
 import { acceptPreparedRevision, prepareExtensionRevision } from "pstdio-extensions";
-import { createTestCronDriver } from "pstdio-scheduler/testing";
 import { assignDeviceAutomation, openDeviceAutomations } from "../device-automations";
 import { createDeviceAutomationFixture } from "../device-automations.fixture";
 import { openAutomationRuns } from "../extension-schedule-admission/runs";
 import { createExtensionScheduler } from "../extension-scheduler";
+import { createTestCronDriver } from "../scheduler/testing";
 
 for (const assigned of [false, true]) {
   for (const event of ["none", "extension_automation_preferences", "workspaces", "same-project-automation"] as const) {
