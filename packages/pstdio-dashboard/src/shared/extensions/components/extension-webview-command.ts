@@ -1,6 +1,10 @@
 import type { PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
 import type { ExtensionWebviewHostAdapters } from "../../../workbench/extension-host/bridge/extension-webview-host-adapters";
-import { runWorkbenchWebviewCommandOperation } from "../../../workbench/extension-host/bridge/webview-command-operations";
+import { captureWebviewPresentation } from "../../../workbench/extension-host/bridge/wait-for-webview-viewer";
+import {
+  isWorkbenchWebviewReadCommand,
+  runWorkbenchWebviewCommandOperation,
+} from "../../../workbench/extension-host/bridge/webview-command-operations";
 import {
   createExtensionSlot,
   executeWorkbenchExtensionCommandResponse,
@@ -13,13 +17,19 @@ interface ExtensionCommandInput {
   resource?: ResourceRef;
   workspaceId?: string;
   metadata?: Record<string, unknown>;
+  requireReadOnly?: true;
   slot?: import("@pstdio/sdk/api").CommandExecuteRequest["slot"];
 }
 interface ExecuteWebviewCommandInput extends ExtensionCommandInput {
   placement?: PlacementIdentity;
   isViewerCurrent?(): boolean;
   onNavigationCommit?(): void;
-  executeExtensionCommand: (input: ExtensionCommandInput, signal?: AbortSignal) => Promise<unknown>;
+  captureFrameVisibility?(): () => boolean;
+  executeExtensionCommand: (
+    input: ExtensionCommandInput,
+    signal?: AbortSignal,
+    canPresent?: () => boolean,
+  ) => Promise<unknown>;
   declarations?: Parameters<typeof runWorkbenchWebviewCommandOperation>[0]["metadata"];
   trackOperation?: false;
   signal?: AbortSignal;
@@ -28,7 +38,11 @@ interface ExecuteWebviewCommandInput extends ExtensionCommandInput {
 }
 export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) => {
   const { commandId, executeExtensionCommand, metadata, params, workspaceId, resource, slot, workbench } = input;
-  if (input.isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
+  const isRead = isWorkbenchWebviewReadCommand(commandId, input.declarations);
+  const isViewerCurrent =
+    input.isViewerCurrent ??
+    (isRead ? workbench?.viewers.captureDataContext(input.placement).isViewerCurrent : undefined);
+  if (isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
   const isExtensionCommand = commandId.includes(".command.");
   if (!isExtensionCommand && workbench?.commands.getCommand(commandId)) {
     const value = await workbench.commands.executeCommand(commandId, params, {
@@ -40,31 +54,62 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
     });
     return { commandId, extensionId: "pstdio", eventIds: [], outcome: { ok: true, status: "success", value } };
   }
-  const execute = (signal?: AbortSignal) =>
-    executeExtensionCommand({ commandId, metadata, params, workspaceId, resource, ...(slot ? { slot } : {}) }, signal);
+  const execute = async (signal?: AbortSignal, canPresent?: () => boolean) => {
+    const response = await executeExtensionCommand(
+      {
+        commandId,
+        metadata,
+        params,
+        workspaceId,
+        resource,
+        ...(slot ? { slot } : {}),
+        ...(isRead ? { requireReadOnly: true } : {}),
+      },
+      signal,
+      canPresent,
+    );
+    if (isRead && isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
+    return response;
+  };
   const projectId = input.projectId;
   if (workbench && projectId) {
+    const presentation = isRead ? captureWebviewPresentation(workbench, input.placement) : undefined;
+    const isFramePresented = isRead ? input.captureFrameVisibility?.() : undefined;
+    const canPresent = () =>
+      isViewerCurrent?.() !== false && presentation?.isCurrent() !== false && isFramePresented?.() !== false;
+    const dispose = () => presentation?.dispose();
+    input.signal?.addEventListener("abort", dispose, { once: true });
     const dispatch = (signal?: AbortSignal) =>
       executeWorkbenchExtensionCommandResponse(
-        { projectId, workbench, executeCommand: (_ignoredId, _ignoredBody, commandSignal) => execute(commandSignal) },
+        {
+          projectId,
+          workbench,
+          executeCommand: (_ignoredId, _ignoredBody, commandSignal) =>
+            execute(commandSignal, isRead ? canPresent : undefined),
+        },
         commandId,
         {
           placement: input.placement,
           signal,
-          isViewerCurrent: input.isViewerCurrent,
+          isViewerCurrent: isRead ? canPresent : input.isViewerCurrent,
           onNavigationCommit: input.onNavigationCommit,
         },
       );
-    if (input.trackOperation === false) return dispatch(input.signal);
-    return runWorkbenchWebviewCommandOperation({
-      workbench,
-      projectId,
-      resource,
-      request: { commandId, params, resource },
-      metadata: input.declarations,
-      signal: input.signal,
-      execute: dispatch,
-    });
+    try {
+      if (input.trackOperation === false) return await dispatch(input.signal);
+      return await runWorkbenchWebviewCommandOperation({
+        workbench,
+        projectId,
+        resource,
+        request: { commandId, params, resource },
+        metadata: input.declarations,
+        signal: input.signal,
+        execute: dispatch,
+      });
+    } finally {
+      input.signal?.removeEventListener("abort", dispose);
+      dispose();
+    }
   }
   return execute(input.signal);
 };
@@ -90,6 +135,7 @@ export const createFrameCommandAdapters = (input: {
   resource?: ResourceRef;
   slot?: ExtensionCommandInput["slot"];
   declarations(): ExecuteWebviewCommandInput["declarations"];
+  captureFrameVisibility?: ExecuteWebviewCommandInput["captureFrameVisibility"];
   execute: ExecuteWebviewCommandInput["executeExtensionCommand"];
   clearError(): void;
 }) => {
@@ -104,6 +150,7 @@ export const createFrameCommandAdapters = (input: {
         placement: input.placement,
         isViewerCurrent: invocation?.isViewerCurrent,
         onNavigationCommit: invocation?.onNavigationCommit,
+        captureFrameVisibility: input.captureFrameVisibility,
         slot: input.slot,
         workbench: input.workbench,
         projectId: input.projectId,

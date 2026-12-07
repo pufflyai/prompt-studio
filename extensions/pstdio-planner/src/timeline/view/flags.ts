@@ -1,8 +1,3 @@
-// Give each plan flag one label and tone so rows, sections, and details agree.
-
-// Colour is kept for signals only: red for work that cannot move, orange for work at risk.
-export const toneColor = { danger: "red.fg", warning: "orange.fg" } as const;
-
 const dayLabel = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
   month: "short",

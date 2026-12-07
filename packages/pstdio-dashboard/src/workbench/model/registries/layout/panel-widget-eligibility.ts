@@ -1,7 +1,13 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
+import type { WorkbenchCore } from "../../workbench-core-types";
 import type { ResourceRef } from "../resources/resource-registry";
 import { getActiveLocationPlacement } from "./layout-operations";
-import type { RegisteredWidgetContribution, WorkbenchLayout, WorkbenchWidgetPlacement } from "./layout-types";
+import type {
+  RegisteredWidgetContribution,
+  WorkbenchLayout,
+  WorkbenchRegion,
+  WorkbenchWidgetPlacement,
+} from "./layout-types";
 
 const supportsResource = (widget: RegisteredWidgetContribution, resource: ResourceRef | undefined) => {
   if (widget.resourceKinds?.length && (!resource || !widget.resourceKinds.includes(resource.type))) return false;
@@ -58,6 +64,23 @@ export const isWorkbenchPanelPlacementVisible = (
   if (options.ignoreResourceLocation) return matchesWorkbenchModeEligibility(widget, modeId);
   return matchesLocationEligibility(widget, resource, modeId, placement, options.location);
 };
+export const isPlacementEligibleForRegion = (
+  workbench: WorkbenchCore,
+  region: WorkbenchRegion,
+  placement: WorkbenchWidgetPlacement,
+  resource = workbench.getPrimaryResource(),
+  modeId = workbench.modes.getActiveModeId(),
+) => {
+  if (placement.resource && !workbench.resources.preview.resolve(placement.resource)) return false;
+  const widget = workbench.layout.getWidget(placement.contributionId);
+  return widget
+    ? isWorkbenchPanelPlacementVisible(widget, resource, modeId, placement, {
+        ignoreResourceLocation: region === "side" || region === "secondary",
+        location: getActiveWorkbenchLocationPanel(workbench.layout.getLayout()),
+      })
+    : false;
+};
+
 export const matchesWorkbenchPanelMenuOwner = (
   widget: RegisteredWidgetContribution,
   context: {

@@ -112,12 +112,13 @@ export const createPageLocationControllerActions = <Value>(
       actions.clearProject(projectId);
       return actions.restore(projectId, "project-switch", false, modeId);
     },
-    navigate(target) {
+    navigate(target, historyOverride) {
       const projectId = input.registry.store.getState().projectId;
       if (!projectId) return actions.fail("navigation", new Error("Cannot navigate before a project is active"));
       try {
         const resolved = actions.normalizeTarget(target);
-        if (target.intent !== "restore" && input.navigateTarget) return navigated(input.navigateTarget(target));
+        if (target.intent !== "restore" && input.navigateTarget)
+          return navigated(input.navigateTarget(target, historyOverride));
         const current = input.registry.store.getState().location;
         if (current && target.intent !== "restore" && input.focusResource?.(resolved.location, resolved.open)) {
           navigation.notify(current);
@@ -126,7 +127,7 @@ export const createPageLocationControllerActions = <Value>(
         const history = actions.locationsEqual(input.registry.store.getState().location, resolved.location)
           ? "none"
           : "push";
-        return navigated(actions.commit(projectId, resolved, history, "navigatePageLocation"));
+        return navigated(actions.commit(projectId, resolved, historyOverride ?? history, "navigatePageLocation"));
       } catch (error) {
         return actions.fail("navigation", error);
       }

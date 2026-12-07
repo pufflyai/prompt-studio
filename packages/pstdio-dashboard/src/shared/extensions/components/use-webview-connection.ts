@@ -3,7 +3,7 @@ import { hashKey } from "@tanstack/react-query";
 import { useState, useSyncExternalStore } from "react";
 import type { WorkbenchCore } from "../../../workbench/model";
 
-export const useWebviewConnection = (workbench?: WorkbenchCore, identity?: PlacementIdentity, visible = true) => {
+export const useWebviewConnection = (workbench?: WorkbenchCore, identity?: PlacementIdentity) => {
   const subscribe = (notify: () => void) => {
     if (!workbench || !identity) return () => {};
     const unsubscribeLayout = workbench.layout.store.subscribe(notify);
@@ -13,17 +13,17 @@ export const useWebviewConnection = (workbench?: WorkbenchCore, identity?: Place
       unsubscribePages();
     };
   };
-  const getSnapshot = () => (workbench && identity ? workbench.viewers.getOpenGeneration(identity) : undefined);
-  const generation = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const getOpen = () => (workbench && identity ? workbench.viewers.getOpenGeneration(identity) : undefined);
+  const getRetained = () => (workbench && identity ? workbench.viewers.getDataGeneration(identity) : undefined);
+  // The host adapters still need to refresh when an ordinary viewer returns to the layout.
+  useSyncExternalStore(subscribe, getOpen, getOpen);
+  const retainedGeneration = useSyncExternalStore(subscribe, getRetained, getRetained);
   const placement = identity && hashKey([identity]);
-  const [connection, setConnection] = useState({ placement, generation, key: 0 });
-  if (connection.placement === placement && connection.generation === generation) return connection;
-
-  // A retained page can leave the layout while its frame stays connected.
-  // Refresh its adapters on return without tearing down the browsing context.
-  const reopened =
-    visible && connection.placement === placement && connection.generation !== undefined && generation !== undefined;
-  const next = { placement, generation, key: connection.key + Number(reopened) };
+  const [connection, setConnection] = useState({ placement, generation: retainedGeneration, key: 0 });
+  const samePlacement = connection.placement === placement;
+  if (samePlacement && connection.generation === retainedGeneration) return connection;
+  const replaced = samePlacement && connection.generation !== undefined && retainedGeneration !== undefined;
+  const next = { placement, generation: retainedGeneration, key: connection.key + Number(replaced) };
   setConnection(next);
   return next;
 };

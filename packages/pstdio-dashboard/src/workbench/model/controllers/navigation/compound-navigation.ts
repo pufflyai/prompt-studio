@@ -8,6 +8,7 @@ import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/pag
 import { getWorkbenchPageRegistryInternals } from "../../registries/pages/page-registry-internals";
 import type { OwnedPlacementState } from "../../registries/placements/owned-placement-lifecycle";
 import { getOwnedPlacementPreparation } from "../../registries/placements/owned-placement-preparation";
+import { authorizeResourceReopen } from "../../registries/resources/resource-reopen";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { getPageLocationPreparation } from "../page-location/page-location-preparation";
 import type { ResolvedPageLocation } from "../page-location/page-location-types";
@@ -181,7 +182,10 @@ export const prepareWorkbenchNavigation = (
   } = {},
 ) => {
   requireCorePanelTargets(core, targets);
-  targets = targets.map((target) => {
+  targets = targets.map((request) => {
+    const target = request.resource
+      ? { ...request, resource: authorizeResourceReopen(core.resources, request.resource) }
+      : request;
     const replacement =
       target.kind === "panel" && target.panel.kind === "page-slot"
         ? replacedPageSlot(core.modePlacements, target.panel)

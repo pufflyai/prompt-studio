@@ -5,6 +5,7 @@ import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
 import { createWorkbench, type WorkbenchCore } from "../../model";
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
 import { createWebviewCommandQueryAdapter } from "./webview-command-queries";
+import { serveWebviewQuery } from "./webview-query-members";
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 const definitions = { read: defineCommand({ id: "read", title: "Read", run: () => ({ project: "", title: "" }) }) };
@@ -436,5 +437,141 @@ test("a reentrant refresh retirement cannot admit another optional backend read"
     await coreA.dispose();
     await coreB.dispose();
     f.queries.dispose();
+  }
+});
+
+test("closing a query waiting for presentation prevents it from starting later", async () => {
+  const events = createHostEventPublisher();
+  const request = { owner: "owner", requestId: "pending" };
+  let started = false;
+  const input = {
+    channel: "commands.query",
+    owner: request.owner,
+    events,
+    requireCurrent() {},
+    prepare: (signal: AbortSignal) =>
+      new Promise<void>((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      }),
+    source() {
+      started = true;
+      throw new Error("Unexpected query");
+    },
+  };
+  const pending = serveWebviewQuery({ ...input, request: { ...request, operation: "read" } });
+  await serveWebviewQuery({ ...input, request: { ...request, operation: "close" } });
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(started).toBe(false);
+});
+
+test("guarded background reads cannot reuse a foreground query executor", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "runtime", extensionId: "pstdio" });
+  const events = createHostEventPublisher();
+  const calls: (true | undefined)[] = [];
+  const create = (readOnly: boolean) =>
+    createWebviewCommandQueryAdapter({
+      queries,
+      events,
+      owner: "owner",
+      projectId: "project",
+      extensionId: "example.tool",
+      isBackgroundRead: () => readOnly,
+      requireCurrent() {},
+      captureRead: (_command, requireReadOnly) => async () => {
+        calls.push(requireReadOnly);
+        return readOnly ? "guarded" : "foreground";
+      },
+    });
+  const request = {
+    operation: "read",
+    owner: "owner",
+    requestId: "read",
+    command: { commandId: "example.tool.command.read" },
+  } as const;
+  try {
+    expect(await create(false).request(request)).toMatchObject({ data: "foreground" });
+    const guarded = create(true);
+    expect(guarded.seeds().values).toEqual([]);
+    expect(await guarded.request(request)).toMatchObject({ data: "guarded" });
+    expect(guarded.seeds().values).toMatchObject([{ snapshot: { data: "guarded" } }]);
+    expect(calls).toEqual([undefined, true]);
+  } finally {
+    await queries.dispose();
+  }
+});
+
+test("a deferred query waits again if presentation changes before admission", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "runtime", extensionId: "pstdio" });
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  const waits = [first, second];
+  let visible = false;
+  let started = false;
+  const adapter = createWebviewCommandQueryAdapter({
+    queries,
+    events: createHostEventPublisher(),
+    owner: "owner",
+    projectId: "project",
+    extensionId: "example.tool",
+    prepare: () => (visible ? undefined : waits.shift()!.promise),
+    requireCurrent() {
+      if (!visible) throw new Error("Viewer is hidden");
+    },
+    captureRead: () => async () => {
+      started = true;
+      return "loaded";
+    },
+  });
+  const pending = adapter.request({
+    operation: "read",
+    owner: "owner",
+    requestId: "read",
+    command: { commandId: "example.tool.command.read" },
+  });
+  try {
+    first.resolve();
+    await turn();
+    expect(waits).toHaveLength(0);
+    expect(started).toBe(false);
+    visible = true;
+    second.resolve();
+    expect(await pending).toMatchObject({ data: "loaded" });
+  } finally {
+    await queries.dispose();
+  }
+});
+
+test("an admitted foreground query cannot gain background authority after reclassification", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "runtime", extensionId: "pstdio" });
+  const held = Promise.withResolvers<string>();
+  let visible = true;
+  let declaredRead = false;
+  const adapter = createWebviewCommandQueryAdapter({
+    queries,
+    events: createHostEventPublisher(),
+    owner: "owner",
+    projectId: "project",
+    extensionId: "example.tool",
+    isBackgroundRead: () => declaredRead,
+    requireCurrent(_request, requireReadOnly) {
+      if (!visible && !requireReadOnly) throw new Error("Viewer is hidden");
+    },
+    captureRead: (_command, requireReadOnly) => async () => (requireReadOnly ? "guarded" : held.promise),
+  });
+  const request = {
+    operation: "read",
+    owner: "owner",
+    requestId: "read",
+    command: { commandId: "example.tool.command.read" },
+  } as const;
+  try {
+    const waiting = adapter.request(request);
+    visible = false;
+    declaredRead = true;
+    held.resolve("foreground");
+    expect(await waiting).toMatchObject({ retired: true });
+    expect(await adapter.request(request)).toMatchObject({ data: "guarded" });
+  } finally {
+    await queries.dispose();
   }
 });

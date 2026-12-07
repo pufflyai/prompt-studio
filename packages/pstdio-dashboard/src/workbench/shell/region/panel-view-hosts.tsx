@@ -25,15 +25,15 @@ import {
   reopenViewerHost,
   viewerHostKey,
 } from "../../model/controllers/resource-viewers/viewer-host-continuity";
+import { getActivePlacement } from "../../model/registries/layout/layout-operations";
+import { isPlacementEligibleForRegion } from "../../model/registries/layout/panel-widget-eligibility";
 import { resolvePageContent } from "../../model/registries/pages/page-content";
-import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
 import { resolvePanelMenuRegionState } from "../panel-menu/panel-menu-placements";
 import { useOpenPlacementIds } from "../shared/use-open-placement-ids";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ViewActivityContext } from "../shared/view-activity-context";
 import { movePanelHost } from "./move-panel-host";
 import { RegionScrollArea } from "./region-scroll-area";
-import { isPlacementEligibleForRegion } from "./region-tabs-visibility-hooks";
 import { useRetainedViewPlacements } from "./use-retained-view-placements";
 import { WorkbenchWidgetHost } from "./widget-host";
 
@@ -248,7 +248,7 @@ const PanelViewPortal = (props: {
 const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots }) => {
   "use no memo";
   const { workbench, slots } = props;
-  const changes = useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
+  useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
   const layout = useWorkbenchStore(workbench.layout.store, (state) => state.layout);
   const pageState = useWorkbenchStore(workbench.pages.store, (state) => state);
   const content = resolvePageContent(pageState);
@@ -256,18 +256,15 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
   useWorkbenchStore(workbench.modes.store, (state) => state.activeModeId);
   const eligibleIn = (region: ViewRegion) => {
     if (!isPanel(region)) return resolvePanelMenuRegionState(workbench, region).widgets;
-    return layout.regions[region].widgets.filter(
-      (placement) =>
-        (!placement.resource || Boolean(resolveResourcePreview(placement.resource, changes))) &&
-        isPlacementEligibleForRegion(workbench, region, placement),
+    return layout.regions[region].widgets.filter((placement) =>
+      isPlacementEligibleForRegion(workbench, region, placement),
     );
   };
   const current = [
     ...(content ? [content] : []),
     ...viewRegions.flatMap((region) => {
       const eligible = eligibleIn(region);
-      const selected =
-        eligible.find((placement) => placement.widgetId === layout.regions[region].activeWidgetId) ?? eligible[0];
+      const selected = getActivePlacement({ ...layout.regions[region], widgets: eligible });
       return eligible.filter(
         (placement) => placement.widgetId === selected?.widgetId || placement.mountStrategy === "keep-mounted",
       );
@@ -292,9 +289,7 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
             ? "main"
             : viewRegions.find((id) => layout.regions[id].widgets.some((p) => p.widgetId === placement.widgetId));
         const peers = region ? eligibleIn(region) : [];
-        const selected = region
-          ? (peers.find((p) => p.widgetId === layout.regions[region].activeWidgetId) ?? peers[0])
-          : undefined;
+        const selected = region && getActivePlacement({ ...layout.regions[region], widgets: peers });
         const headerSurface = region && slots["page-header"][region]?.active ? "page-header" : "header";
         const placementSelected = content?.widgetId === placement.widgetId || selected?.widgetId === placement.widgetId;
         return (

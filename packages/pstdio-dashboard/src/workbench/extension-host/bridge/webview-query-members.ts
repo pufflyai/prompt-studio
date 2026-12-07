@@ -24,6 +24,8 @@ export const serveWebviewQuery = async (input: {
   owner: string;
   request: { owner: string; requestId: string; operation: "observe" | "read" | "refresh" | "close" };
   requireCurrent(): void;
+  prepare?(signal: AbortSignal): Promise<void> | undefined;
+  observation?: { isActive(): boolean; subscribe(listener: () => void): () => void };
   source(): WebviewQuerySource;
   subscribeClose?(close: () => void): () => void;
 }) => {
@@ -36,11 +38,14 @@ export const serveWebviewQuery = async (input: {
     return;
   }
   if (request.owner !== input.owner) throw new Error("Retained query authority is closed");
-  input.requireCurrent();
   if (members.has(key)) throw new Error("Retained query request already exists");
-  const source = input.source();
+  const admission = input.prepare ? new AbortController() : undefined;
   let closed = false;
-  let stop = () => {};
+  const assertOpen = () => {
+    if (closed) throw new Error("Retained query request is closed");
+  };
+  let observing: { active: boolean; release(): void } | undefined;
+  let stopPresentation = () => {};
   let stopAuthority = () => {};
   const settled = Promise.withResolvers<WebviewCommandQuerySnapshot>();
   void settled.promise.catch(() => {});
@@ -50,56 +55,89 @@ export const serveWebviewQuery = async (input: {
       if (closed) return;
       closed = true;
       if (members.get(key) === member) members.delete(key);
-      runQueryCallbacks([stop, stopAuthority, () => settled.reject(new Error("Retained query request is closed"))]);
+      runQueryCallbacks([
+        () => admission?.abort(),
+        () => observing?.release(),
+        stopPresentation,
+        stopAuthority,
+        () => settled.reject(new Error("Retained query request is closed")),
+      ]);
     },
   };
   members.set(key, member);
-  stopAuthority = input.subscribeClose?.(member.close) ?? (() => {});
-  const changed = () => {
-    if (closed) return;
-    try {
-      input.requireCurrent();
-    } catch {
-      // The identity source may survive authority retirement. Revoke this projection only.
-      const previous = source.snapshot();
-      const snapshot = {
-        generation: previous.generation,
-        version: previous.version + 1,
-        stale: false,
-        fetching: false,
-        retired: true as const,
-      };
-      try {
-        if (request.operation === "observe")
-          events.emit({ scope: input.channel, payload: { requestId: request.requestId, snapshot } });
-        else settled.resolve(snapshot);
-      } finally {
-        member.close();
-      }
-      return;
-    }
-    const snapshot = source.snapshot();
-    if (request.operation === "observe") {
-      try {
-        events.emit({ scope: input.channel, payload: { requestId: request.requestId, snapshot } });
-      } finally {
-        if (snapshot.retired) member.close();
-      }
-    } else if (
-      snapshot.retired ||
-      (!snapshot.fetching && !snapshot.stale && (snapshot.data !== undefined || snapshot.error))
-    )
-      settled.resolve(snapshot);
-  };
   try {
-    if (request.operation === "refresh") source.query.invalidate();
-    if (closed) throw new Error("Retained query request is closed");
+    stopAuthority = input.subscribeClose?.(member.close) ?? (() => {});
+    if (closed) stopAuthority();
+    assertOpen();
+    const prepare = () => admission && input.prepare?.(admission.signal);
+    for (let pending = prepare(); pending; pending = prepare()) {
+      await pending;
+      assertOpen();
+    }
     input.requireCurrent();
-    stop = source.observe(changed);
-    if (closed) stop();
-    else changed();
+    const source = input.source();
+    const isCurrent = () => {
+      if (closed) return false;
+      try {
+        input.requireCurrent();
+      } catch {
+        // The identity source may survive authority retirement. Revoke this projection only.
+        const previous = source.snapshot();
+        const snapshot = {
+          generation: previous.generation,
+          version: previous.version + 1,
+          stale: false,
+          fetching: false,
+          retired: true as const,
+        };
+        try {
+          if (request.operation === "observe")
+            events.emit({ scope: input.channel, payload: { requestId: request.requestId, snapshot } });
+          else settled.resolve(snapshot);
+        } finally {
+          member.close();
+        }
+        return false;
+      }
+      return true;
+    };
+    const changed = () => {
+      if (!isCurrent()) return;
+      const snapshot = source.snapshot();
+      if (request.operation === "observe") {
+        try {
+          events.emit({ scope: input.channel, payload: { requestId: request.requestId, snapshot } });
+        } finally {
+          if (snapshot.retired) member.close();
+        }
+      } else if (
+        snapshot.retired ||
+        (!snapshot.fetching && !snapshot.stale && (snapshot.data !== undefined || snapshot.error))
+      )
+        settled.resolve(snapshot);
+    };
+    const updateObservation = () => {
+      if (!isCurrent()) return;
+      const active = input.observation?.isActive() !== false;
+      const previous = observing;
+      if (previous?.active === active) return;
+      const next = { active, release: () => {} };
+      observing = next;
+      // Keep the projection alive while suspending automatic reads from a parked viewer.
+      const release = active ? source.observe(changed) : source.query.subscribe(changed, { automatic: false });
+      previous?.release();
+      if (closed || observing !== next) release();
+      else next.release = release;
+      changed();
+    };
+    if (request.operation === "refresh") source.query.invalidate();
+    assertOpen();
+    input.requireCurrent();
+    stopPresentation = input.observation?.subscribe(updateObservation) ?? (() => {});
+    if (closed) stopPresentation();
+    else updateObservation();
     if (request.operation === "observe") {
-      if (closed) throw new Error("Retained query request is closed");
+      assertOpen();
       return source.snapshot();
     }
     return await settled.promise;

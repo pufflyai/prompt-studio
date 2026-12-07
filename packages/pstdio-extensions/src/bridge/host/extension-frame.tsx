@@ -42,6 +42,8 @@ export interface ExtensionFrameProps {
   onKeyboardEvent?: (event: import("pstdio-api-contracts").WebviewKeyboardEventParams) => void;
   /** Publisher whose emitted events are forwarded into the guest once connected. */
   hostEvents?: HostEventPublisher;
+  /** Reports that a replaced browsing context needs a new connection. */
+  onRestart?: () => void;
   onReady?: () => void;
   /** Reports a load or runtime failure. The frame draws no error UI; the caller shows the failure once. */
   onError?: (error: { message: string; stack?: string }) => void;
@@ -94,6 +96,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     keyboardShortcuts = NO_KEYBOARD_SHORTCUTS,
     onShortcut,
     hostEvents,
+    onRestart,
     onReady,
     onError,
     onDiagnostics,
@@ -110,6 +113,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   // The connection belongs to one browsing context. Navigation keeps the iframe's
   // WindowProxy, so a different contentWindow means the runtime document is gone.
   const connectedWindowRef = useRef<Window | null>(null);
+  const frameCurrentRef = useRef<() => boolean>(() => false);
   const connectionLifetimeRef = useRef<ReturnType<typeof createFrameConnectionLifetime> | null>(null);
   const propsRef = useRef(createWebviewHostProps(extensionProps));
   const themeRef = useRef(theme);
@@ -120,9 +124,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   const keyboardRef = useRef({ shortcuts: keyboardShortcuts, onShortcut });
   const hostEventsRef = useRef(hostEvents);
   const declaredCapabilitiesRef = useRef(view.webview.capabilities);
-  const onReadyRef = useRef(onReady);
-  const onErrorRef = useRef(onError);
-  const onDiagnosticsRef = useRef(onDiagnostics);
+  const lifecycleRef = useRef({ onRestart, onReady, onError, onDiagnostics });
   // Bumped when the browser reloads the iframe (e.g. a DOM reparent while the Side
   // Panel floats). The bump remounts a fresh iframe so a single clean connection
   // owns the new browsing context.
@@ -138,9 +140,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   keyboardRef.current = { shortcuts: keyboardShortcuts, onShortcut };
   hostEventsRef.current = hostEvents;
   declaredCapabilitiesRef.current = view.webview.capabilities;
-  onReadyRef.current = onReady;
-  onErrorRef.current = onError;
-  onDiagnosticsRef.current = onDiagnostics;
+  lifecycleRef.current = { onRestart, onReady, onError, onDiagnostics };
 
   // Keep one connection per browsing context across StrictMode and unstable parent props.
   // biome-ignore lint/correctness/useExhaustiveDependencies: frameEpoch remounts the iframe this effect reads through iframeRef.
@@ -154,7 +154,9 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     // so compare browsing contexts instead of counting loads. Remount a fresh iframe
     // and connection when the context changed.
     const onFrameLoad = () => {
-      if (iframe.contentWindow !== connectedWindowRef.current) setFrameEpoch((epoch) => epoch + 1);
+      if (iframeRef.current !== iframe || iframe.contentWindow === connectedWindowRef.current) return;
+      lifecycleRef.current.onRestart?.();
+      setFrameEpoch((epoch) => epoch + 1);
     };
     iframe.addEventListener("load", onFrameLoad);
     const removeLoadListener = () => iframe.removeEventListener("load", onFrameLoad);
@@ -167,9 +169,10 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     if (connectedWindow === connectedWindowRef.current) return releaseFrame;
     connectionLifetimeRef.current?.dispose();
     connectedWindowRef.current = connectedWindow;
-    const lifetime = createFrameConnectionLifetime(
-      () => iframe.isConnected && iframeRef.current === iframe && iframe.contentWindow === connectedWindow,
-    );
+    const isCurrent = () =>
+      iframe.isConnected && iframeRef.current === iframe && iframe.contentWindow === connectedWindow;
+    frameCurrentRef.current = isCurrent;
+    const lifetime = createFrameConnectionLifetime(isCurrent);
     connectionLifetimeRef.current = lifetime;
 
     // Snapshot styles at connect time so subsequent parent re-renders that produce a
@@ -178,7 +181,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     const moduleUrlAtConnect = view.webview.moduleUrl;
 
     const reportDiagnostics = (diagnostics: WebviewCapabilityDiagnostic[]) => {
-      if (diagnostics.length > 0) onDiagnosticsRef.current?.(diagnostics);
+      if (diagnostics.length > 0) lifecycleRef.current.onDiagnostics?.(diagnostics);
     };
 
     const createCapabilityGate = () =>
@@ -226,7 +229,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
       },
       ready: guestReady,
       runtimeError: (payload: { message: string; stack?: string }) => {
-        onErrorRef.current?.(payload);
+        if (isCurrent()) lifecycleRef.current.onError?.(payload);
       },
       call: (request: HostCapabilityRequest) =>
         callFrameCapability(iframe, iframeRef.current, connectedWindow, () => createCapabilityGate().call(request)),
@@ -247,7 +250,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
           if (!lifetime.attach(conn)) return;
           const remote = conn.remote as GuestRemote;
           remoteRef.current = remote;
-          hostEventsRef.current?.bind((message) => remote.hostEvent?.(message));
+          hostEventsRef.current?.bind((message) => remote.hostEvent?.(message), isCurrent);
 
           const initialProps = propsRef.current;
           await remote.init({
@@ -261,18 +264,17 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
             themeVariables: collectThemeVariables(themeRootRef.current?.()),
             extensionId: view.extensionId,
           });
-          if (iframeRef.current !== iframe) return;
+          if (!isCurrent()) return;
           initializedRef.current = true;
           await remote.sizingUpdate?.({ sizing: sizingRef.current });
           await remote.visibilityUpdate?.(visibleRef.current);
           // Props can change while the guest imports or mounts asynchronously.
           if (propsRef.current !== initialProps) await remote.propsUpdate({ props: propsRef.current });
           await remote.keyboardUpdate?.(keyboardRef.current.shortcuts);
-          onReadyRef.current?.();
+          if (isCurrent()) lifecycleRef.current.onReady?.();
         })
         .catch((error) => {
-          if (iframeRef.current !== iframe) return;
-          onErrorRef.current?.(normalizeRuntimeError(error));
+          if (isCurrent()) lifecycleRef.current.onError?.(normalizeRuntimeError(error));
         });
     };
 
@@ -299,7 +301,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a replacement browsing context releases the old guest's ownership.
   useEffect(() => {
     const remote = remoteRef.current;
-    if (remote) hostEvents?.bind((message) => remote.hostEvent?.(message));
+    if (remote) hostEvents?.bind((message) => remote.hostEvent?.(message), frameCurrentRef.current);
     // Register cleanup before the asynchronous handshake completes. A stable
     // publisher does not rerun this effect when the remote becomes available.
     return () => hostEvents?.unbind();
@@ -336,7 +338,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
         // instead of flashing the default light background while the guest connects.
         style={{ ...frameViewportStyle(sizing, contentHeight), colorScheme: theme }}
         onError={() => {
-          onErrorRef.current?.({ message: `Failed to load extension runtime at ${view.webview.runtimeUrl}` });
+          lifecycleRef.current.onError?.({ message: `Failed to load extension runtime at ${view.webview.runtimeUrl}` });
         }}
       />
     </div>

@@ -7,11 +7,12 @@ import {
   type ExtensionFrameProps,
   extensionIframeAllow,
 } from "pstdio-extensions/bridge/host";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { buildApiUrl } from "@/lib/api";
 import type { WorkbenchCore } from "../../../workbench/model";
 import { useWebviewKeyboardShortcuts } from "../../../workbench/shell/keybindings/use-webview-keyboard-shortcuts";
 import { useWebviewObservation } from "../../../workbench/shell/resource-changes/webview-observation";
+import { subscribeWebviewExtensionEvents } from "../extension-webview-events";
 import { WebviewLoading, type WebviewLoadingKind } from "./webview-loading";
 
 export type WebviewDescriptor = {
@@ -98,22 +99,26 @@ export const StaticWebviewSurface = (props: {
   );
 };
 
-export const BridgedWebviewSurface = (props: {
+interface BridgedWebviewSurfaceProps {
   visible?: boolean;
   workbench?: WorkbenchCore;
   sizing?: ExtensionFrameProps["sizing"];
   loading: WebviewLoadingKind;
   capabilities: ExtensionFrameProps["capabilities"];
   extensionProps: ExtensionFrameProps["props"];
-  hostEvents?: ExtensionFrameProps["hostEvents"];
+  hostEvents: NonNullable<ExtensionFrameProps["hostEvents"]>;
   theme: "dark" | "light";
   view: ExtensionFrameProps["view"];
-}) => {
+}
+
+export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
   const { capabilities, extensionProps, hostEvents, theme, view } = props;
+  const [ready, setReady] = useState(false);
   const surface = useUiScope();
   const keyboard = useWebviewKeyboardShortcuts(props.workbench);
   const [error, setError] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
+  const { projectId } = extensionProps;
+  useEffect(() => subscribeWebviewExtensionEvents(hostEvents, projectId), [hostEvents, projectId]);
   const observed = useWebviewObservation(
     props.workbench,
     extensionProps.resource,
@@ -151,6 +156,10 @@ export const BridgedWebviewSurface = (props: {
         capabilities={observed}
         hostEvents={hostEvents}
         title={view.label}
+        onRestart={() => {
+          setError(null);
+          setReady(false);
+        }}
         onReady={() => {
           diagnostics.onReady();
           setError(null);
