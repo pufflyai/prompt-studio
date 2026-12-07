@@ -2,7 +2,7 @@ import { type RefObject, useId, useLayoutEffect } from "react";
 import { useUiScope } from "@/utils/ui-scope";
 
 /** Lexical supplies the body anchor; keep that anchor under the editor's visibility ownership. */
-export const useTypeaheadScope = (anchor: RefObject<HTMLElement | null>) => {
+export const useTypeaheadScope = (anchor: RefObject<HTMLElement | null>, label?: string) => {
   const active = useUiScope()?.active ?? true;
   const inactiveId = useId();
   useLayoutEffect(() => {
@@ -10,18 +10,17 @@ export const useTypeaheadScope = (anchor: RefObject<HTMLElement | null>) => {
     if (!element) return;
     element.hidden = !active;
     element.inert = !active;
-    if (active) {
-      if (element.id === inactiveId) element.id = "typeahead-menu";
-      return;
-    }
-    const repairId = () => {
-      if (element.id !== inactiveId) element.id = inactiveId;
+    if (active && element.id === inactiveId) element.id = "typeahead-menu";
+    const repairAttributes = () => {
+      if (!active && element.id !== inactiveId) element.id = inactiveId;
+      if (label && element.getAttribute("aria-label") !== label) element.setAttribute("aria-label", label);
     };
-    repairId();
-    // Lexical rewrites its fixed ID on reposition. See ADR 0117 for removal.
-    const observer = new MutationObserver(repairId);
-    observer.observe(element, { attributes: true, attributeFilter: ["id"] });
+    repairAttributes();
+    if (active && !label) return;
+    // Lexical rewrites the anchor attributes on reposition. See ADR 0117.
+    const observer = new MutationObserver(repairAttributes);
+    observer.observe(element, { attributes: true, attributeFilter: ["id", "aria-label"] });
     return () => observer.disconnect();
-  }, [anchor, active, inactiveId]);
+  }, [anchor, active, inactiveId, label]);
   return active;
 };

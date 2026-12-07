@@ -40,7 +40,7 @@ interface CommandMenuProps {
 }
 
 const CommandMenu = (props: CommandMenuProps) => {
-  const active = useTypeaheadScope(props.anchor);
+  const active = useTypeaheadScope(props.anchor, "Harness commands");
   const menuId = useId();
   const { options, selectedIndex, onSelect, onHighlight } = props;
   const [descriptionIndex, setDescriptionIndex] = useState<number | null>(null);
@@ -129,7 +129,6 @@ export const CommandMenuPlugin = (props: { commands: PromptCommand[] }) => {
         option.command.onSelect?.();
       }}
       menuRenderFn={(anchor, { options, selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }) => {
-        anchor.current?.setAttribute("aria-label", "Harness commands");
         return anchor.current
           ? createPortal(
               <CommandMenu

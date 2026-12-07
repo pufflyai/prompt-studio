@@ -64,7 +64,7 @@ interface SlashCommandMenuProps {
 
 const SlashCommandMenu = (props: SlashCommandMenuProps) => {
   const { anchor, options, selectedIndex, onSelect, onHighlight } = props;
-  const active = useTypeaheadScope(anchor);
+  const active = useTypeaheadScope(anchor, "Insert content");
   const menuId = useId();
 
   useEffect(() => {
@@ -188,7 +188,6 @@ export const MarkdownSlashCommandPlugin = () => {
         }}
         menuRenderFn={(anchorElementRef, menu) => {
           if (!anchorElementRef.current) return null;
-          anchorElementRef.current.setAttribute("aria-label", "Insert content");
           return ReactDOM.createPortal(
             <SlashCommandMenu
               anchor={anchorElementRef}
