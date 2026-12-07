@@ -125,6 +125,8 @@ const createOverlayWorkbench = () => {
     });
   }
   workbench.pageLocations.switchProject("overlay-navigation");
+  // The overlay cases interact with Main and the active chrome at thumbnail widths.
+  workbench.layout.setSidePanelMode("closed");
   void workbench.navigation.openTarget({ kind: "page", page: pageRef("one") });
   return workbench;
 };

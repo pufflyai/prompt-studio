@@ -129,9 +129,7 @@ test("keeps the tab viewport unscrolled during drag and supports pointer and key
   const tabs = header.getByRole("tab");
   const ids = await tabs.evaluateAll((elements) => elements.map((element) => element.id));
   const first = page.locator(`[id="${ids[0]}"]`);
-  const viewport = header
-    .locator('[data-scope="scroll-area"][data-part="viewport"]')
-    .filter({ has: page.getByRole("tablist") });
+  const viewport = header.locator("[data-workbench-tab-viewport]").filter({ has: page.getByRole("tablist") });
   for (const offset of [60, -60]) {
     const box = (await first.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

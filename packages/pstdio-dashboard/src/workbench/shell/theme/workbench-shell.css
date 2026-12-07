@@ -42,6 +42,19 @@
   font-size: inherit;
 }
 
+[data-workbench-region-scroll]:not([hidden]) {
+  display: flex;
+}
+
+[data-workbench-region-scroll] > [data-slot="scroll-area-viewport"] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  block-size: auto;
+}
+
 /* Let short views fill the viewport while tall views use the region scrollbar. */
 [data-workbench-region-scroll] > :where([data-slot="scroll-area-viewport"]) > [data-slot="scroll-area-content"] {
   position: relative;
@@ -65,6 +78,15 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   block-size: 100%;
+}
+/* The scrollbar overlays the strip, keeping the tabs against its bottom edge. */
+.workbench-region-tabs-scroll[data-slot="scroll-area"] {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
 }
 .workbench-region-tabs [data-slot="tabs-list"] {
   align-items: center;

@@ -5,10 +5,16 @@ import {
   ScopedMenu as Menu,
   PANEL_HEADER_CONTROL_SIZE,
   Portal,
-  ScrollArea,
   Tooltip,
 } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 import { Tabs } from "@ui-sdk/react/tabs";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useEffect, useState } from "react";
@@ -185,26 +191,22 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
         className="workbench-region-tabs"
         onContextMenu={hasVisibilityMenu ? openVisibilityMenu : undefined}
       >
-        {/* Overflowing tabs scroll horizontally; the overlay scrollbar adds no
-            height so the active tab still meets the header's bottom edge.
-          The content minimum overrides Zag's inline style; see ADR 0049. */}
-        <ScrollArea
-          viewportRef={setViewport}
-          size="xs"
-          h="full"
-          maxW="full"
-          minW="0"
-          showVerticalScrollbar={false}
-          showHorizontalScrollbar
-          contentProps={{ h: "full", w: "full", minW: "0!" }}
-        >
-          <RegionTabList
-            disabled={false}
-            workbench={workbench}
-            placements={visiblePlacements}
-            activeWidgetId={activeWidgetId}
-            panelRegion={panelRegion}
-          />
+        <ScrollArea className="workbench-region-tabs-scroll">
+          <ScrollAreaViewport ref={setViewport} data-workbench-tab-viewport>
+            {/* Keep tabs shrinkable before the viewport begins to scroll. */}
+            <ScrollAreaContent style={{ minWidth: 0, width: "100%", height: "100%", padding: 0 }}>
+              <RegionTabList
+                disabled={false}
+                workbench={workbench}
+                placements={visiblePlacements}
+                activeWidgetId={activeWidgetId}
+                panelRegion={panelRegion}
+              />
+            </ScrollAreaContent>
+          </ScrollAreaViewport>
+          <ScrollAreaScrollbar orientation="horizontal">
+            <ScrollAreaThumb />
+          </ScrollAreaScrollbar>
         </ScrollArea>
         {hasVisibilityMenu ? (
           <Menu.Root
