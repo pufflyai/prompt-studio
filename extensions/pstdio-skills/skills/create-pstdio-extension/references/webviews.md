@@ -6,18 +6,11 @@ For SDK 0.44, use the [typed client contracts](client-contracts.md) for capabili
 
 ## Mount shared UI and own only the content
 
-The typechecked [preview entry](examples/resource-reviewer/preview-entry.tsx) imports `@pstdio/ui/style.css`, mounts React inside `defineExtensionView`, supplies `ChakraProvider` with `psTheme`, and returns `root.unmount` as cleanup. Declare the bridge capabilities the webview calls; the reviewer needs `commands.execute`.
+The typechecked [preview entry](examples/resource-reviewer/preview-entry.tsx) imports `@ui-sdk/core/web.css`, mounts React inside `defineExtensionView`, and returns `root.unmount` as cleanup. Declare `@ui-sdk/react` and `@ui-sdk/core` as direct dependencies at compatible exact versions. The host applies the active theme's CSS variables to the webview. Declare the bridge capabilities the webview calls. The reviewer needs `commands.execute`.
 
-Use exported shared UI components, semantic tokens, text styles, and recipe variants. Use a basic Chakra layout primitive when the UI package has no matching component. Do not recreate the host's navigation, panel splitters, tabs, or page title inside the content.
+Use UI SDK primitives for controls and semantic HTML for local layout. Use the `--ui-*` theme variables for spacing and color. The workbench supplies navigation, panel splitters, tabs, and the page title.
 
-The [preview](examples/resource-reviewer/preview.tsx) shows a bounded layout:
-
-- The webview root fills its viewport and contains overflow.
-- Its column and shrinking children have `minH="0"` and `minW="0"`.
-- The content takes the remaining space with `flex="1"`; the toolbar uses `flexShrink="0"`.
-- `ScrollArea` owns scrolling inside the content. A canvas or player should instead fit that bounded area without contributing its intrinsic dimensions to the surrounding flex layout.
-
-Use one scroll owner for each scrollable region. An outer `overflow="auto"` adds a browser scrollbar around the shared one. Do not use clipping to hide controls that need responsive layout or scrolling.
+The [preview](examples/resource-reviewer/preview.tsx) uses a flex column that fills the viewport. The root and scroll area allow shrinking with `min-width: 0` and `min-height: 0`. The SDK scroll area owns vertical scrolling, and the footer stays visible. A canvas or player can fit the same bounded area by sizing to its container. Use one scroll owner per region so the scrollbar, viewport, and keyboard focus describe the same content.
 
 ## Share saved state through commands and events
 

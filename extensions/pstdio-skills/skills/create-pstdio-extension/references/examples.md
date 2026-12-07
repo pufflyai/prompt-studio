@@ -37,7 +37,8 @@ Copy the complete `examples/resource-reviewer` folder into an extension package.
 | [commands.ts](examples/resource-reviewer/commands.ts) | Read and save settings by resource ID; emit after saving |
 | [inspector.ts](examples/resource-reviewer/inspector.ts) | Native grouped controls, information, and explicit Apply |
 | [style-types.ts](examples/resource-reviewer/style-types.ts) | TypeScript declaration for the shared CSS import |
-| [preview-entry.tsx](examples/resource-reviewer/preview-entry.tsx) | Shared UI styles, theme provider, mount, and disposal |
+| [preview-entry.tsx](examples/resource-reviewer/preview-entry.tsx) | UI SDK styles, mount, and disposal |
+| [preview.css](examples/resource-reviewer/preview.css) | Viewport, scroll area and toolbar layout |
 | [preview.tsx](examples/resource-reviewer/preview.tsx) | Scrollable preview with a fixed local toolbar and resource rebinding |
 | [use-review-settings.ts](examples/resource-reviewer/use-review-settings.ts) | Typed reads, event subscriptions, and stale-read protection |
 

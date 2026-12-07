@@ -1,10 +1,17 @@
-import { Box, Button, Text } from "@chakra-ui/react";
 import { createWebviewClient, type GuestHost, type PropsStore, type ResourceRef } from "@pstdio/sdk/extensions";
-import { Header, ScrollArea } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 import { useState, useSyncExternalStore } from "react";
 import { defaultSettings, getItem } from "./catalog";
 import type { commands } from "./commands";
 import { useReviewSettings } from "./use-review-settings";
+import "./preview.css";
 
 export interface PreviewProps {
   resource?: ResourceRef;
@@ -35,58 +42,43 @@ const ReviewPreview = (props: ReviewPreviewProps) => {
     }
   };
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        minHeight: 0,
-        minWidth: 0,
-        overflow: "hidden",
-      }}
-    >
-      <ScrollArea flex="1" minH="0" minW="0" viewportProps={{ "aria-label": "Review preview" }}>
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            padding: "var(--pstdio-space-2xl)",
-            gap: "var(--pstdio-space-xl)",
-          }}
-        >
-          {error || saveError ? (
-            <Text role="alert" color="fg.error">
-              {error ?? saveError}
-            </Text>
-          ) : null}
-          {settings ? (
-            <>
-              <Text textStyle="heading/M">{settings.heading}</Text>
-              <Text textStyle="paragraph/M/regular">{getItem(id).description}</Text>
-              {settings.showDetails ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
-                  {["Purpose", "Inputs", "Output", "Review", "Ownership", "Next steps"].map((section) => (
-                    <Box key={section} layerStyle="panel" p="md">
-                      <Text textStyle="label/M/medium">{section}</Text>
-                      <Text textStyle="paragraph/M/regular" color="fg.muted">
-                        Sample {section.toLowerCase()} for {getItem(id).label.toLowerCase()}. Review this detail with
-                        your team before continuing.
-                      </Text>
-                    </Box>
-                  ))}
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <Text role="status">Loading preview…</Text>
-          )}
-        </div>
+    <div className="review-preview">
+      <ScrollArea className="review-preview-scroll">
+        <ScrollAreaViewport aria-label="Review preview">
+          <ScrollAreaContent className="review-preview-content">
+            {error || saveError ? <p role="alert">{error ?? saveError}</p> : null}
+            {settings ? (
+              <>
+                <h2>{settings.heading}</h2>
+                <p>{getItem(id).description}</p>
+                {settings.showDetails ? (
+                  <div className="review-preview-sections">
+                    {["Purpose", "Inputs", "Output", "Review", "Ownership", "Next steps"].map((section) => (
+                      <section key={section}>
+                        <h3>{section}</h3>
+                        <p>
+                          Sample {section.toLowerCase()} for {getItem(id).label.toLowerCase()}. Review this detail with
+                          your team before continuing.
+                        </p>
+                      </section>
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <p role="status">Loading preview…</p>
+            )}
+          </ScrollAreaContent>
+        </ScrollAreaViewport>
+        <ScrollAreaScrollbar orientation="vertical">
+          <ScrollAreaThumb />
+        </ScrollAreaScrollbar>
       </ScrollArea>
-      <Header flexShrink="0" borderTopWidth="1px" borderColor="border.subtle" px="sm">
-        <Button size="sm" variant="ghost" disabled={saving || !settings} onClick={() => void reset()}>
+      <footer>
+        <Button data-size="sm" data-variant="ghost" disabled={saving || !settings} onClick={() => void reset()}>
           Reset settings
         </Button>
-      </Header>
+      </footer>
     </div>
   );
 };
@@ -94,7 +86,7 @@ const ReviewPreview = (props: ReviewPreviewProps) => {
 export const PreviewRoot = (props: PreviewRootProps) => {
   const { host, propsStore } = props;
   const { resource } = useSyncExternalStore(propsStore.subscribe, propsStore.get, propsStore.get);
-  if (!resource) return <p style={{ padding: "var(--pstdio-space-xl)" }}>Select a review item.</p>;
+  if (!resource) return <p className="review-preview-empty">Select a review item.</p>;
   // Rebinding a single-instance view resets transient UI state, not saved settings.
   return <ReviewPreview key={resource.id} host={host} id={resource.id} />;
 };

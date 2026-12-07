@@ -1,12 +1,12 @@
-import "@pstdio/ui/style.css";
-import { Button, Heading, Input, Text } from "@chakra-ui/react";
+import "@ui-sdk/core/web.css";
 import {
   createWebviewClient,
   defineExtensionView,
   type ExtensionViewRenderContext,
   type WebviewHostProps,
 } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
 import { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { createNote } from "./panel-view";
@@ -29,22 +29,24 @@ const NoteView = (props: { context: ExtensionViewRenderContext<WebviewHostProps>
       style={{
         display: "flex",
         flexDirection: "column",
-        padding: "var(--pstdio-space-xl)",
-        gap: "var(--pstdio-space-lg)",
+        padding: "calc(var(--ui-spacing) * 4)",
+        gap: "calc(var(--ui-spacing) * 3)",
       }}
     >
-      <Heading size="sm">{resource?.label ?? "New note"}</Heading>
+      <h2 style={{ fontSize: "calc(var(--ui-font-size) * 1.125)", fontWeight: 600 }}>
+        {resource?.label ?? "New note"}
+      </h2>
       {resource?.type !== "note" && (
         <>
           <Input aria-label="Note title" value={title} onChange={(event) => setTitle(event.target.value)} />
-          <Button size="sm" onClick={() => void create()}>
+          <Button data-size="sm" onClick={() => void create()}>
             Save note
           </Button>
         </>
       )}
       {resource?.type === "note" && (
         <Button
-          size="sm"
+          data-size="sm"
           onClick={() =>
             void context.host.call("navigation.open", {
               target: {
@@ -58,18 +60,18 @@ const NoteView = (props: { context: ExtensionViewRenderContext<WebviewHostProps>
           Open note
         </Button>
       )}
-      {error && <Text role="alert">{error}</Text>}
+      {error && (
+        <p role="alert" style={{ color: "var(--ui-destructive)" }}>
+          {error}
+        </p>
+      )}
     </div>
   );
 };
 export default defineExtensionView<WebviewHostProps>({
   render(context) {
     const root = createRoot(context.mount);
-    root.render(
-      <ChakraProvider value={psTheme}>
-        <NoteView context={context} />
-      </ChakraProvider>,
-    );
+    root.render(<NoteView context={context} />);
     return () => root.unmount();
   },
 });

@@ -1,0 +1,52 @@
+.review-preview {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+}
+
+.review-preview-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.review-preview-content,
+.review-preview-sections {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--ui-spacing) * 4);
+}
+
+.review-preview-content {
+  padding: calc(var(--ui-spacing) * 6);
+}
+
+.review-preview-content [role="alert"] {
+  color: var(--ui-destructive);
+}
+
+.review-preview-sections section {
+  padding: calc(var(--ui-spacing) * 4);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-muted);
+}
+
+.review-preview-sections section p {
+  color: var(--ui-muted-foreground);
+}
+
+.review-preview footer {
+  flex-shrink: 0;
+  padding-inline: calc(var(--ui-spacing) * 3);
+  border-block-start: 1px solid var(--ui-border);
+}
+
+.review-preview-empty {
+  padding: calc(var(--ui-spacing) * 4);
+}
