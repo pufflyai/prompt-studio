@@ -5,8 +5,13 @@ import type { AttemptRecord } from "./attempt-types";
 
 export const recordAttemptMerge = async (ctx: ExtensionContextBase, payload: MergePayload) => {
   const attempt = payload.workspace ? await readAttempt(ctx.storage, payload.workspace.id) : null;
-  const revision = attempt?.revisions.at(-1);
-  if (!attempt || !revision) return;
+  const latest = attempt?.revisions.at(-1);
+  if (!attempt || !latest) return true;
+  // Older hosts send the same merge event without a source revision.
+  const source =
+    "sourceCommitSha" in payload && typeof payload.sourceCommitSha === "string" ? payload.sourceCommitSha : undefined;
+  const revision = source ? attempt.revisions.findLast(({ headSha }) => headSha === source) : latest;
+  if (!revision) throw new Error("The merged workspace commit does not match a submitted attempt revision.");
   let commitSha = payload.commitSha;
   if (!commitSha) {
     const path = payload.repoPath ?? (await ctx.workspaces.getDefault())?.root_path;
@@ -15,7 +20,8 @@ export const recordAttemptMerge = async (ctx: ExtensionContextBase, payload: Mer
     if (result.exitCode !== 0) throw new Error(result.stderr);
     commitSha = result.stdout.trim();
   }
-  await recordSubmittedMerge(ctx, attempt, commitSha);
+  await recordMergedRevision(ctx, attempt, revision, commitSha);
+  return revision === latest;
 };
 
 export const recordSubmittedMerge = async (
@@ -26,6 +32,15 @@ export const recordSubmittedMerge = async (
 ) => {
   const revision = attempt.revisions.at(-1);
   if (!revision) return;
+  await recordMergedRevision(ctx, attempt, revision, commitSha);
+};
+
+const recordMergedRevision = async (
+  ctx: ExtensionContextBase,
+  attempt: AttemptRecord,
+  revision: AttemptRecord["revisions"][number],
+  commitSha: string,
+) => {
   await appendAttemptEvent(ctx.storage, {
     id: `attempt-merged:${attempt.workspaceId}:${revision.headSha}:${commitSha}`,
     workspaceId: attempt.workspaceId,

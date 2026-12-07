@@ -6,7 +6,7 @@ export const gitMergedHook = defineHook({
   id: "git-merged-mark-done",
   event: gitEvents.merged,
   async run(ctx, payload) {
-    await recordAttemptMerge(ctx, payload);
+    if (!(await recordAttemptMerge(ctx, payload))) return;
     const anchors = [...(payload.anchors ?? []), ...(payload.workspace?.anchors_json ?? [])];
     await markTicketsDone(
       ctx,
