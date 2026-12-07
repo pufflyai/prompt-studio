@@ -8,7 +8,7 @@ import {
   resolveEnabledSourceForRecord,
 } from "./project-extension-runtime-snapshot";
 import { type RuntimeAuthorization, registerRuntimeAdmission } from "./project-runtime-execution";
-import type { ProjectState } from "./project-runtime-state";
+import { type ProjectState, readReadyRuntimeSnapshot } from "./project-runtime-state";
 
 type ListEnabled = ReturnType<typeof createExtensionService>["listEnabledSourcesForProject"];
 type EnabledSource = ProjectExtensionRuntimeSnapshot["enabledSources"][number];
@@ -71,12 +71,14 @@ export const resolveRuntimeReadFailure = async (
   if (state.loadedEnablementRevision !== state.enablementRevision) {
     // A changed hash can describe an unaccepted upgrade of this same owner. The
     // retained handler still uses its accepted generation, with its own process permissions.
-    const revision = state.enablementRevision;
+    const revision = state.revision;
     const enabled = await listEnabledSources(projectId).catch(() => undefined);
+    if (state.current !== healthy || revision !== state.revision)
+      throw new ExtensionRuntimeGenerationStaleError(projectId);
     const retained =
       enabled &&
       healthy.enabledSources.every((original) => enabled.some((source) => sameEnabledOwner(original, source)));
-    if (!retained || revision !== state.enablementRevision) throw new ExtensionRuntimeLoadFailedError(projectId, error);
+    if (!retained || state.indexesUntrusted) throw new ExtensionRuntimeLoadFailedError(projectId, error);
   }
   if (state.current !== healthy) throw new ExtensionRuntimeGenerationStaleError(projectId);
   const stale = staleViewFor(state, error);
@@ -88,4 +90,43 @@ export const resolveRuntimeReadFailure = async (
     authorizeRuntimeSource(stale, state, enablement, listEnabledSources),
   );
   return stale;
+};
+
+const recoverRuntimeRead = async (
+  projectId: string,
+  state: ProjectState,
+  error: unknown,
+  listEnabledSources: ListEnabled,
+) => {
+  if (error instanceof ExtensionRuntimeGenerationStaleError) return null;
+  try {
+    return await resolveRuntimeReadFailure(projectId, state, error, listEnabledSources);
+  } catch (recoveryError) {
+    if (recoveryError instanceof ExtensionRuntimeGenerationStaleError) return null;
+    throw recoveryError;
+  }
+};
+
+export const ensureProjectRuntimeReady = async (
+  projectId: string,
+  state: ProjectState,
+  startLoad: (projectId: string, state: ProjectState) => Promise<ProjectExtensionRuntimeSnapshot>,
+  listEnabledSources: ListEnabled,
+): Promise<ProjectExtensionRuntimeSnapshot> => {
+  const held = state.executions.inheritedSnapshot(projectId);
+  if (held) return held;
+  const published = readReadyRuntimeSnapshot(state);
+  if (published) return published;
+  // View asset changes after this call started only need to refresh later reads.
+  let requested = state.revision;
+  for (;;) {
+    if (state.current && !state.indexesUntrusted && state.loadedRevision >= requested) return state.current;
+    try {
+      await (state.loading ?? startLoad(projectId, state));
+    } catch (error) {
+      const stale = await recoverRuntimeRead(projectId, state, error, listEnabledSources);
+      if (stale) return stale;
+      requested = state.revision;
+    }
+  }
 };

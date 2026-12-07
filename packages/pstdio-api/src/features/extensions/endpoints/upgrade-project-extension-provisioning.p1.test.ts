@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { workspaceEvents } from "pstdio-api-contracts/extension-kernel";
-import { ExtensionAlreadyUpToDateError } from "../../../services/extension-upgrade-unavailable-error";
 import type { AppBindings } from "../../../types";
 import { upgradeProjectExtensionHandler, upgradeProjectExtensionRoute } from "./upgrade-project-extension";
 
@@ -23,6 +22,11 @@ const requestUpgrade = async (input: {
   let upgraded = input.alreadyRegistered ?? false;
   let readinessChecks = 0;
   let availabilityChecks = 0;
+  let activation: { value: unknown } | null = input.alreadyRegistered
+    ? {
+        value: { operation: crypto.randomUUID(), stage: "preparing", source: "prior source", workspaceRefresh: true },
+      }
+    : null;
   const installedSource = {
     id: "source",
     install_name: "notes",
@@ -51,6 +55,17 @@ const requestUpgrade = async (input: {
   app.openapi(
     upgradeProjectExtensionRoute,
     upgradeProjectExtensionHandler({
+      preferencesDBService: {
+        get: async () => activation,
+        set: async ({ value }: { value: unknown }) => {
+          activation = { value };
+          return activation;
+        },
+        remove: async () => {
+          activation = null;
+          return true;
+        },
+      },
       extensionService: {
         getProjectExtensionInstance: async () => ({
           instance: { ...instance, enabled: upgraded ? (input.enabledAfter ?? instance.enabled) : instance.enabled },
@@ -62,7 +77,7 @@ const requestUpgrade = async (input: {
       },
       extensionUpgradeService: {
         upgrade: async () => {
-          if (upgraded) throw new ExtensionAlreadyUpToDateError();
+          if (upgraded) throw new Error("This extension is already up to date.");
           upgraded = true;
           return { instance, installedSource, changed: input.changed ?? true };
         },
@@ -72,7 +87,6 @@ const requestUpgrade = async (input: {
         },
       },
       extensionRuntimeCatalog: {
-        readPublishedSnapshot: () => null,
         ensureReady: async () => {
           readinessChecks++;
           return {

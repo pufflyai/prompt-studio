@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { scheduleProjectWorkspaceProvisioning } from "../workspaces/provision-coordinator";
 import type { ExtensionsRouteDeps } from "./deps";
 import { ExtensionRuntimeLoadFailedError } from "./project-extension-runtime-snapshot";
@@ -6,55 +7,93 @@ type Instance = NonNullable<
   Awaited<ReturnType<ExtensionsRouteDeps["extensionService"]["getProjectExtensionInstance"]>>
 >;
 type Source = Instance["installedSource"];
-type Pending = { source: string; workspaceRefresh: boolean };
-const recoveries = new WeakMap<ExtensionsRouteDeps["extensionRuntimeCatalog"], Map<string, Pending>>();
-const recoveryKey = (projectId: string, instanceId: string) => JSON.stringify([projectId, instanceId]);
+const activationRecord = z.object({
+  operation: z.string().uuid(),
+  stage: z.enum(["preparing", "registered"]),
+  source: z.string(),
+  workspaceRefresh: z.boolean(),
+});
+type ActivationRecord = z.infer<typeof activationRecord>;
+
+const owner = (projectId: string) => ({ scope: "project" as const, scope_id: projectId, extension_id: "pstdio" });
+const keyPrefix = "extension-upgrade-activation:";
+const keyFor = (projectId: string, instanceId: string) => ({ ...owner(projectId), key: keyPrefix + instanceId });
 
 export const extensionSourceKey = (source: Source) =>
   JSON.stringify([source.id, source.source_path, source.source_hash, source.source_ref]);
 
-const activationRecoveries = (deps: ExtensionsRouteDeps) => {
-  let recoverable = recoveries.get(deps.extensionRuntimeCatalog);
-  if (!recoverable) {
-    recoverable = new Map();
-    recoveries.set(deps.extensionRuntimeCatalog, recoverable);
-  }
-  return recoverable;
+const parseRecord = (record: unknown) => activationRecord.safeParse(record).data;
+
+const isPending = (current: Instance, record?: ActivationRecord) => {
+  if (!current.instance.enabled || !record) return false;
+  const source = extensionSourceKey(current.installedSource);
+  return record.stage === "registered" ? record.source === source : record.source !== source;
 };
 
-export const pendingUpgradeActivation = (deps: ExtensionsRouteDeps, projectId: string, current: Instance) => {
-  if (!current.instance.enabled) return;
-  const pending = recoveries.get(deps.extensionRuntimeCatalog)?.get(recoveryKey(projectId, current.instance.id));
-  if (pending?.source === extensionSourceKey(current.installedSource)) return pending;
+export const pendingUpgradeActivation = async (deps: ExtensionsRouteDeps, projectId: string, current: Instance) => {
+  const stored = await deps.preferencesDBService.get(keyFor(projectId, current.instance.id));
+  const pending = parseRecord(stored?.value);
+  return isPending(current, pending) ? pending : undefined;
+};
+
+export const listPendingUpgradeActivations = async (deps: ExtensionsRouteDeps, projectId: string) => {
+  const rows = await deps.preferencesDBService.list(owner(projectId));
+  const pending = new Map(
+    rows
+      .filter(({ key }) => key.startsWith(keyPrefix))
+      .map(({ key, value }) => [key.slice(keyPrefix.length), parseRecord(value)] as const),
+  );
+  return (instance: Instance) => isPending(instance, pending.get(instance.instance.id));
+};
+
+const writeRecord = (deps: ExtensionsRouteDeps, projectId: string, instanceId: string, value: ActivationRecord) =>
+  deps.preferencesDBService.set({ ...keyFor(projectId, instanceId), project_id: projectId, sync: "device", value });
+
+export const prepareUpgradeActivation = async (deps: ExtensionsRouteDeps, projectId: string, current: Instance) => {
+  const pending: ActivationRecord = {
+    operation: crypto.randomUUID(),
+    stage: "preparing",
+    source: extensionSourceKey(current.installedSource),
+    // After an interruption we may no longer know what the old version contributed.
+    workspaceRefresh: true,
+  };
+  await writeRecord(deps, projectId, current.instance.id, pending);
+  return pending.operation;
 };
 
 export const completeUpgradeActivation = async (
   deps: ExtensionsRouteDeps,
   projectId: string,
   current: Instance,
+  operation: string,
   needsWorkspaceRefresh: boolean,
 ) => {
-  const recoverable = activationRecoveries(deps);
-  const key = recoveryKey(projectId, current.instance.id);
+  const key = keyFor(projectId, current.instance.id);
   if (!current.instance.enabled) {
-    recoverable.delete(key);
+    await deps.preferencesDBService.remove(key);
     return;
   }
-  const pending = { source: extensionSourceKey(current.installedSource), workspaceRefresh: needsWorkspaceRefresh };
-  recoverable.set(key, pending);
+  const pending: ActivationRecord = {
+    operation,
+    stage: "registered",
+    source: extensionSourceKey(current.installedSource),
+    workspaceRefresh: needsWorkspaceRefresh,
+  };
+  await writeRecord(deps, projectId, current.instance.id, pending);
   const snapshot = await deps.extensionRuntimeCatalog.ensureReady(projectId);
   const fault = snapshot.runtime.diagnostics.find(
     ({ severity, extensionId }) => severity === "error" && extensionId === current.installedSource.extension_id,
   );
   if (snapshot.stale || fault) throw new ExtensionRuntimeLoadFailedError(projectId, fault?.message);
-  // A concurrent disable or source selection owns any later provisioning.
+
   const attached = await deps.extensionService.getProjectExtensionInstance(projectId, current.instance.id);
-  if (recoverable.get(key) !== pending) return;
-  recoverable.delete(key);
+  const latest = parseRecord((await deps.preferencesDBService.get(key))?.value);
+  if (latest?.operation !== operation) return;
   if (
     pending.workspaceRefresh &&
     attached?.instance.enabled &&
     extensionSourceKey(attached.installedSource) === pending.source
   )
     scheduleProjectWorkspaceProvisioning(deps, projectId);
+  await deps.preferencesDBService.remove(key);
 };

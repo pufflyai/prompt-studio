@@ -4,9 +4,3 @@ export class ExtensionUpgradeUnavailableError extends Error {
     this.name = "ExtensionUpgradeUnavailableError";
   }
 }
-
-export class ExtensionAlreadyUpToDateError extends ExtensionUpgradeUnavailableError {
-  constructor() {
-    super("This extension is already up to date.");
-  }
-}

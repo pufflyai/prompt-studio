@@ -155,6 +155,46 @@ describe("project extension runtime catalog failures", () => {
     expect(await slow).toBe(ready);
   });
 
+  test("readiness joins the newer generation when fallback proof finishes after publication", async () => {
+    const dir = makeSourceDir();
+    const proofStarted = Promise.withResolvers<void>();
+    const finishProof = Promise.withResolvers<void>();
+    let reads = 0;
+    let failing = false;
+    const catalog = createProjectExtensionRuntimeCatalog({
+      extensionService: {
+        listEnabledSourcesForProject: async () => {
+          reads++;
+          if (reads === 3) {
+            proofStarted.resolve();
+            await finishProof.promise;
+          }
+          return [sourceRow(dir)];
+        },
+      } as never,
+      projectService: { get: async (id: string) => ({ id, name: "Project", shorthand: "PS" }) } as never,
+      workspaceService: {
+        getDefault: async () => {
+          if (failing) throw new Error("Cannot prepare the replacement");
+          return null;
+        },
+      } as never,
+      loadSources: async () => ({ sources: [], diagnostics: [] }),
+    });
+
+    const original = await catalog.ensureReady("p1");
+    failing = true;
+    catalog.invalidate({ projectId: "p1", reason: "enablement_changed" });
+    const first = catalog.ensureReady("p1");
+    await proofStarted.promise;
+    failing = false;
+    const newer = await catalog.ensureReady("p1");
+    finishProof.resolve();
+
+    expect(newer.generation).toBe(original.generation + 1);
+    expect(await first).toBe(newer);
+  });
+
   test("a registered replacement hash can keep the previously accepted generation until readiness succeeds", async () => {
     const dir = makeSourceDir();
     const row = sourceRow(dir);

@@ -8,7 +8,6 @@ import {
   ExtensionRuntimeGenerationStaleError,
   ExtensionRuntimeProjectMissingError,
   freezeSnapshot,
-  type ProjectExtensionRuntimeSnapshot,
   type RuntimeInvalidationInput,
 } from "./project-extension-runtime-snapshot";
 import {
@@ -18,7 +17,7 @@ import {
 } from "./project-extension-runtime-sources";
 import { createProjectRuntimeActivation } from "./project-runtime-activation";
 import { registerRuntimeAdmission } from "./project-runtime-execution";
-import { authorizeRuntimeSource, resolveRuntimeReadFailure } from "./project-runtime-fallback";
+import { authorizeRuntimeSource, ensureProjectRuntimeReady } from "./project-runtime-fallback";
 import {
   prepareProjectRuntime,
   runtimeIndexSignature,
@@ -221,29 +220,13 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     return loading;
   };
 
-  const ensureReady = async (projectId: string): Promise<ProjectExtensionRuntimeSnapshot> => {
-    const state = stateFor(projectId);
-    const inherited = state.executions.inheritedSnapshot(projectId);
-    if (inherited) return inherited;
-    const published = readReadyRuntimeSnapshot(state);
-    if (published) return published;
-    // A read reflects every invalidation made before it started. A later webview build only
-    // refreshes the next read, so builds finishing one after another cannot hold this read back.
-    let requested = state.revision;
-
-    for (;;) {
-      if (state.current && !state.indexesUntrusted && state.loadedRevision >= requested) return state.current;
-
-      try {
-        await (state.loading ?? startLoad(projectId, state));
-      } catch (error) {
-        if (!(error instanceof ExtensionRuntimeGenerationStaleError))
-          return resolveRuntimeReadFailure(projectId, state, error, deps.extensionService.listEnabledSourcesForProject);
-        // Changed contributions replaced the load in flight; read the latest revision.
-        requested = state.revision;
-      }
-    }
-  };
+  const ensureReady = (projectId: string) =>
+    ensureProjectRuntimeReady(
+      projectId,
+      stateFor(projectId),
+      startLoad,
+      deps.extensionService.listEnabledSourcesForProject,
+    );
 
   // Runs before an enable is persisted, so the candidate is described by its manifest
   // and source path rather than by a row.

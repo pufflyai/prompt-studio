@@ -6,7 +6,7 @@ import { getExtensionCatalog } from "./extension-catalog";
 import { runExtensionPreparation } from "./extension-preparation";
 import { publicExtensionVisibility, toProjectExtensionInstance } from "./project-extension-instance";
 import { readProjectExtensionRestrictions } from "./project-extension-restrictions";
-import { pendingUpgradeActivation } from "./upgrade-activation";
+import { listPendingUpgradeActivations } from "./upgrade-activation";
 
 export const listProjectExtensionInventory = async (
   deps: ExtensionsRouteDeps,
@@ -48,6 +48,7 @@ export const listProjectExtensionInventory = async (
     projectId,
     installedRecords.map(({ installedSource }) => installedSource),
   );
+  const pendingActivation = await listPendingUpgradeActivations(deps, projectId);
   const extensions = await Promise.all(
     installedRecords.map(async ({ instance, installedSource }) => {
       const restriction = restrictions.get(installedSource.id);
@@ -55,7 +56,7 @@ export const listProjectExtensionInventory = async (
         ...toProjectExtensionInstance(instance, installedSource, hashes.get(key(installedSource)), {
           canUpgrade:
             !restriction?.sourceRestriction &&
-            (Boolean(pendingUpgradeActivation(deps, projectId, { instance, installedSource })) ||
+            (pendingActivation({ instance, installedSource }) ||
               (await deps.extensionUpgradeService?.canUpgrade(installedSource, catalog))),
           hasPublishedAlternative:
             !restriction?.sourceRestriction &&
