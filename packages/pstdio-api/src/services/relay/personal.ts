@@ -10,8 +10,8 @@ import { createPersonalSource, type RelayPersonalInput } from "./personal-source
 import { watchPersonalHistory } from "./personal-watches";
 import { createSourceActivity } from "./source-activity";
 
-const personalSyncFailed = (workbenchId: string) =>
-  apiLogger.warn({ event: "relay.personal.reconnecting", workbenchId }, "Personal history sync will retry");
+const personalSyncFailed = (workbenchId: string, error?: unknown) =>
+  apiLogger.error({ err: error, event: "relay.personal.reconnecting", workbenchId }, "Personal history sync will retry");
 // Coalesce local publication without delaying subscription or remote-only catch-up.
 const waitForPersonalRun = async (lastRun: number, readAll: boolean, publishing: boolean) => {
   if (!publishing) return lastRun;
@@ -199,7 +199,7 @@ export const startRelayPersonalHistory = (input: RelayPersonalInput) => {
         input.statusChanged?.();
       }
     },
-    onError: () => personalSyncFailed(config.workbenchId),
+    onError: (error) => personalSyncFailed(config.workbenchId, error),
   });
   const channel = createPersonalLive({
     live,

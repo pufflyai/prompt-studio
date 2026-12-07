@@ -305,7 +305,7 @@ export const startRelayExtension = async (input: {
         await traceRelayOwnerPhase(owner, "files-after", refreshFiles);
       },
       onError: (error) =>
-        apiLogger.warn(
+        apiLogger.error(
           { err: error, event: "relay.reconnecting", workbenchId: owner.workbenchId, extensionId },
           "Relay connection will retry",
         ),

@@ -1,0 +1,109 @@
+import { expect, test } from "bun:test";
+import { liveProtocolVersion } from "pstdio-sync-contracts";
+import { createLiveConnection } from "./live";
+
+// A raw TCP peer can go silent the way a dropped network path does: it never answers a closing handshake.
+const silentRelay = (sendReady: (connection: number) => boolean) => {
+  let connections = 0;
+  const server = Bun.listen({
+    hostname: "127.0.0.1",
+    port: 0,
+    socket: {
+      data(socket, data) {
+        const request = Buffer.from(data).toString();
+        if (!request.startsWith("GET")) return;
+        const key = /sec-websocket-key: (.*)\r\n/i.exec(request)![1]!.trim();
+        const accept = new Bun.CryptoHasher("sha1").update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+        socket.write(
+          `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+        );
+        if (!sendReady(++connections)) return;
+        const payload = Buffer.from(JSON.stringify({ type: "ready", protocolVersion: liveProtocolVersion }));
+        socket.write(Buffer.concat([Buffer.from([0x81, payload.length]), payload]));
+      },
+    },
+  });
+  return { origin: `http://127.0.0.1:${server.port}`, connections: () => connections, stop: () => server.stop(true) };
+};
+
+const until = async (condition: () => boolean, ms = 5_000) => {
+  const deadline = Date.now() + ms;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error("Timed out");
+    await Bun.sleep(10);
+  }
+};
+
+test("a live socket whose peer went silent reconnects after its lease ends and one renewal fails", async () => {
+  // The first socket goes silent after ready; the next one is healthy.
+  const relay = silentRelay(() => true);
+  const controller = new AbortController();
+  const errors: unknown[] = [];
+  let accesses = 0;
+  const live = createLiveConnection({
+    origin: relay.origin,
+    projectId: "project",
+    signal: controller.signal,
+    access: async () => {
+      if (++accesses === 2) throw new Error("Environment renewal unavailable");
+      return { token: "fixture", expiresAt: new Date(Date.now() + (accesses === 1 ? 300 : 60_000)).toISOString() };
+    },
+    onError: (error) => errors.push(error),
+    timeouts: { closeMs: 100 },
+  });
+  try {
+    await until(() => live.status().connected);
+    await until(() => relay.connections() === 2 && live.status().connected);
+    expect(accesses).toBe(3);
+    expect(errors.length).toBeGreaterThan(0);
+  } finally {
+    controller.abort();
+    await live.done;
+    relay.stop();
+  }
+});
+
+test("a live socket that opens but never becomes ready is replaced", async () => {
+  const relay = silentRelay((connection) => connection > 1);
+  const controller = new AbortController();
+  const errors: unknown[] = [];
+  const live = createLiveConnection({
+    origin: relay.origin,
+    projectId: "project",
+    signal: controller.signal,
+    access: async () => ({ token: "fixture", expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+    onError: (error) => errors.push(error),
+    timeouts: { readyMs: 100, closeMs: 100 },
+  });
+  try {
+    await until(() => relay.connections() === 2 && live.status().connected);
+    expect(String(errors[0])).toContain("ready");
+  } finally {
+    controller.abort();
+    await live.done;
+    relay.stop();
+  }
+});
+
+test("a manual retry replaces a socket that never became ready", async () => {
+  const relay = silentRelay((connection) => connection > 1);
+  const controller = new AbortController();
+  const live = createLiveConnection({
+    origin: relay.origin,
+    projectId: "project",
+    signal: controller.signal,
+    access: async () => ({ token: "fixture", expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+    timeouts: { closeMs: 100 },
+  });
+  try {
+    await until(() => relay.connections() === 1);
+    await Bun.sleep(50);
+    expect(live.status().connected).toBe(false);
+    live.retry();
+    await until(() => relay.connections() === 2 && live.status().connected, 2_000);
+  } finally {
+    controller.abort();
+    await live.done;
+    relay.stop();
+  }
+});

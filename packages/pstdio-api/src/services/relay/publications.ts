@@ -94,9 +94,9 @@ export const startPublishedExtensions = (input: {
       }
     },
     onStatusChange: input.statusChanged,
-    onError: () =>
-      apiLogger.warn(
-        { event: "relay.publication.failed", workbenchId: config.workbenchId },
+    onError: (error) =>
+      apiLogger.error(
+        { err: error, event: "relay.publication.failed", workbenchId: config.workbenchId },
         "Extension set sync will retry",
       ),
   });

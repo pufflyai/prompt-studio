@@ -70,7 +70,9 @@ interface LiveConnectionInput {
   signal: AbortSignal;
   /** Drop old team sync attempts and their keys when the socket lease expires. */
   restartSyncOnRenewal?: boolean;
-  onError?: () => void;
+  /** Receives each failed connection attempt and each unplanned disconnect. */
+  onError?: (error?: unknown) => void;
+  timeouts?: { readyMs?: number; closeMs?: number };
   onStatusChange?: () => void;
 }
 

@@ -141,9 +141,9 @@ export const startCoreDocumentSync = (input: {
       );
       activity.complete();
     },
-    onError: () =>
-      apiLogger.warn(
-        { event: "relay.core-documents.reconnecting", workbenchId: config.workbenchId },
+    onError: (error) =>
+      apiLogger.error(
+        { err: error, event: "relay.core-documents.reconnecting", workbenchId: config.workbenchId },
         "Core document sync will retry",
       ),
     onStatusChange: input.statusChanged,
