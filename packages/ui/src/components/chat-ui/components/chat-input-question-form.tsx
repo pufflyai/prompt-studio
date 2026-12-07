@@ -1,4 +1,4 @@
-import { Button } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import type { ChatInputAction } from "./chat-input-actions";
@@ -65,7 +65,7 @@ export const ChatInputQuestionForm = (props: ChatInputQuestionFormProps) => {
         actions={
           <>
             {prompt.delivery === "async" && navigation ? (
-              <Button size="xs" variant="ghost" disabled={submitting} onClick={navigation.close}>
+              <Button data-size="xs" data-variant="ghost" disabled={submitting} onClick={navigation.close}>
                 Back to message
               </Button>
             ) : null}

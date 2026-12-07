@@ -1,7 +1,4 @@
-import { Box, Stack, useSlotRecipe } from "@chakra-ui/react";
 import type { ReactNode } from "react";
-import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
-import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { useQueuedFollowUpComposer } from "./use-queued-follow-up-composer";
 
 export { useQueuedFollowUpComposer } from "./use-queued-follow-up-composer";
@@ -81,16 +78,14 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
     workspaceHub,
     activity,
   } = props;
-  const styles = useSlotRecipe({ recipe: queuedFollowUpRecipe })();
-  const composerStyles = useSlotRecipe({ recipe: chatComposerRecipe })({ workspace: hasWorkspaceHub });
   const hasQueuedFollowUps = queuedFollowUps.length > 0;
 
   const hasPendingResponse = Boolean(chatInputQuestionPrompt || composerDecision);
   const editing = queuedComposer.isEditing && !hasPendingResponse;
   const editor = <QueuedComposerInput {...props} editing={editing} hasQueuedFollowUps={hasQueuedFollowUps} />;
   return (
-    <Stack css={composerStyles.root} data-workbench-composer="">
-      <Box className="ps-chat-composer__workspace" css={composerStyles.workspace}>
+    <div className="ps-chat-composer__root" data-workbench-composer="">
+      <div className="ps-chat-composer__workspace" data-workspace={hasWorkspaceHub || undefined}>
         {(workspaceHub || activity) && (
           <div className="pstdio-flex" style={{ alignItems: "center", minWidth: 0 }}>
             <div style={{ flex: "1", minWidth: 0 }}>{workspaceHub}</div>
@@ -124,16 +119,19 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
               onMove={onQueuedFollowUpMove}
             />
             {editing && (
-              <Box css={styles.draft} asChild>
-                <button type="button" onClick={queuedComposer.selectDraft} aria-label="Edit saved draft">
-                  {queuedComposer.draftValue || "Saved draft · select to edit"}
-                </button>
-              </Box>
+              <button
+                className="pstdio-queued-draft"
+                type="button"
+                onClick={queuedComposer.selectDraft}
+                aria-label="Edit saved draft"
+              >
+                {queuedComposer.draftValue || "Saved draft · select to edit"}
+              </button>
             )}
           </>
         )}
         {!editing && (!composerFallback || hasPendingResponse) && editor}
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };

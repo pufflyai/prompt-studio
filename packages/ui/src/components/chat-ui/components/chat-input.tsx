@@ -1,7 +1,5 @@
-import { Box, Flex, Text, useSlotRecipe } from "@chakra-ui/react";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
-import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { type PromptCommand, PromptEditor } from "../../rich-text";
 import type { PromptSelectionSnapshot } from "../../rich-text/prompt-input/plugins/preserve-selection-plugin";
 import { createSerializedPromptState } from "../utils/editor-state";
@@ -13,13 +11,13 @@ import {
 import { createAttachmentEventHandlers, DEFAULT_TEXT_ATTACHMENT_PASTE_LINE_THRESHOLD } from "./chat-input-attachments";
 import type { ChatInputQuestionPrompt, ChatInputQuestionResponse } from "./chat-input-question-prompt";
 import { ChatInputToolbar } from "./chat-input-toolbar";
-import { COMPOSER_CONTROL_HEIGHT } from "./composer-constants";
 import { type ComposerDecision, submitComposerResponse } from "./composer-decision";
 import { ComposerTakeover } from "./composer-takeover";
 import { useComposerFocus } from "./use-chat-input-focus";
 import { useChatInputHistory } from "./use-chat-input-history";
 import { useChatInputText } from "./use-chat-input-text";
 import { useComposerRequest } from "./use-composer-request";
+import "./chat-composer.css";
 
 export interface ChatInputProps {
   /**
@@ -74,11 +72,7 @@ const ChatInputPlaceholder = (props: { placeholder?: string }) => {
   const { placeholder } = props;
   if (!placeholder) return null;
 
-  return (
-    <Text textStyle="label/M/regular" color="fg.subtle" pointerEvents="none" position="absolute" top="0">
-      {placeholder}
-    </Text>
-  );
+  return <span className="pstdio-composer-placeholder">{placeholder}</span>;
 };
 
 export const ChatInput = (props: ChatInputProps) => {
@@ -122,7 +116,6 @@ export const ChatInput = (props: ChatInputProps) => {
   const showDraftWithQuestion = request?.kind === "question" && keepDraftVisibleForQuestion;
   const occupied = Boolean(request) && !showDraftWithQuestion;
 
-  const styles = useSlotRecipe({ recipe: chatComposerRecipe })({ attachedToTop });
   const [submitting, setSubmitting] = useState(false);
   const { editorKey, editorState, remountEditor, setEditorState, setText, text } = useChatInputText(defaultState);
   const focus = useComposerFocus(autoFocus, focusSignal);
@@ -204,16 +197,15 @@ export const ChatInput = (props: ChatInputProps) => {
   });
 
   return (
-    <Box
+    // biome-ignore lint/a11y/noStaticElementInteractions: Clicking the surrounding space focuses the editor.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Keyboard users can focus the editor directly.
+    <div
       className="ps-chat-composer__input"
-      css={styles.input}
+      data-attached-to-top={attachedToTop || undefined}
       {...(!occupied && !showDraftWithQuestion ? attachmentEventHandlers : {})}
       onClick={handleContainerClick}
     >
-      <div
-        className="pstdio-flex"
-        style={{ flexDirection: "column", color: "var(--ui-foreground)", gap: "var(--pstdio-space-md)" }}
-      >
+      <div className="pstdio-composer-input-content">
         <ComposerTakeover
           request={request}
           question={questionPrompt}
@@ -232,14 +224,14 @@ export const ChatInput = (props: ChatInputProps) => {
           }
         />
         {/* Keep the editor mounted so a takeover preserves selection, composition and undo history. */}
-        <Box display={occupied ? "none" : undefined} {...(showDraftWithQuestion ? attachmentEventHandlers : {})}>
+        <div hidden={occupied} {...(showDraftWithQuestion ? attachmentEventHandlers : {})}>
           {attachmentList ? <div style={{ marginBottom: "var(--pstdio-space-md)" }}>{attachmentList}</div> : null}
           <ScrollArea
             showHorizontalScrollbar={false}
             contentProps={{ style: { paddingInlineEnd: "var(--pstdio-space-2xs)" } }}
             style={{ maxHeight: "10rem" }}
           >
-            <Flex ref={editorContainer} minH={COMPOSER_CONTROL_HEIGHT} align="center">
+            <div ref={editorContainer} className="pstdio-composer-editor">
               <PromptEditor
                 key={editorKey}
                 ref={history.editorRef}
@@ -260,9 +252,9 @@ export const ChatInput = (props: ChatInputProps) => {
                 onSubmit={() => runAction(resolveChatInputKeyboardAction(actionState))}
                 commands={commands}
               />
-            </Flex>
+            </div>
           </ScrollArea>
-        </Box>
+        </div>
         {!occupied ? (
           <ChatInputToolbar
             actions={
@@ -284,6 +276,6 @@ export const ChatInput = (props: ChatInputProps) => {
           />
         ) : null}
       </div>
-    </Box>
+    </div>
   );
 };

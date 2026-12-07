@@ -1,11 +1,10 @@
-import { Box, Button, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import { Cat, GitBranch, Paperclip } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { AttachmentList } from "../../components/chat-ui/components/attachment-list";
 import { ChatInput } from "../../components/chat-ui/components/chat-input";
 import { ChatWorkspaceHub } from "../../components/chat-ui/components/workspace-hub";
 import { createSerializedPromptState } from "../../components/chat-ui/utils/editor-state";
-import { chatComposerRecipe } from "../../theme/recipes/chat-composer";
 
 interface ContributionProps {
   showBounds: boolean;
@@ -54,7 +53,6 @@ export const SessionContributions = (props: ContributionProps) => {
   const [receipt, setReceipt] = useState("");
   const [recoveredStatus, setRecoveredStatus] = useState<string | null>(null);
   const status = recoveredStatus === props.status ? "ready" : props.status;
-  const styles = useSlotRecipe({ recipe: chatComposerRecipe })({ workspace: workspaces || footer });
   const progress = petProgress(time, reducedMotion);
   const saved = context === "saved";
 
@@ -79,7 +77,7 @@ export const SessionContributions = (props: ContributionProps) => {
         </div>
       </div>
 
-      <Stack css={styles.root}>
+      <div className="ps-chat-composer__root">
         {pet && (
           <Point name="chat.input.top" shape="transparent surface" visible={showBounds}>
             <Box height="10" pointerEvents="none" aria-hidden="true" overflow="hidden">
@@ -93,7 +91,7 @@ export const SessionContributions = (props: ContributionProps) => {
           </Point>
         )}
 
-        <Box className="ps-chat-composer__workspace" css={styles.workspace}>
+        <div className="ps-chat-composer__workspace" data-workspace={workspaces || footer || undefined}>
           <div style={{ display: workspaces ? undefined : "none" }}>
             <Point name="chat.workspace.content" shape="full-width block" visible={showBounds}>
               <ChatWorkspaceHub
@@ -207,8 +205,8 @@ export const SessionContributions = (props: ContributionProps) => {
               </div>
             </Point>
           </div>
-        </Box>
-      </Stack>
+        </div>
+      </div>
 
       <Text textStyle="label/XS/regular" color="fg.muted" aria-live="polite">
         {receipt || "All actions use local sample state. Files and Send remain core controls."}

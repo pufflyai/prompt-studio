@@ -1,4 +1,4 @@
-import { Box, Button, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { createSerializedPromptState } from "../utils/editor-state";
 import { ChatInput } from "./chat-input";
 import type { ChatPanelComposerProps } from "./chat-panel-composer";
@@ -36,7 +36,8 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
   const { editing, hasQueuedFollowUps } = props;
   const actionLabel = queuedComposer.createNew ? "Create new queue item" : "Update";
   return (
-    <Box
+    // biome-ignore lint/a11y/noStaticElementInteractions: Escape cancels editing when a child control has focus.
+    <div
       onKeyDown={(event) => {
         if (
           event.key !== "Escape" ||
@@ -71,8 +72,8 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
         submitActions={
           editing ? (
             <Button
-              size="xs"
-              variant="ghost"
+              data-size="xs"
+              data-variant="ghost"
               onClick={queuedComposer.discard}
               disabled={queuedComposer.updating || inputDisabled}
             >
@@ -102,7 +103,7 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
         commands={chatInputCommands}
       />
       <QueuedComposerNotice queuedComposer={queuedComposer} editing={editing} />
-    </Box>
+    </div>
   );
 };
 
@@ -117,14 +118,12 @@ const QueuedComposerNotice = (props: Pick<QueuedComposerInputProps, "queuedCompo
   if (!notice) return null;
   const failure = Boolean(queuedComposer.error || stale);
   return (
-    <Text
-      mt="2xs"
-      color={failure ? "fg.error" : "fg.muted"}
-      textStyle="label/S/regular"
-      role={failure ? "alert" : "status"}
-      aria-label="Queued edit notice"
+    <p
+      className="pstdio-composer-queue-notice"
+      data-error={failure || undefined}
+      {...{ role: failure ? "alert" : "status", "aria-label": "Queued edit notice" }}
     >
       {notice}
-    </Text>
+    </p>
   );
 };

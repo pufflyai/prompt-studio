@@ -29,7 +29,6 @@ import { popoverRecipe } from "./recipes/popover";
 import { popoverHeaderRecipe } from "./recipes/popover-header";
 import { progressButtonSlotRecipe } from "./recipes/progress-button";
 import { progressCircleSlotRecipe } from "./recipes/progress-circle";
-import { queuedFollowUpRecipe } from "./recipes/queued-follow-up";
 import { skeletonRecipe } from "./recipes/skeleton";
 import { statusBarSlotRecipe } from "./recipes/status-bar";
 import { stickyUserMessageRecipe } from "./recipes/sticky-user-message";
@@ -100,7 +99,6 @@ const config = defineConfig({
       statusBar: statusBarSlotRecipe,
       chart: chartRecipe,
       stickyUserMessage: stickyUserMessageRecipe,
-      queuedFollowUp: queuedFollowUpRecipe,
       tag: tagSlotRecipe,
       windowTitleBar: windowTitleBarRecipe,
       windowTabs: windowTabsRecipe,

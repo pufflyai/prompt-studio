@@ -1,9 +1,8 @@
-import { Box, HStack, IconButton, Text, useSlotRecipe } from "@chakra-ui/react";
 import { useDraggable } from "@dnd-kit/core";
+import { Button } from "@ui-sdk/react/button";
 import { GripVertical, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { DropIndicator } from "@/components/primitives/drop-indicator";
-import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { QueuedFollowUp } from "./message-types";
 import { QueueDropZone } from "./queued-follow-up-drag";
 
@@ -33,12 +32,12 @@ const QueuedFollowUpText = (props: {
   ].filter(Boolean);
   return (
     <>
-      <Text lineClamp={2}>{item.prompt}</Text>
-      <Text color="fg.muted" textStyle="label/XS" lineClamp={1}>
+      <span className="pstdio-queued-prompt">{item.prompt}</span>
+      <span className="pstdio-queued-details">
         {destination === "combine"
           ? (unavailableReason ?? "Release to combine")
           : details.join(" · ") || "Saved request"}
-      </Text>
+      </span>
     </>
   );
 };
@@ -46,7 +45,6 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
   const { item, index, editor, source, destination, unavailableReason, editing, readOnly, onEdit, onRemove } = props;
   const disabled = Boolean(readOnly || item.sending || item.steeringDelivery);
   const drag = useDraggable({ id: item.id, data: { item }, disabled });
-  const styles = useSlotRecipe({ recipe: queuedFollowUpRecipe })();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const exit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -61,13 +59,14 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
   };
   const compact = !editor;
   return (
-    <Box
-      className="group"
+    // biome-ignore lint/a11y/noStaticElementInteractions: The row extends pointer access to its Edit button.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: The Edit button is reachable by keyboard.
+    <div
+      className="group pstdio-queued-row"
       ref={(node: HTMLDivElement | null) => {
         drag.setNodeRef(node);
         row.current = node;
       }}
-      css={styles.row}
       data-drag-source={source}
       data-combine-target={destination === "combine" && !unavailableReason}
       data-queued-follow-up-id={item.id}
@@ -89,59 +88,58 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
       }}
     >
       {readOnly ? null : (
-        <IconButton
+        <Button
           ref={drag.setActivatorNodeRef}
           {...drag.listeners}
           {...drag.attributes}
           aria-label={`Drag queued follow-up ${index + 1}`}
-          size="2xs"
-          variant="ghost"
-          css={styles.handle}
+          data-size="2xs"
+          data-variant="ghost"
+          className="pstdio-queued-handle"
           disabled={disabled}
           onClick={(event) => event.stopPropagation()}
         >
           <GripVertical size={14} />
-        </IconButton>
+        </Button>
       )}
       <div className="pstdio-stack" style={{ flex: "1", minWidth: 0, gap: "var(--pstdio-space-xs)" }}>
         {editor ??
           (readOnly ? (
-            <Box css={styles.content} data-read-only>
+            <div className="pstdio-queued-content" data-read-only>
               <QueuedFollowUpText item={item} destination={destination} unavailableReason={unavailableReason} />
-            </Box>
+            </div>
           ) : (
-            <Box asChild css={styles.content}>
-              <button
-                type="button"
-                disabled={item.sending || !onEdit}
-                aria-label={`Edit queued message: ${item.prompt}`}
-                onClick={() => onEdit?.(item)}
-              >
-                <QueuedFollowUpText item={item} destination={destination} unavailableReason={unavailableReason} />
-              </button>
-            </Box>
+            <button
+              className="pstdio-queued-content"
+              type="button"
+              disabled={item.sending || !onEdit}
+              aria-label={`Edit queued message: ${item.prompt}`}
+              onClick={() => onEdit?.(item)}
+            >
+              <QueuedFollowUpText item={item} destination={destination} unavailableReason={unavailableReason} />
+            </button>
           ))}
       </div>
       {onRemove && !editor && !disabled ? (
-        <HStack css={styles.actions} data-visible={hovered || focused || editing}>
-          <IconButton
+        <div className="pstdio-queued-actions" data-visible={hovered || focused || editing}>
+          <Button
             aria-label="Remove queued follow-up"
-            size="2xs"
-            variant="destructive-ghost"
+            data-size="2xs"
+            data-variant="destructive-ghost"
             onClick={(event) => {
               event.stopPropagation();
               onRemove(item.id);
             }}
           >
             <Trash2 size={14} />
-          </IconButton>
-        </HStack>
+          </Button>
+        </div>
       ) : null}
       <QueueDropZone item={item} index={index} kind="before" />
       <QueueDropZone item={item} index={index} kind="combine" />
       <QueueDropZone item={item} index={index} kind="after" />
       {destination === "before" ? <DropIndicator style={{ top: 0 }} /> : null}
       {destination === "after" ? <DropIndicator style={{ bottom: 0 }} /> : null}
-    </Box>
+    </div>
   );
 };

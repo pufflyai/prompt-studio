@@ -1,4 +1,4 @@
-import { Button } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { Check } from "lucide-react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import {
@@ -42,9 +42,9 @@ export const QuestionStepTab = (props: QuestionStepTabProps) => {
         aria-label={`${question.question} (${stepStateLabel})`}
         aria-selected={isActive}
         aria-controls={`question-step-panel-${question.id}`}
-        size="xs"
-        variant={tabVariant}
-        minW="8"
+        data-size="xs"
+        data-variant={tabVariant}
+        className="pstdio-composer-question-step"
         onClick={() => onSelectStep(questionIndex)}
       >
         {isAnswered ? <Check aria-hidden="true" /> : questionIndex + 1}

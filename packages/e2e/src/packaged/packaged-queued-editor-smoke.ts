@@ -47,7 +47,7 @@ export const expectPackagedQueuedEditorCancellation = async (
       "color",
       await remove.evaluate((element) => {
         const reference = document.createElement("span");
-        reference.style.color = "var(--chakra-colors-fg-error)";
+        reference.style.color = "var(--ui-destructive)";
         element.append(reference);
         const color = getComputedStyle(reference).color;
         reference.remove();

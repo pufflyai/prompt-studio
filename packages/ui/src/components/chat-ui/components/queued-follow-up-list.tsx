@@ -1,4 +1,3 @@
-import { Box, useSlotRecipe } from "@chakra-ui/react";
 import {
   DndContext,
   KeyboardSensor,
@@ -12,11 +11,11 @@ import { Fragment, type ReactNode, useState } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ScrollArea } from "@/components/primitives/scroll-area";
-import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { QueuedFollowUp } from "./message-types";
 import { QueueSendNow, queueKeyboardCoordinates } from "./queued-follow-up-drag";
 import type { QueuedFollowUpMoveDirection } from "./queued-follow-up-list-state";
 import { QueuedFollowUpRow } from "./queued-follow-up-row";
+import "./queued-follow-up.css";
 
 interface QueuedFollowUpListProps {
   items: QueuedFollowUp[];
@@ -57,7 +56,6 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
     onSteer,
     onCombine,
   } = props;
-  const styles = useSlotRecipe({ recipe: queuedFollowUpRecipe })();
   const [keyboardTarget, setKeyboardTarget] = useState<string | number | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -150,9 +148,8 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
           .finally(() => setPending(false));
       }}
     >
-      <Box
-        position="relative"
-        css={styles.root}
+      <div
+        className="pstdio-queued-list"
         data-send-now-visible={showSendNow}
         data-read-only={readOnly || undefined}
         aria-busy={pending}
@@ -186,7 +183,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
             <AlertMessage compact status="error" title={error} onClose={() => setError(null)} />
           </ActionErrorSlot>
         ) : null}
-      </Box>
+      </div>
     </DndContext>
   );
 };
@@ -198,10 +195,9 @@ const getRetainedEditorIndex = (items: QueuedFollowUp[], position = Number.POSIT
 
 const RetainedEditor = (props: { children: ReactNode }) => {
   const { children } = props;
-  const styles = useSlotRecipe({ recipe: queuedFollowUpRecipe })();
   return (
-    <Box css={styles.row}>
+    <div className="pstdio-queued-row">
       <div style={{ flex: "1", minWidth: 0 }}>{children}</div>
-    </Box>
+    </div>
   );
 };

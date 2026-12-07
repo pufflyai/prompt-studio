@@ -1,4 +1,3 @@
-import { HStack, Stack } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import {
   type ChatInputQuestion,
@@ -70,7 +69,7 @@ const QuestionPromptStepper = (props: QuestionPromptStepperProps) => {
       }}
     >
       {hasMultipleQuestions ? (
-        <HStack role="tablist" aria-label="Question steps" gap="1" minWidth="0">
+        <div className="pstdio-composer-question-steps" role="tablist" aria-label="Question steps">
           {questions.map((question, questionIndex) => (
             <QuestionStepTab
               key={question.id}
@@ -82,15 +81,15 @@ const QuestionPromptStepper = (props: QuestionPromptStepperProps) => {
               onSelectStep={selectStep}
             />
           ))}
-        </HStack>
+        </div>
       ) : null}
-      <Stack
+      <div
         ref={questionPanelRef}
         tabIndex={-1}
         id={`question-step-panel-${activeQuestion.id}`}
-        role={hasMultipleQuestions ? "tabpanel" : undefined}
-        aria-labelledby={hasMultipleQuestions ? `question-step-tab-${activeQuestion.id}` : undefined}
-        gap="0"
+        {...(hasMultipleQuestions
+          ? { role: "tabpanel", "aria-labelledby": `question-step-tab-${activeQuestion.id}` }
+          : {})}
       >
         <QuestionFormBlockView
           questions={[activeQuestion]}
@@ -120,7 +119,7 @@ const QuestionPromptStepper = (props: QuestionPromptStepperProps) => {
             onCustomAnswerChange(questionPrompt.questions[renderQuestionIndex], renderQuestionIndex, answer);
           }}
         />
-      </Stack>
+      </div>
     </div>
   );
 };

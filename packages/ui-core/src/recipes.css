@@ -277,6 +277,21 @@
   }
 }
 
+:where([data-pstdio-theme]) [data-slot="button"][data-variant="destructive-ghost"] {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--pstdio-fg-disabled);
+}
+
+:where([data-pstdio-theme])
+  :is(
+    .group:hover [data-slot="button"],
+    [data-slot="button"]:is(:hover, :focus-visible, :active)
+  )[data-variant="destructive-ghost"]:not([data-disabled], [disabled]) {
+  background-color: var(--pstdio-bg-error);
+  color: var(--ui-destructive);
+}
+
 :where([data-pstdio-theme]) [role="menuitem"][data-destructive]:is(:hover, [data-highlighted]):not([data-disabled]) {
   background-color: var(--pstdio-bg-error);
   color: var(--ui-destructive);

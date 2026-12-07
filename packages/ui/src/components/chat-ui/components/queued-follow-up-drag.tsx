@@ -1,7 +1,5 @@
-import { Box, useSlotRecipe } from "@chakra-ui/react";
 import { type KeyboardCoordinateGetter, useDroppable } from "@dnd-kit/core";
 import { ArrowUp } from "lucide-react";
-import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { QueuedFollowUp } from "./message-types";
 
 export const queueKeyboardCoordinates = (
@@ -41,19 +39,17 @@ export const QueueDropZone = (props: { item: QueuedFollowUp; index: number; kind
     combine: { top: "25%", height: "50%" },
     after: { bottom: "0", height: "25%" },
   }[kind];
-  return <Box ref={drop.setNodeRef} position="absolute" insetX="0" pointerEvents="none" {...position} />;
+  return <div ref={drop.setNodeRef} className="pstdio-queued-drop-zone" style={position} />;
 };
 
 export const QueueSendNow = (props: { visible: boolean; targeted: boolean; reason?: string | null }) => {
   const { visible, targeted, reason } = props;
   const drop = useDroppable({ id: "queue-send-now", disabled: !visible, data: { kind: "steer", order: -1 } });
-  const styles = useSlotRecipe({ recipe: queuedFollowUpRecipe })();
   if (!visible) return null;
   return (
-    <Box ref={drop.setNodeRef} css={styles.sendNowHit}>
-      <Box
-        css={styles.sendNow}
-        bottom="0"
+    <div ref={drop.setNodeRef} className="pstdio-queued-send-hit">
+      <div
+        className="pstdio-queued-send-now"
         title={reason ?? undefined}
         aria-disabled={Boolean(reason)}
         data-targeted={targeted && !reason}
@@ -61,7 +57,7 @@ export const QueueSendNow = (props: { visible: boolean; targeted: boolean; reaso
       >
         <ArrowUp size={14} />
         <p>{"drop here to send now"}</p>
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 };
