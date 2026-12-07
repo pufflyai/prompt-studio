@@ -1,0 +1,30 @@
+.pstdio-board-display-menu[data-slot="popover-content"] {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(18.75rem, calc(100dvw - 2rem));
+  gap: var(--pstdio-border-width);
+  padding: var(--pstdio-space-xs);
+}
+
+.pstdio-board-display-label {
+  padding: var(--pstdio-space-xs) var(--pstdio-space-xs) var(--pstdio-space-2xs);
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-caption);
+  font-weight: var(--pstdio-font-medium);
+}
+
+.pstdio-board-display-mode {
+  display: flex;
+  gap: var(--pstdio-space-2xs);
+  padding: var(--pstdio-space-2xs);
+  border-radius: var(--ui-radius);
+  background: var(--pstdio-surface-subtle);
+}
+
+.pstdio-board-display-mode > button {
+  flex: 1;
+}
+
+.pstdio-board-display-menu button[aria-pressed="true"] {
+  background: var(--pstdio-surface-selected);
+}

@@ -1,4 +1,4 @@
-import { Button, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { Plus } from "lucide-react";
 import { DisplayMenuSelect } from "./display-menu-select";
 import type { MenuOption } from "./kanban-renderer-helpers";
@@ -49,16 +49,14 @@ export const ResourceListGroupingControls = (props: ResourceListGroupingControls
       ))}
       {next ? (
         <Button
-          size="xs"
-          variant="ghost"
-          width="full"
-          justifyContent="flex-start"
-          gap="xs"
-          color="fg.muted"
+          data-size="xs"
+          data-variant="ghost"
+          className="pstdio-display-menu-option"
+          style={{ color: "var(--ui-muted-foreground)" }}
           onClick={() => onSubGroupingsChange([...levels, next.value])}
         >
-          <Plus size={12} />
-          <Text textStyle="label/S/regular">Add {subGroupingLabel(levels.length).toLowerCase()}</Text>
+          <Plus size={12} aria-hidden />
+          <span>Add {subGroupingLabel(levels.length).toLowerCase()}</span>
         </Button>
       ) : null}
     </>
