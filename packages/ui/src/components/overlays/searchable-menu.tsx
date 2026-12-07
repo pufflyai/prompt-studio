@@ -1,18 +1,8 @@
-import {
-  createMenuController,
-  Menu,
-  MenuContent,
-  MenuItem,
-  MenuRadioGroup,
-  MenuSeparator,
-  MenuTrigger,
-} from "@ui-sdk/react/menu";
+import { createMenuController, Menu, MenuContent, MenuItem, MenuRadioGroup, MenuSeparator } from "@ui-sdk/react/menu";
 import { ChevronDown } from "lucide-react";
 import {
   type ComponentProps,
-  cloneElement,
   type ElementType,
-  isValidElement,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -22,12 +12,11 @@ import {
 import { Header } from "@/components/layout/header";
 import { ListRow } from "@/components/list-row/list-row";
 import { ScrollArea } from "@/components/primitives/scroll-area";
-import { Tooltip, type TooltipProps } from "@/components/primitives/tooltip";
 import { useLegacyDialogEscape } from "@/utils/legacy-dialog-escape";
 import { useScopedOpen } from "@/utils/use-scoped-open";
 import { SearchableMenuInput } from "./searchable-menu-input";
 import { SearchableMenuRow } from "./searchable-menu-row";
-import { TriggerTooltip } from "./trigger-tooltip";
+import { SearchableMenuTrigger } from "./searchable-menu-trigger";
 import { useSearchableMenuContainer } from "./use-searchable-menu-container";
 import "./searchable-menu.css";
 
@@ -157,27 +146,6 @@ const emptyStateForMenu = (content: ReactNode) =>
 
 const menuSizing = (fixed: boolean, maxHeight: string) =>
   fixed ? { content: { height: "22rem" }, list: { flex: "1" } } : { content: {}, list: { maxHeight } };
-
-const SearchableMenuTrigger = ({ trigger, open }: { trigger: ReactNode; open?: boolean }) => {
-  const explicitTooltip = isValidElement<TooltipProps>(trigger) && trigger.type === Tooltip ? trigger : null;
-  const triggerContent = explicitTooltip?.props.children ?? trigger;
-  const menuTrigger = isValidElement<Pick<ComponentProps<typeof MenuTrigger>, "disabled" | "focusableWhenDisabled">>(
-    triggerContent,
-  ) ? (
-    <MenuTrigger
-      render={triggerContent}
-      disabled={triggerContent.props.disabled}
-      focusableWhenDisabled={triggerContent.props.focusableWhenDisabled}
-    />
-  ) : (
-    <MenuTrigger>{triggerContent}</MenuTrigger>
-  );
-  return explicitTooltip ? (
-    cloneElement(explicitTooltip, { disabled: explicitTooltip.props.disabled || open, children: menuTrigger })
-  ) : (
-    <TriggerTooltip disabled={Boolean(open)}>{menuTrigger}</TriggerTooltip>
-  );
-};
 
 interface SearchableMenuRowsProps<T extends SearchableMenuItem> {
   items: T[];
