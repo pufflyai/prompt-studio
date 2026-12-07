@@ -150,7 +150,7 @@ export const FileListPanel = (props: FileListPanelProps) => {
           />
         ) : (
           <div style={{ paddingInline: "var(--pstdio-space-md)", paddingBlock: "var(--pstdio-space-md)" }}>
-            <EmptyState title={emptyTitle} size="sm" textAlign="left" alignItems="flex-start" />
+            <EmptyState title={emptyTitle} size="sm" style={{ textAlign: "start", alignItems: "flex-start" }} />
           </div>
         )}
       </ScrollArea>

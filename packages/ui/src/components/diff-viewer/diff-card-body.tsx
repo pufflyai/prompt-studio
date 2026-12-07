@@ -199,7 +199,7 @@ const LargeDiffPlaceholder = (props: LargeDiffPlaceholderProps) => {
         backgroundColor: "var(--ui-background)",
       }}
     >
-      <EmptyState title="Large diffs are hidden by default" paddingY="sm">
+      <EmptyState title="Large diffs are hidden by default" style={{ paddingBlock: "var(--pstdio-space-sm)" }}>
         {onShowFullDiff ? (
           <Button size="xs" variant="outline" aria-label={`Render full diff for ${filePath}`} onClick={onShowFullDiff}>
             Show full diff
@@ -227,7 +227,7 @@ const BinaryDiffPlaceholder = (props: BinaryDiffPlaceholderProps) => {
         backgroundColor: "var(--ui-background)",
       }}
     >
-      <EmptyState title={title} paddingY="sm" />
+      <EmptyState title={title} style={{ paddingBlock: "var(--pstdio-space-sm)" }} />
     </div>
   );
 };

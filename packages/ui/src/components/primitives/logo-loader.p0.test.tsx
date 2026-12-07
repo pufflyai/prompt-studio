@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { LogoLoader } from "./logo-loader";
 import { logoAtRest, logoPath } from "./logo-loader-motion";
@@ -30,12 +29,9 @@ test("the mounted logo stops and resumes when the reduced motion preference chan
   let renderer: ReactTestRenderer | undefined;
   try {
     await act(async () => {
-      renderer = create(
-        <ChakraProvider value={defaultSystem}>
-          <LogoLoader />
-        </ChakraProvider>,
-        { createNodeMock: () => ({ setAttribute: (key: string, value: string) => attributes.set(key, value) }) },
-      );
+      renderer = create(<LogoLoader />, {
+        createNodeMock: () => ({ setAttribute: (key: string, value: string) => attributes.set(key, value) }),
+      });
     });
     expect(frames.size).toBe(1);
     const [id, tick] = [...frames][0]!;

@@ -59,7 +59,7 @@ const KanbanRendererEmptyState = (props: KanbanRendererEmptyStateProps) => {
     return height ? <Box height={height}>{emptyState}</Box> : emptyState;
   }
 
-  return <EmptyState title={title} description={description} height={height} />;
+  return <EmptyState title={title} description={description} style={{ height }} />;
 };
 
 export const KanbanRendererContent = (props: KanbanRendererContentProps) => {

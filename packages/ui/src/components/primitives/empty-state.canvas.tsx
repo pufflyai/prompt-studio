@@ -55,8 +55,7 @@ const Compact = {
   args: {
     title: "This folder is empty.",
     size: "sm",
-    textAlign: "left",
-    alignItems: "flex-start",
+    style: { textAlign: "start", alignItems: "flex-start" } as const,
     icon: <Icon as={Folder} boxSize="20px" color="fg.muted" />,
   },
   render: (args: EmptyStateProps) => (

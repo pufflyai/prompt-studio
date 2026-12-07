@@ -60,7 +60,9 @@ export function TimelineSettings({ host }: { host: GuestHost }) {
                   onActivate={() => setEditor({ kind: "deadline", deadline })}
                 />
               ))}
-              {value.deadlines.length ? null : <EmptyState title="No milestones" size="sm" py="sm" />}
+              {value.deadlines.length ? null : (
+                <EmptyState title="No milestones" size="sm" style={{ paddingBlock: "var(--pstdio-space-sm)" }} />
+              )}
               <ListRow
                 variant="full-width"
                 role="button"

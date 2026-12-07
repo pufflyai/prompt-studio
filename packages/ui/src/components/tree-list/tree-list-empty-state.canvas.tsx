@@ -20,9 +20,7 @@ const sections: TreeListSection[] = [
         description="Create a workspace to start implementation."
         icon={<GitBranch size={16} />}
         size="sm"
-        px="sm"
-        py="md"
-        minH="6rem"
+        style={{ paddingInline: "var(--pstdio-space-sm)", paddingBlock: "var(--pstdio-space-md)", minHeight: "6rem" }}
       />
     ),
     nodes: [],

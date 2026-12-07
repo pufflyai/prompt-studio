@@ -79,8 +79,7 @@ export const FileRendererContentView = (props: FileRendererContentViewProps) => 
       >
         {positionNotice}
         <EmptyState
-          flex="1"
-          minH="0"
+          style={{ flex: 1, minHeight: 0 }}
           title={content.emptyState?.title ?? "Select a file"}
           description={content.emptyState?.description}
         />

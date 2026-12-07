@@ -1,8 +1,7 @@
-import { chakra, type HTMLChakraProps } from "@chakra-ui/react";
-import { useEffect, useRef } from "react";
+import { type ComponentPropsWithRef, useEffect, useRef } from "react";
 import { logoAtRest, logoLoaderFrameAt, logoPath } from "./logo-loader-motion";
 
-export type LogoLoaderProps = HTMLChakraProps<"svg">;
+export type LogoLoaderProps = ComponentPropsWithRef<"svg">;
 
 const pose = (element: SVGPathElement, frame: ReturnType<typeof logoLoaderFrameAt>) => {
   element.setAttribute("d", logoPath(frame));
@@ -11,7 +10,7 @@ const pose = (element: SVGPathElement, frame: ReturnType<typeof logoLoaderFrameA
 
 /** The Prompt Studio mark as a loading indicator: the ring tumbles inside the turning square. */
 export const LogoLoader = (props: LogoLoaderProps) => {
-  const { boxSize = "8", color = "fg.muted", ...rest } = props;
+  const { width = 32, height = width, style, ...rest } = props;
   const path = useRef<SVGPathElement>(null);
   useEffect(() => {
     const element = path.current;
@@ -47,8 +46,16 @@ export const LogoLoader = (props: LogoLoaderProps) => {
     };
   }, []);
   return (
-    <chakra.svg viewBox="0 0 26 26" overflow="visible" aria-hidden="true" boxSize={boxSize} color={color} {...rest}>
+    <svg
+      viewBox="0 0 26 26"
+      overflow="visible"
+      aria-hidden="true"
+      width={width}
+      height={height}
+      style={{ color: "var(--ui-muted-foreground)", ...style }}
+      {...rest}
+    >
       <path ref={path} d={logoPath(logoAtRest)} fill="currentColor" fillRule="evenodd" />
-    </chakra.svg>
+    </svg>
   );
 };

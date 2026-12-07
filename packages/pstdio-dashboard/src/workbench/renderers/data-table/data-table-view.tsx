@@ -94,7 +94,11 @@ const emptyTablePlaceholder = (
   if (result.rows.length || result.page?.groups?.some((group) => group.field === grouping && group.count > 0) || search)
     return undefined;
   return (
-    <EmptyState h="full" title={contribution.emptyTitle ?? "No rows"} description={contribution.emptyDescription} />
+    <EmptyState
+      style={{ height: "100%" }}
+      title={contribution.emptyTitle ?? "No rows"}
+      description={contribution.emptyDescription}
+    />
   );
 };
 

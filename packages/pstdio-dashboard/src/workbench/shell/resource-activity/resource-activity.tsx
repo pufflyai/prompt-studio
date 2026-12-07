@@ -203,7 +203,9 @@ const ActivityEntries = (props: {
             </Activity.Comment>
           ),
         )}
-      {!controller.items.length && !controller.error && <EmptyState title="No activity yet" py="md" />}
+      {!controller.items.length && !controller.error && (
+        <EmptyState title="No activity yet" style={{ paddingBlock: "var(--pstdio-space-md)" }} />
+      )}
     </Activity.Feed>
   );
 };

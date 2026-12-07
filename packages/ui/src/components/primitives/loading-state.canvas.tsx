@@ -60,7 +60,7 @@ const Sizes = () => (
   >
     {["6", "8", "10", "12", "16"].map((size) => (
       <div className="pstdio-stack" key={size} style={{ alignItems: "center", gap: "var(--pstdio-space-md)" }}>
-        <LogoLoader boxSize={size} />
+        <LogoLoader width={Number(size) * 4} />
         <Text textStyle="label/XS/regular" color="fg.muted">
           {size}
         </Text>

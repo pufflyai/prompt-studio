@@ -268,7 +268,11 @@ export const ResourceActivityFeed = (props: ResourceActivityFeedProps) => {
   }
 
   if (items.length === 0) {
-    return <EmptyState title={emptyTitle} description={emptyDescription} {...rootProps} />;
+    return (
+      <Stack {...rootProps}>
+        <EmptyState title={emptyTitle} description={emptyDescription} />
+      </Stack>
+    );
   }
 
   return (

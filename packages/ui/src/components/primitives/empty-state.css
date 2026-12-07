@@ -1,0 +1,64 @@
+.pstdio-empty-state {
+  --pstdio-empty-title-size: 1.125rem;
+  --pstdio-empty-icon-size: 2.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  gap: 1.5rem;
+  padding: 3rem 2rem;
+  text-align: center;
+}
+
+.pstdio-empty-state[data-size="sm"] {
+  --pstdio-empty-title-size: 1rem;
+  --pstdio-empty-icon-size: 1.5rem;
+  gap: 1rem;
+  padding: 1.5rem 1rem;
+}
+
+.pstdio-empty-state[data-size="lg"] {
+  --pstdio-empty-title-size: 1.25rem;
+  --pstdio-empty-icon-size: 3.75rem;
+  gap: 2rem;
+  padding: 4rem 3rem;
+}
+
+.pstdio-empty-state-message {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.pstdio-empty-state-message > h3 {
+  margin: 0;
+  font-size: var(--pstdio-empty-title-size);
+  font-weight: normal;
+  line-height: 1.5;
+}
+
+.pstdio-empty-state-message > p {
+  margin: 0;
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-small);
+  line-height: 1.4;
+}
+
+.pstdio-empty-state-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pstdio-fg-disabled, var(--ui-muted-foreground));
+  font-size: var(--pstdio-empty-icon-size);
+}
+
+.pstdio-empty-state-indicator > :where(svg:not([width])) {
+  inline-size: 1em;
+  block-size: 1em;
+}
+
+.pstdio-loading-state {
+  flex: 1;
+  justify-content: center;
+  block-size: 100%;
+}

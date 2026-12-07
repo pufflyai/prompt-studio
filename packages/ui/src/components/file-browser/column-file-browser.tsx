@@ -161,7 +161,11 @@ export const ColumnFileBrowser = <T extends ColumnFileItem>(props: ColumnFileBro
                     height: "100%",
                   }}
                 >
-                  <EmptyState title={emptyLabel} size="sm" textAlign="left" alignItems="flex-start" height="100%">
+                  <EmptyState
+                    title={emptyLabel}
+                    size="sm"
+                    style={{ textAlign: "start", alignItems: "flex-start", height: "100%" }}
+                  >
                     {onUploadClick ? (
                       <Button size="sm" variant="outline" onClick={onUploadClick}>
                         Upload files

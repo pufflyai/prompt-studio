@@ -59,7 +59,7 @@ export const TreeViewBody = (props: TreeViewBodyProps) => {
   // Keep an empty-but-customizable tree right-clickable so a fully-hidden tree
   // can still be restored from the back-of-tree menu.
   if (sections.length === 0 && (backgroundContextActions?.length ?? 0) === 0 && !customizationAvailable) {
-    return <EmptyState minH="12rem" title="No tree items" />;
+    return <EmptyState style={{ minHeight: "12rem" }} title="No tree items" />;
   }
 
   return (

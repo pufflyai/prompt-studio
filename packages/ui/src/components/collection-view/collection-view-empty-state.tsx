@@ -12,7 +12,7 @@ export const CollectionViewEmptyState = (props: CollectionViewEmptyStateProps) =
   const { search, onClearSearch } = props;
   return (
     <EmptyState
-      h="full"
+      style={{ height: "100%" }}
       icon={<Icon as={SearchX} />}
       title={`No results for “${search.trim()}”`}
       description="Search looks at the titles and properties this view shows."

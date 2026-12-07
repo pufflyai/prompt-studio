@@ -20,7 +20,7 @@ export const DeferredDiffLoad = (props: DeferredDiffLoadProps) => {
         borderColor: "var(--pstdio-border-subtle)",
       }}
     >
-      <EmptyState title={title} paddingY="sm">
+      <EmptyState title={title} style={{ paddingBlock: "var(--pstdio-space-sm)" }}>
         {actionLabel ? (
           <Button size="xs" variant="outline" loading={isLoadingDiff} onClick={onAction}>
             {actionLabel}

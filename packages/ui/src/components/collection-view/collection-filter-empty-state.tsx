@@ -15,7 +15,7 @@ export const CollectionFilterEmptyState = (props: CollectionFilterEmptyStateProp
     <EmptyState
       role="status"
       size="sm"
-      flexShrink="0"
+      style={{ flexShrink: 0 }}
       icon={<Icon as={ListFilter} />}
       title="Nothing matches this view"
       description={`${ruleCount} filter ${ruleCount === 1 ? "rule hides" : "rules hide"} all ${hiddenCount} ${hiddenCount === 1 ? "item" : "items"}.`}
