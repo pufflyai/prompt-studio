@@ -1,0 +1,10 @@
+.pstdio-workspace-action-title {
+  margin: 0;
+  font-size: var(--pstdio-font-heading, 1rem);
+  font-weight: var(--pstdio-font-medium, 500);
+}
+
+.pstdio-workspace-provider-form {
+  display: flex;
+  flex-direction: column;
+}

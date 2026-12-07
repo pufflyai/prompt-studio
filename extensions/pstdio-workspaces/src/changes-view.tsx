@@ -1,5 +1,4 @@
 import "@pstdio/ui/style.css";
-import { Text } from "@chakra-ui/react";
 import {
   createWebviewClient,
   defineExtensionView,
@@ -92,9 +91,9 @@ const Changes = ({ client, host }: { client: Client; host: WebviewHostProps }) =
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100dvh", minHeight: 0, minWidth: 0 }}>
       {error && (
-        <Text role="alert" p="sm" color="fg.error">
+        <p role="alert" style={{ margin: 0, padding: "var(--pstdio-space-sm)", color: "var(--pstdio-fg-error)" }}>
           {String(error)}
-        </Text>
+        </p>
       )}
       <div style={{ flex: "1", minHeight: 0, position: "relative" }}>
         <div style={{ position: "absolute", inset: 0, display: "flex", minHeight: 0, minWidth: 0 }}>
@@ -120,9 +119,9 @@ const Changes = ({ client, host }: { client: Client; host: WebviewHostProps }) =
               })}
             />
           ) : (
-            <Text role="status" p="sm">
+            <p role="status" style={{ margin: 0, padding: "var(--pstdio-space-sm)" }}>
               Loading changes...
-            </Text>
+            </p>
           )}
         </div>
       </div>

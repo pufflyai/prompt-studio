@@ -1,4 +1,4 @@
-import { Button, type ButtonProps, Stack, Text } from "@chakra-ui/react";
+import "@ui-sdk/core/web.css";
 import type { ExtensionWorkspaceProvider } from "@pstdio/sdk/extensions";
 import { DialogFormFooter, handleDialogAcceptShortcut, ScrollArea } from "@pstdio/ui";
 import {
@@ -7,9 +7,11 @@ import {
   normalizeCommandParamValues,
   useCommandOptions,
 } from "@pstdio/ui/command-form";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { WorkspaceProviderFields } from "./provider-fields";
 import { workspaceProviderParamSchema } from "./provider-schema";
+import "./workspace-action.css";
 export type ExecuteOptions = (
   commandId: string,
   params: Record<string, unknown>,
@@ -44,7 +46,6 @@ export const ProviderForm = ({
     />
   );
 };
-// psTheme supplies these custom variants; published Chakra types list only built-ins.
 const ProviderParams = ({
   providers,
   provider,
@@ -77,11 +78,14 @@ const ProviderParams = ({
   const create = () =>
     submit(provider.id, normalizeCommandParamValues(schema, values)).catch((error) => setError(String(error)));
   return (
-    <Stack
-      gap="0"
+    <div
+      className="pstdio-workspace-provider-form"
       onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void create(), !busy && !validation)}
     >
-      <ScrollArea flex="1" minH="0" contentProps={{ px: "sm", py: "md" }}>
+      <ScrollArea
+        style={{ flex: 1, minHeight: 0 }}
+        contentProps={{ style: { padding: "var(--pstdio-space-md) var(--pstdio-space-sm)" } }}
+      >
         <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
           <WorkspaceProviderFields
             typeLabel="Workspace type"
@@ -95,28 +99,28 @@ const ProviderParams = ({
             onValueChange={setValue}
           />
           {error && (
-            <Text role="alert" color="fg.error">
+            <p role="alert" style={{ margin: 0, color: "var(--pstdio-fg-error)" }}>
               {error}
-            </Text>
+            </p>
           )}
         </div>
       </ScrollArea>
       <DialogFormFooter>
         <div style={{ display: "flex", alignItems: "center", gap: "calc(var(--ui-spacing) * 2)" }}>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+          <Button data-size="sm" data-variant="ghost" disabled={busy} onClick={onCancel}>
             Cancel
           </Button>
           <Button
-            size="sm"
-            variant={"primary" as ButtonProps["variant"]}
-            loading={busy}
-            disabled={Boolean(validation)}
-            onClick={() => void create()}
+            data-size="sm"
+            data-variant="solid"
+            aria-busy={busy || undefined}
+            disabled={busy || Boolean(validation)}
+            onClick={create}
           >
             Create workspace
           </Button>
         </div>
       </DialogFormFooter>
-    </Stack>
+    </div>
   );
 };

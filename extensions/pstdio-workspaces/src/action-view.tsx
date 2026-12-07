@@ -1,5 +1,4 @@
 import "@pstdio/ui/style.css";
-import { Button, type ButtonProps, Text } from "@chakra-ui/react";
 import {
   createWebviewClient,
   defineExtensionView,
@@ -10,6 +9,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { AlertMessage, ChakraProvider, psTheme, ScrollArea } from "@pstdio/ui";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
+import { Button } from "@ui-sdk/react/button";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./commands";
@@ -28,7 +28,6 @@ const actionTitle = (operation: string) =>
   })[operation] ?? "Workspace action";
 const selectedPath = (host: WebviewHostProps) =>
   typeof host.pageParams?.selected === "string" ? host.pageParams.selected : undefined;
-// psTheme supplies these custom variants; published Chakra types list only built-ins.
 const MutationForm = ({
   client,
   host,
@@ -73,12 +72,10 @@ const MutationForm = ({
         </p>
       )}
       <Button
-        variant={(operation === "rename" ? "primary" : "destructive") as ButtonProps["variant"]}
-        loading={busy}
-        disabled={operation === "rename" && !name.trim()}
-        onClick={() => {
-          void submit().catch(() => {});
-        }}
+        data-variant={operation === "rename" ? "solid" : "destructive"}
+        aria-busy={busy || undefined}
+        disabled={busy || (operation === "rename" && !name.trim())}
+        onClick={() => submit().catch(() => {})}
       >
         {operation === "rename" ? "Rename" : "Delete"}
       </Button>
@@ -149,9 +146,12 @@ const Action = ({
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 0, position: "relative" }}>
         {host.presentation !== "dialog" ? (
-          <Text textStyle="heading/M" px="lg" pt="lg">
+          <h2
+            className="pstdio-workspace-action-title"
+            style={{ padding: "var(--pstdio-space-lg) var(--pstdio-space-lg) 0" }}
+          >
             Create workspace
-          </Text>
+          </h2>
         ) : null}
         {error ? (
           <AlertMessage
@@ -185,7 +185,7 @@ const Action = ({
         <MutationForm client={client} host={host} data={data} operation={operation} busy={busy} run={run} />
       );
   return (
-    <ScrollArea h="full" w="full">
+    <ScrollArea style={{ height: "100%", width: "100%" }}>
       <div
         style={{
           display: "flex",
@@ -197,7 +197,9 @@ const Action = ({
           position: "relative",
         }}
       >
-        {host.presentation !== "dialog" ? <Text textStyle="heading/M">{actionTitle(operation)}</Text> : null}
+        {host.presentation !== "dialog" ? (
+          <h2 className="pstdio-workspace-action-title">{actionTitle(operation)}</h2>
+        ) : null}
         {error && (
           <AlertMessage
             size="sm"
@@ -214,7 +216,7 @@ const Action = ({
         )}
         {content}
         <Button
-          variant="ghost"
+          data-variant="ghost"
           disabled={busy}
           onClick={() => {
             void cancel().catch((error) => setError(String(error)));
