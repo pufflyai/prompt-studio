@@ -78,9 +78,11 @@ export const createFileProjectionIO = (input: {
   };
   const unchanged = async (path: string, expected: FileIdentity) =>
     sameFile((await source(path)) ?? absentFile, expected);
-  // Named by time and the folder's path, so a person can tell the copies apart.
+  // Named by time and the folder's own name, kept short so Git still opens it under the Windows path limit.
+  // The log records the full path; the random suffix keeps two moves in one millisecond apart.
   const keepGitFolder = async (path: string, mountPath: string) => {
-    const name = `${new Date().toISOString().replace(/[:.]/g, "-")}-${mountPath.replaceAll("/", "_").slice(-60)}`;
+    const folder = Array.from(mountPath.split("/").at(-1) ?? "").slice(0, 30).join("");
+    const name = `${new Date().toISOString().replace(/[:.]/g, "-")}-${folder}-${crypto.randomUUID().slice(0, 8)}`;
     const kept = await scratch.resolveForWrite(`.publishers/pstdio-shared-files/kept/${name}`);
     await mkdir(dirname(kept.operationPath), { recursive: true });
     await rename(path, kept.operationPath);
@@ -93,15 +95,16 @@ export const createFileProjectionIO = (input: {
   // Local-only entries never sync, so nothing else would ever remove them and the folder could not go.
   // They go only when nothing else remains. Git history may exist only on this device, so a `.git` is
   // never deleted: its folder moves to a local folder that never syncs, after the rebuildable entries go.
+  // Returns true when the folder was moved aside for its `.git`.
+  const clearLocalOnly = async (path: string, mountPath: string) => {
+    const names = await readdir(path);
+    if (names.length === 0 || !names.every(isLocalOnlyName)) return false;
+    const git = names.filter((name) => name.toLowerCase() === ".git");
+    for (const name of names) if (!git.includes(name)) await rm(join(path, name), { recursive: true, force: true });
+    return git.length > 0 && keepGitFolder(path, mountPath);
+  };
   const removeFolder = async (path: string, mountPath: string) => {
-    if ((await lstat(path)).isDirectory()) {
-      const names = await readdir(path);
-      if (names.length > 0 && names.every(isLocalOnlyName)) {
-        const git = names.filter((name) => name.toLowerCase() === ".git");
-        for (const name of names) if (!git.includes(name)) await rm(join(path, name), { recursive: true, force: true });
-        if (git.length > 0) return keepGitFolder(path, mountPath);
-      }
-    }
+    if ((await lstat(path)).isDirectory() && (await clearLocalOnly(path, mountPath))) return true;
     try {
       await rmdir(path);
       return true;

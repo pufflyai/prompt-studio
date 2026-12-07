@@ -372,7 +372,7 @@ test("dependency and version-control folders stay on this device instead of sync
   expect(existsSync(f.pathFor("documents/proj"))).toBe(false);
   const kept = f.pathFor(".publishers/pstdio-shared-files/kept");
   const [copy] = await readdir(kept);
-  expect(copy).toEndWith("-documents_proj_code");
+  expect(copy).toMatch(/-code-[0-9a-f]{8}$/);
   expect(await readdir(join(kept, copy!))).toEqual([".git"]);
   expect(await readFile(join(kept, copy!, ".git/HEAD"), "utf8")).toBe("ref: refs/heads/main");
   // The path is free again, so a file can take it.
