@@ -59,7 +59,17 @@ Inside the Prompt Studio repository, watch the extension while you change it:
 pst extensions dev ./.pstdio/extensions/extension-lab
 ```
 
-The dev command validates the repo extension in place when the running host owns this checkout. To check the dashboard, run the repository's isolated Docker stack with `bun run dev:isolated` from a repository checkout.
+The dev command validates the repo extension in place when the running host owns this checkout.
+
+The isolated Docker stack opens a separate sample project. To try the Lab there, run `bun run dev:isolated -- --name extension-dev`, then install the source into that project's repo extension folder:
+
+```sh
+docker exec -w /workspace/project extension-dev-prompt-studio-1 \
+  sh -c 'exec env PSTDIO_API_TOKEN="$PSTDIO_ISOLATED_API_TOKEN" /home/bun/.local/bin/pstdio "$@"' sh \
+  extensions add "<mounted-repo-path>/.pstdio/extensions/extension-lab" --force
+```
+
+Use the checkout's absolute path on macOS and Linux, or `/workspace/prompt-studio` on Windows. Use `extensions dev` with the same path to watch edits.
 
 The examples' layouts, data, and themes come from the workbench Showcase stories. Host contract fixtures, including the fake agent and the webview that fails on purpose, live in `packages/workbench-fixture`.
 

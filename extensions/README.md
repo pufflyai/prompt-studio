@@ -141,7 +141,8 @@ Use the watch command inside the running container, from its seeded project fold
 
 ```bash
 docker exec -it -w /workspace/project extension-dev-prompt-studio-1 \
-  /home/bun/.local/bin/pstdio extensions dev <mounted-repo-path>/.pstdio/extensions/extension-lab
+  sh -c 'exec env PSTDIO_API_TOKEN="$PSTDIO_ISOLATED_API_TOKEN" /home/bun/.local/bin/pstdio "$@"' sh \
+  extensions dev "<mounted-repo-path>/.pstdio/extensions/extension-lab"
 ```
 
 Replace `<mounted-repo-path>` with the checkout's absolute path on macOS or Linux, or `/workspace/prompt-studio` on Windows. The launcher mounts the source there. The watcher installs each valid snapshot into the container's isolated extension root. Stop the watcher before a production-like `extensions add --force` smoke test against the same isolated runtime.
