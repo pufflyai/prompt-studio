@@ -19,7 +19,7 @@ export const mergeWorkspace = async (
   { projectId, workspaceShorthand, deleteAfter, replayCommit }: MergeWorkspaceInput,
   deps = defaultDeps,
 ) => {
-  if (replayCommit) {
+  if (replayCommit !== undefined) {
     const replay = await deps.merge(workspaceShorthand, { replayCommit });
     if (replay.event.status === "failed") throw new Error(`Merge event replay failed: ${replay.event.error}`);
     deps.log(`Replayed the merge event for ${replay.commitSha}.`);

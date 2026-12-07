@@ -1,4 +1,10 @@
-import type { EventRef, JsonObject, QueryChangeEnvelope, Struct } from "pstdio-api-contracts/extension-kernel";
+import {
+  type EventRef,
+  gitEvents,
+  type JsonObject,
+  type QueryChangeEnvelope,
+  type Struct,
+} from "pstdio-api-contracts/extension-kernel";
 import { createCommandRunner } from "pstdio-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { WorkspaceMergeSnapshot } from "../workspaces/workspace-merge-receipts";
@@ -103,6 +109,8 @@ const dispatchExtensionEvent = async <TPayload extends Struct>(
   const eventId = eventIdFor(event);
   const snapshot = await deps.extensionRuntimeCatalog.get(projectId);
   const context = await resolveEventContext(deps, projectId, payload, workspaceSnapshot);
+  if (eventId === gitEvents.merged.id && !(workspaceSnapshot && "kind" in workspaceSnapshot))
+    delete context.trustedPayload.sourceCommitSha;
   let initialDispatch = true;
   const runner = createCommandRunner(snapshot.runtime, {
     createLogger: createExtensionLogger,
