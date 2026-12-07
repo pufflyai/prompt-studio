@@ -15,7 +15,7 @@ Each example adds its own page, mode, resource kind, views, sample data, and the
 
 ## Install
 
-Open a Prompt Studio checkout as a local project. The project discovers Extension Lab from `.pstdio/extensions/extension-lab`. To try the examples in another linked project, install the source into that project:
+Run `bun install --frozen-lockfile` in the Prompt Studio checkout, then open it as a local project in a host that supports extension API 0.6. The project discovers Extension Lab from `.pstdio/extensions/extension-lab`. To try the examples in another linked project, install the source into that project:
 
 ```sh
 pst extensions add /absolute/path/to/prompt-studio/.pstdio/extensions/extension-lab

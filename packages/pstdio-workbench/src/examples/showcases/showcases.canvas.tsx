@@ -11,7 +11,7 @@ import { createZiplineWorkbench } from "./zipline";
 const meta = {
   title: "Product/Workbench/Showcases",
   description:
-    "These host examples use direct Workbench registries and React bodies. For complete public extension versions of all five showcases, see .pstdio/extensions/extension-lab/src/examples. Their dashboard journeys are covered by public-page-patterns.p2.spec.ts.",
+    "These host examples use direct Workbench registries and React bodies. For complete public extension examples, see .pstdio/extensions/extension-lab/src/examples.",
   fullscreen: true,
 } satisfies CanvasMeta;
 export default meta;
