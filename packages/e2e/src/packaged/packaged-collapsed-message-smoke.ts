@@ -30,8 +30,8 @@ export const expectPackagedCollapsedMessage = async (page: Page, editor: Locator
   await expect(less).toBeVisible();
   const expandedBubble = less.locator("xpath=ancestor::div[contains(@class, 'ai-message__content')]");
   await expect(expandedBubble.locator('[data-sticky-user-message-content="expanded"]')).toHaveAttribute(
-    "data-scope",
-    "scroll-area",
+    "data-slot",
+    "scroll-area-viewport",
   );
   await less.click();
   await expect(more).toBeVisible();

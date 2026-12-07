@@ -356,12 +356,10 @@ headers(
         .toBeLessThanOrEqual(1);
       const events = page.getByRole("dialog", { name: "Letter activity", exact: true });
       const eventsBounds = (await events.boundingBox())!;
+      const eventViewport = events.locator('[data-slot="scroll-area-viewport"]');
+      await expect(eventViewport.first()).toBeVisible();
       await expect
-        .poll(() =>
-          events
-            .locator('[data-scope="scroll-area"][data-part="viewport"]')
-            .evaluateAll((nodes) => Math.max(0, ...nodes.map((node) => node.clientHeight))),
-        )
+        .poll(() => eventViewport.evaluateAll((nodes) => Math.max(0, ...nodes.map((node) => node.clientHeight))))
         .toBeLessThanOrEqual(eventsBounds.height);
       await page.mouse.move(eventsBounds.x + 20, eventsBounds.y + eventsBounds.height / 2);
       await page.mouse.wheel(0, 1000);
