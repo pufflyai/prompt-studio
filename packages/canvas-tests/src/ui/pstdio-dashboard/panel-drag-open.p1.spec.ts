@@ -71,7 +71,7 @@ test("reopen the navigation, side, and bottom panels from their closed dividers"
 });
 
 for (const stacked of [false, true]) {
-  test(`reopen Side when navigation shares its edge in the ${stacked ? "stacked" : "wide"} layout`, async ({
+  test(`show Side from its control when closed docks share an edge in the ${stacked ? "stacked" : "wide"} layout`, async ({
     page,
   }) => {
     const preview = await openCanvasPreview(page, bottomTabs);
@@ -84,14 +84,14 @@ for (const stacked of [false, true]) {
     await expect(navigation).toHaveAttribute("data-position", "after");
     await preview.getByRole("button", { name: "Hide Sidenav", exact: true }).click();
     await expect(navigation).toHaveAttribute("aria-valuenow", "0");
+    await expect(navigation).toHaveAttribute("aria-orientation", stacked ? "horizontal" : "vertical");
 
     const side = preview.getByRole("separator", { name: "Resize Side Panel", exact: true });
-    await expect(side).toHaveAttribute("aria-valuenow", "0");
-    await expect(side).toHaveAttribute("aria-orientation", stacked ? "horizontal" : "vertical");
-    await side.hover();
-    await startDividerDrag(page, side, stacked ? 0 : -350, stacked ? -180 : 0);
-    await page.mouse.up();
+    await expect(side).toBeHidden();
+    await preview.getByRole("button", { name: "Show Side Panel", exact: true }).click();
 
+    await expect(side).toBeVisible();
+    await expect(side).toHaveAttribute("aria-orientation", stacked ? "horizontal" : "vertical");
     await expect(preview.getByRole("button", { name: "Hide Side Panel" })).toBeVisible();
     await expect(preview.getByRole("button", { name: "Show Sidenav" })).toBeVisible();
   });
