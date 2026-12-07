@@ -81,6 +81,9 @@ test("held link changes project their rows before confirmation and restore rejec
     const picker = page.getByRole("dialog", { name: "Link resource", exact: true });
     await picker.getByRole("textbox", { name: "Search resources" }).fill(newTarget.label);
     await picker.getByText(newTarget.label, { exact: true }).click();
+    await picker.getByRole("button", { name: "Purpose: context" }).press("Enter");
+    await page.getByRole("menuitem", { name: "result", exact: true }).click();
+    await expect(picker.getByRole("button", { name: "Purpose: result" })).toBeFocused();
     await picker.getByRole("button", { name: "Link", exact: true }).click();
     await newLink.promise;
     const pending = picker.getByLabel("Pending links");

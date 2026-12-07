@@ -1,0 +1,14 @@
+.resource-links-scroll-area[data-slot="scroll-area"] {
+  display: flex;
+  min-block-size: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+.resource-links-scroll-area > [data-slot="scroll-area-viewport"] {
+  block-size: auto;
+}
+.resource-links-scroll-area > :where([data-slot="scroll-area-viewport"]) > [data-slot="scroll-area-content"] {
+  min-inline-size: 0;
+  padding: 0;
+}

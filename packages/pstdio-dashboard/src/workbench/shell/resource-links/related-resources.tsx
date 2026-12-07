@@ -1,11 +1,12 @@
 import { type ResourceRef, type ResourceRole, resourceKey } from "@pstdio/sdk/extensions";
-import { AlertMessage, ListRow, ScrollArea } from "@pstdio/ui";
+import { AlertMessage, ListRow } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { DialogTitle } from "@ui-sdk/react/dialog";
 import { useEffect, useRef, useState } from "react";
 import { WorkbenchIcon } from "../shared/icon";
 import { ResourceLinkPicker } from "./resource-link-picker";
 import { ResourceLinkProgress } from "./resource-link-progress";
+import { ResourceLinksScrollArea } from "./resource-links-scroll-area";
 import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
 import { type RelatedResourceRow, useResourceLinkRows } from "./use-resource-link-rows";
 
@@ -206,7 +207,7 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
           {failure ? <AlertMessage status="error" title={failure} /> : null}
           <ResourceLinkProgress pending={pending} unconfirmed={unconfirmed} />
           {rows.some((row) => row.pending) ? (
-            <ScrollArea maxH="40" aria-label="Pending links">
+            <ResourceLinksScrollArea maxHeight="10rem" aria-label="Pending links">
               {rows
                 .filter((row) => row.pending)
                 .map((row) => (
@@ -217,7 +218,7 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
                     onRemove={remove}
                   />
                 ))}
-            </ScrollArea>
+            </ResourceLinksScrollArea>
           ) : null}
           {picker ? (
             <ResourceLinkPicker
@@ -239,7 +240,7 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
                   {cursor ? "No related resources on this page." : "No related resources yet."}
                 </p>
               ) : null}
-              <ScrollArea maxH="80">
+              <ResourceLinksScrollArea maxHeight="20rem">
                 {rows
                   .filter((row) => !row.pending)
                   .map((row) => (
@@ -250,7 +251,7 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
                       onRemove={remove}
                     />
                   ))}
-              </ScrollArea>
+              </ResourceLinksScrollArea>
               <ResourceLinkPagination cursor={cursor} nextCursor={nextCursor} loading={loading} onChange={setCursor} />
             </>
           )}

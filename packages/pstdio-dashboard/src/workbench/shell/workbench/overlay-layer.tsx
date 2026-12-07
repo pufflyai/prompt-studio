@@ -1,5 +1,12 @@
-import { ScopedDialogContent, ScrollArea, useUiPortalContainer, useUiScope } from "@pstdio/ui";
+import { ScopedDialogContent, useUiPortalContainer, useUiScope } from "@pstdio/ui";
 import { Dialog, DialogBackdrop, DialogClose, DialogTitle } from "@ui-sdk/react/dialog";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 import { resolveOverlayDialogConfig } from "./overlay-dialog-config";
 import "./overlay-dialog.css";
 import { Button as SdkButton } from "@ui-sdk/react/button";
@@ -66,11 +73,14 @@ interface PageDialogBodyProps {
 const PageDialogBody = (props: PageDialogBodyProps) => {
   const { fill, children } = props;
   return (
-    <div className="workbench-page-dialog-body" style={{ flex: fill ? 1 : undefined }}>
-      <ScrollArea h="full" contentProps={fill ? { h: "full" } : undefined}>
-        {children}
-      </ScrollArea>
-    </div>
+    <ScrollArea className="workbench-page-dialog-body" data-fill={fill || undefined}>
+      <ScrollAreaViewport>
+        <ScrollAreaContent>{children}</ScrollAreaContent>
+      </ScrollAreaViewport>
+      <ScrollAreaScrollbar orientation="vertical">
+        <ScrollAreaThumb />
+      </ScrollAreaScrollbar>
+    </ScrollArea>
   );
 };
 

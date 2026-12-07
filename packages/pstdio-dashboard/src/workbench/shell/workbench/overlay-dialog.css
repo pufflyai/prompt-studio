@@ -73,9 +73,23 @@ html:has(.workbench-overlay-content[data-open][data-prevent-scroll]) {
   overflow: auto;
   padding: var(--pstdio-space-xl) var(--pstdio-space-2xl);
 }
-.workbench-page-dialog-body {
-  min-height: 0;
-  overflow: hidden;
+.workbench-page-dialog-body[data-slot="scroll-area"] {
+  min-block-size: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+.workbench-page-dialog-body[data-fill] {
+  flex: 1;
+}
+.workbench-page-dialog-body > :where([data-slot="scroll-area-viewport"]) > :where([data-slot="scroll-area-content"]) {
+  min-inline-size: 0;
+  padding: 0;
+}
+.workbench-page-dialog-body[data-fill]
+  > :where([data-slot="scroll-area-viewport"])
+  > :where([data-slot="scroll-area-content"]) {
+  block-size: 100%;
 }
 .workbench-dialog-close {
   position: absolute;

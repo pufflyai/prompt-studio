@@ -1,10 +1,12 @@
 import { type ResourceRole, resourceKey } from "@pstdio/sdk/extensions";
-import { AlertMessage, ListRow, ScopedMenu as Menu, ScrollArea } from "@pstdio/ui";
+import { AlertMessage, ListRow, useUiPortalContainer } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Input as SdkInput } from "@ui-sdk/react/input";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import { useEffect, useState } from "react";
 import { BusyButton } from "../../../shared/components/busy-button";
 import { WorkbenchIcon } from "../shared/icon";
+import { ResourceLinksScrollArea } from "./resource-links-scroll-area";
 import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
 
 interface ResourceLinkPickerProps {
@@ -17,6 +19,7 @@ interface ResourceLinkPickerProps {
 
 export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
   const { service, excludeKey, busy, onCancel, onSelect } = props;
+  const menuContainer = useUiPortalContainer();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ResourceLinkCandidate[]>([]);
   const [selected, setSelected] = useState<ResourceLinkCandidate>();
@@ -77,7 +80,7 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
         autoFocus
       />
       {error ? <AlertMessage status="error" title={error} /> : null}
-      <ScrollArea maxH="64">
+      <ResourceLinksScrollArea maxHeight="16rem">
         {loading ? (
           <p className="dashboard-label-small" style={{ color: "var(--ui-muted-foreground)" }}>
             Searching…
@@ -100,24 +103,20 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
             }}
           />
         ))}
-      </ScrollArea>
-      <Menu.Root>
-        <Menu.Trigger asChild>
-          <SdkButton data-variant="outline" data-size="sm" style={{ alignSelf: "start" }}>
-            Purpose: {role}
-            <WorkbenchIcon name="chevron-down" />
-          </SdkButton>
-        </Menu.Trigger>
-        <Menu.Positioner>
-          <Menu.Content>
-            {(["primary", "context", "source", "result"] as const).map((value) => (
-              <Menu.Item key={value} value={value} onClick={() => setRole(value)}>
-                {value}
-              </Menu.Item>
-            ))}
-          </Menu.Content>
-        </Menu.Positioner>
-      </Menu.Root>
+      </ResourceLinksScrollArea>
+      <Menu container={menuContainer}>
+        <MenuTrigger render={<SdkButton data-variant="outline" data-size="sm" style={{ alignSelf: "start" }} />}>
+          Purpose: {role}
+          <WorkbenchIcon name="chevron-down" />
+        </MenuTrigger>
+        <MenuContent align="start">
+          {(["primary", "context", "source", "result"] as const).map((value) => (
+            <MenuItem key={value} value={value} onSelect={() => setRole(value)}>
+              {value}
+            </MenuItem>
+          ))}
+        </MenuContent>
+      </Menu>
       <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "flex-start" }}>
         <SdkButton data-variant="ghost" onClick={onCancel} disabled={busy}>
           Cancel
