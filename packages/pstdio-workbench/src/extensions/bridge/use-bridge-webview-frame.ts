@@ -37,7 +37,7 @@ export const useBridgeWebviewFrame = (input: FrameLifecycleInput) => {
     onReady() {
       diagnostics.onReady();
       setError(null);
-      setReady(true);
+      if (observeAfterReady) setReady(true);
     },
     onDiagnostics: diagnostics.onDiagnostics,
     onError(nextError) {
