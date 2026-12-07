@@ -151,7 +151,10 @@ test("webview command results replace the captured caller and return the success
     placement: caller.placementIdentity,
     declarations: () => declarations,
     clearError() {},
-    execute: async () => response,
+    execute: async (_request, _signal, canPresent) => {
+      expect(canPresent?.()).toBe(true);
+      return response;
+    },
   });
   const commands = createWorkbenchWebviewHostAdapters({
     workbench,
@@ -254,6 +257,7 @@ test("a retained webview can read in the background without starting a write or 
     outcome: { status: "success", value: "note", navigationRequests: [{ kind: "page", page: page("details") }] },
   };
   const requests: string[] = [];
+  const presentation: boolean[] = [];
   const holdRead = () => ({ started: Promise.withResolvers<void>(), finish: Promise.withResolvers<void>() });
   let held: ReturnType<typeof holdRead> | undefined;
   let frameVisibility = { visible: true };
@@ -271,12 +275,13 @@ test("a retained webview can read in the background without starting a write or 
         return () => captured.visible && frameVisibility === captured;
       },
       clearError() {},
-      execute: async ({ commandId }) => {
+      execute: async ({ commandId }, _signal, canPresent) => {
         requests.push(commandId);
         if (held) {
           held.started.resolve();
           await held.finish.promise;
         }
+        if (canPresent) presentation.push(canPresent());
         return commandId === legacy ? { outcome: { status: "success" } } : response;
       },
     });
@@ -339,6 +344,7 @@ test("a retained webview can read in the background without starting a write or 
     await expect(pending).rejects.toThrow("no longer open");
     await expect(adapters.executeCommand({ commandId: read }, undefined)).rejects.toThrow("no longer open");
     expect(requests).toEqual([read, legacy, read, read, read, read]);
+    expect(presentation).toEqual([false, false, false, false, false]);
   } finally {
     await workbench.dispose();
   }

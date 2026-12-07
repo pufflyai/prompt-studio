@@ -23,7 +23,11 @@ interface ExecuteWebviewCommandInput extends ExtensionCommandInput {
   isViewerCurrent?(): boolean;
   onNavigationCommit?(): void;
   captureFrameVisibility?(): () => boolean;
-  executeExtensionCommand: (input: ExtensionCommandInput, signal?: AbortSignal) => Promise<unknown>;
+  executeExtensionCommand: (
+    input: ExtensionCommandInput,
+    signal?: AbortSignal,
+    canPresent?: () => boolean,
+  ) => Promise<unknown>;
   declarations?: Parameters<typeof runWorkbenchWebviewCommandOperation>[0]["metadata"];
   trackOperation?: false;
   signal?: AbortSignal;
@@ -45,7 +49,7 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
     });
     return { commandId, extensionId: "pstdio", eventIds: [], outcome: { ok: true, status: "success", value } };
   }
-  const execute = async (signal?: AbortSignal) => {
+  const execute = async (signal?: AbortSignal, canPresent?: () => boolean) => {
     const response = await executeExtensionCommand(
       {
         commandId,
@@ -57,6 +61,7 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
         ...(isRead ? { requireReadOnly: true } : {}),
       },
       signal,
+      canPresent,
     );
     if (isRead && input.isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
     return response;
@@ -71,7 +76,12 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
     input.signal?.addEventListener("abort", dispose, { once: true });
     const dispatch = (signal?: AbortSignal) =>
       executeWorkbenchExtensionCommandResponse(
-        { projectId, workbench, executeCommand: (_ignoredId, _ignoredBody, commandSignal) => execute(commandSignal) },
+        {
+          projectId,
+          workbench,
+          executeCommand: (_ignoredId, _ignoredBody, commandSignal) =>
+            execute(commandSignal, isRead ? canPresent : undefined),
+        },
         commandId,
         {
           placement: input.placement,

@@ -1,6 +1,7 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { CommandOutcomeError, type ResourceRef } from "@pstdio/sdk/extensions";
 import { UnresolvedSubmissionError } from "@pstdio/ui";
+import { declaredCreateCommandIds } from "pstdio-extensions/workbench";
 import type { WorkbenchCore } from "../../core";
 import { getWorkbenchOperations } from "../../core/registries/mutations/operations";
 import { getWorkbenchQueries } from "../../core/workbench-queries";
@@ -11,7 +12,7 @@ import {
   plannerGateLaunchCheck,
   runWorkbenchCommandOperation,
 } from "../host/workbench-command-operation";
-import { declaredCreateCommandIds, runCreateOperation } from "../host/workbench-create-operation";
+import { runCreateOperation } from "../host/workbench-create-operation";
 import { resolveWorkbenchResourceMutation } from "../host/workbench-resource-mutation";
 import { runWorkspaceWebviewMutation, type WebviewOperationRequest } from "./workspace-webview-mutations";
 

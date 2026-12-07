@@ -540,3 +540,38 @@ test("a deferred query waits again if presentation changes before admission", as
     await queries.dispose();
   }
 });
+
+test("an admitted foreground query cannot gain background authority after reclassification", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "runtime", extensionId: "pstdio" });
+  const held = Promise.withResolvers<string>();
+  let visible = true;
+  let declaredRead = false;
+  const adapter = createWebviewCommandQueryAdapter({
+    queries,
+    events: createHostEventPublisher(),
+    owner: "owner",
+    projectId: "project",
+    extensionId: "example.tool",
+    isBackgroundRead: () => declaredRead,
+    requireCurrent(_request, requireReadOnly) {
+      if (!visible && !requireReadOnly) throw new Error("Viewer is hidden");
+    },
+    captureRead: (_command, requireReadOnly) => async () => (requireReadOnly ? "guarded" : held.promise),
+  });
+  const request = {
+    operation: "read",
+    owner: "owner",
+    requestId: "read",
+    command: { commandId: "example.tool.command.read" },
+  } as const;
+  try {
+    const waiting = adapter.request(request);
+    visible = false;
+    declaredRead = true;
+    held.resolve("foreground");
+    expect(await waiting).toMatchObject({ retired: true });
+    expect(await adapter.request(request)).toMatchObject({ data: "guarded" });
+  } finally {
+    await queries.dispose();
+  }
+});

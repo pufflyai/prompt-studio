@@ -49,12 +49,12 @@ export const createDashboardWebviewCommandQueries = (input: {
   });
   const reader = createDashboardCommandQueryReader({ runtime, projectId, queryScope, resource, workbench, slot });
   const retained = () => data?.isViewerCurrent?.() !== false;
-  const isRead = (request: WebviewCommandQueryRequest) =>
-    request.operation !== "close" &&
-    (input.isBackgroundRead?.(request.command.commandId) ||
-      request.command.commandId === workbenchCommands.recentResources.id);
-  const isCurrent = (request: WebviewCommandQueryRequest) => {
-    if (isRead(request)) return retained();
+  const isCurrent = (request: WebviewCommandQueryRequest, requireReadOnly?: true) => {
+    if (
+      requireReadOnly ||
+      (request.operation !== "close" && request.command.commandId === workbenchCommands.recentResources.id)
+    )
+      return retained();
     return (
       captured?.isViewerCurrent?.() !== false ||
       (retained() && identity !== undefined && workbench?.viewers.isViewerPresented(identity))
@@ -74,14 +74,14 @@ export const createDashboardWebviewCommandQueries = (input: {
     workbench,
     isBackgroundRead: input.isBackgroundRead,
     captureRead: reader.captureRead,
-    prepare(request, signal) {
+    prepare(request, signal, requireReadOnly) {
       assertProject();
-      if (workbench && identity && !isCurrent(request) && retained())
+      if (workbench && identity && !isCurrent(request, requireReadOnly) && retained())
         return waitForWebviewViewer(workbench, identity, retained, signal);
     },
-    requireCurrent(request) {
+    requireCurrent(request, requireReadOnly) {
       assertProject();
-      if (!isCurrent(request)) throw new Error("The calling viewer is no longer open");
+      if (!isCurrent(request, requireReadOnly)) throw new Error("The calling viewer is no longer open");
     },
   });
 };

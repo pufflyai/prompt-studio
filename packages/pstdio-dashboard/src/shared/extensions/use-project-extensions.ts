@@ -167,12 +167,17 @@ export const useExecuteExtensionCommand = (
         commandId,
         body,
         signal,
-      }: { commandId: string; body: Omit<CommandExecuteRequest, "projectId">; signal?: AbortSignal },
+      }: {
+        commandId: string;
+        body: Omit<CommandExecuteRequest, "projectId">;
+        signal?: AbortSignal;
+        canPresent?(): boolean;
+      },
       { api, projectId },
     ) => api.extensions.execute(commandId, { ...body, projectId }, { signal }),
-    accept: (response, { body }, _cache, { projectId, owner }) => {
-      const readOnly = body.requireReadOnly === true;
-      publishExtensionCommandEvent(response, { projectId }, owner, readOnly ? { publishOutcome: false } : undefined);
-      if (!readOnly) surfaceWebviewCommandOutcome(response, showNotice);
+    accept: (response, { body, canPresent }, _cache, { projectId, owner }) => {
+      const present = canPresent ? canPresent() : body.requireReadOnly !== true;
+      publishExtensionCommandEvent(response, { projectId }, owner, present ? undefined : { publishOutcome: false });
+      if (present) surfaceWebviewCommandOutcome(response, showNotice);
     },
   });

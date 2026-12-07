@@ -34,8 +34,8 @@ export const createWebviewCommandQueryAdapter = (input: {
   extensionId: string;
   events: HostEventPublisher;
   workbench?: WorkbenchCore;
-  requireCurrent(request: WebviewCommandQueryRequest): void;
-  prepare?(request: WebviewCommandQueryRequest, signal: AbortSignal): Promise<void> | undefined;
+  requireCurrent(request: WebviewCommandQueryRequest, requireReadOnly?: true): void;
+  prepare?(request: WebviewCommandQueryRequest, signal: AbortSignal, requireReadOnly?: true): Promise<void> | undefined;
   isBackgroundRead?(commandId: string): boolean;
   captureRead(
     command: WebviewCommandQueryDefinition["command"],
@@ -49,6 +49,8 @@ export const createWebviewCommandQueryAdapter = (input: {
   return {
     seeds: () => ({ owner, values: root.seeds(owner, context?.id, input.isBackgroundRead) }),
     async request(request: WebviewCommandQueryRequest) {
+      const requireReadOnly =
+        request.operation !== "close" && input.isBackgroundRead?.(request.command.commandId) ? true : undefined;
       const isFrameCurrent = events.captureConnection();
       const assertConnected = () => {
         if (!isFrameCurrent()) throw new Error("The calling webview is no longer connected");
@@ -62,12 +64,12 @@ export const createWebviewCommandQueryAdapter = (input: {
           input.prepare &&
           ((signal) => {
             assertConnected();
-            return input.prepare?.(request, signal);
+            return input.prepare?.(request, signal, requireReadOnly);
           }),
         requireCurrent() {
           assertConnected();
           context?.assertCurrent(projectId);
-          input.requireCurrent(request);
+          input.requireCurrent(request, requireReadOnly);
         },
         subscribeClose: (close) => subscribeCore(context, close),
         source() {
@@ -78,7 +80,6 @@ export const createWebviewCommandQueryAdapter = (input: {
             dependency: request.dependency,
           });
           const command = definition.command;
-          const requireReadOnly = input.isBackgroundRead?.(command.commandId) ? true : undefined;
           return root.source({
             owner,
             projectId,

@@ -194,8 +194,8 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
         declarations,
         captureFrameVisibility: visibility.captureFrameVisibility,
         clearError,
-        execute: ({ commandId, ...body }, signal) =>
-          executeCommand.mutateAsync({ signal, commandId, body: { ...body, source: "dashboard" } }),
+        execute: ({ commandId, ...body }, signal, canPresent) =>
+          executeCommand.mutateAsync({ signal, commandId, body: { ...body, source: "dashboard" }, canPresent }),
       }),
       streamCommand: projectId
         ? (input, signal) => {
