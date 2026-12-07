@@ -1,4 +1,5 @@
-import { join, relative } from "node:path";
+import { lstatSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 import { git, gitBytes } from "pstdio-wt";
 import { cancelWorkspaceSessions } from "./cancel-workspace-sessions";
 import type { WorkspacesRouteDeps } from "./deps";
@@ -6,6 +7,19 @@ import { isGeneratedWorkspaceConfig } from "./workspace-config";
 import { canonicalWorkspacePath, managedWorkspacesRoot } from "./workspace-directory-paths";
 import { workspaceMergeOnTarget } from "./workspace-merge-git";
 import type { WorkspaceRecord } from "./workspace-provider-projection";
+
+const hasHiddenTrackedFiles = async (root: string) => {
+  const paths = await gitBytes(root, ["ls-files", "-v", "-z"]);
+  const prefix = Buffer.from(`${root}${sep}`);
+  return paths
+    .toString("latin1")
+    .split("\0")
+    .some((entry) => {
+      if (!/^[a-zS] /.test(entry)) return false;
+      const fullPath = Buffer.concat([prefix, Buffer.from(entry.slice(2), "latin1")]);
+      return lstatSync(fullPath, { throwIfNoEntry: false }) !== undefined;
+    });
+};
 
 export const removeMergedWorktree = async (
   deps: WorkspacesRouteDeps,
@@ -49,6 +63,8 @@ export const removeMergedWorktree = async (
     const expected = join(relative(ownedPath, rootPath), ".pstdio", "config.json").replaceAll("\\", "/");
     const projectDir = (await deps.workspaceService.getDefault(current.project_id))?.root_path;
     const generated = await isGeneratedWorkspaceConfig(rootPath, projectDir, current.id, current.project_id);
+    if (await hasHiddenTrackedFiles(ownedPath))
+      throw new Error("Git hides tracked workspace files from change detection.");
     const ignored = (
       await gitBytes(ownedPath, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"])
     ).toString();
@@ -63,6 +79,18 @@ export const removeMergedWorktree = async (
   // and untracked changes again as part of its non-forced removal.
   await checkWorkspace();
   await git(repo, ["worktree", "remove", ownedPath]);
+  return true;
+};
+
+export const removeMergedBranch = async (merged: {
+  repo: string;
+  branch: string;
+  sourceSha: string;
+  commitSha: string;
+  targetRef: string;
+}) => {
+  const { repo, branch, sourceSha } = merged;
+  const branchRef = `refs/heads/${branch}`;
   const checkouts = await git(repo, ["worktree", "list", "--porcelain"]);
   if (checkouts.split("\n").includes(`branch ${branchRef}`)) {
     throw new Error("The workspace branch is checked out in another folder.");
@@ -73,5 +101,4 @@ export const removeMergedWorktree = async (
   await git(repo, ["update-ref", "--no-deref", "--stdin"], {
     stdin: `verify ${merged.targetRef} ${targetTip}\ndelete ${branchRef} ${sourceSha}\n`,
   });
-  return true;
 };
