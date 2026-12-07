@@ -13,6 +13,7 @@ const requestUpgrade = async (input: {
   replacedDuringUpgrade?: boolean;
   sourceKind?: "git" | "registry";
   workspaceGate?: Promise<void>;
+  staleRuntime?: boolean;
 }) => {
   let provisions = 0;
   let reads = 0;
@@ -66,6 +67,10 @@ const requestUpgrade = async (input: {
         },
       },
       extensionRuntimeCatalog: {
+        ensureReady: async () => ({
+          stale: input.staleRuntime ? { code: "extension_runtime_load_failed" } : null,
+          runtime: { diagnostics: [] },
+        }),
         getSourcesRuntime: async () => {
           const contribution = reads++ === 0 ? input.before : input.after;
           return {
@@ -86,6 +91,11 @@ const requestUpgrade = async (input: {
     } as never),
   );
   const response = await app.request("/projects/project/extensions/instance/upgrade", { method: "POST" });
+  if (input.staleRuntime) {
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "extension_runtime_load_failed" });
+    return provisions;
+  }
   expect(response.status).toBe(200);
   expect(availabilityChecks).toBe(input.replacedDuringUpgrade ? 1 : 0);
   expect((await response.json()).extension.canUpgrade).toBe(input.replacedDuringUpgrade ?? false);
@@ -127,4 +137,9 @@ test("returns the installed version while workspace provisioning is still in pro
     gate.resolve();
     await upgrade;
   }
+});
+
+test("reports a registered source that fails runtime activation and rechecks an unchanged retry", async () => {
+  expect(await requestUpgrade({ after: "skills", staleRuntime: true })).toBe(0);
+  expect(await requestUpgrade({ changed: false, staleRuntime: true })).toBe(0);
 });

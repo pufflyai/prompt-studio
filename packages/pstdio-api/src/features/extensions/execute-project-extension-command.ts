@@ -18,12 +18,12 @@ import { declaredCreateCommandIds } from "pstdio-extensions/workbench";
 import { z } from "zod";
 import { withStorageObservation } from "../../services/shared-files/storage-observation";
 import { submittedWorkbenchOrigin } from "../sessions/workbench-context";
-import { createCommandEnvironment } from "./command-environment";
+import { createRuntimeCommandEnvironment } from "./command-environment";
 import type { ExtensionsRouteDeps } from "./deps";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
 import { createExtensionLogger } from "./extension-logger";
 import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
-import { runWithRuntimeSnapshot } from "./project-runtime-execution";
+import { runtimeInvocationGuard, runWithRuntimeSnapshot } from "./project-runtime-execution";
 
 export class ExtensionCommandNotFoundError extends Error {
   constructor(readonly commandId: string) {
@@ -110,6 +110,7 @@ const executeCommand = async (
   const eventKeys = new Set<string>();
   const events: NonNullable<CommandExecuteResponse["events"]> = [];
   const runner = createCommandRunner(snapshot.runtime, {
+    guardInvocation: runtimeInvocationGuard(snapshot),
     createLogger: createExtensionLogger,
     onDidDispatchEvent: (id, refresh) => {
       eventIds.add(id);
@@ -129,7 +130,7 @@ const executeCommand = async (
       }
     },
     buildEnvironment: (environment) =>
-      createCommandEnvironment(deps, snapshot.enabledSources, {
+      createRuntimeCommandEnvironment(deps, snapshot, {
         ...environment,
         resourceLinksReadOnly: input.resourceLinksReadOnly,
         workbenchOrigin:

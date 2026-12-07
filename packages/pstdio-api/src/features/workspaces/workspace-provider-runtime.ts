@@ -12,8 +12,9 @@ import {
   normalizeParamOptions,
 } from "pstdio-extensions";
 import { apiLogger } from "../../lib/logger";
-import { createCommandEnvironment } from "../extensions/command-environment";
+import { createRuntimeCommandEnvironment } from "../extensions/command-environment";
 import { resolveEnabledSourceForRecord } from "../extensions/project-extension-runtime-snapshot";
+import { runtimeInvocationGuard, runWithSelectedRuntimeSnapshot } from "../extensions/project-runtime-execution";
 import type { WorkspacesRouteDeps } from "./deps";
 import { createWorkspaceProviderDirectory } from "./workspace-provider-directory";
 import { legacyGitProviderId, runtimeProviderId, worktreeProviderId } from "./workspace-provider-identity";
@@ -23,6 +24,7 @@ export interface WorkspaceProviderHandle {
   context: ExtensionContextBase;
   provider: WorkspaceTypeProvider;
   contextForScope?(scope: InvocationScope): Promise<ExtensionContextBase>;
+  runWithSnapshot?<T>(invoke: () => Promise<T>): Promise<T>;
   normalizeParams?(schema: ParamObjectSchema): ParamObjectSchema;
 }
 
@@ -74,9 +76,10 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
     )?.installedSource;
 
     const runner = createCommandRunner(snapshot.runtime, {
+      guardInvocation: runtimeInvocationGuard(snapshot),
       logger: providerLogger,
       buildEnvironment: (environmentInput) =>
-        createCommandEnvironment(deps, snapshot.enabledSources, {
+        createRuntimeCommandEnvironment(deps, snapshot, {
           artifactMounts: snapshot.runtime.artifactMounts,
           extensionId: environmentInput.extensionId,
           name: environmentInput.name,
@@ -123,6 +126,7 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
     return {
       context: await buildContext(),
       contextForScope: buildContext,
+      runWithSnapshot: (invoke) => runWithSelectedRuntimeSnapshot(snapshot, invoke),
       provider: attributeProvider(record.provider, { projectId: input.projectId, extensionId: record.extensionId }),
       normalizeParams: (schema) => {
         const diagnostics: ExtensionRuntime["diagnostics"] = [];
@@ -191,18 +195,21 @@ export const runWorkspaceProviderOperation = async <T>(
     resourceSignal?: AbortSignal;
   } = {},
 ) => {
-  let scope: InvocationScope | undefined;
-  try {
-    return await runWorkspaceProviderCall(async (signal) => {
-      scope = createInvocationScope({
-        logger: providerLogger,
-        parent: options.resourceSignal ? AbortSignal.any([signal, options.resourceSignal]) : signal,
-      });
-      const context = handle.contextForScope ? await handle.contextForScope(scope) : handle.context;
-      scope.signal.throwIfAborted();
-      return call(context, scope.signal);
-    }, options);
-  } finally {
-    await scope?.close();
-  }
+  const invoke = async () => {
+    let scope: InvocationScope | undefined;
+    try {
+      return await runWorkspaceProviderCall(async (signal) => {
+        scope = createInvocationScope({
+          logger: providerLogger,
+          parent: options.resourceSignal ? AbortSignal.any([signal, options.resourceSignal]) : signal,
+        });
+        const context = handle.contextForScope ? await handle.contextForScope(scope) : handle.context;
+        scope.signal.throwIfAborted();
+        return call(context, scope.signal);
+      }, options);
+    } finally {
+      await scope?.close();
+    }
+  };
+  return handle.runWithSnapshot ? handle.runWithSnapshot(invoke) : invoke();
 };

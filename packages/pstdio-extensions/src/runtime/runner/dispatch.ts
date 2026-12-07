@@ -33,7 +33,9 @@ export interface EventDispatcher {
   ): Promise<EventDeliveryResult>;
 }
 
-type EventOrigin = Pick<BuildEnvironmentInput, "projectId" | "workspaceDir" | "workspaceId">;
+type EventOrigin = Pick<BuildEnvironmentInput, "projectId" | "workspaceDir" | "workspaceId"> & {
+  signal?: AbortSignal;
+};
 
 export interface DispatcherDeps {
   runtime: ExtensionRuntime;
@@ -71,8 +73,9 @@ export const createEventDispatcher = (input: DispatcherDeps): EventDispatcher =>
 
       // One delivery owns the host resources its handler creates.
       const logger = input.deps.createLogger?.(sub.extensionId) ?? input.logger;
-      const scope = createInvocationScope({ logger });
+      const scope = createInvocationScope({ logger, parent: origin.signal });
       try {
+        scope.signal.throwIfAborted();
         const ctx = await input.buildEventContext(
           {
             ...origin,
@@ -84,6 +87,7 @@ export const createEventDispatcher = (input: DispatcherDeps): EventDispatcher =>
           scope,
         );
 
+        scope.signal.throwIfAborted();
         await asExtension(sub.extensionId, eventId, origin.projectId, () => sub.handler(ctx, payload), "event");
         delivered += 1;
       } catch (err) {
@@ -106,5 +110,10 @@ export const createEventDispatcher = (input: DispatcherDeps): EventDispatcher =>
     return diagnostics.length > 0 ? { delivered, diagnostics } : { delivered };
   };
 
-  return { dispatch };
+  return {
+    dispatch: (eventId, payload, origin, refresh) => {
+      const invoke = (signal?: AbortSignal) => dispatch(eventId, payload, { ...origin, signal }, refresh);
+      return input.deps.guardInvocation ? input.deps.guardInvocation(origin.signal, invoke) : invoke(origin.signal);
+    },
+  };
 };

@@ -24,7 +24,7 @@ The project catalog resolves enablement/settings and normalizes those sources in
 
 Project command execution, metadata, settings, templates, scheduler, and harness consumers read this catalog. A project harness registry keys its cache by snapshot identity. Host-wide harness discovery is a separate scope.
 
-[Runtime preparation](../../../packages/pstdio-api/src/features/extensions/project-runtime-preparation.ts) resolves sources and migrations before the catalog installs indexes and publishes the generation. Warm lookups return the published snapshot. The explicit project-open step still sends its notification once per project after setup. An early lookup can prepare a generation without sending that notification.
+[Runtime preparation](../../../packages/pstdio-api/src/features/extensions/project-runtime-preparation.ts) resolves sources and migrations before the catalog installs indexes and publishes the generation. The read of a published snapshot is side-effect-free. When it cannot serve a current generation, callers join readiness to prepare one. The explicit project-open step still sends its notification once per project after setup. An early lookup can prepare a generation without sending that notification.
 
 ## Invalidation reasons
 
@@ -44,7 +44,7 @@ A rejected source import must not poison the source cache permanently; a subsequ
 
 A whole-project load failure can retain the previous healthy snapshot with an explicit stale diagnostic in workbench metadata and command lists. After an enablement change, the fallback requires proof that each source in that snapshot is still enabled.
 
-Commands and events hold their admitted generation while they run. When index definitions change, activation waits for admitted finite work to finish and cancels open command streams before reconciling indexes. A view asset rebuild can publish without waiting for unrelated work when index definitions stay the same.
+Commands, events, schedules, validators, and provider callbacks hold their admitted generation while they use it. When index definitions change, readiness waits for finite work and retires open command streams before installing the candidate. A candidate invalidated during the index transaction is discarded and the previous index definitions are restored before that generation can be used again. Existing finite invocations can finish, and any newly invoked handler must still be enabled. A view asset rebuild can publish without waiting for unrelated work when index definitions stay the same.
 
 Atomic install replacement briefly removes a source directory. While the source is still enabled, the source cache can retain its last healthy value through that replacement gap to avoid tearing down all of its views. Uninstall removes enablement and does not use this exception to keep contributions alive.
 

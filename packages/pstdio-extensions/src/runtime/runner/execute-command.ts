@@ -96,6 +96,7 @@ const runExtensionCommand = async (
 
   if (input.onChunk && !record.stream)
     return { ok: false, status: "error", code: "command_not_streamable", reason: "Command does not declare a stream." };
+  const lifecycleOrigin = { ...input, signal: input.onChunk ? scope.signal : undefined };
   const writer = createCommandStreamWriter(input.onChunk, scope.signal);
   scope.register(writer.close);
   const notices: CommandNotice[] = [];
@@ -149,7 +150,7 @@ const runExtensionCommand = async (
     );
 
   const requestedPayload = buildRequestPayload(record, initialInvocation, invocationId, input.projectId, input.source);
-  await state.dispatcher.dispatch(lifecycleEventId("requested", record.id), requestedPayload, input);
+  await state.dispatcher.dispatch(lifecycleEventId("requested", record.id), requestedPayload, lifecycleOrigin);
 
   let middlewareResult: MiddlewareChainResult;
   try {
@@ -164,7 +165,7 @@ const runExtensionCommand = async (
 
   if (middlewareResult.status === "reject") {
     const rejectedPayload = { ...requestedPayload, ...middlewareResult.rejection };
-    await state.dispatcher.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, input);
+    await state.dispatcher.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, lifecycleOrigin);
     return withNotices(
       {
         ok: false,
@@ -185,7 +186,7 @@ const runExtensionCommand = async (
       code: "invalid_params",
       reason: validation.reason,
     };
-    await state.dispatcher.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, input);
+    await state.dispatcher.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, lifecycleOrigin);
     return withNotices({ ok: false, status: "rejected", code: "invalid_params", reason: validation.reason }, notices);
   }
 
@@ -195,7 +196,7 @@ const runExtensionCommand = async (
     resource: finalInvocation.resource,
   };
 
-  await state.dispatcher.dispatch(lifecycleEventId("started", record.id), startedPayload, input);
+  await state.dispatcher.dispatch(lifecycleEventId("started", record.id), startedPayload, lifecycleOrigin);
 
   const start = Date.now();
   try {
@@ -213,7 +214,7 @@ const runExtensionCommand = async (
         result: value,
         elapsedMs,
       },
-      input,
+      lifecycleOrigin,
     );
     return withNotices({ ok: true, status: "success", value }, notices);
   } catch (err) {
@@ -222,7 +223,7 @@ const runExtensionCommand = async (
       await state.dispatcher.dispatch(
         lifecycleEventId("rejected", record.id),
         { ...startedPayload, ...rejection },
-        input,
+        lifecycleOrigin,
       );
       return withNotices({ ...rejection, ok: false, status: "rejected" }, notices);
     }
@@ -236,7 +237,7 @@ const runExtensionCommand = async (
         error: structuredClone(error),
         elapsedMs,
       },
-      input,
+      lifecycleOrigin,
     );
     return withNotices(
       {

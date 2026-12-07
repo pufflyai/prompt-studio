@@ -19,6 +19,7 @@ export type ProjectState = {
   /** Source paths from the last read of enabled sources; drives reverse lookup. */
   knownSourcePaths: Set<string>;
   loadCount: number;
+  indexesUntrusted: boolean;
   executions: ReturnType<typeof createProjectRuntimeExecutions>;
 };
 
@@ -35,6 +36,7 @@ const createProjectState = (): ProjectState => ({
   loading: null,
   knownSourcePaths: new Set(),
   loadCount: 0,
+  indexesUntrusted: false,
   executions: createProjectRuntimeExecutions(),
 });
 

@@ -9,6 +9,7 @@ import { AlwaysEnabledExtensionError } from "../always-on-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 import { extensionChangesWorkspaceProvisioning } from "../extension-skill-cleanup";
 import { toProjectExtensionInstance } from "../project-extension-instance";
+import { ExtensionRuntimeLoadFailedError } from "../project-extension-runtime-snapshot";
 
 export const extensionUpgradeErrorSchema = z.object({
   error: z.string(),
@@ -70,6 +71,13 @@ export const upgradeInstance = async (
   // A toggle or uninstall may have completed while preparing the source.
   const current = await deps.extensionService.getProjectExtensionInstance(projectId, result.instance.id);
   if (!current) return null;
+  if (current.instance.enabled) {
+    const snapshot = await deps.extensionRuntimeCatalog.ensureReady(projectId);
+    const fault = snapshot.runtime.diagnostics.find(
+      ({ severity, extensionId }) => severity === "error" && extensionId === current.installedSource.extension_id,
+    );
+    if (snapshot.stale || fault) throw new ExtensionRuntimeLoadFailedError(projectId, fault?.message);
+  }
   if (result.changed && current.instance.enabled) {
     const needsWorkspaceRefresh =
       !before.instance.enabled ||
@@ -128,6 +136,14 @@ const upgradeFailure = (error: unknown) => {
     };
   if (error instanceof Error && error.name === "ExtensionUpgradeNeedsReviewError")
     return { body: { error: message, code: extensionUpgradeNeedsReviewCode }, status: 409 as const };
+  if (error instanceof ExtensionRuntimeLoadFailedError)
+    return {
+      body: {
+        error: "The extension source was registered but could not be activated. Retry the upgrade to reconcile it.",
+        code: error.code,
+      },
+      status: 400 as const,
+    };
   return {
     body: { error: message },
     status:

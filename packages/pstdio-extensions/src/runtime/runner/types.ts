@@ -115,6 +115,8 @@ export interface BuildEnvironmentInput {
 
 export interface CommandRunnerHostDeps {
   buildEnvironment: (input: BuildEnvironmentInput) => Promise<CommandRunnerEnvironment> | CommandRunnerEnvironment;
+  /** Pins host runtime state while a handler or its nested invocation uses it. */
+  guardInvocation?: <T>(signal: AbortSignal | undefined, invoke: (signal?: AbortSignal) => Promise<T>) => Promise<T>;
   /** Receives each transient extension event before its hooks run. */
   onWillDispatchEvent?: (
     eventId: string,

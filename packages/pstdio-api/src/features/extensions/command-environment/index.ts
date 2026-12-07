@@ -19,6 +19,8 @@ import type { ExtensionsRouteDeps } from "../deps";
 import { createExtensionConnectionsApi } from "../extension-connection-service";
 import { findFreePort } from "../extension-process-api";
 import { listProjectExtensionInventory } from "../project-extension-inventory";
+import type { ProjectExtensionRuntimeSnapshot } from "../project-extension-runtime-snapshot";
+import { assertRuntimeSourceEnabled } from "../project-runtime-execution";
 import { createPublicationStorageAccess } from "../publication/storage-access";
 import { createAccountApi } from "./account";
 import { createActivityApi } from "./activity";
@@ -230,4 +232,13 @@ export const createCommandEnvironment = (
     terminal: hostApis.terminal,
     withScope: (scope) => scopedHostApis(scope),
   };
+};
+
+export const createRuntimeCommandEnvironment = async (
+  deps: ExtensionsRouteDeps,
+  snapshot: ProjectExtensionRuntimeSnapshot,
+  input: Parameters<typeof createCommandEnvironment>[2],
+) => {
+  await assertRuntimeSourceEnabled(snapshot, input.extensionId);
+  return createCommandEnvironment(deps, snapshot.enabledSources, input);
 };

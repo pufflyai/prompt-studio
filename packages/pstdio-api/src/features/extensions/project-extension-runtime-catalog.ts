@@ -3,7 +3,7 @@ import { apiLogger } from "../../lib/logger";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createProjectService } from "../../services/project-service";
 import type { createWorkspaceService } from "../../services/workspace-service";
-import { type ExtensionStorageIndexService, installExtensionStorageIndexes } from "./extension-storage-indexes";
+import { type ExtensionStorageIndexService, installRuntimeCandidate } from "./extension-storage-indexes";
 import {
   ExtensionRuntimeGenerationStaleError,
   ExtensionRuntimeProjectMissingError,
@@ -18,8 +18,8 @@ import {
 } from "./project-extension-runtime-sources";
 import { createProjectRuntimeActivation } from "./project-runtime-activation";
 import { registerRuntimeAdmission } from "./project-runtime-execution";
-import { readInheritedRuntime, resolveRuntimeReadFailure } from "./project-runtime-fallback";
-import { prepareProjectRuntime, runtimeIndexSignature } from "./project-runtime-preparation";
+import { authorizeRuntimeSource, resolveRuntimeReadFailure } from "./project-runtime-fallback";
+import { prepareProjectRuntime } from "./project-runtime-preparation";
 import { markDirty, type ProjectState, projectRuntimeState } from "./project-runtime-state";
 
 const assertResourcePrefixes = (
@@ -48,7 +48,7 @@ const isStale = (state: ProjectState, context: LoadContext) =>
 // Test seam: reports catalog activity without exposing handlers or settings.
 export type ProjectExtensionRuntimeCatalogObserver = {
   onLoadStart?: (event: { projectId: string; reason: string; revision: number }) => void;
-  /** The accepted candidate owns installed indexes, even when a later invalidation immediately marks it dirty. */
+  /** Only accepted candidates can publish a generation. */
   onPublish?: (event: { projectId: string; generation: number; loadCount: number }) => void;
   onDiscard?: (event: { projectId: string; code: "extension_runtime_generation_stale" }) => void;
 };
@@ -127,7 +127,12 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       snapshot,
       state.executions,
       () => state.current === snapshot && state.loadedContributionRevision === state.contributionRevision,
-      () => state.enablementRevision === context.startEnablementRevision,
+      authorizeRuntimeSource(
+        snapshot,
+        state,
+        context.startEnablementRevision,
+        deps.extensionService.listEnabledSourcesForProject,
+      ),
     );
     if (state.revision === context.startRevision) state.dirtyReason = null;
     deps.observer?.onPublish?.({ projectId: context.projectId, generation, loadCount: state.loadCount });
@@ -173,22 +178,16 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
           enabled.map((source) => canonicalSourcePath(source.installedSource.source_path)),
         );
       });
-      const indexesChanged =
-        state.current && runtimeIndexSignature(state.current.runtime) !== runtimeIndexSignature(loaded.runtime);
-      const resume = indexesChanged ? await state.executions.pauseInstallation() : undefined;
-      try {
-        await installExtensionStorageIndexes(deps.extensionStorageService, projectId, loaded.runtime, () => {
+      return await installRuntimeCandidate({
+        state,
+        storage: deps.extensionStorageService,
+        projectId,
+        runtime: loaded.runtime,
+        validate: () => {
           if (isStale(state, context)) throw discardStaleLoad(context);
-        });
-      } finally {
-        resume?.();
-      }
-      // Committed indexes belong to this healthy candidate. If an invalidation
-      // arrived during COMMIT, retain it as the fallback while loading the newer
-      // source. Never pair the previous handlers with newly accepted definitions.
-      const snapshot = publishSnapshot(state, context, loaded);
-      if (isStale(state, context)) throw discardStaleLoad(context);
-      return snapshot;
+        },
+        publish: () => publishSnapshot(state, context, loaded),
+      });
     } catch (error) {
       if (error instanceof ExtensionRuntimeProjectMissingError) states.delete(projectId);
       else if (!(error instanceof ExtensionRuntimeGenerationStaleError)) logLoadFailure(context, error);
@@ -204,16 +203,23 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     return loading;
   };
 
-  const get = async (projectId: string): Promise<ProjectExtensionRuntimeSnapshot> => {
+  const readPublishedSnapshot = (projectId: string) => {
+    const state = states.get(projectId);
+    return state && !state.indexesUntrusted && state.loadedRevision === state.revision ? state.current : null;
+  };
+
+  const ensureReady = async (projectId: string): Promise<ProjectExtensionRuntimeSnapshot> => {
     const state = stateFor(projectId);
-    const inherited = readInheritedRuntime(projectId, state);
+    const inherited = state.executions.inheritedSnapshot(projectId);
     if (inherited) return inherited;
+    const published = readPublishedSnapshot(projectId);
+    if (published) return published;
     // A read reflects every invalidation made before it started. A later webview build only
     // refreshes the next read, so builds finishing one after another cannot hold this read back.
     let requested = state.revision;
 
     for (;;) {
-      if (state.current && state.loadedRevision >= requested) return state.current;
+      if (state.current && !state.indexesUntrusted && state.loadedRevision >= requested) return state.current;
 
       try {
         await (state.loading ?? startLoad(projectId, state));
@@ -288,10 +294,12 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   };
 
   return {
-    get,
+    get: ensureReady,
+    ensureReady,
+    readPublishedSnapshot,
     getSourcesRuntime: sources.loadRuntime,
     getSourceWebview: sources.readWebview,
-    ...createProjectRuntimeActivation(get),
+    ...createProjectRuntimeActivation(ensureReady),
     invalidate,
     validateResourcePrefixes,
     validateResourcePrefixSet,
