@@ -70,10 +70,15 @@ async function requestDeployed<T>(connections: Connections, request: ExtensionCo
   const failure = (message: string) => Object.assign(new Error(message), { status });
   if (status === 401) {
     if (typeof body === "object" && body !== null && "error" in body && body.error === "sign_in_again") {
-      const error = failure("Sign in to Kaset again, then replace the session token in Cloud Workspaces settings.");
+      const error = failure(
+        "Sign in to Kaset again using a new credential file, then replace the session token in Cloud Workspaces settings.",
+      );
       throw Object.assign(error, { sessionExpired: true });
     }
     throw failure("Update the deployed controller credential in Cloud Workspaces settings.");
+  }
+  if (status === 404 && request.path.split("?", 1)[0] === "/v1/workspaces/activity") {
+    throw failure("This PocketCoder controller does not provide workspace activity.");
   }
   if (status === 403) {
     if (request.method === "GET") throw failure("The deployed controller credential lacks permission for this view.");

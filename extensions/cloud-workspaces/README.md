@@ -24,9 +24,15 @@ bun install --frozen-lockfile
 bun --no-env-file cloud-workspaces/login.ts https://workspaces.kaset.dev
 ```
 
-Set the connection URL to `https://workspaces.kaset.dev` and paste the `sessionToken` from `~/.config/pocketcoder/device.json` into the credential field. Run **Check connection**, then open **Cloud Workspaces**. The Kaset service renews the short-lived PocketCoder key as needed. A device session expires after 30 days of inactivity. `pcd auth logout` revokes the same session if you use it in both clients.
+Set **Endpoint** to `https://workspaces.kaset.dev` and paste the `sessionToken` from `~/.config/pocketcoder/device.json` into **Credential**. Select **Connect** (or **Reconnect**) and then **Check**. Open **Cloud Workspaces**. The Kaset service renews the short-lived PocketCoder key as needed. A device session expires after 30 days of inactivity. `pcd auth logout` revokes the same session if you use it in both clients.
 
-For a direct PocketCoder deployment, enter the controller URL and its scoped API key.
+If the session expires or is revoked and the default credential file still exists, pass an unused private path to the sign-in command, for example:
+
+```sh
+bun --no-env-file cloud-workspaces/login.ts https://workspaces.kaset.dev ~/.config/pocketcoder/kaset-replacement.json
+```
+
+Paste the new file's `sessionToken` into the same connection. For a direct PocketCoder deployment, enter the controller URL and its scoped API key.
 
 Use `templates:read`, `workspaces:read`, `conversations:read`, and `logs:read` to browse the deployment. Add `workspaces:create` and `workspaces:cancel` to launch and stop workspaces. Limit keys to the required template families. The controller decides which machines and templates the principal may see.
 
@@ -38,7 +44,7 @@ Open **Cloud Workspaces** to see every connected workspace: the deployed control
 
 ## Workspace Monitoring
 
-Open a workspace deployment and select **Monitoring**. The overview covers the last hour, 24 hours, or seven days. The monitoring panel shows running and peak counts, ready time, estimated cost, and the activity chart. The machine list lives in the **Machines** tab.
+Open a workspace deployment and select **Monitoring**. Activity data requires a controller that exposes the workspace activity endpoint. The overview covers the last hour, 24 hours, or seven days. The monitoring panel shows running and peak counts, ready time, estimated cost, and the activity chart. The machine list lives in the **Machines** tab.
 
 Set **Default workspace hourly rate (USD)** in the extension settings to apply one rate across the controller. To enter different rates on controllers that report activity by template, use **Workspace hourly rates (USD)**. Enter a JSON object with template names and USD per ready hour, for example `{"app-preview": 0.22, "test-runner": 0.55}`. A rate applies to every version of that template and to retained activity. The estimate covers ready time. The dashboard labels unpriced usage and shows a partial subtotal when some rates are missing. Aggregate estimates with different template rates require activity by template.
 

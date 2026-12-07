@@ -19,3 +19,9 @@ test("direct controller credentials still use the existing authentication guidan
   await expect(getDeployed(connections, "/v1/templates")).rejects.toThrow("Update the deployed controller credential");
   expect((await deployedStatus(response(200, { items: [] }))).state).toBe("Connected");
 });
+
+test("a controller without the activity endpoint explains why monitoring is unavailable", async () => {
+  await expect(
+    getDeployed(response(404, { error: "controller_error" }), "/v1/workspaces/activity?range=hour"),
+  ).rejects.toThrow("This PocketCoder controller does not provide workspace activity.");
+});
