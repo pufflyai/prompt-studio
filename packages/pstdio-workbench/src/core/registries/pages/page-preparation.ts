@@ -4,6 +4,7 @@ import {
   type ResolvedOwnedPlacement,
   reconcileOwnedPlacements,
 } from "../layout/placement-reconciliation";
+import { preserveResourceReopenAuthority } from "../resources/resource-reopen";
 import { pageFollowerIdentities, pagePlacementIdentity, resolvePagePlacements } from "./page-placement-resolver";
 import type { WorkbenchPageLocationCommitInput } from "./page-registry-internals";
 import { type PageRegistryCommitInput, resolveModePlacementSet } from "./page-registry-state";
@@ -57,8 +58,10 @@ const locationActivations = (
     ...followers,
   ];
 };
+const normalizeTargetResource = (resource: ResourceRef, resources: WorkbenchPageResourceCodec) =>
+  preserveResourceReopenAuthority(resource, resources.normalize(resource));
+
 export const createPagePreparation = <Value>(input: CreateWorkbenchPageRegistryInput<Value>) => {
-  const normalizeResource = input.resources.normalize;
   const requirePage = (current: WorkbenchPageRegistryStoreState<Value>, pageId: string) => {
     const page = current.pages[pageId];
     if (!page) throw new Error(`Unknown page: ${pageId}`);
@@ -145,7 +148,7 @@ export const createPagePreparation = <Value>(input: CreateWorkbenchPageRegistryI
     const normalizedTarget = {
       ...target,
       pageContext: { page: target.location.page, parent: target.location.parent, params: target.location.params },
-      ...(target.resource ? { resource: normalizeResource(target.resource) } : {}),
+      ...(target.resource ? { resource: normalizeTargetResource(target.resource, input.resources) } : {}),
     };
     const stateKey = pageStateKey(page, target.location, input.resources);
     const currentPageState =
@@ -208,7 +211,7 @@ export const createPagePreparation = <Value>(input: CreateWorkbenchPageRegistryI
     const stateKey = pageStateKey(page, current.location, input.resources);
     let pageState = current.pageStates[stateKey] ?? emptyPageState(page);
     let instanceKey = staticPageInstanceKey(page, current.location?.resource, input.resources);
-    const resource = target.resource ? normalizeResource(target.resource) : undefined;
+    const resource = target.resource ? normalizeTargetResource(target.resource, input.resources) : undefined;
     if (resource) {
       pageState = openResourceSlot({
         slot,

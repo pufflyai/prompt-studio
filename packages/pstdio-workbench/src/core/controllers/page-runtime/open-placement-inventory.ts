@@ -107,6 +107,7 @@ export const createOpenPlacementInventory = () => {
 
   return {
     set,
+    getPlacement: (owner: string, id: string) => owners.get(owner)?.get(id),
     removeResource(owner: string | undefined, resource: ResourceRef) {
       const previous = owners.get(owner);
       if (!previous) return;

@@ -77,10 +77,14 @@ test("preserves clipboard command declarations through normalization and public 
 test("publishes mutation declarations with the commands the workbench can run", () => {
   const publish = defineCommand({ id: "publish", title: "Publish artifact", mutating: true, run: () => {} });
   const inspect = defineCommand({ id: "inspect", title: "Inspect artifact", run: () => {} });
-  const runtime = normalizeExtensionSources([source(defineExtension({ commands: [publish, inspect] }))]);
+  Reflect.set(inspect, "readOnly", "false");
+  const read = defineCommand({ id: "read", title: "Read artifact", readOnly: true, run: () => {} });
+  const runtime = normalizeExtensionSources([source(defineExtension({ commands: [publish, inspect, read] }))]);
   const { commands } = workbenchExtensionMetadataSchema.parse(createWorkbenchExtensionMetadata({ runtime }));
   expect(commands.find(({ localId }) => localId === "publish")?.mutating).toBe(true);
   expect(commands.find(({ localId }) => localId === "inspect")?.mutating).toBeUndefined();
+  expect(commands.find(({ localId }) => localId === "inspect")?.readOnly).toBeUndefined();
+  expect(commands.find(({ localId }) => localId === "read")?.readOnly).toBe(true);
 });
 test("keeps status detail views qualified through runtime normalization and public metadata", () => {
   const view = defineView({

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createWorkbench, type WorkbenchWidgetPlacement } from "../../core";
-import { isPlacementEligibleForRegion } from "./region-tabs-visibility-hooks";
+import { isPlacementEligibleForRegion } from "../../core/registries/layout/panel-widget-eligibility";
 
 test.each(["side", "secondary"] as const)("%s tabs stay eligible after leaving their resource page", (region) => {
   const workbench = createWorkbench();

@@ -1,5 +1,9 @@
 import type { WorkbenchCore, WorkbenchPanelInstance } from "@pstdio/workbench";
-import { createWorkbenchWebviewHostAdapters, type ExtensionWebviewHostAdapters } from "@pstdio/workbench/extensions";
+import {
+  createWorkbenchWebviewHostAdapters,
+  type ExtensionWebviewHostAdapters,
+  type WebviewFrameVisibility,
+} from "@pstdio/workbench/extensions";
 import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import { getApiClient } from "@/lib/api";
 import { getPerformanceDiagnosticsAdapter } from "@/shared/app/performance-diagnostics";
@@ -16,6 +20,8 @@ interface CreateDashboardExtensionWebviewAdaptersInput {
   projectId?: string;
   webviewId: string;
   textTarget?: NativeDocumentTarget;
+  isBackgroundRead?(commandId: string): boolean;
+  frameVisibility?: WebviewFrameVisibility;
   workbench?: WorkbenchCore;
   placement?: WorkbenchPanelInstance;
   ownedPreferences?: Parameters<typeof createWorkbenchWebviewHostAdapters>[0]["ownedPreferences"];

@@ -4,65 +4,138 @@ import { observeWorkbenchStoreTransitions } from "../../shared/store/workbench-s
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { viewerResourceKey } from "./displayed-viewers";
 
+interface CaptureSource {
+  resource?: ResourceRef;
+  owner?: { placement: string; key: string };
+  isRetained?(): boolean;
+  isResourceCurrent?(): boolean;
+  mayPark?(): boolean;
+  resourceReopened?: boolean;
+}
+
 interface CaptureLease {
   readonly generation: number;
   identity: PlacementIdentity;
   projectId?: string;
   resourceKey?: string;
+  owner?: CaptureSource["owner"];
   current: boolean;
+  parked: boolean;
+  isRetained?: CaptureSource["isRetained"];
+  isResourceCurrent?: CaptureSource["isResourceCurrent"];
+  mayPark?: CaptureSource["mayPark"];
 }
 
 export const createViewerCaptures = (
   resolveCore: () => WorkbenchCore,
-  resolveSource: (core: WorkbenchCore, identity: PlacementIdentity) => { resource?: ResourceRef } | undefined,
+  resolveSource: (core: WorkbenchCore, identity: PlacementIdentity) => CaptureSource | undefined,
 ) => {
   const leases = new Map<string, CaptureLease>();
   let nextGeneration = 0;
+  let projectScope: { projectId: string | undefined } | undefined;
   const subscriptions: (() => void)[] = [];
+  const updateOpenLease = (core: WorkbenchCore, key: string, lease: CaptureLease, source: CaptureSource) => {
+    const resourceKey = source.resource && viewerResourceKey(core, source.resource, lease.identity);
+    const next = { parked: false, owner: source.owner, isRetained: source.isRetained, mayPark: source.mayPark };
+    const reopened = lease.isResourceCurrent?.() === false && source.resourceReopened === true;
+    const ownerChanged =
+      lease.owner &&
+      source.owner &&
+      lease.owner.placement === source.owner.placement &&
+      lease.owner.key !== source.owner.key;
+    if (lease.resourceKey === resourceKey && !reopened && !ownerChanged) {
+      Object.assign(lease, next);
+      return;
+    }
+    // Resource and contextual owner switches can reuse the same browser frame.
+    lease.current = false;
+    leases.set(key, {
+      ...lease,
+      ...next,
+      resourceKey,
+      current: true,
+      generation: reopened ? ++nextGeneration : lease.generation,
+      isResourceCurrent: source.isResourceCurrent,
+    });
+  };
   const reconcile = () => {
     const core = resolveCore();
+    const { projectId } = core.pages.store.getState();
+    if (projectScope && projectScope.projectId !== projectId) projectScope = { projectId };
     for (const [key, lease] of leases) {
-      const source = resolveSource(core, lease.identity);
-      const resourceKey = source?.resource ? viewerResourceKey(core, source.resource, lease.identity) : undefined;
-      if (source && lease.projectId === core.pages.store.getState().projectId) {
-        if (lease.resourceKey !== resourceKey) {
-          // Resource switches renew command authority within the same open viewer.
-          lease.current = false;
-          leases.set(key, { ...lease, resourceKey, current: true });
-        }
+      const sameProject = lease.projectId === projectId;
+      const retained = !lease.parked || lease.isRetained?.() === true;
+      const source = sameProject && retained && resolveSource(core, lease.identity);
+      if (source) {
+        updateOpenLease(core, key, lease, source);
+        continue;
+      }
+      if (
+        sameProject &&
+        lease.isResourceCurrent?.() !== false &&
+        (lease.parked || lease.mayPark?.() !== false) &&
+        lease.isRetained?.()
+      ) {
+        lease.parked = true;
         continue;
       }
       lease.current = false;
       leases.delete(key);
     }
   };
+  const watch = (core: WorkbenchCore) => {
+    if (subscriptions.length) return;
+    const removal = core.resources.onDidRemove(reconcile);
+    subscriptions.push(
+      () => removal.dispose(),
+      observeWorkbenchStoreTransitions(core.layout.store, reconcile),
+      observeWorkbenchStoreTransitions(core.pages.store, reconcile),
+    );
+  };
   return {
+    captureProject() {
+      const core = resolveCore();
+      projectScope ??= { projectId: core.pages.store.getState().projectId };
+      watch(core);
+      const captured = projectScope;
+      return () => captured === projectScope;
+    },
     capture(identity: PlacementIdentity) {
       const core = resolveCore();
       const source = resolveSource(core, identity);
-      if (!source) return undefined;
-      if (!subscriptions.length) {
-        subscriptions.push(
-          observeWorkbenchStoreTransitions(core.layout.store, reconcile),
-          observeWorkbenchStoreTransitions(core.pages.store, reconcile),
-        );
-      }
       const key = placementIdentityKey(identity);
       let lease = leases.get(key);
-      if (!lease) {
+      if (!source && !lease?.isRetained?.()) return undefined;
+      watch(core);
+      if (!lease && source) {
         lease = {
           generation: ++nextGeneration,
           identity,
           projectId: core.pages.store.getState().projectId,
           resourceKey: source.resource ? viewerResourceKey(core, source.resource, identity) : undefined,
+          owner: source.owner,
           current: true,
+          parked: false,
+          isRetained: source.isRetained,
+          isResourceCurrent: source.isResourceCurrent,
+          mayPark: source.mayPark,
         };
         leases.set(key, lease);
       }
       const captured = lease;
-      return { generation: captured.generation, isCurrent: () => captured.current };
+      return (
+        captured && {
+          generation: captured.generation,
+          isParked: () => captured.parked,
+          isCurrent: () =>
+            captured.current &&
+            captured.isResourceCurrent?.() !== false &&
+            (!captured.parked || captured.isRetained?.() === true),
+        }
+      );
     },
     dispose() {
+      projectScope = undefined;
       for (const lease of leases.values()) lease.current = false;
       leases.clear();
       for (const unsubscribe of subscriptions) unsubscribe();

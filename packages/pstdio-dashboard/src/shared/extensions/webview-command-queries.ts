@@ -1,6 +1,13 @@
-import type { ResourceRef, WebviewHostProps } from "@pstdio/sdk/extensions";
+import { type ResourceRef, type WebviewHostProps, workbenchCommands } from "@pstdio/sdk/extensions";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "@pstdio/workbench";
-import { createExtensionSlot, createWebviewCommandQueryAdapter } from "@pstdio/workbench/extensions";
+import {
+  createExtensionSlot,
+  createWebviewCommandQueryAdapter,
+  isWebviewViewerPresented,
+  type WebviewFrameVisibility,
+  waitForWebviewViewer,
+} from "@pstdio/workbench/extensions";
+import type { WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import type { RuntimeCollections } from "@/lib/sync/collections";
@@ -9,6 +16,7 @@ import { createDashboardCommandQueryReader } from "./webview-command-query-reade
 export const createDashboardWebviewCommandQueries = (input: {
   runtime: RuntimeCollections;
   queryScope: WebviewHostProps["queryScope"];
+  isBackgroundRead?(commandId: string): boolean;
   projectId: string;
   extensionId: string;
   extensionInstanceId?: string;
@@ -18,9 +26,10 @@ export const createDashboardWebviewCommandQueries = (input: {
   resource?: ResourceRef;
   workbench?: WorkbenchCore;
   placement?: WorkbenchPanelInstance;
+  frameVisibility?: WebviewFrameVisibility;
   events: HostEventPublisher;
 }) => {
-  const { runtime, projectId, extensionId, webviewId, workbench, resource, queryScope } = input;
+  const { runtime, projectId, extensionId, webviewId, workbench, resource, queryScope, frameVisibility } = input;
   const queries = getDashboardScopedQueries(runtime);
   const owner = JSON.stringify([
     queryScope,
@@ -32,7 +41,9 @@ export const createDashboardWebviewCommandQueries = (input: {
     resource,
     input.source,
   ]);
-  const captured = workbench?.viewers.captureContext(input.placement?.placementIdentity);
+  const identity = input.placement?.placementIdentity;
+  const captured = workbench?.viewers.captureContext(identity);
+  const data = workbench?.viewers.captureDataContext(identity);
   const slot = createExtensionSlot({
     id: webviewId,
     kind: input.slotKind ?? "panel",
@@ -40,6 +51,20 @@ export const createDashboardWebviewCommandQueries = (input: {
     context: { panelId: webviewId },
   });
   const reader = createDashboardCommandQueryReader({ runtime, projectId, queryScope, resource, workbench, slot });
+  const awaitingPresentation = new WeakSet<AbortSignal>();
+  const retained = () => data?.isViewerCurrent?.() !== false;
+  const canReadInBackground = (request: WebviewCommandQueryRequest, requireReadOnly?: true) =>
+    requireReadOnly === true ||
+    (request.operation !== "close" && request.command.commandId === workbenchCommands.recentResources.id);
+  const hasViewerInLayout = () =>
+    data?.isViewerParked?.() !== true &&
+    (captured?.isViewerCurrent?.() !== false ||
+      (identity !== undefined && workbench?.viewers.isViewerPresented(identity) === true));
+  const assertProject = () => {
+    reader.assertAuthority();
+    if (workbench && workbench.pages.store.getState().projectId !== projectId)
+      throw new Error("The calling viewer is no longer open");
+  };
   return createWebviewCommandQueryAdapter({
     queries,
     owner,
@@ -47,14 +72,32 @@ export const createDashboardWebviewCommandQueries = (input: {
     extensionId,
     events: input.events,
     workbench,
+    frameVisibility,
+    isBackgroundRead: input.isBackgroundRead,
     captureRead: reader.captureRead,
+    prepare(request, signal, requireReadOnly) {
+      assertProject();
+      if (!workbench || !identity || !retained() || canReadInBackground(request, requireReadOnly)) return;
+      // The viewer may return and leave again before a waiting request resumes.
+      const needsPresentation =
+        awaitingPresentation.has(signal) && !isWebviewViewerPresented(workbench, identity, frameVisibility);
+      if (!needsPresentation && hasViewerInLayout()) return;
+      awaitingPresentation.add(signal);
+      return waitForWebviewViewer(workbench, identity, retained, signal, frameVisibility);
+    },
+    observeWhile(request, requireReadOnly) {
+      if (!identity || canReadInBackground(request, requireReadOnly)) return;
+      // Calls made through a still-open inactive tab keep their existing admission.
+      let needsFrame = !hasViewerInLayout() || frameVisibility?.isVisible() !== false;
+      return () => {
+        const inLayout = hasViewerInLayout();
+        if (!inLayout) needsFrame = true;
+        return inLayout && (!needsFrame || frameVisibility?.isVisible() !== false);
+      };
+    },
     requireCurrent() {
-      reader.assertAuthority();
-      if (
-        workbench &&
-        (workbench.pages.store.getState().projectId !== projectId || captured?.isViewerCurrent?.() === false)
-      )
-        throw new Error("The calling viewer is no longer open");
+      assertProject();
+      if (!retained()) throw new Error("The calling viewer is no longer open");
     },
   });
 };
