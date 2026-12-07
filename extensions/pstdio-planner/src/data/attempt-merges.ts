@@ -15,12 +15,14 @@ const attemptOwnsTicket = async (storage: ExtensionContextBase["storage"], attem
   return !retired.has(id) && variants.every((variant) => attemptId(variant) === id || retired.has(attemptId(variant)));
 };
 
+// Older hosts send the same merge event without a source revision.
+export const mergedSourceCommit = (payload: MergePayload) =>
+  "sourceCommitSha" in payload && typeof payload.sourceCommitSha === "string" ? payload.sourceCommitSha : undefined;
+
 export const recordAttemptMerge = async (ctx: ExtensionContextBase, payload: MergePayload) => {
   const attempt = payload.workspace ? await readAttempt(ctx.storage, payload.workspace.id) : null;
   const latest = attempt?.revisions.at(-1);
-  // Older hosts send the same merge event without a source revision.
-  const source =
-    "sourceCommitSha" in payload && typeof payload.sourceCommitSha === "string" ? payload.sourceCommitSha : undefined;
+  const source = mergedSourceCommit(payload);
   if (!attempt || (!source && !latest)) return { complete: true };
   const matching = source ? attempt.revisions.filter(({ headSha }) => headSha === source) : [];
   if (matching.length > 1) throw new Error("The merged workspace commit matches multiple submitted attempt revisions.");
@@ -34,17 +36,11 @@ export const recordAttemptMerge = async (ctx: ExtensionContextBase, payload: Mer
     if (result.exitCode !== 0) throw new Error(result.stderr);
     commitSha = result.stdout.trim();
   }
-  const event = await recordMergedRevision(ctx, attempt, revision, commitSha);
+  await recordMergedRevision(ctx, attempt, revision, commitSha);
   if (!source) return { complete: true };
-  if (event?.metadata.ticketCompletion === "started")
-    throw new Error("The earlier merge's ticket status update could not be verified. Reconcile the ticket manually.");
   return {
-    complete:
-      revision === latest &&
-      event?.metadata.ticketCompletion !== "applied" &&
-      (await attemptOwnsTicket(ctx.storage, attempt)),
+    complete: revision === latest && (await attemptOwnsTicket(ctx.storage, attempt)),
     ticketId: attempt.ticketId,
-    event,
   };
 };
 
@@ -77,5 +73,4 @@ const recordMergedRevision = async (
     commitSha,
     metadata: { headSha: revision.headSha },
   });
-  return events.get(id);
 };
