@@ -14,10 +14,12 @@ const requestUpgrade = async (input: {
   sourceKind?: "git" | "registry";
   workspaceGate?: Promise<void>;
   staleRuntime?: boolean;
+  retryActivation?: boolean;
 }) => {
   let provisions = 0;
   let reads = 0;
   let upgraded = false;
+  let readinessChecks = 0;
   let availabilityChecks = 0;
   const installedSource = {
     id: "source",
@@ -58,6 +60,7 @@ const requestUpgrade = async (input: {
       },
       extensionUpgradeService: {
         upgrade: async () => {
+          if (upgraded) throw new Error("This extension is already up to date.");
           upgraded = true;
           return { instance, installedSource, changed: input.changed ?? true };
         },
@@ -67,10 +70,13 @@ const requestUpgrade = async (input: {
         },
       },
       extensionRuntimeCatalog: {
-        ensureReady: async () => ({
-          stale: input.staleRuntime ? { code: "extension_runtime_load_failed" } : null,
-          runtime: { diagnostics: [] },
-        }),
+        ensureReady: async () => {
+          readinessChecks++;
+          return {
+            stale: input.staleRuntime && readinessChecks === 1 ? { code: "extension_runtime_load_failed" } : null,
+            runtime: { diagnostics: [] },
+          };
+        },
         getSourcesRuntime: async () => {
           const contribution = reads++ === 0 ? input.before : input.after;
           return {
@@ -94,6 +100,13 @@ const requestUpgrade = async (input: {
   if (input.staleRuntime) {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: "extension_runtime_load_failed" });
+    if (input.retryActivation) {
+      expect(provisions).toBe(0);
+      const retried = await app.request("/projects/project/extensions/instance/upgrade", { method: "POST" });
+      expect(retried.status).toBe(200);
+      expect(await retried.json()).toMatchObject({ changed: false });
+      expect(readinessChecks).toBe(2);
+    }
     return provisions;
   }
   expect(response.status).toBe(200);
@@ -140,6 +153,6 @@ test("returns the installed version while workspace provisioning is still in pro
 });
 
 test("reports a registered source that fails runtime activation and rechecks an unchanged retry", async () => {
-  expect(await requestUpgrade({ after: "skills", staleRuntime: true })).toBe(0);
+  expect(await requestUpgrade({ after: "skills", staleRuntime: true, retryActivation: true })).toBe(1);
   expect(await requestUpgrade({ changed: false, staleRuntime: true })).toBe(0);
 });

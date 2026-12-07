@@ -1,12 +1,16 @@
 import type { EventRef, JsonObject, QueryChangeEnvelope, Struct } from "pstdio-api-contracts/extension-kernel";
 import { createCommandRunner } from "pstdio-extensions";
 import { apiLogger } from "../../lib/logger";
-import { createRuntimeCommandEnvironment } from "./command-environment";
+import { createCommandEnvironment } from "./command-environment";
 import type { ExtensionsRouteDeps } from "./deps";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
 import { createExtensionLogger } from "./extension-logger";
 import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
-import { runtimeInvocationGuard, runWithRuntimeSnapshot } from "./project-runtime-execution";
+import {
+  authorizeRuntimeInvocation,
+  runtimeInvocationGuard,
+  runWithRuntimeSnapshot,
+} from "./project-runtime-execution";
 
 export type ExtensionEventDeps = ExtensionsRouteDeps;
 type WorkspaceSnapshot = NonNullable<Awaited<ReturnType<ExtensionsRouteDeps["workspaceService"]["get"]>>>;
@@ -63,6 +67,7 @@ const dispatchExtensionEvent = async <TPayload extends Struct>(
   let initialDispatch = true;
   const runner = createCommandRunner(snapshot.runtime, {
     guardInvocation: runtimeInvocationGuard(snapshot),
+    authorizeInvocation: authorizeRuntimeInvocation(snapshot),
     createLogger: createExtensionLogger,
     onWillDispatchEvent: (eventId, refresh) => {
       if (!initialDispatch || options.broadcast !== false)
@@ -70,7 +75,7 @@ const dispatchExtensionEvent = async <TPayload extends Struct>(
       initialDispatch = false;
     },
     buildEnvironment: (input) =>
-      createRuntimeCommandEnvironment(deps, snapshot, {
+      createCommandEnvironment(deps, snapshot.enabledSources, {
         artifactMounts: snapshot.runtime.artifactMounts,
         extensionId: input.extensionId,
         eventId,

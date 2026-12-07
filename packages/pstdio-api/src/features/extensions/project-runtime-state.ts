@@ -8,6 +8,7 @@ export type ProjectState = {
   contributionRevision: number;
   enablementRevision: number;
   loadedContributionRevision: number;
+  executionRevision: number;
   loadedEnablementRevision: number;
   /** Revision the current snapshot was built from; differing from revision means dirty. */
   loadedRevision: number;
@@ -28,6 +29,7 @@ const createProjectState = (): ProjectState => ({
   contributionRevision: 0,
   enablementRevision: 0,
   loadedContributionRevision: -1,
+  executionRevision: 0,
   loadedEnablementRevision: -1,
   loadedRevision: -1,
   dirtyReason: null,
@@ -45,7 +47,8 @@ export const markDirty = (state: ProjectState, reason: RuntimeInvalidationReason
   // A webview build only refreshes later reads: the load in flight still serves the reads that
   // started before the build, and the next read loads again and rechecks the source.
   if (reason !== "webviews_built") state.contributionRevision += 1;
-  if (reason === "enablement_changed") state.enablementRevision += 1;
+  if (reason === "enablement_changed" || reason === "source_changed" || reason === "source_reloaded")
+    state.enablementRevision += 1;
   state.staleView = null;
   state.dirtyReason = reason;
 };

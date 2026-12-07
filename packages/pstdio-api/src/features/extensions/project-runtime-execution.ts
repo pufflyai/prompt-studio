@@ -78,23 +78,24 @@ export const createProjectRuntimeExecutions = () => {
 };
 
 type Executions = ReturnType<typeof createProjectRuntimeExecutions>;
+export type RuntimeAuthorization = <T>(extensionId: string, invoke: () => T | Promise<T>) => Promise<T>;
+
 const admissions = new WeakMap<
   Snapshot,
-  { executions: Executions; current: () => boolean; authorize: (extensionId: string) => Promise<void> }
+  { executions: Executions; current: () => boolean; authorize: RuntimeAuthorization }
 >();
 
 export const registerRuntimeAdmission = (
   snapshot: Snapshot,
   executions: Executions,
   current: () => boolean,
-  authorize: (extensionId: string) => Promise<void>,
+  authorize: RuntimeAuthorization,
 ) => {
   admissions.set(snapshot, { executions, current, authorize });
 };
 
-export const assertRuntimeSourceEnabled = async (snapshot: Snapshot, extensionId: string) => {
-  await admissions.get(snapshot)?.authorize(extensionId);
-};
+export const authorizeRuntimeInvocation = (snapshot: Snapshot): RuntimeAuthorization =>
+  admissions.get(snapshot)?.authorize ?? (async (_extensionId, invoke) => invoke());
 
 export const runWithRuntimeSnapshot = async <T>(
   readSnapshot: () => Promise<Snapshot>,

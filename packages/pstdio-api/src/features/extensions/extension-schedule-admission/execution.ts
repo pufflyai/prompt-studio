@@ -1,12 +1,12 @@
 import type { ExtensionLoggerApi, JsonObject, Localizable } from "pstdio-api-contracts/extension-kernel";
 import { createCommandRunner, type RuntimeScheduleRecord } from "pstdio-extensions";
 import type { RunContext } from "pstdio-scheduler";
-import { createRuntimeCommandEnvironment } from "../command-environment";
+import { createCommandEnvironment } from "../command-environment";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createExtensionLogger } from "../extension-logger";
 import type { ProjectExtensionRuntimeSnapshot } from "../project-extension-runtime-snapshot";
 import {
-  assertRuntimeSourceEnabled,
+  authorizeRuntimeInvocation,
   runtimeInvocationGuard,
   runWithRuntimeSnapshot,
 } from "../project-runtime-execution";
@@ -74,13 +74,13 @@ export const executeScheduledCommand = async (input: {
           executionIdentity(await resolveWorkspace()) !== preparedIdentity
         )
           return false;
-        await assertRuntimeSourceEnabled(latest, schedule.extensionId);
         const runner = createCommandRunner(latest.runtime, {
           guardInvocation: runtimeInvocationGuard(latest),
+          authorizeInvocation: authorizeRuntimeInvocation(latest),
           logger: input.extensionLogger,
           createLogger: input.extensionLogger ? () => input.extensionLogger! : createExtensionLogger,
           buildEnvironment: (ids) =>
-            createRuntimeCommandEnvironment(deps, latest, {
+            createCommandEnvironment(deps, latest.enabledSources, {
               artifactMounts: latest.runtime.artifactMounts,
               extensionId: ids.extensionId,
               name: ids.name,
@@ -91,22 +91,24 @@ export const executeScheduledCommand = async (input: {
               settings: latest.runtime.settings,
             }),
         });
-        const outcome = await runner.execute({
-          signal: dispatchSignal,
-          commandId: schedule.commandId,
-          projectId,
-          params: (schedule.params ?? {}) as JsonObject,
-          workspaceId: workspace?.id,
-          workspaceDir: workspace?.execution_kind === "local" ? (workspace.root_path ?? undefined) : undefined,
-          source: "schedule",
-          metadata: {
-            reason: ctx.reason,
-            runId: ctx.runId,
-            scheduleId: schedule.id,
-            scheduleTitle: scheduleTitle(schedule.title),
-            scheduledFor: ctx.scheduledFor.toISOString(),
-          },
-        });
+        const outcome = await authorizeRuntimeInvocation(latest)(schedule.extensionId, () =>
+          runner.execute({
+            signal: dispatchSignal,
+            commandId: schedule.commandId,
+            projectId,
+            params: (schedule.params ?? {}) as JsonObject,
+            workspaceId: workspace?.id,
+            workspaceDir: workspace?.execution_kind === "local" ? (workspace.root_path ?? undefined) : undefined,
+            source: "schedule",
+            metadata: {
+              reason: ctx.reason,
+              runId: ctx.runId,
+              scheduleId: schedule.id,
+              scheduleTitle: scheduleTitle(schedule.title),
+              scheduledFor: ctx.scheduledFor.toISOString(),
+            },
+          }),
+        );
         if (!outcome.ok)
           throw new Error(
             `Extension schedule command "${schedule.commandId}" failed: ${outcome.reason ?? outcome.status ?? "unknown error"}`,

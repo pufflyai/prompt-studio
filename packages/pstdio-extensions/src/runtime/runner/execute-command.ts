@@ -14,7 +14,14 @@ import type { RunnerState } from "./context";
 import { lifecycleEventId } from "./dispatch";
 import { createEnvironmentCache, environmentFailedOutcome, withNotices } from "./environment";
 import { findCommand, findPrivateHandler, middlewaresFor, serializeError } from "./internals";
-import { admitInvocation, asExtension, holdsAdmission, overloadedOutcome, withAdmission } from "./invocation-admission";
+import {
+  admitInvocation,
+  asExtension,
+  holdsAdmission,
+  overloadedOutcome,
+  runAuthorizedInvocation,
+  withAdmission,
+} from "./invocation-admission";
 import { type MiddlewareChainResult, runMiddlewareChain } from "./middleware";
 import { createInvocationScope, type InvocationScope } from "./scope";
 import type { CommandRunnerEnvironment, InternalExecuteInput } from "./types";
@@ -158,6 +165,7 @@ const runExtensionCommand = async (
       middlewaresFor(state.runtime, record.id),
       initialInvocation,
       buildMiddlewareCtx,
+      state.deps.authorizeInvocation,
     );
   } catch (err) {
     return withNotices(environmentFailedOutcome(err), notices);
@@ -202,9 +210,10 @@ const runExtensionCommand = async (
   try {
     if (input.signal?.aborted) throw input.signal.reason;
     const ctx = { ...buildCommandCtx(finalInvocation), stream: writer };
-    const value = await asExtension(record.extensionId, record.id, input.projectId, () =>
-      record.run(ctx, finalInvocation.params),
-    );
+    const value = await runAuthorizedInvocation(state.deps.authorizeInvocation, record.extensionId, () => {
+      scope.signal.throwIfAborted();
+      return asExtension(record.extensionId, record.id, input.projectId, () => record.run(ctx, finalInvocation.params));
+    });
     if (streamCancelled(input, scope)) throw scope.signal.reason;
     const elapsedMs = Date.now() - start;
     await state.dispatcher.dispatch(
@@ -303,9 +312,10 @@ const executePrivateHandler = async (
       input.navigationScope,
     );
     ctx.activity = env.activityForInvocation?.(input.source) ?? ctx.activity;
-    const value = await asExtension(handler.extensionId, handler.id, input.projectId, () =>
-      handler.handler(ctx, params),
-    );
+    const value = await runAuthorizedInvocation(state.deps.authorizeInvocation, handler.extensionId, () => {
+      scope.signal.throwIfAborted();
+      return asExtension(handler.extensionId, handler.id, input.projectId, () => handler.handler(ctx, params));
+    });
     validateCollectionQueryResult(handler.collectionQuery, params, value);
     const elapsedMs = Date.now() - start;
     await state.dispatcher.dispatch(

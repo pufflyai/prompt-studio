@@ -16,7 +16,7 @@ const runtime = () => {
     snapshot,
     executions,
     () => true,
-    async () => {},
+    async (_extensionId, invoke) => invoke(),
   );
   return { executions, read: async () => snapshot };
 };

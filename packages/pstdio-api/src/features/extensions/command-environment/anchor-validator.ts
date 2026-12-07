@@ -3,8 +3,12 @@ import { createCommandRunner } from "pstdio-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 import { resolveCommandWorkspaceDir } from "../execute-project-extension-command";
 import { createExtensionLogger } from "../extension-logger";
-import { runtimeInvocationGuard, runWithRuntimeSnapshot } from "../project-runtime-execution";
-import { createRuntimeCommandEnvironment } from "./index";
+import {
+  authorizeRuntimeInvocation,
+  runtimeInvocationGuard,
+  runWithRuntimeSnapshot,
+} from "../project-runtime-execution";
+import { createCommandEnvironment } from "./index";
 
 export const runAnchorValidator = async (
   deps: ExtensionsRouteDeps,
@@ -20,9 +24,10 @@ export const runAnchorValidator = async (
       const workspace = await deps.workspaceService.getDefault(projectId);
       const runner = createCommandRunner(snapshot.runtime, {
         guardInvocation: runtimeInvocationGuard(snapshot),
+        authorizeInvocation: authorizeRuntimeInvocation(snapshot),
         createLogger: createExtensionLogger,
         buildEnvironment: (input) =>
-          createRuntimeCommandEnvironment(deps, snapshot, {
+          createCommandEnvironment(deps, snapshot.enabledSources, {
             ...input,
             project: snapshot.project,
             settings: snapshot.runtime.settings,

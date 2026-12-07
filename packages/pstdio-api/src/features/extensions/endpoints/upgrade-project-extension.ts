@@ -4,12 +4,12 @@ import { createExtensionUpgradePool, extensionUpgradeNeedsReviewCode } from "pst
 import { extensionUpgradeConcurrency } from "pstdio-extensions/preparation-client";
 import { ExtensionUpgradeUnavailableError } from "../../../services/extension-upgrade-unavailable-error";
 import type { AppRouteHandler } from "../../../types";
-import { scheduleProjectWorkspaceProvisioning } from "../../workspaces/provision-coordinator";
 import { AlwaysEnabledExtensionError } from "../always-on-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 import { extensionChangesWorkspaceProvisioning } from "../extension-skill-cleanup";
 import { toProjectExtensionInstance } from "../project-extension-instance";
 import { ExtensionRuntimeLoadFailedError } from "../project-extension-runtime-snapshot";
+import { completeUpgradeActivation, extensionSourceKey, pendingUpgradeActivation } from "../upgrade-activation";
 
 export const extensionUpgradeErrorSchema = z.object({
   error: z.string(),
@@ -64,6 +64,14 @@ export const upgradeInstance = async (
 ) => {
   const before = await deps.extensionService.getProjectExtensionInstance(projectId, instanceId);
   if (!before) return null;
+  const pending = pendingUpgradeActivation(deps, projectId, before);
+  if (pending) {
+    await completeUpgradeActivation(deps, projectId, before, pending.workspaceRefresh);
+    return {
+      changed: false,
+      extension: toProjectExtensionInstance(before.instance, before.installedSource, undefined, { canUpgrade: false }),
+    };
+  }
   const hadWorkspaceContributions =
     before.instance.enabled && (await extensionChangesWorkspaceProvisioning(deps, before.installedSource));
   const result = await perform(projectId, instanceId);
@@ -71,30 +79,18 @@ export const upgradeInstance = async (
   // A toggle or uninstall may have completed while preparing the source.
   const current = await deps.extensionService.getProjectExtensionInstance(projectId, result.instance.id);
   if (!current) return null;
-  if (current.instance.enabled) {
-    const snapshot = await deps.extensionRuntimeCatalog.ensureReady(projectId);
-    const fault = snapshot.runtime.diagnostics.find(
-      ({ severity, extensionId }) => severity === "error" && extensionId === current.installedSource.extension_id,
-    );
-    if (snapshot.stale || fault) throw new ExtensionRuntimeLoadFailedError(projectId, fault?.message);
-  }
-  if (result.changed && current.instance.enabled) {
-    const needsWorkspaceRefresh =
-      !before.instance.enabled ||
+  const versionIsCurrent = extensionSourceKey(result.installedSource) === extensionSourceKey(current.installedSource);
+  const needsWorkspaceRefresh =
+    result.changed &&
+    current.instance.enabled &&
+    (!before.instance.enabled ||
       hadWorkspaceContributions ||
-      (await extensionChangesWorkspaceProvisioning(deps, current.installedSource));
-    if (needsWorkspaceRefresh) scheduleProjectWorkspaceProvisioning(deps, projectId);
-  }
+      (await extensionChangesWorkspaceProvisioning(deps, current.installedSource)));
+  await completeUpgradeActivation(deps, projectId, current, needsWorkspaceRefresh);
   return {
     changed: result.changed,
     extension: toProjectExtensionInstance(current.instance, current.installedSource, undefined, {
-      canUpgrade:
-        // Registration confirms the release actually installed. A later inventory read checks for newer releases.
-        current.installedSource.id === result.installedSource.id &&
-        current.installedSource.source_hash === result.installedSource.source_hash &&
-        current.installedSource.source_ref === result.installedSource.source_ref
-          ? false
-          : await service.canUpgrade(current.installedSource),
+      canUpgrade: versionIsCurrent ? false : await service.canUpgrade(current.installedSource),
     }),
   };
 };

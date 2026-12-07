@@ -59,3 +59,32 @@ export const runtimeIndexSignature = (runtime: ExtensionRuntime) =>
       Object.values(contribution.activity ?? {}).some(Boolean),
     ),
   });
+
+export const validateRuntimeReplacement = (
+  previous: ExtensionRuntime | undefined,
+  candidate: Awaited<ReturnType<typeof prepareProjectRuntime>>,
+) => {
+  if (!previous) return;
+  const healthyIds = new Set(previous.extensions.map(({ id }) => id));
+  const runtimeIds = new Set(candidate.runtime.extensions.map(({ id }) => id));
+  const affected = new Set<string>();
+  for (const { installedSource } of candidate.enabledSources) {
+    const id = canonicalExtensionId(installedSource.extension_id);
+    if (healthyIds.has(id) && !runtimeIds.has(id)) affected.add(id);
+  }
+  for (const { severity, extensionId, message, code } of candidate.runtime.diagnostics) {
+    if (severity !== "error" || !extensionId || !healthyIds.has(extensionId)) continue;
+    if (
+      !previous.diagnostics.some(
+        (old) =>
+          old.extensionId === extensionId && old.severity === severity && old.code === code && old.message === message,
+      )
+    )
+      affected.add(extensionId);
+  }
+  if (affected.size) {
+    throw Object.assign(new Error("An enabled extension could not be prepared for activation."), {
+      extensionId: affected.size === 1 ? [...affected][0] : undefined,
+    });
+  }
+};

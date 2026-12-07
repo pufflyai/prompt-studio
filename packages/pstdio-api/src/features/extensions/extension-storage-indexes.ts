@@ -64,10 +64,12 @@ export const installRuntimeCandidate = async <T>({
   validate: () => void;
   publish: () => T;
 }) => {
+  validate();
   const previous = state.current?.runtime;
   const indexesChanged = previous && runtimeIndexSignature(previous) !== runtimeIndexSignature(runtime);
   const resume = indexesChanged || state.indexesUntrusted ? await state.executions.pauseInstallation() : undefined;
   try {
+    validate();
     await installExtensionStorageIndexes(storage, projectId, runtime, validate, previous);
     try {
       validate();

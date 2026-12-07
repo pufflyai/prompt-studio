@@ -25,6 +25,7 @@ export type RuntimeInvalidationInput = {
 // Set on a retained last-healthy snapshot when a replacement load failed as a whole.
 type SnapshotStaleMarker = {
   code: "extension_runtime_load_failed";
+  extensionId?: string;
   message: string;
 };
 
@@ -42,6 +43,7 @@ export const runtimeStaleDiagnostic = (snapshot: ProjectExtensionRuntimeSnapshot
     ? {
         code: snapshot.stale.code,
         severity: "warning" as const,
+        ...(snapshot.stale.extensionId ? { extensionId: snapshot.stale.extensionId } : {}),
         message: "Extension contributions could not be refreshed. The last available version is still in use.",
       }
     : undefined;

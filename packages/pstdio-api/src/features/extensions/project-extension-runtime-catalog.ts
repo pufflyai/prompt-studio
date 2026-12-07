@@ -19,7 +19,11 @@ import {
 import { createProjectRuntimeActivation } from "./project-runtime-activation";
 import { registerRuntimeAdmission } from "./project-runtime-execution";
 import { authorizeRuntimeSource, resolveRuntimeReadFailure } from "./project-runtime-fallback";
-import { prepareProjectRuntime } from "./project-runtime-preparation";
+import {
+  prepareProjectRuntime,
+  runtimeIndexSignature,
+  validateRuntimeReplacement,
+} from "./project-runtime-preparation";
 import { markDirty, type ProjectState, projectRuntimeState } from "./project-runtime-state";
 
 const assertResourcePrefixes = (
@@ -118,6 +122,13 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       runtime: loaded.runtime,
       stale: null,
     });
+    if (
+      !state.current ||
+      state.loadedContributionRevision !== context.startContributionRevision ||
+      runtimeIndexSignature(state.current.runtime) !== runtimeIndexSignature(snapshot.runtime)
+    )
+      state.executionRevision += 1;
+    const executionRevision = state.executionRevision;
     state.current = snapshot;
     state.staleView = null;
     state.loadedRevision = context.startRevision;
@@ -126,7 +137,10 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     registerRuntimeAdmission(
       snapshot,
       state.executions,
-      () => state.current === snapshot && state.loadedContributionRevision === state.contributionRevision,
+      () =>
+        !state.indexesUntrusted &&
+        state.executionRevision === executionRevision &&
+        state.contributionRevision === context.startContributionRevision,
       authorizeRuntimeSource(
         snapshot,
         state,
@@ -178,6 +192,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
           enabled.map((source) => canonicalSourcePath(source.installedSource.source_path)),
         );
       });
+      validateRuntimeReplacement(state.current?.runtime, loaded);
       return await installRuntimeCandidate({
         state,
         storage: deps.extensionStorageService,
