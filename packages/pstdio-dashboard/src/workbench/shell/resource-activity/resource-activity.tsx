@@ -227,8 +227,11 @@ export const WorkbenchResourceActivity = (props: {
     <div style={{ padding: props.menu ? "var(--pstdio-space-lg)" : "var(--pstdio-space-2xl)", flexShrink: 0 }}>
       <Activity.Root
         aria-label="Resource activity"
-        layerStyle={props.menu ? undefined : "documentContent"}
-        overflowAnchor="none"
+        style={{
+          maxWidth: props.menu ? undefined : "45rem",
+          marginInline: props.menu ? undefined : "auto",
+          overflowAnchor: "none",
+        }}
       >
         {!props.menu ? (
           <>

@@ -221,10 +221,16 @@ test("resource discussion sends file-only comments and retains the original atta
   await expect(input).toBeFocused();
   await input.press("Shift+Enter");
   await expect(input.locator("strong, b")).toHaveText("Important");
-  const bold = toolbar.getByRole("button", { name: "Bold", exact: true, includeHidden: true });
-  if ((await bold.getAttribute("data-active")) === "true") await input.press("ControlOrMeta+b");
-  await expect(bold).not.toHaveAttribute("data-active", "true");
   await page.keyboard.type("Next paragraph");
+  const nextParagraph = input.getByText("Next paragraph", { exact: true });
+  // The format toolbar is closed at the caret. Read the actual formatting of
+  // the new line and use the keyboard to clear inherited emphasis if needed.
+  if (await nextParagraph.evaluate((element) => Boolean(element.closest("strong, b")))) {
+    await input.press("Shift+Home");
+    await input.press("ControlOrMeta+b");
+    await input.press("ArrowRight");
+  }
+  await expect(input.locator("strong, b")).toHaveText("Important");
   await send.click();
   const comments = activity.locator("article");
   await expect(comments.last().locator("strong, b")).toHaveText("Important");

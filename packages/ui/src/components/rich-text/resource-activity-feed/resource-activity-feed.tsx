@@ -1,5 +1,4 @@
-import type { StackProps } from "@chakra-ui/react";
-import { Button, HStack, Icon, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import {
   Activity,
   Bell,
@@ -8,11 +7,12 @@ import {
   ExternalLink,
   GitBranch,
   Info,
+  LoaderCircle,
   MessageCircle,
   ScanSearch,
   Sparkles,
 } from "lucide-react";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import {
   type ActivityActor,
@@ -24,6 +24,7 @@ import {
 import { AlertMessage } from "@/components/primitives/alert";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { RichMessage } from "../rich-message/rich-message";
+import "./resource-activity-feed.css";
 
 export type ResourceActivityFeedSize = "comfortable" | "compact";
 
@@ -79,7 +80,7 @@ export interface ResourceActivityFeedMessageItem extends ResourceActivityFeedIte
 
 export type ResourceActivityFeedItem = ResourceActivityFeedEventItem | ResourceActivityFeedMessageItem;
 
-export interface ResourceActivityFeedProps extends Omit<StackProps, "children"> {
+export interface ResourceActivityFeedProps extends Omit<ComponentProps<"div">, "children"> {
   items: readonly ResourceActivityFeedItem[];
   size?: ResourceActivityFeedSize;
   isLoading?: boolean;
@@ -110,7 +111,7 @@ interface ResourceActivityItemProps extends ItemActionsProps {
   formatTimestamp: NonNullable<ResourceActivityFeedProps["formatTimestamp"]>;
 }
 
-const iconComponents: Record<ResourceActivityIconName, ComponentType> = {
+const iconComponents: Record<ResourceActivityIconName, typeof Activity> = {
   activity: Activity,
   bell: Bell,
   "circle-alert": CircleAlert,
@@ -125,22 +126,22 @@ const iconComponents: Record<ResourceActivityIconName, ComponentType> = {
 
 const ActivityIcon = (props: { name: ResourceActivityIconName }) => {
   const IconComponent = iconComponents[props.name];
-  return <Icon as={IconComponent} boxSize="13px" />;
+  return <IconComponent size={13} aria-hidden />;
 };
 
 const ItemActions = (props: ItemActionsProps) => {
-  const { item, size, onActionSelect, onRelatedResourceSelect } = props;
+  const { item, onActionSelect, onRelatedResourceSelect } = props;
   const attentionActions = item.kind === "message" ? item.attention?.actions : undefined;
   if (!item.relatedResources?.length && !attentionActions?.length) return null;
 
   return (
-    <HStack gap="2xs" flexWrap="wrap">
+    <span className="pstdio-resource-activity-actions">
       {attentionActions?.map((action) => (
         <Button
           key={action.id}
           type="button"
-          size={size === "compact" ? "2xs" : "xs"}
-          variant="outline"
+          data-size="xs"
+          data-variant="outline"
           disabled={!onActionSelect}
           onClick={() => onActionSelect?.(action, item as ResourceActivityFeedMessageItem)}
         >
@@ -152,15 +153,15 @@ const ItemActions = (props: ItemActionsProps) => {
         <Button
           key={`${resource.type}:${resource.id}`}
           type="button"
-          size={size === "compact" ? "2xs" : "xs"}
-          variant="ghost"
+          data-size="xs"
+          data-variant="ghost"
           disabled={!onRelatedResourceSelect}
           onClick={() => onRelatedResourceSelect?.(resource, item)}
         >
           {resource.label}
         </Button>
       ))}
-    </HStack>
+    </span>
   );
 };
 
@@ -169,10 +170,10 @@ const AttentionStatus = (props: { attention: ResourceActivityFeedAttention }) =>
   if (!attention.statusLabel) return null;
 
   return (
-    <HStack gap="2xs" color="fg.warning">
+    <span className="pstdio-resource-activity-status">
       <ActivityIcon name={attention.icon ?? "bell"} />
-      <Text textStyle="label/XS/medium">{attention.statusLabel}</Text>
-    </HStack>
+      {attention.statusLabel}
+    </span>
   );
 };
 
@@ -190,9 +191,9 @@ const ResourceActivityItem = (props: ResourceActivityItemProps) => {
           actor={actor}
           icon={item.icon ? <ActivityIcon name={item.icon} /> : undefined}
           timestamp={timestamp}
-          paddingX={size === "compact" ? "sm" : "md"}
+          style={size === "compact" ? { paddingInline: "var(--pstdio-space-sm)" } : undefined}
         >
-          <Text as="span">{item.summary}</Text>
+          <span>{item.summary}</span>
           <ItemActions item={item} size={size} onRelatedResourceSelect={onRelatedResourceSelect} />
         </ActivityEvent>
       </ActivityTimeline>
@@ -212,7 +213,7 @@ const ResourceActivityItem = (props: ResourceActivityItemProps) => {
       tone={item.attention ? "attention" : "default"}
       size={size}
     >
-      <Stack gap={size === "compact" ? "xs" : "sm"}>
+      <div className="pstdio-resource-activity-message" data-size={size}>
         <RichMessage defaultState={item.markdown} fullWidth />
         <ItemActions
           item={item}
@@ -220,7 +221,7 @@ const ResourceActivityItem = (props: ResourceActivityItemProps) => {
           onActionSelect={onActionSelect}
           onRelatedResourceSelect={onRelatedResourceSelect}
         />
-      </Stack>
+      </div>
     </ActivityComment>
   );
 };
@@ -245,38 +246,50 @@ export const ResourceActivityFeed = (props: ResourceActivityFeedProps) => {
     onActionSelect,
     onLoadMore,
     onRelatedResourceSelect,
+    style,
+    className,
     ...rootProps
   } = props;
 
   if (error) {
     return (
-      <Stack {...rootProps}>
+      <div {...rootProps} style={style} className={className}>
         <AlertMessage status="error" title={errorTitle} size="sm">
           {error}
         </AlertMessage>
-      </Stack>
+      </div>
     );
   }
 
   if (isLoading && items.length === 0) {
     return (
-      <HStack role="status" aria-live="polite" gap="xs" color="fg.muted" {...rootProps}>
-        <Spinner size="sm" />
-        <Text textStyle="label/S/regular">{loadingLabel}</Text>
-      </HStack>
+      <div
+        role="status"
+        aria-live="polite"
+        {...rootProps}
+        style={style}
+        className={["pstdio-resource-activity-loading", className].filter(Boolean).join(" ")}
+      >
+        <LoaderCircle size={16} aria-hidden />
+        <span>{loadingLabel}</span>
+      </div>
     );
   }
 
   if (items.length === 0) {
     return (
-      <Stack {...rootProps}>
+      <div {...rootProps} style={style} className={className}>
         <EmptyState title={emptyTitle} description={emptyDescription} />
-      </Stack>
+      </div>
     );
   }
 
   return (
-    <ActivityFeed gap={size === "compact" ? "sm" : "md"} {...rootProps}>
+    <ActivityFeed
+      {...rootProps}
+      className={className}
+      style={{ gap: `var(--pstdio-space-${size === "compact" ? "sm" : "md"})`, ...style }}
+    >
       {items.map((item) => (
         <ResourceActivityItem
           key={item.id}
@@ -291,10 +304,11 @@ export const ResourceActivityFeed = (props: ResourceActivityFeedProps) => {
       {hasMore ? (
         <Button
           type="button"
-          width="full"
-          size={size === "compact" ? "xs" : "sm"}
-          variant="ghost"
-          loading={isLoadingMore}
+          style={{ width: "100%" }}
+          data-size={size === "compact" ? "xs" : "sm"}
+          data-variant="ghost"
+          aria-busy={isLoadingMore || undefined}
+          disabled={isLoadingMore}
           onClick={onLoadMore}
         >
           {loadMoreLabel}

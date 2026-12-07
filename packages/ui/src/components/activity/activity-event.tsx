@@ -1,11 +1,9 @@
-import type { TimelineItemProps } from "@chakra-ui/react";
-import { Box, Text, Timeline } from "@chakra-ui/react";
-import type { ReactNode } from "react";
-
+import type { ComponentProps, ReactNode } from "react";
 import type { ActivityActor } from "./activity.types";
 import { ActivityAvatar } from "./activity-avatar";
+import "./activity.css";
 
-export interface ActivityEventProps extends Omit<TimelineItemProps, "title"> {
+export interface ActivityEventProps extends Omit<ComponentProps<"li">, "title"> {
   actor?: ActivityActor;
   icon?: ReactNode;
   iconColor?: string;
@@ -14,48 +12,30 @@ export interface ActivityEventProps extends Omit<TimelineItemProps, "title"> {
   children: ReactNode;
 }
 
-const EventSeparator = () => <Box as="span" boxSize="3px" borderRadius="full" background="fg.subtle" flexShrink={0} />;
-
 export const ActivityEvent = (props: ActivityEventProps) => {
-  const { actor, icon, iconColor = "fg", iconBackground = "transparent", timestamp, children, ...rootProps } = props;
+  const {
+    actor,
+    icon,
+    iconColor = "fg",
+    iconBackground = "transparent",
+    timestamp,
+    children,
+    className,
+    ...rootProps
+  } = props;
 
   return (
-    <Timeline.Item gap="xs" minH="24px" paddingX="md" {...rootProps}>
+    <li {...rootProps} className={["pstdio-activity-event", className].filter(Boolean).join(" ")}>
       {icon || actor?.showAvatar !== false ? (
-        <Timeline.Connector>
-          <Timeline.Separator borderColor="border" />
-          <Timeline.Indicator outline="none" border="none" background="bg">
-            <ActivityAvatar actor={actor} icon={icon} color={iconColor} background={iconBackground} />
-          </Timeline.Indicator>
-        </Timeline.Connector>
+        <span className="pstdio-activity-event-connector">
+          <ActivityAvatar actor={actor} icon={icon} color={iconColor} background={iconBackground} />
+        </span>
       ) : null}
-      <Timeline.Content gap="0" minW="0">
-        <Timeline.Title
-          marginTop="0"
-          gap="xs"
-          minW="0"
-          fontWeight="normal"
-          textStyle="label/S/regular"
-          color="fg.muted"
-        >
-          {actor ? (
-            <Text as="span" color="fg" fontWeight="500" flexShrink={0}>
-              {actor.name}
-            </Text>
-          ) : null}
-          <Box as="span" display="inline-flex" alignItems="center" gap="2xs" minW="0" flexWrap="wrap">
-            {children}
-          </Box>
-          {timestamp ? (
-            <>
-              <EventSeparator />
-              <Text as="span" color="fg.muted" flexShrink={0}>
-                {timestamp}
-              </Text>
-            </>
-          ) : null}
-        </Timeline.Title>
-      </Timeline.Content>
-    </Timeline.Item>
+      <div className="pstdio-activity-event-title">
+        {actor ? <span className="pstdio-activity-actor">{actor.name}</span> : null}
+        <span className="pstdio-activity-event-content">{children}</span>
+        {timestamp ? <span className="pstdio-activity-event-time">{timestamp}</span> : null}
+      </div>
+    </li>
   );
 };

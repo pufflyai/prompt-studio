@@ -1,17 +1,10 @@
-import type { TimelineRootProps } from "@chakra-ui/react";
-import { Timeline } from "@chakra-ui/react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import "./activity.css";
 
-export interface ActivityTimelineProps extends TimelineRootProps {
+export interface ActivityTimelineProps extends ComponentProps<"ol"> {
   children: ReactNode;
 }
 
-export const ActivityTimeline = (props: ActivityTimelineProps) => {
-  const { children, ...rootProps } = props;
-
-  return (
-    <Timeline.Root size="sm" variant="plain" width="full" css={{ "--timeline-indicator-size": "18px" }} {...rootProps}>
-      {children}
-    </Timeline.Root>
-  );
-};
+export const ActivityTimeline = ({ className, ...props }: ActivityTimelineProps) => (
+  <ol {...props} className={["pstdio-activity-timeline", className].filter(Boolean).join(" ")} />
+);

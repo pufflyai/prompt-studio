@@ -1,49 +1,30 @@
-import type { StackProps } from "@chakra-ui/react";
-import { HStack, Stack, Text } from "@chakra-ui/react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import "./activity.css";
 
-export interface ActivityRootProps extends StackProps {
+export interface ActivityRootProps extends ComponentProps<"div"> {
   children: ReactNode;
 }
 
-export interface ActivityHeaderProps extends Omit<StackProps, "title"> {
+export interface ActivityHeaderProps extends Omit<ComponentProps<"div">, "title"> {
   title?: ReactNode;
   actions?: ReactNode;
 }
 
-export interface ActivityFeedProps extends StackProps {
+export interface ActivityFeedProps extends ComponentProps<"div"> {
   children: ReactNode;
 }
 
-export const ActivityRoot = (props: ActivityRootProps) => {
-  const { children, ...rootProps } = props;
+export const ActivityRoot = ({ className, ...props }: ActivityRootProps) => (
+  <div {...props} className={["pstdio-activity-stack", className].filter(Boolean).join(" ")} />
+);
 
-  return (
-    <Stack width="full" gap="md" {...rootProps}>
-      {children}
-    </Stack>
-  );
-};
+export const ActivityHeader = ({ title = "Activity", actions, className, ...props }: ActivityHeaderProps) => (
+  <div {...props} className={["pstdio-activity-header", className].filter(Boolean).join(" ")}>
+    <span>{title}</span>
+    {actions ? <div className="pstdio-activity-header-actions">{actions}</div> : null}
+  </div>
+);
 
-export const ActivityHeader = (props: ActivityHeaderProps) => {
-  const { title = "Activity", actions, ...rootProps } = props;
-
-  return (
-    <HStack alignItems="center" justifyContent="space-between" gap="md" {...rootProps}>
-      <Text textStyle="label/M/medium" color="fg">
-        {title}
-      </Text>
-      {actions ? <HStack gap="xs">{actions}</HStack> : null}
-    </HStack>
-  );
-};
-
-export const ActivityFeed = (props: ActivityFeedProps) => {
-  const { children, ...rootProps } = props;
-
-  return (
-    <Stack gap="md" width="full" {...rootProps}>
-      {children}
-    </Stack>
-  );
-};
+export const ActivityFeed = ({ className, ...props }: ActivityFeedProps) => (
+  <div {...props} className={["pstdio-activity-stack", className].filter(Boolean).join(" ")} />
+);

@@ -1,16 +1,14 @@
-import type { HTMLChakraProps } from "@chakra-ui/react";
-import { Box, chakra, HStack, Icon, IconButton, Spacer, useSlotRecipe } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ArrowUp, Paperclip } from "lucide-react";
-import type { FormEvent, ReactNode } from "react";
-import { useState } from "react";
+import { type ComponentProps, type FormEvent, type ReactNode, useState } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
-import { activityComposerSlotRecipe } from "@/theme/recipes/activity-composer";
 import { SendButton } from "../chat-ui/components/send-button";
 import type { ActivityActor } from "./activity.types";
 import { ActivityAvatar } from "./activity-avatar";
 import { ActivityRichInput } from "./activity-rich-input";
+import "./activity.css";
 
-export interface ActivityComposerProps extends Omit<HTMLChakraProps<"form">, "onChange" | "onSubmit"> {
+export interface ActivityComposerProps extends Omit<ComponentProps<"form">, "onChange" | "onSubmit"> {
   actor?: ActivityActor;
   value?: string;
   defaultValue?: string;
@@ -46,13 +44,11 @@ export const ActivityComposer = (props: ActivityComposerProps) => {
     onAttach,
     onChange,
     onSubmit,
+    className,
     ...rootProps
   } = props;
-  const recipe = useSlotRecipe({ recipe: activityComposerSlotRecipe });
-  const styles = recipe({ variant });
   const [internalValue, setInternalValue] = useState(defaultValue);
   const currentValue = value ?? internalValue;
-  const isInline = variant === "inline";
   const canSubmit = !disabled && (currentValue.trim().length > 0 || hasAttachments);
 
   const handleChange = (nextValue: string) => {
@@ -84,91 +80,74 @@ export const ActivityComposer = (props: ActivityComposerProps) => {
     submit(markdown);
   };
 
-  if (variant === "compact")
-    return (
-      <chakra.form css={styles.root} onSubmit={handleSubmit} {...rootProps}>
-        {attachmentList}
-        <Box css={styles.row}>
-          {actor ? <ActivityAvatar actor={actor} /> : null}
-          <Box css={styles.input} minH={`${minRows}lh`}>
-            <ActivityRichInput
-              value={currentValue}
-              autoFocus={autoFocus}
-              disabled={disabled}
-              placeholder={placeholder}
-              onChange={handleChange}
-              onSubmit={handleEnter}
-            />
-          </Box>
-          <Box css={styles.actions}>
-            {actions}
-            {onAttach && (
-              <IconButton
-                type="button"
-                size="xs"
-                variant="ghost"
-                aria-label={attachLabel}
-                onClick={onAttach}
-                disabled={disabled}
-              >
-                <Paperclip />
-              </IconButton>
-            )}
-            <SendButton type="submit" title={submitLabel} canInterrupt={false} disabled={!canSubmit} />
-          </Box>
-        </Box>
-      </chakra.form>
-    );
-
-  return (
-    <chakra.form
-      width="full"
-      background="bg"
-      borderWidth={isInline ? "0" : "1px"}
-      borderColor="border"
-      borderRadius={isInline ? "0" : "sm"}
-      transition="border-color 0.12s ease"
-      _hover={isInline ? undefined : { borderColor: "border" }}
-      _focusWithin={isInline ? undefined : { borderColor: "border.accent" }}
-      onSubmit={handleSubmit}
-      {...rootProps}
+  const editor = (
+    <div className="pstdio-activity-composer-input" style={{ minHeight: `${minRows}lh` }}>
+      <ActivityRichInput
+        value={currentValue}
+        autoFocus={autoFocus}
+        disabled={disabled}
+        placeholder={placeholder}
+        onChange={handleChange}
+        onSubmit={handleEnter}
+      />
+    </div>
+  );
+  const attach = (
+    <Button
+      type="button"
+      data-size="xs"
+      data-variant="ghost"
+      aria-label={attachLabel}
+      onClick={onAttach}
+      disabled={disabled}
     >
-      <HStack alignItems="flex-start" gap="xs" padding={isInline ? "sm" : "md"}>
-        {actor ? <ActivityAvatar actor={actor} /> : null}
-        <Box flex="1" minW="0">
-          <Box minH={`${minRows}lh`}>
-            <ActivityRichInput
-              value={currentValue}
-              autoFocus={autoFocus}
-              disabled={disabled}
-              placeholder={placeholder}
-              onChange={handleChange}
-              onSubmit={handleEnter}
-            />
-          </Box>
-          <HStack gap="2xs" marginTop={isInline ? "0" : "sm"}>
-            {actions}
-            <Spacer />
-            <Tooltip content={attachLabel}>
-              <IconButton
-                size="2xs"
-                variant="ghost"
-                aria-label={attachLabel}
-                type="button"
-                onClick={onAttach}
-                disabled={disabled}
-              >
-                <Icon as={Paperclip} boxSize="14px" />
-              </IconButton>
-            </Tooltip>
-            <Tooltip content={submitLabel}>
-              <IconButton size="2xs" variant="subtle" aria-label={submitLabel} type="submit" disabled={!canSubmit}>
-                <Icon as={ArrowUp} boxSize="14px" />
-              </IconButton>
-            </Tooltip>
-          </HStack>
-        </Box>
-      </HStack>
-    </chakra.form>
+      <Paperclip size={14} aria-hidden />
+    </Button>
+  );
+  return (
+    <form
+      {...rootProps}
+      className={["pstdio-activity-composer", className].filter(Boolean).join(" ")}
+      data-variant={variant}
+      onSubmit={handleSubmit}
+    >
+      {variant === "compact" ? (
+        <>
+          {attachmentList}
+          <div className="pstdio-activity-composer-row">
+            {actor ? <ActivityAvatar actor={actor} /> : null}
+            {editor}
+            <div className="pstdio-activity-composer-actions">
+              {actions}
+              {onAttach ? attach : null}
+              <SendButton type="submit" title={submitLabel} canInterrupt={false} disabled={!canSubmit} />
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="pstdio-activity-composer-row">
+          {actor ? <ActivityAvatar actor={actor} /> : null}
+          <div className="pstdio-activity-composer-main">
+            {editor}
+            <div className="pstdio-activity-composer-actions">
+              {actions}
+              <div className="pstdio-activity-composer-spacer" aria-hidden />
+              <Tooltip content={attachLabel}>{attach}</Tooltip>
+              <Tooltip content={submitLabel}>
+                <Button
+                  data-size="xs"
+                  data-variant="outline"
+                  aria-label={submitLabel}
+                  type="submit"
+                  disabled={!canSubmit}
+                >
+                  <ArrowUp size={14} aria-hidden />
+                </Button>
+              </Tooltip>
+            </div>
+          </div>
+        </div>
+      )}
+    </form>
   );
 };
