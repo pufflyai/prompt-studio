@@ -1,10 +1,10 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Info } from "lucide-react";
 import { useState } from "react";
 import { createSerializedPromptState } from "@/components/chat-ui/utils/editor-state";
+import { MenuDisabledReason } from "@/components/overlays/menu-disabled-reason";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
-import { Tooltip } from "@/components/primitives/tooltip";
 import { PromptEditor } from "./prompt-input";
 
 const reason = "Stop active or queued work before deleting.";
@@ -12,7 +12,7 @@ const Preview = (props: { completion: "row" | "menu" | "selection" | "tab" }) =>
   const [ready, setReady] = useState(false);
   const [completed, setCompleted] = useState(false);
   return (
-    <Stack w="32rem" gap="sm">
+    <div className="pstdio-stack" style={{ width: "32rem", gap: "var(--pstdio-space-lg)" }}>
       <Text textStyle="label/S/regular">A new composer is loading. Keep using the session list.</Text>
       <Box role={props.completion === "tab" ? "tablist" : "listbox"} aria-label="Sessions">
         <ResourceContextMenu
@@ -27,19 +27,14 @@ const Preview = (props: { completion: "row" | "menu" | "selection" | "tab" }) =>
               label: "Delete session",
               isDisabled: true,
               endContent: (
-                <Tooltip content={reason}>
-                  <Box
-                    as="span"
-                    role="img"
-                    tabIndex={0}
-                    aria-label={reason}
-                    onFocus={() => {
-                      if (props.completion === "menu") setReady(true);
-                    }}
-                  >
-                    <Info size={14} />
-                  </Box>
-                </Tooltip>
+                <MenuDisabledReason
+                  reason={reason}
+                  onFocus={() => {
+                    if (props.completion === "menu") setReady(true);
+                  }}
+                >
+                  <Info size={14} />
+                </MenuDisabledReason>
               ),
             },
           ]}
@@ -65,7 +60,7 @@ const Preview = (props: { completion: "row" | "menu" | "selection" | "tab" }) =>
         />
       )}
       <Text role="status">{completed ? "Loading finished" : "Composer loading"}</Text>
-    </Stack>
+    </div>
   );
 };
 export default {

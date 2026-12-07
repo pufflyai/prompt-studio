@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -12,9 +12,9 @@ const meta: CanvasMeta<typeof ScrollArea> = {
   description: "Shared scrolling surface. The default xs size uses a 2px thumb with an 8px pointer target.",
   decorators: [
     (Story) => (
-      <Box bg="bg" maxW="560px" p="lg">
+      <div style={{ backgroundColor: "var(--ui-background)", maxWidth: "560px", padding: "var(--pstdio-space-2xl)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {
@@ -62,13 +62,13 @@ const BothDirections: Story = {
   },
   render: (args) => (
     <ScrollArea {...args}>
-      <Stack gap="xs">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
         {items.slice(0, 12).map((item) => (
           <Text key={item} textStyle="paragraph/S/regular">
             {item} with extra content to demonstrate horizontal scrolling.
           </Text>
         ))}
-      </Stack>
+      </div>
     </ScrollArea>
   ),
 };
@@ -84,52 +84,55 @@ const LayeredRows: Story = {
   },
   render: (args) => (
     <ScrollArea {...args}>
-      <Stack gap="2xs">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         {layeredItems.map((item) => (
-          <Box
+          <div
             key={item}
             data-testid="scroll-area-layered-row"
-            position="relative"
-            zIndex="1"
-            bg="bg"
-            borderWidth="1px"
-            borderColor="border.subtle"
-            px="sm"
-            py="xs"
+            style={{
+              position: "relative",
+              zIndex: "1",
+              backgroundColor: "var(--ui-background)",
+              borderWidth: "1px",
+              borderStyle: "solid",
+              borderColor: "var(--pstdio-border-subtle)",
+              paddingInline: "var(--pstdio-space-lg)",
+              paddingBlock: "var(--pstdio-space-md)",
+            }}
           >
             <Text textStyle="paragraph/S/regular">{item} with enough content to require horizontal scrolling.</Text>
-          </Box>
+          </div>
         ))}
-      </Stack>
+      </div>
     </ScrollArea>
   ),
 };
 const GrowingNestedScrollAreas = () => {
   const [rowCount, setRowCount] = useState(24);
   return (
-    <Stack gap="sm">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
       <Button size="xs" onClick={() => setRowCount((count) => count + 24)}>
         Add rows
       </Button>
       <ScrollArea h="14rem" contentProps={{ p: "sm" }}>
-        <Stack gap="sm">
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
           <ScrollArea h="8rem" showHorizontalScrollbar>
-            <Stack minW="42rem" gap="0">
+            <div className="pstdio-stack" style={{ minWidth: "42rem", gap: 0 }}>
               {Array.from({ length: rowCount }, (_, index) => (
                 <Text key={index} textStyle="paragraph/S/regular">
                   Nested row {index + 1} with enough content to scroll in both directions.
                 </Text>
               ))}
-            </Stack>
+            </div>
           </ScrollArea>
           {items.map((item) => (
             <Text key={item} textStyle="paragraph/S/regular">
               {item}
             </Text>
           ))}
-        </Stack>
+        </div>
       </ScrollArea>
-    </Stack>
+    </div>
   );
 };
 const GrowingNested: Story = {

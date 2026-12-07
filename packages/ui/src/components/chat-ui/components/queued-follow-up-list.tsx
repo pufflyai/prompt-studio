@@ -198,9 +198,7 @@ const RetainedEditor = (props: { children: ReactNode }) => {
   const styles = useSlotRecipe({ recipe: queuedFollowUpRecipe })();
   return (
     <Box css={styles.row}>
-      <Box flex="1" minW="0">
-        {children}
-      </Box>
+      <div style={{ flex: "1", minWidth: 0 }}>{children}</div>
     </Box>
   );
 };

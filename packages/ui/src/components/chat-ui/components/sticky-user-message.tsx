@@ -1,4 +1,4 @@
-import { Box, Flex, useSlotRecipe } from "@chakra-ui/react";
+import { Box, useSlotRecipe } from "@chakra-ui/react";
 import { useLayoutEffect, useRef, useState, type WheelEvent } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { ChatMessage } from "./ai-message";
@@ -55,10 +55,10 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
   }, [isExpanded]);
 
   const actions = (
-    <Flex align="center" gap="xs">
+    <div className="pstdio-flex" style={{ alignItems: "center", gap: "var(--pstdio-space-md)" }}>
       <MessageOccurrences count={props.occurrences} />
       <MessageActionPanel message={message} alwaysVisible copyAlwaysVisible={false} />
-    </Flex>
+    </div>
   );
   return (
     <ChatMessage.Root from="user" delivery={message.delivery ?? "sent"} {...fadeInProps}>

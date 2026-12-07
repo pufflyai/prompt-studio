@@ -1,4 +1,4 @@
-import { HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Input, Stack, Text } from "@chakra-ui/react";
 import type { AccountDevice, AccountSignInProvider } from "@pstdio/sdk/extensions";
 import { AlertMessage, DeleteConfirmationModal, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { type ReactNode, useState } from "react";
@@ -13,10 +13,10 @@ import { useProjectSync } from "./use-project-sync";
 const SectionTitle = (props: { icon: string; children: ReactNode }) => {
   const { icon, children } = props;
   return (
-    <HStack gap="xs">
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
       <CloudIcon name={icon} />
       <Text textStyle="label/M/medium">{children}</Text>
-    </HStack>
+    </div>
   );
 };
 
@@ -48,10 +48,19 @@ const DeviceRow = (props: { device: AccountDevice; onChange: () => void }) => {
     }
   };
   return (
-    <Stack gap="xs" position="relative">
-      <HStack gap="sm" justify="space-between">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)", position: "relative" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--pstdio-space-lg)",
+          justifyContent: "space-between",
+        }}
+      >
         <CloudIcon name={device.current ? "laptop" : "monitor"} />
-        <Stack gap="2xs" flex="1" minW="0">
+        <div
+          style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)", flex: "1", minWidth: 0 }}
+        >
           {renaming ? (
             <Input
               size="sm"
@@ -60,12 +69,12 @@ const DeviceRow = (props: { device: AccountDevice; onChange: () => void }) => {
               onChange={(event) => setDraft(event.target.value)}
             />
           ) : (
-            <Text>{device.name}</Text>
+            <p>{device.name}</p>
           )}
           <Text textStyle="label/S/regular" color="fg.muted">
             {presence}
           </Text>
-        </Stack>
+        </div>
         <Button
           size="sm"
           variant="ghost"
@@ -95,9 +104,9 @@ const DeviceRow = (props: { device: AccountDevice; onChange: () => void }) => {
           <CloudIcon name="trash-2" />
           {t("devices.remove", "Remove")}
         </Button>
-      </HStack>
+      </div>
       {error && <CloudError message={error} onClose={() => setError(undefined)} />}
-    </Stack>
+    </div>
   );
 };
 
@@ -116,11 +125,20 @@ const ProjectSync = (props: {
     <>
       <SimpleCard>
         <SimpleCardBody>
-          <Stack gap="sm" position="relative">
-            <HStack justify="space-between">
+          <div
+            style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)", position: "relative" }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--pstdio-space-md, 0.5rem)",
+                justifyContent: "space-between",
+              }}
+            >
               <SectionTitle icon="folder">{t("project.title", "This project")}</SectionTitle>
               <CloudLabel data={shown} online={online} />
-            </HStack>
+            </div>
             {local && (
               <>
                 <Text textStyle="paragraph/S/regular" color="fg.muted">
@@ -142,7 +160,7 @@ const ProjectSync = (props: {
                 </Button>
               </>
             )}
-          </Stack>
+          </div>
         </SimpleCardBody>
       </SimpleCard>
       {!local && (
@@ -213,7 +231,7 @@ export const CloudSettings = (props: { projectId?: string }) => {
   if (earlyAccess) accessLabel = t("access.enabled", "Early access enabled");
   if (account?.features === null) accessLabel = t("access.loading", "Checking Cloud access…");
   return (
-    <Stack h="full" minH="0" gap="0">
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>
       <ScrollArea flex="1" minH="0">
         <Stack gap="md" px="lg" pb="lg" maxW="3xl" w="full" mx="auto" position="relative">
           {error && (
@@ -228,20 +246,35 @@ export const CloudSettings = (props: { projectId?: string }) => {
           )}
           <SimpleCard>
             <SimpleCardBody>
-              <Stack gap="sm" position="relative">
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "var(--pstdio-space-lg)",
+                  position: "relative",
+                }}
+              >
                 <SectionTitle icon="user-round">{t("account.title", "Account")}</SectionTitle>
-                <HStack justify="space-between" flexWrap="wrap">
-                  <Stack gap="2xs">
-                    <Text>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "var(--pstdio-space-md, 0.5rem)",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
+                    <p>
                       {account?.signInRequired
                         ? t("status.signInAgain", "Sign in again")
                         : (account?.login?.email ??
                           (account?.login
                             ? t("status.signedIn", "Signed in")
                             : t("account.signedOut", "Not signed in")))}
-                    </Text>
+                    </p>
                     {data?.signingIn && <CloudLabel data={data} online={online} />}
-                  </Stack>
+                  </div>
                   {signingOut && !data?.signingIn ? (
                     <Button
                       size="sm"
@@ -262,24 +295,31 @@ export const CloudSettings = (props: { projectId?: string }) => {
                       cancel={() => void run("account", cancelSignIn)}
                     />
                   )}
-                </HStack>
+                </div>
                 <AccountSignInNotice
                   actionError={actionError?.section === "account" ? actionError.message : undefined}
                   attempt={busy || signingOut ? undefined : account?.loginAttempt}
                 />
-              </Stack>
+              </div>
             </SimpleCardBody>
           </SimpleCard>
           {account?.login && (
             <SimpleCard>
               <SimpleCardBody>
-                <Stack gap="sm">
+                <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
                   <SectionTitle icon="shield-check">{t("access.title", "Cloud access")}</SectionTitle>
-                  <HStack gap="xs" color="fg.muted">
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "var(--pstdio-space-md)",
+                      color: "var(--ui-muted-foreground)",
+                    }}
+                  >
                     <CloudIcon name={earlyAccess ? "circle-check" : "cloud"} />
-                    <Text>{accessLabel}</Text>
-                  </HStack>
-                </Stack>
+                    <p>{accessLabel}</p>
+                  </div>
+                </div>
               </SimpleCardBody>
             </SimpleCard>
           )}
@@ -287,12 +327,12 @@ export const CloudSettings = (props: { projectId?: string }) => {
             <>
               <SimpleCard>
                 <SimpleCardBody>
-                  <Stack gap="md">
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
                     <SectionTitle icon="monitor">{t("devices.yours", "Your devices")}</SectionTitle>
                     {data.devices.map((device) => (
                       <DeviceRow key={device.id} device={device} onChange={refresh} />
                     ))}
-                  </Stack>
+                  </div>
                 </SimpleCardBody>
               </SimpleCard>
               {earlyAccess && projectId && (
@@ -302,6 +342,6 @@ export const CloudSettings = (props: { projectId?: string }) => {
           )}
         </Stack>
       </ScrollArea>
-    </Stack>
+    </div>
   );
 };

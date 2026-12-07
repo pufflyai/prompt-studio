@@ -1,4 +1,4 @@
-import { Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Button, Stack, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import type { createMarkdownSessionDocument } from "../../shared/markdown-session-document";
 
@@ -12,13 +12,21 @@ export const MarkdownCompositionRecovery = (props: MarkdownCompositionRecoveryPr
   const [discardError, setDiscardError] = useState(false);
   return (
     <Stack gap="xs" flex="none" layerStyle="documentNotice">
-      <Flex gap="sm" align="center" justify="space-between" wrap="wrap">
-        <Flex gap="xs" align="center">
+      <div
+        className="pstdio-flex"
+        style={{
+          gap: "var(--pstdio-space-lg)",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+        }}
+      >
+        <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-md)", alignItems: "center" }}>
           <Text color="fg.muted" textStyle="label/S/regular">
             Your draft is kept here.
           </Text>
-        </Flex>
-        <Flex gap="xs">
+        </div>
+        <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-md)" }}>
           <Button size="2xs" variant="ghost" onClick={() => setDiscardError(!binding.cancelComposition())}>
             Discard draft
           </Button>
@@ -32,8 +40,8 @@ export const MarkdownCompositionRecovery = (props: MarkdownCompositionRecoveryPr
           >
             Retry
           </Button>
-        </Flex>
-      </Flex>
+        </div>
+      </div>
       {discardError && (
         <Text textStyle="label/S/regular" color="fg.error">
           Wait for this save before discarding the draft.

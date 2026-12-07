@@ -102,7 +102,7 @@ const SortableSectionGroup = (props: SortableSectionGroupProps) => {
           ) : null}
           {/* An empty bare section is invisible until a drag starts; then it offers a row-sized drop zone. */}
           {dragging && !headerRow && nodeRows.length === 0 ? (
-            <Box h="tree-empty-drop-zone" data-tree-list-empty-drop-zone="" />
+            <div data-tree-list-empty-drop-zone="" style={{ height: "1.75rem" }} />
           ) : null}
           <TreeListReveal open={!headerRow || (headerRow.kind === "section-header" && headerRow.expanded)}>
             <SortableContext items={topLevelNodeIds} strategy={verticalListSortingStrategy}>

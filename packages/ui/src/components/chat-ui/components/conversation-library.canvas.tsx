@@ -1,4 +1,4 @@
-import { Box, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { type ConversationFixture, fixtures, fixturesById } from "../mocks/library";
 import { ChatPanel } from "./chat-panel";
@@ -17,7 +17,7 @@ interface FixtureRendererProps {
 function FixtureRenderer({ fixtureId }: FixtureRendererProps) {
   const fixture = fixturesById.get(fixtureId) ?? fixtures[0];
   return (
-    <Stack gap="sm" w="full" maxW="1024px">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)", width: "100%", maxWidth: "1024px" }}>
       <FixtureHeader fixture={fixture} />
       <Box h="680px" bg="bg" borderWidth="1px" borderColor="border" borderRadius="lg" p="md">
         <ChatPanel
@@ -27,7 +27,7 @@ function FixtureRenderer({ fixtureId }: FixtureRendererProps) {
           chatInputPlaceholder="Type a message..."
         />
       </Box>
-    </Stack>
+    </div>
   );
 }
 interface FixtureHeaderProps {
@@ -35,8 +35,8 @@ interface FixtureHeaderProps {
 }
 function FixtureHeader({ fixture }: FixtureHeaderProps) {
   return (
-    <Stack gap="xs">
-      <HStack gap="2">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+      <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
         <Text textStyle="label/S/medium" color="fg.muted">
           {fixture.agent}
         </Text>
@@ -45,11 +45,11 @@ function FixtureHeader({ fixture }: FixtureHeaderProps) {
         <Text textStyle="label/S/medium" color="fg.muted">
           ({fixture.messages.length} messages)
         </Text>
-      </HStack>
+      </div>
       <Text textStyle="body/S/regular" color="fg.muted">
         {fixture.description}
       </Text>
-    </Stack>
+    </div>
   );
 }
 export const Library: Story = {

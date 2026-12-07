@@ -1,6 +1,6 @@
 import "./data-table.css";
 
-import { Box, Flex } from "@chakra-ui/react";
+import { Flex } from "@chakra-ui/react";
 import type { ViewSort } from "@pstdio/sdk/extensions";
 import { getCoreRowModel, type RowSelectionState, useReactTable } from "@tanstack/react-table";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -181,11 +181,11 @@ const DatasetDataTable = (props: DataTableProps) => {
         }
       />
       {props.contentPlaceholder != null || nothingShown ? (
-        <Box flex="1" minH="0" overflow="auto">
+        <div style={{ flex: "1", minHeight: 0, overflow: "auto" }}>
           {props.contentPlaceholder ?? (
             <CollectionViewEmptyState search={view.deferredSearch} onClearSearch={() => view.setSearch("")} />
           )}
-        </Box>
+        </div>
       ) : (
         <DataTableGrid
           page={props.page}

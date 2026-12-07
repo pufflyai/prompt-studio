@@ -1,5 +1,5 @@
 // Create a milestone with a date and an optional name. Existing milestones are edited in place.
-import { Button, chakra, Dialog, Flex, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, chakra, Dialog, Input, Stack, Text } from "@chakra-ui/react";
 import { handleDialogAcceptShortcut } from "@pstdio/ui";
 import { useState } from "react";
 import type { Deadline } from "../contracts";
@@ -46,9 +46,9 @@ export function DeadlineForm(props: DeadlineFormProps) {
       onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void save(), Boolean(date) && !saving)}
     >
       <Dialog.Body>
-        <Stack gap="sm">
-          <Flex gap="sm" align="end" wrap="wrap">
-            <Stack gap="xs">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
+          <div style={{ display: "flex", gap: "var(--pstdio-space-lg)", alignItems: "end", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
               <chakra.label htmlFor="deadline-date" textStyle="label/S/regular" color="fg.muted">
                 Date
               </chakra.label>
@@ -60,8 +60,16 @@ export function DeadlineForm(props: DeadlineFormProps) {
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
               />
-            </Stack>
-            <Stack gap="xs" flex="1" minW="200px">
+            </div>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--pstdio-space-md)",
+                flex: "1",
+                minWidth: "200px",
+              }}
+            >
               <chakra.label htmlFor="deadline-name" textStyle="label/S/regular" color="fg.muted">
                 Name (optional)
               </chakra.label>
@@ -72,14 +80,14 @@ export function DeadlineForm(props: DeadlineFormProps) {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
-            </Stack>
-          </Flex>
+            </div>
+          </div>
           {error ? (
             <Text role="alert" color="fg.error" textStyle="label/S/regular">
               {error}
             </Text>
           ) : null}
-        </Stack>
+        </div>
       </Dialog.Body>
       <Dialog.Footer>
         <Button size="sm" variant="ghost" onClick={onDone}>

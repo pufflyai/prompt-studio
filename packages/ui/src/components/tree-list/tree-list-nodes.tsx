@@ -1,4 +1,4 @@
-import { Box, Stack, type StackProps } from "@chakra-ui/react";
+import { Box, type StackProps } from "@chakra-ui/react";
 import type { ComponentProps } from "react";
 import type { TreeListNode } from "./tree-list.types";
 import type { TreeListDropIndicator } from "./tree-list-drop-indicator";
@@ -105,11 +105,11 @@ const TreeListNodeBranch = (props: TreeListNodesProps & { node: TreeListNode; ga
 export const TreeListNodes = (props: TreeListNodesProps) => {
   const { nodes, nodeGap, sectionGap = "0", level = 0 } = props;
   return (
-    <Stack gap="0" w="full" minW="0">
+    <div className="pstdio-stack" style={{ gap: 0, width: "100%", minWidth: 0 }}>
       {nodes.map((node, index) => {
         const gapBefore = isFixedTreeListGroup(node, level) ? sectionGap : nodeGap;
         return <TreeListNodeBranch key={node.id} {...props} node={node} gapBefore={index === 0 ? "0" : gapBefore} />;
       })}
-    </Stack>
+    </div>
   );
 };

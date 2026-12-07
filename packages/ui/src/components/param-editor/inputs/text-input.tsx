@@ -1,4 +1,4 @@
-import { Box, Flex, Input, Textarea } from "@chakra-ui/react";
+import { Input, Textarea } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
@@ -69,31 +69,47 @@ export const TextInput = (props: TextInputProps) => {
 
     if (singleLine && !fullWidth) {
       return (
-        <Box>
-          <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <div>
+          <div
+            className="pstdio-flex"
+            style={{
+              alignItems: "center",
+              justifyContent: "space-between",
+              minHeight: "2rem",
+              gap: "var(--pstdio-space-md)",
+            }}
+          >
             {!hideLabel && <ParamEditorLabel name={name} description={description} />}
             {valueElement}
-          </Flex>
-        </Box>
+          </div>
+        </div>
       );
     }
 
     return (
-      <Box width="full" minW="0">
+      <div style={{ width: "100%", minWidth: 0 }}>
         {!hideLabel && (
-          <Box mb="xs">
+          <div style={{ marginBottom: "var(--pstdio-space-md)" }}>
             <ParamEditorLabel name={name} description={description} />
-          </Box>
+          </div>
         )}
         {valueElement}
-      </Box>
+      </div>
     );
   }
 
   return (
-    <Box width="full" minW="0">
+    <div style={{ width: "100%", minWidth: 0 }}>
       {singleLine && !fullWidth ? (
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <div
+          className="pstdio-flex"
+          style={{
+            alignItems: "center",
+            justifyContent: "space-between",
+            minHeight: "2rem",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           <Input
             aria-label={name}
@@ -113,13 +129,13 @@ export const TextInput = (props: TextInputProps) => {
               }
             }}
           />
-        </Flex>
+        </div>
       ) : (
-        <Box>
+        <div>
           {!hideLabel && (
-            <Box mb="xs">
+            <div style={{ marginBottom: "var(--pstdio-space-md)" }}>
               <ParamEditorLabel name={name} description={description} />
-            </Box>
+            </div>
           )}
           {singleLine ? (
             <Input
@@ -154,8 +170,8 @@ export const TextInput = (props: TextInputProps) => {
               resize="vertical"
             />
           )}
-        </Box>
+        </div>
       )}
-    </Box>
+    </div>
   );
 };

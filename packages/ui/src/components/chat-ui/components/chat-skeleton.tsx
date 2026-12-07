@@ -9,11 +9,11 @@ const SkeletonLines = (props: SkeletonLinesProps) => {
   const { widths } = props;
 
   return (
-    <Stack gap="xs" w="full">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)", width: "100%" }}>
       {widths.map((width, index) => (
         <Skeleton key={`${width}-${index}`} height="3" width={width} borderRadius="xs" />
       ))}
-    </Stack>
+    </div>
   );
 };
 

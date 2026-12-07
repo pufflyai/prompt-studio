@@ -1,4 +1,4 @@
-import { HStack, Stack, Text, Wrap } from "@chakra-ui/react";
+import { Stack, Text, Wrap } from "@chakra-ui/react";
 import { type DragEventHandler, type MouseEvent, type ReactNode, useRef } from "react";
 import type { WorkspaceBadgeProps } from "@/components/primitives/workspace-badge";
 import { WorkspaceBadge } from "@/components/primitives/workspace-badge";
@@ -84,14 +84,16 @@ export const KanbanRendererCard = (props: KanbanRendererCardProps) => {
       data-board-pan-ignore
     >
       {eyebrow || workspaceBadge ? (
-        <HStack minW="0" gap="2xs">
+        <div className="pstdio-row" style={{ minWidth: 0, gap: "var(--pstdio-space-xs)" }}>
           {eyebrow ? (
             <Text textStyle="label/XS" color="fg.muted" fontFamily="mono" truncate>
               <HighlightedText text={eyebrow} query={highlight} />
             </Text>
           ) : null}
-          <HStack marginLeft="auto">{workspaceBadge ? <WorkspaceBadge {...workspaceBadge} /> : null}</HStack>
-        </HStack>
+          <div className="pstdio-row" style={{ marginLeft: "auto" }}>
+            {workspaceBadge ? <WorkspaceBadge {...workspaceBadge} /> : null}
+          </div>
+        </div>
       ) : null}
 
       <Text textStyle="paragraph/S/regular" minW="0" overflowWrap="anywhere">

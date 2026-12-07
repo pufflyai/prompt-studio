@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Stack, Text, useRecipe } from "@chakra-ui/react";
+import { Button, Stack, Text, useRecipe } from "@chakra-ui/react";
 import type { ExtensionHarnessInput, GuestHost, ViewFilterGroup } from "@pstdio/sdk/extensions";
 import { Checkbox, ScrollArea } from "@pstdio/ui";
 import { CollectionFilter } from "@pstdio/ui/collection-view";
@@ -54,10 +54,17 @@ export function AutoBuildForm(props: AutoBuildFormProps) {
   };
   return (
     <>
-      <Box flex="1" minH="0" p="0">
+      <div style={{ flex: "1", minHeight: 0, padding: 0 }}>
         <ScrollArea h="full" contentProps={{ py: "md" }}>
-          <Stack gap="md">
-            <Stack px="lg">
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--pstdio-space-md, 0.5rem)",
+                paddingInline: "var(--pstdio-space-2xl)",
+              }}
+            >
               <LazyMarkdownEditor
                 autoFocus
                 defaultState={prompt}
@@ -65,8 +72,8 @@ export function AutoBuildForm(props: AutoBuildFormProps) {
                 placeholder={t("timeline.autoBuild.prompt", "Describe the work to build…")}
                 onChange={setPrompt}
               />
-            </Stack>
-            <Stack gap="0" px="sm">
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 0, paddingInline: "var(--pstdio-space-lg)" }}>
               <SupervisorModelField
                 host={host}
                 value={supervisorModel}
@@ -74,8 +81,15 @@ export function AutoBuildForm(props: AutoBuildFormProps) {
                 disabled={saving}
                 label={t("timeline.autoBuild.supervisorModel", "Supervisor model")}
               />
-            </Stack>
-            <Stack gap="md" px="lg">
+            </div>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--pstdio-space-xl)",
+                paddingInline: "var(--pstdio-space-2xl)",
+              }}
+            >
               <Stack gap="xs" role="group" aria-label={eligibleLabel}>
                 <Text textStyle="label/S/medium">{eligibleLabel}</Text>
                 <CollectionFilter
@@ -99,11 +113,19 @@ export function AutoBuildForm(props: AutoBuildFormProps) {
                   {error}
                 </Text>
               ) : null}
-            </Stack>
-          </Stack>
+            </div>
+          </div>
         </ScrollArea>
-      </Box>
-      <Flex justify="end" gap="sm" p="md" flexShrink="0">
+      </div>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "end",
+          gap: "var(--pstdio-space-lg)",
+          padding: "var(--pstdio-space-xl)",
+          flexShrink: "0",
+        }}
+      >
         <Button size="sm" variant="outline" onClick={onClose} disabled={saving}>
           {t("timeline.autoBuild.cancel", "Cancel")}
         </Button>
@@ -116,7 +138,7 @@ export function AutoBuildForm(props: AutoBuildFormProps) {
         >
           {t("timeline.autoBuild.start", "Auto Build")}
         </Button>
-      </Flex>
+      </div>
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { Button, Icon as ChakraIcon, Flex, IconButton, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Button, Icon as ChakraIcon, IconButton, Spinner, Stack, Text } from "@chakra-ui/react";
 import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { NumberInputField, NumberInputRoot } from "@/components/primitives/number-input";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
@@ -24,22 +24,36 @@ export function PaginationFooter(props: PaginationFooterProps) {
   const canGoForward = navigationIndex < totalPages - 1;
 
   return (
-    <Flex
-      flexShrink="0"
-      alignItems="center"
-      justifyContent="flex-end"
-      borderTop="1px solid"
-      borderColor={"border.subtle"}
-      paddingX="xs"
+    <div
+      className="pstdio-flex"
+      style={{
+        flexShrink: "0",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        borderTop: "1px solid",
+        borderColor: "var(--pstdio-border-subtle)",
+        paddingInline: "var(--pstdio-space-md)",
+      }}
     >
-      <Stack alignItems="center" direction="row" justifyContent="flex-end" paddingY="xs">
+      <div
+        className="pstdio-stack"
+        style={{
+          alignItems: "center",
+          flexDirection: "row",
+          justifyContent: "flex-end",
+          paddingBlock: "var(--pstdio-space-md)",
+        }}
+      >
         {props.loading ? (
           <Stack role="status" aria-live="polite" direction="row" alignItems="center" gap="xs">
             <Spinner size="xs" />
             <Text textStyle="label/S/regular">Loading page {navigationIndex + 1}</Text>
           </Stack>
         ) : null}
-        <Flex alignItems="center" gap="xs" marginRight="sm">
+        <div
+          className="pstdio-flex"
+          style={{ alignItems: "center", gap: "var(--pstdio-space-md)", marginRight: "var(--pstdio-space-lg)" }}
+        >
           <Text textStyle="label/S/regular">Rows per page</Text>
           <Menu.Root>
             <Menu.Trigger asChild>
@@ -66,7 +80,7 @@ export function PaginationFooter(props: PaginationFooterProps) {
               </Menu.Positioner>
             </Portal>
           </Menu.Root>
-        </Flex>
+        </div>
         <IconButton size="xs" aria-label="Go to first page" onClick={() => onPageChange(0)} disabled={!canGoBack}>
           <ChakraIcon as={ChevronsLeft} boxSize="14px" />
         </IconButton>
@@ -94,8 +108,17 @@ export function PaginationFooter(props: PaginationFooterProps) {
         >
           <ChakraIcon as={ChevronsRight} boxSize="14px" />
         </IconButton>
-        <Flex alignItems="center" height="100%" marginLeft="sm" marginRight="md" gap="xs">
-          <Text>Page</Text>
+        <div
+          className="pstdio-flex"
+          style={{
+            alignItems: "center",
+            height: "100%",
+            marginLeft: "var(--pstdio-space-lg)",
+            marginRight: "var(--pstdio-space-xl)",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
+          <p>Page</p>
           <NumberInputRoot
             margin="2xs"
             width="3rem"
@@ -111,9 +134,9 @@ export function PaginationFooter(props: PaginationFooterProps) {
           >
             <NumberInputField className="nodrag" />
           </NumberInputRoot>
-          <Text>of {totalPages}</Text>
-        </Flex>
-      </Stack>
-    </Flex>
+          <p>of {totalPages}</p>
+        </div>
+      </div>
+    </div>
   );
 }

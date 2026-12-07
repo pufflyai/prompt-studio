@@ -1,4 +1,4 @@
-import { Box, Stack, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Computer, Plus } from "lucide-react";
 import { useState } from "react";
@@ -14,7 +14,7 @@ const NarrowNavigationExample = () => {
   const [actionCount, setActionCount] = useState(0);
   const [rowCount, setRowCount] = useState(0);
   return (
-    <Stack w="48" gap="sm">
+    <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 48)", gap: "var(--pstdio-space-lg)" }}>
       <ListRow
         variant="tree"
         label="Workspaces"
@@ -51,7 +51,7 @@ const NarrowNavigationExample = () => {
       <Text role="status" aria-label="Row activations" textStyle="label/XS">
         {rowCount}
       </Text>
-    </Stack>
+    </div>
   );
 };
 export const NarrowNavigation: Story = {

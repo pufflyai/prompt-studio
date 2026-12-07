@@ -1,11 +1,11 @@
-import { List, Stack, Text } from "@chakra-ui/react";
+import { List, Text } from "@chakra-ui/react";
 import type { Rule } from "./model";
 
 export function BookAcceptance(props: { conditions: Rule["acceptance"] }) {
   const { conditions } = props;
   if (!conditions.length) return null;
   return (
-    <Stack gap="sm">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
       <Text as="h3" textStyle="label/M/medium">
         Acceptance
       </Text>
@@ -14,6 +14,6 @@ export function BookAcceptance(props: { conditions: Rule["acceptance"] }) {
           <List.Item key={condition.statement}>{condition.statement}</List.Item>
         ))}
       </List.Root>
-    </Stack>
+    </div>
   );
 }

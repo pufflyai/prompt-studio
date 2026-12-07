@@ -1,4 +1,3 @@
-import { Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ArtifactLibrary } from "./artifact-library";
@@ -60,9 +59,9 @@ export const ScrollableLibrary: Story = {
   },
   decorators: [
     (Story) => (
-      <Stack height="lg">
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md, 0.5rem)", height: "32rem" }}>
         <Story />
-      </Stack>
+      </div>
     ),
   ],
 };
@@ -70,9 +69,17 @@ export const NarrowLibrary: Story = {
   id: "extensions-artifacts-library--narrow-library",
   decorators: [
     (Story) => (
-      <Stack width="xs" height="lg">
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          width: "20rem",
+          height: "32rem",
+        }}
+      >
         <Story />
-      </Stack>
+      </div>
     ),
   ],
 };
@@ -87,8 +94,8 @@ export const UnavailablePreview: Story = {
 const HostUpdatesLibrary = () => {
   const [updates, setUpdates] = useState(0);
   return (
-    <Stack height="full">
-      <Text>Host updates: {updates}</Text>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md, 0.5rem)", height: "100%" }}>
+      <p>Host updates: {updates}</p>
       <ArtifactLibrary
         items={[item]}
         onOpen={() => {}}
@@ -100,7 +107,7 @@ const HostUpdatesLibrary = () => {
           return "<h1>Saved preview</h1>";
         }}
       />
-    </Stack>
+    </div>
   );
 };
 export const HostUpdates: Story = {

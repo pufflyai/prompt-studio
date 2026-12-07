@@ -1,4 +1,4 @@
-import { Flex, HStack, Spinner, Text } from "@chakra-ui/react";
+import { Spinner, Text } from "@chakra-ui/react";
 import { AlertTriangle } from "lucide-react";
 import type { ReactNode } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
@@ -28,25 +28,25 @@ const HubStatus = (props: {
 
   if (status === "loading") {
     return (
-      <HStack gap="2xs" minW="0">
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
         <Spinner size="xs" color="fg.muted" />
         <Text textStyle="label/XS/regular" color="fg.muted" truncate>
           {statusLabel ?? "Setting up workspace..."}
         </Text>
-      </HStack>
+      </div>
     );
   }
 
   if (status === "error") {
     return (
-      <HStack gap="2xs" minW="0">
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
         <AlertTriangle size={14} color="var(--chakra-colors-fg-error)" />
         <Tooltip content={statusLabel ?? "Workspace setup failed"}>
           <Text textStyle="label/XS/regular" color="fg.error" truncate>
             {statusLabel ?? "Workspace setup failed"}
           </Text>
         </Tooltip>
-      </HStack>
+      </div>
     );
   }
 
@@ -54,14 +54,14 @@ const HubStatus = (props: {
   if (additions <= 0 && deletions <= 0) return null;
 
   return (
-    <HStack gap="2xs">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)" }}>
       <Text textStyle="label/XS/medium" color="fg.success">
         +{additions}
       </Text>
       <Text textStyle="label/XS/medium" color="fg.error">
         −{deletions}
       </Text>
-    </HStack>
+    </div>
   );
 };
 
@@ -74,15 +74,30 @@ export const ChatWorkspaceHub = (props: ChatWorkspaceHubProps) => {
   const { workspaceControl, additions, deletions, action, options, status = "ready", statusLabel } = props;
 
   return (
-    <Flex direction="column" gap="xs" minW="0">
-      <Flex align="center" justify="space-between" gap="sm" minW="0" pl="xs" pr="2xs" py="2xs">
-        <HStack gap="sm" minW="0">
+    <div className="pstdio-flex" style={{ flexDirection: "column", gap: "var(--pstdio-space-md)", minWidth: 0 }}>
+      <div
+        className="pstdio-flex"
+        style={{
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "var(--pstdio-space-lg)",
+          minWidth: 0,
+          paddingLeft: "var(--pstdio-space-md)",
+          paddingRight: "var(--pstdio-space-xs)",
+          paddingBlock: "var(--pstdio-space-xs)",
+        }}
+      >
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
           {workspaceControl}
-          {action ? <Flex flexShrink={0}>{action}</Flex> : null}
+          {action ? (
+            <div className="pstdio-flex" style={{ flexShrink: "0" }}>
+              {action}
+            </div>
+          ) : null}
           <HubStatus status={status} statusLabel={statusLabel} additions={additions} deletions={deletions} />
-        </HStack>
-      </Flex>
+        </div>
+      </div>
       {options}
-    </Flex>
+    </div>
   );
 };

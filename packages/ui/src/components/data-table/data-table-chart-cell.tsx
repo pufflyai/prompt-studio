@@ -34,11 +34,11 @@ export const DataTableChartCell = (props: DataTableChartCellProps) => {
   return (
     <Tooltip
       content={
-        <Box>
+        <div>
           {tooltipText.map((description, index) => (
-            <Box key={index}>{description}</Box>
+            <div key={index}>{description}</div>
           ))}
-        </Box>
+        </div>
       }
     >
       <Box

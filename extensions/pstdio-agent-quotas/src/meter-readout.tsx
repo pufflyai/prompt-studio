@@ -20,16 +20,16 @@ const ProviderReadout = (props: { provider: ProviderQuotas }) => {
   if (!session && !weekly && provider.limits[0]) {
     const limit = provider.limits[0];
     return (
-      <HStack gap="2xs" whiteSpace="nowrap">
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)", whiteSpace: "nowrap" }}>
         <Text textStyle="mono/XS">{provider.short}</Text>
         <Text textStyle="mono/XS" color={remainingColor(limit, observedAt)}>
           {formatPercent(limit)}
         </Text>
-      </HStack>
+      </div>
     );
   }
   return (
-    <HStack gap="2xs" whiteSpace="nowrap">
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)", whiteSpace: "nowrap" }}>
       <Text textStyle="mono/XS">{provider.short}</Text>
       <Text textStyle="mono/XS" color={remainingColor(session, observedAt)}>
         {t("meter.session", "5h {{percent}}", { percent: formatPercent(session) })}
@@ -40,7 +40,7 @@ const ProviderReadout = (props: { provider: ProviderQuotas }) => {
       <Text textStyle="mono/XS" color={remainingColor(weekly, observedAt)}>
         {t("meter.weekly", "wk {{percent}}", { percent: formatPercent(weekly) })}
       </Text>
-    </HStack>
+    </div>
   );
 };
 
@@ -48,7 +48,7 @@ const Readout = ({ provider, pending }: { provider?: ProviderQuotas; pending?: b
   const t = useT();
   const severity = provider ? providerSeverity(provider) : "ok";
   return (
-    <HStack gap="xs">
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
       {provider ? (
         <ProviderReadout provider={provider} />
       ) : (
@@ -57,11 +57,16 @@ const Readout = ({ provider, pending }: { provider?: ProviderQuotas; pending?: b
         </Text>
       )}
       {severity !== "ok" && (
-        <Box as="span" color={severity === "error" ? "fg.error" : "fg.warning"} display="inline-flex">
+        <span
+          style={{
+            color: severity === "error" ? "var(--pstdio-fg-error)" : "var(--pstdio-fg-warning)",
+            display: "inline-flex",
+          }}
+        >
           <AlertTriangle size={12} aria-label={t("details.warning", "At risk")} />
-        </Box>
+        </span>
       )}
-    </HStack>
+    </div>
   );
 };
 
@@ -92,12 +97,12 @@ export const MeterReadout = ({ provider, pending }: { provider?: ProviderQuotas;
       <Grid position="relative" textStyle="mono/XS" whiteSpace="nowrap">
         {/* Reserve the full reading and warning slot so the workbench never repositions adjacent items. */}
         <HStack aria-hidden="true" gridArea="1 / 1" visibility="hidden" gap="xs">
-          <HStack gap="2xs">
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)" }}>
             <Box width="8ch" />
-            <Text>{t("meter.session", "5h {{percent}}", { percent: "100%" })}</Text>
-            <Text>·</Text>
-            <Text>{t("meter.weekly", "wk {{percent}}", { percent: "100%" })}</Text>
-          </HStack>
+            <p>{t("meter.session", "5h {{percent}}", { percent: "100%" })}</p>
+            <p>·</p>
+            <p>{t("meter.weekly", "wk {{percent}}", { percent: "100%" })}</p>
+          </div>
           <AlertTriangle size={12} />
         </HStack>
         {outgoing && (

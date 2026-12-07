@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, Text } from "@chakra-ui/react";
 import { NumberInput, ParamEditor } from "@pstdio/ui/param-editor";
 import { useState } from "react";
 
@@ -16,7 +16,17 @@ export const MarmaladePropertyPreview = () => {
   };
   const cancel = () => setDraft(accepted);
   return (
-    <Stack p="md" gap="md" minW="0" bg="bg" color="fg">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        padding: "var(--pstdio-space-xl)",
+        gap: "var(--pstdio-space-xl)",
+        minWidth: 0,
+        backgroundColor: "var(--ui-background)",
+        color: "var(--ui-foreground)",
+      }}
+    >
       <HStack gap="xs" flexWrap="wrap" aria-label="Property exploration controls">
         <Button size="xs" variant="outline" onClick={() => setMixed(!mixed)}>
           {mixed ? "Select one layer" : "Select mixed layers"}
@@ -69,6 +79,6 @@ export const MarmaladePropertyPreview = () => {
       <Button size="xs" variant="ghost" disabled={disabled} onClick={cancel}>
         Cancel preview
       </Button>
-    </Stack>
+    </div>
   );
 };

@@ -1,0 +1,23 @@
+.deployed-machines {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-width: 0;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+}
+.deployed-machines-header {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--pstdio-space-lg, 0.75rem);
+  padding: var(--pstdio-space-xl, 1rem);
+  border-bottom: 1px solid var(--ui-border, currentColor);
+}
+.deployed-machines-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pstdio-space-lg, 0.75rem);
+}

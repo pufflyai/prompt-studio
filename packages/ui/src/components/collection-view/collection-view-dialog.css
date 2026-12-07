@@ -1,0 +1,10 @@
+.pstdio-collection-view-dialog > form {
+  display: grid;
+  gap: var(--pstdio-space-lg);
+}
+
+.pstdio-collection-view-dialog > form > footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pstdio-space-md);
+}

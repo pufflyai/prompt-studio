@@ -1,4 +1,4 @@
-import { Box, Button } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ChatInputQuestionPrompt } from "./chat-input-question-prompt";
 import { ChatPanel } from "./chat-panel";
@@ -43,7 +43,7 @@ const questionPrompt: ChatInputQuestionPrompt = {
 export const FirstRadioChoiceAdvances: Story = {
   id: "patterns-chat-question-navigation--first-radio-choice-advances",
   render: () => (
-    <Box w="32rem" h="24rem">
+    <div style={{ width: "32rem", height: "24rem" }}>
       <ChatPanel
         chatInputPlaceholder="Write a prompt"
         emptyStateDescription="Send a prompt"
@@ -57,7 +57,7 @@ export const FirstRadioChoiceAdvances: Story = {
         }
         onSubmitMessage={() => {}}
       />
-    </Box>
+    </div>
   ),
 };
 export const KeyboardRadioChoiceAdvances: Story = {

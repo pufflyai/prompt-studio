@@ -1,4 +1,5 @@
-import { Dialog, DialogBackdrop, DialogContent } from "@ui-sdk/react/dialog";
+import { SearchDialog, SearchDialogSurface } from "@pstdio/ui-core/components";
+import { DialogBackdrop } from "@ui-sdk/react/dialog";
 import "./palette.css";
 import type { KeyboardEvent, ReactNode, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -206,8 +207,8 @@ export const Palette = <T extends PaletteEntry>(props: PaletteProps<T>) => {
     onActiveEntryChange?.(activeEntry, activeIndex);
   }, [activeEntryId, activeIndex]);
 
-  const handleEscape = () => {
-    const handled = onEscape?.({
+  const handleEscape = () =>
+    onEscape?.({
       ...state,
       activeEntry,
       entryCount: filteredEntries.length,
@@ -215,17 +216,7 @@ export const Palette = <T extends PaletteEntry>(props: PaletteProps<T>) => {
       setActiveIndex,
       runActiveEntry,
       closePalette,
-    });
-    if (handled) return;
-
-    if (query.length > 0) {
-      setQuery("");
-      setActiveIndex(0);
-      return;
-    }
-
-    closePalette();
-  };
+    }) === true;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {
@@ -248,19 +239,21 @@ export const Palette = <T extends PaletteEntry>(props: PaletteProps<T>) => {
   };
 
   return (
-    <Dialog
+    <SearchDialog
       open={scoped.open}
       container={container}
-      onOpenChange={(nextOpen, details) => {
-        if (nextOpen) return;
-        if (details.reason === "escape-key") {
-          details.cancel();
-          handleEscape();
-        } else scoped.onOpenChange?.({ open: false });
+      query={query}
+      onEscape={handleEscape}
+      onClearQuery={() => {
+        setQuery("");
+        setActiveIndex(0);
+      }}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) scoped.onOpenChange?.({ open: false });
       }}
     >
       <DialogBackdrop className="pstdio-command-palette-backdrop" />
-      <DialogContent
+      <SearchDialogSurface
         ref={contentRef}
         aria-label={label}
         initialFocus={() => (searchAutoFocus ? inputRef.current : contentRef.current)}
@@ -296,7 +289,7 @@ export const Palette = <T extends PaletteEntry>(props: PaletteProps<T>) => {
             scrollRef={scrollRef}
           />
         </SearchModalContent>
-      </DialogContent>
-    </Dialog>
+      </SearchDialogSurface>
+    </SearchDialog>
   );
 };

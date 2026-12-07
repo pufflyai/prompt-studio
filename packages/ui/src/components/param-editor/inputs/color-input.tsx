@@ -1,4 +1,4 @@
-import { Box, ColorPicker, type ColorPickerValueChangeDetails, Flex, parseColor } from "@chakra-ui/react";
+import { Box, ColorPicker, type ColorPickerValueChangeDetails, parseColor } from "@chakra-ui/react";
 import { type FocusEvent as ReactFocusEvent, useEffect, useRef, useState } from "react";
 import { useUiScope } from "@/utils/ui-scope";
 import { ParamEditorLabel } from "../param-editor-label";
@@ -88,33 +88,41 @@ export const ColorInput = (props: ColorInputProps) => {
   if (readOnly) {
     const valueElement = (
       <ParamEditorReadOnlyValue>
-        <Flex alignItems="center" gap="xs">
+        <div className="pstdio-flex" style={{ alignItems: "center", gap: "var(--pstdio-space-md)" }}>
           <Box boxSize="0.75rem" borderRadius="xs" bg={value} />
-          <Box as="span">{value}</Box>
-        </Flex>
+          <span>{value}</span>
+        </div>
       </ParamEditorReadOnlyValue>
     );
 
     if (fullWidth) {
       return (
-        <Box>
+        <div>
           {!hideLabel && (
-            <Box mb="xs">
+            <div style={{ marginBottom: "var(--pstdio-space-md)" }}>
               <ParamEditorLabel name={name} description={description} />
-            </Box>
+            </div>
           )}
           {valueElement}
-        </Box>
+        </div>
       );
     }
 
     return (
-      <Box>
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+      <div>
+        <div
+          className="pstdio-flex"
+          style={{
+            alignItems: "center",
+            justifyContent: "space-between",
+            minHeight: "2rem",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           {valueElement}
-        </Flex>
-      </Box>
+        </div>
+      </div>
     );
   }
 
@@ -158,22 +166,30 @@ export const ColorInput = (props: ColorInputProps) => {
   );
 
   return (
-    <Box>
+    <div>
       {fullWidth ? (
-        <Box>
+        <div>
           {!hideLabel && (
-            <Box mb="xs">
+            <div style={{ marginBottom: "var(--pstdio-space-md)" }}>
               <ParamEditorLabel name={name} description={description} />
-            </Box>
+            </div>
           )}
           {picker}
-        </Box>
+        </div>
       ) : (
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <div
+          className="pstdio-flex"
+          style={{
+            alignItems: "center",
+            justifyContent: "space-between",
+            minHeight: "2rem",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           {picker}
-        </Flex>
+        </div>
       )}
-    </Box>
+    </div>
   );
 };

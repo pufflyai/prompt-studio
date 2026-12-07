@@ -1,7 +1,7 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { installWebviewKeyboardRelay } from "@pstdio/sdk/extensions";
 import { ThemePreferenceProvider, useThemePreference } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { useEffect, useRef, useState } from "react";
 import { HtmlPreview } from "./html-preview";
 
@@ -10,9 +10,9 @@ const meta = {
   component: HtmlPreview,
   decorators: [
     (Story) => (
-      <Box height="lg">
+      <div style={{ height: "32rem" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {
@@ -43,10 +43,10 @@ const KeyboardExample = () => {
     return () => relay.dispose();
   }, []);
   return (
-    <Stack height="full">
-      <Box as="h2" tabIndex={-1} ref={heading}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md, 0.5rem)", height: "100%" }}>
+      <h2 tabIndex={-1} ref={heading}>
         Keyboard handoff
-      </Box>
+      </h2>
       <output aria-label="Keyboard request">{request}</output>
       <Button onClick={() => target.current?.contentWindow?.postMessage({ type: "pstdio.keyboard.restore" }, "*")}>
         Restore editor
@@ -55,7 +55,7 @@ const KeyboardExample = () => {
         title="Nested keyboard editor"
         html='<textarea aria-label="Artifact draft">Unsaved artifact</textarea>'
       />
-    </Stack>
+    </div>
   );
 };
 export const KeyboardHandoff: Story = {
@@ -82,13 +82,13 @@ export const LongContent: Story = {
 const ThemeExample = () => {
   const { toggleThemePreference } = useThemePreference();
   return (
-    <Stack height="full">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md, 0.5rem)", height: "100%" }}>
       <Button onClick={toggleThemePreference}>Toggle theme</Button>
       <HtmlPreview
         title="Theme-aware artifact"
         html={`<style>section{background:var(--artifact-surface);border:1px solid var(--artifact-border);padding:24px}p{color:var(--artifact-muted)}button{color:var(--artifact-accent)}</style><section><h1>Release checklist</h1><p>Theme colors follow the dashboard.</p><button onclick="this.textContent='Complete'">Mark complete</button></section>`}
       />
-    </Stack>
+    </div>
   );
 };
 export const ThemeAware: Story = {

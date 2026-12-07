@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { type ComponentProps, useState } from "react";
 import { createSerializedPromptState } from "../utils/editor-state";
@@ -31,9 +30,9 @@ export const Default: Story = {
 export const Streaming: Story = {
   id: "patterns-chat-chat-input--streaming",
   render: (args) => (
-    <Box w="32rem">
+    <div style={{ width: "32rem" }}>
       <ChatInput {...args} />
-    </Box>
+    </div>
   ),
   args: {
     defaultState: initialState,
@@ -45,9 +44,9 @@ export const Streaming: Story = {
 export const Selected: Story = {
   id: "patterns-chat-chat-input--selected",
   render: (args) => (
-    <Box w="32rem">
+    <div style={{ width: "32rem" }}>
       <ChatInput {...args} />
-    </Box>
+    </div>
   ),
   args: {
     defaultState: initialState,
@@ -283,9 +282,9 @@ export const QuestionMultiStep: Story = {
 const ControlledHistoryInput = (props: ChatInputProps) => {
   const [draft, setDraft] = useState(props.defaultState);
   return (
-    <Box w="32rem">
+    <div style={{ width: "32rem" }}>
       <ChatInput {...props} defaultState={draft} onChange={(text) => setDraft(createSerializedPromptState(text))} />
-    </Box>
+    </div>
   );
 };
 export const PromptHistory: Story = {

@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Icon, type SliderValueChangeDetails, Stack, Text } from "@chakra-ui/react";
+import { Button, Icon, type SliderValueChangeDetails, Text } from "@chakra-ui/react";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Slider } from "@/components/primitives/slider";
@@ -70,7 +70,7 @@ export const RangeInput = (props: RangeInputProps) => {
     </Text>
   );
   const slider = (
-    <Box>
+    <div>
       <Slider
         size="sm"
         value={value}
@@ -87,7 +87,7 @@ export const RangeInput = (props: RangeInputProps) => {
         }}
       />
       <SliderMarks count={markerCount} />
-    </Box>
+    </div>
   );
 
   if (horizontal) {
@@ -101,13 +101,16 @@ export const RangeInput = (props: RangeInputProps) => {
         </Popover.Trigger>
         <Popover.Positioner>
           <Popover.Content width="60" padding="sm" background="bg">
-            <Stack gap="xs">
-              <Flex alignItems="center" justifyContent="space-between" gap="xs">
+            <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+              <div
+                className="pstdio-flex"
+                style={{ alignItems: "center", justifyContent: "space-between", gap: "var(--pstdio-space-md)" }}
+              >
                 <Text textStyle="label/S/medium">{name}</Text>
                 {trailing}
-              </Flex>
+              </div>
               {slider}
-            </Stack>
+            </div>
           </Popover.Content>
         </Popover.Positioner>
       </Popover.Root>

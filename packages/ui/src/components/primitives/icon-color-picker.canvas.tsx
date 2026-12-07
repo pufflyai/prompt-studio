@@ -1,4 +1,4 @@
-import { Box, Grid, Icon, Stack, Text } from "@chakra-ui/react";
+import { Grid, Icon, Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -12,9 +12,9 @@ const meta = {
   component: IconColorPicker,
   decorators: [
     (Story: StoryFn) => (
-      <Box padding="lg" background="bg" minHeight="480px">
+      <div style={{ padding: "var(--pstdio-space-2xl)", background: "var(--ui-background)", minHeight: "480px" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };
@@ -28,12 +28,12 @@ const Default = {
     const [color, setColor] = useState("red");
     const [icon, setIcon] = useState<string | null>("flame");
     return (
-      <Stack gap="sm" alignItems="flex-start">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)", alignItems: "flex-start" }}>
         <IconColorPicker color={color} icon={icon} onColorChange={setColor} onIconChange={setIcon} />
         <Text textStyle="paragraph/S/regular" color="fg.muted">
           {color} · {icon ?? "none"}
         </Text>
-      </Stack>
+      </div>
     );
   },
 };
@@ -67,12 +67,16 @@ const IconRegistry = {
   render: () => (
     <Grid templateColumns="repeat(8, 1fr)" gap="sm" justifyItems="center" maxWidth="480px">
       {optionIcons.map((entry) => (
-        <Stack key={entry.value ?? "none"} gap="2xs" alignItems="center">
+        <div
+          className="pstdio-stack"
+          key={entry.value ?? "none"}
+          style={{ gap: "var(--pstdio-space-xs)", alignItems: "center" }}
+        >
           <Icon as={entry.icon} boxSize="icon-md" color="fg.muted" />
           <Text textStyle="label/2XS" color="fg.subtle" textAlign="center">
             {entry.label}
           </Text>
-        </Stack>
+        </div>
       ))}
     </Grid>
   ),

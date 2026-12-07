@@ -1,4 +1,4 @@
-import { Box, Button, Dialog, Field, Flex, Input, Link, Popover, Portal, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Dialog, Field, Input, Link, Popover, Portal, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import { Checkbox, ScrollArea, Switch } from "@/components/primitives";
 
@@ -11,7 +11,10 @@ export const ProjectForm = () => {
   const [name, setName] = useState("My workspace");
   const [submitted, setSubmitted] = useState(false);
   return (
-    <Stack p="md" gap="md" h="full">
+    <div
+      className="pstdio-stack"
+      style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-xl)", height: "100%" }}
+    >
       <Text textStyle="heading/S">Create a project</Text>
       <Field.Root>
         <Field.Label>Project name</Field.Label>
@@ -25,27 +28,30 @@ export const ProjectForm = () => {
         />
       </Field.Root>
       <Checkbox defaultChecked>Open when ready</Checkbox>
-      <Flex gap="sm">
+      <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-lg)" }}>
         <Button variant="primary" onClick={() => setSubmitted(true)}>
           Create project
         </Button>
         <Button disabled>Connect account</Button>
-      </Flex>
+      </div>
       {submitted && (
         <Text role="status" textStyle="paragraph/S/regular">
           Preview created: {name}
         </Text>
       )}
       <Link href="#canvas-item=controls">Explore shared controls</Link>
-    </Stack>
+    </div>
   );
 };
 export const Controls = () => (
-  <Stack p="md" gap="md" h="full" minH="0">
+  <div
+    className="pstdio-stack"
+    style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-xl)", height: "100%", minHeight: 0 }}
+  >
     <Text textStyle="heading/S">Shared controls</Text>
     <Switch defaultChecked>Live preview</Switch>
     <Input size="sm" readOnly value="Read-only example" aria-label="Read-only example" />
-    <Flex gap="sm">
+    <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-lg)" }}>
       <Popover.Root>
         <Popover.Trigger asChild>
           <Button>Open popover</Button>
@@ -54,11 +60,11 @@ export const Controls = () => (
           <Popover.Positioner>
             <Popover.Content>
               <Popover.Body>
-                <Stack gap="sm">
-                  <Text>Native portal</Text>
+                <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+                  <p>Native portal</p>
                   <Input size="sm" placeholder="Popover draft" />
                   <Link href="#canvas-item=project-form">Project form</Link>
-                </Stack>
+                </div>
               </Popover.Body>
             </Popover.Content>
           </Popover.Positioner>
@@ -87,17 +93,17 @@ export const Controls = () => (
           </Dialog.Positioner>
         </Portal>
       </Dialog.Root>
-    </Flex>
+    </div>
     <Box flex="1" minH="0" borderWidth="1px" borderColor="border.subtle" borderRadius="xs">
       <ScrollArea h={`${controlsScrollViewportHeight}px`}>
-        <Stack p="sm" gap="sm">
+        <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-lg)", gap: "var(--pstdio-space-lg)" }}>
           {Array.from({ length: 15 }, (_, index) => (
             <Text key={index} textStyle="paragraph/S/regular">
               Sample row {index + 1}
             </Text>
           ))}
-        </Stack>
+        </div>
       </ScrollArea>
     </Box>
-  </Stack>
+  </div>
 );

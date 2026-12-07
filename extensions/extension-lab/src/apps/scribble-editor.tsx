@@ -1,4 +1,4 @@
-import { Editable, HStack, Stack } from "@chakra-ui/react";
+import { Editable, Stack } from "@chakra-ui/react";
 import { AlertMessage, IconPicker, optionIcons, ScrollArea } from "@pstdio/ui";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import type { ReactNode } from "react";
@@ -21,9 +21,16 @@ export const ScribbleEditor = (props: ScribbleEditorProps) => {
   return (
     <ScrollArea h="full" bg="bg">
       <Stack maxW="3xl" mx="auto" px={{ base: "lg", md: "3xl" }} py="2xl" gap="xl">
-        <HStack justify="space-between" align="start">
-          <Stack gap="xs" minW="0">
-            <HStack align="center" gap="md">
+        <div
+          style={{
+            display: "flex",
+            gap: "var(--pstdio-space-md, 0.5rem)",
+            justifyContent: "space-between",
+            alignItems: "start",
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)", minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xl)" }}>
               <IconPicker
                 value={icon}
                 disabled={disabled}
@@ -43,10 +50,10 @@ export const ScribbleEditor = (props: ScribbleEditorProps) => {
                 <Editable.Preview aria-label="Rename page" />
                 <Editable.Input aria-label="Page title" />
               </Editable.Root>
-            </HStack>
-          </Stack>
+            </div>
+          </div>
           {action}
-        </HStack>
+        </div>
         {error ? <AlertMessage status="error" title={error} /> : null}
         <MarkdownEditor
           key={id}

@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
 import type { ChatMessagePart, SessionMessage } from "./message-types";
@@ -33,11 +33,14 @@ export default {
 export const LongActivity = () => {
   const [oneMessage, setOneMessage] = useState(false);
   return (
-    <Stack w="900px" maxW="full" gap="sm" align="start">
+    <div
+      className="pstdio-stack"
+      style={{ width: "900px", maxWidth: "100%", gap: "var(--pstdio-space-lg)", alignItems: "start" }}
+    >
       <Button size="xs" onClick={() => setOneMessage((current) => !current)}>
         {oneMessage ? "Replay separate messages" : "Replay one message"}
       </Button>
-      <Box display="flex" w="full" h="1000px">
+      <div style={{ display: "flex", width: "100%", height: "1000px" }}>
         <ChatPanel
           conversationKey={oneMessage ? "single" : "separate"}
           messages={messages(oneMessage)}
@@ -46,7 +49,7 @@ export const LongActivity = () => {
           emptyStateDescription="Send a message."
           chatInputPlaceholder="Reply..."
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };

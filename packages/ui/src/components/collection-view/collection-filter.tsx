@@ -1,4 +1,4 @@
-import { Badge, Button, HStack, Icon } from "@chakra-ui/react";
+import { Badge, Button, Icon } from "@chakra-ui/react";
 import type { ViewFilterGroup, ViewFilterRule } from "@pstdio/sdk/extensions";
 import { ListFilter } from "lucide-react";
 import { useRef, useState } from "react";
@@ -48,7 +48,11 @@ export function CollectionFilter(props: CollectionFilterProps) {
   const count = countFilterRules(filter);
   return (
     <CollectionItemLabelContext.Provider value={itemLabel}>
-      <HStack data-testid="collection-filter" minW="0" gap="2xs">
+      <div
+        className="pstdio-row"
+        data-testid="collection-filter"
+        style={{ minWidth: 0, gap: "var(--pstdio-space-xs)" }}
+      >
         <Tooltip content="Filter">
           <Button
             ref={anchorRef}
@@ -68,7 +72,7 @@ export function CollectionFilter(props: CollectionFilterProps) {
             )}
           </Button>
         </Tooltip>
-        <HStack minW="0" gap="2xs" overflowX="auto">
+        <div className="pstdio-row" style={{ minWidth: 0, gap: "var(--pstdio-space-xs)", overflowX: "auto" }}>
           {filter.rules.map((rule, index) => {
             const field = filterFields.find(({ id }) => id === rule.attributeId);
             return (
@@ -100,7 +104,7 @@ export function CollectionFilter(props: CollectionFilterProps) {
               onRemove={() => onFilterChange(setAdvancedGroup(filter, index))}
             />
           ))}
-        </HStack>
+        </div>
         <ViewBarPopover
           open={open}
           onOpenChange={setOpen}
@@ -126,7 +130,7 @@ export function CollectionFilter(props: CollectionFilterProps) {
             }}
           />
         </ViewBarPopover>
-      </HStack>
+      </div>
     </CollectionItemLabelContext.Provider>
   );
 }

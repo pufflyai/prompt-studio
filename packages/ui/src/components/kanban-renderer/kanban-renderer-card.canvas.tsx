@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { WorkspaceBadge } from "@/components/primitives/workspace-badge";
 import { KanbanRendererCard } from "./kanban-renderer-card";
@@ -8,9 +7,9 @@ const meta: CanvasMeta<typeof KanbanRendererCard> = {
   component: KanbanRendererCard,
   decorators: [
     (Story) => (
-      <Box maxWidth="300px">
+      <div style={{ maxWidth: "300px" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };

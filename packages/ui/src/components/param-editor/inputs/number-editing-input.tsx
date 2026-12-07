@@ -1,4 +1,4 @@
-import { Box, HStack, Input, Stack } from "@chakra-ui/react";
+import { Input } from "@chakra-ui/react";
 import { useRef } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
 import { AlertMessage } from "@/components/primitives/alert";
@@ -42,8 +42,14 @@ export const NumberEditingInput = (props: NumberInputProps) => {
   const editable = !disabled && !readOnly;
   const label = unit ? `${name} (${unit})` : name;
   return (
-    <Stack gap="xs" minW="0" w="full" position="relative">
-      <HStack justify="space-between" gap="xs" minW="0">
+    <div
+      className="pstdio-stack"
+      style={{ gap: "var(--pstdio-space-md)", minWidth: 0, width: "100%", position: "relative" }}
+    >
+      <div
+        className="pstdio-row"
+        style={{ justifyContent: "space-between", gap: "var(--pstdio-space-md)", minWidth: 0 }}
+      >
         {!hideLabel && <ParamEditorLabel name={label} description={description} />}
         <Input
           id={id}
@@ -81,9 +87,9 @@ export const NumberEditingInput = (props: NumberInputProps) => {
             }
           }}
         />
-      </HStack>
+      </div>
       {!hideSlider && min !== undefined && max !== undefined && (
-        <Box px="xs">
+        <div style={{ paddingInline: "var(--pstdio-space-md)" }}>
           <Slider
             aria-label={[label]}
             min={min}
@@ -114,17 +120,17 @@ export const NumberEditingInput = (props: NumberInputProps) => {
               } else cancelledSlider.current = false;
             }}
           />
-        </Box>
+        </div>
       )}
       {(input.invalid || input.error) && (
         <ActionErrorSlot edge="below">
-          <Box ref={feedback}>
+          <div ref={feedback}>
             <AlertMessage status="error" compact>
               {input.invalid ? `Enter a valid value${unit ? ` in ${unit}` : ""}.` : input.error}
             </AlertMessage>
-          </Box>
+          </div>
         </ActionErrorSlot>
       )}
-    </Stack>
+    </div>
   );
 };

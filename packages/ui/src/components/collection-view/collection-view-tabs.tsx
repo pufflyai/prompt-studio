@@ -1,4 +1,4 @@
-import { Box, Button, Icon, IconButton, Input, Tabs } from "@chakra-ui/react";
+import { Box, Button, Icon, IconButton, Tabs } from "@chakra-ui/react";
 import {
   DndContext,
   type DragOverEvent,
@@ -9,13 +9,19 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogTitle } from "@ui-sdk/react/dialog";
+import { Input } from "@ui-sdk/react/input";
 import { Copy, LayersPlus, Pencil, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { handleDialogAcceptShortcut } from "@/components/overlays/dialog-accept-shortcut";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
+import { ScopedDialogContent } from "@/components/overlays/scoped-dialog-content";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
-import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
+import { useUiPortalContainer } from "@/utils/ui-scope";
+import { useScopedOpen } from "@/utils/use-scoped-open";
+import "./collection-view-dialog.css";
 import { CollectionViewTab } from "./collection-view-tab";
 import type { CollectionSavedView, CollectionViewState, CollectionViewsSource } from "./collection-view-types";
 
@@ -28,6 +34,13 @@ interface RenameViewDialogProps {
 const RenameViewDialog = (props: RenameViewDialogProps) => {
   const { title, onClose, onRename } = props;
   const [value, setValue] = useState(title);
+  const container = useUiPortalContainer();
+  const scoped = useScopedOpen({
+    open: true,
+    onOpenChange: ({ open }: { open: boolean }) => {
+      if (!open) onClose();
+    },
+  });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const nextTitle = value.trim();
@@ -37,40 +50,34 @@ const RenameViewDialog = (props: RenameViewDialogProps) => {
   };
 
   return (
-    <Dialog.Root open onOpenChange={(details) => !details.open && onClose()}>
-      <Dialog.Backdrop />
-      <Dialog.Positioner>
-        <Dialog.Content asChild>
-          <form
-            onSubmit={submit}
-            onKeyDownCapture={(event) => {
-              const form = event.currentTarget;
-              handleDialogAcceptShortcut(event, () => form.requestSubmit(), Boolean(value.trim()));
-            }}
-          >
-            <Dialog.Header>
-              <Dialog.Title>Rename view</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body>
-              <Input
-                autoFocus
-                aria-label="View name"
-                value={value}
-                onChange={(event) => setValue(event.target.value)}
-              />
-            </Dialog.Body>
-            <Dialog.Footer>
-              <Button variant="ghost" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" disabled={!value.trim()}>
-                Rename
-              </Button>
-            </Dialog.Footer>
-          </form>
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+    <Dialog container={container} open={scoped.open} onOpenChange={(open) => scoped.onOpenChange?.({ open })}>
+      <DialogBackdrop />
+      <ScopedDialogContent className="pstdio-collection-view-dialog" initialFocus="[data-rename-view-input]">
+        <form
+          onSubmit={submit}
+          onKeyDownCapture={(event) => {
+            const form = event.currentTarget;
+            handleDialogAcceptShortcut(event, () => form.requestSubmit(), Boolean(value.trim()));
+          }}
+        >
+          <DialogTitle>Rename view</DialogTitle>
+          <Input
+            data-rename-view-input=""
+            aria-label="View name"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+          />
+          <footer>
+            <SdkButton data-variant="ghost" onClick={onClose}>
+              Cancel
+            </SdkButton>
+            <SdkButton type="submit" disabled={!value.trim()}>
+              Rename
+            </SdkButton>
+          </footer>
+        </form>
+      </ScopedDialogContent>
+    </Dialog>
   );
 };
 

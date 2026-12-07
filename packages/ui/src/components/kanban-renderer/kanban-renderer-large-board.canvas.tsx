@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { KanbanRendererBoard, type KanbanRendererBoardColumn } from "./kanban-renderer-board";
 
@@ -19,15 +18,15 @@ const column: KanbanRendererBoardColumn = {
 export const VariableHeightCards: CanvasFrame = {
   id: "patterns-kanban-renderer-large-board--variable-height-cards",
   render: () => (
-    <Box height="600px">
+    <div style={{ height: "600px" }}>
       <KanbanRendererBoard columns={[column]} />
-    </Box>
+    </div>
   ),
 };
 export const GroupedCards: CanvasFrame = {
   id: "patterns-kanban-renderer-large-board--grouped-cards",
   render: () => (
-    <Box height="600px">
+    <div style={{ height: "600px" }}>
       <KanbanRendererBoard
         columns={[
           {
@@ -39,6 +38,6 @@ export const GroupedCards: CanvasFrame = {
           },
         ]}
       />
-    </Box>
+    </div>
   ),
 };

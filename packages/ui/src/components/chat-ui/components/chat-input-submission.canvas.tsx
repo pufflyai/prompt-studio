@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createSerializedPromptState } from "../utils/editor-state";
@@ -10,7 +9,7 @@ const StreamingComposer = (props: { fail?: boolean; slow?: boolean; question?: b
   const [streaming, setStreaming] = useState(true);
   const [pending, setPending] = useState(false);
   return (
-    <Box w="full">
+    <div style={{ width: "100%" }}>
       <ChatInput
         defaultState={createSerializedPromptState("Seeded draft")}
         questionPrompt={
@@ -38,12 +37,12 @@ const StreamingComposer = (props: { fail?: boolean; slow?: boolean; question?: b
           if (fail) throw new Error("Submission failed");
         }}
       />
-      <Text>{pending ? "Sending" : "Ready"}</Text>
-      <Text>{streaming ? "Current turn is running" : "Response stopped"}</Text>
+      <p>{pending ? "Sending" : "Ready"}</p>
+      <p>{streaming ? "Current turn is running" : "Response stopped"}</p>
       {messages.map((message, index) => (
-        <Text key={`${index}-${message}`}>Waiting: {message}</Text>
+        <p key={`${index}-${message}`}>Waiting: {message}</p>
       ))}
-    </Box>
+    </div>
   );
 };
 const meta = {

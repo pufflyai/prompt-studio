@@ -61,7 +61,14 @@ const QuestionPromptStepper = (props: QuestionPromptStepperProps) => {
   const hasMultipleQuestions = questions.length > 1;
 
   return (
-    <Stack gap="xs" pb="sm" pt={hasMultipleQuestions ? "0" : "xs"}>
+    <div
+      className="pstdio-stack"
+      style={{
+        gap: "var(--pstdio-space-md)",
+        paddingBottom: "var(--pstdio-space-lg)",
+        paddingTop: hasMultipleQuestions ? 0 : "var(--pstdio-space-md)",
+      }}
+    >
       {hasMultipleQuestions ? (
         <HStack role="tablist" aria-label="Question steps" gap="1" minWidth="0">
           {questions.map((question, questionIndex) => (
@@ -114,7 +121,7 @@ const QuestionPromptStepper = (props: QuestionPromptStepperProps) => {
           }}
         />
       </Stack>
-    </Stack>
+    </div>
   );
 };
 

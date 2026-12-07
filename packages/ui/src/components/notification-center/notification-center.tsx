@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Icon, Skeleton, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, Icon, Skeleton, Text } from "@chakra-ui/react";
 import { Bell, Search, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { SearchModalContent } from "@/components/overlays/search-modal-content";
@@ -87,7 +87,10 @@ const NotificationEndContent = (props: {
 }) => {
   const { actions, item, onRunAction } = props;
   return (
-    <HStack gap="2" minW="0" flexWrap="wrap" justify="flex-end">
+    <div
+      className="pstdio-row"
+      style={{ gap: "calc(var(--ui-spacing) * 2)", minWidth: 0, flexWrap: "wrap", justifyContent: "flex-end" }}
+    >
       {shouldShowPriorityBadge(item.priority) ? (
         <Badge size="sm" colorPalette={priorityColorPalette(item.priority)} textTransform="capitalize" flexShrink={0}>
           {item.priority}
@@ -110,10 +113,10 @@ const NotificationEndContent = (props: {
             onRunAction?.(item, action);
           }}
         >
-          <Text truncate>{action.label}</Text>
+          <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{action.label}</p>
         </Button>
       ))}
-    </HStack>
+    </div>
   );
 };
 
@@ -129,9 +132,9 @@ const NotificationRows = (
   let rowIndex = 0;
 
   return (
-    <Stack gap="2xs" py="xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", paddingBlock: "var(--pstdio-space-md)" }}>
       {groups.map((group) => (
-        <Stack key={group.id} gap="2xs">
+        <div className="pstdio-stack" key={group.id} style={{ gap: "var(--pstdio-space-xs)" }}>
           <Text textStyle="label/XS/medium" color="fg.muted" px="sm" pt="xs">
             {group.label}
           </Text>
@@ -158,21 +161,21 @@ const NotificationRows = (
               />
             );
           })}
-        </Stack>
+        </div>
       ))}
-    </Stack>
+    </div>
   );
 };
 
 const LoadingRows = () => (
-  <Stack gap="2" p="sm">
+  <div className="pstdio-stack" style={{ gap: "calc(var(--ui-spacing) * 2)", padding: "var(--pstdio-space-lg)" }}>
     {[0, 1, 2, 3].map((row) => (
-      <Stack key={row} gap="2xs">
+      <div className="pstdio-stack" key={row} style={{ gap: "var(--pstdio-space-xs)" }}>
         <Skeleton h="4" w={row % 2 === 0 ? "68%" : "52%"} borderRadius="xs" />
         <Skeleton h="3" w="88%" borderRadius="xs" />
-      </Stack>
+      </div>
     ))}
-  </Stack>
+  </div>
 );
 
 export const NotificationCenter = (props: NotificationCenterProps) => {
@@ -254,11 +257,11 @@ export const NotificationCenter = (props: NotificationCenterProps) => {
       onSearchKeyDown={handleKeyDown}
     >
       {error ? (
-        <Box p="sm">
+        <div style={{ padding: "var(--pstdio-space-lg)" }}>
           <AlertMessage status="error" colorPalette="red" title="Notifications unavailable" size="sm">
             {error}
           </AlertMessage>
-        </Box>
+        </div>
       ) : null}
       {!error && loading && <LoadingRows />}
       {!error && !loading && filteredItems.length === 0 && (

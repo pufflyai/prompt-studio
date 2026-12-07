@@ -149,7 +149,10 @@ export const TagEditorRow = (props: TagEditorRowProps) => {
         aria-label={`Change ${value.name} appearance`}
       />
       {/* The default marker belongs to the name, so it sits beside it rather than drifting right. */}
-      <Flex flex="1" minWidth="0" alignItems="center" gap="xs">
+      <div
+        className="pstdio-flex"
+        style={{ flex: "1", minWidth: 0, alignItems: "center", gap: "var(--pstdio-space-md)" }}
+      >
         <Editable.Root
           // Editable owns its draft text, so a changed source name must remount it for Cancel/reset flows.
           key={value.name}
@@ -172,9 +175,9 @@ export const TagEditorRow = (props: TagEditorRowProps) => {
             Default
           </Badge>
         ) : null}
-      </Flex>
+      </div>
       {actionOptions ? (
-        <Flex width="tag-editor-commands" justifyContent="flex-end">
+        <div className="pstdio-flex" style={{ width: "11.875rem", justifyContent: "flex-end" }}>
           <ActionDropdown
             actions={value.actions ?? []}
             disabled={disabled}
@@ -183,7 +186,7 @@ export const TagEditorRow = (props: TagEditorRowProps) => {
             options={actionOptions}
             onChange={onActionsChange}
           />
-        </Flex>
+        </div>
       ) : null}
       <IconButton
         size="xs"

@@ -1,4 +1,4 @@
-import { Avatar, Box, Button, HStack, Icon, Text } from "@chakra-ui/react";
+import { Avatar, Button, Icon, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ChevronRight, FileText, Folder, Home, MessageCircle } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -39,9 +39,9 @@ const meta: CanvasMeta<typeof Breadcrumb> = {
   component: Breadcrumb,
   decorators: [
     (Story: StoryFn) => (
-      <Box padding="sm" background="bg">
+      <div style={{ padding: "var(--pstdio-space-lg)", background: "var(--ui-background)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {
@@ -114,9 +114,9 @@ const Narrow = {
   },
   decorators: [
     (Story: StoryFn) => (
-      <Box padding="sm" background="bg" width="220px">
+      <div style={{ padding: "var(--pstdio-space-lg)", background: "var(--ui-background)", width: "220px" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };
@@ -169,7 +169,7 @@ const ProjectCrumb = {
     ],
   },
   render: (args: BreadcrumbProps) => (
-    <HStack gap="xs" minW="0">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", minWidth: 0 }}>
       <Button
         px="xs"
         variant="ghost"
@@ -179,20 +179,20 @@ const ProjectCrumb = {
         _hover={{ bg: "bg.menu-item.hover" }}
         _active={{ bg: "bg.menu-item.selected" }}
       >
-        <HStack gap="xs" minW="0">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", minWidth: 0 }}>
           <Avatar.Root size="2xs">
             <Avatar.Fallback name="Prompt Studio" background="bg.muted" color="fg.muted" />
           </Avatar.Root>
           <Text textStyle="label/S/medium" truncate>
             Prompt Studio
           </Text>
-        </HStack>
+        </div>
       </Button>
       <Text aria-hidden="true" color="fg.subtle" flexShrink={0}>
         /
       </Text>
       <Breadcrumb {...args} />
-    </HStack>
+    </div>
   ),
 };
 

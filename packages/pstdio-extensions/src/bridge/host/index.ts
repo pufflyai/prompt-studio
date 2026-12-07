@@ -11,4 +11,4 @@ export {
 } from "./host-diagnostics";
 export { createHostEventPublisher, type HostEventPublisher } from "./host-event-publisher";
 export { extensionIframeAllow } from "./iframe-permissions";
-export { collectChakraThemeVariables, postThemeToFrame } from "./theme";
+export { collectThemeVariables, postThemeToFrame } from "./theme";

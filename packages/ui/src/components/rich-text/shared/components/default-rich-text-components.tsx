@@ -43,20 +43,20 @@ export const DefaultRichTextCodeEditor = (props: CodeEditorProps) => {
       overflowY={disableScroll ? "hidden" : undefined}
     >
       {showLineNumbers ? (
-        <Box as="code" display="grid" gridTemplateColumns="auto 1fr" columnGap="sm">
+        <code style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: "var(--pstdio-space-lg)" }}>
           {lines.map((line, index) => (
-            <Box as="span" key={`${index}-${line}`} display="contents">
+            <span key={`${index}-${line}`} style={{ display: "contents" }}>
               <Text as="span" color="fg.muted" textAlign="right" fontSize="inherit">
                 {index + 1}
               </Text>
               <Text as="span" fontSize="inherit">
                 {line.length ? line : " "}
               </Text>
-            </Box>
+            </span>
           ))}
-        </Box>
+        </code>
       ) : (
-        <Box as="code">{defaultCode}</Box>
+        <code>{defaultCode}</code>
       )}
     </Box>
   );
@@ -75,11 +75,18 @@ export const DefaultRichTextDataTable = (props: DataTableProps) => {
 
   if (!data.length) {
     return (
-      <Box padding="sm" borderWidth={noBorder ? "0" : "1px"} borderColor="border.subtle">
+      <div
+        style={{
+          padding: "var(--pstdio-space-lg)",
+          borderWidth: noBorder ? "0" : "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
         <Text textStyle="label/S/regular" fontSize={scaledSmallFontSize} color="fg.muted">
           No data
         </Text>
-      </Box>
+      </div>
     );
   }
 

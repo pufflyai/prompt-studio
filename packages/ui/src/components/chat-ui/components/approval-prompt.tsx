@@ -1,4 +1,4 @@
-import { Box, Button, Code, Flex, HStack, Text } from "@chakra-ui/react";
+import { Box, Button, Code, Text } from "@chakra-ui/react";
 import { ShieldCheck, ShieldX } from "lucide-react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 
@@ -25,7 +25,7 @@ export const ApprovalPrompt = (props: ApprovalPromptProps) => {
 
   return (
     <Box px="sm" py="xs" mx="sm" borderWidth="1px" borderColor="border.warning" borderRadius="lg" bg="bg.warning">
-      <Flex direction="column" gap="xs">
+      <div className="pstdio-flex" style={{ flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
         <Text textStyle="label/S/medium" color="fg">
           Allow <Code size="sm">{toolName}</Code>?
         </Text>
@@ -38,7 +38,7 @@ export const ApprovalPrompt = (props: ApprovalPromptProps) => {
           </ScrollArea>
         ) : null}
 
-        <HStack gap="xs" justifyContent="flex-end">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", justifyContent: "flex-end" }}>
           <Button size="xs" variant="outline" onClick={onDeny}>
             <ShieldX size={14} />
             Deny
@@ -47,8 +47,8 @@ export const ApprovalPrompt = (props: ApprovalPromptProps) => {
             <ShieldCheck size={14} />
             Allow
           </Button>
-        </HStack>
-      </Flex>
+        </div>
+      </div>
     </Box>
   );
 };

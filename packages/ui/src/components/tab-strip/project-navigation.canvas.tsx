@@ -1,4 +1,3 @@
-import { Box, Stack, Text } from "@chakra-ui/react";
 import { MessageCircle, Pin, Settings } from "lucide-react";
 import { useState } from "react";
 import { TreeList } from "../tree-list/tree-list";
@@ -23,7 +22,7 @@ export const Navigation = () => {
     { id: "build", isNavigable: true, label: "Build the next tool", icon: <MessageCircle /> },
   ];
   return (
-    <Stack h="full">
+    <div className="pstdio-stack" style={{ height: "100%" }}>
       <WindowTitleBar platform="darwin">
         <WindowTabs
           aria-label="Project tabs"
@@ -48,8 +47,8 @@ export const Navigation = () => {
           }))}
         />
       </WindowTitleBar>
-      {settings ? <Text>Project settings · {settings}</Text> : null}
-      <Box w="xs">
+      {settings ? <p>Project settings · {settings}</p> : null}
+      <div style={{ width: "20rem" }}>
         <TreeList
           sections={
             pinned
@@ -60,7 +59,7 @@ export const Navigation = () => {
               : [{ id: "recent", label: "Today", nodes }]
           }
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };

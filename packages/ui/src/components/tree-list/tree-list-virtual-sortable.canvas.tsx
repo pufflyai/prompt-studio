@@ -1,4 +1,3 @@
-import { Box, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -20,8 +19,8 @@ const VirtualSortableTree = () => {
     },
   ]);
   return (
-    <Stack w="80" gap="sm">
-      <Text>Opened: {lastOpened}</Text>
+    <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 80)", gap: "var(--pstdio-space-lg)" }}>
+      <p>Opened: {lastOpened}</p>
       <ScrollArea height="96" viewportRef={scrollRef}>
         <TreeList
           virtualize
@@ -42,7 +41,7 @@ const VirtualSortableTree = () => {
           }
         />
       </ScrollArea>
-    </Stack>
+    </div>
   );
 };
 const meta = {
@@ -61,7 +60,7 @@ const VirtualSections = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [ids, setIds] = useState(["Files", "Sessions"]);
   return (
-    <Box w="80">
+    <div style={{ width: "calc(var(--ui-spacing) * 80)" }}>
       <ScrollArea height="64" viewportRef={scrollRef}>
         <TreeList
           virtualize
@@ -72,7 +71,7 @@ const VirtualSections = () => {
           onReorderSections={setIds}
         />
       </ScrollArea>
-    </Box>
+    </div>
   );
 };
 export const ReorderSections: Story = {
@@ -83,7 +82,7 @@ const VirtualGroups = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [orders, setOrders] = useState<Record<string, string[]>>({ navigation: ["search"], research: [] });
   return (
-    <Box w="80">
+    <div style={{ width: "calc(var(--ui-spacing) * 80)" }}>
       <ScrollArea height="64" viewportRef={scrollRef}>
         <TreeList
           virtualize
@@ -97,7 +96,7 @@ const VirtualGroups = () => {
           onReorderNodes={(sectionId, ids) => setOrders((current) => ({ ...current, [sectionId]: ids }))}
         />
       </ScrollArea>
-    </Box>
+    </div>
   );
 };
 export const MoveIntoGroup: Story = {

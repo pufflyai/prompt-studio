@@ -1,4 +1,4 @@
-import { EmptyState as ChakraEmptyState, VStack } from "@chakra-ui/react";
+import { EmptyState as ChakraEmptyState } from "@chakra-ui/react";
 import * as React from "react";
 
 /** Centered empty-state message with optional icon, description, and follow-up actions. */
@@ -18,10 +18,10 @@ export const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(func
       <ChakraEmptyState.Content>
         {icon && <ChakraEmptyState.Indicator>{icon}</ChakraEmptyState.Indicator>}
         {title && description && (
-          <VStack textAlign="center">
+          <div className="pstdio-stack-center" style={{ textAlign: "center" }}>
             <ChakraEmptyState.Title fontWeight="normal">{title}</ChakraEmptyState.Title>
             <ChakraEmptyState.Description>{description}</ChakraEmptyState.Description>
-          </VStack>
+          </div>
         )}
         {title && !description && <ChakraEmptyState.Title fontWeight="normal">{title}</ChakraEmptyState.Title>}
         {!title && description && <ChakraEmptyState.Description>{description}</ChakraEmptyState.Description>}

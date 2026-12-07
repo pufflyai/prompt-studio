@@ -19,6 +19,44 @@ Keep `bun run canvas` running in its own terminal while you work; UI Canvas show
 
 See [Canvas coverage](../../documentation/guides/development/0003-canvas-coverage.md) for authoring and isolated browser checks.
 
+## Standalone Workbench
+
+From the repository root, install the locked dependencies with the repository's Bun version, then start the preview.
+
+```sh
+bun install --frozen-lockfile
+bun run --cwd packages/ui preview:workbench
+```
+
+Open [the Workbench preview](http://127.0.0.1:4174/) or [the dark theme](http://127.0.0.1:4174/?theme=dark).
+The command builds the UI packages and opens the same sample workspace as **Workbench → Default workspace** in
+Canvas. Notes, sessions, and output are local to the page. The preview needs no dashboard, API, sign-in, or project
+database.
+
+For a separate React app, import `Workbench`, its panels and hooks, and the theme helpers from
+`@pstdio/ui/workbench`. Load the SDK and Workbench styles once in the app entry, then apply the theme to the element
+that contains the Workbench and its overlays. The Workbench fills its parent, so give the parent a height.
+
+```tsx
+import "@ui-sdk/core/web.css";
+import "@pstdio/ui/workbench.css";
+import { applyTheme, resolveThemeFromTokens, Workbench } from "@pstdio/ui/workbench";
+
+applyTheme(document.documentElement, resolveThemeFromTokens("light"));
+```
+
+## UI SDK migration
+
+The Workbench and the shared search and resource menus use the SDK. Build consumers against the
+candidate UI package before updating an extension's published dependency pin.
+
+| Entry or component | Upgrade path |
+| --- | --- |
+| `@pstdio/ui/workbench` | Import the Workbench, panels, and layout hooks together so they share a React context. Load `@pstdio/ui/workbench.css` beside the SDK stylesheet. |
+| `Header` and `ListRow` | Pass native attributes and `style` for custom layout. The existing compact variants and commonly used layout aliases still work. Use CSS color values or theme variables for custom colors. |
+| `ResourceContextMenu` and `ResourceActionMenu` | Supply the existing action definitions. `onSelect` runs during selection and `onClick` waits for closing focus restoration unless the action keeps the menu open. |
+| `toaster` and `useToaster` | Prefer contextual feedback or the Workbench status bar. Existing clients can call the SDK toaster directly or use the deprecated `create` alias. The SDK toaster handles update, dismissal and Promise results. |
+
 ## Package Layout
 
 - `src/components/*`: components and colocated examples (`*.canvas.tsx`)

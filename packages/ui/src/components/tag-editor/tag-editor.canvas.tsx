@@ -1,4 +1,4 @@
-import { Box, Button, Flex, HStack, Stack } from "@chakra-ui/react";
+import { Button, Flex } from "@chakra-ui/react";
 import { CircleDashed, Diamond, Hexagon, Square, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -27,9 +27,9 @@ const meta = {
   component: TagEditor,
   decorators: [
     (Story: StoryFn) => (
-      <Box padding="lg" background="bg" maxWidth="720px">
+      <div style={{ padding: "var(--pstdio-space-2xl)", background: "var(--ui-background)", maxWidth: "720px" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };
@@ -39,10 +39,10 @@ export const WithIcons = {
   render: () => {
     const [values, setValues] = useState<TagEditorValue[]>(initialItems);
     return (
-      <Stack gap="md">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
         <TagEditor title="Priority" values={values} onValuesChange={setValues} />
         <TagEditorSaveBar hasChanges onSave={() => undefined} onReset={() => setValues(initialItems)} />
-      </Stack>
+      </div>
     );
   },
 };
@@ -59,7 +59,7 @@ export const FixedSettingsHeader = {
       })),
     );
     return (
-      <Stack h="360px" minH="0" gap="0">
+      <div className="pstdio-stack" style={{ height: "360px", minHeight: 0, gap: 0 }}>
         <Flex layerStyle="settingsHeader" flexShrink="0" justifyContent="space-between" alignItems="center">
           <TagEditorHeading hasChanges>Ticket tags</TagEditorHeading>
           <TagEditorSaveBar hasChanges onSave={() => undefined} onReset={() => undefined} />
@@ -67,7 +67,7 @@ export const FixedSettingsHeader = {
         <ScrollArea flex="1" minH="0" contentProps={{ p: "lg" }}>
           <TagEditor title="Track" values={values} onValuesChange={setValues} />
         </ScrollArea>
-      </Stack>
+      </div>
     );
   },
 };
@@ -93,12 +93,12 @@ export const ExternalReset = {
   render: () => {
     const [values, setValues] = useState<TagEditorValue[]>(initialItems);
     return (
-      <Stack gap="sm">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
         <TagEditor title="Priority" values={values} onValuesChange={setValues} />
         <Button size="sm" alignSelf="flex-start" onClick={() => setValues(initialItems)}>
           Reset
         </Button>
-      </Stack>
+      </div>
     );
   },
 };
@@ -116,13 +116,13 @@ export const WithHeaderActions = {
     const [values, setValues] = useState<TagEditorValue[]>(initialItems);
     const [mode, setMode] = useState("single_select");
     return (
-      <Stack gap="md">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
         <TagEditor
           title="Priority"
           values={values}
           onValuesChange={setValues}
           headerActions={
-            <HStack gap="xs">
+            <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
               <SegmentedControl
                 value={mode}
                 onValueChange={setMode}
@@ -135,11 +135,11 @@ export const WithHeaderActions = {
               <Button size="xs" variant="destructive-ghost" aria-label="Delete tag">
                 <Trash2 size={14} />
               </Button>
-            </HStack>
+            </div>
           }
         />
         <TagEditorSaveBar hasChanges onSave={() => undefined} onReset={() => setValues(initialItems)} />
-      </Stack>
+      </div>
     );
   },
 };

@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import {
   applyEditingChanges,
@@ -50,9 +49,9 @@ const StatusSettingsStory = () => {
   });
   return (
     <ChakraProvider value={psTheme}>
-      <Box h="600px">
+      <div style={{ height: "600px" }}>
         <PlannerCollectionEditor host={host} kind="status" />
-      </Box>
+      </div>
     </ChakraProvider>
   );
 };

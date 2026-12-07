@@ -1,4 +1,4 @@
-import { Badge, HStack, Stack } from "@chakra-ui/react";
+import { Badge } from "@chakra-ui/react";
 import { MissingResourceBadge, ResourceBadge } from "@/components/primitives/resource-badge";
 import { WorkspaceBadge } from "@/components/primitives/workspace-badge";
 import { GalleryCard, GallerySection } from "../gallery-frame";
@@ -7,15 +7,15 @@ export const BadgesSection = () => {
   return (
     <GallerySection title="Badges & resources" description="Resource and workspace affordances.">
       <GalleryCard title="Badges" names={["Badge"]}>
-        <Stack gap="sm">
-          <HStack gap="xs" flexWrap="wrap">
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+          <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
             <Badge colorPalette="gray">Default</Badge>
             <Badge colorPalette="blue">Running</Badge>
             <Badge colorPalette="green">Ready</Badge>
             <Badge colorPalette="red">Blocked</Badge>
             <Badge colorPalette="purple">Review</Badge>
-          </HStack>
-          <HStack gap="xs" flexWrap="wrap">
+          </div>
+          <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
             <Badge size="xs" variant="subtle" colorPalette="blue">
               xs subtle
             </Badge>
@@ -28,8 +28,8 @@ export const BadgesSection = () => {
             <Badge size="md" variant="solid" colorPalette="green">
               md solid
             </Badge>
-          </HStack>
-        </Stack>
+          </div>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Resource badges" names={["ResourceBadge", "MissingResourceBadge"]}>

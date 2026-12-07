@@ -1,0 +1,35 @@
+.pstdio-mermaid-fullscreen[data-slot="dialog-content"] {
+  inline-size: min(72rem, calc(100vw - 2rem));
+  block-size: min(48rem, calc(100dvh - 2rem));
+  max-inline-size: 100%;
+  gap: 0;
+  padding: 0;
+  border-radius: var(--ui-radius);
+  overflow: hidden;
+}
+
+.pstdio-mermaid-fullscreen > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: var(--pstdio-space-lg);
+  padding: var(--pstdio-space-sm);
+  border-block-end: 1px solid var(--pstdio-border-subtle);
+}
+
+.pstdio-mermaid-fullscreen > header [data-slot="dialog-title"] {
+  margin: 0;
+  font-size: var(--pstdio-font-subtitle);
+}
+
+.pstdio-mermaid-fullscreen-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-md);
+}
+
+.pstdio-mermaid-fullscreen-body {
+  flex: 1;
+  min-block-size: 0;
+}

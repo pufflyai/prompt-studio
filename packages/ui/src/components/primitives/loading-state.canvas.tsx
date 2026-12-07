@@ -1,4 +1,4 @@
-import { Box, HStack, Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { LoadingState, type LoadingStateProps } from "@/components/primitives/loading-state";
 import { LogoLoader } from "@/components/primitives/logo-loader";
@@ -17,30 +17,56 @@ export default {
 
 const Panel = {
   render: (args: LoadingStateProps) => (
-    <Box display="flex" height="360px" borderWidth="1px" borderColor="border" background="bg">
+    <div
+      style={{
+        display: "flex",
+        height: "360px",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "var(--ui-border)",
+        background: "var(--ui-background)",
+      }}
+    >
       <LoadingState {...args} />
-    </Box>
+    </div>
   ),
 };
 const WithText = {
   args: { title: "Starting Prompt Studio", description: "Preparing the workspace and extensions." },
   render: (args: LoadingStateProps) => (
-    <Box display="flex" height="360px" borderWidth="1px" borderColor="border" background="bg">
+    <div
+      style={{
+        display: "flex",
+        height: "360px",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "var(--ui-border)",
+        background: "var(--ui-background)",
+      }}
+    >
       <LoadingState {...args} />
-    </Box>
+    </div>
   ),
 };
 const Sizes = () => (
-  <HStack gap="xl" align="end" padding="lg" background="bg">
+  <div
+    className="pstdio-row"
+    style={{
+      gap: "var(--pstdio-space-3xl)",
+      alignItems: "end",
+      padding: "var(--pstdio-space-2xl)",
+      background: "var(--ui-background)",
+    }}
+  >
     {["6", "8", "10", "12", "16"].map((size) => (
-      <Stack key={size} align="center" gap="xs">
+      <div className="pstdio-stack" key={size} style={{ alignItems: "center", gap: "var(--pstdio-space-md)" }}>
         <LogoLoader boxSize={size} />
         <Text textStyle="label/XS/regular" color="fg.muted">
           {size}
         </Text>
-      </Stack>
+      </div>
     ))}
-  </HStack>
+  </div>
 );
 
 const Examples = createCanvasExampleNavigator(meta, { Panel, WithText, Sizes });

@@ -1,4 +1,3 @@
-import { Box, Stack } from "@chakra-ui/react";
 import { defaultRangeExtractor, type Virtualizer } from "@tanstack/react-virtual";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -217,8 +216,11 @@ export function DiffDrawer(props: DiffDrawerProps) {
   };
 
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg">
-      <Box position="relative" flex="1" minH="0" bg="bg">
+    <div
+      className="pstdio-stack"
+      style={{ height: "100%", minHeight: 0, gap: 0, backgroundColor: "var(--ui-background)" }}
+    >
+      <div style={{ position: "relative", flex: "1", minHeight: 0, backgroundColor: "var(--ui-background)" }}>
         <ScrollArea
           position="absolute"
           inset="0"
@@ -226,21 +228,23 @@ export function DiffDrawer(props: DiffDrawerProps) {
           viewportProps={{ style: { overflowAnchor: "none" } }}
           contentProps={{ p: "xs" }}
         >
-          <Box position="relative" width="100%" style={{ height: totalSize }}>
+          <div style={{ position: "relative", width: "100%", ...{ height: totalSize } }}>
             {virtualItems.map((virtualItem) => {
               const diff = diffs[virtualItem.index];
               const path = getDiffPath(diff);
 
               return (
-                <Box
+                <div
                   key={virtualItem.key}
                   data-index={virtualItem.index}
                   ref={virtualizer.measureElement}
-                  position="absolute"
-                  left="0"
-                  width="100%"
-                  pb="xs"
-                  style={{ top: `${virtualItem.start}px` }}
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    width: "100%",
+                    paddingBottom: "var(--pstdio-space-md)",
+                    ...{ top: `${virtualItem.start}px` },
+                  }}
                 >
                   <DiffCard
                     key={path}
@@ -254,12 +258,12 @@ export function DiffDrawer(props: DiffDrawerProps) {
                     onShowFullDiff={() => showFullDiff(path)}
                     diffViewMode={diffViewMode}
                   />
-                </Box>
+                </div>
               );
             })}
-          </Box>
+          </div>
         </ScrollArea>
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }

@@ -19,12 +19,14 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "@chakra-ui/react": "^3.0.0",
     "@emotion/react": "^11.0.0",
     "@pstdio/sdk": "0.48.0-preview.sha-4fdcf6bf5629fe96c39a997b44962df4c29e7f0f",
     "@pstdio/ui": "0.48.0-preview.sha-4fdcf6bf5629fe96c39a997b44962df4c29e7f0f",
     "@tanstack/react-query": "^5.90.21",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/react": "0.1.0-beta.24",
     "entities": "4.5.0",
+    "lucide-react": "^0.564.0",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   },

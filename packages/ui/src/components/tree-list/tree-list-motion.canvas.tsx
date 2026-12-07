@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Ellipsis } from "lucide-react";
 import { useRef, useState } from "react";
@@ -12,7 +11,14 @@ const MotionTree = (props: { draggable?: boolean; virtualize?: boolean }) => {
   const toggle = (values: string[], id: string) =>
     values.includes(id) ? values.filter((value) => value !== id) : [...values, id];
   return (
-    <Box w="80" h={virtualize ? "64" : undefined} overflowY={virtualize ? "auto" : undefined} ref={scrollRef}>
+    <div
+      ref={scrollRef}
+      style={{
+        width: "calc(var(--ui-spacing) * 80)",
+        height: virtualize ? "calc(var(--ui-spacing) * 64)" : undefined,
+        overflowY: virtualize ? "auto" : undefined,
+      }}
+    >
       <TreeList
         virtualize={virtualize}
         scrollRef={scrollRef}
@@ -46,7 +52,7 @@ const MotionTree = (props: { draggable?: boolean; virtualize?: boolean }) => {
         onToggleSection={(id) => setSections(toggle(sections, id))}
         onToggleNode={(id) => setNodes(toggle(nodes, id))}
       />
-    </Box>
+    </div>
   );
 };
 const meta = {

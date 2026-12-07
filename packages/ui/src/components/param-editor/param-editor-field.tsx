@@ -1,4 +1,3 @@
-import { Box, Flex } from "@chakra-ui/react";
 import { BooleanInput } from "./inputs/boolean-input";
 import { ColorInput } from "./inputs/color-input";
 import { DateInput } from "./inputs/date-input";
@@ -34,20 +33,28 @@ const PropertyField = (props: { param: Extract<Param, { type: "property" }>; ful
 
   if (fullWidth) {
     return (
-      <Box>
-        <Box mb="xs">
+      <div>
+        <div style={{ marginBottom: "var(--pstdio-space-md)" }}>
           <ParamEditorLabel name={param.name} description={param.description} />
-        </Box>
+        </div>
         <ParamEditorReadOnlyValue>{param.value}</ParamEditorReadOnlyValue>
-      </Box>
+      </div>
     );
   }
 
   return (
-    <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+    <div
+      className="pstdio-flex"
+      style={{
+        alignItems: "center",
+        justifyContent: "space-between",
+        minHeight: "2rem",
+        gap: "var(--pstdio-space-md)",
+      }}
+    >
       <ParamEditorLabel name={param.name} description={param.description} />
       <ParamEditorReadOnlyValue>{param.value}</ParamEditorReadOnlyValue>
-    </Flex>
+    </div>
   );
 };
 

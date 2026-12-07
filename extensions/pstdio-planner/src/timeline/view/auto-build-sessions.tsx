@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import type { AutoBuildButtonProps } from "./auto-build-button";
 import { AutoBuildSessionRow } from "./auto-build-session-row";
@@ -9,7 +9,7 @@ interface AutoBuildSessionsProps
 export function AutoBuildSessions(props: AutoBuildSessionsProps) {
   const { sessions, running, capacity, onOpenSession, t } = props;
   return (
-    <Stack gap="2xs">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
       <Text textStyle="label/2XS/medium" color="fg.muted">
         {t("timeline.autoBuild.agents", "Agents")} ({running} {t("timeline.autoBuild.capacity", "of")} {capacity})
       </Text>
@@ -17,6 +17,6 @@ export function AutoBuildSessions(props: AutoBuildSessionsProps) {
         <AutoBuildSessionRow key={session.id} session={session} onOpen={onOpenSession} />
       ))}
       {sessions.length === 0 ? <EmptyState size="sm" title={t("timeline.autoBuild.noSessions", "No agents")} /> : null}
-    </Stack>
+    </div>
   );
 }

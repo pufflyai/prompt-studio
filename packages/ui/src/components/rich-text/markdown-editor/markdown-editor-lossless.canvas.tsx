@@ -1,4 +1,4 @@
-import { Box, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Box, SimpleGrid, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { MarkdownEditor } from "./markdown-editor";
@@ -23,10 +23,17 @@ const LosslessSourceStory = (props: { source?: string }) => {
   const [markdown, setMarkdown] = useState(source);
   return (
     <SimpleGrid columns={{ base: 1, lg: 2 }} gap="md">
-      <Box borderWidth="1px" borderColor="border.subtle" minH="30rem">
+      <div
+        style={{
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          minHeight: "30rem",
+        }}
+      >
         <MarkdownEditor defaultState={source} isEditable onChange={setMarkdown} />
-      </Box>
-      <Stack gap="sm" minW="0">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
         <Text textStyle="label/M/medium">Emitted Markdown source</Text>
         <Box
           as="pre"
@@ -43,7 +50,7 @@ const LosslessSourceStory = (props: { source?: string }) => {
         >
           {markdown}
         </Box>
-      </Stack>
+      </div>
     </SimpleGrid>
   );
 };

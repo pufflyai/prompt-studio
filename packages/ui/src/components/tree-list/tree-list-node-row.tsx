@@ -11,7 +11,7 @@ import {
 import { ListRow } from "../list-row/list-row";
 import { DropIndicator } from "../primitives/drop-indicator";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListNode } from "./tree-list.types";
-import { readDraggedTreeNodeId, writeDraggedTreeNodeId } from "./tree-list-drag";
+import { hasDraggedTreeNode, readDraggedTreeNodeId, writeDraggedTreeNodeId } from "./tree-list-drag";
 import { TreeListInlineInputRow } from "./tree-list-inline-input";
 import { hasExpandableChildren, isActiveNode, isInList, isNavigableNode } from "./tree-list-model";
 import { TreeListMoveContext, TreeListSelectionContext } from "./tree-list-selection-context";
@@ -33,6 +33,12 @@ interface TreeListNodeRowProps {
   onToggleNode?: (nodeId: string) => void;
   onMoveNode?: (sourceNodeId: string, targetNodeId?: string, position?: "before" | "after" | "inside") => void;
 }
+
+const acceptsTreeDrag = (node: TreeListNode, event: ReactDragEvent<HTMLElement>) =>
+  node.canDrop && hasDraggedTreeNode(event.dataTransfer);
+
+const isDropOnlyRow = (node: TreeListNode, opensPage: boolean, hasChildren: boolean) =>
+  Boolean(node.canDrop && !node.canDrag && !opensPage && !hasChildren && !node.onActivate);
 
 export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
   const {
@@ -66,6 +72,7 @@ export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
   const canLink = Boolean(LinkComponent && node.href && isNavigable && !hasChildren && !isDisabled);
   // A page with children gets its own chevron: expanding it must not open the page again.
   const opensPage = isNavigable && Boolean(onNavigate);
+  const dropOnly = isDropOnlyRow(node, opensPage, hasChildren);
 
   const handleActivate = () => {
     if (isDisabled) return;
@@ -96,7 +103,7 @@ export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
   const handleDragOver = (event: ReactDragEvent<HTMLElement>) => {
     if (!onMoveNode) return;
     event.stopPropagation();
-    if (!node.canDrop) return;
+    if (!acceptsTreeDrag(node, event)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
     setDropPosition(positionAt(event));
@@ -105,7 +112,7 @@ export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
   const handleDrop = (event: ReactDragEvent<HTMLElement>) => {
     if (!onMoveNode) return;
     event.stopPropagation();
-    if (!node.canDrop) return;
+    if (!acceptsTreeDrag(node, event)) return;
     event.preventDefault();
     setDropPosition(null);
     const sourceNodeId = readDraggedTreeNodeId(event.dataTransfer);
@@ -128,6 +135,8 @@ export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
     depth: level,
     variant: nodeRowVariant ?? rowVariant,
     isSelected: isActive,
+    className: dropOnly ? "pstdio-navigation-drop-target" : undefined,
+    "data-drop-active": (dropOnly && dropPosition !== null) || undefined,
     isExpanded: expanded,
     showExpandToggle: hasChildren,
     expandOnClick: !selection && !opensPage,

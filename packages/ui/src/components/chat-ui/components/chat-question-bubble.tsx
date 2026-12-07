@@ -1,4 +1,4 @@
-import { chakra, Stack, useRecipe } from "@chakra-ui/react";
+import { chakra, useRecipe } from "@chakra-ui/react";
 import { ArrowRight } from "lucide-react";
 import { chatQuestionBubbleRecipe } from "@/theme/recipes/chat-question-bubble";
 import {
@@ -23,7 +23,7 @@ export const ChatQuestionBubble = (props: ChatQuestionBubbleProps) => {
   const pending = isPendingQuestion(part);
   const canOpen = pending && Boolean(navigation);
   return (
-    <Stack gap="xs" align="start">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)", alignItems: "start" }}>
       {prompt.questions.map((question, index) => {
         const answer = getQuestionBubbleAnswer(part, index) ?? question.options[0]?.label ?? "Your answer";
         const expanded =
@@ -47,6 +47,6 @@ export const ChatQuestionBubble = (props: ChatQuestionBubbleProps) => {
           </chakra.button>
         );
       })}
-    </Stack>
+    </div>
   );
 };

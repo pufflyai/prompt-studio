@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useState } from "react";
 import { ChatPanel } from "./chat-panel";
@@ -27,12 +27,12 @@ function StreamingOnOpen() {
     { id: "response", role: "assistant", parts: [{ type: "text", text }] },
   ];
   return (
-    <Stack h="680px" w="420px" maxW="full">
+    <div className="pstdio-stack" style={{ height: "680px", width: "420px", maxWidth: "100%" }}>
       <Button onClick={() => setStatus("streaming")} disabled={status !== "closed"}>
         Open streaming conversation
       </Button>
       <Button onClick={() => setStatus("stopped")}>Stop stream</Button>
-      <Box flex="1" minH="0">
+      <div style={{ flex: "1", minHeight: 0 }}>
         {status !== "closed" ? (
           <ChatPanel
             conversationKey="streaming-on-open"
@@ -43,8 +43,8 @@ function StreamingOnOpen() {
             chatInputPlaceholder="Reply to the review..."
           />
         ) : null}
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }
 const meta = {

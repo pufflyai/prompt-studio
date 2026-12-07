@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Icon, Stack } from "@chakra-ui/react";
+import { Badge, Button, HStack, Icon } from "@chakra-ui/react";
 import { ListFilter, RotateCcw } from "lucide-react";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
@@ -114,13 +114,17 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
 
   return (
     <CollectionItemLabelContext.Provider value={props.itemLabel ?? "Item"}>
-      <Stack
-        position="relative"
+      <div
+        className="pstdio-stack"
         data-testid="collection-view-bar"
-        gap="0"
-        flexShrink={0}
-        borderBottomWidth="1px"
-        borderColor="border.subtle"
+        style={{
+          position: "relative",
+          gap: 0,
+          flexShrink: "0",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
       >
         <HStack height="view-bar" minW="0" gap="2xs" paddingX="xs">
           {leading}
@@ -135,7 +139,7 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
             run={run}
             createView={createView}
           />
-          {align === "split" ? <Box flex="1" /> : null}
+          {align === "split" ? <div style={{ flex: "1" }} /> : null}
           <ViewSearchField value={search} onValueChange={onSearchChange} resultLabel={searchResultLabel} />
           <CountButton
             label="Filter"
@@ -149,14 +153,18 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
         </HStack>
 
         {showCriteria ? (
-          <HStack
+          <div
+            className="pstdio-row"
             data-testid="collection-view-criteria"
-            height="view-subheader"
-            minW="0"
-            gap="2xs"
-            paddingX="xs"
-            borderTopWidth="1px"
-            borderColor="border.subtle"
+            style={{
+              height: "2.25rem",
+              minWidth: 0,
+              gap: "var(--pstdio-space-xs)",
+              paddingInline: "var(--pstdio-space-md)",
+              borderTopWidth: "1px",
+              borderTopStyle: "solid",
+              borderColor: "var(--pstdio-border-subtle)",
+            }}
           >
             <ScrollArea
               flex="1"
@@ -165,7 +173,7 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
               showVerticalScrollbar={false}
               contentProps={{ height: "full", display: "flex", alignItems: "center" }}
             >
-              <HStack gap="2xs" width="max-content">
+              <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", width: "max-content" }}>
                 {filter.rules.map((rule, index) => (
                   <FilterRulePill
                     key={`${index}:${rule.attributeId}`}
@@ -191,7 +199,7 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
                     onRemove={() => setFilter(setAdvancedGroup(filter, index))}
                   />
                 ))}
-              </HStack>
+              </div>
             </ScrollArea>
             {dirty ? (
               <>
@@ -213,7 +221,7 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
                 </Button>
               </>
             ) : null}
-          </HStack>
+          </div>
         ) : null}
 
         {error ? (
@@ -244,7 +252,7 @@ export const CollectionViewBar = <TSettings,>(props: CollectionViewBarProps<TSet
             }}
           />
         </ViewBarPopover>
-      </Stack>
+      </div>
     </CollectionItemLabelContext.Provider>
   );
 };

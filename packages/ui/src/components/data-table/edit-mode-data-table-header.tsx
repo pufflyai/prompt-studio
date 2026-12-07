@@ -1,4 +1,4 @@
-import { Flex, Icon, IconButton, Table, Text } from "@chakra-ui/react";
+import { Icon, IconButton, Table, Text } from "@chakra-ui/react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
@@ -118,13 +118,16 @@ export const EditModeDataTableHeader = (props: EditModeDataTableHeaderProps) => 
                   onCancel={onCancelHeaderEdit}
                 />
               ) : (
-                <Flex alignItems="center" gap="1" minWidth="0" overflow="hidden">
+                <div
+                  className="pstdio-flex"
+                  style={{ alignItems: "center", gap: "calc(var(--ui-spacing) * 1)", minWidth: 0, overflow: "hidden" }}
+                >
                   {headerIcon}
                   <Text as="div" textStyle="label/S/medium" truncate>
                     {editMode.renderHeader?.(column) ?? column.label}
                   </Text>
                   {!rowNumbers && index === 0 ? rowDisplayControl : null}
-                </Flex>
+                </div>
               )}
             </DataTableManagedColumnHeader>
           );

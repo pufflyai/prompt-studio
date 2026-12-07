@@ -1,4 +1,4 @@
-import { Box, Container, Stack } from "@chakra-ui/react";
+import { Container } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -29,14 +29,14 @@ const MultilinePreview = (props: { readOnly?: boolean; grouped?: boolean; varian
   };
   return (
     <Container padding="md" maxWidth="none">
-      <Stack gap="md" maxWidth="360px">
-        <Box data-testid="vertical-editor">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)", maxWidth: "360px" }}>
+        <div data-testid="vertical-editor">
           <ParamEditor {...common} />
-        </Box>
-        <Box data-testid="horizontal-editor">
+        </div>
+        <div data-testid="horizontal-editor">
           <ParamEditorHorizontal {...common} />
-        </Box>
-      </Stack>
+        </div>
+      </div>
     </Container>
   );
 };

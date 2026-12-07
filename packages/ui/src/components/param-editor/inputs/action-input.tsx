@@ -1,4 +1,4 @@
-import { Button, Flex } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import type { ActionOption } from "../param-editor.types";
 import { ParamEditorControlItem } from "../param-editor-control-item";
@@ -46,7 +46,7 @@ export const ActionInput = (props: ActionInputProps) => {
   }
 
   const row = (
-    <Flex gap="xs" wrap="wrap">
+    <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
       {options.map((option) => (
         <Button
           key={option.id}
@@ -61,7 +61,7 @@ export const ActionInput = (props: ActionInputProps) => {
           {option.name}
         </Button>
       ))}
-    </Flex>
+    </div>
   );
 
   return (

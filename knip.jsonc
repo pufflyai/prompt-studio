@@ -320,6 +320,8 @@
         "package.json",
         "vite.config.ts",
         "vite.monaco.config.ts",
+        "vite.workbench.config.ts",
+        "preview/main.tsx",
         "rolldown.*.config.ts",
         "playwright.*.config.ts",
         ".canvas/**/*.{ts,tsx}",
@@ -327,6 +329,7 @@
         // Keep in sync with build-entries.ts and vite.monaco.config.ts.
         "src/index.ts",
         "src/scrollbars.ts",
+        "src/workbench.ts",
         "src/theme/index.ts",
         // The Canvas build loads these themes by absolute path.
         "src/theme/custom/vscode-theme.canvas-fixture.ts",
@@ -338,7 +341,7 @@
         "src/**/*.test.ts",
         "src/**/*.test.tsx"
       ],
-      "project": ["*.ts", ".canvas/**/*.{ts,tsx}", "scripts/**/*.ts", "src/**/*.{ts,tsx}"],
+      "project": ["*.ts", "preview/**/*.tsx", ".canvas/**/*.{ts,tsx}", "scripts/**/*.ts", "src/**/*.{ts,tsx}"],
       "ignore": ["dist/**", "canvas-test-static/**"]
     },
     "packages/workbench-fixture": {

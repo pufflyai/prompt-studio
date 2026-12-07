@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ChatPanel } from "./chat-panel";
 
@@ -7,9 +6,9 @@ const meta = {
   component: ChatPanel,
   decorators: [
     (Story) => (
-      <Box h="full" minH="32rem" maxW="40rem">
+      <div style={{ height: "100%", minHeight: "32rem", maxWidth: "40rem" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {

@@ -1,4 +1,4 @@
-import { Box, Flex, Input, Stack } from "@chakra-ui/react";
+import { Box, Input } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { LazyMarkdownEditor } from "@/components/rich-text/lazy-markdown-editor";
 import { ParamEditorFieldLabel } from "../param-editor-field-label";
@@ -56,17 +56,17 @@ export const MarkdownInput = (props: MarkdownInputProps) => {
   if (presentation === "horizontal") {
     if (readOnly) {
       return (
-        <Box position="relative" flex="1" minW="12.5rem">
-          <Flex alignItems="center" minHeight="2rem">
+        <div style={{ position: "relative", flex: "1", minWidth: "12.5rem" }}>
+          <div className="pstdio-flex" style={{ alignItems: "center", minHeight: "2rem" }}>
             <ParamEditorReadOnlyValue preserveWhitespace>{value}</ParamEditorReadOnlyValue>
-          </Flex>
-        </Box>
+          </div>
+        </div>
       );
     }
 
     return (
-      <Box position="relative" flex="1" minW="12.5rem">
-        <Box position="relative" minHeight="2rem">
+      <div style={{ position: "relative", flex: "1", minWidth: "12.5rem" }}>
+        <div style={{ position: "relative", minHeight: "2rem" }}>
           {!isExpanded ? (
             <Input
               className="nodrag"
@@ -106,15 +106,15 @@ export const MarkdownInput = (props: MarkdownInputProps) => {
               {editor(value)}
             </Box>
           )}
-        </Box>
-      </Box>
+        </div>
+      </div>
     );
   }
 
   return (
-    <Stack gap="xs" minW="0" width="full">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)", minWidth: 0, width: "100%" }}>
       {label}
       {editor(value)}
-    </Stack>
+    </div>
   );
 };

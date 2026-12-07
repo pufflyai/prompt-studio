@@ -1,5 +1,5 @@
 import "@pstdio/ui/style.css";
-import { Box, Button, Flex, Spinner, Text } from "@chakra-ui/react";
+import { Button, Flex, Spinner, Text } from "@chakra-ui/react";
 import {
   createWebviewClient,
   defineExtensionView,
@@ -32,16 +32,23 @@ const SkillContent = (props: { context: ExtensionViewRenderContext<HostProps>; n
   );
   if (query.error)
     return (
-      <Flex p="md" gap="md" align="center">
+      <div
+        style={{
+          display: "flex",
+          padding: "var(--pstdio-space-xl)",
+          gap: "var(--pstdio-space-xl)",
+          alignItems: "center",
+        }}
+      >
         <Text role="alert">{String(query.error)}</Text>
         <Button onClick={() => query.refresh()}>{context.t("actions.retry", "Retry")}</Button>
-      </Flex>
+      </div>
     );
   if (query.data === null)
     return (
-      <Text p="md" color="fg.muted">
+      <p style={{ padding: "var(--pstdio-space-xl)", color: "var(--ui-muted-foreground)" }}>
         {context.t("skills.empty", "No skills available.")}
-      </Text>
+      </p>
     );
   if (query.data === undefined)
     return (
@@ -68,9 +75,18 @@ export default defineExtensionView<HostProps>({
     root.render(
       <ChakraProvider value={psTheme}>
         <FileIconThemePreferenceProvider>
-          <Box h="100dvh" minH="0" minW="0" overflow="hidden" bg="bg" color="fg">
+          <div
+            style={{
+              height: "100dvh",
+              minHeight: 0,
+              minWidth: 0,
+              overflow: "hidden",
+              backgroundColor: "var(--ui-background)",
+              color: "var(--ui-foreground)",
+            }}
+          >
             <App context={context} />
-          </Box>
+          </div>
         </FileIconThemePreferenceProvider>
       </ChakraProvider>,
     );

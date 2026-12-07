@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, IconButton, Stack, Text } from "@chakra-ui/react";
 import { ArrowUpRight, ChevronDown, GitBranch } from "lucide-react";
 import { ChatPanel, ChatWorkspaceHub, type SessionMessage } from "@/components/chat-ui";
 import { RichMessage } from "@/components/rich-text";
@@ -74,14 +74,14 @@ const chatMessages: SessionMessage[] = [
 ];
 
 const chatActions = (
-  <HStack gap="xs">
+  <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
     <Button size="xs" variant="outline">
       Codex
     </Button>
     <Button size="xs" variant="ghost">
       Review
     </Button>
-  </HStack>
+  </div>
 );
 
 const workspaceHub = (

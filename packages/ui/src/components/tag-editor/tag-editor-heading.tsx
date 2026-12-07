@@ -1,4 +1,4 @@
-import { HStack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 
 export interface TagEditorHeadingProps {
@@ -15,7 +15,7 @@ export const TagEditorHeading = (props: TagEditorHeadingProps) => {
   const { children, hasChanges } = props;
 
   return (
-    <HStack gap="3xs" minWidth="0">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-2xs)", minWidth: 0 }}>
       <Text textStyle="label/L/medium" truncate>
         {children}
       </Text>
@@ -24,6 +24,6 @@ export const TagEditorHeading = (props: TagEditorHeadingProps) => {
           *
         </Text>
       ) : null}
-    </HStack>
+    </div>
   );
 };

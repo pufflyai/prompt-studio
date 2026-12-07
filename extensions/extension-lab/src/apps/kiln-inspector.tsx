@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, IconButton, Input, Text } from "@chakra-ui/react";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import { type ExampleViewInput, usePageSelection } from "../view-context";
@@ -15,11 +15,14 @@ const VectorEditor = (props: {
 }) => {
   const { label, object, property, value } = props;
   return (
-    <Stack gap="xs">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
       <Text textStyle="paragraph/XS/semibold">{label}</Text>
-      <HStack gap="xs">
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
         {(["X", "Y", "Z"] as const).map((axis, index) => (
-          <HStack key={axis} flex="1" minW="0" gap="2xs">
+          <div
+            key={axis}
+            style={{ display: "flex", alignItems: "center", flex: "1", minWidth: 0, gap: "var(--pstdio-space-xs)" }}
+          >
             <Text color={axisColors[axis]} textStyle="paragraph/XS/semibold">
               {axis}
             </Text>
@@ -32,10 +35,10 @@ const VectorEditor = (props: {
               step={property === "rotation" ? 1 : 0.1}
               onChange={(event) => updateKilnVector(object.id, property, index, Number(event.target.value))}
             />
-          </HStack>
+          </div>
         ))}
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 
@@ -43,23 +46,51 @@ const SceneOutliner = (props: { input: ExampleViewInput; selectedId: string }) =
   const { input, selectedId } = props;
   const state = useExampleStore(kilnStore);
   return (
-    <Stack minH="0" gap="0">
-      <HStack px="sm" py="xs" justify="space-between" borderBottomWidth="1px" borderColor="border.subtle">
-        <HStack gap="xs">
+    <div style={{ display: "flex", flexDirection: "column", minHeight: 0, gap: 0 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          paddingInline: "var(--pstdio-space-lg)",
+          paddingBlock: "var(--pstdio-space-md)",
+          justifyContent: "space-between",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
           <ExampleIcon name="ListTree" />
           <Text textStyle="label/XS">SCENE COLLECTION</Text>
-        </HStack>
-      </HStack>
-      <Stack p="xs" gap="2xs" overflowY="auto">
-        <HStack ps="xs" color="fg.muted">
+        </div>
+      </div>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          padding: "var(--pstdio-space-md)",
+          gap: "var(--pstdio-space-xs)",
+          overflowY: "auto",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--pstdio-space-md, 0.5rem)",
+            paddingInlineStart: "var(--pstdio-space-md)",
+            color: "var(--ui-muted-foreground)",
+          }}
+        >
           <ExampleIcon name="ChevronDown" size={12} />
           <ExampleIcon name="Boxes" size={13} />
           <Text textStyle="paragraph/XS/semibold">Collection</Text>
-        </HStack>
+        </div>
         {kilnObjects.map((object) => {
           const visible = state.objectStates[object.id]?.visible ?? false;
           return (
-            <HStack key={object.id} gap="2xs">
+            <div key={object.id} style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)" }}>
               <Button
                 flex="1"
                 minW="0"
@@ -71,7 +102,7 @@ const SceneOutliner = (props: { input: ExampleViewInput; selectedId: string }) =
                 onClick={() => input.host.page.updateParams({ selection: object.id })}
               >
                 <ExampleIcon name={object.icon} />
-                <Text truncate>{object.name}</Text>
+                <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{object.name}</p>
               </Button>
               <IconButton
                 aria-label={`${visible ? "Hide" : "Show"} ${object.name}`}
@@ -82,11 +113,11 @@ const SceneOutliner = (props: { input: ExampleViewInput; selectedId: string }) =
               >
                 <ExampleIcon name={visible ? "Eye" : "EyeOff"} />
               </IconButton>
-            </HStack>
+            </div>
           );
         })}
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 
@@ -98,13 +129,48 @@ export const KilnInspector = (props: { input: ExampleViewInput }) => {
   const objectState = state.objectStates[object.id];
 
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg.panel">
-      <Box flexShrink={0} maxH="50%" overflowY="auto" borderBottomWidth="1px" borderColor="border">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: 0,
+        gap: 0,
+        backgroundColor: "var(--pstdio-editor-background)",
+      }}
+    >
+      <div
+        style={{
+          flexShrink: "0",
+          maxHeight: "50%",
+          overflowY: "auto",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--ui-border)",
+        }}
+      >
         <SceneOutliner input={input} selectedId={selectedId} />
-      </Box>
-      <Stack flex="1" minH="0" overflowY="auto" gap="lg" p="md">
-        <HStack justify="space-between">
-          <HStack minW="0">
+      </div>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          flex: "1",
+          minHeight: 0,
+          overflowY: "auto",
+          gap: "var(--pstdio-space-2xl)",
+          padding: "var(--pstdio-space-xl)",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--pstdio-space-md, 0.5rem)",
+            justifyContent: "space-between",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md, 0.5rem)", minWidth: 0 }}>
             <Box
               boxSize="8"
               borderRadius="md"
@@ -115,25 +181,32 @@ export const KilnInspector = (props: { input: ExampleViewInput }) => {
             >
               <ExampleIcon name={object.icon} color="white" />
             </Box>
-            <Stack minW="0" gap="0">
+            <div style={{ display: "flex", flexDirection: "column", minWidth: 0, gap: 0 }}>
               <Text truncate textStyle="paragraph/S/semibold">
                 {object.name}
               </Text>
               <Text color="fg.muted" textStyle="paragraph/XS/regular">
                 {object.kind}
               </Text>
-            </Stack>
-          </HStack>
+            </div>
+          </div>
           <Badge colorPalette={objectState.visible ? "green" : "gray"} variant="subtle">
             {objectState.visible ? "Visible" : "Hidden"}
           </Badge>
-        </HStack>
-        <Stack gap="md">
-          <HStack justify="space-between">
-            <HStack gap="xs">
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--pstdio-space-md, 0.5rem)",
+              justifyContent: "space-between",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
               <ExampleIcon name="Move3d" />
               <Text textStyle="label/XS">BASE TRANSFORM</Text>
-            </HStack>
+            </div>
             <IconButton
               aria-label="Reset transform"
               size="2xs"
@@ -152,33 +225,57 @@ export const KilnInspector = (props: { input: ExampleViewInput }) => {
             >
               <ExampleIcon name="RotateCcw" />
             </IconButton>
-          </HStack>
+          </div>
           <VectorEditor label="Position" object={object} property="position" value={objectState.position} />
           <VectorEditor label="Rotation" object={object} property="rotation" value={objectState.rotation} />
           <VectorEditor label="Scale" object={object} property="scale" value={objectState.scale} />
-        </Stack>
-        <Stack gap="sm" pt="md" borderTopWidth="1px" borderColor="border.subtle">
-          <HStack gap="xs">
+        </div>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--pstdio-space-lg)",
+            paddingTop: "var(--pstdio-space-xl)",
+            borderTopWidth: "1px",
+            borderTopStyle: "solid",
+            borderColor: "var(--pstdio-border-subtle)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
             <ExampleIcon name="Gem" />
             <Text textStyle="label/XS">MATERIAL</Text>
-          </HStack>
-          <HStack justify="space-between">
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--pstdio-space-md, 0.5rem)",
+              justifyContent: "space-between",
+            }}
+          >
             <Text color="fg.muted" textStyle="paragraph/S/regular">
               Surface
             </Text>
-            <HStack gap="xs">
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
               <Box boxSize="4" borderRadius="full" bg={`${object.tint}.500`} />
               <Text textStyle="paragraph/S/semibold">Kiln Clay</Text>
-            </HStack>
-          </HStack>
-          <HStack justify="space-between">
+            </div>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--pstdio-space-md, 0.5rem)",
+              justifyContent: "space-between",
+            }}
+          >
             <Text color="fg.muted" textStyle="paragraph/S/regular">
               Roughness
             </Text>
             <Text textStyle="paragraph/S/semibold">0.42</Text>
-          </HStack>
-        </Stack>
-      </Stack>
-    </Stack>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };

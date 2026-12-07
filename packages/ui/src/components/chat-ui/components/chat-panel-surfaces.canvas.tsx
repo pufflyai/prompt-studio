@@ -1,4 +1,4 @@
-import { Box, Button, IconButton, Stack, Tabs } from "@chakra-ui/react";
+import { Button, IconButton, Tabs } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ArrowUpRight, GitBranch } from "lucide-react";
 import { ChatPanel } from "./chat-panel";
@@ -35,7 +35,7 @@ const meta: CanvasMeta<typeof ChatPanel> = {
     onSubmitMessage: () => {},
   },
   render: (args) => (
-    <Stack maxW="chat-content" gap="sm">
+    <div className="pstdio-stack" style={{ maxWidth: "46rem", gap: "var(--pstdio-space-lg)" }}>
       <Tabs.Root defaultValue="conversation" size="sm">
         <Tabs.List>
           <Tabs.Trigger value="conversation">Conversation</Tabs.Trigger>
@@ -45,10 +45,10 @@ const meta: CanvasMeta<typeof ChatPanel> = {
           </Tabs.Trigger>
         </Tabs.List>
       </Tabs.Root>
-      <Box h="lg">
+      <div style={{ height: "32rem" }}>
         <ChatPanel {...args} />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   ),
 };
 export default meta;

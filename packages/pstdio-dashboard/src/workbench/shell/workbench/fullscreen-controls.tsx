@@ -1,4 +1,4 @@
-import { IconButton } from "@pstdio/ui-core/workbench";
+import { IconButton } from "@pstdio/ui/workbench";
 import { useLayoutEffect, useRef } from "react";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";

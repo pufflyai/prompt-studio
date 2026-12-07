@@ -1,4 +1,4 @@
-import { Box, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import { useState } from "react";
 import { resolveExtensionChoices } from "./catalog";
 import { Onboarding, OnboardingLoadError } from "./onboarding";
@@ -17,7 +17,7 @@ export const OnboardingPreview = (props: {
 }) => {
   const [complete, setComplete] = useState(false);
   const [loadError, setLoadError] = useState(props.loadError);
-  if (complete) return <Text>Workspace</Text>;
+  if (complete) return <p>Workspace</p>;
   return (
     <SetupProvider>
       <Box

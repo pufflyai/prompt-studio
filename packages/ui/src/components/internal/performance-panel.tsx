@@ -1,4 +1,4 @@
-import { Badge, Box, type BoxProps, HStack, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, type BoxProps, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 
 const SPARKLINE_WIDTH = 132;
 const SPARKLINE_HEIGHT = 28;
@@ -150,14 +150,14 @@ const Metric = (props: PerformancePanelMetric) => {
   const { label, value } = props;
 
   return (
-    <Stack gap="0">
+    <div className="pstdio-stack" style={{ gap: 0 }}>
       <Text textStyle="label/XS/regular" color="fg.muted">
         {label}
       </Text>
       <Text textStyle="label/S/medium" color="fg" fontFamily="mono">
         {value}
       </Text>
-    </Stack>
+    </div>
   );
 };
 
@@ -166,7 +166,7 @@ const FpsSparkline = (props: { samples: number[] }) => {
   const points = buildSparklinePoints(samples);
 
   return (
-    <Box w="full" h="28px" color="fg.info">
+    <div style={{ width: "100%", height: "28px", color: "var(--pstdio-fg-info)" }}>
       <svg
         viewBox={`0 0 ${SPARKLINE_WIDTH} ${SPARKLINE_HEIGHT}`}
         width="100%"
@@ -192,7 +192,7 @@ const FpsSparkline = (props: { samples: number[] }) => {
           />
         ) : null}
       </svg>
-    </Box>
+    </div>
   );
 };
 
@@ -236,18 +236,18 @@ export const PerformancePanel = (props: PerformancePanelProps) => {
       data-testid={testId}
       {...rootProps}
     >
-      <Stack gap="sm">
-        <HStack justify="space-between" align="center">
-          <Stack gap="0">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+        <div className="pstdio-row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <div className="pstdio-stack" style={{ gap: 0 }}>
             <Text textStyle="label/S/medium">{title}</Text>
             <Text textStyle="label/XS/regular" color="fg.muted">
               {subtitle}
             </Text>
-          </Stack>
+          </div>
           <Badge size="sm" variant="number" colorPalette="gray">
             {badgeLabel}
           </Badge>
-        </HStack>
+        </div>
 
         <SimpleGrid columns={3} gap="xs">
           {metrics.map((metric) => (
@@ -255,7 +255,7 @@ export const PerformancePanel = (props: PerformancePanelProps) => {
           ))}
           <FpsMetric value={framesPerSecond} averageValue={averageFramesPerSecond} samples={frameRateSamples} />
         </SimpleGrid>
-      </Stack>
+      </div>
     </Box>
   );
 };

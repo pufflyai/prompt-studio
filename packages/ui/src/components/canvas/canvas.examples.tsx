@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Input, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Input, Stack, Text } from "@chakra-ui/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ScopedDialog as Dialog, ScopedPopover as Popover } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
@@ -10,7 +10,11 @@ import { zoomCanvas } from "./canvas-geometry";
 const PreviewControls = () => {
   const [count, setCount] = useState(0);
   return (
-    <Stack gap="md" p="md" data-canvas-control>
+    <div
+      className="pstdio-stack"
+      data-canvas-control
+      style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}
+    >
       <Text textStyle="heading/S">Live preview</Text>
       <Input aria-label="Preview draft" placeholder="Edit this draft" />
       <Button onClick={() => setCount(count + 1)}>Count {count}</Button>
@@ -51,7 +55,7 @@ const PreviewControls = () => {
           </Dialog.Positioner>
         </Portal>
       </Dialog.Root>
-    </Stack>
+    </div>
   );
 };
 
@@ -146,13 +150,13 @@ export const FreeformCanvasExample = (props: FreeformCanvasExampleProps) => {
           data-canvas-control
         >
           <ScrollArea h="full" aria-label="Scrollable preview">
-            <Stack p="md" gap="md">
+            <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-xl)" }}>
               {Array.from({ length: 20 }, (_, index) => (
                 <Text key={index} textStyle="paragraph/S/regular">
                   Preview row {index + 1}
                 </Text>
               ))}
-            </Stack>
+            </div>
           </ScrollArea>
         </Box>
       </Box>
@@ -189,7 +193,7 @@ export const ScrollCanvasExample = (props: Pick<CanvasProps, "onScroll">) => {
     } else viewport.current?.scrollBy({ left: -delta.x, top: -delta.y });
   };
   return (
-    <Flex h="600px" direction="column" minW="0">
+    <div className="pstdio-flex" style={{ height: "600px", flexDirection: "column", minWidth: 0 }}>
       <Canvas
         ref={viewport}
         flex="1"
@@ -201,22 +205,29 @@ export const ScrollCanvasExample = (props: Pick<CanvasProps, "onScroll">) => {
         onScroll={onScroll}
       >
         <Box position="relative" w="2000px" h="1600px" css={{ zoom }} data-example-scroll-content>
-          <Flex
-            position="sticky"
-            top="0"
-            left="0"
-            zIndex="1"
-            gap="md"
-            p="md"
-            bg="bg"
-            borderBottomWidth="1px"
-            borderColor="border"
+          <div
+            className="pstdio-flex"
             data-canvas-control
+            style={{
+              position: "sticky",
+              top: 0,
+              left: 0,
+              zIndex: "1",
+              gap: "var(--pstdio-space-xl)",
+              padding: "var(--pstdio-space-xl)",
+              backgroundColor: "var(--ui-background)",
+              borderBottomWidth: "1px",
+              borderBottomStyle: "solid",
+              borderColor: "var(--ui-border)",
+            }}
           >
             <Text textStyle="heading/S">Timeline tracks</Text>
             <Input size="xs" aria-label="Track name" defaultValue="Design" w="xs" />
-          </Flex>
-          <Stack gap="lg" p="lg" w="lg">
+          </div>
+          <div
+            className="pstdio-stack"
+            style={{ gap: "var(--pstdio-space-2xl)", padding: "var(--pstdio-space-2xl)", width: "32rem" }}
+          >
             {Array.from({ length: 8 }, (_, index) => (
               <Button
                 key={index}
@@ -227,10 +238,10 @@ export const ScrollCanvasExample = (props: Pick<CanvasProps, "onScroll">) => {
                 Ticket {index + 1}
               </Button>
             ))}
-          </Stack>
+          </div>
         </Box>
       </Canvas>
-    </Flex>
+    </div>
   );
 };
 

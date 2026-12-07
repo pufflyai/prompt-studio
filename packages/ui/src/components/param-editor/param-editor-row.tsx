@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorField } from "./param-editor-field";
 
@@ -25,7 +24,14 @@ export const ParamEditorRow = (props: ParamEditorRowProps) => {
   const small = variant === "small";
 
   return (
-    <Box minW="0" maxW="full" px="sm" py={small ? "2xs" : "xs"}>
+    <div
+      style={{
+        minWidth: 0,
+        maxWidth: "100%",
+        paddingInline: "var(--pstdio-space-lg)",
+        paddingBlock: small ? "var(--pstdio-space-xs)" : "var(--pstdio-space-md)",
+      }}
+    >
       <ParamEditorField
         param={param}
         defaultValues={values}
@@ -36,6 +42,6 @@ export const ParamEditorRow = (props: ParamEditorRowProps) => {
         fullWidth={fullWidth}
         size={small ? "xs" : "sm"}
       />
-    </Box>
+    </div>
   );
 };

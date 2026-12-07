@@ -1,4 +1,4 @@
-import { Box, Container, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, Container, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -18,8 +18,8 @@ const InputPreview = (props: { fixture: ParamEditorInputFixture }) => {
   };
   return (
     <Container padding="md" maxWidth="none">
-      <Stack gap="lg">
-        <Stack gap="xs">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-2xl)" }}>
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
           <Text textStyle="label/S/medium">Vertical</Text>
           <Box
             maxWidth="360px"
@@ -31,16 +31,16 @@ const InputPreview = (props: { fixture: ParamEditorInputFixture }) => {
           >
             <ParamEditor {...common} />
           </Box>
-        </Stack>
+        </div>
         {fixture.param.type !== "anchorGrid" ? (
-          <Stack gap="xs">
+          <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
             <Text textStyle="label/S/medium">Horizontal</Text>
-            <HStack minHeight="4rem" alignItems="start">
+            <div className="pstdio-row" style={{ minHeight: "4rem", alignItems: "start" }}>
               <ParamEditorHorizontal {...common} />
-            </HStack>
-          </Stack>
+            </div>
+          </div>
         ) : null}
-      </Stack>
+      </div>
     </Container>
   );
 };

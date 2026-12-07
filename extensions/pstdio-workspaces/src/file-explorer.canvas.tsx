@@ -1,4 +1,4 @@
-import { Box, Flex, Stack, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import { DeleteConfirmationModal, getIconComponent, TreeList } from "@pstdio/ui";
 import { CodeEditor } from "@pstdio/ui/diff";
 import { useState } from "react";
@@ -23,7 +23,7 @@ export const FileOperations = () => {
     onClick: () => setCreating(kind),
   }));
   return (
-    <Flex h="full" minH="0">
+    <div style={{ display: "flex", height: "100%", minHeight: 0 }}>
       <Box w="2xs" display="flex" flexDirection="column" borderRightWidth="1px" borderColor="border.subtle">
         <TreeList
           backgroundContextActions={actions}
@@ -54,19 +54,17 @@ export const FileOperations = () => {
           onNavigate={({ nodeId }) => setSelected(nodeId)}
         />
       </Box>
-      <Stack flex="1" minW="0" gap="0">
-        <Text px="md" py="sm">
-          {selected}
-        </Text>
-        <Box flex="1" minH="0">
+      <div style={{ display: "flex", flexDirection: "column", flex: "1", minWidth: 0, gap: 0 }}>
+        <p style={{ paddingInline: "var(--pstdio-space-xl)", paddingBlock: "var(--pstdio-space-lg)" }}>{selected}</p>
+        <div style={{ flex: "1", minHeight: 0 }}>
           <CodeEditor
             language="markdown"
             fileName={selected}
             defaultCode="# Project files\n\nThe editor stays open during confirmation.\n"
             isEditable
           />
-        </Box>
-      </Stack>
+        </div>
+      </div>
       <DeleteConfirmationModal
         open={Boolean(deleting)}
         headline={`Delete entry: ${deleting}?`}
@@ -75,7 +73,7 @@ export const FileOperations = () => {
         onClose={() => setDeleting(undefined)}
         onDelete={() => setFiles((files) => files.filter((file) => file !== deleting))}
       />
-    </Flex>
+    </div>
   );
 };
 

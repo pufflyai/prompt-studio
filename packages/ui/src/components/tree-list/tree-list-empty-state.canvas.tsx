@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { GitBranch, Plus } from "lucide-react";
 import { EmptyState } from "@/components/primitives/empty-state";
@@ -46,7 +45,7 @@ const rowSections: TreeListSection[] = [
 export const ExpandedSection: Story = {
   id: "components-data-display-tree-list-empty-state--expanded-section",
   render: () => (
-    <Box maxW="20rem" borderWidth="1px" p="xs">
+    <div style={{ maxWidth: "20rem", borderWidth: "1px", borderStyle: "solid", padding: "var(--pstdio-space-md)" }}>
       <TreeList
         sections={sections}
         expandedSectionIds={["workspaces"]}
@@ -54,19 +53,19 @@ export const ExpandedSection: Story = {
         sectionGap="md"
         nodeGap="1px"
       />
-    </Box>
+    </div>
   ),
 };
 export const PlaceholderRows: Story = {
   id: "components-data-display-tree-list-empty-state--placeholder-rows",
   render: () => (
-    <Box maxW="20rem" borderWidth="1px" p="xs">
+    <div style={{ maxWidth: "20rem", borderWidth: "1px", borderStyle: "solid", padding: "var(--pstdio-space-md)" }}>
       <TreeList
         sections={rowSections}
         expandedSectionIds={["files", "workspaces"]}
         rowVariant="compact"
         nodeGap="1px"
       />
-    </Box>
+    </div>
   ),
 };

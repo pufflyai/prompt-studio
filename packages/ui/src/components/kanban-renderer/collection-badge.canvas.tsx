@@ -1,4 +1,4 @@
-import { Box, Stack, Text, Wrap } from "@chakra-ui/react";
+import { Text, Wrap } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { CollectionBadge } from "./collection-badge";
@@ -30,13 +30,13 @@ const LinkedBadgeList = () => {
     setOpened(resource.id),
   );
   return (
-    <Stack p="lg" gap="md">
+    <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-2xl)", gap: "var(--pstdio-space-xl)" }}>
       <Wrap gap="2xs">{badges}</Wrap>
-      <Box>
+      <div>
         <Text textStyle="label/S/medium">Opened resource</Text>
-        <Text data-testid="opened-resource">{opened}</Text>
-      </Box>
-    </Stack>
+        <p data-testid="opened-resource">{opened}</p>
+      </div>
+    </div>
   );
 };
 const meta = {
@@ -94,7 +94,7 @@ function TicketResourceInteraction(props: { list?: boolean }) {
     customSlots,
   };
   return (
-    <Stack maxW={props.list ? "full" : "sm"} gap="md">
+    <div className="pstdio-stack" style={{ maxWidth: props.list ? "100%" : "24rem", gap: "var(--pstdio-space-xl)" }}>
       {props.list ? (
         <KanbanRendererListRow
           row={{ id: item.id, item, depth: 0, isGroup: false, canExpand: false }}
@@ -114,7 +114,7 @@ function TicketResourceInteraction(props: { list?: boolean }) {
       <Text role="status">
         Opened: {opened}; Drags: {drags}
       </Text>
-    </Stack>
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Text } from "@chakra-ui/react";
+import { Button, HStack, Text } from "@chakra-ui/react";
 import { ExampleIcon } from "../../icon";
 import { BackToProject } from "../back-to-project";
 import { marmaladeStore, useMarmalade } from "./marmalade-store";
@@ -6,21 +6,29 @@ import { marmaladeStore, useMarmalade } from "./marmalade-store";
 export const MarmaladeNav = () => {
   const title = useMarmalade((projection) => projection.state.document.title);
   return (
-    <HStack h="full" px="sm" gap="sm">
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        height: "100%",
+        paddingInline: "var(--pstdio-space-lg)",
+        gap: "var(--pstdio-space-lg)",
+      }}
+    >
       <BackToProject />
       <ExampleIcon name="Image" />
       <Text textStyle="label/M/medium">Marmalade</Text>
       <Text textStyle="label/S/regular" color="fg.muted" truncate>
         {title}
       </Text>
-      <Box flex="1" />
+      <div style={{ flex: "1" }} />
       <Button size="xs" variant="ghost" onClick={() => void marmaladeStore.dispatch({ type: "empty" })}>
         New
       </Button>
       <Button size="xs" variant="ghost" onClick={() => void marmaladeStore.dispatch({ type: "reset" })}>
         Restore sample
       </Button>
-    </HStack>
+    </div>
   );
 };
 export const MarmaladeStatus = () => {

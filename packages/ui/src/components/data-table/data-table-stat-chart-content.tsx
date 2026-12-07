@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import { barX, barY, defineChart } from "@tanstack/charts";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
@@ -47,12 +47,12 @@ export const DataTableStatChart = <T extends object>(props: DataTableStatChartPr
     height,
     renderTooltipBody: ({ primaryPoint }: { primaryPoint?: { datum: (typeof points)[number] } }) =>
       primaryPoint ? (
-        <Stack gap="2xs">
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
           <Text textStyle="label/XS/medium">{tooltipLabel(primaryPoint.datum.datum)}</Text>
           <Text textStyle="label/XS/regular">
             {tooltipSeriesLabel}: {tooltipValue(primaryPoint.datum.value)}
           </Text>
-        </Stack>
+        </div>
       ) : null,
   };
   if (layout === "vertical")

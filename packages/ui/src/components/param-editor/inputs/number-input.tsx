@@ -1,4 +1,4 @@
-import { Box, Flex, type NumberInputValueChangeDetails, type SliderValueChangeDetails } from "@chakra-ui/react";
+import type { NumberInputValueChangeDetails, SliderValueChangeDetails } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { NumberInputField, NumberInputRoot } from "@/components/primitives/number-input";
 import { Slider } from "@/components/primitives/slider";
@@ -87,35 +87,43 @@ const NumberFormInput = (props: NumberInputProps) => {
 
     if (fullWidth) {
       return (
-        <Box>
+        <div>
           {!hideLabel && (
-            <Box mb="xs">
+            <div style={{ marginBottom: "var(--pstdio-space-md)" }}>
               <ParamEditorLabel name={name} description={description} />
-            </Box>
+            </div>
           )}
           {valueElement}
-        </Box>
+        </div>
       );
     }
 
     return (
-      <Box>
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+      <div>
+        <div
+          className="pstdio-flex"
+          style={{
+            alignItems: "center",
+            justifyContent: "space-between",
+            minHeight: "2rem",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           {valueElement}
-        </Flex>
-      </Box>
+        </div>
+      </div>
     );
   }
 
   return (
-    <Box>
+    <div>
       {useFullWidthLayout ? (
-        <Box>
+        <div>
           {!hideLabel && (
-            <Box mb="xs">
+            <div style={{ marginBottom: "var(--pstdio-space-md)" }}>
               <ParamEditorLabel name={name} description={description} />
-            </Box>
+            </div>
           )}
           <NumberInputRoot
             disabled={disabled || readOnly}
@@ -144,9 +152,17 @@ const NumberFormInput = (props: NumberInputProps) => {
               }}
             />
           </NumberInputRoot>
-        </Box>
+        </div>
       ) : (
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <div
+          className="pstdio-flex"
+          style={{
+            alignItems: "center",
+            justifyContent: "space-between",
+            minHeight: "2rem",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           <NumberInputRoot
             disabled={disabled || readOnly}
@@ -175,7 +191,7 @@ const NumberFormInput = (props: NumberInputProps) => {
               }}
             />
           </NumberInputRoot>
-        </Flex>
+        </div>
       )}
       {showSlider && (
         <Slider
@@ -192,6 +208,6 @@ const NumberFormInput = (props: NumberInputProps) => {
           }}
         />
       )}
-    </Box>
+    </div>
   );
 };

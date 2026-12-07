@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack } from "@chakra-ui/react";
+import { Badge, Button } from "@chakra-ui/react";
 import { DEFAULT_DATA_TABLE_SETTINGS } from "@pstdio/sdk/extensions";
 import { useState } from "react";
 import { DataTable, type DataTableProps, type RowData } from ".";
@@ -79,7 +79,7 @@ export const Performance = () => {
     };
   });
   return (
-    <Box h="100dvh" p="lg" bg="bg">
+    <div style={{ height: "100dvh", padding: "var(--pstdio-space-2xl)", backgroundColor: "var(--ui-background)" }}>
       <DataTable
         key={example}
         data={rows}
@@ -94,7 +94,7 @@ export const Performance = () => {
           "Base and head": { type: "bar-chart", unit: chartUnit },
         }}
         toolbarActions={
-          <HStack gap="xs">
+          <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
             {["Timing", "Memory", "Changes"].map((name) => (
               <Button
                 key={name}
@@ -105,9 +105,9 @@ export const Performance = () => {
                 {name}
               </Button>
             ))}
-          </HStack>
+          </div>
         }
       />
-    </Box>
+    </div>
   );
 };

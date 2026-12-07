@@ -1,4 +1,4 @@
-import { Badge, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, IconButton, Text } from "@chakra-ui/react";
 import { AtSign, Bot, X } from "lucide-react";
 import { useState } from "react";
 import { SearchableMenu } from "@/components/overlays/searchable-menu";
@@ -14,9 +14,9 @@ interface CommentComposerProps {
 export function CommentComposer({ draft, onChange, onSubmit }: CommentComposerProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   return (
-    <Stack gap="xs" data-activity-composer>
+    <div className="pstdio-stack" data-activity-composer style={{ gap: "var(--pstdio-space-md)" }}>
       {draft.quote && (
-        <HStack align="start" justify="space-between">
+        <div className="pstdio-row" style={{ alignItems: "start", justifyContent: "space-between" }}>
           <Text textStyle="paragraph/S/regular" color="fg.muted">
             “{draft.quote}”
           </Text>
@@ -28,7 +28,7 @@ export function CommentComposer({ draft, onChange, onSubmit }: CommentComposerPr
           >
             <X />
           </IconButton>
-        </HStack>
+        </div>
       )}
       <ActivityComposer
         actor={author}
@@ -54,7 +54,7 @@ export function CommentComposer({ draft, onChange, onSubmit }: CommentComposerPr
                 </Button>
               }
               searchPlaceholder="Find an agent or model"
-              emptyState={<Text p="sm">No matching agents</Text>}
+              emptyState={<p style={{ padding: "var(--pstdio-space-lg)" }}>No matching agents</p>}
               items={agents.map((target) => ({
                 id: target.harnessId,
                 label: `@${target.handle}`,
@@ -69,9 +69,11 @@ export function CommentComposer({ draft, onChange, onSubmit }: CommentComposerPr
               }))}
             />
             {draft.target && (
-              <HStack minW="0" gap="0">
+              <div className="pstdio-row" style={{ minWidth: 0, gap: 0 }}>
                 <Badge variant="chip" minW="0">
-                  <Text truncate>@{draft.target.handle}</Text>
+                  <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    @{draft.target.handle}
+                  </p>
                 </Badge>
                 <IconButton
                   type="button"
@@ -82,7 +84,7 @@ export function CommentComposer({ draft, onChange, onSubmit }: CommentComposerPr
                 >
                   <X />
                 </IconButton>
-              </HStack>
+              </div>
             )}
             {draft.threadId && (
               <Button type="button" size="2xs" variant="ghost" onClick={() => onChange({ text: "" })}>
@@ -92,6 +94,6 @@ export function CommentComposer({ draft, onChange, onSubmit }: CommentComposerPr
           </>
         }
       />
-    </Stack>
+    </div>
   );
 }

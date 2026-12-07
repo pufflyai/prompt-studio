@@ -40,7 +40,7 @@ function TicketRequests(props: { client: TicketRequestsClient; resource: Resourc
             onOpenChat={openChat}
           />
         ) : null}
-        {!value && !error ? <Text>Loading requests…</Text> : null}
+        {!value && !error ? <p>Loading requests…</p> : null}
         <RequestWindowControls result={value} offset={offset} move={setOffset} loading={!value} />
       </Stack>
     </ScrollArea>
@@ -52,7 +52,7 @@ function TicketRequestsRoot(props: { host: GuestHost; propsStore: PropsStore<Hos
   const [client] = useState(() => createWebviewClient<TicketRequestsCommands>(host));
   const scope = useWebviewScope(client.queries);
   const { resource } = useSyncExternalStore(propsStore.subscribe, propsStore.get);
-  if (!resource) return <Text p="md">Open a ticket to read its requests.</Text>;
+  if (!resource) return <p style={{ padding: "var(--pstdio-space-xl)" }}>Open a ticket to read its requests.</p>;
   return (
     <TicketRequests key={JSON.stringify([scope, resource.type, resource.id])} client={client} resource={resource} />
   );

@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Text } from "@chakra-ui/react";
+import { Box, Button, IconButton, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ArrowUpRight, ChevronDown, GitBranch } from "lucide-react";
 import { type ComponentProps, useEffect, useRef, useState } from "react";
@@ -95,12 +95,12 @@ const panelContainerStyles = {
 } as const;
 // Composer toolbar controls (attach lives in the app; here the model/harness menu stands in).
 const defaultActions = (
-  <HStack gap="1">
+  <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 1)" }}>
     <Button size="xs" variant="outline">
       Opencode
       <ChevronDown size={14} />
     </Button>
-  </HStack>
+  </div>
 );
 // The workspace identity/selector now lives in the hub header, not below the input.
 const defaultWorkspaceControl = (

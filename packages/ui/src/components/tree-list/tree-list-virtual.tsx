@@ -32,10 +32,10 @@ const VirtualRowContent = (props: {
     return children;
   if (row.kind === "node" && row.level > 0)
     return (
-      <Box position="relative" minW="0">
+      <div style={{ position: "relative", minWidth: 0 }}>
         {children}
         {indicator?.lineId === row.node.id ? <DropLine edge={indicator.edge} /> : null}
-      </Box>
+      </div>
     );
   const id = row.kind === "node" ? row.node.id : toSectionDragId(row.sectionId);
   const disabled = row.kind === "node" ? row.node.canReorder === false : row.section.canReorder === false;

@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { KanbanRendererBoard, type KanbanRendererBoardColumn } from "./kanban-renderer-board";
@@ -23,8 +23,8 @@ const ColumnExample = (props: { count: number; grouped?: boolean }) => {
   const [visibleCount, setVisibleCount] = useState(count);
   const visibleItems = items.slice(0, visibleCount);
   return (
-    <Stack alignItems="start">
-      <HStack>
+    <div className="pstdio-stack" style={{ alignItems: "start" }}>
+      <div className="pstdio-row">
         <Button size="sm" onClick={() => setVisibleCount(1)}>
           Keep one card
         </Button>
@@ -34,8 +34,8 @@ const ColumnExample = (props: { count: number; grouped?: boolean }) => {
         <Button size="sm" onClick={() => setVisibleCount(60)}>
           Show 60 cards
         </Button>
-      </HStack>
-      <Box data-testid="board-frame" height="lg" width="sm">
+      </div>
+      <div data-testid="board-frame" style={{ height: "32rem", width: "24rem" }}>
         <KanbanRendererBoard
           columns={[
             {
@@ -45,8 +45,8 @@ const ColumnExample = (props: { count: number; grouped?: boolean }) => {
             },
           ]}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 export const FittingCards: CanvasFrame = {

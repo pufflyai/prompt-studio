@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Icon, Stack, Text, useRecipe } from "@chakra-ui/react";
+import { Button, HStack, Icon, Text, useRecipe } from "@chakra-ui/react";
 import { AlertMessage, psTheme, ScrollArea } from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, TriangleAlert } from "lucide-react";
@@ -20,15 +20,23 @@ export const OnboardingLoadError = (props: OnboardingLoadErrorProps) => {
   const [dismissed, setDismissed] = useState<Error>();
   return (
     <>
-      <Box as="header" px="md" py="sm">
-        <HStack w="full" justify="space-between" gap="sm">
+      <header style={{ paddingInline: "var(--pstdio-space-xl)", paddingBlock: "var(--pstdio-space-lg)" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            width: "100%",
+            justifyContent: "space-between",
+            gap: "var(--pstdio-space-lg)",
+          }}
+        >
           <Text textStyle="heading/dialog">{t("onboarding.chooseHarnesses")}</Text>
           <Button size="sm" variant="ghost" onClick={onSkip}>
             {t("onboarding.skip")}
           </Button>
-        </HStack>
-      </Box>
-      <Box flex="1" p="md" position="relative">
+        </div>
+      </header>
+      <div style={{ flex: "1", padding: "var(--pstdio-space-xl)", position: "relative" }}>
         <Button loading={retry.isPending} onClick={() => retry.mutate()}>
           {t("retry")}
         </Button>
@@ -43,7 +51,7 @@ export const OnboardingLoadError = (props: OnboardingLoadErrorProps) => {
             onClose={() => setDismissed(error)}
           />
         ) : null}
-      </Box>
+      </div>
     </>
   );
 };
@@ -100,8 +108,16 @@ export const Onboarding = (props: OnboardingProps) => {
   };
   return (
     <>
-      <Box as="header" px="md" py="sm">
-        <HStack w="full" justify="space-between" gap="sm">
+      <header style={{ paddingInline: "var(--pstdio-space-xl)", paddingBlock: "var(--pstdio-space-lg)" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            width: "100%",
+            justifyContent: "space-between",
+            gap: "var(--pstdio-space-lg)",
+          }}
+        >
           <StepHeading
             key={step}
             viewport={viewport}
@@ -110,11 +126,18 @@ export const Onboarding = (props: OnboardingProps) => {
           <Button size="sm" variant="ghost" disabled={saving} onClick={() => void save({ step: "skip" })}>
             {t("onboarding.skip")}
           </Button>
-        </HStack>
-      </Box>
-      <Box flex="1" p="0" minH="0">
+        </div>
+      </header>
+      <div style={{ flex: "1", padding: 0, minHeight: 0 }}>
         <ScrollArea h="full" viewportRef={viewport}>
-          <Stack p="md" gap="lg">
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              padding: "var(--pstdio-space-xl)",
+              gap: "var(--pstdio-space-2xl)",
+            }}
+          >
             {step === "work" && (
               <Text textStyle="paragraph/S/regular" color="fg.muted">
                 {t("onboarding.subtitle")}
@@ -139,10 +162,19 @@ export const Onboarding = (props: OnboardingProps) => {
                 onChange={setWorkAreas}
               />
             )}
-          </Stack>
+          </div>
         </ScrollArea>
-      </Box>
-      <HStack justify="flex-end" as="footer" p="md" gap="md" position="relative">
+      </div>
+      <footer
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          padding: "var(--pstdio-space-xl)",
+          gap: "var(--pstdio-space-xl)",
+          position: "relative",
+        }}
+      >
         {error && (
           <AlertMessage
             size="sm"
@@ -171,7 +203,7 @@ export const Onboarding = (props: OnboardingProps) => {
             <Text textStyle="paragraph/S/regular">{t("onboarding.noHarness")}</Text>
           </HStack>
         ) : (
-          <Box flex="1" />
+          <div style={{ flex: "1" }} />
         )}
         <Button
           size="sm"
@@ -184,7 +216,7 @@ export const Onboarding = (props: OnboardingProps) => {
           {step === "harnesses" ? t("onboarding.continue") : t("onboarding.finish")}
           <ArrowRight />
         </Button>
-      </HStack>
+      </footer>
     </>
   );
 };

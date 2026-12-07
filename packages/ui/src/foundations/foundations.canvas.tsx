@@ -1,11 +1,14 @@
-import { Box, Flex, Grid, Stack, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 
 export default { title: "UI V1/Design system/Foundations/Tokens" };
 
 export const FoundationColors = () => (
-  <Stack p="md" gap="lg">
+  <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-2xl)" }}>
     <Text textStyle="heading/M">Colors</Text>
-    <Grid templateColumns="repeat(3, minmax(0, 1fr))" gap="md">
+    <div
+      className="pstdio-grid"
+      style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "var(--pstdio-space-xl)" }}
+    >
       {[
         "bg",
         "bg.subtle",
@@ -24,13 +27,13 @@ export const FoundationColors = () => (
         "bg.button.primary.default",
         "fg.button.primary.default",
       ].map((token) => (
-        <Stack key={token} gap="xs">
+        <div className="pstdio-stack" key={token} style={{ gap: "var(--pstdio-space-md)" }}>
           <Box bg={token} minH="touch-target" borderWidth="1px" borderColor="border.subtle" borderRadius="xs" />
           <Text textStyle="mono/XS">{token}</Text>
-        </Stack>
+        </div>
       ))}
-    </Grid>
-  </Stack>
+    </div>
+  </div>
 );
 
 const typeStyles = [
@@ -49,17 +52,17 @@ const typeStyles = [
   "mono/XS",
 ] as const;
 export const FoundationTypography = () => (
-  <Stack p="md" gap="lg">
+  <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-2xl)" }}>
     <Text textStyle="heading/M">Typography</Text>
     {typeStyles.map((style) => (
-      <Stack key={style} gap="xs">
+      <div className="pstdio-stack" key={style} style={{ gap: "var(--pstdio-space-md)" }}>
         <Text textStyle="mono/XS" color="fg.muted">
           {style}
         </Text>
         <Text textStyle={style}>{style.startsWith("mono") ? "bun run build" : "Compose, test and ship prompts"}</Text>
-      </Stack>
+      </div>
     ))}
-  </Stack>
+  </div>
 );
 
 const spacing = [
@@ -81,25 +84,28 @@ const spacing = [
 ] as const;
 const radii = ["none", "2xs", "xs", "compact", "sm", "md", "lg", "xl", "full"] as const;
 export const FoundationSpacing = () => (
-  <Stack p="md" gap="lg">
+  <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-2xl)" }}>
     <Text textStyle="heading/M">Spacing &amp; radius</Text>
-    <Stack gap="xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
       {spacing.map((token) => (
-        <Flex key={token} align="center" gap="md">
+        <div className="pstdio-flex" key={token} style={{ alignItems: "center", gap: "var(--pstdio-space-xl)" }}>
           <Text flex="1" textStyle="mono/XS">
             {token}
           </Text>
           <Box paddingStart={token} py="2xs" bg="fg.muted" />
-        </Flex>
+        </div>
       ))}
-    </Stack>
-    <Grid templateColumns="repeat(3, minmax(0, 1fr))" gap="md">
+    </div>
+    <div
+      className="pstdio-grid"
+      style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "var(--pstdio-space-xl)" }}
+    >
       {radii.map((token) => (
-        <Stack key={token} gap="xs">
+        <div className="pstdio-stack" key={token} style={{ gap: "var(--pstdio-space-md)" }}>
           <Box p="lg" bg="bg.muted" borderWidth="1px" borderColor="border" borderRadius={token} />
           <Text textStyle="mono/XS">{token}</Text>
-        </Stack>
+        </div>
       ))}
-    </Grid>
-  </Stack>
+    </div>
+  </div>
 );

@@ -1,4 +1,4 @@
-import { Box, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 import { Profiler, type ReactNode, useEffect } from "react";
 import type { SessionMessage } from "../components/message-types";
 import { finishChatMountMetricAfterPaint } from "./chat-mount-metrics";
@@ -151,27 +151,34 @@ export function ChatPerfShell(props: {
 
   return (
     <Box {...panelShellProps} data-testid="chat-perf-shell" data-scenario={scenario}>
-      <HStack
-        justify="space-between"
-        gap="md"
-        px="md"
-        py="sm"
-        borderBottomWidth="1px"
-        borderColor="border"
-        bg="bg.subtle"
+      <div
+        className="pstdio-row"
+        style={{
+          justifyContent: "space-between",
+          gap: "var(--pstdio-space-xl)",
+          paddingInline: "var(--pstdio-space-xl)",
+          paddingBlock: "var(--pstdio-space-lg)",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--ui-border)",
+          backgroundColor: "var(--pstdio-surface-subtle)",
+        }}
       >
-        <HStack gap="md" align="center" flex="1" minW="0">
-          <Stack gap="0" minW="0">
+        <div
+          className="pstdio-row"
+          style={{ gap: "var(--pstdio-space-xl)", alignItems: "center", flex: "1", minWidth: 0 }}
+        >
+          <div className="pstdio-stack" style={{ gap: 0, minWidth: 0 }}>
             <Text textStyle="label/S/medium">{activeLabel}</Text>
             <Text textStyle="label/XS/regular" color="fg.muted" data-testid="chat-perf-message-count">
               {messageCount} messages
             </Text>
-          </Stack>
+          </div>
           {actions}
-        </HStack>
+        </div>
         <ChatPerformancePanel scenario={scenario} messageCount={messageCount} />
-      </HStack>
-      <Box minH="0" p="md">
+      </div>
+      <div style={{ minHeight: 0, padding: "var(--pstdio-space-xl)" }}>
         <Profiler
           id={scenario}
           onRender={(id, phase, actualDuration, baseDuration, _startTime, commitTime) => {
@@ -180,7 +187,7 @@ export function ChatPerfShell(props: {
         >
           {children}
         </Profiler>
-      </Box>
+      </div>
     </Box>
   );
 }

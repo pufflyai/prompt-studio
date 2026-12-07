@@ -1,4 +1,4 @@
-import { Box, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Stack, Text, Textarea } from "@chakra-ui/react";
 import type { FormEvent, ReactNode } from "react";
 import { Checkbox } from "@/components/primitives/checkbox";
 import { Radio, RadioGroup } from "@/components/primitives/radio";
@@ -28,7 +28,7 @@ const QuestionOptionContent = (props: { option: QuestionFormBlockQuestion["optio
   const { option } = props;
 
   return (
-    <Stack gap="0" minWidth="0">
+    <div className="pstdio-stack" style={{ gap: 0, minWidth: 0 }}>
       <Text textStyle="label/S/regular" color="fg">
         {option.label}
       </Text>
@@ -37,7 +37,7 @@ const QuestionOptionContent = (props: { option: QuestionFormBlockQuestion["optio
           {option.description}
         </Text>
       ) : null}
-    </Stack>
+    </div>
   );
 };
 
@@ -128,13 +128,13 @@ export const TodoListBlockView = (props: { items: TodoListBlockItem[] }) => {
   return (
     <Stack as="ul" gap="0" listStyleType="none" margin="0" padding="0">
       {items.map((item, index) => (
-        <Box as="li" key={`${item.label}-${index}`}>
+        <li key={`${item.label}-${index}`}>
           <Checkbox checked={item.checked} readOnly aria-readonly="true" inputProps={{ tabIndex: -1 }} size="xs">
             <Text textStyle="label/XS/regular" color="fg">
               {item.label}
             </Text>
           </Checkbox>
-        </Box>
+        </li>
       ))}
     </Stack>
   );

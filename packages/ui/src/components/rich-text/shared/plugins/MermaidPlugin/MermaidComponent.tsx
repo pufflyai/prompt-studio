@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Textarea } from "@chakra-ui/react";
+import { Box, Button, Textarea } from "@chakra-ui/react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 import { $getNodeByKey } from "lexical";
@@ -54,15 +54,25 @@ export default function MermaidComponent(props: MermaidComponentProps) {
 
   return (
     <Box borderWidth="1px" borderColor="border.subtle" borderRadius="md" overflow="hidden" width="100%">
-      <Flex justifyContent="flex-end" alignItems="center" gap="xs" paddingX="sm" paddingY="xs" bg="bg.muted">
+      <div
+        className="pstdio-flex"
+        style={{
+          justifyContent: "flex-end",
+          alignItems: "center",
+          gap: "var(--pstdio-space-md)",
+          paddingInline: "var(--pstdio-space-lg)",
+          paddingBlock: "var(--pstdio-space-md)",
+          backgroundColor: "var(--ui-muted)",
+        }}
+      >
         <Button size="xs" variant="subtle" onClick={cancelEditing}>
           Cancel
         </Button>
         <Button size="xs" onClick={commitCodeChanges}>
           Preview
         </Button>
-      </Flex>
-      <Box padding="sm" bg="bg.muted">
+      </div>
+      <div style={{ padding: "var(--pstdio-space-lg)", backgroundColor: "var(--ui-muted)" }}>
         <Textarea
           value={draftCode}
           onChange={(event) => setDraftCode(event.target.value)}
@@ -72,7 +82,7 @@ export default function MermaidComponent(props: MermaidComponentProps) {
           fontSize="sm"
           spellCheck={false}
         />
-      </Box>
+      </div>
     </Box>
   );
 }

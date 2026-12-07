@@ -1,4 +1,4 @@
-import { HStack, Skeleton, Stack } from "@chakra-ui/react";
+import { Skeleton, Stack } from "@chakra-ui/react";
 
 export const SettingsContentSkeleton = () => (
   <Stack role="status" aria-label="Loading settings" gap="lg" px="sm">
@@ -6,10 +6,18 @@ export const SettingsContentSkeleton = () => (
       <Stack key={group} gap="md" aria-hidden="true">
         <Skeleton variant="none" h="4" w="32" borderRadius="xs" />
         {Array.from({ length: rows }, (_, row) => (
-          <HStack key={row} justify="space-between" gap="md" py="xs">
+          <div
+            className="pstdio-row"
+            key={row}
+            style={{
+              justifyContent: "space-between",
+              gap: "var(--pstdio-space-xl)",
+              paddingBlock: "var(--pstdio-space-md)",
+            }}
+          >
             <Skeleton variant="none" h="4" w={row % 2 === 0 ? "48" : "36"} maxW="full" borderRadius="xs" />
             <Skeleton variant="none" h="8" w="28" flexShrink="0" borderRadius="xs" />
-          </HStack>
+          </div>
         ))}
       </Stack>
     ))}
@@ -22,10 +30,14 @@ export const SettingsNavigationSkeleton = () => (
       <Stack key={group} gap="sm" aria-hidden="true">
         <Skeleton variant="none" h="3" w="24" borderRadius="xs" />
         {Array.from({ length: rows }, (_, row) => (
-          <HStack key={row} gap="sm" py="2xs">
+          <div
+            className="pstdio-row"
+            key={row}
+            style={{ gap: "var(--pstdio-space-lg)", paddingBlock: "var(--pstdio-space-xs)" }}
+          >
             <Skeleton variant="none" boxSize="4" flexShrink="0" borderRadius="xs" />
             <Skeleton variant="none" h="4" w={row % 2 === 0 ? "36" : "28"} maxW="full" borderRadius="xs" />
-          </HStack>
+          </div>
         ))}
       </Stack>
     ))}

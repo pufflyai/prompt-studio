@@ -1,4 +1,4 @@
-import { Box, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { IconButton, Text } from "@chakra-ui/react";
 import { AlertMessage, PopoverHeader, ScrollArea, Tooltip } from "@pstdio/ui";
 import { Check, Copy, Gauge } from "lucide-react";
 import { extensionName } from "../cpu-sources";
@@ -32,8 +32,8 @@ const FrameRateSection = (props: FrameRateSectionProps) => {
   const average = buckets.length > 0 ? Math.round(buckets.reduce((sum, fps) => sum + fps, 0) / buckets.length) : null;
   const minimum = buckets.length > 0 ? Math.min(...buckets) : null;
   return (
-    <Stack gap="2xs">
-      <HStack alignItems="end" gap="2xs">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
+      <div style={{ display: "flex", alignItems: "end", gap: "var(--pstdio-space-xs)" }}>
         <Text
           textStyle="mono/3XL/semibold"
           // The readout is the popover's headline, so a smooth rate keeps full contrast.
@@ -47,17 +47,24 @@ const FrameRateSection = (props: FrameRateSectionProps) => {
         <Text textStyle="mono/XS" color="fg.muted" marginLeft="auto">
           {t("popover.avgMin", "avg {{avg}} · min {{min}}", { avg: average ?? "–", min: minimum ?? "–" })}
         </Text>
-      </HStack>
+      </div>
       <FrameRateBars buckets={buckets} count={30} height="performance-chart" width="auto" gap="3xs" />
-      <HStack justifyContent="space-between">
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          justifyContent: "space-between",
+        }}
+      >
         <Text textStyle="label/2XS" color="fg.subtle">
           {t("popover.ago", "30 s ago")}
         </Text>
         <Text textStyle="label/2XS" color="fg.subtle">
           {t("popover.now", "now")}
         </Text>
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 
@@ -92,7 +99,17 @@ export const PerformancePopoverContent = (props: PerformancePopoverContentProps)
   ) : null;
 
   return (
-    <Stack gap="0" minH="0" maxH="100dvh" overflow="hidden" data-testid="performance-popover">
+    <div
+      data-testid="performance-popover"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 0,
+        minHeight: 0,
+        maxHeight: "100dvh",
+        overflow: "hidden",
+      }}
+    >
       <PopoverHeader
         icon={<Gauge />}
         title={t("popover.title", "Performance")}
@@ -106,7 +123,7 @@ export const PerformancePopoverContent = (props: PerformancePopoverContentProps)
         }
       />
       <ScrollArea minH="0" contentProps={{ paddingX: "md", paddingBottom: "sm" }}>
-        <Stack gap="sm">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
           {actionError?.source === "metrics" ? actionAlert : null}
           <FrameRateSection buckets={buckets} />
           {sustained ? (
@@ -120,20 +137,34 @@ export const PerformancePopoverContent = (props: PerformancePopoverContentProps)
           ) : null}
           {snapshot?.version === 2 ? (
             <>
-              <Box borderTopWidth="1px" borderColor="border.subtle" />
+              <div
+                style={{ borderTopWidth: "1px", borderTopStyle: "solid", borderColor: "var(--pstdio-border-subtle)" }}
+              />
               <BackendSection history={performanceHistory(snapshot)} />
             </>
           ) : null}
-          <Box borderTopWidth="1px" borderColor="border.subtle" />
+          <div style={{ borderTopWidth: "1px", borderTopStyle: "solid", borderColor: "var(--pstdio-border-subtle)" }} />
           <CpuSection {...cpu} />
-        </Stack>
+        </div>
       </ScrollArea>
       {renderOverlay ? (
-        <Stack gap="xs" flexShrink="0" paddingX="md" paddingY="sm" borderTopWidth="1px" borderColor="border.subtle">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--pstdio-space-md)",
+            flexShrink: "0",
+            paddingInline: "var(--pstdio-space-xl)",
+            paddingBlock: "var(--pstdio-space-lg)",
+            borderTopWidth: "1px",
+            borderTopStyle: "solid",
+            borderColor: "var(--pstdio-border-subtle)",
+          }}
+        >
           {actionError?.source === "render-overlay" ? actionAlert : null}
           <ReactRenderControl {...renderOverlay} />
-        </Stack>
+        </div>
       ) : null}
-    </Stack>
+    </div>
   );
 };

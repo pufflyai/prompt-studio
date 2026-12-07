@@ -26,12 +26,19 @@ const ImageViewerSlide = (props: { image: ImageViewerImage }) => {
   return (
     <Box position="relative" height={SLIDE_HEIGHT} bg="bg.muted" display="grid" placeItems="center">
       {failed ? (
-        <Box color="fg.subtle" display="grid" placeItems="center" gap="2xs">
+        <div
+          style={{
+            color: "var(--pstdio-fg-disabled)",
+            display: "grid",
+            placeItems: "center",
+            gap: "var(--pstdio-space-xs)",
+          }}
+        >
           <ImageOff size={20} />
           <Text textStyle="label/XS/regular">
             {image.alt ? `${image.alt} could not be loaded` : "Image could not be loaded"}
           </Text>
-        </Box>
+        </div>
       ) : (
         <Image
           src={image.src}

@@ -115,13 +115,21 @@
       "import": "./dist/charts.js",
       "types": "./dist/charts.d.ts"
     },
+    "./workbench": {
+      "types": "./dist/workbench.d.ts",
+      "import": "./dist/workbench.js"
+    },
+    "./workbench.css": {
+      "types": "./dist/workbench.d.css.ts",
+      "default": "./dist/workbench.css"
+    },
     "./scrollbars": {
       "import": "./dist/scrollbars.js",
       "types": "./dist/scrollbars.d.ts"
     }
   },
   "scripts": {
-    "build": "bun run typegen:tokens && bun run build:monaco && cross-env NODE_ENV=production vite build && rolldown -c rolldown.types.config.ts && bun ../../scripts/build/mark-dts-modules.ts dist && bun ../../scripts/release/stage-package.ts .",
+    "build": "bun run typegen:tokens && bun run build:monaco && cross-env NODE_ENV=production vite build && rolldown -c rolldown.types.config.ts && bun ../../scripts/build/mark-dts-modules.ts dist && bun scripts/copy-workbench-styles.ts && bun ../../scripts/release/stage-package.ts .",
     "build:monaco": "vite build --config vite.monaco.config.ts",
     "visualize-bundle": "bunx vite-bundle-visualizer",
     "lint": "bun run typecheck && biome check .",
@@ -129,6 +137,7 @@
     "test": "bun ../../scripts/test.ts --scope @pstdio/ui",
     "test:coverage": "bun ../../scripts/ci/run-bun-tests.ts --conditions production --coverage",
     "typecheck": "bun check -p tsconfig.build.json && bun check -p tsconfig.examples.json",
+    "preview:workbench": "bun run --cwd ../pstdio-theme build && bun run --cwd ../sdk build && bun run --cwd ../ui-core build && bun run build && vite --config vite.workbench.config.ts",
     "prepublishOnly": "bun run build"
   },
   "peerDependencies": {

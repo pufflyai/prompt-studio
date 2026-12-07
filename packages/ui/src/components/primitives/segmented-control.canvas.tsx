@@ -1,4 +1,3 @@
-import { Box, Stack } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -14,9 +13,9 @@ const meta = {
   component: SegmentedControl,
   decorators: [
     (Story: StoryFn) => (
-      <Box padding="lg" background="bg">
+      <div style={{ padding: "var(--pstdio-space-2xl)", background: "var(--ui-background)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };
@@ -39,10 +38,10 @@ const Sizes = {
   render: () => {
     const [value, setValue] = useState("multi_select");
     return (
-      <Stack gap="sm" alignItems="flex-start">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)", alignItems: "flex-start" }}>
         <SegmentedControl size="sm" options={selectionModes} value={value} onValueChange={setValue} />
         <SegmentedControl size="xs" options={selectionModes} value={value} onValueChange={setValue} />
-      </Stack>
+      </div>
     );
   },
 };

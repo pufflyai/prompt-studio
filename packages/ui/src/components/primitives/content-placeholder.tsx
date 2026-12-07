@@ -17,7 +17,7 @@ export const ContentPlaceholder = (props: ContentPlaceholderProps) => (
 );
 
 export const Label = (props: TextProps) => (
-  <Box p="2">
+  <div style={{ padding: "calc(var(--ui-spacing) * 2)" }}>
     <Text color="fg.muted" fontWeight="medium" textStyle="sm" whiteSpace="nowrap" {...props} />
-  </Box>
+  </div>
 );

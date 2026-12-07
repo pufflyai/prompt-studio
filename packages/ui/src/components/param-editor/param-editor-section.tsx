@@ -1,4 +1,4 @@
-import { Button, Collapsible, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { Button, Collapsible, Icon, Stack, Text } from "@chakra-ui/react";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
@@ -25,7 +25,7 @@ const ParamEditorSectionTitle = (props: { title: string; description?: string })
   const { title, description } = props;
 
   return (
-    <Stack gap="2xs" minW="0" textAlign="left">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0, textAlign: "left" }}>
       <Text textStyle="label/M/medium" color="fg" truncate>
         {title}
       </Text>
@@ -34,7 +34,7 @@ const ParamEditorSectionTitle = (props: { title: string; description?: string })
           {description}
         </Text>
       ) : null}
-    </Stack>
+    </div>
   );
 };
 
@@ -49,9 +49,18 @@ const ParamEditorSectionHeader = (props: {
 
   if (!collapsible) {
     return (
-      <Flex alignItems="center" justifyContent="space-between" minHeight="2.25rem" px="sm" py="xs">
+      <div
+        className="pstdio-flex"
+        style={{
+          alignItems: "center",
+          justifyContent: "space-between",
+          minHeight: "2.25rem",
+          paddingInline: "var(--pstdio-space-lg)",
+          paddingBlock: "var(--pstdio-space-md)",
+        }}
+      >
         <ParamEditorSectionTitle title={title} description={description} />
-      </Flex>
+      </div>
     );
   }
 
@@ -129,7 +138,16 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
   const contentOpen = canCollapse ? open : true;
 
   return (
-    <Stack as="section" gap="0" borderTopWidth={isFirst ? "0" : "1px"} borderColor="border.subtle" minW="0">
+    <section
+      className="pstdio-stack"
+      style={{
+        gap: 0,
+        borderTopWidth: isFirst ? "0" : "1px",
+        borderTopStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+        minWidth: 0,
+      }}
+    >
       {title ? (
         <ParamEditorSectionHeader
           title={title}
@@ -155,6 +173,6 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
           />
         </Collapsible.Content>
       </Collapsible.Root>
-    </Stack>
+    </section>
   );
 };

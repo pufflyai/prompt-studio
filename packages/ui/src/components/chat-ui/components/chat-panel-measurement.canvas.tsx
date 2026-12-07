@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
@@ -7,7 +6,7 @@ import type { SessionMessage } from "./message-types";
 const MeasuredChatStory = () => {
   const [messages, setMessages] = useState<SessionMessage[]>([]);
   return (
-    <Box h="96" w="full" maxW="container.sm">
+    <div style={{ height: "calc(var(--ui-spacing) * 96)", width: "100%", maxWidth: "container.sm" }}>
       <ChatPanel
         messages={messages}
         emptyStateTitle="No messages yet"
@@ -20,7 +19,7 @@ const MeasuredChatStory = () => {
           ]);
         }}
       />
-    </Box>
+    </div>
   );
 };
 const meta: CanvasMeta<typeof MeasuredChatStory> = {

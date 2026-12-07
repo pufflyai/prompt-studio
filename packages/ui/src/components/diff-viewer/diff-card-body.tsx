@@ -168,7 +168,7 @@ const ImageDiffPanel = (props: ImageDiffPanelProps) => {
       >
         {label}
       </Text>
-      <Box display="grid" placeItems="center" minH="180px" p="sm">
+      <div style={{ display: "grid", placeItems: "center", minHeight: "180px", padding: "var(--pstdio-space-lg)" }}>
         {src ? (
           <Image src={src} alt={`${label} image diff`} maxH="260px" maxW="100%" objectFit="contain" />
         ) : (
@@ -176,7 +176,7 @@ const ImageDiffPanel = (props: ImageDiffPanelProps) => {
             {fallback}
           </Text>
         )}
-      </Box>
+      </div>
     </Box>
   );
 };
@@ -191,7 +191,14 @@ const LargeDiffPlaceholder = (props: LargeDiffPlaceholderProps) => {
   const { filePath, onShowFullDiff } = props;
 
   return (
-    <Box p="md" borderTop="1px solid" borderColor="border.subtle" bg="bg">
+    <div
+      style={{
+        padding: "var(--pstdio-space-xl)",
+        borderTop: "1px solid",
+        borderColor: "var(--pstdio-border-subtle)",
+        backgroundColor: "var(--ui-background)",
+      }}
+    >
       <EmptyState title="Large diffs are hidden by default" paddingY="sm">
         {onShowFullDiff ? (
           <Button size="xs" variant="outline" aria-label={`Render full diff for ${filePath}`} onClick={onShowFullDiff}>
@@ -199,7 +206,7 @@ const LargeDiffPlaceholder = (props: LargeDiffPlaceholderProps) => {
           </Button>
         ) : null}
       </EmptyState>
-    </Box>
+    </div>
   );
 };
 
@@ -212,9 +219,16 @@ const BinaryDiffPlaceholder = (props: BinaryDiffPlaceholderProps) => {
   const title = isImage ? "Image diffs are not shown" : "Binary diffs are not shown";
 
   return (
-    <Box p="md" borderTop="1px solid" borderColor="border.subtle" bg="bg">
+    <div
+      style={{
+        padding: "var(--pstdio-space-xl)",
+        borderTop: "1px solid",
+        borderColor: "var(--pstdio-border-subtle)",
+        backgroundColor: "var(--ui-background)",
+      }}
+    >
       <EmptyState title={title} paddingY="sm" />
-    </Box>
+    </div>
   );
 };
 

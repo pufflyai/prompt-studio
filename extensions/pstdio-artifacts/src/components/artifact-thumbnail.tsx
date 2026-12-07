@@ -1,12 +1,10 @@
-import { Box, Center } from "@chakra-ui/react";
 import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { createGlyphIcon } from "@pstdio/ui";
+import { FileCode } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ArtifactSummary } from "../artifacts";
 import { useArtifactTranslations } from "../translations";
 import { HtmlPreview } from "./html-preview";
 
-const FileCodeIcon = createGlyphIcon("document-code");
 export type LoadArtifactPreview = (item: ArtifactSummary, signal: AbortSignal) => Promise<string>;
 
 export const ArtifactThumbnail = (props: { item: ArtifactSummary; loadPreview: LoadArtifactPreview }) => {
@@ -36,25 +34,25 @@ export const ArtifactThumbnail = (props: { item: ArtifactSummary; loadPreview: L
   }, [item, visible]);
 
   return (
-    <Box
-      ref={container}
-      aspectRatio={16 / 10}
-      overflow="hidden"
-      bg="bg.muted"
-      aria-hidden="true"
-      inert
-      pointerEvents="none"
-    >
+    <div ref={container} className="artifact-thumbnail" aria-hidden="true" inert>
       {html === undefined ? (
-        <Center height="full" color="fg.muted">
-          <FileCodeIcon />
-        </Center>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            height: "100%",
+            color: "var(--ui-muted-foreground)",
+          }}
+        >
+          <FileCode size={16} aria-hidden />
+        </div>
       ) : (
         // Render at four times the card viewport so the thumbnail shows a desktop page.
-        <Box width="400%" height="400%" transform="scale(0.25)" transformOrigin="top left">
+        <div className="artifact-thumbnail-page">
           <HtmlPreview html={html} title={t("library.thumbnail", "Thumbnail: {{title}}", { title: item.title })} />
-        </Box>
+        </div>
       )}
-    </Box>
+    </div>
   );
 };

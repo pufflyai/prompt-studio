@@ -71,8 +71,8 @@ export const DiffBubble = (props: DiffBubbleProps) => {
           {fileName}
         </Span>
       )}
-      <Span color="fg.success">{additionsLabel ?? `+${additions}`}</Span>
-      <Span color="fg.error">{deletionsLabel ?? `-${deletions}`}</Span>
+      <span style={{ color: "var(--pstdio-fg-success)" }}>{additionsLabel ?? `+${additions}`}</span>
+      <span style={{ color: "var(--pstdio-fg-error)" }}>{deletionsLabel ?? `-${deletions}`}</span>
     </Span>
   );
 };

@@ -120,7 +120,7 @@ function CodeBlock({ code, language }: { code: string; language?: string }) {
         whiteSpace="pre"
         aria-label={language ? `${language} code block` : "code block"}
       >
-        <Box as="code">{code}</Box>
+        <code>{code}</code>
       </Box>
     </ScrollArea>
   );
@@ -151,7 +151,7 @@ function BlockView({ b, onOpenFile }: { b: Block; onOpenFile?: (filePath: string
       return (
         <Card.Root border="0" padding="0">
           <Card.Body padding="0">
-            <Box height="240px" minW="320px" overflow="hidden">
+            <div style={{ height: "240px", minWidth: "320px", overflow: "hidden" }}>
               <DiffEditor
                 original={b.original}
                 modified={b.modified}
@@ -159,7 +159,7 @@ function BlockView({ b, onOpenFile }: { b: Block; onOpenFile?: (filePath: string
                 sideBySide={b.sideBySide ?? false}
                 disableScroll={true}
               />
-            </Box>
+            </div>
           </Card.Body>
         </Card.Root>
       );
@@ -253,12 +253,31 @@ function TimelineItemRow({
             cursor={canExpand ? "pointer" : "default"}
             onClick={canExpand ? () => onToggle(itemKey) : undefined}
           >
-            <Span display="flex" alignItems="center" gap="sm" flexWrap="nowrap" minW="0" width="full">
-              <Span display="flex" alignItems="center" gap="xs" flexWrap="nowrap" minW="0" flex="1" overflow="hidden">
+            <span
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--pstdio-space-lg)",
+                flexWrap: "nowrap",
+                minWidth: 0,
+                width: "100%",
+              }}
+            >
+              <span
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--pstdio-space-md)",
+                  flexWrap: "nowrap",
+                  minWidth: 0,
+                  flex: "1",
+                  overflow: "hidden",
+                }}
+              >
                 {item.title.map((seg, i) => (
                   <TitleInline key={i} seg={seg} isClickable={canExpand} onOpenFile={onOpenFile} />
                 ))}
-              </Span>
+              </span>
               {canExpand ? (
                 <Span
                   display="inline-flex"
@@ -272,26 +291,34 @@ function TimelineItemRow({
                   <ChevronUpIcon size={12} />
                 </Span>
               ) : null}
-            </Span>
+            </span>
           </Timeline.Title>
         )}
         {hasBlocks ? (
-          <Box display="grid" gridTemplateRows={isOpen ? "1fr" : "0fr"} transition="grid-template-rows 220ms ease">
+          <div
+            style={{
+              display: "grid",
+              gridTemplateRows: isOpen ? "1fr" : "0fr",
+              transition: "grid-template-rows 220ms ease",
+            }}
+          >
             {isOpen ? (
-              <Box
-                overflow="hidden"
-                opacity={1}
-                transform="translateY(0)"
-                transition="opacity 200ms ease, transform 200ms ease"
+              <div
+                style={{
+                  overflow: "hidden",
+                  opacity: "1",
+                  transform: "translateY(0)",
+                  transition: "opacity 200ms ease, transform 200ms ease",
+                }}
               >
                 {item.blocks!.map((block, i) => (
-                  <Box key={i}>
+                  <div key={i}>
                     <BlockView b={block} onOpenFile={onOpenFile} />
-                  </Box>
+                  </div>
                 ))}
-              </Box>
+              </div>
             ) : null}
-          </Box>
+          </div>
         ) : null}
       </Timeline.Content>
     </Timeline.Item>

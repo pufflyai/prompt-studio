@@ -1,4 +1,4 @@
-import { Box, Flex, Input, Textarea } from "@chakra-ui/react";
+import { Box, Input, Textarea } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
@@ -67,20 +67,36 @@ export const HorizontalTextInput = (props: HorizontalTextInputProps) => {
 
   if (readOnly) {
     return (
-      <Box position="relative" flex="1" minW="12.5rem">
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+      <div style={{ position: "relative", flex: "1", minWidth: "12.5rem" }}>
+        <div
+          className="pstdio-flex"
+          style={{
+            alignItems: "center",
+            justifyContent: "space-between",
+            minHeight: "2rem",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           <ParamEditorReadOnlyValue preserveWhitespace>{value}</ParamEditorReadOnlyValue>
-        </Flex>
-      </Box>
+        </div>
+      </div>
     );
   }
 
   return (
-    <Box position="relative" flex="1" minW="12.5rem">
-      <Box position="relative" minHeight="2rem">
+    <div style={{ position: "relative", flex: "1", minWidth: "12.5rem" }}>
+      <div style={{ position: "relative", minHeight: "2rem" }}>
         {!isExpanded ? (
-          <Flex alignItems="center" justifyContent="space-between" height="2rem" gap="xs">
+          <div
+            className="pstdio-flex"
+            style={{
+              alignItems: "center",
+              justifyContent: "space-between",
+              height: "2rem",
+              gap: "var(--pstdio-space-md)",
+            }}
+          >
             {!hideLabel && <ParamEditorLabel name={name} description={description} />}
             <Input
               aria-label={name}
@@ -100,7 +116,7 @@ export const HorizontalTextInput = (props: HorizontalTextInputProps) => {
                 }
               }}
             />
-          </Flex>
+          </div>
         ) : (
           <Box
             position="absolute"
@@ -121,9 +137,9 @@ export const HorizontalTextInput = (props: HorizontalTextInputProps) => {
             _focusWithin={{ borderColor: "border.accent-light", boxShadow: "none" }}
           >
             {!hideLabel && (
-              <Box mb="sm">
+              <div style={{ marginBottom: "var(--pstdio-space-lg)" }}>
                 <ParamEditorLabel name={name} description={description} />
-              </Box>
+              </div>
             )}
             <Textarea
               aria-label={name}
@@ -142,7 +158,7 @@ export const HorizontalTextInput = (props: HorizontalTextInputProps) => {
             />
           </Box>
         )}
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 };

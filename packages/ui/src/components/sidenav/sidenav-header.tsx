@@ -21,9 +21,9 @@ export const SidenavHeader = (props: SidenavHeaderProps) => {
       zIndex="1"
       gap="0"
     >
-      <HStack minW="0" flex="1">
+      <div className="pstdio-row" style={{ minWidth: 0, flex: "1" }}>
         {children}
-      </HStack>
+      </div>
     </HStack>
   );
 };

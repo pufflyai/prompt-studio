@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
@@ -19,17 +19,25 @@ function Preview(props: PreviewProps) {
   const { text, narrow = false, resizable = false } = props;
   const [isNarrow, setNarrow] = useState(narrow);
   return (
-    <Stack>
+    <div className="pstdio-stack">
       {resizable ? <Button onClick={() => setNarrow(!isNarrow)}>Resize panel</Button> : null}
-      <Box width={isNarrow ? "280px" : "960px"} maxWidth="full" height="520px" bg="bg" overflow="hidden">
+      <div
+        style={{
+          width: isNarrow ? "280px" : "960px",
+          maxWidth: "100%",
+          height: "520px",
+          backgroundColor: "var(--ui-background)",
+          overflow: "hidden",
+        }}
+      >
         <ChatPanel
           messages={messages(text)}
           emptyStateTitle="No messages"
           emptyStateDescription="Send a message"
           chatInputPlaceholder="Type a message..."
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }
 const meta: CanvasMeta = {
@@ -56,10 +64,10 @@ export const ShortPrompt: Story = {
 function UpdatedPrompt() {
   const [text, setText] = useState("Review the release checklist.");
   return (
-    <Stack>
+    <div className="pstdio-stack">
       <Button onClick={() => setText(wrappedPrompt)}>Load full prompt</Button>
       <Preview text={text} narrow />
-    </Stack>
+    </div>
   );
 }
 export const UpdatedContent: Story = {

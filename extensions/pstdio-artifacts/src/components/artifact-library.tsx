@@ -1,6 +1,11 @@
 import "./artifact-library.css";
-import { Separator, SimpleGrid, Stack, Text } from "@chakra-ui/react";
-import { EmptyState, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 import type { ArtifactSummary } from "../artifacts";
 import type { ArtifactExample } from "../create-artifact";
 import { useArtifactTranslations } from "../translations";
@@ -34,44 +39,40 @@ export const ArtifactLibrary = (props: ArtifactLibraryProps) => {
   const translations = useArtifactTranslations();
   const { t } = translations;
   return (
-    <Stack height="full" minHeight="0" gap="0">
-      <ScrollArea flex="1" minHeight="0">
-        <Stack gap="lg" p="lg" width="full" maxWidth="4xl" mx="auto">
+    <ScrollArea className="artifact-library-scroll">
+      <ScrollAreaViewport>
+        <ScrollAreaContent className="artifact-library">
           <ArtifactCreationExamples onCreate={onCreate} creating={creating} />
-          <Separator />
-          {items.length ? (
-            <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap="lg">
+          <hr />
+          {items.length > 0 ? (
+            <div className="artifact-library-grid">
               {items.map((item) => (
-                <SimpleCard
-                  asChild
+                <button
                   key={item.artifactId}
+                  type="button"
                   className="artifact-library-card"
-                  style={{ overflow: "hidden", textAlign: "left", cursor: "pointer" }}
+                  aria-label={item.title}
+                  onClick={() => onOpen(item)}
                 >
-                  <button type="button" aria-label={item.title} onClick={() => onOpen(item)}>
-                    <ArtifactThumbnail item={item} loadPreview={loadPreview} />
-                    <SimpleCardBody>
-                      <Stack gap="xs">
-                        <Text textStyle="paragraph/S/medium" truncate>
-                          {item.title}
-                        </Text>
-                        <Text textStyle="paragraph/XS/regular" color="fg.muted">
-                          {editedDate(item.publishedAt, translations)}
-                        </Text>
-                      </Stack>
-                    </SimpleCardBody>
-                  </button>
-                </SimpleCard>
+                  <ArtifactThumbnail item={item} loadPreview={loadPreview} />
+                  <div className="artifact-library-details">
+                    <p className="artifact-library-label artifact-truncate">{item.title}</p>
+                    <p className="artifact-library-date">{editedDate(item.publishedAt, translations)}</p>
+                  </div>
+                </button>
               ))}
-            </SimpleGrid>
+            </div>
           ) : (
-            <EmptyState
-              title={t("library.emptyTitle", "Your first artifact starts with an idea")}
-              description={t("library.emptyHint", "Ask an agent to create and publish an interactive HTML page.")}
-            />
+            <section className="artifact-library-empty">
+              <h2>{t("library.emptyTitle", "Your first artifact starts with an idea")}</h2>
+              <p>{t("library.emptyHint", "Ask an agent to create and publish an interactive HTML page.")}</p>
+            </section>
           )}
-        </Stack>
-      </ScrollArea>
-    </Stack>
+        </ScrollAreaContent>
+      </ScrollAreaViewport>
+      <ScrollAreaScrollbar>
+        <ScrollAreaThumb />
+      </ScrollAreaScrollbar>
+    </ScrollArea>
   );
 };

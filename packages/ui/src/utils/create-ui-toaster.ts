@@ -1,14 +1,10 @@
-import { createToaster } from "@chakra-ui/react";
+import { createToaster, type ToastOptions } from "@ui-sdk/react/toast";
+import type { ReactNode } from "react";
 
-export const createUiToaster: () => ReturnType<typeof createToaster> = () =>
-  createToaster({
-    placement: "top",
-    pauseOnPageIdle: true,
-    duration: 10000,
-    offsets: {
-      top: "var(--pstdio-toast-top-offset, var(--chakra-spacing-md))",
-      bottom: "var(--chakra-spacing-md)",
-      left: "var(--chakra-spacing-md)",
-      right: "var(--chakra-spacing-md)",
-    },
+export const createUiToaster = () => {
+  const toast = createToaster({ duration: 10_000 });
+  return Object.assign(toast, {
+    /** @deprecated Call the toaster directly. */
+    create: (options: ToastOptions<ReactNode>) => toast(options),
   });
+};

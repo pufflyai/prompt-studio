@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { defaultRangeExtractor, measureElement } from "@tanstack/react-virtual";
 import { useState } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
@@ -84,7 +83,7 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
   const currentRow = viewingTail ? rows.length - 1 : (range?.startIndex ?? 0);
 
   return (
-    <Box px="xs" ref={list}>
+    <div ref={list} style={{ paddingInline: "var(--pstdio-space-md)" }}>
       {props.outlineHost && (
         <ChatOutline
           host={props.outlineHost}
@@ -97,7 +96,7 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
         />
       )}
       <ChatToolExpansionContext value={toolExpansion}>
-        <Box position="relative" width="100%" style={{ height: totalSize }}>
+        <div style={{ position: "relative", width: "100%", ...{ height: totalSize } }}>
           {virtualItems.map((virtualItem) => {
             const row = rows[virtualItem.index];
             let height: number | undefined;
@@ -133,8 +132,8 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
               />
             );
           })}
-        </Box>
+        </div>
       </ChatToolExpansionContext>
-    </Box>
+    </div>
   );
 };

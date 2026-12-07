@@ -1,4 +1,4 @@
-import { Button, HStack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import { ParamEditor } from "@/components/param-editor";
 import { GalleryCard } from "../gallery-frame";
 
@@ -94,14 +94,14 @@ export const ParamEditorCompositeCard = () => {
                 type: "property",
                 description: "Current review status",
                 value: (
-                  <HStack gap="xs">
+                  <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
                     <Button size="xs" variant="outline">
                       Review
                     </Button>
                     <Button size="xs" variant="ghost">
                       Change
                     </Button>
-                  </HStack>
+                  </div>
                 ),
               },
             ],

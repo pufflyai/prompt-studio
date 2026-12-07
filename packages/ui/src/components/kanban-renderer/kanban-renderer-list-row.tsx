@@ -32,7 +32,7 @@ const KanbanRendererListLabel = (props: KanbanRendererListItemContentProps) => {
 
   if (item.isGroup) {
     return (
-      <HStack gap="xs" minW="0" maxW="full" flex="1">
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", minWidth: 0, maxWidth: "100%", flex: "1" }}>
         <Text textStyle="label/S/medium" minW="0" truncate>
           {item.title}
         </Text>
@@ -44,7 +44,7 @@ const KanbanRendererListLabel = (props: KanbanRendererListItemContentProps) => {
             {item.note}
           </Text>
         ) : null}
-      </HStack>
+      </div>
     );
   }
 
@@ -66,14 +66,14 @@ const KanbanRendererListBadges = (props: KanbanRendererListItemContentProps) => 
   const { item } = props;
 
   return (
-    <HStack gap="xs" flexShrink={0}>
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", flexShrink: "0" }}>
       <Wrap gap="2xs" flexShrink={0}>
         {item.badges?.map((badge) => (
           <KanbanRendererAttributeBadge key={badge.attributeId} badge={badge} onChange={item.onBadgeChange} />
         ))}
         {item.customSlots}
       </Wrap>
-    </HStack>
+    </div>
   );
 };
 

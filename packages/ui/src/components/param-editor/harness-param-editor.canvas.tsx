@@ -1,4 +1,3 @@
-import { Box, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { composePreview } from "@pstdio/canvas";
 import { useState } from "react";
@@ -112,7 +111,16 @@ const HarnessParamEditorStory = (props: {
   const [overrides, setOverrides] = useState<HarnessParamValues>(initial ?? {});
 
   return (
-    <Box maxW="640px" p="4" bg="bg" borderWidth="1px" borderColor="border.subtle">
+    <div
+      style={{
+        maxWidth: "640px",
+        padding: "calc(var(--ui-spacing) * 4)",
+        backgroundColor: "var(--ui-background)",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+      }}
+    >
       <HarnessParamEditor
         schema={schema ?? codexSchema}
         defaults={defaults ?? { model_reasoning_effort: "medium", model_reasoning_summary: "auto", dryRun: false }}
@@ -120,7 +128,7 @@ const HarnessParamEditorStory = (props: {
         overrides={overrides}
         onOverridesChange={setOverrides}
       />
-    </Box>
+    </div>
   );
 };
 const meta: CanvasMeta<typeof HarnessParamEditorStory> = {
@@ -169,9 +177,9 @@ const Narrow: Story = {
   id: "components-param-editor-harness-run-options--narrow",
   decorators: [
     (Story) => (
-      <Box w="240px">
+      <div style={{ width: "240px" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };
@@ -192,7 +200,7 @@ const InsideDialog: Story = {
                 <Dialog.Title>Run attempt</Dialog.Title>
               </Dialog.Header>
               <Dialog.Body>
-                <Stack gap="0">
+                <div className="pstdio-stack" style={{ gap: 0 }}>
                   <ParamEditor
                     params={runAttemptSelections}
                     defaultValues={{
@@ -204,7 +212,7 @@ const InsideDialog: Story = {
                   />
                   <Story />
                   <ParamEditor params={[runAttemptMode]} defaultValues={{ mode: "worktree" }} />
-                </Stack>
+                </div>
               </Dialog.Body>
             </Dialog.Content>
           </Dialog.Positioner>

@@ -1,4 +1,4 @@
-import { Box, chakra, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { chakra, IconButton, Text } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { ExampleIcon } from "../icon";
 import type { ExampleViewInput } from "../view-context";
@@ -23,13 +23,42 @@ export const KilnViewport = (props: { input: ExampleViewInput }) => {
   useEffect(() => scene.current?.setWireframe(wireframe), [wireframe]);
 
   return (
-    <Stack h="full" overflow="hidden" gap="0" bg="bg.subtle">
-      <HStack h="10" flexShrink={0} px="md" justify="space-between" borderBottomWidth="1px" borderColor="border.subtle">
-        <HStack gap="xs" color="fg.muted">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        overflow: "hidden",
+        gap: 0,
+        backgroundColor: "var(--pstdio-surface-subtle)",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          height: "calc(var(--ui-spacing) * 10)",
+          flexShrink: "0",
+          paddingInline: "var(--pstdio-space-xl)",
+          justifyContent: "space-between",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--pstdio-space-md)",
+            color: "var(--ui-muted-foreground)",
+          }}
+        >
           <ExampleIcon name="Orbit" size={14} />
           <Text textStyle="paragraph/XS/medium">Perspective</Text>
-        </HStack>
-        <HStack gap="2xs">
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)" }}>
           <IconButton
             aria-label="Toggle viewport grid"
             aria-pressed={grid}
@@ -48,13 +77,21 @@ export const KilnViewport = (props: { input: ExampleViewInput }) => {
           >
             <ExampleIcon name="Box" />
           </IconButton>
-          <Box h="4" mx="xs" borderLeftWidth="1px" borderColor="border.subtle" />
+          <div
+            style={{
+              height: "calc(var(--ui-spacing) * 4)",
+              marginInline: "var(--pstdio-space-md)",
+              borderLeftWidth: "1px",
+              borderLeftStyle: "solid",
+              borderColor: "var(--pstdio-border-subtle)",
+            }}
+          />
           <IconButton aria-label="Reset view" size="xs" variant="ghost" onClick={() => scene.current?.resetView()}>
             <ExampleIcon name="Scan" />
           </IconButton>
-        </HStack>
-      </HStack>
-      <Box position="relative" flex="1" minH="0">
+        </div>
+      </div>
+      <div style={{ position: "relative", flex: "1", minHeight: 0 }}>
         <chakra.canvas
           ref={canvas}
           display="block"
@@ -63,7 +100,7 @@ export const KilnViewport = (props: { input: ExampleViewInput }) => {
           tabIndex={0}
           aria-label="3D scene. Drag to orbit, scroll to zoom. Select objects here or in the scene collection."
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };

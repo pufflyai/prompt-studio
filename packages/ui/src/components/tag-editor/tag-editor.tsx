@@ -86,7 +86,7 @@ const ColumnHeaders = (props: ColumnHeadersProps) => {
           {actionsLabel}
         </Text>
       ) : null}
-      <Flex width="tag-editor-trailing" flexShrink="0" />
+      <div className="pstdio-flex" style={{ width: "1.625rem", flexShrink: "0" }} />
     </Flex>
   );
 };
@@ -107,14 +107,18 @@ const DefaultValueSelect = (props: DefaultValueSelectProps) => {
   const current = values.find((value) => value.isDefault);
 
   return (
-    <Flex
-      alignItems="center"
-      gap="sm"
-      paddingInline="xs"
-      paddingBlock="xs"
-      bg="bg.subtle"
-      borderTopWidth="1px"
-      borderColor="border.subtle"
+    <div
+      className="pstdio-flex"
+      style={{
+        alignItems: "center",
+        gap: "var(--pstdio-space-lg)",
+        paddingInline: "var(--pstdio-space-md)",
+        paddingBlock: "var(--pstdio-space-md)",
+        backgroundColor: "var(--pstdio-surface-subtle)",
+        borderTopWidth: "1px",
+        borderTopStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+      }}
     >
       <Text textStyle="paragraph/S/regular" color="fg.muted">
         {label}
@@ -144,7 +148,7 @@ const DefaultValueSelect = (props: DefaultValueSelectProps) => {
           </Menu.Content>
         </Menu.Positioner>
       </Menu.Root>
-    </Flex>
+    </div>
   );
 };
 
@@ -225,10 +229,10 @@ export const TagEditor = (props: TagEditorProps) => {
 
   return (
     <>
-      <Stack gap="2xs">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         {title || headerActions ? (
           <Flex minHeight="tag-editor-row" alignItems="center" justifyContent="space-between" gap="xs">
-            <Stack gap="3xs" minWidth="0">
+            <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-2xs)", minWidth: 0 }}>
               {title ? (
                 <TagEditorTitle
                   title={title}
@@ -242,7 +246,7 @@ export const TagEditor = (props: TagEditorProps) => {
                   {description}
                 </Text>
               ) : null}
-            </Stack>
+            </div>
             {headerActions}
           </Flex>
         ) : null}
@@ -301,7 +305,7 @@ export const TagEditor = (props: TagEditorProps) => {
             />
           ) : null}
         </Stack>
-      </Stack>
+      </div>
 
       <DeleteConfirmationModal
         open={Boolean(valueToDelete)}

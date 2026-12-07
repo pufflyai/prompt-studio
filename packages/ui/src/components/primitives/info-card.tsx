@@ -1,4 +1,4 @@
-import { HStack, Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 
 export interface InfoCardProps {
@@ -20,41 +20,47 @@ export const InfoCard = (props: InfoCardProps) => {
   })();
 
   return (
-    <Stack gap="xs">
-      <HStack alignItems="flex-start" justifyContent="space-between" gap="md">
-        <Stack flex="1" minW="0">
-          <HStack gap="2">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+      <div
+        className="pstdio-row"
+        style={{ alignItems: "flex-start", justifyContent: "space-between", gap: "var(--pstdio-space-xl)" }}
+      >
+        <div className="pstdio-stack" style={{ flex: "1", minWidth: 0 }}>
+          <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
             {badge}
             <Text textStyle="heading/M">{title}</Text>
-          </HStack>
+          </div>
           <Text textStyle="paragraph/S/regular" color="fg.muted">
             {description}
           </Text>
-        </Stack>
+        </div>
 
         {renderedActions ? (
-          <HStack gap="xs" alignItems="center">
+          <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", alignItems: "center" }}>
             {renderedActions.map((action, index) => (
-              <Stack key={`info-card-action-${index}`} gap="0">
+              <div className="pstdio-stack" key={`info-card-action-${index}`} style={{ gap: 0 }}>
                 {action}
-              </Stack>
+              </div>
             ))}
-          </HStack>
+          </div>
         ) : null}
-      </HStack>
+      </div>
 
       {hasInfoItems ? (
-        <HStack gap="lg" mt="sm" flexWrap="wrap">
+        <div
+          className="pstdio-row"
+          style={{ gap: "var(--pstdio-space-2xl)", marginTop: "var(--pstdio-space-lg)", flexWrap: "wrap" }}
+        >
           {infoItems.map((info, index) => (
-            <Stack key={`info-item-${index}`} gap="2px">
+            <div className="pstdio-stack" key={`info-item-${index}`} style={{ gap: "2px" }}>
               <Text textStyle="label/S/medium" color="fg.muted">
                 {info.label}
               </Text>
               {typeof info.value === "string" ? <Text textStyle="paragraph/S/regular">{info.value}</Text> : info.value}
-            </Stack>
+            </div>
           ))}
-        </HStack>
+        </div>
       ) : null}
-    </Stack>
+    </div>
   );
 };

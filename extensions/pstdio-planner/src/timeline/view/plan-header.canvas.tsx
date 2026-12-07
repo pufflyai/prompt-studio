@@ -1,4 +1,4 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Header } from "@pstdio/ui";
 import type { CollectionViewsSource } from "@pstdio/ui/collection-view";
@@ -49,7 +49,7 @@ function HeaderStory(props: { filtered?: boolean; running?: boolean; obsoletePro
     onSetDefaultView: async (id) => setDefaultViewId(id ?? "all"),
   };
   return (
-    <Box minW="0" w="full">
+    <div style={{ minWidth: 0, width: "100%" }}>
       <Header>
         <Text flex="1" textStyle="label/S/medium">
           Project Timeline
@@ -64,7 +64,7 @@ function HeaderStory(props: { filtered?: boolean; running?: boolean; obsoletePro
           t={(_key, fallback) => fallback ?? _key}
         />
       </Header>
-      <Flex direction="column">
+      <div style={{ display: "flex", flexDirection: "column" }}>
         <PlanHeader
           data={{
             rows: [
@@ -94,8 +94,8 @@ function HeaderStory(props: { filtered?: boolean; running?: boolean; obsoletePro
           onSearchChange={setSearch}
           resultLabel="2 of 2"
         />
-      </Flex>
-    </Box>
+      </div>
+    </div>
   );
 }
 const meta: CanvasMeta<typeof HeaderStory> = {

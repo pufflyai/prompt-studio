@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { Diff } from "./diff-card";
 import { DiffViewer } from "./lazy-diff";
@@ -35,11 +34,11 @@ const meta: CanvasMeta<typeof DiffViewer> = {
   component: DiffViewer,
   fullscreen: true,
   render: () => (
-    <Box h="100vh" w="100vw" minH="0" display="flex" overflow="hidden">
-      <Box flex="1" minH="0" minW="0" display="flex">
+    <div style={{ height: "100vh", width: "100vw", minHeight: 0, display: "flex", overflow: "hidden" }}>
+      <div style={{ flex: "1", minHeight: 0, minWidth: 0, display: "flex" }}>
         <DiffViewer diffs={scrollDiffs} changedFilePaths={changedFilePaths} defaultSelectedPath={changedFilePaths[0]} />
-      </Box>
-    </Box>
+      </div>
+    </div>
   ),
 };
 export default meta;

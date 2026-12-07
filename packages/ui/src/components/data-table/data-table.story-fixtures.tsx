@@ -1,4 +1,4 @@
-import { Badge, HStack } from "@chakra-ui/react";
+import { Badge } from "@chakra-ui/react";
 import type { RowData } from "./types";
 
 const vendors = ["Northwind Traders", "Fabrikam Logistics", "Contoso Supplies", "Adventure Works"];
@@ -24,13 +24,13 @@ const statusCell = (label: string, colorPalette: string) => ({
 
 const tagCell = (labels: string[]) => ({
   display: (
-    <HStack gap="2xs" flexWrap="wrap">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", flexWrap: "wrap" }}>
       {labels.map((label) => (
         <Badge key={label} variant="outline" colorPalette="gray" textStyle="label/XS/medium">
           {label}
         </Badge>
       ))}
-    </HStack>
+    </div>
   ),
   sortValue: labels.join(", "),
 });

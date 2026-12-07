@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, Button, useSlotRecipe } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -32,25 +32,25 @@ const SurfaceFeedback = () => {
   const [active, setActive] = useState(true);
   const status = useSlotRecipe({ key: "statusBar" })();
   return (
-    <Stack gap="md">
-      <Text>
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+      <p>
         Existing panels show an outline only when targeted. Panel alignment and insertion marks stay compact and
         borderless. Widgets and bubble alignment use matching 6px dots, the same thickness as panel drop indicators.
         Drop areas keep their original size and share the floating-panel drop colors.
-      </Text>
+      </p>
       <Button onClick={() => setActive((value) => !value)}>{active ? "Show idle" : "Show active"}</Button>
-      <HStack gap="lg" align="start">
-        <Stack>
-          <Text>Drop onto an existing panel</Text>
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-2xl)", alignItems: "start" }}>
+        <div className="pstdio-stack">
+          <p>Drop onto an existing panel</p>
           <Box position="relative" boxSize="24" layerStyle={active ? "tabDropZone" : undefined} />
-          <Text>Widget landing</Text>
+          <p>Widget landing</p>
           <Box
             position="relative"
             boxSize="24"
             layerStyle="widgetDropIndicator"
             data-drop-active={active || undefined}
           />
-          <Text>Panel edge</Text>
+          <p>Panel edge</p>
           <Box
             position="relative"
             w="3"
@@ -59,29 +59,41 @@ const SurfaceFeedback = () => {
             layerStyle="panelDropZone"
             data-drop-active={active || undefined}
           />
-        </Stack>
-        <Stack>
-          <Text>Floating panel</Text>
+        </div>
+        <div className="pstdio-stack">
+          <p>Floating panel</p>
           <Box layerStyle="panelSnapIndicator" data-drop-active={active || undefined} />
-          <Text>Bubble</Text>
+          <p>Bubble</p>
           <Box layerStyle="panelSnapIndicator" data-drop-surface="bubble" data-drop-active={active || undefined} />
-        </Stack>
-        <Stack>
-          <Text>Status widget</Text>
-          <Box position="relative" w="24" h="12">
+        </div>
+        <div className="pstdio-stack">
+          <p>Status widget</p>
+          <div
+            style={{
+              position: "relative",
+              width: "calc(var(--ui-spacing) * 24)",
+              height: "calc(var(--ui-spacing) * 12)",
+            }}
+          >
             <Box css={status.placeholder} w="full" />
-          </Box>
-          <Text>List insertion</Text>
-          <Box position="relative" w="24" h="6">
+          </div>
+          <p>List insertion</p>
+          <div
+            style={{
+              position: "relative",
+              width: "calc(var(--ui-spacing) * 24)",
+              height: "calc(var(--ui-spacing) * 6)",
+            }}
+          >
             <DropIndicator orientation="horizontal" bottom="0" />
-          </Box>
-          <Text>Selected row</Text>
+          </div>
+          <p>Selected row</p>
           <Box layerStyle={active ? "dropTarget" : undefined}>
             <ListRow id="drop-preview" label="Drop into this row" isSelected />
           </Box>
-        </Stack>
-      </HStack>
-    </Stack>
+        </div>
+      </div>
+    </div>
   );
 };
 const Surfaces: Story = { id: "components-drop-indicator--surfaces", render: SurfaceFeedback };

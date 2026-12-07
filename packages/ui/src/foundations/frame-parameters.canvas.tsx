@@ -1,4 +1,4 @@
-import { Input, Stack, Text } from "@chakra-ui/react";
+import { Input } from "@chakra-ui/react";
 import type { CanvasControls } from "@pstdio/canvas";
 
 interface ExampleProps {
@@ -8,10 +8,10 @@ interface ExampleProps {
   time: number;
 }
 const Example = (props: ExampleProps) => (
-  <Stack p="md">
+  <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-xl)" }}>
     <Input aria-label="Frame draft" placeholder="Try a draft" />
-    <Text data-parameters-preview>{JSON.stringify(props)}</Text>
-  </Stack>
+    <p data-parameters-preview>{JSON.stringify(props)}</p>
+  </div>
 );
 export default {
   title: "Extensions/UI Canvas/Frame parameters",

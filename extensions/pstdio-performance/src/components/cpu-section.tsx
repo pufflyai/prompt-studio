@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, IconButton, Stack, Text } from "@chakra-ui/react";
 import type { PerformanceSnapshot } from "@pstdio/sdk/extensions";
 import { AlertMessage, Tooltip } from "@pstdio/ui";
 import { AppWindow, ChevronDown, ChevronUp, Layers, Pause, Play, Puzzle } from "lucide-react";
@@ -38,7 +38,16 @@ const CpuRow = (props: CpuRowProps) => {
   const { t } = useTranslations();
   const busy = cpuPercent !== null && cpuPercent >= BUSY_CPU_PERCENT;
   return (
-    <HStack gap="xs" paddingY="2xs" data-testid="performance-cpu-row" data-key={rowKey}>
+    <div
+      data-testid="performance-cpu-row"
+      data-key={rowKey}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--pstdio-space-md)",
+        paddingBlock: "var(--pstdio-space-xs)",
+      }}
+    >
       <Box
         bg="bg.muted"
         borderRadius="xs"
@@ -52,14 +61,14 @@ const CpuRow = (props: CpuRowProps) => {
       >
         <RowIcon icon={icon} />
       </Box>
-      <Stack gap="0" flex="1" minW="0">
+      <div style={{ display: "flex", flexDirection: "column", gap: 0, flex: "1", minWidth: 0 }}>
         <Text textStyle="label/S/regular" color={paused ? "fg.muted" : undefined} truncate>
           {name}
         </Text>
         <Text textStyle="label/2XS" color="fg.subtle" truncate>
           {detail}
         </Text>
-      </Stack>
+      </div>
       {cpuPercent !== null ? (
         <Text textStyle="mono/XS" color={busy ? "fg.warning" : "fg.muted"} data-testid="performance-cpu-value">
           {formatCpu(cpuPercent)}
@@ -90,8 +99,10 @@ const CpuRow = (props: CpuRowProps) => {
           </IconButton>
         </Tooltip>
       ) : null}
-      {!onPause && !onResume ? <Box boxSize="6" flexShrink={0} /> : null}
-    </HStack>
+      {!onPause && !onResume ? (
+        <div style={{ width: "calc(var(--ui-spacing) * 6)", height: "calc(var(--ui-spacing) * 6)", flexShrink: "0" }} />
+      ) : null}
+    </div>
   );
 };
 

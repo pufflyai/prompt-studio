@@ -16,7 +16,7 @@ export const GalleryFrame = (props: GalleryFrameProps) => {
   const { kicker, title, summary, children } = props;
 
   return (
-    <Box maxWidth="1480px" marginInline="auto" padding="lg">
+    <div style={{ maxWidth: "1480px", marginInline: "auto", padding: "var(--pstdio-space-2xl)" }}>
       <Stack gap="xs" maxWidth="3xl" marginBottom="lg">
         <Text textStyle="label/XS/medium" textTransform="uppercase" letterSpacing="wider" color="fg.accent">
           {kicker}
@@ -26,8 +26,10 @@ export const GalleryFrame = (props: GalleryFrameProps) => {
           {summary}
         </Text>
       </Stack>
-      <Stack gap="xl">{children}</Stack>
-    </Box>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-3xl)" }}>
+        {children}
+      </div>
+    </div>
   );
 };
 
@@ -41,19 +43,19 @@ export const GallerySection = (props: GallerySectionProps) => {
   const { title, description, children } = props;
 
   return (
-    <Stack gap="md">
-      <Stack gap="3xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-2xs)" }}>
         <Text textStyle="heading/S/medium">{title}</Text>
         {description ? (
           <Text textStyle="paragraph/S/regular" color="fg.muted">
             {description}
           </Text>
         ) : null}
-      </Stack>
+      </div>
       <SimpleGrid gap="md" minChildWidth="280px">
         {children}
       </SimpleGrid>
-    </Stack>
+    </div>
   );
 };
 
@@ -76,10 +78,10 @@ export const GalleryCard = (props: GalleryCardProps) => {
       padding="md"
       {...rest}
     >
-      <Stack gap="2xs">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <Text textStyle="label/M/medium">{title}</Text>
         {names?.length ? (
-          <Box display="flex" flexWrap="wrap" gap="2xs">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--pstdio-space-xs)" }}>
             {names.map((name) => (
               <Box
                 key={name}
@@ -96,10 +98,12 @@ export const GalleryCard = (props: GalleryCardProps) => {
                 {name}
               </Box>
             ))}
-          </Box>
+          </div>
         ) : null}
-      </Stack>
-      <Stack gap="sm">{children}</Stack>
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+        {children}
+      </div>
     </Stack>
   );
 };

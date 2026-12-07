@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Icon, Text } from "@chakra-ui/react";
+import { Badge, Button, Icon } from "@chakra-ui/react";
 import { MoreHorizontal, PlayIcon, Settings, ShieldCheck, Sparkles } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { ListRow } from "@/components/list-row/list-row";
@@ -13,9 +13,9 @@ const meta = {
   component: InfoCard,
   decorators: [
     (Story: StoryFn) => (
-      <Box padding="sm" background="bg">
+      <div style={{ padding: "var(--pstdio-space-lg)", background: "var(--ui-background)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {
@@ -34,9 +34,9 @@ export default {
 const Default = {
   id: "components-data-display-info-card--default",
   render: (args: InfoCardArgs) => (
-    <Box maxWidth="520px">
+    <div style={{ maxWidth: "520px" }}>
       <InfoCard {...args} />
-    </Box>
+    </div>
   ),
 };
 const WithActions = {
@@ -44,10 +44,10 @@ const WithActions = {
   render: (args: InfoCardArgs) => {
     const actions = [
       <Button key="run" size="md" variant="primary">
-        <HStack gap="2px">
+        <div className="pstdio-row" style={{ gap: "2px" }}>
           <Icon as={PlayIcon} boxSize="18px" />
-          <Text>Run</Text>
-        </HStack>
+          <p>Run</p>
+        </div>
       </Button>,
       <Menu.Root key="options">
         <Menu.Trigger asChild>
@@ -90,9 +90,9 @@ const WithActions = {
       </Menu.Root>,
     ];
     return (
-      <Box maxWidth="520px">
+      <div style={{ maxWidth: "520px" }}>
         <InfoCard {...args} actions={actions} />
-      </Box>
+      </div>
     );
   },
 };
@@ -106,9 +106,9 @@ const WithBadge = {
     ),
   },
   render: (args: InfoCardArgs) => (
-    <Box maxWidth="520px">
+    <div style={{ maxWidth: "520px" }}>
       <InfoCard {...args} />
-    </Box>
+    </div>
   ),
 };
 const LongCopy = {
@@ -123,9 +123,9 @@ const LongCopy = {
     ],
   },
   render: (args: InfoCardArgs) => (
-    <Box maxWidth="520px">
+    <div style={{ maxWidth: "520px" }}>
       <InfoCard {...args} />
-    </Box>
+    </div>
   ),
 };
 

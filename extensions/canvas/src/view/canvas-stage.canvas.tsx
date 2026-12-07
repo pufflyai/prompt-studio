@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { useState } from "react";
 import type { CanvasDefinition } from "../canvas-model";
 import { createCanvasRuntime } from "../controller/runtime";
@@ -23,9 +22,9 @@ const Example = (props: ExampleProps) => {
     return runtime;
   });
   return (
-    <Box w="full" h="full" minH="0">
+    <div style={{ width: "100%", height: "100%", minHeight: 0 }}>
       <CanvasStage canvas={canvas} runtime={runtime} />
-    </Box>
+    </div>
   );
 };
 export default { title: "Extensions/UI Canvas/Workspace", fullscreen: true };

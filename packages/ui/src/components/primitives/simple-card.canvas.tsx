@@ -1,4 +1,4 @@
-import { HStack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Terminal } from "lucide-react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -27,10 +27,10 @@ const Action: Story = {
     <SimpleCard variant="action" asChild>
       <button type="button">
         <SimpleCardBody>
-          <HStack gap="xs">
+          <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
             <Terminal size={14} />
             <Text textStyle="label/M/regular">Terminal</Text>
-          </HStack>
+          </div>
         </SimpleCardBody>
       </button>
     </SimpleCard>

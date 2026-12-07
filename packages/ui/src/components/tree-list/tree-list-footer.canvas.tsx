@@ -1,4 +1,3 @@
-import { Box, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { TreeList } from "./tree-list";
 
@@ -27,12 +26,12 @@ export const PinnedFooter: Story = {
   },
   decorators: [
     (Story) => (
-      <Stack h="lg" w="xs" gap="0" data-testid="footer-container">
-        <Box flex="1">
-          <Text p="xs">Project navigation</Text>
-        </Box>
+      <div className="pstdio-stack" data-testid="footer-container" style={{ height: "32rem", width: "20rem", gap: 0 }}>
+        <div style={{ flex: "1" }}>
+          <p style={{ padding: "var(--pstdio-space-md)" }}>Project navigation</p>
+        </div>
         <Story />
-      </Stack>
+      </div>
     ),
   ],
 };

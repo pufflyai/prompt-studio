@@ -1,9 +1,10 @@
-import { Icon } from "@chakra-ui/react";
+import { Tooltip as SdkTooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { type ReactElement, useId } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import { tooltipOpenDelay } from "@/components/primitives/tooltip";
-import { ScopedTooltip as ChakraTooltip } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { TooltipPresence } from "@/utils/tooltip-presence";
+import { useUiPortalContainer } from "@/utils/ui-scope";
+import { useScopedOpen } from "@/utils/use-scoped-open";
 import type { ListRowItem } from "./list-row.types";
 import { ListRowMenu } from "./list-row-menu";
 
@@ -15,7 +16,7 @@ export const createResourceContextActions = (
     label: entry.label,
     commandId: entry.commandId,
     group: entry.group,
-    icon: typeof entry.icon === "function" ? <Icon as={entry.icon} boxSize="16px" /> : entry.icon,
+    icon: typeof entry.icon === "function" ? <entry.icon size={16} /> : entry.icon,
     endContent: entry.endContent,
     isDisabled: entry.disabled,
     separatorBefore: entry.separatorBefore,
@@ -54,9 +55,7 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
   // their handlers to the row. The row keeps its own id when the props merge, so the tooltip finds it by that id.
   const triggerId = (children.props as { id?: string }).id ?? generatedTriggerId;
   const trigger = item.tooltip ? (
-    <ChakraTooltip.Trigger asChild id={triggerId}>
-      {children}
-    </ChakraTooltip.Trigger>
+    <TooltipTrigger id={triggerId} render={children} />
   ) : (
     children
   );
@@ -68,14 +67,19 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
     );
   if (!item.tooltip) return row;
 
-  return (
-    <ChakraTooltip.Root openDelay={tooltipOpenDelay} closeDelay={100} ids={{ trigger: triggerId }}>
-      {row}
-      <Portal>
-        <ChakraTooltip.Positioner>
-          <ChakraTooltip.Content>{item.tooltip}</ChakraTooltip.Content>
-        </ChakraTooltip.Positioner>
-      </Portal>
-    </ChakraTooltip.Root>
-  );
+  return <RowTooltip content={item.tooltip}>{row}</RowTooltip>;
 };
+
+function RowTooltip({children, content}: {children: ReactElement; content: ListRowItem["tooltip"]}) {
+  const container = useUiPortalContainer();
+  const scoped = useScopedOpen<{open?: boolean; onOpenChange?: (details: {open:boolean}) => void}>({});
+  return (
+    <TooltipPresence value={true}>
+      <SdkTooltip container={container} type="description" delay={tooltipOpenDelay} closeDelay={100}
+        open={scoped.open} onOpenChange={(open) => scoped.onOpenChange?.({open})}>
+        {children}
+        <TooltipContent className="pstdio-tooltip">{content}</TooltipContent>
+      </SdkTooltip>
+    </TooltipPresence>
+  );
+}

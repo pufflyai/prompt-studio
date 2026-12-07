@@ -1,4 +1,4 @@
-import { Box, HStack, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
@@ -94,24 +94,24 @@ const panelProps = {
 export const TurnBoundaries: Story = {
   id: "patterns-chat-message-actions--turn-boundaries",
   render: () => (
-    <HStack alignItems="flex-start" gap="md">
-      <Box data-message-action-example="completed" width="480px">
+    <div className="pstdio-row" style={{ alignItems: "flex-start", gap: "var(--pstdio-space-xl)" }}>
+      <div data-message-action-example="completed" style={{ width: "480px" }}>
         <Text textStyle="label/S/medium" mb="xs">
           Completed turn
         </Text>
         <Box height="480px" borderWidth="1px" borderRadius="md" overflow="hidden">
           <ChatPanel {...panelProps} messages={completedTurnMessages} />
         </Box>
-      </Box>
-      <Box data-message-action-example="incomplete" width="480px">
+      </div>
+      <div data-message-action-example="incomplete" style={{ width: "480px" }}>
         <Text textStyle="label/S/medium" mb="xs">
           Incomplete turn
         </Text>
         <Box height="480px" borderWidth="1px" borderRadius="md" overflow="hidden">
           <ChatPanel {...panelProps} messages={incompleteTurnMessages} streaming />
         </Box>
-      </Box>
-    </HStack>
+      </div>
+    </div>
   ),
 };
 
@@ -120,14 +120,14 @@ export const MessageForkActions: Story = {
   render: function MessageForkExample() {
     const [selected, setSelected] = useState<string>();
     return (
-      <Box width="480px" height="560px">
+      <div style={{ width: "480px", height: "560px" }}>
         <ChatPanel {...panelProps} messages={completedTurnMessages} onForkMessage={setSelected} />
         {selected ? (
           <Text textStyle="label/S/regular" aria-live="polite">
             Fork selected: {selected}
           </Text>
         ) : null}
-      </Box>
+      </div>
     );
   },
 };
@@ -140,7 +140,7 @@ export const ForkWhileStreaming: Story = {
   render: function ForkWhileStreamingExample() {
     const [selected, setSelected] = useState<string>();
     return (
-      <Box height="full">
+      <div style={{ height: "100%" }}>
         <ChatPanel
           {...panelProps}
           messages={[...completedTurnMessages, ...incompleteTurnMessages]}
@@ -148,7 +148,7 @@ export const ForkWhileStreaming: Story = {
           onForkMessage={setSelected}
         />
         {selected ? <Text aria-live="polite">Fork selected: {selected}</Text> : null}
-      </Box>
+      </div>
     );
   },
 };

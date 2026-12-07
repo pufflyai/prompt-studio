@@ -1,4 +1,4 @@
-import { Box, HStack, Stack, Text, VStack } from "@chakra-ui/react";
+import { HStack, Stack, Text, VStack } from "@chakra-ui/react";
 import type { ComponentProps } from "react";
 import type { InputGroup, Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorField } from "./param-editor-field";
@@ -109,9 +109,9 @@ export const ParamEditorHorizontal = (props: ParamEditorHorizontalProps) => {
       ) : null}
 
       {richParams.map((param) => (
-        <Box key={param.id} width="full" minW="0">
+        <div key={param.id} style={{ width: "100%", minWidth: 0 }}>
           <ParamEditorField param={param} {...fieldProps} />
-        </Box>
+        </div>
       ))}
 
       {richGroups.map(({ group, params: groupParams }) => (

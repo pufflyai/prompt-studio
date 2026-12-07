@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { CollectionViewBar } from "./collection-view-bar";
 import { Bar } from "./collection-view-bar-story";
@@ -14,12 +13,12 @@ type Story = CanvasFrame;
 export const ManyFilters: Story = {
   id: "patterns-collection-view-filter-row--many-filters",
   render: () => (
-    <Box width="full" maxW="folder-picker-width">
+    <div style={{ width: "100%", maxWidth: "36.5rem" }}>
       <Bar
         storageKey="preview-many-filter-criteria"
         filter={storyFilter}
         editedSorts={[{ attributeId: "score", direction: "desc" }]}
       />
-    </Box>
+    </div>
   ),
 };

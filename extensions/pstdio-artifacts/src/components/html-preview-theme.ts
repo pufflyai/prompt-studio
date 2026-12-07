@@ -1,25 +1,27 @@
 import { nativeScrollbarCss, nativeScrollbarThemeTokens } from "@pstdio/ui/scrollbars";
 
-const themeTokens = {
-  bg: "colors-bg",
-  surface: "colors-bg-muted",
-  fg: "colors-fg",
-  muted: "colors-fg-muted",
-  border: "colors-border",
-  accent: "colors-fg-info",
-  font: "fonts-body",
+const previewThemeTokens = {
+  "--artifact-bg": "--ui-background",
+  "--artifact-surface": "--ui-muted",
+  "--artifact-fg": "--ui-foreground",
+  "--artifact-muted": "--ui-muted-foreground",
+  "--artifact-border": "--ui-border",
+  "--artifact-accent": "--pstdio-fg-info",
+  "--artifact-font": "--ui-font-sans",
 };
 
 export const readPreviewTheme = () => {
   const computed = getComputedStyle(document.documentElement);
   const mode = computed.colorScheme === "dark" ? ("dark" as const) : ("light" as const);
-  const variables = Object.fromEntries(
-    Object.entries({
-      ...Object.fromEntries(Object.entries(themeTokens).map(([name, token]) => [`--artifact-${name}`, token])),
-      ...nativeScrollbarThemeTokens,
-    }).map(([name, token]) => [name, computed.getPropertyValue(`--chakra-${token}`).trim()]),
-  );
-  return { mode, variables };
+  const tokens = Object.entries(previewThemeTokens).map(([name, token]) => [
+    name,
+    computed.getPropertyValue(token).trim(),
+  ]);
+  const scrollbars = Object.entries(nativeScrollbarThemeTokens).map(([name, previousToken]) => [
+    name,
+    computed.getPropertyValue(name).trim() || computed.getPropertyValue(`--chakra-${previousToken}`).trim(),
+  ]);
+  return { mode, variables: Object.fromEntries([...tokens, ...scrollbars]) };
 };
 
 export const postPreviewTheme = (frame: HTMLIFrameElement | null, title: string) => {

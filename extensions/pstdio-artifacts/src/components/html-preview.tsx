@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { useEffect, useRef } from "react";
 import { previewDocument } from "./html-preview-document";
 import { postPreviewTheme } from "./html-preview-theme";
@@ -22,15 +21,21 @@ export const HtmlPreview = (props: HtmlPreviewProps) => {
     return () => observer.disconnect();
   }, [title]);
   return (
-    <Box asChild width="full" height="full" minHeight="0" border="none" bg="bg">
-      <iframe
-        ref={frame}
-        title={title}
-        srcDoc={previewDocument(html)}
-        sandbox="allow-scripts"
-        referrerPolicy="no-referrer"
-        onLoad={() => postPreviewTheme(frame.current, title)}
-      />
-    </Box>
+    <iframe
+      ref={frame}
+      style={{
+        display: "block",
+        width: "100%",
+        height: "100%",
+        minHeight: 0,
+        border: 0,
+        background: "var(--ui-background)",
+      }}
+      title={title}
+      srcDoc={previewDocument(html)}
+      sandbox="allow-scripts"
+      referrerPolicy="no-referrer"
+      onLoad={() => postPreviewTheme(frame.current, title)}
+    />
   );
 };

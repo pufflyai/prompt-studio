@@ -1,4 +1,4 @@
-import { Badge, HStack, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Badge, SimpleGrid, Text } from "@chakra-ui/react";
 import { MarkdownPreview } from "@pstdio/ui/rich-text";
 import { BookAcceptance } from "./book-acceptance";
 import type { Rule } from "./book-model";
@@ -13,7 +13,18 @@ interface VersionProps {
 function RuleVersion(props: VersionProps) {
   const { label, rule, onOpen } = props;
   return (
-    <Stack gap="sm" p="md" borderWidth="1px" borderColor="border.subtle" minW="0">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--pstdio-space-lg)",
+        padding: "var(--pstdio-space-xl)",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+        minWidth: 0,
+      }}
+    >
       <Text textStyle="label/S/medium" color="fg.muted">
         {label}
       </Text>
@@ -24,20 +35,20 @@ function RuleVersion(props: VersionProps) {
             {rule.ref}
           </Text>
           <MarkdownPreview defaultState={rule.statement} isEditable={false} fullWidth />
-          {rule.rationale && <Text>{rule.rationale}</Text>}
+          {rule.rationale && <p>{rule.rationale}</p>}
           <BookAcceptance conditions={rule.acceptance} />
-          <HStack flexWrap="wrap" gap="xs">
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "var(--pstdio-space-md)" }}>
             {[...rule.governing, ...rule.related].map((ref) => (
               <RuleTag key={ref} reference={ref} onOpen={onOpen} />
             ))}
-          </HStack>
+          </div>
         </>
       ) : (
         <Text color="fg.muted" textStyle="paragraph/S/regular">
           No requirement in this version.
         </Text>
       )}
-    </Stack>
+    </div>
   );
 }
 
@@ -50,11 +61,11 @@ export function BookOperation(props: OperationProps) {
   const { operation, current, onOpen } = props;
   const stale = operation.before && !sameRule(operation.before, current);
   return (
-    <Stack gap="sm">
-      <HStack gap="sm">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)" }}>
         <Badge>{operation.type}</Badge>
         <Text textStyle="label/S/medium">{operation.after?.ref ?? operation.before?.ref}</Text>
-      </HStack>
+      </div>
       <SimpleGrid columns={{ base: 1, md: 2 }} gap="sm">
         <RuleVersion label="Draft baseline" rule={operation.before} onOpen={onOpen} />
         <RuleVersion label="Proposed" rule={operation.after} onOpen={onOpen} />
@@ -62,6 +73,6 @@ export function BookOperation(props: OperationProps) {
       {stale && (
         <RuleVersion label="Current working branch · comparison changed" rule={current ?? null} onOpen={onOpen} />
       )}
-    </Stack>
+    </div>
   );
 }

@@ -23,13 +23,7 @@ export const SearchableActionMenu = (props: SearchableActionMenuProps) => {
   return (
     <SearchableMenu
       trigger={
-        <ActionIconButton
-          tooltip={action.tooltip ?? action.label}
-          variant="ghost"
-          size="2xs"
-          aria-label={action.label}
-          disabled={action.disabled}
-        >
+        <ActionIconButton tooltip={action.tooltip ?? action.label} aria-label={action.label} disabled={action.disabled}>
           {action.icon}
         </ActionIconButton>
       }

@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { KanbanRenderer } from "./kanban-renderer";
@@ -45,7 +44,7 @@ const DraggingBoard = (props: { grouped?: boolean; ungrouped?: boolean }) => {
   const { grouped = false, ungrouped = false } = props;
   const [rows, setRows] = useState(initialRows);
   return (
-    <Box p="sm" height="560px">
+    <div style={{ padding: "var(--pstdio-space-lg)", height: "560px" }}>
       <KanbanRenderer
         rows={rows}
         attributes={attributes}
@@ -63,7 +62,7 @@ const DraggingBoard = (props: { grouped?: boolean; ungrouped?: boolean }) => {
           )
         }
       />
-    </Box>
+    </div>
   );
 };
 export const MissingAndUnknownStatus: Story = {

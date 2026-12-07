@@ -1,4 +1,4 @@
-import { HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Input, Stack, Text } from "@chakra-ui/react";
 import {
   AlertMessage,
   DeleteConfirmationModal,
@@ -12,10 +12,10 @@ import { Button } from "../components/themed-primitives";
 import { CloudIcon, type CloudIconName } from "./cloud-icon";
 
 const SectionTitle = (props: { icon: CloudIconName; children: ReactNode }) => (
-  <HStack gap="xs">
+  <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
     <CloudIcon name={props.icon} />
     <Text textStyle="label/M/medium">{props.children}</Text>
-  </HStack>
+  </div>
 );
 
 interface DeviceRowProps {
@@ -30,18 +30,20 @@ const DeviceRow = (props: DeviceRowProps) => {
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(name);
   return (
-    <HStack gap="sm" justify="space-between">
+    <div
+      style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)", justifyContent: "space-between" }}
+    >
       <CloudIcon name={current ? "laptop" : "monitor"} />
-      <Stack gap="2xs" flex="1" minW="0">
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)", flex: "1", minWidth: 0 }}>
         {renaming ? (
           <Input size="sm" aria-label="Device name" value={draft} onChange={(event) => setDraft(event.target.value)} />
         ) : (
-          <Text>{name}</Text>
+          <p>{name}</p>
         )}
         <Text textStyle="label/S/regular" color="fg.muted">
           {current ? "This device" : "Online"}
         </Text>
-      </Stack>
+      </div>
       <Button
         size="sm"
         variant="ghost"
@@ -57,7 +59,7 @@ const DeviceRow = (props: DeviceRowProps) => {
         <CloudIcon name="trash-2" />
         Remove
       </Button>
-    </HStack>
+    </div>
   );
 };
 
@@ -82,41 +84,55 @@ const CloudSettings = (props: CloudSettingsProps) => {
         <Stack gap="md" px="lg" pb="lg" maxW="3xl" w="full" mx="auto">
           <SimpleCard>
             <SimpleCardBody>
-              <Stack gap="sm">
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
                 <SectionTitle icon="user-round">Account</SectionTitle>
-                <HStack justify="space-between">
-                  <Stack gap="2xs">
-                    <Text>{signedIn ? "Alex Morgan" : "Not signed in"}</Text>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "var(--pstdio-space-md, 0.5rem)",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
+                    <p>{signedIn ? "Alex Morgan" : "Not signed in"}</p>
                     {signedIn && (
                       <Text textStyle="paragraph/S/regular" color="fg.muted">
                         alex@example.test
                       </Text>
                     )}
-                  </Stack>
+                  </div>
                   <Button size="sm" variant="outline" onClick={() => setSignedIn(!signedIn)}>
                     <CloudIcon name={signedIn ? "log-out" : "user-round-key"} />
                     {signedIn ? "Sign out" : "Sign in"}
                   </Button>
-                </HStack>
-              </Stack>
+                </div>
+              </div>
             </SimpleCardBody>
           </SimpleCard>
           <SimpleCard>
             <SimpleCardBody>
-              <Stack gap="sm">
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
                 <SectionTitle icon="shield-check">Cloud access</SectionTitle>
-                <HStack gap="xs" color="fg.muted">
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "var(--pstdio-space-md)",
+                    color: "var(--ui-muted-foreground)",
+                  }}
+                >
                   <CloudIcon name={earlyAccess ? "circle-check" : "cloud"} />
-                  <Text>{earlyAccess ? "Early access enabled" : "Coming soon"}</Text>
-                </HStack>
-              </Stack>
+                  <p>{earlyAccess ? "Early access enabled" : "Coming soon"}</p>
+                </div>
+              </div>
             </SimpleCardBody>
           </SimpleCard>
           {earlyAccess && signedIn && (
             <>
               <SimpleCard>
                 <SimpleCardBody>
-                  <Stack gap="md">
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
                     <SectionTitle icon="monitor">Your devices</SectionTitle>
                     {devices.map((device) => (
                       <DeviceRow
@@ -131,19 +147,33 @@ const CloudSettings = (props: CloudSettingsProps) => {
                         onRemove={() => setDevices((current) => current.filter((entry) => entry.id !== device.id))}
                       />
                     ))}
-                  </Stack>
+                  </div>
                 </SimpleCardBody>
               </SimpleCard>
               <SimpleCard>
                 <SimpleCardBody>
-                  <Stack gap="sm">
-                    <HStack justify="space-between">
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "var(--pstdio-space-md, 0.5rem)",
+                        justifyContent: "space-between",
+                      }}
+                    >
                       <SectionTitle icon="folder">This project</SectionTitle>
-                      <HStack gap="xs" color={local ? "fg.muted" : "fg.success"}>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "var(--pstdio-space-md)",
+                          color: local ? "var(--ui-muted-foreground)" : "var(--pstdio-fg-success)",
+                        }}
+                      >
                         <CloudIcon name={local ? "cloud-off" : "circle-check"} />
-                        <Text>{local ? "Local" : "Synced"}</Text>
-                      </HStack>
-                    </HStack>
+                        <p>{local ? "Local" : "Synced"}</p>
+                      </div>
+                    </div>
                     {local && (
                       <>
                         <Text textStyle="paragraph/S/regular" color="fg.muted">
@@ -155,7 +185,7 @@ const CloudSettings = (props: CloudSettingsProps) => {
                         </Button>
                       </>
                     )}
-                  </Stack>
+                  </div>
                 </SimpleCardBody>
               </SimpleCard>
               {!local && (

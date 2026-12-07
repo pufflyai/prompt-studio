@@ -1,4 +1,4 @@
-import { Box, Flex, Table, useSlotRecipe } from "@chakra-ui/react";
+import { Table, useSlotRecipe } from "@chakra-ui/react";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useEffect, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -140,11 +140,11 @@ export const EditModeDataTable = (props: DataTableProps) => {
   );
 
   return (
-    <Flex direction="column" width="100%" gap="2xs">
+    <div className="pstdio-flex" style={{ flexDirection: "column", width: "100%", gap: "var(--pstdio-space-xs)" }}>
       {toolbarStorageKey ? (
         <DataTableHeader view={view} viewsSource={props.viewsSource} displayControl={rowDisplayControl} />
       ) : null}
-      <Box position="relative" width="100%">
+      <div style={{ position: "relative", width: "100%" }}>
         <ScrollArea
           data-table-scroll-area
           maxWidth="100%"
@@ -229,7 +229,7 @@ export const EditModeDataTable = (props: DataTableProps) => {
             selectedRows={selectedRows}
           />
         ) : null}
-      </Box>
+      </div>
       {pageCount > 1 ? (
         <PaginationFooter
           pageCount={pageCount}
@@ -240,6 +240,6 @@ export const EditModeDataTable = (props: DataTableProps) => {
           onPageSizeChange={changePageSize}
         />
       ) : null}
-    </Flex>
+    </div>
   );
 };

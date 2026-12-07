@@ -1,4 +1,4 @@
-import { Button, HStack, Separator, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Separator, Stack } from "@chakra-ui/react";
 import { useState } from "react";
 import { Activity } from "../activity";
 import { RichMessage } from "../rich-text";
@@ -17,22 +17,22 @@ export const ResourceActivity = () => {
   ]);
   return (
     <Stack layerStyle="markdownEditorInset" gap="md">
-      <HStack>
+      <div className="pstdio-row">
         <Button onClick={() => setSession(!session)}>{session ? "Open ticket" : "Open session"}</Button>
         <Button onClick={() => setError(!error)}>Toggle retrieval error</Button>
         <Button onClick={() => setBody(body ? "" : "First paragraph\n\nSecond paragraph")}>
           Toggle multiline draft
         </Button>
-      </HStack>
+      </div>
       <Stack layerStyle="documentContent" gap="lg">
-        <Text>{session ? "Session conversation" : "Ticket content"}</Text>
+        <p>{session ? "Session conversation" : "Ticket content"}</p>
         {!session && (
           <Activity.Root>
             <Separator />
             <Activity.Header />
             {error && (
               <HStack layerStyle="resourceActivityNotice" role="status">
-                <Text flex="1">Cannot retrieve Activity.</Text>
+                <p style={{ flex: "1" }}>Cannot retrieve Activity.</p>
                 <Button variant="ghost" size="xs" onClick={() => setError(false)}>
                   Retry
                 </Button>

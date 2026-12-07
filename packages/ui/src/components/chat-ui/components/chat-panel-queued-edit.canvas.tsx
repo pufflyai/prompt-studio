@@ -1,4 +1,4 @@
-import { Box, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
@@ -11,8 +11,8 @@ const QueuedEditHost = () => {
     { id: "queued-1", prompt: "Run the validation suite next.", position: 1 },
   ]);
   return (
-    <Box h="32rem" w="full" maxW="40rem" display="flex" flexDirection="column">
-      <Box flex="1" minH="0">
+    <div style={{ height: "32rem", width: "100%", maxWidth: "40rem", display: "flex", flexDirection: "column" }}>
+      <div style={{ flex: "1", minHeight: 0 }}>
         <ChatPanel
           messages={[]}
           streaming
@@ -27,11 +27,11 @@ const QueuedEditHost = () => {
           }
           onQueuedFollowUpRemove={(itemId) => setQueued((items) => items.filter((item) => item.id !== itemId))}
         />
-      </Box>
+      </div>
       <Text textStyle="label/S/regular" color="fg.subtle">
         Stored draft: {draft || "(empty)"}
       </Text>
-    </Box>
+    </div>
   );
 };
 const meta = {

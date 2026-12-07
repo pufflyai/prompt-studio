@@ -1,4 +1,4 @@
-import { Box, chakra, Stack, Text, useRecipe } from "@chakra-ui/react";
+import { Box, chakra, Text, useRecipe } from "@chakra-ui/react";
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -111,20 +111,26 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
         showVerticalScrollbar={false}
         showHorizontalScrollbar={false}
       >
-        <Box position="relative" style={{ height: totalSize, marginTop: Math.max(0, (height - totalSize) / 2) }}>
+        <div
+          style={{ position: "relative", ...{ height: totalSize, marginTop: Math.max(0, (height - totalSize) / 2) } }}
+        >
           {virtualItems.map((item) => {
             const entry = entries[item.index];
             return (
-              <Box key={item.key} data-index={item.index} position="absolute" w="full" style={{ top: item.start }}>
+              <div
+                key={item.key}
+                data-index={item.index}
+                style={{ position: "absolute", width: "100%", ...{ top: item.start } }}
+              >
                 <Tooltip
                   openDelay={0}
                   closeDelay={0}
                   positioning={{ placement: "right" }}
                   content={
-                    <Stack gap="2xs" maxW="xs">
+                    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", maxWidth: "20rem" }}>
                       <Text lineClamp={2}>{entry.prompt}</Text>
                       {entry.reply && <Text lineClamp={3}>{entry.reply}</Text>}
-                    </Stack>
+                    </div>
                   }
                 >
                   <chakra.button
@@ -139,13 +145,13 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
                       onJump(entry.index);
                     }}
                   >
-                    <Box as="span" />
+                    <span />
                   </chakra.button>
                 </Tooltip>
-              </Box>
+              </div>
             );
           })}
-        </Box>
+        </div>
       </ScrollArea>
     </Box>,
     host,

@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ResizableSplitLayout } from "./resizable-split-layout";
@@ -8,7 +8,7 @@ const MotionPanel = (props: { side?: ResizableSplitSide }) => {
   const { side = "right" } = props;
   const [collapsed, setCollapsed] = useState(true);
   return (
-    <Stack h="96" gap="sm">
+    <div className="pstdio-stack" style={{ height: "calc(var(--ui-spacing) * 96)", gap: "var(--pstdio-space-lg)" }}>
       <Button onClick={() => setCollapsed(!collapsed)}>Toggle panel</Button>
       <ResizableSplitLayout
         resizableSide={side}
@@ -18,17 +18,17 @@ const MotionPanel = (props: { side?: ResizableSplitSide }) => {
         minSizePx={120}
         contentMinSizePx={160}
         resizablePanel={
-          <Box h="full" bg="bg.subtle">
-            <Text>Saved size content</Text>
-          </Box>
+          <div style={{ height: "100%", backgroundColor: "var(--pstdio-surface-subtle)" }}>
+            <p>Saved size content</p>
+          </div>
         }
         contentPanel={
-          <Box>
-            <Text>Main content</Text>
-          </Box>
+          <div>
+            <p>Main content</p>
+          </div>
         }
       />
-    </Stack>
+    </div>
   );
 };
 const meta = {

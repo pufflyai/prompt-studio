@@ -1,4 +1,4 @@
-import { Box, Button, Icon, IconButton, Input, Stack, Text, Textarea, useSlotRecipe } from "@chakra-ui/react";
+import { Button, Icon, IconButton, Input, Text, Textarea, useSlotRecipe } from "@chakra-ui/react";
 import { Settings2, Trash2 } from "lucide-react";
 import { useId, useRef } from "react";
 import { DisplayMenuSelect } from "@/components/kanban-renderer/display-menu";
@@ -60,8 +60,11 @@ export function WidgetSettings(props: WidgetSettingsProps) {
           <Popover.Content aria-label="Widget settings" css={styles.settingsPopover}>
             <PopoverHeader icon={<Icon as={Settings2} />} title={<Popover.Title>Widget settings</Popover.Title>} />
             <ScrollArea flex="1" minH="0">
-              <Stack p="md" gap="md">
-                <Stack gap="xs">
+              <div
+                className="pstdio-stack"
+                style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-xl)" }}
+              >
+                <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
                   <Text asChild textStyle="label/S/regular">
                     <label htmlFor={titleId}>Title</label>
                   </Text>
@@ -72,8 +75,8 @@ export function WidgetSettings(props: WidgetSettingsProps) {
                     placeholder={widget.kind === "custom" ? source?.name : undefined}
                     onChange={(event) => onChange({ ...widget, title: event.target.value })}
                   />
-                </Stack>
-                <Stack gap="xs">
+                </div>
+                <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
                   <Text asChild textStyle="label/S/regular">
                     <label htmlFor={descriptionId}>Description</label>
                   </Text>
@@ -85,8 +88,8 @@ export function WidgetSettings(props: WidgetSettingsProps) {
                     }
                     onChange={(event) => onChange({ ...widget, description: event.target.value })}
                   />
-                </Stack>
-                <Stack gap="2xs">
+                </div>
+                <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
                   <DisplayMenuSelect
                     label="Type"
                     value={widget.kind}
@@ -123,21 +126,28 @@ export function WidgetSettings(props: WidgetSettingsProps) {
                       });
                     }}
                   />
-                </Stack>
+                </div>
                 <WidgetColors
                   key={`${widget.kind}:${widget.source}`}
                   widget={widget}
                   source={source}
                   onChange={onChange}
                 />
-              </Stack>
+              </div>
             </ScrollArea>
-            <Box p="sm" borderTopWidth="1px" borderColor="border.subtle">
+            <div
+              style={{
+                padding: "var(--pstdio-space-lg)",
+                borderTopWidth: "1px",
+                borderTopStyle: "solid",
+                borderColor: "var(--pstdio-border-subtle)",
+              }}
+            >
               <Button variant="destructive-ghost" onClick={onRemove}>
                 <Trash2 />
                 Remove widget
               </Button>
-            </Box>
+            </div>
           </Popover.Content>
         </Popover.Positioner>
       </Portal>

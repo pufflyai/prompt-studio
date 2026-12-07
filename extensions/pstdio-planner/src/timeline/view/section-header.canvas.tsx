@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { createWebviewClient, type GuestHost } from "@pstdio/sdk/extensions";
 import { useState } from "react";
@@ -84,7 +83,7 @@ function MilestoneHeaderStory(props: {
     onReview: (id) => setAttention({ id, trigger: document.activeElement as HTMLElement | null }),
   });
   return (
-    <Box maxW="full" w="full" h="40px">
+    <div style={{ maxWidth: "100%", width: "100%", height: "40px" }}>
       <SectionHeader
         entry={sections.find(({ section }) => section.deadline?.id === "preview")!}
         onToggle={() => {}}
@@ -104,7 +103,7 @@ function MilestoneHeaderStory(props: {
           onOpenChat={async () => {}}
         />
       ) : null}
-    </Box>
+    </div>
   );
 }
 const meta: CanvasMeta<typeof MilestoneHeaderStory> = {

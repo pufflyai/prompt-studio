@@ -1,4 +1,4 @@
-import { Box, HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Box, HStack, Icon, IconButton, Text } from "@chakra-ui/react";
 import { closestCenter, DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -29,7 +29,14 @@ export interface DataTableDisplayMenuProps {
 }
 
 const SectionLabel = (props: { children: string; end?: string }) => (
-  <HStack paddingX="xs" paddingTop="xs" paddingBottom="2xs">
+  <div
+    className="pstdio-row"
+    style={{
+      paddingInline: "var(--pstdio-space-md)",
+      paddingTop: "var(--pstdio-space-md)",
+      paddingBottom: "var(--pstdio-space-xs)",
+    }}
+  >
     <Text textStyle="label/XS/medium" color="fg.muted">
       {props.children}
     </Text>
@@ -38,7 +45,7 @@ const SectionLabel = (props: { children: string; end?: string }) => (
         {props.end}
       </Text>
     ) : null}
-  </HStack>
+  </div>
 );
 
 interface SettingSwitchProps {
@@ -49,7 +56,7 @@ interface SettingSwitchProps {
 }
 
 const SettingSwitch = (props: SettingSwitchProps) => (
-  <Box paddingX="xs" paddingY="2xs">
+  <div style={{ paddingInline: "var(--pstdio-space-md)", paddingBlock: "var(--pstdio-space-xs)" }}>
     <Switch
       checked={props.checked}
       inputProps={{ role: "switch" }}
@@ -58,7 +65,7 @@ const SettingSwitch = (props: SettingSwitchProps) => (
       justifyContent="space-between"
       onCheckedChange={(details) => props.onChange(details.checked === true)}
     >
-      <HStack as="span" gap="xs">
+      <span className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
         <Text as="span" textStyle="label/S/regular">
           {props.label}
         </Text>
@@ -67,9 +74,9 @@ const SettingSwitch = (props: SettingSwitchProps) => (
             {props.hint}
           </Text>
         ) : null}
-      </HStack>
+      </span>
     </Switch>
-  </Box>
+  </div>
 );
 
 interface ColumnRowProps {
@@ -215,7 +222,7 @@ export const DataTableDisplayMenu = (props: DataTableDisplayMenuProps) => {
             <ScrollArea maxH="280px" viewportProps={{ overscrollBehavior: "contain" }}>
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={columns.map((column) => column.id)} strategy={verticalListSortingStrategy}>
-                  <Stack gap="1px" padding="2xs">
+                  <div className="pstdio-stack" style={{ gap: "1px", padding: "var(--pstdio-space-xs)" }}>
                     {filteredColumns.map((column) => (
                       <ColumnRow
                         key={column.id}
@@ -224,7 +231,7 @@ export const DataTableDisplayMenu = (props: DataTableDisplayMenuProps) => {
                         onColumnVisibilityChange={onColumnVisibilityChange}
                       />
                     ))}
-                  </Stack>
+                  </div>
                 </SortableContext>
               </DndContext>
             </ScrollArea>

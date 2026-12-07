@@ -95,7 +95,7 @@ export const LongTitles: Story = {
   id: "patterns-chat-tool-invocation-timeline--long-titles",
   description: "Long tool titles stay on one line in narrow chat panels. Expand a row to read its output.",
   render: () => (
-    <Box width="full" maxW="sm">
+    <div style={{ width: "100%", maxWidth: "24rem" }}>
       <ToolInvocationTimeline
         invocations={[
           ...claudeToolInvocations.slice(0, 3),
@@ -119,7 +119,7 @@ export const LongTitles: Story = {
           },
         ]}
       />
-    </Box>
+    </div>
   ),
 };
 export const FromConversationData: Story = {
@@ -174,9 +174,9 @@ export const CommandWithoutOutput: Story = {
     ],
   },
   render: (args) => (
-    <Box width="full" maxW="sm">
+    <div style={{ width: "100%", maxWidth: "24rem" }}>
       <ToolInvocationTimeline {...args} />
-    </Box>
+    </div>
   ),
 };
 const codexApplyPatchInvocations: ToolPart[] = [

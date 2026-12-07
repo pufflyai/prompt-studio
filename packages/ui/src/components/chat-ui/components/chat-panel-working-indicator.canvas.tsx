@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ChatPanel } from "./chat-panel";
 
@@ -6,9 +5,9 @@ const meta: CanvasMeta<typeof ChatPanel> = {
   title: "UI V1/Design system/Patterns/Chat/Chat panel/Working indicator",
   component: ChatPanel,
   render: (args) => (
-    <Box w="xl" h="xl">
+    <div style={{ width: "36rem", height: "36rem" }}>
       <ChatPanel {...args} />
-    </Box>
+    </div>
   ),
   args: {
     conversationKey: "work-timer",

@@ -13,14 +13,14 @@ interface PlanLoadingProps {
 export function PlanLoading(props: PlanLoadingProps) {
   const { t } = props;
   return (
-    <Flex direction="column" h="full" minH="0" minW="0">
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, minWidth: 0 }}>
       <Fieldset.Root disabled border="0" p="0" m="0" minW="0">
         <HostStorageProvider storage={loadingStorage}>
           <PlanHeader data={loadingData} search="" onSearchChange={() => {}} resultLabel="" />
         </HostStorageProvider>
       </Fieldset.Root>
       <PlanLoadingBody t={t} />
-    </Flex>
+    </div>
   );
 }
 
@@ -43,12 +43,21 @@ export function PlanLoadingBody({ t }: PlanLoadingProps) {
       </Stack>
       <Flex aria-hidden="true" flex="1" minW="0" gap="lg">
         {[0, 1, 2].map((column) => (
-          <Stack key={column} flex="1" minW="64" gap="md">
+          <div
+            key={column}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              flex: "1",
+              minWidth: "calc(var(--ui-spacing) * 64)",
+              gap: "var(--pstdio-space-xl)",
+            }}
+          >
             <Skeleton h="4" w="32" borderRadius="xs" />
             {[0, 1, 2].map((row) => (
               <Skeleton key={row} h="28" w="full" borderRadius="xs" />
             ))}
-          </Stack>
+          </div>
         ))}
       </Flex>
     </Flex>

@@ -1,4 +1,4 @@
-import { Badge, Button, HStack, Icon, Text } from "@chakra-ui/react";
+import { Badge, Button, Icon, Text } from "@chakra-ui/react";
 import { FileText } from "lucide-react";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ContentPlaceholder } from "@/components/primitives/content-placeholder";
@@ -14,7 +14,7 @@ export const FeedbackSection = () => {
       <GalleryCard title="Alerts" names={["AlertMessage"]}>
         <AlertMessage status="info" title="Pipeline saved" />
         <AlertMessage status="success" title="Workspace ready">
-          <Text>Everything is configured and ready to go.</Text>
+          <p>Everything is configured and ready to go.</p>
         </AlertMessage>
         <AlertMessage status="warning" title="Merge conflicts detected" />
         <AlertMessage status="error" title="Hook failed" />
@@ -24,10 +24,10 @@ export const FeedbackSection = () => {
           onClose={() => {}}
           endElement={<Button>Retry</Button>}
         >
-          <Text>The server had a temporary problem.</Text>
+          <p>The server had a temporary problem.</p>
         </AlertMessage>
         <AlertMessage status="error" title="Could not load conversation" onClose={() => {}}>
-          <Text>This session no longer exists.</Text>
+          <p>This session no longer exists.</p>
         </AlertMessage>
       </GalleryCard>
 
@@ -44,14 +44,14 @@ export const FeedbackSection = () => {
       </GalleryCard>
 
       <GalleryCard title="Session indicator" names={["SessionIndicator"]}>
-        <HStack gap="md" flexWrap="wrap">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xl)", flexWrap: "wrap" }}>
           {sessionCompletionStatuses.map((status) => (
-            <HStack key={status} gap="2xs">
+            <div className="pstdio-row" key={status} style={{ gap: "var(--pstdio-space-xs)" }}>
               <SessionIndicator status={status} />
               <Text textStyle="label/S/regular">{status}</Text>
-            </HStack>
+            </div>
           ))}
-        </HStack>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Placeholder" names={["ContentPlaceholder"]}>

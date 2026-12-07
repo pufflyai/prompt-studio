@@ -1,4 +1,4 @@
-import { Box, Button } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
@@ -34,7 +34,7 @@ const RecoveryHost = (props: RecoveryHostProps) => {
       : []),
   ]);
   return (
-    <Box h="32rem" maxW="40rem">
+    <div style={{ height: "32rem", maxWidth: "40rem" }}>
       <Button size="xs" onClick={() => setItems((current) => current.filter((item) => item.id !== "selected"))}>
         Send selected request
       </Button>
@@ -70,7 +70,7 @@ const RecoveryHost = (props: RecoveryHostProps) => {
           setItems((current) => [...current, { id: "created", prompt, revision: "created" }]);
         }}
       />
-    </Box>
+    </div>
   );
 };
 const meta = {

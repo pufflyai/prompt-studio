@@ -1,4 +1,4 @@
-import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Input, Text } from "@chakra-ui/react";
 import { SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useState } from "react";
 
@@ -18,7 +18,16 @@ export const MarmaladeEditingPreview = () => {
     }
   };
   return (
-    <Stack gap="md" p="md" color="fg" bg="bg">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--pstdio-space-xl)",
+        padding: "var(--pstdio-space-xl)",
+        color: "var(--ui-foreground)",
+        backgroundColor: "var(--ui-background)",
+      }}
+    >
       <HStack gap="xs" flexWrap="wrap" aria-label="Preview controls">
         <Button
           size="sm"
@@ -54,10 +63,10 @@ export const MarmaladeEditingPreview = () => {
           Cancel preview
         </Button>
       </HStack>
-      <HStack align="stretch" gap="md" flexWrap="wrap">
+      <div style={{ display: "flex", alignItems: "stretch", gap: "var(--pstdio-space-xl)", flexWrap: "wrap" }}>
         <SimpleCard style={{ flex: 1, minWidth: 0 }}>
           <SimpleCardBody>
-            <Stack gap="sm">
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
               <Text textStyle="label/M/medium">Canvas</Text>
               <Text textStyle="paragraph/L/regular">{title}</Text>
               <Text textStyle="label/XS" color="fg.muted">
@@ -73,15 +82,15 @@ export const MarmaladeEditingPreview = () => {
                   }}
                 />
               ) : null}
-            </Stack>
+            </div>
           </SimpleCardBody>
         </SimpleCard>
         <SimpleCard style={{ flex: 1, minWidth: 0 }}>
           <SimpleCardBody>
-            <Stack gap="sm">
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
               <Text textStyle="label/M/medium">Layers</Text>
-              <Text>{title}</Text>
-              <HStack gap="xs">
+              <p>{title}</p>
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
                 {["Move", "Hand"].map((value) => (
                   <Button
                     key={value}
@@ -92,13 +101,13 @@ export const MarmaladeEditingPreview = () => {
                     {value}
                   </Button>
                 ))}
-              </HStack>
-            </Stack>
+              </div>
+            </div>
           </SimpleCardBody>
         </SimpleCard>
         <SimpleCard style={{ flex: 1, minWidth: 0 }}>
           <SimpleCardBody>
-            <Stack gap="sm">
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
               <Text textStyle="label/M/medium">Properties</Text>
               <Input
                 aria-label="Layer text"
@@ -109,10 +118,10 @@ export const MarmaladeEditingPreview = () => {
                   if (event.key === "Escape") setTitle(accepted);
                 }}
               />
-            </Stack>
+            </div>
           </SimpleCardBody>
         </SimpleCard>
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 };

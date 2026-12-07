@@ -1,4 +1,4 @@
-import { Box, Flex, HStack, Skeleton, Stack, Text } from "@chakra-ui/react";
+import { Skeleton, Stack, Text } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { Header } from "@/components/layout/header";
 import { ResizableSplitLayout } from "@/components/layout/resizable-split-layout";
@@ -167,9 +167,12 @@ export const DiffViewer = (props: DiffViewerProps) => {
   };
 
   const diffPanel = (
-    <Stack h="full" minH="0" minW="0" flex="1" bg="bg" gap="0">
+    <div
+      className="pstdio-stack"
+      style={{ height: "100%", minHeight: 0, minWidth: 0, flex: "1", backgroundColor: "var(--ui-background)", gap: 0 }}
+    >
       <Header variant="main" borderBottomWidth="1px" borderColor="border.subtle" bg="bg" justifyContent="space-between">
-        <HStack gap="xs" minW="0">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", minWidth: 0 }}>
           <DiffViewerOptionsMenu
             isTreePanelOpen={isTreePanelOpen}
             hasFilePaths={filePaths.length > 0}
@@ -188,12 +191,12 @@ export const DiffViewer = (props: DiffViewerProps) => {
               {emptyDiffTitle}
             </Text>
           ) : null}
-        </HStack>
+        </div>
         <DiffBubble variant="ghost" size="small" additions={totalDiff.additions} deletions={totalDiff.deletions} />
       </Header>
       {loading && <DiffViewerLoading />}
       {!loading && hasDiffs && (
-        <Box flex="1" minH="0">
+        <div style={{ flex: "1", minHeight: 0 }}>
           <DiffDrawer
             diffs={filteredDiffs}
             selectedDiffPath={resolvedSelectedPath}
@@ -203,18 +206,33 @@ export const DiffViewer = (props: DiffViewerProps) => {
             expansionCommand={diffExpansionCommand}
             diffViewMode={diffViewMode}
           />
-        </Box>
+        </div>
       )}
       {!loading && !hasDiffs && (
-        <Box flex="1" minH="0" px="md" py="lg" display="flex" alignItems="center" justifyContent="center" bg="bg">
+        <div
+          style={{
+            flex: "1",
+            minHeight: 0,
+            paddingInline: "var(--pstdio-space-xl)",
+            paddingBlock: "var(--pstdio-space-2xl)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "var(--ui-background)",
+          }}
+        >
           <EmptyState title={emptyDiffTitle} />
-        </Box>
+        </div>
       )}
-    </Stack>
+    </div>
   );
 
   return (
-    <Flex flex="1" minH="0" minW="0" bg="bg" gap="0" data-testid="diff-viewer">
+    <div
+      className="pstdio-flex"
+      data-testid="diff-viewer"
+      style={{ flex: "1", minHeight: 0, minWidth: 0, backgroundColor: "var(--ui-background)", gap: 0 }}
+    >
       <ResizableSplitLayout
         flex="1"
         minH="0"
@@ -242,6 +260,6 @@ export const DiffViewer = (props: DiffViewerProps) => {
         separator="line"
         onCollapsedChange={(collapsed) => setTreePanelOpen(!collapsed)}
       />
-    </Flex>
+    </div>
   );
 };

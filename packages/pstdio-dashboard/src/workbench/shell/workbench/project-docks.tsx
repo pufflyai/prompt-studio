@@ -1,4 +1,4 @@
-import { Workbench as SdkWorkbench, type WorkbenchDock } from "@pstdio/ui-core/workbench";
+import { Workbench as SdkWorkbench, type WorkbenchDock } from "@pstdio/ui/workbench";
 import type { ReactNode } from "react";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchPanelDropFrame } from "../region/panel-drop-frame";

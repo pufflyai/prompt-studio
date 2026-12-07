@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import { Slider } from "@pstdio/ui";
 import { NumberInput, SelectionInput } from "@pstdio/ui/param-editor";
 import { useEffect, useRef } from "react";
@@ -78,7 +78,16 @@ export const MarmaladeSelectionProperties = ({ state }: { state: MarmaladeState 
     changes,
   });
   return (
-    <Stack p="sm" gap="sm" minW="0" key={layers.map((layer) => layer.id).join(":")}>
+    <div
+      key={layers.map((layer) => layer.id).join(":")}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        padding: "var(--pstdio-space-lg)",
+        gap: "var(--pstdio-space-lg)",
+        minWidth: 0,
+      }}
+    >
       {layers.length > 1 && (
         <Text textStyle="label/XS" color="fg.muted">
           {layers.length} layers selected
@@ -89,7 +98,7 @@ export const MarmaladeSelectionProperties = ({ state }: { state: MarmaladeState 
           Unlock the selection to edit its properties.
         </Text>
       )}
-      <Stack gap="xs">
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
         <NumberInput
           id="marmalade-selection-opacity"
           name="Layer opacity"
@@ -113,7 +122,7 @@ export const MarmaladeSelectionProperties = ({ state }: { state: MarmaladeState 
           disabled={disabled}
           onPreview={(value) => marmaladeStore.preview(action({ opacity: value / 100 }))}
         />
-      </Stack>
+      </div>
       <SelectionInput
         id="marmalade-blend-mode"
         name="Blend mode"
@@ -130,6 +139,6 @@ export const MarmaladeSelectionProperties = ({ state }: { state: MarmaladeState 
           void marmaladeStore.dispatch(action({ blendMode: value as MarmaladeBlendMode }));
         }}
       />
-    </Stack>
+    </div>
   );
 };

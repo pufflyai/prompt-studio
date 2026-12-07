@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { DEFAULT_DATA_TABLE_SETTINGS } from "@pstdio/sdk/extensions";
 import { useState } from "react";
@@ -33,7 +32,7 @@ const Menu = (props: MenuProps) => {
   const [settings, setSettings] = useState({ ...DEFAULT_DATA_TABLE_SETTINGS, ...props.settings });
   const ordered = columns.map((column) => column.id);
   return (
-    <Box padding="lg">
+    <div style={{ padding: "var(--pstdio-space-2xl)" }}>
       <DataTableDisplayMenu
         columns={columns}
         settings={settings}
@@ -49,7 +48,7 @@ const Menu = (props: MenuProps) => {
           setSettings((current) => ({ ...current, columnOrder: reorderDataTableColumns(ordered, active, over) }))
         }
       />
-    </Box>
+    </div>
   );
 };
 const Defaults: Story = {

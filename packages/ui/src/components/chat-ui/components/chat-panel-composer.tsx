@@ -1,4 +1,4 @@
-import { Box, Flex, Stack, useSlotRecipe } from "@chakra-ui/react";
+import { Box, Stack, useSlotRecipe } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
@@ -92,12 +92,10 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
     <Stack css={composerStyles.root} data-workbench-composer="">
       <Box className="ps-chat-composer__workspace" css={composerStyles.workspace}>
         {(workspaceHub || activity) && (
-          <Flex align="center" minW="0">
-            <Box flex="1" minW="0">
-              {workspaceHub}
-            </Box>
+          <div className="pstdio-flex" style={{ alignItems: "center", minWidth: 0 }}>
+            <div style={{ flex: "1", minWidth: 0 }}>{workspaceHub}</div>
             {activity}
-          </Flex>
+          </div>
         )}
         {composerHeader}
         {composerFallback && readOnlyQueue && (

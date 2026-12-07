@@ -1,4 +1,4 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import type { ReviewRequestView } from "../../data/review-request-types";
 import { RequestForm, type RequestHandlers } from "./request-form";
@@ -18,10 +18,17 @@ export function RequestCarousel(props: RequestCarouselProps) {
   );
   const active = pending[index];
   return (
-    <Stack gap="sm">
-      {!active ? <Text color="fg.muted">Nothing needs attention.</Text> : null}
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
+      {!active ? <p style={{ color: "var(--ui-muted-foreground)" }}>Nothing needs attention.</p> : null}
       {pending.length > 1 ? (
-        <HStack justify="space-between">
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--pstdio-space-md, 0.5rem)",
+            justifyContent: "space-between",
+          }}
+        >
           <Button
             size="xs"
             variant="ghost"
@@ -35,14 +42,18 @@ export function RequestCarousel(props: RequestCarouselProps) {
           <Button size="xs" variant="ghost" onClick={() => setSelectedId(pending[(index + 1) % pending.length]!.id)}>
             Next
           </Button>
-        </HStack>
+        </div>
       ) : null}
       {/* Keep every pending form mounted so navigation and live refreshes preserve drafts. */}
       {pending.map((request) => (
-        <Stack
+        <div
           key={request.id}
           hidden={request.id !== active?.id}
-          display={request.id === active?.id ? "flex" : "none"}
+          style={{
+            flexDirection: "column",
+            gap: "var(--pstdio-space-md, 0.5rem)",
+            display: request.id === active?.id ? "flex" : "none",
+          }}
         >
           <RequestForm
             request={request}
@@ -53,8 +64,8 @@ export function RequestCarousel(props: RequestCarouselProps) {
             }}
             onOpenChat={onOpenChat}
           />
-        </Stack>
+        </div>
       ))}
-    </Stack>
+    </div>
   );
 }

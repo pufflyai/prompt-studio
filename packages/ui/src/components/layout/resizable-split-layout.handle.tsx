@@ -55,7 +55,15 @@ const ResizeHandleGrip = (props: HandlePartProps) => {
       transition="opacity 120ms ease"
     >
       {GRIP_DOTS.map((dot) => (
-        <Box key={dot} boxSize="0.5" borderRadius="full" bg="border" />
+        <div
+          key={dot}
+          style={{
+            width: "calc(var(--ui-spacing) * 0.5)",
+            height: "calc(var(--ui-spacing) * 0.5)",
+            borderRadius: "9999px",
+            backgroundColor: "var(--ui-border)",
+          }}
+        />
       ))}
     </Flex>
   );

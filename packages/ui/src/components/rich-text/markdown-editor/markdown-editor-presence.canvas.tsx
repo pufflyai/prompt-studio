@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useState } from "react";
 
@@ -45,14 +45,23 @@ const PresenceScene = (props: { long?: boolean; narrow?: boolean }) => {
       <Button alignSelf="start" onClick={() => setCollapsed(!collapsed)}>
         Toggle selection
       </Button>
-      <Box h="24rem" minH="0" borderWidth="1px" borderColor="border.subtle" data-testid="document-frame">
-        <Stack gap="0" h="full" minH="0">
+      <div
+        data-testid="document-frame"
+        style={{
+          height: "24rem",
+          minHeight: 0,
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
+        <div className="pstdio-stack" style={{ gap: 0, height: "100%", minHeight: 0 }}>
           <DocumentParticipants participants={participants} label="Other editors" />
-          <Box flex="1" minH="0">
+          <div style={{ flex: "1", minHeight: 0 }}>
             <MarkdownEditor defaultState="" isEditable collaboration={{ document, participants }} />
-          </Box>
-        </Stack>
-      </Box>
+          </div>
+        </div>
+      </div>
     </Stack>
   );
 };

@@ -1,4 +1,3 @@
-import { Box, Flex } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { ParamEditorFieldLabel } from "./param-editor-field-label";
 
@@ -36,25 +35,43 @@ export const ParamEditorControlItem = (props: ParamEditorControlItemProps) => {
   if (resolved === "stacked") {
     const header = label || labelTrailing;
     return (
-      <Box minW="0">
+      <div style={{ minWidth: 0 }}>
         {header ? (
-          <Flex alignItems="center" justifyContent="space-between" gap="xs" mb="xs" minW="0">
+          <div
+            className="pstdio-flex"
+            style={{
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "var(--pstdio-space-md)",
+              marginBottom: "var(--pstdio-space-md)",
+              minWidth: 0,
+            }}
+          >
             {label}
             {labelTrailing}
-          </Flex>
+          </div>
         ) : null}
         {children}
-      </Box>
+      </div>
     );
   }
 
   return (
-    <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs" minW="0">
+    <div
+      className="pstdio-flex"
+      style={{
+        alignItems: "center",
+        justifyContent: "space-between",
+        minHeight: "2rem",
+        gap: "var(--pstdio-space-md)",
+        minWidth: 0,
+      }}
+    >
       {label}
-      <Flex alignItems="center" gap="xs" minW="0">
+      <div className="pstdio-flex" style={{ alignItems: "center", gap: "var(--pstdio-space-md)", minWidth: 0 }}>
         {labelTrailing}
         {children}
-      </Flex>
-    </Flex>
+      </div>
+    </div>
   );
 };

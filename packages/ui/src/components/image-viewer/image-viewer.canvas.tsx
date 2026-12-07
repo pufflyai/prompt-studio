@@ -1,4 +1,4 @@
-import { chakra, HStack, Image, Stack, Text } from "@chakra-ui/react";
+import { chakra, Image, Text } from "@chakra-ui/react";
 import { ImageViewer } from "./image-viewer";
 
 export default {
@@ -20,7 +20,7 @@ const gallery = [
 
 /** Click a thumbnail: one opens a single image, the others open the carousel at that image. */
 export const Thumbnails = () => (
-  <Stack gap="md" padding="md">
+  <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}>
     <Text textStyle="label/S/medium">Single image</Text>
     <ImageViewer images={[gallery[0]!]}>
       <chakra.button type="button" aria-label="View side view" width="fit-content">
@@ -28,7 +28,7 @@ export const Thumbnails = () => (
       </chakra.button>
     </ImageViewer>
     <Text textStyle="label/S/medium">Gallery (drag, or use the side buttons)</Text>
-    <HStack gap="xs">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
       {gallery.map((image, index) => (
         <ImageViewer key={image.alt} images={gallery} initialIndex={index}>
           <chakra.button type="button" aria-label={`View ${image.alt}`}>
@@ -36,6 +36,6 @@ export const Thumbnails = () => (
           </chakra.button>
         </ImageViewer>
       ))}
-    </HStack>
-  </Stack>
+    </div>
+  </div>
 );

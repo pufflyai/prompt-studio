@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useState } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
@@ -11,7 +11,7 @@ function FollowingControls(props: { onHide: () => void }) {
   const { stopScroll, scrollToBottom } = useStickToBottomContext();
   const record = useResizeFollowEvidence();
   return (
-    <HStack>
+    <div className="pstdio-row">
       <Button
         onClick={() => {
           stopScroll();
@@ -29,7 +29,7 @@ function FollowingControls(props: { onHide: () => void }) {
       >
         Follow latest and hide
       </Button>
-    </HStack>
+    </div>
   );
 }
 
@@ -65,8 +65,12 @@ function ResizingConversation() {
     })),
   ];
   return (
-    <Stack data-chat-resize-fixture w="1200px" maxW="full" gap="sm">
-      <HStack>
+    <div
+      className="pstdio-stack"
+      data-chat-resize-fixture
+      style={{ width: "1200px", maxWidth: "100%", gap: "var(--pstdio-space-lg)" }}
+    >
+      <div className="pstdio-row">
         <Button onClick={() => setHidden((current) => !current)}>
           {hidden ? "Show conversation" : "Hide conversation"}
         </Button>
@@ -86,7 +90,7 @@ function ResizingConversation() {
         <Button disabled={streaming} onClick={() => setCount((current) => current + 28)}>
           Append response batch
         </Button>
-      </HStack>
+      </div>
       <Text role="status">{streaming ? "Streaming" : `Responses: ${count}`}</Text>
       <Box
         display={hidden ? "none" : "flex"}
@@ -106,7 +110,7 @@ function ResizingConversation() {
           chatInputPlaceholder="Reply to the review..."
         />
       </Box>
-    </Stack>
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import type { PerformanceSnapshot } from "@pstdio/sdk/extensions";
 import { Gauge, TriangleAlert } from "lucide-react";
 import { formatBytes, formatCpu, formatMs } from "../format";
@@ -18,8 +18,11 @@ const BackendReadout = (props: { history: PerformanceHistory }) => {
   const latest = history.response.at(-1);
   const backend = history.backend.at(-1);
   return (
-    <HStack gap="xs" data-testid="performance-status-backend">
-      <Box w="8">
+    <div
+      data-testid="performance-status-backend"
+      style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}
+    >
+      <div style={{ width: "calc(var(--ui-spacing) * 8)" }}>
         <MetricBars
           series={[
             history.response.map((point) => ({
@@ -31,7 +34,7 @@ const BackendReadout = (props: { history: PerformanceHistory }) => {
           count={RECENT_SAMPLES}
           height="performance-meter"
         />
-      </Box>
+      </div>
       {history.connection === "reconnecting" ? (
         <Text textStyle="mono/XS" color="fg.warning" whiteSpace="nowrap">
           {t("popover.reconnecting", "Reconnecting")}
@@ -49,7 +52,7 @@ const BackendReadout = (props: { history: PerformanceHistory }) => {
           {formatBytes(backend.memoryBytes)}
         </Text>
       )}
-    </HStack>
+    </div>
   );
 };
 
@@ -80,9 +83,9 @@ export const PerformanceMeter = (props: PerformanceMeterProps) => {
       })}
     >
       {sustained || history.connection === "reconnecting" ? (
-        <Box as="span" display="inline-flex" color="fg.warning">
+        <span style={{ display: "inline-flex", color: "var(--pstdio-fg-warning)" }}>
           <TriangleAlert size={14} />
-        </Box>
+        </span>
       ) : (
         <Gauge size={14} />
       )}

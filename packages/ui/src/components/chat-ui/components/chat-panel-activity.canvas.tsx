@@ -1,4 +1,4 @@
-import { Box, Button, IconButton } from "@chakra-ui/react";
+import { Button, IconButton } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ArrowUpRight, GitBranch } from "lucide-react";
 import { ChatPanel } from "./chat-panel";
@@ -53,9 +53,9 @@ const meta = {
     ),
   },
   render: (args) => (
-    <Box w="full" maxW="chat-content" h="xl">
+    <div style={{ width: "100%", maxWidth: "46rem", height: "36rem" }}>
       <ChatPanel {...args} />
-    </Box>
+    </div>
   ),
 } satisfies CanvasMeta<typeof ChatPanel>;
 export default meta;
@@ -75,9 +75,15 @@ export const ReopenedConversation: Story = {
 export const Narrow: Story = {
   id: "patterns-chat-activity-layout--narrow",
   render: (args) => (
-    <Box w="80" h="xl" bg="bg.panel">
+    <div
+      style={{
+        width: "calc(var(--ui-spacing) * 80)",
+        height: "36rem",
+        backgroundColor: "var(--pstdio-editor-background)",
+      }}
+    >
       <ChatPanel {...args} />
-    </Box>
+    </div>
   ),
 };
 export const AnswerAfterActivity: Story = {

@@ -1,4 +1,3 @@
-import { Box, HStack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { CollectionViewTabs } from "./collection-view-tabs";
@@ -17,8 +16,8 @@ const CrowdedTabs = (props: { longLabel?: boolean }) => {
   const { longLabel } = props;
   const [activeViewId, setActiveViewId] = useState("0");
   return (
-    <Box width="full" maxW="24rem">
-      <HStack gap="2xs">
+    <div style={{ width: "100%", maxWidth: "24rem" }}>
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)" }}>
         <CollectionViewTabs
           views={longLabel ? views.map((view, index) => (index === 1 ? { ...view, title: longTitle } : view)) : views}
           activeViewId={activeViewId}
@@ -29,9 +28,9 @@ const CrowdedTabs = (props: { longLabel?: boolean }) => {
           run={(action) => void action()}
           createView={async () => undefined}
         />
-      </HStack>
-      <Text data-testid="active-view">{activeViewId}</Text>
-    </Box>
+      </div>
+      <p data-testid="active-view">{activeViewId}</p>
+    </div>
   );
 };
 const meta: CanvasMeta = {
@@ -53,8 +52,8 @@ const ReorderableTabs = (props: { crowded?: boolean }) => {
     onReorderViews: async (ids: string[]) => setSavedViews(ids.map((id) => savedViews.find((view) => view.id === id)!)),
   };
   return (
-    <Box width="full" maxW={crowded ? "24rem" : undefined}>
-      <HStack>
+    <div style={{ width: "100%", maxWidth: crowded ? "24rem" : undefined }}>
+      <div className="pstdio-row">
         <CollectionViewTabs
           views={savedViews}
           viewsSource={source}
@@ -66,8 +65,8 @@ const ReorderableTabs = (props: { crowded?: boolean }) => {
           run={(action) => void action()}
           createView={async () => undefined}
         />
-      </HStack>
-    </Box>
+      </div>
+    </div>
   );
 };
 export const ReorderViews: Story = {

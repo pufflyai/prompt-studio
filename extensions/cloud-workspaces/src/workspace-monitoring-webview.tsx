@@ -1,5 +1,5 @@
 import "@pstdio/ui/style.css";
-import { Box, ChakraProvider } from "@chakra-ui/react";
+import { ChakraProvider } from "@chakra-ui/react";
 import { createWebviewClient, defineExtensionView, type PageParams } from "@pstdio/sdk/extensions";
 import { psTheme } from "@pstdio/ui";
 import { useState, useSyncExternalStore } from "react";
@@ -30,9 +30,18 @@ export default defineExtensionView({
         void page.updateParams(params).catch(showError);
       };
       return (
-        <Box h="100dvh" display="flex" flexDirection="column" minW="0" bg="bg" color="fg">
+        <div
+          style={{
+            height: "100dvh",
+            display: "flex",
+            flexDirection: "column",
+            minWidth: 0,
+            backgroundColor: "var(--ui-background)",
+            color: "var(--ui-foreground)",
+          }}
+        >
           {error && <MonitoringError message={error} t={t} dismiss={() => setError(undefined)} />}
-          <Box flex="1" minH="0">
+          <div style={{ flex: "1", minHeight: 0 }}>
             {machine ? (
               <WorkspaceMonitoringDetail
                 key={`${machine.id}:${range}`}
@@ -53,8 +62,8 @@ export default defineExtensionView({
                 update={update}
               />
             )}
-          </Box>
-        </Box>
+          </div>
+        </div>
       );
     }
 

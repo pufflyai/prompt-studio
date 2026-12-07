@@ -1,4 +1,4 @@
-import { Box, chakra, HStack, Image, Text } from "@chakra-ui/react";
+import { Box, chakra, Image, Text } from "@chakra-ui/react";
 import type { DataTableRendererImageItem, DataTableRendererImageOptions } from "@pstdio/sdk/extensions";
 import { ImageOff } from "lucide-react";
 import { dataTableImageText, readDataTableImageValue } from "pstdio-api-contracts/collections";
@@ -96,7 +96,7 @@ export const DataTableImageCell = (props: DataTableImageCellProps) => {
         _focusVisible={{ outline: "2px solid", outlineColor: "colorPalette.focusRing" }}
         onClick={stopRowActivation}
       >
-        <HStack gap="0" minW="0" flexShrink={1}>
+        <div className="pstdio-row" style={{ gap: 0, minWidth: 0, flexShrink: "1" }}>
           {visible.map((image, index) => (
             <Box
               key={`${image.src}-${index}`}
@@ -125,7 +125,7 @@ export const DataTableImageCell = (props: DataTableImageCellProps) => {
               ) : null}
             </Box>
           ))}
-        </HStack>
+        </div>
         {renderer.showLabel && label ? (
           <Text textStyle="paragraph/S/regular" truncate>
             <HighlightedText text={label} query={search} />

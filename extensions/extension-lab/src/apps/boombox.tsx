@@ -36,7 +36,16 @@ export const Playlist = (props: { input: ExampleViewInput }) => {
     void input.host.page.updateParams({ selection: track.id });
   };
   return (
-    <Stack h="full" overflow="hidden" bg="bg" gap="0">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        overflow: "hidden",
+        backgroundColor: "var(--ui-background)",
+        gap: 0,
+      }}
+    >
       <HStack p={{ base: "lg", md: "xl" }} align="end" bgGradient="to-b" gradientFrom="bg.muted" gradientTo="bg">
         <Box
           boxSize={{ base: "28", md: "40" }}
@@ -50,17 +59,17 @@ export const Playlist = (props: { input: ExampleViewInput }) => {
         >
           <ExampleIcon name="SunMedium" color="white" size={44} />
         </Box>
-        <Stack gap="xs">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
           <Text textStyle="label/XS">PLAYLIST</Text>
           <Text textStyle="display/XL/semibold">Lazy Sunday</Text>
-          <Text color="fg.muted">Warm electronics for a slow start.</Text>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>Warm electronics for a slow start.</p>
           <Text textStyle="paragraph/S/semibold">Ari Park · 5 songs · 19 min</Text>
-        </Stack>
+        </div>
       </HStack>
       <Stack overflowY="auto" gap="xs" px={{ base: "md", md: "xl" }} py="lg">
         <HStack px="sm" color="fg.muted" textStyle="label/XS">
-          <Text w="8">#</Text>
-          <Text flex="1">TITLE</Text>
+          <p style={{ width: "calc(var(--ui-spacing) * 8)" }}>#</p>
+          <p style={{ flex: "1" }}>TITLE</p>
           <Text display={{ base: "none", lg: "block" }} flex="1">
             ALBUM
           </Text>
@@ -98,17 +107,25 @@ export const Playlist = (props: { input: ExampleViewInput }) => {
               >
                 <ExampleIcon name={active && state.playing ? "AudioLines" : "Play"} />
               </IconButton>
-              <HStack flex="1" minW="0">
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "var(--pstdio-space-md, 0.5rem)",
+                  flex: "1",
+                  minWidth: 0,
+                }}
+              >
                 <Artwork track={track} />
-                <Stack gap="0" minW="0">
+                <div style={{ display: "flex", flexDirection: "column", gap: 0, minWidth: 0 }}>
                   <Text truncate color={active ? "fg.success" : "fg"} textStyle="paragraph/S/semibold">
                     {track.title}
                   </Text>
                   <Text truncate color="fg.muted" textStyle="paragraph/XS/regular">
                     {track.artist}
                   </Text>
-                </Stack>
-              </HStack>
+                </div>
+              </div>
               <Text display={{ base: "none", lg: "block" }} flex="1" color="fg.muted" textStyle="paragraph/S/regular">
                 {track.album}
               </Text>
@@ -135,7 +152,7 @@ export const Playlist = (props: { input: ExampleViewInput }) => {
           );
         })}
       </Stack>
-    </Stack>
+    </div>
   );
 };
 
@@ -144,8 +161,16 @@ export const Queue = (props: { host: ExampleHost }) => {
   const activeId = usePageSelection(props.host) ?? boomboxTracks[0].id;
   const queued = boomboxTracks.filter((track) => state.queueIds.includes(track.id));
   return (
-    <Stack h="full" p="md" gap="lg">
-      <Stack gap="xs">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        padding: "var(--pstdio-space-xl)",
+        gap: "var(--pstdio-space-2xl)",
+      }}
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
         <Text textStyle="heading/S/semibold">Queue</Text>
         <Text color="fg.muted" textStyle="paragraph/S/regular">
           Playing now
@@ -153,30 +178,33 @@ export const Queue = (props: { host: ExampleHost }) => {
         {boomboxTracks
           .filter((track) => track.id === activeId)
           .map((track) => (
-            <HStack key={track.id}>
+            <div
+              style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md, 0.5rem)" }}
+              key={track.id}
+            >
               <Artwork track={track} />
-              <Stack gap="0">
+              <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
                 <Text textStyle="paragraph/S/semibold">{track.title}</Text>
                 <Text color="fg.muted" textStyle="paragraph/XS/regular">
                   {track.artist}
                 </Text>
-              </Stack>
-            </HStack>
+              </div>
+            </div>
           ))}
-      </Stack>
-      <Stack gap="sm">
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
         <Text color="fg.muted" textStyle="paragraph/S/regular">
           Next up
         </Text>
         {queued.map((track) => (
-          <HStack key={track.id}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md, 0.5rem)" }} key={track.id}>
             <Artwork track={track} />
-            <Stack gap="0" flex="1">
+            <div style={{ display: "flex", flexDirection: "column", gap: 0, flex: "1" }}>
               <Text textStyle="paragraph/S/semibold">{track.title}</Text>
               <Text color="fg.muted" textStyle="paragraph/XS/regular">
                 {track.artist}
               </Text>
-            </Stack>
+            </div>
             <IconButton
               aria-label={`Remove ${track.title} from queue`}
               size="xs"
@@ -185,10 +213,10 @@ export const Queue = (props: { host: ExampleHost }) => {
             >
               <ExampleIcon name="X" />
             </IconButton>
-          </HStack>
+          </div>
         ))}
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 
@@ -198,17 +226,28 @@ export const Player = (props: { host: ExampleHost }) => {
   const track = boomboxTracks.find((item) => item.id === activeId) ?? boomboxTracks[0];
   const liked = state.likedIds.includes(track.id);
   return (
-    <HStack h="full" px="md" justify="space-between">
-      <HStack flex="1" minW="0">
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--pstdio-space-md, 0.5rem)",
+        height: "100%",
+        paddingInline: "var(--pstdio-space-xl)",
+        justifyContent: "space-between",
+      }}
+    >
+      <div
+        style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md, 0.5rem)", flex: "1", minWidth: 0 }}
+      >
         <Artwork track={track} />
-        <Stack gap="0" minW="0">
+        <div style={{ display: "flex", flexDirection: "column", gap: 0, minWidth: 0 }}>
           <Text truncate textStyle="paragraph/S/semibold">
             {track.title}
           </Text>
           <Text truncate color="fg.muted" textStyle="paragraph/XS/regular">
             {track.artist}
           </Text>
-        </Stack>
+        </div>
         <IconButton
           aria-label={liked ? "Unlike current track" : "Like current track"}
           size="xs"
@@ -221,8 +260,16 @@ export const Player = (props: { host: ExampleHost }) => {
         >
           <ExampleIcon name="Heart" color={liked ? "fg.success" : "fg.muted"} />
         </IconButton>
-      </HStack>
-      <HStack flex="1" justify="center">
+      </div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          flex: "1",
+          justifyContent: "center",
+        }}
+      >
         <IconButton
           aria-label="Previous track"
           variant="ghost"
@@ -255,8 +302,16 @@ export const Player = (props: { host: ExampleHost }) => {
         >
           <ExampleIcon name="SkipForward" />
         </IconButton>
-      </HStack>
-      <HStack flex="1" justify="end">
+      </div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          flex: "1",
+          justifyContent: "end",
+        }}
+      >
         <IconButton
           aria-label="Add current track to queue"
           variant="ghost"
@@ -269,7 +324,7 @@ export const Player = (props: { host: ExampleHost }) => {
           <ExampleIcon name="ListMusic" />
         </IconButton>
         <ExampleIcon name="Volume2" color="fg.muted" />
-      </HStack>
-    </HStack>
+      </div>
+    </div>
   );
 };

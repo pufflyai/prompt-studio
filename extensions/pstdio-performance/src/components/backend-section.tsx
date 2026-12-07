@@ -1,4 +1,4 @@
-import { Box, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 import { Tooltip } from "@pstdio/ui";
 import { formatBytes, formatCpu, formatMs } from "../format";
 import { HISTORY_SAMPLES, type MemoryKind, type PerformanceHistory, type ProcessPoint } from "../performance-history";
@@ -22,29 +22,36 @@ interface ChartRowProps {
 const ChartRow = (props: ChartRowProps) => {
   const { title, value, children } = props;
   return (
-    <Stack gap="2xs">
-      <HStack justifyContent="space-between" gap="sm">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "var(--pstdio-space-lg)",
+        }}
+      >
         <Text textStyle="label/XS/medium" color="fg.muted">
           {title}
         </Text>
         <Text textStyle="mono/XS" color="fg.muted" truncate>
           {value}
         </Text>
-      </HStack>
+      </div>
       {children}
-    </Stack>
+    </div>
   );
 };
 
 const LegendDot = (props: { color: string; label: string }) => {
   const { color, label } = props;
   return (
-    <HStack gap="2xs">
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)" }}>
       <Box boxSize="status-dot" borderRadius="full" bg={color} />
       <Text textStyle="label/2XS" color="fg.subtle">
         {label}
       </Text>
-    </HStack>
+    </div>
   );
 };
 
@@ -82,15 +89,16 @@ export const BackendSection = (props: BackendSectionProps) => {
   const backendName = history.remote ? t("popover.remoteBackend", "Remote backend") : t("popover.backend", "Backend");
 
   return (
-    <Stack gap="xs" data-testid="performance-backend">
+    <div
+      data-testid="performance-backend"
+      style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}
+    >
       <SectionLabel title={t("popover.backendTitle", "Backend")} detail={t("popover.window", "last 30 s")} />
       <ChartRow
         title={t("popover.responseTime", "Response time")}
         value={
           history.connection === "reconnecting" ? (
-            <Text as="span" color="fg.warning">
-              {t("popover.reconnecting", "Reconnecting")}
-            </Text>
+            <span style={{ color: "var(--pstdio-fg-warning)" }}>{t("popover.reconnecting", "Reconnecting")}</span>
           ) : (
             response
           )
@@ -108,10 +116,10 @@ export const BackendSection = (props: BackendSectionProps) => {
           height="performance-chart"
         />
       </ChartRow>
-      <HStack gap="sm">
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)" }}>
         <LegendDot color={BACKEND_COLOR} label={backendName} />
         <LegendDot color={WORKBENCH_COLOR} label={t("popover.workbench", "Workbench")} />
-      </HStack>
+      </div>
       <ChartRow title={t("popover.cpu", "CPU")} value={[...cpu(backend), ...cpu(workbench)].join(" · ")}>
         <MetricBars
           series={[
@@ -131,7 +139,7 @@ export const BackendSection = (props: BackendSectionProps) => {
               .flatMap((point) => (point?.memoryKind ? [memoryKinds[point.memoryKind]] : []))
               .join(" · ")}
           >
-            <Text as="span">{[...memory(backend), ...memory(workbench)].join(" · ")}</Text>
+            <span>{[...memory(backend), ...memory(workbench)].join(" · ")}</span>
           </Tooltip>
         }
       >
@@ -145,6 +153,6 @@ export const BackendSection = (props: BackendSectionProps) => {
           height="performance-chart"
         />
       </ChartRow>
-    </Stack>
+    </div>
   );
 };

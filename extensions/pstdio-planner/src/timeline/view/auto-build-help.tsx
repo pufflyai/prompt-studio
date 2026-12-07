@@ -1,4 +1,4 @@
-import { Icon, IconButton, Link, Popover, Stack, Text } from "@chakra-ui/react";
+import { Icon, IconButton, Link, Popover, Text } from "@chakra-ui/react";
 import { ArrowUpRight, Info } from "lucide-react";
 
 interface AutoBuildHelpProps {
@@ -17,7 +17,7 @@ export function AutoBuildHelp(props: AutoBuildHelpProps) {
       <Popover.Positioner>
         <Popover.Content>
           <Popover.Body>
-            <Stack gap="sm">
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
               <Text textStyle="paragraph/S/regular">
                 {t(
                   "timeline.autoBuild.description",
@@ -33,7 +33,7 @@ export function AutoBuildHelp(props: AutoBuildHelpProps) {
                 {t("timeline.autoBuild.documentation", "Auto Build documentation")}
                 <Icon as={ArrowUpRight} boxSize="icon-xs" />
               </Link>
-            </Stack>
+            </div>
           </Popover.Body>
         </Popover.Content>
       </Popover.Positioner>

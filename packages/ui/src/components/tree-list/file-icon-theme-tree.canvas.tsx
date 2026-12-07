@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import type { FileIconThemePreferenceOption } from "../../utils/apply-file-icon-theme-preference";
@@ -51,35 +51,44 @@ const buildSections = (theme: FileIconThemePreferenceOption | undefined): TreeLi
 const Demo = ({ theme }: { theme?: FileIconThemePreferenceOption }) => {
   const [activeNodeId, setActiveNodeId] = useState("src/index.ts");
   return (
-    <Stack maxW="20rem" borderWidth="1px" p="xs" gap="xs">
+    <div
+      className="pstdio-stack"
+      style={{
+        maxWidth: "20rem",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        padding: "var(--pstdio-space-md)",
+        gap: "var(--pstdio-space-md)",
+      }}
+    >
       <TreeList
         sections={buildSections(theme)}
         activeNodeId={activeNodeId}
         rowVariant="tree"
         onNavigate={(event) => setActiveNodeId(event.nodeId)}
       />
-    </Stack>
+    </div>
   );
 };
 export const WithSetiTheme: Story = {
   id: "components-data-display-file-icon-theme-tree--with-seti-theme",
   render: () => (
-    <Stack gap="md">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       <Text textStyle="paragraph/S/regular" color="fg.muted">
         Icons resolved from the contributed Seti theme (colored per file type).
       </Text>
       <Demo theme={demoTheme} />
-    </Stack>
+    </div>
   ),
 };
 export const LucideFallback: Story = {
   id: "components-data-display-file-icon-theme-tree--lucide-fallback",
   render: () => (
-    <Stack gap="md">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       <Text textStyle="paragraph/S/regular" color="fg.muted">
         No active icon theme — falls back to built-in Lucide icons.
       </Text>
       <Demo />
-    </Stack>
+    </div>
   ),
 };

@@ -1,4 +1,4 @@
-import { Button, chakra, Field, HStack, Icon, Input, Stack, Tag, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Button, chakra, Field, HStack, Icon, Input, Tag, Text, useSlotRecipe } from "@chakra-ui/react";
 import { useState } from "react";
 import { ListRow } from "@/components/list-row/list-row";
 import { getIconComponent } from "@/components/primitives/icon-options";
@@ -135,7 +135,7 @@ const NativeModeTag = (props: {
       <Portal>
         <Popover.Positioner>
           <Popover.Content css={styles.content} aria-label={`${mode.label} details`}>
-            <Stack p="sm" gap="xs">
+            <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-lg)", gap: "var(--pstdio-space-md)" }}>
               <Text textStyle="label/S/medium">{mode.label}</Text>
               <Text textStyle="label/S/regular" overflowWrap="anywhere">
                 {mode.description}
@@ -147,7 +147,7 @@ const NativeModeTag = (props: {
                 <Field.Root>
                   <Field.Label>{editing.action.argument.label}</Field.Label>
                   <Input autoFocus size="sm" value={argument} onChange={(event) => setArgument(event.target.value)} />
-                  <HStack>
+                  <div className="pstdio-row">
                     <Button size="xs" variant="ghost" onClick={() => setEditing(null)}>
                       Cancel
                     </Button>
@@ -159,10 +159,10 @@ const NativeModeTag = (props: {
                     >
                       Apply
                     </Button>
-                  </HStack>
+                  </div>
                 </Field.Root>
               ) : null}
-            </Stack>
+            </div>
             {!editing
               ? mode.actions.map((action) => (
                   <ListRow

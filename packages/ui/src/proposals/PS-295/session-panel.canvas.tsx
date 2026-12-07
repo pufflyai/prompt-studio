@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import { useState } from "react";
 import { ChatPanel } from "../../components/chat-ui/components/chat-panel";
 import type { SessionMessage } from "../../components/chat-ui/components/message-types";
@@ -26,8 +26,17 @@ const messages = turns.flatMap(([prompt, reply], index): SessionMessage[] => [
 export const Conversation = () => {
   const [menu, setMenu] = useState(false);
   return (
-    <Stack h="full" bg="bg" gap="0">
-      <Flex borderBottomWidth="1px" p="xs" gap="xs" align="center">
+    <div className="pstdio-stack" style={{ height: "100%", backgroundColor: "var(--ui-background)", gap: 0 }}>
+      <div
+        className="pstdio-flex"
+        style={{
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          padding: "var(--pstdio-space-md)",
+          gap: "var(--pstdio-space-md)",
+          alignItems: "center",
+        }}
+      >
         <Tooltip content="calm-ada">
           <Button variant="ghost" size="xs">
             Release checks
@@ -47,8 +56,8 @@ export const Conversation = () => {
             Copy session nickname
           </Button>
         )}
-      </Flex>
-      <Box flex="1" minH="0">
+      </div>
+      <div style={{ flex: "1", minHeight: 0 }}>
         <ChatPanel
           messages={messages}
           emptyStateTitle="No messages"
@@ -56,7 +65,7 @@ export const Conversation = () => {
           chatInputPlaceholder="Reply…"
           hideComposer
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };

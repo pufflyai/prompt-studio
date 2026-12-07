@@ -1,4 +1,4 @@
-import { Button, Flex, Icon, Spinner, Stack, Text, Wrap } from "@chakra-ui/react";
+import { Button, Icon, Spinner, Text, Wrap } from "@chakra-ui/react";
 import { CircleAlert, CircleCheck, Clock3, Paperclip } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AttachmentChip } from "@/components/overlays/attachment-chip";
@@ -42,10 +42,17 @@ const UploadStatus = (props: { values: FileUploadValue[] }) => {
     );
 
   return (
-    <Flex alignItems="center" gap="2xs" color={summary.state === "error" ? "fg.error" : "fg.muted"}>
+    <div
+      className="pstdio-flex"
+      style={{
+        alignItems: "center",
+        gap: "var(--pstdio-space-xs)",
+        color: summary.state === "error" ? "var(--pstdio-fg-error)" : "var(--ui-muted-foreground)",
+      }}
+    >
       {icon}
       <Text textStyle="label/XS/medium">{labels[summary.state]}</Text>
-    </Flex>
+    </div>
   );
 };
 
@@ -54,7 +61,7 @@ const UploadQueue = (props: { readOnly?: boolean; values: FileUploadValue[]; onR
   if (values.length === 0) return null;
 
   return (
-    <Stack gap="2xs" minW="0">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
       <UploadStatus values={values} />
       <Wrap gap="2xs">
         {values.map((value) => (
@@ -67,7 +74,7 @@ const UploadQueue = (props: { readOnly?: boolean; values: FileUploadValue[]; onR
           />
         ))}
       </Wrap>
-    </Stack>
+    </div>
   );
 };
 
@@ -118,21 +125,24 @@ export const FileUploadInput = (props: FileUploadInputProps) => {
 
   if (presentation === "horizontal") {
     return (
-      <Flex alignItems="center" gap="sm" minW="0" width="full">
+      <div
+        className="pstdio-flex"
+        style={{ alignItems: "center", gap: "var(--pstdio-space-lg)", minWidth: 0, width: "100%" }}
+      >
         {input}
         {button}
         <UploadQueue readOnly={readOnly} values={values} onRemove={remove} />
-      </Flex>
+      </div>
     );
   }
 
   return (
     <ParamEditorControlItem name={name} description={description} orientation="stacked">
-      <Stack alignItems="start" gap="xs" minW="0">
+      <div className="pstdio-stack" style={{ alignItems: "start", gap: "var(--pstdio-space-md)", minWidth: 0 }}>
         {input}
         {button}
         <UploadQueue readOnly={readOnly} values={values} onRemove={remove} />
-      </Stack>
+      </div>
     </ParamEditorControlItem>
   );
 };

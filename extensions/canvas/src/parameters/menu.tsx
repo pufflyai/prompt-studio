@@ -1,4 +1,4 @@
-import { Box, Field, Flex, Input, Stack, Text } from "@chakra-ui/react";
+import { Box, Field, Input, Text } from "@chakra-ui/react";
 import { createWebviewClient } from "@pstdio/sdk/extensions";
 import { type Param, ParamEditor } from "@pstdio/ui/param-editor";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -56,6 +56,26 @@ const savedVersions = async (host: Parameters<typeof createWebviewClient>[0], it
   const compared = await client.commands["compare.read"]({ shader });
   return { ...result, file: compared.version ? `${compared.version}.json` : result.file };
 };
+const ParameterInformation = ({ information }: Pick<ParameterEditorProps, "information">) => (
+  <>
+    {information?.description && (
+      <Text textStyle="paragraph/S/regular" color="fg.muted">
+        {information.description}
+      </Text>
+    )}
+    {information?.args && (
+      <details>
+        <Box as="summary" cursor="pointer" textStyle="label/S/medium">
+          Props JSON
+        </Box>
+        <Box as="pre" mt="2xs" whiteSpace="pre-wrap" overflowWrap="anywhere" textStyle="mono/XS">
+          {information.args}
+        </Box>
+      </details>
+    )}
+  </>
+);
+
 export const ParameterEditor = (props: ParameterEditorProps) => {
   const { item, parameters, onChange } = props;
   const host = useContext(FrameHostContext);
@@ -199,9 +219,16 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
   };
   // Keep values and clocks alive, but dispose inactive controls and their portaled menus.
   return (
-    <Stack gap="md" p="sm">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--pstdio-space-xl)",
+        padding: "var(--pstdio-space-lg)",
+      }}
+    >
       {props.active && editorVisible && (
-        <Stack gap="md">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
           {!!versions.length && (
             <ParamEditor
               params={[
@@ -245,7 +272,7 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
                 <Field.Label>Version name</Field.Label>
                 <Input size="sm" value={name} onChange={(event) => setName(event.target.value)} />
               </Field.Root>
-              <Flex gap="sm" wrap="wrap">
+              <div style={{ display: "flex", gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
                 <Button
                   variant="primary"
                   loading={saving}
@@ -257,15 +284,15 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
                 <Button disabled={!host || !name.trim() || saving} onClick={() => void save(true)}>
                   Save as new version
                 </Button>
-              </Flex>
-              <Flex gap="sm" wrap="wrap">
+              </div>
+              <div style={{ display: "flex", gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
                 <Button disabled={!host || !name.trim() || saving} onClick={() => void manage(false)}>
                   Rename version
                 </Button>
                 <Button disabled={!host || file === item.preview.save.file || saving} onClick={() => void manage(true)}>
                   Delete version
                 </Button>
-              </Flex>
+              </div>
             </>
           )}
           <Text role="status" textStyle="paragraph/S/regular" color="fg.muted">
@@ -276,22 +303,8 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
               {error}
             </Text>
           )}
-          {props.information?.description && (
-            <Text textStyle="paragraph/S/regular" color="fg.muted">
-              {props.information.description}
-            </Text>
-          )}
-          {props.information?.args && (
-            <Box as="details">
-              <Box as="summary" cursor="pointer" textStyle="label/S/medium">
-                Props JSON
-              </Box>
-              <Box as="pre" mt="2xs" whiteSpace="pre-wrap" overflowWrap="anywhere" textStyle="mono/XS">
-                {props.information.args}
-              </Box>
-            </Box>
-          )}
-        </Stack>
+          <ParameterInformation information={props.information} />
+        </div>
       )}
       {parameters.motion && (
         <Playback
@@ -306,6 +319,6 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
           onChange={onChange}
         />
       )}
-    </Stack>
+    </div>
   );
 };

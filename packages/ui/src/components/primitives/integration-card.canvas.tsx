@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { Figma, Github, Slack } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { IntegrationCard } from "@/components/primitives/integration-card";
@@ -11,9 +10,9 @@ const meta = {
   component: IntegrationCard,
   decorators: [
     (Story: StoryFn) => (
-      <Box padding="sm" background="bg" maxWidth="640px">
+      <div style={{ padding: "var(--pstdio-space-lg)", background: "var(--ui-background)", maxWidth: "640px" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {

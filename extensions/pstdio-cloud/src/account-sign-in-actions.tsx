@@ -1,4 +1,3 @@
-import { HStack } from "@chakra-ui/react";
 import type { AccountSignInProvider, AccountStatus } from "@pstdio/sdk/extensions";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
@@ -21,14 +20,14 @@ export const AccountSignInActions = (props: {
     );
   }
   return (
-    <HStack gap="xs" flexWrap="wrap">
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
       <Button size="sm" variant="outline" disabled={disabled} onClick={() => props.signIn("google")}>
         {t("account.signInGoogle", "Sign in with Google")}
       </Button>
       <Button size="sm" variant="outline" disabled={disabled} onClick={() => props.signIn("microsoft")}>
         {t("account.signInMicrosoft", "Sign in with Microsoft")}
       </Button>
-    </HStack>
+    </div>
   );
 };
 

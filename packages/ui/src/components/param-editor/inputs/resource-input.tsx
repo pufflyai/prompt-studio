@@ -1,4 +1,4 @@
-import { Box, Flex, Icon, Stack } from "@chakra-ui/react";
+import { Icon } from "@chakra-ui/react";
 import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -47,27 +47,36 @@ const FieldShell = (props: FieldShellProps) => {
 
   if (presentation === "horizontal") {
     return (
-      <Stack gap="2xs" alignItems="start" minW="0">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", alignItems: "start", minWidth: 0 }}>
         {label}
         {control}
-      </Stack>
+      </div>
     );
   }
 
   if (fullWidth) {
     return (
-      <Box minW="0" maxW="full">
-        <Box mb="xs">{label}</Box>
+      <div style={{ minWidth: 0, maxWidth: "100%" }}>
+        <div style={{ marginBottom: "var(--pstdio-space-md)" }}>{label}</div>
         {control}
-      </Box>
+      </div>
     );
   }
 
   return (
-    <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs" minW="0">
-      <Box flexShrink={0}>{label}</Box>
+    <div
+      className="pstdio-flex"
+      style={{
+        alignItems: "center",
+        justifyContent: "space-between",
+        minHeight: "2rem",
+        gap: "var(--pstdio-space-md)",
+        minWidth: 0,
+      }}
+    >
+      <div style={{ flexShrink: "0" }}>{label}</div>
       {control}
-    </Flex>
+    </div>
   );
 };
 
@@ -169,7 +178,10 @@ export const ResourceInput = (props: ResourceInputProps) => {
 
   if (multiSelect) {
     const control = (
-      <Flex gap="2xs" alignItems="center" flexWrap="wrap" minW="0">
+      <div
+        className="pstdio-flex"
+        style={{ gap: "var(--pstdio-space-xs)", alignItems: "center", flexWrap: "wrap", minWidth: 0 }}
+      >
         {selectedOptions.length > 0 ? (
           <ResourceChipList
             options={selectedOptions}
@@ -188,7 +200,7 @@ export const ResourceInput = (props: ResourceInputProps) => {
           size={size}
           onToggle={toggleOption}
         />
-      </Flex>
+      </div>
     );
 
     return <FieldShell fullWidth={fullWidth} label={label} control={control} presentation={presentation} />;
@@ -196,12 +208,10 @@ export const ResourceInput = (props: ResourceInputProps) => {
 
   const selected = selectedOptions[0];
   const triggerLabel = selected ? (
-    <Flex align="center" gap="2xs" minW="0">
+    <div className="pstdio-flex" style={{ alignItems: "center", gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
       {selectionOptionIcon(selected, "14px")}
-      <Box as="span" truncate>
-        {selected.name}
-      </Box>
-    </Flex>
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{selected.name}</span>
+    </div>
   ) : (
     (placeholder ?? "Select")
   );

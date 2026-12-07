@@ -1,4 +1,4 @@
-import { Box, Flex, Table, Text } from "@chakra-ui/react";
+import { Table, Text } from "@chakra-ui/react";
 import type { CollectionPageStatistic } from "@pstdio/sdk/extensions";
 import type { Header, HeaderGroup } from "@tanstack/react-table";
 import { DataTableStatChart } from "./data-table-stat-chart";
@@ -17,14 +17,18 @@ const SingleValueStat = (props: SingleValueStatProps) => {
   const { value, count } = props;
 
   return (
-    <Flex data-single-value-stat direction="column" gap="2xs" alignItems="flex-start" minWidth="0">
+    <div
+      className="pstdio-flex"
+      data-single-value-stat
+      style={{ flexDirection: "column", gap: "var(--pstdio-space-xs)", alignItems: "flex-start", minWidth: 0 }}
+    >
       <Text textStyle="label/L/medium" lineHeight="1" maxWidth="100%" truncate>
         {value}
       </Text>
       <Text textStyle="label/XS" color="fg.muted">
         {formatNumber(count)} {count === 1 ? "value" : "values"}
       </Text>
-    </Flex>
+    </div>
   );
 };
 
@@ -40,14 +44,17 @@ const UniqueStat = (props: UniqueStatProps) => {
   const count = props.summary?.count ?? countUniqueStatValues(rows, columnId, props.renderer);
 
   return (
-    <Flex direction="column" gap="2xs" alignItems="flex-start">
+    <div
+      className="pstdio-flex"
+      style={{ flexDirection: "column", gap: "var(--pstdio-space-xs)", alignItems: "flex-start" }}
+    >
       <Text textStyle="label/L/medium" lineHeight="1">
         {formatNumber(count)}
       </Text>
       <Text textStyle="label/XS/regular" color="fg.muted">
         unique values
       </Text>
-    </Flex>
+    </div>
   );
 };
 
@@ -79,7 +86,7 @@ const HistogramStat = (props: HistogramStatProps) => {
   }
 
   return (
-    <Flex direction="column" width="100%" gap="2xs">
+    <div className="pstdio-flex" style={{ flexDirection: "column", width: "100%", gap: "var(--pstdio-space-xs)" }}>
       <DataTableStatChart
         data={histogram.bins}
         dataKey="count"
@@ -90,15 +97,15 @@ const HistogramStat = (props: HistogramStatProps) => {
         tooltipValue={(value) => `${formatNumber(Number(value))} values`}
         tooltipSeriesLabel="Count"
       />
-      <Flex justifyContent="space-between" gap="xs">
+      <div className="pstdio-flex" style={{ justifyContent: "space-between", gap: "var(--pstdio-space-md)" }}>
         <Text textStyle="label/XS/regular" color="fg.muted">
           {formatNumber(histogram.min)}
         </Text>
         <Text textStyle="label/XS/regular" color="fg.muted">
           {formatNumber(histogram.max)}
         </Text>
-      </Flex>
-    </Flex>
+      </div>
+    </div>
   );
 };
 
@@ -119,9 +126,9 @@ const TopValuesStat = (props: TopValuesStatProps) => {
   }
 
   return (
-    <Flex direction="column" width="100%" gap="2xs">
+    <div className="pstdio-flex" style={{ flexDirection: "column", width: "100%", gap: "var(--pstdio-space-xs)" }}>
       {groups.map((group) => (
-        <Box key={group.label} position="relative" height="18px">
+        <div key={group.label} style={{ position: "relative", height: "18px" }}>
           <DataTableStatChart
             data={[group]}
             dataKey="percentage"
@@ -136,13 +143,16 @@ const TopValuesStat = (props: TopValuesStatProps) => {
             tooltipValue={(value) => `${formatNumber(Number(value))}%`}
             tooltipSeriesLabel="Share"
           />
-          <Flex
-            position="absolute"
-            inset="0"
-            paddingX="2xs"
-            justifyContent="space-between"
-            gap="xs"
-            pointerEvents="none"
+          <div
+            className="pstdio-flex"
+            style={{
+              position: "absolute",
+              inset: 0,
+              paddingInline: "var(--pstdio-space-xs)",
+              justifyContent: "space-between",
+              gap: "var(--pstdio-space-md)",
+              pointerEvents: "none",
+            }}
           >
             <Text textStyle="label/2XS" color="fg.inverted" truncate>
               {group.label}
@@ -150,10 +160,10 @@ const TopValuesStat = (props: TopValuesStatProps) => {
             <Text textStyle="label/2XS/medium" color="fg.muted">
               {group.percentage}%
             </Text>
-          </Flex>
-        </Box>
+          </div>
+        </div>
       ))}
-    </Flex>
+    </div>
   );
 };
 

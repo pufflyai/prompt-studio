@@ -1,4 +1,4 @@
-import { Box, Stack } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import rawConversationMessages from "../mocks/full-conversation-normalized.json";
 import { ChatMessage } from "./ai-message";
@@ -28,7 +28,7 @@ type Story = CanvasFrame<typeof ChatMessage.Root>;
 const MessagePreview = () => {
   return (
     <Box maxW="960px" w="full" borderWidth="1px" borderRadius="md" bg="bg" p="md">
-      <Stack gap="sm">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
         <ChatMessage.Root from="user">
           <ChatMessage.Content from="user">
             <Response height="auto">{userPromptForStory}</Response>
@@ -40,7 +40,7 @@ const MessagePreview = () => {
             <Response height="auto">{assistantResponseForStory}</Response>
           </ChatMessage.Content>
         </ChatMessage.Root>
-      </Stack>
+      </div>
     </Box>
   );
 };

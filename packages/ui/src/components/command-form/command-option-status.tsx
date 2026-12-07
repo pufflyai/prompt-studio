@@ -1,4 +1,4 @@
-import { Button, HStack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import type { CommandOptionState } from "./command-option-resolver";
 
 interface CommandOptionStatusProps {
@@ -14,7 +14,14 @@ export const CommandOptionStatus = (props: CommandOptionStatusProps) => {
       </Text>
     ) : null;
   return (
-    <HStack px="sm" py="xs" gap="sm">
+    <div
+      className="pstdio-row"
+      style={{
+        paddingInline: "var(--pstdio-space-lg)",
+        paddingBlock: "var(--pstdio-space-md)",
+        gap: "var(--pstdio-space-lg)",
+      }}
+    >
       <Text role="status" textStyle="paragraph/XS/regular" color={state?.status === "error" ? "fg.error" : "fg.muted"}>
         {state?.error ?? "Loading options…"}
       </Text>
@@ -23,6 +30,6 @@ export const CommandOptionStatus = (props: CommandOptionStatusProps) => {
           Retry
         </Button>
       ) : null}
-    </HStack>
+    </div>
   );
 };

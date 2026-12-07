@@ -1,4 +1,4 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import { useRef, useState } from "react";
 import { NumberInput } from "./number-input";
 
@@ -17,8 +17,11 @@ export const Editing = () => {
   const [readOnly, setReadOnly] = useState(false);
   const cancelFails = useRef(false);
   return (
-    <Stack p="md" gap="md" maxW="sm">
-      <HStack flexWrap="wrap" gap="xs">
+    <div
+      className="pstdio-stack"
+      style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-xl)", maxWidth: "24rem" }}
+    >
+      <div className="pstdio-row" style={{ flexWrap: "wrap", gap: "var(--pstdio-space-md)" }}>
         <Button onClick={() => setOpen(!open)}>{open ? "Close control" : "Reopen control"}</Button>
         <Button onClick={() => setMixed(!mixed)}>{mixed ? "One value" : "Mixed selection"}</Button>
         <Button onClick={() => setDisabled(!disabled)}>{disabled ? "Enable control" : "Disable control"}</Button>
@@ -30,7 +33,7 @@ export const Editing = () => {
         >
           Fail next cancellation
         </Button>
-      </HStack>
+      </div>
       {open && (
         <NumberInput
           id="opacity"
@@ -69,6 +72,6 @@ export const Editing = () => {
       <Text as="output" aria-label="Completed edits">
         {edits}
       </Text>
-    </Stack>
+    </div>
   );
 };

@@ -1,4 +1,4 @@
-import { IconButton, Stack, Text } from "@chakra-ui/react";
+import { IconButton, Text } from "@chakra-ui/react";
 import type { HeadingTagType } from "@lexical/rich-text";
 import { FORMAT_TEXT_COMMAND, type LexicalEditor } from "lexical";
 import { Code, Link as LinkIcon, List, ListOrdered, ListTodo, TextQuote } from "lucide-react";
@@ -48,7 +48,10 @@ export function FloatingToolbarButtons(props: FloatingToolbarButtonsProps) {
   } = props;
 
   return (
-    <Stack direction="row" gap="0.5" alignItems="center">
+    <div
+      className="pstdio-stack"
+      style={{ flexDirection: "row", gap: "calc(var(--ui-spacing) * 0.5)", alignItems: "center" }}
+    >
       <Tooltip content="Bold">
         <IconButton
           data-active={isBold || undefined}
@@ -200,6 +203,6 @@ export function FloatingToolbarButtons(props: FloatingToolbarButtonsProps) {
           <ListTodo size={14} />
         </IconButton>
       </Tooltip>
-    </Stack>
+    </div>
   );
 }

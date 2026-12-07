@@ -1,5 +1,5 @@
 import "@pstdio/ui/style.css";
-import { Button, type ButtonProps, Stack, Text } from "@chakra-ui/react";
+import { Button, type ButtonProps, Text } from "@chakra-ui/react";
 import {
   createWebviewClient,
   defineExtensionView,
@@ -60,7 +60,7 @@ const MutationForm = ({
       ? "The entry and its contents will be permanently removed."
       : "This removes the workspace and its files. Session history is kept.";
   return (
-    <Stack>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md, 0.5rem)" }}>
       {operation === "rename" ? (
         <ParamEditorRow
           param={{ id: "name", name: "Name", type: "text", defaultValue: name }}
@@ -68,9 +68,9 @@ const MutationForm = ({
           onChange={(_, value) => setName(String(value ?? ""))}
         />
       ) : (
-        <Text>
+        <p>
           Delete {label}? {consequence}
-        </Text>
+        </p>
       )}
       <Button
         variant={(operation === "rename" ? "primary" : "destructive") as ButtonProps["variant"]}
@@ -82,7 +82,7 @@ const MutationForm = ({
       >
         {operation === "rename" ? "Rename" : "Delete"}
       </Button>
-    </Stack>
+    </div>
   );
 };
 const Action = ({
@@ -147,7 +147,7 @@ const Action = ({
   };
   if (operation === "create" && data?.providers.length)
     return (
-      <Stack gap="0" position="relative">
+      <div style={{ display: "flex", flexDirection: "column", gap: 0, position: "relative" }}>
         {host.presentation !== "dialog" ? (
           <Text textStyle="heading/M" px="lg" pt="lg">
             Create workspace
@@ -174,19 +174,29 @@ const Action = ({
           submit={create}
           onCancel={() => void cancel().catch((error) => setError(String(error)))}
         />
-      </Stack>
+      </div>
     );
-  let content = <Text>{readFailed ? "Workspace details are unavailable." : "Loading workspace…"}</Text>;
+  let content = <p>{readFailed ? "Workspace details are unavailable." : "Loading workspace…"}</p>;
   if (data)
     content =
       operation === "create" ? (
-        <Text>Attach a project folder or enable a workspace provider in settings.</Text>
+        <p>Attach a project folder or enable a workspace provider in settings.</p>
       ) : (
         <MutationForm client={client} host={host} data={data} operation={operation} busy={busy} run={run} />
       );
   return (
     <ScrollArea h="full" w="full">
-      <Stack maxW="xl" mx="auto" p="lg" gap="lg" position="relative">
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          maxWidth: "36rem",
+          marginInline: "auto",
+          padding: "var(--pstdio-space-2xl)",
+          gap: "var(--pstdio-space-2xl)",
+          position: "relative",
+        }}
+      >
         {host.presentation !== "dialog" ? <Text textStyle="heading/M">{actionTitle(operation)}</Text> : null}
         {error && (
           <AlertMessage
@@ -212,7 +222,7 @@ const Action = ({
         >
           Cancel
         </Button>
-      </Stack>
+      </div>
     </ScrollArea>
   );
 };

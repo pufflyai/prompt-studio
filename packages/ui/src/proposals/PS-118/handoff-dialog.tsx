@@ -1,4 +1,4 @@
-import { Badge, Button, CloseButton, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, CloseButton, Text } from "@chakra-ui/react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { MarkdownEditor } from "@/components/rich-text/markdown-editor/markdown-editor";
 import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
@@ -25,7 +25,7 @@ export function HandoffDialog({ controller }: ControllerProps) {
               <Dialog.Title>Start an agent session?</Dialog.Title>
             </Dialog.Header>
             <Dialog.Body>
-              <Stack gap="md">
+              <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
                 <Badge variant="chip" alignSelf="start">
                   @{controller.draft?.target?.handle}
                 </Badge>
@@ -39,7 +39,7 @@ export function HandoffDialog({ controller }: ControllerProps) {
                     “{controller.draft.quote}”
                   </Text>
                 )}
-              </Stack>
+              </div>
             </Dialog.Body>
             <Dialog.Footer>
               <Button variant="ghost" onClick={() => controller.setConfirmation(false)}>
@@ -70,12 +70,12 @@ export function SessionPreview({ controller }: ControllerProps) {
         <Dialog.Positioner>
           <Dialog.Content>
             <Dialog.Header>
-              <Stack gap="xs">
+              <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
                 <Dialog.Title>Activity session · {controller.session?.label}</Dialog.Title>
                 <Badge variant="chip" alignSelf="start">
                   Prototype · simulated session
                 </Badge>
-              </Stack>
+              </div>
               <Dialog.CloseTrigger asChild>
                 <CloseButton size="sm" />
               </Dialog.CloseTrigger>
@@ -121,7 +121,7 @@ export function ChangePreview({ controller }: ControllerProps) {
             </Dialog.Header>
             <Dialog.Body>
               <ScrollArea maxH="harness-menu">
-                <Stack gap="lg">
+                <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-2xl)" }}>
                   <Text textStyle="label/M/medium">Before</Text>
                   <MarkdownEditor
                     key={`before-${controller.change?.before}`}
@@ -136,7 +136,7 @@ export function ChangePreview({ controller }: ControllerProps) {
                     scrollable={false}
                     padding="0"
                   />
-                </Stack>
+                </div>
               </ScrollArea>
             </Dialog.Body>
             <Dialog.Footer>

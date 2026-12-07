@@ -1,4 +1,3 @@
-import { Portal as ChakraPortal, type createToaster, type PortalProps } from "@chakra-ui/react";
 import {
   createContext,
   type HTMLAttributes,
@@ -9,19 +8,20 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { createUiToaster } from "./create-ui-toaster";
-import { PortalContainerContext } from "./portal-container";
+import { PortalContainerContext, type PortalContainerRef } from "./portal-container";
 
 export interface UiScope {
   root: RefObject<HTMLDivElement | null>;
   active: boolean;
-  toaster: ReturnType<typeof createToaster>;
+  toaster: ReturnType<typeof createUiToaster>;
 }
 const UiScopeContext = createContext<UiScope | null>(null);
 const UiScopeViewActivityContext = createContext({ active: true, revision: 0, owned: false });
 interface PortalOwner {
   container: RefObject<HTMLDivElement | null>;
-  modalContainer: PortalProps["container"];
+  modalContainer: PortalContainerRef;
 }
 const UiScopePortalContext = createContext<PortalOwner | null>(null);
 
@@ -65,7 +65,7 @@ export const UiScopeActivity = (props: { active: boolean; children: ReactNode })
           {children}
         </UiScopePortalContext>
       </UiScopeContext>
-      <ChakraPortal container={parentContainer}>
+      <SurfacePortal container={parentContainer}>
         <div
           ref={attachPortal}
           data-ui-view-overlays=""
@@ -73,7 +73,7 @@ export const UiScopeActivity = (props: { active: boolean; children: ReactNode })
           hidden={!enabled}
           inert={!enabled}
         />
-      </ChakraPortal>
+      </SurfacePortal>
     </UiScopeViewActivityContext>
   );
 };
@@ -122,8 +122,24 @@ export const useUiPortalContainer = () => {
   return container;
 };
 
+interface PortalProps {
+  children?: ReactNode;
+  container?: PortalContainerRef;
+  disabled?: boolean;
+}
+
+const SurfacePortal = ({ children, container, disabled }: PortalProps) => {
+  const [target, setTarget] = useState<HTMLElement | null>(() => container?.current ?? null);
+  useEffect(() => {
+    setTarget(container?.current ?? null);
+  }, [container]);
+
+  if (disabled || typeof document === "undefined") return children;
+  return createPortal(children, target ?? document.body);
+};
+
 /** Defaults to the closest modal, view or surface owner or the standalone document body. */
-export const Portal = (props: PortalProps & { children?: ReactNode }) => {
+export const Portal = (props: PortalProps) => {
   const container = useDefaultPortalContainer();
-  return <ChakraPortal {...props} container={props.container ?? container} />;
+  return <SurfacePortal {...props} container={props.container ?? container} />;
 };

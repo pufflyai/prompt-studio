@@ -1,4 +1,3 @@
-import { HStack } from "@chakra-ui/react";
 import { useState } from "react";
 import { ChatInput } from "../chat-ui/components/chat-input";
 import { createSerializedPromptState } from "../chat-ui/utils/editor-state";
@@ -18,7 +17,7 @@ export const CompactComposer = () => {
     <ChatInput
       defaultState={createSerializedPromptState("Keep this draft")}
       actions={
-        <HStack gap="2xs" minW="0">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
           <HarnessModelMenu
             agentOptions={[{ value: "claude", label: "Claude Code" }]}
             selectedAgent="claude"
@@ -48,7 +47,7 @@ export const CompactComposer = () => {
             onOverridesChange={setOverrides}
             size="xs"
           />
-        </HStack>
+        </div>
       }
     />
   );

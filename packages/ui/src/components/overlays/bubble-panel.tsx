@@ -1,4 +1,4 @@
-import { Box, chakra, Flex, HStack, type HTMLChakraProps, IconButton, Spacer, useRecipe } from "@chakra-ui/react";
+import { chakra, type HTMLChakraProps, IconButton, Spacer, useRecipe } from "@chakra-ui/react";
 import { Minus, SquareArrowOutUpRight } from "lucide-react";
 import { forwardRef, type ReactNode } from "react";
 import { Header } from "@/components/layout/header";
@@ -76,16 +76,16 @@ export const BubblePanel = forwardRef<HTMLDivElement, BubblePanelProps>(function
         inert={!isOpen}
         aria-hidden={!isOpen}
       >
-        <Flex direction="column" h="full">
+        <div className="pstdio-flex" style={{ flexDirection: "column", height: "100%" }}>
           {header !== undefined ? (
             header
           ) : (
             <Header variant="main" gap="sm" flexShrink={0}>
-              <HStack gap="1" minW="0">
+              <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 1)", minWidth: 0 }}>
                 {menu}
-              </HStack>
+              </div>
               <Spacer />
-              <HStack gap="1">
+              <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 1)" }}>
                 {onPopOut ? (
                   <Tooltip content={popOutLabel}>
                     <IconButton
@@ -110,13 +110,15 @@ export const BubblePanel = forwardRef<HTMLDivElement, BubblePanelProps>(function
                     </IconButton>
                   </Tooltip>
                 ) : null}
-              </HStack>
+              </div>
             </Header>
           )}
-          <Box flex="1" minH={0} display="flex" flexDirection="column" gap="sm">
+          <div
+            style={{ flex: "1", minHeight: 0, display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}
+          >
             {children}
-          </Box>
-        </Flex>
+          </div>
+        </div>
         {overlay}
       </chakra.section>
     </Portal>

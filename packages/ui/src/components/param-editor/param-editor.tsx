@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { InputGroup, Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorSection } from "./param-editor-section";
 import { useParamEditorValues } from "./param-editor-values";
@@ -30,7 +29,7 @@ export const ParamEditor = (props: ParamEditorProps) => {
   const { values, onChange: handleChange } = useParamEditorValues(params, groups, defaultValues, onChange);
 
   return (
-    <Stack flex="1" minW="0" maxW="full" gap="0">
+    <div className="pstdio-stack" style={{ flex: "1", minWidth: 0, maxWidth: "100%", gap: 0 }}>
       {params.length > 0 ? (
         <ParamEditorSection
           params={params}
@@ -62,6 +61,6 @@ export const ParamEditor = (props: ParamEditorProps) => {
           isFirst={params.length === 0 && index === 0}
         />
       ))}
-    </Stack>
+    </div>
   );
 };

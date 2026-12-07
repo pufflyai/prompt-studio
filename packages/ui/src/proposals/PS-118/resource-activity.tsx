@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Text } from "@chakra-ui/react";
 import { Check, ExternalLink, FilePenLine, History, RotateCcw } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Activity } from "@/components/activity";
@@ -26,10 +26,8 @@ function EntryBody({
   controller: ResourceActivityController;
 }) {
   return (
-    <Stack gap="xs">
-      <Text whiteSpace="pre-wrap" overflowWrap="anywhere">
-        {entry.text}
-      </Text>
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+      <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{entry.text}</p>
       {entry.target && (
         <Badge variant="chip" alignSelf="start">
           @{entry.target.handle}
@@ -55,7 +53,7 @@ function EntryBody({
           Open session · 0.6s
         </Button>
       )}
-    </Stack>
+    </div>
   );
 }
 
@@ -76,7 +74,7 @@ function ActivityThread({ thread, controller }: ThreadProps) {
         actor={author}
         timestamp={thread.timestamp ?? "Just now"}
         actions={
-          <HStack gap="xs">
+          <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
             {thread.resolved && (
               <Badge variant="chip">
                 <Check />
@@ -87,7 +85,7 @@ function ActivityThread({ thread, controller }: ThreadProps) {
               {thread.resolved ? <RotateCcw /> : <Check />}
               {thread.resolved ? "Reopen" : "Resolve"}
             </Button>
-          </HStack>
+          </div>
         }
         replies={thread.entries.slice(1).map((entry) => (
           <Activity.Reply key={entry.id} actor={author} timestamp="Just now">
@@ -100,9 +98,9 @@ function ActivityThread({ thread, controller }: ThreadProps) {
           ) : undefined
         }
       >
-        <Stack gap="sm">
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
           {thread.quote && (
-            <Stack gap="xs">
+            <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
               <Text color="fg.muted" textStyle="paragraph/S/regular">
                 “{thread.quote}”
               </Text>
@@ -111,7 +109,7 @@ function ActivityThread({ thread, controller }: ThreadProps) {
                   Text no longer in resource
                 </Badge>
               )}
-            </Stack>
+            </div>
           )}
           {first && <EntryBody entry={first} thread={thread} controller={controller} />}
           {!draft && (
@@ -119,7 +117,7 @@ function ActivityThread({ thread, controller }: ThreadProps) {
               Reply
             </Button>
           )}
-        </Stack>
+        </div>
       </Activity.Comment>
     </Box>
   );
@@ -169,9 +167,9 @@ export function ResourceActivity({ controller }: ResourceActivityProps) {
           </Text>
         )}
         {state.comments && draft && !draft.threadId && (
-          <Box ref={composer}>
+          <div ref={composer}>
             <CommentComposer draft={draft} onChange={controller.setDraft} onSubmit={controller.submit} />
-          </Box>
+          </div>
         )}
       </Activity.Feed>
     </Activity.Root>

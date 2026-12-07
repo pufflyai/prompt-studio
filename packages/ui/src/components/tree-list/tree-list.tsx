@@ -1,4 +1,4 @@
-import { Box, Stack, type StackProps } from "@chakra-ui/react";
+import { Stack, type StackProps } from "@chakra-ui/react";
 import type { MouseEvent as ReactMouseEvent, ReactNode, RefObject } from "react";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
 import type { TreeListLinkComponent, TreeListNavigateEvent, TreeListSection } from "./tree-list.types";
@@ -123,7 +123,7 @@ const StackTreeList = (props: TreeListProps) => {
             {sectionRows
               .filter((row) => row.kind === "section-header")
               .map((row) => (
-                <Box key={row.key} w="full" minW="0">
+                <div key={row.key} style={{ width: "100%", minWidth: 0 }}>
                   <TreeListRow
                     row={row}
                     expandedNodeIds={expandedNodeIds}
@@ -139,7 +139,7 @@ const StackTreeList = (props: TreeListProps) => {
                     onSectionContextMenu={onSectionContextMenu}
                     onMoveNode={onMoveNode}
                   />
-                </Box>
+                </div>
               ))}
             <TreeListReveal
               open={

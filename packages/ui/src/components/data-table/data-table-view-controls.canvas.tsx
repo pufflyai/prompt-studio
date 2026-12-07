@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { DEFAULT_DATA_TABLE_SETTINGS } from "@pstdio/sdk/extensions";
 import { useState } from "react";
@@ -53,9 +52,9 @@ const Table = (props: TableProps) => {
   // Reset during the first render, before the renderer picks its first view in an effect.
   useState(reset);
   return (
-    <Box height="32rem">
+    <div style={{ height: "32rem" }}>
       <DataTable {...tableProps} {...rest} toolbarStorageKey={storageKey} />
-    </Box>
+    </div>
   );
 };
 /** The header menu replaces the view's sorts with one column and shows its direction. */

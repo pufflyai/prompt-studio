@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, Text } from "@chakra-ui/react";
 import { LayoutGrid, List, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { KanbanRendererBoard } from "@/components/kanban-renderer/kanban-renderer-board";
@@ -19,10 +19,28 @@ export function PlannerPreview({ openCount, onOpen }: PlannerPreviewProps) {
     </Badge>,
   ];
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg" color="fg">
-      <HStack p="sm" justify="space-between" borderBottomWidth="1px" borderColor="border.subtle">
+    <div
+      className="pstdio-stack"
+      style={{
+        height: "100%",
+        minHeight: 0,
+        gap: 0,
+        backgroundColor: "var(--ui-background)",
+        color: "var(--ui-foreground)",
+      }}
+    >
+      <div
+        className="pstdio-row"
+        style={{
+          padding: "var(--pstdio-space-lg)",
+          justifyContent: "space-between",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
         <Text textStyle="label/M/medium">Planner</Text>
-        <HStack gap="xs">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
           <Button size="xs" variant={mode === "board" ? "subtle" : "ghost"} onClick={() => setMode("board")}>
             <LayoutGrid />
             Board
@@ -34,9 +52,9 @@ export function PlannerPreview({ openCount, onOpen }: PlannerPreviewProps) {
           <Button size="xs" variant="primary" onClick={onOpen}>
             Open PS-118
           </Button>
-        </HStack>
-      </HStack>
-      <Box flex="1" minH="0">
+        </div>
+      </div>
+      <div style={{ flex: "1", minHeight: 0 }}>
         {mode === "board" ? (
           <KanbanRendererBoard
             columns={[
@@ -52,7 +70,7 @@ export function PlannerPreview({ openCount, onOpen }: PlannerPreviewProps) {
         ) : (
           <KanbanRendererList items={[{ id: "PS-118", eyebrow: "PS-118", title, customSlots }]} onItemClick={onOpen} />
         )}
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }

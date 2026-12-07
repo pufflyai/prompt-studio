@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Profiler, type ReactNode, useEffect, useRef, useState } from "react";
 import {
@@ -161,14 +160,14 @@ const DiffViewerStressStory = () => {
     };
   }, []);
   return (
-    <Box h="full" w="full" minH="0" position="relative" display="flex">
+    <div style={{ height: "100%", width: "100%", minHeight: 0, position: "relative", display: "flex" }}>
       <DiffViewerPerformancePanel
         diffCount={stressDiffs.length}
         samples={samples}
         mountedAtMs={mountedAtMs}
         frameRate={frameRate}
       />
-      <Box flex="1" minH="0" minW="0" display="flex">
+      <div style={{ flex: "1", minHeight: 0, minWidth: 0, display: "flex" }}>
         <Profiler
           id="diff-viewer-stress"
           onRender={(_id, phase, actualDuration, _baseDuration, _startTime, commitTime) => {
@@ -177,8 +176,8 @@ const DiffViewerStressStory = () => {
         >
           <DiffViewer diffs={stressDiffs} />
         </Profiler>
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 };
 const meta: CanvasMeta<typeof DiffViewer> = {
@@ -187,9 +186,17 @@ const meta: CanvasMeta<typeof DiffViewer> = {
   fullscreen: true,
   decorators: [
     (Story: StoryFn) => (
-      <Box height="100vh" width="100vw" border="1px solid" borderColor="border.subtle" overflow="hidden">
+      <div
+        style={{
+          height: "100vh",
+          width: "100vw",
+          border: "1px solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          overflow: "hidden",
+        }}
+      >
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {

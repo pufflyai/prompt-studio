@@ -1,4 +1,4 @@
-import { Flex, Grid, Stack, Text } from "@chakra-ui/react";
+import { Grid, Text } from "@chakra-ui/react";
 import { ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { MonitoringClient, MonitoringDetail } from "./workspace-monitoring-client";
@@ -69,10 +69,21 @@ export function WorkspaceMonitoringDetail(props: DetailProps) {
     : [];
 
   return (
-    <Stack h="full" minH="0" gap="0">
-      <Flex as="header" p="md" gap="sm" justify="space-between" wrap="wrap" flexShrink={0} borderBottomWidth="1px">
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>
+      <header
+        style={{
+          display: "flex",
+          padding: "var(--pstdio-space-xl)",
+          gap: "var(--pstdio-space-lg)",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          flexShrink: "0",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+        }}
+      >
         <MonitoringRangeControl range={range} onChange={changeRange} t={t} />
-        <Flex gap="xs" wrap="wrap">
+        <div style={{ display: "flex", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
           {detail && (
             <MonitoringAction
               icon="refresh"
@@ -80,10 +91,17 @@ export function WorkspaceMonitoringDetail(props: DetailProps) {
               onClick={() => setRetry((value) => value + 1)}
             />
           )}
-        </Flex>
-      </Flex>
+        </div>
+      </header>
       <ScrollArea flex="1" minH="0">
-        <Stack p="md" gap="md">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            padding: "var(--pstdio-space-xl)",
+            gap: "var(--pstdio-space-xl)",
+          }}
+        >
           {error && !dismissed && (
             <MonitoringError
               message={error}
@@ -115,24 +133,28 @@ export function WorkspaceMonitoringDetail(props: DetailProps) {
               </Grid>
               <SimpleCard>
                 <SimpleCardBody>
-                  <Stack as="dl" gap="sm">
+                  <dl style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
                     {fields.map(([label, value]) => (
-                      <Flex key={label} gap="sm" justify="space-between" wrap="wrap">
-                        <Text as="dt" color="fg.muted">
-                          {label}
-                        </Text>
-                        <Text as="dd" overflowWrap="anywhere">
-                          {value}
-                        </Text>
-                      </Flex>
+                      <div
+                        key={label}
+                        style={{
+                          display: "flex",
+                          gap: "var(--pstdio-space-lg)",
+                          justifyContent: "space-between",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <dt style={{ color: "var(--ui-muted-foreground)" }}>{label}</dt>
+                        <dd style={{ overflowWrap: "anywhere" }}>{value}</dd>
+                      </div>
                     ))}
-                  </Stack>
+                  </dl>
                 </SimpleCardBody>
               </SimpleCard>
             </>
           )}
-        </Stack>
+        </div>
       </ScrollArea>
-    </Stack>
+    </div>
   );
 }

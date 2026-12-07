@@ -50,7 +50,7 @@ export const BarsAndLines = () => (
 );
 export const GanttDependencies = () => <GanttDemo />;
 export const Statistics = () => (
-  <Stack w="md" gap="md">
+  <div className="pstdio-stack" style={{ width: "28rem", gap: "var(--pstdio-space-xl)" }}>
     {[25, 75].map((value) => (
       <DataTableStatChart
         key={value}
@@ -66,6 +66,6 @@ export const Statistics = () => (
         tooltipSeriesLabel="Value"
       />
     ))}
-  </Stack>
+  </div>
 );
 export const EmptySchedule = () => <GanttChart tasks={[]} ariaLabel="Empty project schedule" />;

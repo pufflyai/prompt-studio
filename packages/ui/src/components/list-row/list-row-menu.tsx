@@ -1,4 +1,4 @@
-import { Box, HStack, Icon, Stack, Text } from "@chakra-ui/react";
+import { Icon, Text } from "@chakra-ui/react";
 import { Fragment, type ReactElement, useRef } from "react";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
@@ -21,9 +21,9 @@ const ListRowMenuItemIcon = (props: { item: ListRowActionMenuItem }) => {
   if (!item.icon) return null;
 
   return (
-    <Box color="fg.muted" flexShrink={0} display="inline-flex">
+    <div style={{ color: "var(--ui-muted-foreground)", flexShrink: "0", display: "inline-flex" }}>
       {typeof item.icon === "function" ? <Icon as={item.icon} boxSize="14px" /> : item.icon}
-    </Box>
+    </div>
   );
 };
 
@@ -81,10 +81,27 @@ export const ListRowMenu = (props: ListRowMenuProps) => {
                       if (!item.readOnly) onSelect(item);
                     }}
                   >
-                    <HStack gap="2" minW="0" w="full" justify="space-between" alignItems="center">
-                      <HStack gap="2" minW="0" flex="1" alignItems={item.description ? "flex-start" : "center"}>
+                    <div
+                      className="pstdio-row"
+                      style={{
+                        gap: "calc(var(--ui-spacing) * 2)",
+                        minWidth: 0,
+                        width: "100%",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                      }}
+                    >
+                      <div
+                        className="pstdio-row"
+                        style={{
+                          gap: "calc(var(--ui-spacing) * 2)",
+                          minWidth: 0,
+                          flex: "1",
+                          alignItems: item.description ? "flex-start" : "center",
+                        }}
+                      >
                         <ListRowMenuItemIcon item={item} />
-                        <Stack gap="0" minW="0">
+                        <div className="pstdio-stack" style={{ gap: 0, minWidth: 0 }}>
                           <Text textStyle="label/S/regular" truncate>
                             {item.label}
                           </Text>
@@ -93,10 +110,10 @@ export const ListRowMenu = (props: ListRowMenuProps) => {
                               {item.description}
                             </Text>
                           ) : null}
-                        </Stack>
-                      </HStack>
-                      {item.endContent ? <Box flexShrink={0}>{item.endContent}</Box> : null}
-                    </HStack>
+                        </div>
+                      </div>
+                      {item.endContent ? <div style={{ flexShrink: "0" }}>{item.endContent}</div> : null}
+                    </div>
                   </Menu.Item>
                 </Fragment>
               ))

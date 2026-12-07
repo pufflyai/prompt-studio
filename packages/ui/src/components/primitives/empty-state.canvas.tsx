@@ -1,4 +1,4 @@
-import { Box, Button, Icon } from "@chakra-ui/react";
+import { Button, Icon } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { FileText, Folder } from "lucide-react";
 import type { ReactNode } from "react";
@@ -11,9 +11,9 @@ const meta: CanvasMeta<typeof EmptyState> = {
   component: EmptyState,
   decorators: [
     (Story: StoryFn) => (
-      <Box padding="sm" background="bg">
+      <div style={{ padding: "var(--pstdio-space-lg)", background: "var(--ui-background)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {
@@ -28,9 +28,9 @@ export default {
 const Default = {
   id: "components-feedback-empty-state--default",
   render: (args: EmptyStateProps) => (
-    <Box width="100%" maxWidth="420px">
+    <div style={{ width: "100%", maxWidth: "420px" }}>
       <EmptyState {...args} />
-    </Box>
+    </div>
   ),
 };
 const WithIconAndAction = {
@@ -41,13 +41,13 @@ const WithIconAndAction = {
     icon: <Icon as={FileText} boxSize="28px" color="fg.muted" />,
   },
   render: (args: EmptyStateProps) => (
-    <Box width="100%" maxWidth="420px">
+    <div style={{ width: "100%", maxWidth: "420px" }}>
       <EmptyState {...args}>
         <Button size="sm" variant="outline">
           Upload files
         </Button>
       </EmptyState>
-    </Box>
+    </div>
   ),
 };
 const Compact = {
@@ -60,9 +60,9 @@ const Compact = {
     icon: <Icon as={Folder} boxSize="20px" color="fg.muted" />,
   },
   render: (args: EmptyStateProps) => (
-    <Box width="100%" maxWidth="420px">
+    <div style={{ width: "100%", maxWidth: "420px" }}>
       <EmptyState {...args} />
-    </Box>
+    </div>
   ),
 };
 

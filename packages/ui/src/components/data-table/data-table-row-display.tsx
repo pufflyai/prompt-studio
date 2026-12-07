@@ -1,4 +1,4 @@
-import { Box, Icon, IconButton, Text } from "@chakra-ui/react";
+import { Icon, IconButton, Text } from "@chakra-ui/react";
 import { Settings2 } from "lucide-react";
 import { Switch } from "@/components/primitives/switch";
 import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
@@ -14,7 +14,14 @@ export const DataTableRowDisplaySwitch = (props: DataTableRowDisplaySwitchProps)
   const { showDivider = false, wrapRows, onWrapRowsChange } = props;
 
   return (
-    <Box borderBottomWidth={showDivider ? "1px" : undefined} borderColor="border.subtle" padding="xs">
+    <div
+      style={{
+        borderBottomWidth: showDivider ? "1px" : undefined,
+        borderBottomStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+        padding: "var(--pstdio-space-md)",
+      }}
+    >
       <Switch
         checked={wrapRows}
         inputProps={{ role: "switch" }}
@@ -27,7 +34,7 @@ export const DataTableRowDisplaySwitch = (props: DataTableRowDisplaySwitchProps)
           Wrap rows
         </Text>
       </Switch>
-    </Box>
+    </div>
   );
 };
 

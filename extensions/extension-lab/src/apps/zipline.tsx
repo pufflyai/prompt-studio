@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, Text } from "@chakra-ui/react";
 import type { PageRef, ResourceRef } from "@pstdio/sdk/extensions";
 import { createExampleStore, initials, useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
@@ -29,22 +29,38 @@ export const IssueInspector = (props: { input: ExampleViewInput }) => {
   const status = state.statuses[issue.id];
   const nextStatus = nextStatuses[status];
   return (
-    <Stack h="full" overflowY="auto" p="lg" gap="xl">
-      <HStack justify="space-between">
-        <HStack>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        overflowY: "auto",
+        padding: "var(--pstdio-space-2xl)",
+        gap: "var(--pstdio-space-3xl)",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          justifyContent: "space-between",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md, 0.5rem)" }}>
           <Text color="fg.muted" textStyle="paragraph/S/regular">
             {issue.id}
           </Text>
           <Badge variant="outline">{issue.team}</Badge>
-        </HStack>
-      </HStack>
-      <Stack gap="sm">
+        </div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
         <Text textStyle="heading/L/semibold">{issue.title}</Text>
         <Text color="fg.muted" textStyle="paragraph/M/regular">
           {issue.summary}
         </Text>
-      </Stack>
-      <Stack gap="sm">
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
         <Text textStyle="label/XS" color="fg.muted">
           STATUS
         </Text>
@@ -55,13 +71,11 @@ export const IssueInspector = (props: { input: ExampleViewInput }) => {
           onClick={() => ziplineStore.setState({ statuses: { ...state.statuses, [issue.id]: nextStatus } })}
         >
           <ExampleIcon name={statusIcons[status]} />
-          <Text flex="1" textAlign="left">
-            {status}
-          </Text>
+          <p style={{ flex: "1", textAlign: "left" }}>{status}</p>
           <ExampleIcon name="ChevronRight" color="fg.muted" />
         </Button>
-      </Stack>
-      <Stack gap="md">
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
         <Text textStyle="label/XS" color="fg.muted">
           DETAILS
         </Text>
@@ -70,31 +84,45 @@ export const IssueInspector = (props: { input: ExampleViewInput }) => {
           ["Assignee", issue.assignee],
           ["Team", issue.team],
         ].map(([label, value]) => (
-          <HStack key={label} justify="space-between">
+          <div
+            key={label}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--pstdio-space-md, 0.5rem)",
+              justifyContent: "space-between",
+            }}
+          >
             <Text color="fg.muted" textStyle="paragraph/S/regular">
               {label}
             </Text>
             <Text textStyle="paragraph/S/semibold">{value}</Text>
-          </HStack>
+          </div>
         ))}
-      </Stack>
-      <Stack gap="sm">
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
         <Text textStyle="label/XS" color="fg.muted">
           ACTIVITY
         </Text>
-        <HStack align="start">
-          <Box boxSize="7" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
+        <div style={{ display: "flex", gap: "var(--pstdio-space-md, 0.5rem)", alignItems: "start" }}>
+          <div
+            style={{
+              width: "calc(var(--ui-spacing) * 7)",
+              height: "calc(var(--ui-spacing) * 7)",
+              borderRadius: "9999px",
+              backgroundColor: "var(--ui-muted)",
+              display: "grid",
+              placeItems: "center",
+            }}
+          >
             <Text textStyle="paragraph/XS/semibold">{initials(issue.assignee)}</Text>
-          </Box>
+          </div>
           <Text textStyle="paragraph/S/regular">
-            <Text as="span" fontWeight="semibold">
-              {issue.assignee}
-            </Text>{" "}
-            moved this issue to {status}.
+            <span style={{ fontWeight: 600 }}>{issue.assignee}</span> moved this issue to {status}.
           </Text>
-        </HStack>
-      </Stack>
-    </Stack>
+        </div>
+      </div>
+    </div>
   );
 };
 
@@ -102,9 +130,17 @@ export const IssueCount = () => {
   const state = useExampleStore(ziplineStore);
   const open = Object.values(state.statuses).filter((status) => status !== "Done").length;
   return (
-    <HStack h="full" px="sm">
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--pstdio-space-md, 0.5rem)",
+        height: "100%",
+        paddingInline: "var(--pstdio-space-lg)",
+      }}
+    >
       <ExampleIcon name="ListChecks" size={12} />
       <Text textStyle="paragraph/XS/regular">{open} open issues</Text>
-    </HStack>
+    </div>
   );
 };

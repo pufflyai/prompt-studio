@@ -1,4 +1,4 @@
-import { Avatar, Timeline as ChakraTimeline, Span } from "@chakra-ui/react";
+import { Avatar, Timeline as ChakraTimeline } from "@chakra-ui/react";
 import { getIconComponent } from "../utils/get-icon";
 import type { Indicator } from "./timeline";
 
@@ -10,9 +10,9 @@ export function IndicatorView(props: { ind?: Indicator }) {
     const IndicatorIcon = getIconComponent(ind.icon);
     return (
       <ChakraTimeline.Indicator color="fg">
-        <Span display="inline-flex" alignItems="center">
+        <span style={{ display: "inline-flex", alignItems: "center" }}>
           <IndicatorIcon size={14} strokeWidth={1} />
-        </Span>
+        </span>
       </ChakraTimeline.Indicator>
     );
   }

@@ -1,4 +1,4 @@
-import { Box, Grid, IconButton } from "@chakra-ui/react";
+import { Grid, IconButton } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import type { AnchorGridValue } from "../param-editor.types";
 import { ParamEditorControlItem } from "../param-editor-control-item";
@@ -60,7 +60,14 @@ export const AnchorGridInput = (props: AnchorGridInputProps) => {
             borderRadius="0"
             onClick={() => select(anchor)}
           >
-            <Box boxSize="0.375rem" borderRadius="full" bg={selected ? "bg" : "fg.muted"} />
+            <div
+              style={{
+                width: "0.375rem",
+                height: "0.375rem",
+                borderRadius: "9999px",
+                backgroundColor: selected ? "var(--ui-background)" : "var(--ui-muted-foreground)",
+              }}
+            />
           </IconButton>
         );
       })}

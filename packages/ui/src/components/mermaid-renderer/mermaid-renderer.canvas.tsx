@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { useThemePreference } from "../../utils/theme-preference";
@@ -10,9 +10,9 @@ const meta: CanvasMeta<typeof MermaidRenderer> = {
   component: MermaidRenderer,
   decorators: [
     (Story) => (
-      <Box maxW="920px">
+      <div style={{ maxWidth: "920px" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {
@@ -26,25 +26,25 @@ type Story = CanvasFrame<typeof MermaidRenderer>;
 const SourceChangeResetStory = () => {
   const [code, setCode] = useState<string>(mermaidFixtures.ps81Flowchart);
   return (
-    <Stack gap="sm">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
       <Button size="sm" alignSelf="flex-start" onClick={() => setCode(mermaidFixtures.sequence)}>
         Change diagram source
       </Button>
       <MermaidRenderer code={code} isEditable onRequestEdit={() => undefined} />
-    </Stack>
+    </div>
   );
 };
 const ThemeToggleStory = () => {
   const { themePreference, toggleThemePreference } = useThemePreference();
   return (
-    <Stack gap="sm">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
       <Button size="sm" alignSelf="flex-start" onClick={toggleThemePreference}>
         Toggle theme
       </Button>
-      <Box data-testid="mermaid-theme-preference" data-theme-preference={themePreference}>
+      <div data-testid="mermaid-theme-preference" data-theme-preference={themePreference}>
         <MermaidRenderer code={mermaidFixtures.ps81Flowchart} isEditable onRequestEdit={() => undefined} />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 export const Default: Story = {

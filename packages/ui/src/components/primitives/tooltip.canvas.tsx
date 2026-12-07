@@ -1,4 +1,4 @@
-import { Box, Button, Text, VStack } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useRef, useState } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -28,7 +28,7 @@ const ResizingLabel = () => {
   const [label, setLabel] = useState("Session notes for review");
   const [disabled, setDisabled] = useState(false);
   return (
-    <Box>
+    <div>
       <Tooltip content={label} overflowRef={labelRef} disabled={disabled}>
         <Button role="tab" aria-label={label} width={narrow ? "24" : "md"}>
           <Text asChild truncate>
@@ -39,7 +39,7 @@ const ResizingLabel = () => {
       <Button onClick={() => setNarrow(!narrow)}>Toggle width</Button>
       <Button onClick={() => setLabel(label === "Notes" ? "Session notes for review" : "Notes")}>Rename</Button>
       <Button onClick={() => setDisabled(!disabled)}>Toggle tooltips</Button>
-    </Box>
+    </div>
   );
 };
 const TruncatedLabel: Story = {
@@ -51,12 +51,12 @@ const TruncatedLabel: Story = {
 const NearbyAction = () => {
   const [completed, setCompleted] = useState(false);
   return (
-    <VStack align="start" gap="2">
+    <div className="pstdio-stack-center" style={{ alignItems: "start", gap: "calc(var(--ui-spacing) * 2)" }}>
       <Tooltip open content="This explains the control" positioning={{ placement: "bottom-start" }}>
         <Button>Control explanation</Button>
       </Tooltip>
       <Button onClick={() => setCompleted(true)}>{completed ? "Action completed" : "Nearby action"}</Button>
-    </VStack>
+    </div>
   );
 };
 

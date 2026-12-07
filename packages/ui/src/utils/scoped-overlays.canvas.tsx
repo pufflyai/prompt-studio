@@ -1,4 +1,4 @@
-import { Button, Input, Stack } from "@chakra-ui/react";
+import { Button, Input } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ListRow } from "@/components/list-row/list-row";
@@ -13,7 +13,7 @@ const TriggerToggles = () => {
   return (
     <UiScopeProvider active>
       <UiScopeRoot>
-        <Stack align="start">
+        <div className="pstdio-stack" style={{ alignItems: "start" }}>
           <Menu.Root>
             <Menu.Trigger asChild>
               <Button id="menu-button">Menu with an ID</Button>
@@ -79,7 +79,7 @@ const TriggerToggles = () => {
           <Button>Outside</Button>
           <Input aria-label="Outside title" defaultValue="Document title" />
           <iframe title="External editor" srcDoc='<label>Editor title <input aria-label="Editor title" /></label>' />
-        </Stack>
+        </div>
       </UiScopeRoot>
     </UiScopeProvider>
   );

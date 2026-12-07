@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { useState } from "react";
 import type { ReviewRequestView } from "../../data/review-request-types";
 import type { PlanRow } from "../contracts";
@@ -70,7 +69,7 @@ export function CardNeedsAttentionPreview(props: { row: PlanRow }) {
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   return (
     <>
-      <Box position="relative" minH="xs">
+      <div style={{ position: "relative", minHeight: "20rem" }}>
         <GraphCard
           row={row}
           x={0}
@@ -86,7 +85,7 @@ export function CardNeedsAttentionPreview(props: { row: PlanRow }) {
           onDragOver={() => {}}
           onDrop={() => {}}
         />
-      </Box>
+      </div>
       <TicketRequestsDialog
         rows={[row]}
         title={`${row.shorthand} · ${row.title}`}

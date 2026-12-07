@@ -1,0 +1,59 @@
+.artifact-reader-header {
+  display: flex;
+  justify-content: flex-end;
+  flex: none;
+  padding: var(--pstdio-space-sm, 0.375rem) var(--pstdio-space-lg, 0.75rem);
+  border-block-end: 1px solid var(--pstdio-border-subtle, var(--ui-border));
+}
+
+.artifact-versions-trigger {
+  min-inline-size: 0;
+  max-inline-size: min(100%, 16rem);
+}
+
+.artifact-versions-menu[data-slot="menu-content"] {
+  inline-size: 16rem;
+  min-inline-size: 0;
+  max-inline-size: calc(100vw - 1rem);
+  max-block-size: min(20rem, calc(100dvh - 2rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.artifact-version-text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.artifact-loading {
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--ui-muted-foreground);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .artifact-loading {
+    animation: artifact-spin 0.8s linear infinite;
+  }
+}
+@keyframes artifact-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.artifact-action-error {
+  position: absolute;
+  z-index: 1;
+  inset-inline: var(--pstdio-space-sm, 0.375rem);
+  inset-block-end: var(--pstdio-space-xs, 0.25rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pstdio-space-md, 0.5rem);
+  padding: var(--pstdio-space-md, 0.5rem);
+  border: 1px solid var(--ui-destructive);
+  border-radius: var(--ui-radius);
+  background: var(--pstdio-bg-error, var(--ui-background));
+  color: var(--ui-destructive);
+}

@@ -1,4 +1,4 @@
-import { Box, Flex, HStack, Popover, Portal, Spinner, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { HStack, Popover, Portal, Spinner, Text, useSlotRecipe } from "@chakra-ui/react";
 import { AlertMessage, DeleteConfirmationModal, PopoverHeader, psTheme, SimpleCard } from "@pstdio/ui";
 import { type ReactNode, useState } from "react";
 import { Button } from "../../../components/themed-primitives";
@@ -32,53 +32,74 @@ const statusIcon = (state: string): CloudIconName => {
 };
 
 const Row = (props: { label: string; detail: string }) => (
-  <HStack justify="space-between" align="flex-start" gap="sm">
+  <div
+    style={{
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      gap: "var(--pstdio-space-lg)",
+    }}
+  >
     <Text textStyle="paragraph/S/regular">{props.label}</Text>
     <Text textStyle="paragraph/S/regular" color="fg.muted" textAlign="end">
       {props.detail}
     </Text>
-  </HStack>
+  </div>
 );
 
 const Section = (props: { title: string; children: ReactNode }) => (
-  <Stack gap="xs">
+  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
     <Text textStyle="label/S/medium" color="fg.muted">
       {props.title}
     </Text>
     {props.children}
-  </Stack>
+  </div>
 );
 
 const Devices = () => (
   <Section title="Devices">
-    <HStack justify="space-between">
-      <HStack gap="xs">
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--pstdio-space-md, 0.5rem)",
+        justifyContent: "space-between",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
         <CloudIcon name="laptop" />
-        <Text>This Mac</Text>
-      </HStack>
-      <Text color="fg.muted">This device</Text>
-    </HStack>
-    <HStack justify="space-between">
-      <HStack gap="xs">
+        <p>This Mac</p>
+      </div>
+      <p style={{ color: "var(--ui-muted-foreground)" }}>This device</p>
+    </div>
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--pstdio-space-md, 0.5rem)",
+        justifyContent: "space-between",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
         <CloudIcon name="monitor" />
-        <Text>Office Linux</Text>
-      </HStack>
-      <Text color="fg.muted">Online</Text>
-    </HStack>
+        <p>Office Linux</p>
+      </div>
+      <p style={{ color: "var(--ui-muted-foreground)" }}>Online</p>
+    </div>
   </Section>
 );
 
 const Account = (props: { signedIn: boolean }) => (
   <Section title="Account">
-    <HStack gap="xs">
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
       <CloudIcon name="user-round" />
       <Text textStyle="paragraph/S/regular">{props.signedIn ? "Alex Morgan" : "Not signed in"}</Text>
-    </HStack>
+    </div>
   </Section>
 );
 
 const SignedOutDetails = () => (
-  <Stack gap="md">
+  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
     <Text textStyle="paragraph/S/regular" color="fg.muted">
       Sync is off on this device. Your changes stay here. When you sign in again, only the fields you changed are sent,
       and anything another device changed meanwhile keeps that device's version.
@@ -93,7 +114,7 @@ const SignedOutDetails = () => (
       <CloudIcon name="log-in" />
       Sign in
     </Button>
-  </Stack>
+  </div>
 );
 
 const HeldDetails = () => {
@@ -101,25 +122,25 @@ const HeldDetails = () => {
   const [resolved, setResolved] = useState<string>();
   if (resolved)
     return (
-      <Stack gap="md">
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
         <AlertMessage status="success" title={resolved} />
         <Devices />
-      </Stack>
+      </div>
     );
   return (
-    <Stack gap="md">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
       <AlertMessage
         status="warning"
         title="Changes held for review"
         endElement={
-          <HStack gap="xs">
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
             <Button size="xs" variant="outline" onClick={() => setConfirm("discard")}>
               Discard
             </Button>
             <Button size="xs" onClick={() => setConfirm("apply")}>
               Apply
             </Button>
-          </HStack>
+          </div>
         }
       >
         This Mac came back with more changes than Cloud applies on its own. Nothing was uploaded, and your other devices
@@ -146,14 +167,14 @@ const HeldDetails = () => {
         notificationText="This Mac takes Cloud's copy of the project and starts syncing again. The held changes are removed from this Mac."
         onDelete={() => setResolved("Held changes discarded. This Mac matches Cloud.")}
       />
-    </Stack>
+    </div>
   );
 };
 
 const ReplacedDetails = () => {
   const [dismissed, setDismissed] = useState(false);
   return (
-    <Stack gap="md">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
       {!dismissed && (
         <Section title="Replaced while this Mac was away">
           <Row label="PS-2 assignee" detail="Kept Dev from Office Linux (yours: Cara)" />
@@ -166,15 +187,15 @@ const ReplacedDetails = () => {
       )}
       <Devices />
       <Account signedIn />
-    </Stack>
+    </div>
   );
 };
 
 const SyncedDetails = () => (
-  <Stack gap="md">
+  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
     <Devices />
     <Account signedIn />
-  </Stack>
+  </div>
 );
 
 const details = (state: string) => {
@@ -203,13 +224,13 @@ const CloudStatus = (props: { state: string; open?: boolean }) => {
               title={<Popover.Title>Prompt Studio Cloud</Popover.Title>}
             />
             <Popover.Body px="md" pb="sm">
-              <Stack gap="md">
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
                 <HStack gap="xs" color={statusColor(state)}>
                   <CloudIcon name={statusIcon(state)} />
                   <Text textStyle="paragraph/S/regular">{state}</Text>
                 </HStack>
                 {details(state)}
-              </Stack>
+              </div>
             </Popover.Body>
           </Popover.Content>
         </Popover.Positioner>
@@ -219,22 +240,46 @@ const CloudStatus = (props: { state: string; open?: boolean }) => {
 };
 
 export const StatusStates = () => (
-  <Stack gap="sm" p="md">
+  <div
+    style={{
+      display: "flex",
+      flexDirection: "column",
+      gap: "var(--pstdio-space-lg)",
+      padding: "var(--pstdio-space-xl)",
+    }}
+  >
     {states.map((state) => (
       <SimpleCard key={state}>
-        <Flex align="center" justify="space-between" px="sm" py="xs">
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingInline: "var(--pstdio-space-lg)",
+            paddingBlock: "var(--pstdio-space-md)",
+          }}
+        >
           <Text textStyle="label/S/regular" color="fg.subtle">
             {states.indexOf(state) > 3 ? "New" : "Existing"}
           </Text>
           <CloudStatus state={state} />
-        </Flex>
+        </div>
       </SimpleCard>
     ))}
-  </Stack>
+  </div>
 );
 
 export const ReturnPopover = (props: { state: ProposalState }) => (
-  <Box p="md" h="full" minH="520px" display="flex" alignItems="flex-end" justifyContent="flex-end">
+  <div
+    style={{
+      padding: "var(--pstdio-space-xl)",
+      height: "100%",
+      minHeight: "520px",
+      display: "flex",
+      alignItems: "flex-end",
+      justifyContent: "flex-end",
+    }}
+  >
     <CloudStatus state={props.state} open />
-  </Box>
+  </div>
 );

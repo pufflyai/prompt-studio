@@ -1,4 +1,4 @@
-import { Box, Button, Flex } from "@chakra-ui/react";
+import { Box, Button } from "@chakra-ui/react";
 import { DEFAULT_DATA_TABLE_SETTINGS } from "@pstdio/sdk/extensions";
 import { useState } from "react";
 import { MarkdownEditor } from "@/components/rich-text/markdown-editor/markdown-editor";
@@ -58,11 +58,11 @@ export const ModeToggleStory = () => {
 
   return (
     <Box width="100%" maxWidth="64rem" marginX="auto">
-      <Flex justifyContent="flex-end" marginBottom="xs">
+      <div className="pstdio-flex" style={{ justifyContent: "flex-end", marginBottom: "var(--pstdio-space-md)" }}>
         <Button size="sm" variant="outline" onClick={() => setIsEditing((current) => !current)}>
           {isEditing ? "View mode" : "Edit mode"}
         </Button>
-      </Flex>
+      </div>
       <DataTable
         data={data}
         editMode={{

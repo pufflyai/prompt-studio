@@ -1,4 +1,4 @@
-import { Box, Button, CloseButton, HStack, Input, Separator, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, CloseButton, Input, Separator, Stack, Text } from "@chakra-ui/react";
 import { Download, Palette, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { TokenValueEditor } from "@/components/internal/token-editor-controls";
@@ -66,14 +66,14 @@ const TokenRow = (props: {
       borderBottomWidth="1px"
       borderColor="border.subtle"
     >
-      <Stack gap="2xs" minW="0">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
         <Text textStyle="label/S/medium" truncate>
           {token.id}
         </Text>
         <Text as="code" textStyle="label/XS" color="fg.muted" truncate>
           {token.cssVariable}
         </Text>
-      </Stack>
+      </div>
 
       <TokenValueEditor token={token} value={value} onValueChange={onValueChange} />
     </Box>
@@ -85,9 +85,11 @@ export const TokenPreviewScope = (props: TokenPreviewScopeProps) => {
   const style = createTokenEditorStyle(values) as TokenEditorStyle;
 
   return (
-    <Box minH="100vh" bg="bg" color="fg" style={style}>
+    <div
+      style={{ minHeight: "100vh", backgroundColor: "var(--ui-background)", color: "var(--ui-foreground)", ...style }}
+    >
       {children}
-    </Box>
+    </div>
   );
 };
 
@@ -141,12 +143,12 @@ export const TokenEditorOverlay = (props: TokenEditorOverlayProps) => {
         <Dialog.Positioner p={{ base: "2xs", md: "sm" }}>
           <Dialog.Content width="min(98vw, 96rem)" height="min(94vh, 64rem)" maxW="none" maxH="94vh">
             <Dialog.Header px="md" py="sm" borderBottomWidth="1px" borderColor="border.subtle">
-              <HStack gap="xs">
+              <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
                 <Palette size={16} />
                 <Dialog.Title asChild>
                   <Text textStyle="label/L/medium">Token editor</Text>
                 </Dialog.Title>
-              </HStack>
+              </div>
               <Dialog.CloseTrigger asChild>
                 <CloseButton size="sm" />
               </Dialog.CloseTrigger>
@@ -162,7 +164,7 @@ export const TokenEditorOverlay = (props: TokenEditorOverlayProps) => {
                 borderColor="border.subtle"
                 bg="bg.subtle"
               >
-                <Stack gap="2xs">
+                <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
                   <Text textStyle="label/XS/medium" color="fg.muted">
                     Presets
                   </Text>
@@ -177,7 +179,7 @@ export const TokenEditorOverlay = (props: TokenEditorOverlayProps) => {
                       {preset.label}
                     </Button>
                   ))}
-                </Stack>
+                </div>
 
                 <Separator />
 
@@ -201,7 +203,7 @@ export const TokenEditorOverlay = (props: TokenEditorOverlayProps) => {
                   Export changes
                 </Button>
 
-                <Stack gap="2xs">
+                <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
                   <Text textStyle="label/XS/medium" color="fg.muted">
                     Token groups
                   </Text>
@@ -221,29 +223,36 @@ export const TokenEditorOverlay = (props: TokenEditorOverlayProps) => {
                       </Text>
                     </Button>
                   ))}
-                </Stack>
+                </div>
               </Stack>
 
-              <Stack gap="0" flex="1" minW="0" minH="0">
-                <Box p="sm" borderBottomWidth="1px" borderColor="border.subtle">
+              <div className="pstdio-stack" style={{ gap: 0, flex: "1", minWidth: 0, minHeight: 0 }}>
+                <div
+                  style={{
+                    padding: "var(--pstdio-space-lg)",
+                    borderBottomWidth: "1px",
+                    borderBottomStyle: "solid",
+                    borderColor: "var(--pstdio-border-subtle)",
+                  }}
+                >
                   <Input
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Filter tokens"
                     size="sm"
                   />
-                </Box>
+                </div>
 
-                <Box overflowY="auto" minH="0" p="sm">
+                <div style={{ overflowY: "auto", minHeight: 0, padding: "var(--pstdio-space-lg)" }}>
                   {tokenRowsReady && activeGroup ? (
-                    <Stack gap="xs">
-                      <Stack gap="2xs">
+                    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+                      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
                         <Text textStyle="label/L/medium">{activeGroup.title}</Text>
                         <Text textStyle="label/XS" color="fg.muted">
                           {activeGroup.description}
                         </Text>
-                      </Stack>
-                      <Stack gap="0">
+                      </div>
+                      <div className="pstdio-stack" style={{ gap: 0 }}>
                         {activeGroup.tokens.map((token) => (
                           <TokenRow
                             key={token.id}
@@ -252,13 +261,13 @@ export const TokenEditorOverlay = (props: TokenEditorOverlayProps) => {
                             onValueChange={updateTokenValue}
                           />
                         ))}
-                      </Stack>
-                    </Stack>
+                      </div>
+                    </div>
                   ) : (
-                    <Box height="8rem" />
+                    <div style={{ height: "8rem" }} />
                   )}
-                </Box>
-              </Stack>
+                </div>
+              </div>
             </Dialog.Body>
           </Dialog.Content>
         </Dialog.Positioner>

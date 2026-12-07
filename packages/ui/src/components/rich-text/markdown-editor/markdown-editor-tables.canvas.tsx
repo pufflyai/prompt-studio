@@ -1,4 +1,4 @@
-import { Box, Grid, Text, Textarea } from "@chakra-ui/react";
+import { Box, Text, Textarea } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { MarkdownEditor } from "./markdown-editor";
@@ -15,11 +15,18 @@ const EditableTableDemo = (props: EditableTableDemoProps) => {
   const { initialValue } = props;
   const [markdown, setMarkdown] = useState(initialValue);
   return (
-    <Grid gridTemplateRows="minmax(0, 1fr) auto" height="calc(100vh - var(--chakra-spacing-lg))" gap="sm">
+    <div
+      className="pstdio-grid"
+      style={{
+        gridTemplateRows: "minmax(0, 1fr) auto",
+        height: "calc(100vh - var(--chakra-spacing-lg))",
+        gap: "var(--pstdio-space-lg)",
+      }}
+    >
       <Box minHeight="0" borderWidth="1px" borderColor="border.subtle" borderRadius="md" overflow="hidden">
         <MarkdownEditor defaultState={initialValue} isEditable onChange={setMarkdown} />
       </Box>
-      <Box>
+      <div>
         <Text textStyle="label/S/medium" marginBottom="2xs">
           Live emitted Markdown
         </Text>
@@ -31,8 +38,8 @@ const EditableTableDemo = (props: EditableTableDemoProps) => {
           fontFamily="mono"
           textStyle="paragraph/S/regular"
         />
-      </Box>
-    </Grid>
+      </div>
+    </div>
   );
 };
 const meta = {
@@ -41,9 +48,9 @@ const meta = {
   fullscreen: true,
   decorators: [
     (Story) => (
-      <Box padding="sm" background="bg">
+      <div style={{ padding: "var(--pstdio-space-lg)", background: "var(--ui-background)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 } satisfies CanvasMeta<typeof MarkdownEditor>;
@@ -60,9 +67,16 @@ export const SlashCommands: Story = {
 export const TallImageEditing: Story = {
   id: "patterns-editors-markdown-editor-tables--tall-image-editing",
   render: () => (
-    <Box height="calc(100vh - var(--chakra-spacing-lg))" borderWidth="1px" borderColor="border.subtle">
+    <div
+      style={{
+        height: "calc(100vh - var(--chakra-spacing-lg))",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+      }}
+    >
       <MarkdownEditor defaultState="" isEditable />
-    </Box>
+    </div>
   ),
 };
 export const DifficultTableSyntax: Story = {

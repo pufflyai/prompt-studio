@@ -1,4 +1,4 @@
-import { Box, ButtonPropsProvider, Alert as ChakraAlert, HStack, IconButton } from "@chakra-ui/react";
+import { Box, ButtonPropsProvider, Alert as ChakraAlert, IconButton } from "@chakra-ui/react";
 import { X } from "lucide-react";
 import * as React from "react";
 import { linkifyAlertContent } from "./alert-content";
@@ -68,7 +68,7 @@ export const AlertMessage = React.forwardRef<HTMLDivElement, AlertProps>(functio
       {startElement || <ChakraAlert.Indicator>{icon}</ChakraAlert.Indicator>}
       <ButtonPropsProvider value={{ variant: "ghost", size: "2xs" }}>
         <ChakraAlert.Content>
-          <Box position="relative" minW="0" minH="0" flex="1">
+          <div style={{ position: "relative", minWidth: 0, minHeight: 0, flex: "1" }}>
             <ScrollArea contentRef={contentRef}>
               <Box paddingEnd={close ? "xl" : undefined}>
                 <ChakraAlert.Title>{linkifyAlertContent(title)}</ChakraAlert.Title>
@@ -76,22 +76,25 @@ export const AlertMessage = React.forwardRef<HTMLDivElement, AlertProps>(functio
               </Box>
             </ScrollArea>
             <AlertCloseButton onClose={close} label={closeLabel} />
-          </Box>
+          </div>
           {endElement || copyable ? (
-            <HStack
-              gap="2xs"
-              pt="xs"
-              justifyContent="flex-end"
-              alignItems="flex-end"
-              flexWrap="wrap"
-              minW="0"
-              flexShrink="0"
+            <div
+              className="pstdio-row"
+              style={{
+                gap: "var(--pstdio-space-xs)",
+                paddingTop: "var(--pstdio-space-md)",
+                justifyContent: "flex-end",
+                alignItems: "flex-end",
+                flexWrap: "wrap",
+                minWidth: 0,
+                flexShrink: "0",
+              }}
             >
               {copyable ? (
                 <CopyButton size="2xs" label="Copy error message" text={() => contentRef.current?.innerText ?? ""} />
               ) : null}
               {endElement}
-            </HStack>
+            </div>
           ) : null}
         </ChakraAlert.Content>
       </ButtonPropsProvider>

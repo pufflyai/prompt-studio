@@ -69,9 +69,9 @@ export const DropOutside: Story = {
 export const FullScreen: Story = {
   id: "components-navigation-window-tabs--full-screen",
   render: () => (
-    <Box data-window-full-screen="">
+    <div data-window-full-screen="">
       <Example />
-    </Box>
+    </div>
   ),
 };
 export const FullScreenDark: Story = {

@@ -51,6 +51,9 @@ test("resource browsing and cross-panel dragging use a single tab per resource",
   await frame.getByRole("button", { name: "Browse resources", exact: true }).click();
   const search = frame.getByRole("combobox", { name: "Search resources" });
   await search.fill("checklist");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await search.fill("checklist");
   await frame.getByRole("option", { name: "Release checklist", exact: true }).click();
   const source = main.getByRole("tab", { name: "Release checklist", selected: true });
   const destination = side.getByRole("tablist", { name: "Side panel tabs" });
@@ -223,3 +226,27 @@ test("the navigation divider can close and reopen the same resource tree by drag
   await expect(tree.getByRole("treeitem", { name: "Release notes", selected: true })).toBeVisible();
   await expect(frame.getByRole("button", { name: "Hide navigation" })).toHaveAttribute("aria-pressed", "true");
 });
+
+// Keyboard navigation must restore the originating row even when the transition is disabled.
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`session subnavigation returns focus with ${reducedMotion} motion`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    const frame = await openCanvasPreview(page, workbench);
+    const navigation = frame.getByRole("navigation", { name: "Project navigation" });
+    const sessions = navigation.getByRole("button", { name: "Sessions", exact: true });
+    const back = navigation.getByRole("button", { name: "Back to project", exact: true });
+    const track = navigation.locator(".pstdio-nested-navigation-track");
+    if (reducedMotion === "reduce") await expect(track).toHaveCSS("transition-duration", "0s");
+    else await expect(track).not.toHaveCSS("transition-duration", "0s");
+
+    await sessions.press("Enter");
+    await expect(back).toBeFocused();
+    await expect(back).toHaveCSS("border-top-width", "0px");
+    await expect(navigation.getByRole("treeitem", { name: "Drop a session here" })).toHaveCSS(
+      "border-top-width",
+      "0px",
+    );
+    await back.press("Enter");
+    await expect(sessions).toBeFocused();
+  });
+}

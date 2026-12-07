@@ -1,9 +1,17 @@
-import { HStack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 
 export const SectionLabel = (props: { title: string; detail?: string }) => {
   const { title, detail } = props;
   return (
-    <HStack justifyContent="space-between" paddingBottom="2xs">
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--pstdio-space-md, 0.5rem)",
+        justifyContent: "space-between",
+        paddingBottom: "var(--pstdio-space-xs)",
+      }}
+    >
       <Text textStyle="label/XS/caps" color="fg.subtle">
         {title}
       </Text>
@@ -12,6 +20,6 @@ export const SectionLabel = (props: { title: string; detail?: string }) => {
           {detail}
         </Text>
       ) : null}
-    </HStack>
+    </div>
   );
 };

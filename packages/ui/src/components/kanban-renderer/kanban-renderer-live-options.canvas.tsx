@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useRef, useState } from "react";
 import { KanbanRenderer } from "./kanban-renderer";
@@ -152,9 +152,12 @@ const LiveWrapper = () => {
       ),
     );
   return (
-    <Stack p="sm" height="640px" gap="sm">
-      <Stack gap="2xs">
-        <HStack gap="2xs" flexWrap="wrap">
+    <div
+      className="pstdio-stack"
+      style={{ padding: "var(--pstdio-space-lg)", height: "640px", gap: "var(--pstdio-space-lg)" }}
+    >
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", flexWrap: "wrap" }}>
           <Button size="sm" variant="outline" onClick={handleAddStatus}>
             Add status
           </Button>
@@ -170,8 +173,8 @@ const LiveWrapper = () => {
           <Button size="sm" variant="outline" onClick={handleAddRow}>
             Add row in latest status
           </Button>
-        </HStack>
-        <HStack gap="2xs" flexWrap="wrap">
+        </div>
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", flexWrap: "wrap" }}>
           <Text textStyle="label/XS/regular" color="fg.muted">
             Live options:
           </Text>
@@ -185,9 +188,9 @@ const LiveWrapper = () => {
               {option.label}
             </Badge>
           ))}
-        </HStack>
-      </Stack>
-      <Box flex="1" minH="0">
+        </div>
+      </div>
+      <div style={{ flex: "1", minHeight: 0 }}>
         <KanbanRenderer<StoryRow>
           rows={rows}
           storageKey={LIVE_STORAGE_KEY}
@@ -199,8 +202,8 @@ const LiveWrapper = () => {
             return { color: option?.color };
           }}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 export const LiveOptions: Story = {

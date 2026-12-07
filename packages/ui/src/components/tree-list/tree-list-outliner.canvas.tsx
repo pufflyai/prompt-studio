@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Eye, EyeOff, FileImage, Folder, Lock, LockOpen } from "lucide-react";
 import { useRef, useState } from "react";
@@ -36,7 +36,7 @@ const Outliner = (props: { narrow?: boolean }) => {
     isContainer: id === "group",
     children: id === "group" ? [node("child", "Group child")] : undefined,
     startContent: (
-      <HStack gap="2xs">
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)" }}>
         <Box
           boxSize="5"
           display="grid"
@@ -50,7 +50,7 @@ const Outliner = (props: { narrow?: boolean }) => {
         {id === "artwork" ? (
           <Box aria-label="Mask preview" w="4" h="5" bg="fg" borderWidth="1px" borderColor="border.subtle" />
         ) : null}
-      </HStack>
+      </div>
     ),
     indicator: hidden.includes(id) ? { icon: <EyeOff size={14} />, tooltip: "Hidden in the document" } : undefined,
     actionsVisibility: "always",
@@ -82,7 +82,13 @@ const Outliner = (props: { narrow?: boolean }) => {
     disabled: "Unavailable",
   };
   return (
-    <Stack w={narrow ? "64" : "80"} gap="xs">
+    <div
+      className="pstdio-stack"
+      style={{
+        width: narrow ? "calc(var(--ui-spacing) * 64)" : "calc(var(--ui-spacing) * 80)",
+        gap: "var(--pstdio-space-md)",
+      }}
+    >
       <TreeList
         sections={[{ id: "layers", nodes: order.map((id) => node(id, labels[id])) }]}
         activeNodeId={selected}
@@ -99,7 +105,7 @@ const Outliner = (props: { narrow?: boolean }) => {
       <Text textStyle="label/XS" color="fg.muted" role="status">
         Selected: {selected.join(", ")}
       </Text>
-    </Stack>
+    </div>
   );
 };
 export const ControlledAuthoringRows: Story = {
@@ -115,7 +121,7 @@ const VirtualSelection = () => {
   const scroll = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(["row-0"]);
   return (
-    <Stack w="80" gap="xs">
+    <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 80)", gap: "var(--pstdio-space-md)" }}>
       <ScrollArea viewportRef={scroll} h="64">
         <TreeList
           virtualize
@@ -135,7 +141,7 @@ const VirtualSelection = () => {
         />
       </ScrollArea>
       <Text role="status">Selected: {selected.join(", ")}</Text>
-    </Stack>
+    </div>
   );
 };
 export const VirtualRangeSelection: Story = {
@@ -147,7 +153,7 @@ const Reparenting = () => {
   const [selected, setSelected] = useState(["b"]);
   const last = { id: "b", label: "Last layer" };
   return (
-    <Stack w="80">
+    <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 80)" }}>
       <TreeList
         activeNodeId={selected}
         onSelectionChange={setSelected}
@@ -168,7 +174,7 @@ const Reparenting = () => {
         ]}
       />
       <Button onClick={() => setAtRoot(true)}>Move last layer to root</Button>
-    </Stack>
+    </div>
   );
 };
 export const FocusAfterReparenting: Story = {

@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Input, InputGroup, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, IconButton, Input, InputGroup, Text } from "@chakra-ui/react";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import type { ExampleHost } from "../view-context";
@@ -9,14 +9,22 @@ import { pigeonStore } from "./pigeon-state";
 export const PigeonNav = () => {
   const state = useExampleStore(pigeonStore);
   return (
-    <HStack h="full" px="md" gap="lg">
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        height: "100%",
+        paddingInline: "var(--pstdio-space-xl)",
+        gap: "var(--pstdio-space-2xl)",
+      }}
+    >
       <BackToProject />
-      <HStack flexShrink={0}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md, 0.5rem)", flexShrink: "0" }}>
         <Box boxSize="7" borderRadius="md" bg="bg.accent-primary.default" display="grid" placeItems="center">
           <ExampleIcon name="Send" color="fg.button.primary.default" />
         </Box>
         <Text textStyle="heading/S/semibold">Pigeon</Text>
-      </HStack>
+      </div>
       <InputGroup flex="1" maxW="2xl" startElement={<ExampleIcon name="Search" color="fg.muted" />}>
         <Input
           aria-label="Search mail"
@@ -26,15 +34,22 @@ export const PigeonNav = () => {
           placeholder="Search mail"
         />
       </InputGroup>
-      <HStack ms="auto">
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          marginInlineStart: "auto",
+        }}
+      >
         <IconButton aria-label="Help" disabled size="xs" variant="ghost">
           <ExampleIcon name="CircleQuestionMark" />
         </IconButton>
         <IconButton aria-label="Settings" disabled size="xs" variant="ghost">
           <ExampleIcon name="Settings" />
         </IconButton>
-      </HStack>
-    </HStack>
+      </div>
+    </div>
   );
 };
 
@@ -52,12 +67,20 @@ export const Folders = (_props: { host: ExampleHost }) => {
     { icon: "Archive", label: "Archive", count: state.archivedIds.length || undefined },
   ];
   return (
-    <Stack h="full" p="sm" gap="lg">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        padding: "var(--pstdio-space-lg)",
+        gap: "var(--pstdio-space-2xl)",
+      }}
+    >
       <Button size="sm" alignSelf="flex-start" onClick={() => pigeonStore.setState({ composing: true })}>
         <ExampleIcon name="Pencil" />
         Compose
       </Button>
-      <Stack gap="2xs">
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
         {folders.map((folder) => (
           <Button
             key={folder.label}
@@ -76,18 +99,35 @@ export const Folders = (_props: { host: ExampleHost }) => {
             ) : null}
           </Button>
         ))}
-      </Stack>
-      <HStack mt="auto" p="sm">
-        <Box boxSize="8" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
+      </div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          marginTop: "auto",
+          padding: "var(--pstdio-space-lg)",
+        }}
+      >
+        <div
+          style={{
+            width: "calc(var(--ui-spacing) * 8)",
+            height: "calc(var(--ui-spacing) * 8)",
+            borderRadius: "9999px",
+            backgroundColor: "var(--ui-muted)",
+            display: "grid",
+            placeItems: "center",
+          }}
+        >
           <Text textStyle="paragraph/XS/semibold">AS</Text>
-        </Box>
-        <Stack gap="0">
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
           <Text textStyle="paragraph/S/semibold">Alex Stone</Text>
           <Text color="fg.muted" textStyle="paragraph/XS/regular">
             alex@pigeon.test
           </Text>
-        </Stack>
-      </HStack>
-    </Stack>
+        </div>
+      </div>
+    </div>
   );
 };

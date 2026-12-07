@@ -6,7 +6,7 @@ import {
   ResourceContextMenu,
   Tooltip,
 } from "@pstdio/ui";
-import { Panel } from "@pstdio/ui-core/workbench";
+import { Panel } from "@pstdio/ui/workbench";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Minimize2, Minus, SquareArrowOutUpRight } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";

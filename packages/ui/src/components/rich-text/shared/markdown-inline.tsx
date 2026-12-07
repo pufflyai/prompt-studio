@@ -1,4 +1,4 @@
-import { Box, Code, Link, Text } from "@chakra-ui/react";
+import { Code, Link } from "@chakra-ui/react";
 import type { PhrasingContent } from "mdast";
 import { Fragment, type ReactNode } from "react";
 import { isChatWebLink, parseChatLink } from "@/components/chat-ui/links/chat-link";
@@ -41,21 +41,21 @@ const InlineChildren = (props: InlineChildrenProps) => {
         return <Fragment key={key}>{node.value}</Fragment>;
       case "strong":
         return (
-          <Text as="strong" key={key} fontWeight="semibold">
+          <strong key={key} style={{ fontWeight: 600 }}>
             <InlineChildren nodes={node.children} />
-          </Text>
+          </strong>
         );
       case "emphasis":
         return (
-          <Box as="em" key={key}>
+          <em key={key}>
             <InlineChildren nodes={node.children} />
-          </Box>
+          </em>
         );
       case "delete":
         return (
-          <Box as="del" key={key}>
+          <del key={key}>
             <InlineChildren nodes={node.children} />
-          </Box>
+          </del>
         );
       case "inlineCode":
         return (

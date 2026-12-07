@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { KanbanRendererBoard, type KanbanRendererBoardColumn } from "./kanban-renderer-board";
 
@@ -26,8 +25,8 @@ const column: KanbanRendererBoardColumn = {
 export const DragRetainsCardContent: CanvasFrame = {
   id: "patterns-kanban-renderer-card-stability--drag-retains-card-content",
   render: () => (
-    <Box height="lg">
+    <div style={{ height: "32rem" }}>
       <KanbanRendererBoard columns={[column]} />
-    </Box>
+    </div>
   ),
 };

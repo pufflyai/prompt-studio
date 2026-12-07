@@ -1,5 +1,5 @@
 import "@pstdio/ui/style.css";
-import { Box } from "@chakra-ui/react";
+
 import { createWebviewQueryClient, defineExtensionView, type GuestHost } from "@pstdio/sdk/extensions";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { createRoot } from "react-dom/client";
@@ -12,7 +12,15 @@ function AutoBuildPanel({ host, t }: { host: GuestHost; t: (key: string, fallbac
   const { client, plan, error, retry } = usePlan(host);
   return (
     <ChakraProvider value={psTheme}>
-      <Box h="lg" minH="0" position="relative" color="fg" bg="bg">
+      <div
+        style={{
+          height: "32rem",
+          minHeight: 0,
+          position: "relative",
+          color: "var(--ui-foreground)",
+          backgroundColor: "var(--ui-background)",
+        }}
+      >
         <PlannerReadError error={error} retry={retry} />
         {plan ? (
           <AutoBuildControl
@@ -23,7 +31,7 @@ function AutoBuildPanel({ host, t }: { host: GuestHost; t: (key: string, fallbac
             onClose={() => void client.placement.close()}
           />
         ) : null}
-      </Box>
+      </div>
     </ChakraProvider>
   );
 }

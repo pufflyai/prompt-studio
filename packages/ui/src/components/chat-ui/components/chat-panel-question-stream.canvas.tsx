@@ -1,4 +1,4 @@
-import { Box, Button, HStack } from "@chakra-ui/react";
+import { Box, Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useRef, useState } from "react";
 import type { ChatInputQuestionPrompt } from "./chat-input-question-prompt";
@@ -217,14 +217,14 @@ function QuestionInterruptedStreamRenderer() {
       chatInputQuestionPrompt={activeQuestionPrompt}
       onSubmitMessage={handleSubmitMessage}
       actions={
-        <HStack gap="2">
+        <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
           <Button size="xs" variant="subtle">
             OpenCode
           </Button>
           <Button size="xs" variant="subtle">
             Question stream
           </Button>
-        </HStack>
+        </div>
       }
     />
   );

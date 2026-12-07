@@ -145,7 +145,15 @@ export const DisplayMenu = (props: DisplayMenuProps) => {
 
             {props.sortControl}
             <SectionLabel>PROPERTIES</SectionLabel>
-            <HStack paddingX="xs" paddingBottom="xs" flexWrap="wrap" gap="2xs">
+            <div
+              className="pstdio-row"
+              style={{
+                paddingInline: "var(--pstdio-space-md)",
+                paddingBottom: "var(--pstdio-space-md)",
+                flexWrap: "wrap",
+                gap: "var(--pstdio-space-xs)",
+              }}
+            >
               {displayPropertyOptions.map((option) => {
                 const active = settings.displayProperties.includes(option.value);
                 return (
@@ -160,7 +168,7 @@ export const DisplayMenu = (props: DisplayMenuProps) => {
                   </Button>
                 );
               })}
-            </HStack>
+            </div>
           </Popover.Content>
         </Popover.Positioner>
       </Portal>

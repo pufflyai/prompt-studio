@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import { Header, installPrismGlobal, ScrollArea } from "@pstdio/ui";
 import { lazy, Suspense, useState } from "react";
 import { AutoBuildActivityContent } from "./auto-build-activity";
@@ -15,15 +15,15 @@ const AutoBuildForm = lazy(async () => {
 export function AutoBuildDialogContent(props: AutoBuildButtonProps & { onClose?: () => void }) {
   const { t } = props;
   return (
-    <Stack h="full" minH="0" gap="0">
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>
       <Header variant="narrow">
-        <Box flex="1" />
+        <div style={{ flex: "1" }} />
         <AutoBuildHelp t={t} />
       </Header>
-      <Box flex="1" minH="0">
+      <div style={{ flex: "1", minHeight: 0 }}>
         <AutoBuildPanels {...props} />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }
 
@@ -47,24 +47,24 @@ function AutoBuildPanels(props: AutoBuildButtonProps & { onClose?: () => void })
   const failed = (!completed && supervisor?.status === "failed") || Boolean(error);
   const [selectedPanel, setPanel] = useState<string>();
   const panel = selectedPanel ?? (enabled || paused || failed ? "activity" : "configuration");
-  if (props.disabled && !configuration) return <Text p="md">Loading Auto Build…</Text>;
+  if (props.disabled && !configuration) return <p style={{ padding: "var(--pstdio-space-xl)" }}>Loading Auto Build…</p>;
   if (panel === "configuration" && configuration) {
     return (
-      <Flex direction="column" h="full" minH="0">
-        <Suspense fallback={<Text p="md">Loading Auto Build…</Text>}>
+      <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+        <Suspense fallback={<p style={{ padding: "var(--pstdio-space-xl)" }}>Loading Auto Build…</p>}>
           <AutoBuildForm {...configuration} onClose={() => onClose?.()} t={t} />
         </Suspense>
-      </Flex>
+      </div>
     );
   }
   if (panel === "requests") {
     return (
-      <Stack h="full" minH="0" gap="0">
-        <Box p="sm">
+      <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>
+        <div style={{ padding: "var(--pstdio-space-lg)" }}>
           <Button size="xs" variant="ghost" onClick={() => setPanel("activity")}>
             {t("timeline.autoBuild.back", "Back")}
           </Button>
-        </Box>
+        </div>
         <ScrollArea flex="1" minH="0" contentProps={{ p: "sm" }}>
           <RequestsPanel
             row={{ requests: reviewRequests, requestErrors }}
@@ -90,11 +90,11 @@ function AutoBuildPanels(props: AutoBuildButtonProps & { onClose?: () => void })
             loading={props.requestLoading}
           />
         ) : null}
-      </Stack>
+      </div>
     );
   }
   return (
-    <Flex direction="column" h="full" minH="0">
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <AutoBuildActivityContent
         {...props}
         failed={failed}
@@ -106,6 +106,6 @@ function AutoBuildPanels(props: AutoBuildButtonProps & { onClose?: () => void })
         onConfigure={() => setPanel("configuration")}
         onOpenRequests={() => setPanel("requests")}
       />
-    </Flex>
+    </div>
   );
 }

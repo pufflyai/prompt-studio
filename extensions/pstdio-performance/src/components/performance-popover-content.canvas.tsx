@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Switch } from "@pstdio/ui";
 import { useState } from "react";
@@ -27,9 +27,17 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <Box width="performance-popover" borderWidth="1px" borderColor="border" bg="bg">
+      <div
+        style={{
+          width: "23.75rem",
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--ui-border)",
+          backgroundColor: "var(--ui-background)",
+        }}
+      >
         <Story />
-      </Box>
+      </div>
     ),
   ],
 } satisfies CanvasMeta<typeof PerformancePopoverContent>;
@@ -40,7 +48,7 @@ const RenderHighlightingDesign = () => {
   const [open, setOpen] = useState(true);
   const [supported, setSupported] = useState(true);
   return (
-    <Stack gap="sm">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
       <Switch checked={supported} onCheckedChange={({ checked }) => setSupported(checked)}>
         Supported build
       </Switch>
@@ -48,7 +56,7 @@ const RenderHighlightingDesign = () => {
         {open ? "Close popover" : "Open popover"}
       </Button>
       {open ? (
-        <Stack gap="sm">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
           <PerformancePopoverContent
             snapshot={smoothSnapshot}
             onCopy={() => {}}
@@ -60,13 +68,13 @@ const RenderHighlightingDesign = () => {
               onEnabledChange: setEnabled,
             }}
           />
-        </Stack>
+        </div>
       ) : (
         <Text textStyle="label/S/regular">
           {enabled && supported ? "Workbench highlighting stays active" : "Highlighting off"}
         </Text>
       )}
-    </Stack>
+    </div>
   );
 };
 export const ReactRenderHighlighting: Story = {
@@ -114,9 +122,9 @@ export const ShortViewport: Story = {
   },
   decorators: [
     (Story) => (
-      <Box height="xs" display="flex" flexDirection="column" minH="0">
+      <div style={{ height: "20rem", display: "flex", flexDirection: "column", minHeight: 0 }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };

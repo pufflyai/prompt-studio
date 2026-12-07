@@ -1,4 +1,4 @@
-import { Box, Stack, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ConversationBrowse, type ConversationBrowseItem } from "./conversation-browse";
 
@@ -40,33 +40,50 @@ type Story = CanvasFrame<typeof ConversationBrowse>;
 export const Gutter: Story = {
   id: "patterns-chat-conversation-browse--gutter",
   render: () => (
-    <Box h="360px" display="flex" alignItems="center">
+    <div style={{ height: "360px", display: "flex", alignItems: "center" }}>
       <ConversationBrowse items={items} onSelect={(id) => console.log("scroll to", id)} />
-    </Box>
+    </div>
   ),
 };
 export const ClippedContainer: Story = {
   id: "patterns-chat-conversation-browse--clipped-container",
   render: () => (
-    <Box w="10" h="360px" display="flex" alignItems="center" overflow="hidden">
+    <div
+      style={{
+        width: "calc(var(--ui-spacing) * 10)",
+        height: "360px",
+        display: "flex",
+        alignItems: "center",
+        overflow: "hidden",
+      }}
+    >
       <ConversationBrowse items={items} onSelect={(id) => console.log("scroll to", id)} />
-    </Box>
+    </div>
   ),
 };
 export const Floating: Story = {
   id: "patterns-chat-conversation-browse--floating",
   render: () => (
     <Box position="relative" w="360px" h="360px" bg="bg" borderWidth="1px" borderColor="border" borderRadius="lg" p="3">
-      <Stack gap="3">
+      <div className="pstdio-stack" style={{ gap: "calc(var(--ui-spacing) * 3)" }}>
         {items.map((item) => (
           <Text key={item.id} textStyle="label/S/regular" color="fg" pl="10">
             {item.message}
           </Text>
         ))}
-      </Stack>
-      <Box position="absolute" top="3" bottom="3" left="3" display="flex" alignItems="center">
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          top: "calc(var(--ui-spacing) * 3)",
+          bottom: "calc(var(--ui-spacing) * 3)",
+          left: "calc(var(--ui-spacing) * 3)",
+          display: "flex",
+          alignItems: "center",
+        }}
+      >
         <ConversationBrowse items={items} floating onSelect={(id) => console.log("scroll to", id)} />
-      </Box>
+      </div>
     </Box>
   ),
 };

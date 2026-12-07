@@ -1,4 +1,4 @@
-import { Box, Button } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
@@ -55,17 +55,17 @@ type Story = CanvasFrame<typeof ChatPanel>;
 export const WidePane: Story = {
   id: "patterns-chat-chat-panel-width--wide-pane",
   render: (args) => (
-    <Box w="1200px" maxW="full" h="680px" bg="bg">
+    <div style={{ width: "1200px", maxWidth: "100%", height: "680px", backgroundColor: "var(--ui-background)" }}>
       <ChatPanel {...args} />
-    </Box>
+    </div>
   ),
 };
 export const NarrowPane: Story = {
   id: "patterns-chat-chat-panel-width--narrow-pane",
   render: (args) => (
-    <Box w="420px" maxW="full" h="680px" bg="bg">
+    <div style={{ width: "420px", maxWidth: "100%", height: "680px", backgroundColor: "var(--ui-background)" }}>
       <ChatPanel {...args} />
-    </Box>
+    </div>
   ),
 };
 export const EmptyWidePane: Story = {
@@ -118,7 +118,7 @@ export const ConversationOutline: Story = {
     const [visibleIds, setVisibleIds] = useState<string[]>([]);
     const [openedSession, setOpenedSession] = useState<string>();
     return (
-      <Box w={wide ? "60rem" : "30rem"} h="30rem">
+      <div style={{ width: wide ? "60rem" : "30rem", height: "30rem" }}>
         <Button size="xs" onClick={() => setWide(!wide)}>
           Resize conversation
         </Button>
@@ -139,7 +139,7 @@ export const ConversationOutline: Story = {
           onVisibleMessageIdsChange={polling ? setVisibleIds : undefined}
           hideComposer
         />
-      </Box>
+      </div>
     );
   },
 };

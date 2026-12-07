@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Archive } from "lucide-react";
 import { useState } from "react";
@@ -14,7 +14,7 @@ const ActionMenu = (props: { searchable?: boolean }) => {
   const { searchable } = props;
   const [invoked, setInvoked] = useState(0);
   return (
-    <Stack w="80">
+    <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 80)" }}>
       <ListRow
         id="ticket"
         label="Release notes"
@@ -36,7 +36,7 @@ const ActionMenu = (props: { searchable?: boolean }) => {
       <Text role="status" textStyle="label/XS">
         Invoked: {invoked}
       </Text>
-    </Stack>
+    </div>
   );
 };
 export const DisabledResourceAction: Story = {

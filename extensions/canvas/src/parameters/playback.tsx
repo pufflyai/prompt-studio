@@ -1,4 +1,3 @@
-import { Box, Stack } from "@chakra-ui/react";
 import { type KeyframeLoopRange, KeyframeTimeline, moveLoopBoundary } from "@pstdio/ui/keyframe-timeline";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -101,7 +100,7 @@ export const Playback = (props: PlaybackProps) => {
   };
   if (!props.active || !outlet?.element || !outlet.open) return null;
   return createPortal(
-    <Box ref={tray} maxH="40vh" minH="0" data-frame-playback={props.name}>
+    <div ref={tray} data-frame-playback={props.name} style={{ maxHeight: "40vh", minHeight: 0 }}>
       <KeyframeTimeline
         label={`Animations · ${props.name}`}
         maxHeight={outlet.heightLimit}
@@ -133,7 +132,15 @@ export const Playback = (props: PlaybackProps) => {
           label: marker.label,
         }))}
         settings={
-          <Stack gap="sm" p="sm" data-frame-animation-settings>
+          <div
+            data-frame-animation-settings
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--pstdio-space-lg)",
+              padding: "var(--pstdio-space-lg)",
+            }}
+          >
             <ParamEditor
               params={[
                 {
@@ -172,10 +179,10 @@ export const Playback = (props: PlaybackProps) => {
                 if (id === "rate") setRate(Number(value));
               }}
             />
-          </Stack>
+          </div>
         }
       />
-    </Box>,
+    </div>,
     outlet.element,
   );
 };

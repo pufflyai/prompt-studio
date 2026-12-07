@@ -1,4 +1,4 @@
-import { Box, chakra, Flex, Grid, Stack, Text } from "@chakra-ui/react";
+import { Box, chakra, Flex, Grid, Text } from "@chakra-ui/react";
 import { psTheme } from "@pstdio/ui";
 import { useEffect, useRef, useState } from "react";
 import type { WorkspaceActivity } from "./workspace-history";
@@ -27,7 +27,7 @@ export function ActivityChart({ points, peak, locale, t }: ActivityChartProps) {
   }, [points, peak, selected, locale]);
 
   return (
-    <Stack gap="xs">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
       <Box
         asChild
         w="full"
@@ -70,7 +70,7 @@ export function ActivityChart({ points, peak, locale, t }: ActivityChartProps) {
         {point &&
           `${new Date(point.time).toLocaleString(locale)} · ${t("cloud-workspaces.history-running-count", "{{count}} running", { count: point.count })}`}
       </Text>
-    </Stack>
+    </div>
   );
 }
 
@@ -87,7 +87,7 @@ export function CostChart({ buckets, locale, t }: { buckets: Bucket[]; locale: s
       : "";
 
   return (
-    <Stack gap="xs">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
       <Grid templateColumns={`repeat(${buckets.length}, minmax(0, 1fr))`} gap="xs" h="3xs" borderBottomWidth="1px">
         {buckets.map(({ from, costUsd, unpricedRuntimeMs }, index) => (
           <chakra.button
@@ -114,8 +114,8 @@ export function CostChart({ buckets, locale, t }: { buckets: Bucket[]; locale: s
         ))}
       </Grid>
       <Flex justify="space-between" gap="xs" color="fg.muted" textStyle="label/XS/regular">
-        <Text>{format.date.format(buckets[0].from)}</Text>
-        <Text>{format.date.format(buckets.at(-1)?.to)}</Text>
+        <p>{format.date.format(buckets[0].from)}</p>
+        <p>{format.date.format(buckets.at(-1)?.to)}</p>
       </Flex>
       <Text aria-live="polite" textStyle="label/S/regular" color="fg.muted">
         {[
@@ -126,6 +126,6 @@ export function CostChart({ buckets, locale, t }: { buckets: Bucket[]; locale: s
           .filter(Boolean)
           .join(" · ")}
       </Text>
-    </Stack>
+    </div>
   );
 }

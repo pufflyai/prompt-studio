@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { AlertMessage } from "@/components/primitives/alert";
@@ -87,7 +86,7 @@ const EditableLinkMessage = () => {
           open: () => {},
         }}
       />
-      <Text data-testid="exported-markdown">{markdown}</Text>
+      <p data-testid="exported-markdown">{markdown}</p>
     </>
   );
 };
@@ -97,9 +96,9 @@ const meta = {
   fullscreen: true,
   decorators: [
     (Story) => (
-      <Box h="100vh">
+      <div style={{ height: "100vh" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 } satisfies CanvasMeta<typeof LinkConversation>;
@@ -139,7 +138,7 @@ export const ResourceBubbles: Story = {
             open: (candidate) => setOpened(candidate.source),
           }}
         />
-        {opened ? <Text>{opened}</Text> : null}
+        {opened ? <p>{opened}</p> : null}
       </>
     );
   },
@@ -186,7 +185,7 @@ export const ParenthesizedPaths: Story = {
             open: (candidate) => setOpened(candidate.source),
           }}
         />
-        <Text data-testid="opened-path">{opened}</Text>
+        <p data-testid="opened-path">{opened}</p>
       </>
     );
   },

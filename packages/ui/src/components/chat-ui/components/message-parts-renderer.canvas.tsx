@@ -1,4 +1,4 @@
-import { Box, Stack } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import rawConversationMessages from "../mocks/full-conversation-normalized.json";
 import { ChatMessage } from "./ai-message";
@@ -46,13 +46,13 @@ const MessagePreview = (props: { message: SessionMessage }) => {
   const from = getMessageOrigin(message.role);
   return (
     <Box maxW="960px" w="full" borderWidth="1px" borderRadius="md" bg="bg" p="md">
-      <Stack gap="sm">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
         <ChatMessage.Root from={from}>
           <ChatMessage.Content from={from}>
             <MessagePartsRenderer message={message} />
           </ChatMessage.Content>
         </ChatMessage.Root>
-      </Stack>
+      </div>
     </Box>
   );
 };
@@ -77,7 +77,7 @@ export const ErrorParts: Story = {
     "Recorded conversation errors span the message width and remain visible without a dismiss action. Copying their details stays available.",
   id: "patterns-chat-message-parts-renderer--error-parts",
   render: () => (
-    <Stack gap="sm">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
       <MessagePreview
         message={{
           id: "error-permission",
@@ -122,6 +122,6 @@ export const ErrorParts: Story = {
           ],
         }}
       />
-    </Stack>
+    </div>
   ),
 };

@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { Circle, FolderGit2, MessageSquare } from "lucide-react";
 import { KanbanRendererList } from "./kanban-renderer-list";
 import { KanbanRendererSkeleton } from "./kanban-renderer-skeleton";
@@ -9,7 +8,7 @@ import { KanbanRendererToolbar } from "./kanban-renderer-toolbar";
 export default { title: "UI V1/Design system/Patterns/Resource list/Design", fullscreen: true };
 
 export const GroupedAndNested = () => (
-  <Stack height="full" minH="0" gap="0">
+  <div className="pstdio-stack" style={{ height: "100%", minHeight: 0, gap: 0 }}>
     <KanbanRendererToolbar
       resourceList
       rows={[]}
@@ -43,7 +42,7 @@ export const GroupedAndNested = () => (
         },
       ]}
     />
-  </Stack>
+  </div>
 );
 
 export const Loading = () => <KanbanRendererSkeleton viewMode="list" />;

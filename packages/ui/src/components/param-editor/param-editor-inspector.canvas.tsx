@@ -1,4 +1,4 @@
-import { Box, Button, Container, HStack, Text } from "@chakra-ui/react";
+import { Box, Button, Container, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 import { ParamEditor } from "./param-editor";
@@ -100,12 +100,12 @@ const GroupedInspector: Story = {
             type: "property",
             description: "Current publication state",
             value: (
-              <HStack gap="xs">
+              <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
                 <Text textStyle="label/S/regular">Draft</Text>
                 <Button size="xs" variant="ghost">
                   Change
                 </Button>
-              </HStack>
+              </div>
             ),
           },
         ],

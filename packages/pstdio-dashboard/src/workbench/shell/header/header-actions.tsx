@@ -1,5 +1,5 @@
 import { Portal, useUiScopeViewActivity } from "@pstdio/ui";
-import { IconButton } from "@pstdio/ui-core/workbench";
+import { IconButton } from "@pstdio/ui/workbench";
 import { Button } from "@ui-sdk/react/button";
 import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuSeparator, MenuTrigger } from "@ui-sdk/react/menu";
 import { Fragment } from "react";

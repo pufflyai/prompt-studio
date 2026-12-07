@@ -1,4 +1,4 @@
-import { Flex, HStack, Popover, Portal, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Popover, Portal, Text, useSlotRecipe } from "@chakra-ui/react";
 import { PopoverHeader, psTheme, SimpleCard } from "@pstdio/ui";
 import { Button } from "../components/themed-primitives";
 import { CloudIcon, type CloudIconName } from "./cloud-icon";
@@ -36,44 +36,58 @@ const CloudDetails = (props: CloudStatusProps) => {
   if (!earlyAccess) settingsPreview = "CloudSettingsComingSoon";
   else if (state === "Local") settingsPreview = "CloudSettingsLocal";
   return (
-    <Stack gap="md">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
       {earlyAccess && connected && (
-        <Stack gap="xs">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
           <Text textStyle="label/S/medium" color="fg.muted">
             Devices
           </Text>
-          <HStack justify="space-between">
-            <HStack gap="xs">
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--pstdio-space-md, 0.5rem)",
+              justifyContent: "space-between",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
               <CloudIcon name="laptop" />
-              <Text>This Mac</Text>
-            </HStack>
-            <Text color="fg.muted">This device</Text>
-          </HStack>
-          <HStack justify="space-between">
-            <HStack gap="xs">
+              <p>This Mac</p>
+            </div>
+            <p style={{ color: "var(--ui-muted-foreground)" }}>This device</p>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--pstdio-space-md, 0.5rem)",
+              justifyContent: "space-between",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
               <CloudIcon name="monitor" />
-              <Text>Office Linux</Text>
-            </HStack>
-            <Text color="fg.muted">Online</Text>
-          </HStack>
-        </Stack>
+              <p>Office Linux</p>
+            </div>
+            <p style={{ color: "var(--ui-muted-foreground)" }}>Online</p>
+          </div>
+        </div>
       )}
-      <Stack gap="xs">
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
         <Text textStyle="label/S/medium" color="fg.muted">
           Account
         </Text>
-        <HStack gap="xs">
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
           <CloudIcon name="user-round" />
           <Text textStyle="paragraph/S/regular">{signedIn ? "Alex Morgan" : "Not signed in"}</Text>
-        </HStack>
-      </Stack>
+        </div>
+      </div>
       <Button size="sm" variant="outline" alignSelf="flex-start" asChild>
         <a href={`#canvas-item=${settingsPreview}`}>
           <CloudIcon name="settings" />
           Cloud settings
         </a>
       </Button>
-    </Stack>
+    </div>
   );
 };
 
@@ -106,26 +120,51 @@ const CloudStatus = (props: CloudStatusProps) => {
 };
 
 export const CloudStatusStates = () => (
-  <Stack gap="sm" p="md">
+  <div
+    style={{
+      display: "flex",
+      flexDirection: "column",
+      gap: "var(--pstdio-space-lg)",
+      padding: "var(--pstdio-space-xl)",
+    }}
+  >
     {states.map((state) => (
       <SimpleCard key={state}>
-        <Flex align="center" justify="space-between" px="sm" py="xs">
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingInline: "var(--pstdio-space-lg)",
+            paddingBlock: "var(--pstdio-space-md)",
+          }}
+        >
           <Text textStyle="label/S/regular" color="fg.subtle">
             Workspace
           </Text>
           <CloudStatus state={state} />
-        </Flex>
+        </div>
       </SimpleCard>
     ))}
-  </Stack>
+  </div>
 );
 
 const CloudPopoverPreview = (props: CloudStatusProps) => {
   const { state, earlyAccess } = props;
   return (
-    <Stack p="md" h="full" justify="flex-end" align="flex-end">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--pstdio-space-md, 0.5rem)",
+        padding: "var(--pstdio-space-xl)",
+        height: "100%",
+        justifyContent: "flex-end",
+        alignItems: "flex-end",
+      }}
+    >
       <CloudStatus state={state} earlyAccess={earlyAccess} open />
-    </Stack>
+    </div>
   );
 };
 

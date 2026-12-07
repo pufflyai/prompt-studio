@@ -1,4 +1,4 @@
-import { Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useState } from "react";
 import { PromptEditor, type PromptEditorProps } from "./prompt-input";
@@ -60,7 +60,7 @@ const LockedFocusRequest = (props: PromptEditorProps) => {
   const [editable, setEditable] = useState(false);
   const [requested, setRequested] = useState(true);
   return (
-    <Stack gap="xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
       <PromptEditor
         {...props}
         isEditable={editable}
@@ -70,7 +70,7 @@ const LockedFocusRequest = (props: PromptEditorProps) => {
       <Button size="xs" variant="outline" alignSelf="start" onClick={() => setEditable(true)}>
         Unlock
       </Button>
-    </Stack>
+    </div>
   );
 };
 export const FocusRequest: Story = {

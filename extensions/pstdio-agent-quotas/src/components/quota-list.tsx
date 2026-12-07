@@ -1,4 +1,4 @@
-import { Badge, HStack, IconButton, Progress, Stack, Text } from "@chakra-ui/react";
+import { Badge, IconButton, Progress, Stack, Text } from "@chakra-ui/react";
 import { EmptyState, Tooltip } from "@pstdio/ui";
 import { AlertTriangle, ChartLine, Gauge } from "lucide-react";
 import { useId } from "react";
@@ -34,28 +34,36 @@ const Limit = (props: { limit: QuotaLimit; provider: ProviderQuotas; detailed: b
     );
   }
   return (
-    <Stack gap="sm" minW="0">
-      <HStack justify="space-between" align="baseline" color="fg.muted" gap="xs">
-        <HStack align="baseline" gap="xs" minW="0">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          color: "var(--ui-muted-foreground)",
+          gap: "var(--pstdio-space-md)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "baseline", gap: "var(--pstdio-space-md)", minWidth: 0 }}>
           <Text textStyle="label/XS" truncate title={limit.label}>
             {limit.label}
           </Text>
           <Text textStyle="label/XS" flexShrink="0">
             {leftLabel}
           </Text>
-        </HStack>
+        </div>
         {resetLabel && (
           <Text textStyle="label/XS" flexShrink="0">
             {resetLabel}
           </Text>
         )}
-      </HStack>
+      </div>
       <Progress.Root value={limit.remainingPercent} size="xs">
         <Progress.Track aria-label={limit.label}>
           <Progress.Range />
         </Progress.Track>
       </Progress.Root>
-    </Stack>
+    </div>
   );
 };
 
@@ -75,7 +83,7 @@ const ProviderSection = (props: ProviderSectionProps) => {
   const available = provider.status === "available" && provider.limits.length > 0;
   return (
     <Stack as="li" aria-labelledby={nameId} gap="sm" py="md">
-      <HStack gap="xs">
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
         <QuotaIcon name={provider.icon ?? "terminal"} />
         <Text id={nameId} textStyle="paragraph/M/medium" flex="1">
           {provider.label}
@@ -102,13 +110,16 @@ const ProviderSection = (props: ProviderSectionProps) => {
             </IconButton>
           </Tooltip>
         )}
-      </HStack>
+      </div>
       {available ? (
-        <Stack id={readingsId} gap="md" minW="0">
+        <div
+          id={readingsId}
+          style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)", minWidth: 0 }}
+        >
           {provider.limits.map((limit) => (
             <Limit key={limit.id} limit={limit} provider={provider} detailed={detailed} now={now} />
           ))}
-        </Stack>
+        </div>
       ) : (
         <Text textStyle="paragraph/S/regular" color="fg.muted">
           {provider.message ?? t("details.noData", "No quota data for this sign-in.")}

@@ -67,7 +67,7 @@ export const ValuePanelLabels: Story = {
 const LongPicker = () => {
   const [filter, setFilter] = useState(EMPTY_VIEW_FILTER);
   return (
-    <Box width="440px">
+    <div style={{ width: "440px" }}>
       <FilterMenu
         fields={storyFields}
         filter={filter}
@@ -78,7 +78,7 @@ const LongPicker = () => {
         onAddAdvanced={() => undefined}
         onClear={() => setFilter(EMPTY_VIEW_FILTER)}
       />
-    </Box>
+    </div>
   );
 };
 export const LongValueList: Story = {
@@ -88,14 +88,14 @@ export const LongValueList: Story = {
 export const MatchCounts: Story = {
   id: "patterns-collection-view-filter-menu--match-counts",
   render: () => (
-    <Box width="440px">
+    <div style={{ width: "440px" }}>
       <FilterMenu
         fields={storyFields}
         filter={EMPTY_VIEW_FILTER}
         optionsFor={(field) => storyOptions(field).map((option, index) => ({ ...option, count: index === 0 ? 0 : 5 }))}
         onSelectRule={() => undefined}
       />
-    </Box>
+    </div>
   ),
 };
 export const BooleanSelection: Story = {

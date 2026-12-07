@@ -1,4 +1,4 @@
-import { Badge, chakra, HStack, Image } from "@chakra-ui/react";
+import { Badge, chakra, Image } from "@chakra-ui/react";
 import { ImageViewer } from "@/components/image-viewer/image-viewer";
 import type { Param } from "./param-editor.types";
 import { ParamEditorControlItem } from "./param-editor-control-item";
@@ -23,20 +23,20 @@ const ReadOnlyContent = (props: Pick<ParamEditorReadOnlyFieldProps["param"], "va
     }
 
     return (
-      <HStack gap="2xs" flexWrap="wrap">
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", flexWrap: "wrap" }}>
         {value.map((item, index) => (
           <Badge key={`${String(item)}-${index}`} variant="subtle" colorPalette="gray">
             {formatPrimitive(item)}
           </Badge>
         ))}
-      </HStack>
+      </div>
     );
   }
 
   if (typeof value === "object" && value !== null) {
     const images = value.type === "image" ? [{ src: value.src, alt: value.alt }] : value.images;
     return (
-      <HStack gap="2xs" flexWrap="wrap">
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", flexWrap: "wrap" }}>
         {images.map((image, index) => (
           <ImageViewer key={`${image.src}-${image.alt}`} images={images} initialIndex={index}>
             <chakra.button type="button" aria-label={`View ${image.alt}`} cursor="zoom-in" borderRadius="sm">
@@ -53,7 +53,7 @@ const ReadOnlyContent = (props: Pick<ParamEditorReadOnlyFieldProps["param"], "va
             </chakra.button>
           </ImageViewer>
         ))}
-      </HStack>
+      </div>
     );
   }
 

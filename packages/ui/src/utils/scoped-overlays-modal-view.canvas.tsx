@@ -1,4 +1,4 @@
-import { Button, HStack, Input, Stack, Text, usePopover } from "@chakra-ui/react";
+import { Button, Input, usePopover } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Activity, useId, useState } from "react";
 import { ScopedDialog as Dialog, ScopedPopover as Popover } from "./scoped-overlays";
@@ -43,14 +43,14 @@ const ModalViews = () => {
                   <Dialog.Title>Retained modal</Dialog.Title>
                 </Dialog.Header>
                 <Dialog.Body>
-                  <Stack>
-                    <HStack>
+                  <div className="pstdio-stack">
+                    <div className="pstdio-row">
                       <Button onClick={() => setFirst(true)}>First view</Button>
                       <Button onClick={() => setFirst(false)}>Second view</Button>
-                    </HStack>
+                    </div>
                     <UiScopeActivity active={first}>
                       <Activity mode={first ? "visible" : "hidden"}>
-                        <Stack align="start">
+                        <div className="pstdio-stack" style={{ alignItems: "start" }}>
                           <Input aria-label="Modal draft" />
                           <Popover.Root>
                             <Popover.Trigger asChild>
@@ -94,26 +94,26 @@ const ModalViews = () => {
                                         </Popover.Positioner>
                                       </Portal>
                                     </Popover.Root>
-                                    <Text>{choice}</Text>
+                                    <p>{choice}</p>
                                     <Button onClick={() => setNested(false)}>Back to retained modal</Button>
                                   </Dialog.Body>
                                 </Dialog.Content>
                               </Dialog.Positioner>
                             </Portal>
                           </Dialog.Root>
-                        </Stack>
+                        </div>
                       </Activity>
                     </UiScopeActivity>
-                    {!first && <Text>Second modal view</Text>}
+                    {!first && <p>Second modal view</p>}
                     <UiScopeProvider active>
                       <PreferenceOptions onKeep={() => setRootlessChoice(true)} />
                     </UiScopeProvider>
-                    {rootlessChoice && <Text>Preference kept</Text>}
+                    {rootlessChoice && <p>Preference kept</p>}
                     <Button onClick={() => setSurfaceActive(true)}>Restore nested surface</Button>
                     <UiScopeProvider active={surfaceActive}>
                       <UiScopeRoot>
                         <Activity mode={surfaceActive ? "visible" : "hidden"}>
-                          <Stack align="start">
+                          <div className="pstdio-stack" style={{ alignItems: "start" }}>
                             <Popover.Root>
                               <Popover.Trigger asChild>
                                 <Button>Surface options</Button>
@@ -129,11 +129,11 @@ const ModalViews = () => {
                                 </Popover.Positioner>
                               </Portal>
                             </Popover.Root>
-                          </Stack>
+                          </div>
                         </Activity>
                       </UiScopeRoot>
                     </UiScopeProvider>
-                  </Stack>
+                  </div>
                 </Dialog.Body>
               </Dialog.Content>
             </Dialog.Positioner>

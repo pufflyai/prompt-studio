@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
@@ -66,7 +66,7 @@ const QueueHost = (props: QueueHostProps) => {
     if (selected && current) setSettings((state) => ({ ...state, [selected.id]: { ...current, ...patch } }));
   };
   return (
-    <Box h="32rem" w="full" maxW="40rem" display="flex" flexDirection="column">
+    <div style={{ height: "32rem", width: "100%", maxWidth: "40rem", display: "flex", flexDirection: "column" }}>
       <ChatPanel
         chatInputPlaceholder="Write a prompt"
         emptyStateDescription="Send a prompt"
@@ -88,7 +88,7 @@ const QueueHost = (props: QueueHostProps) => {
         queueSteeringUnavailableReason={unsupported ? "This harness cannot accept live input." : null}
         actions={
           current ? (
-            <HStack>
+            <div className="pstdio-row">
               <Button
                 size="xs"
                 variant="ghost"
@@ -103,7 +103,7 @@ const QueueHost = (props: QueueHostProps) => {
               >
                 {String(current.params.thinking)}
               </Button>
-            </HStack>
+            </div>
           ) : undefined
         }
         attachmentActions={
@@ -119,7 +119,7 @@ const QueueHost = (props: QueueHostProps) => {
         }
         attachmentList={
           current?.attachments.length ? (
-            <HStack>
+            <div className="pstdio-row">
               {current.attachments.map((file) => (
                 <Button
                   key={file.id}
@@ -132,7 +132,7 @@ const QueueHost = (props: QueueHostProps) => {
                   {file.name}
                 </Button>
               ))}
-            </HStack>
+            </div>
           ) : undefined
         }
         onQueuedFollowUpUpdate={async (id, prompt) => {
@@ -193,7 +193,7 @@ const QueueHost = (props: QueueHostProps) => {
         }
       />
       <Text textStyle="label/XS">{result}</Text>
-    </Box>
+    </div>
   );
 };
 const meta = {

@@ -1,4 +1,4 @@
-import { Box, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
 import { NotificationCenter } from "./notification-center";
@@ -56,7 +56,7 @@ const meta: CanvasMeta<typeof NotificationCenter> = {
   component: NotificationCenter,
   decorators: [
     (Story) => (
-      <Box bg="bg" minH="32rem" p="lg">
+      <div style={{ backgroundColor: "var(--ui-background)", minHeight: "32rem", padding: "var(--pstdio-space-2xl)" }}>
         <Dialog.Root open modal={false}>
           <Dialog.Positioner alignItems="flex-start" justifyContent="center" p="lg">
             <Dialog.Content maxW="44rem" w="full" p="0" overflow="hidden" borderWidth="1px" borderColor="border.subtle">
@@ -64,7 +64,7 @@ const meta: CanvasMeta<typeof NotificationCenter> = {
             </Dialog.Content>
           </Dialog.Positioner>
         </Dialog.Root>
-      </Box>
+      </div>
     ),
   ],
 };

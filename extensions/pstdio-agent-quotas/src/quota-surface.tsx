@@ -48,8 +48,27 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
   const reading = showAll ? providers === undefined : !active && pending;
   return (
     <Box minH={naturalHeight === undefined ? undefined : `${naturalHeight}px`}>
-      <Stack gap="0" minH="0" maxH="100dvh" overflow="clip">
-        <HStack ref={header} p="md" pb="xs" flexShrink="0" gap="xs">
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 0,
+          minHeight: 0,
+          maxHeight: "100dvh",
+          overflow: "clip",
+        }}
+      >
+        <div
+          ref={header}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            padding: "var(--pstdio-space-xl)",
+            paddingBottom: "var(--pstdio-space-md)",
+            flexShrink: "0",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
           <Text as="h2" textStyle="paragraph/M/medium" flex="1">
             {t("views.details", "Agent quotas")}
           </Text>
@@ -68,7 +87,7 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
               {showAll ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </Button>
           )}
-        </HStack>
+        </div>
         <ScrollArea minH="0" contentRef={content} viewportProps={{ overscrollBehaviorY: "contain" }}>
           <Stack id="quota-readings" gap="sm" px="md" aria-busy={reading && !error}>
             {error && (
@@ -99,7 +118,7 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
             )}
           </Stack>
         </ScrollArea>
-      </Stack>
+      </div>
     </Box>
   );
 };

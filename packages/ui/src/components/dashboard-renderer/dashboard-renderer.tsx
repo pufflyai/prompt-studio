@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Text, useSlotRecipe, VisuallyHidden } from "@chakra-ui/react";
+import { Box, Button, Text, useSlotRecipe, VisuallyHidden } from "@chakra-ui/react";
 import { LayoutDashboard, Pencil, Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { SelectionMenu } from "@/components/param-editor/inputs/selection-menu";
@@ -203,14 +203,14 @@ export function DashboardRenderer(props: DashboardRendererProps) {
               {saveError}
             </Text>
           )}
-          <HStack gap="xs" ml="auto">
+          <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", marginLeft: "auto" }}>
             <Button onClick={finishEditing} disabled={applying}>
               Cancel
             </Button>
             <Button ref={applyButton} variant="primary" onClick={apply} disabled={applying}>
               {saveError ? "Retry" : "Apply"}
             </Button>
-          </HStack>
+          </div>
         </>
       ) : (
         onChange && (
@@ -228,7 +228,7 @@ export function DashboardRenderer(props: DashboardRendererProps) {
         renderToolbar(controls)
       ) : (
         <Box css={styles.toolbar}>
-          <HStack gap="sm" minW="0">
+          <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
             <LayoutDashboard aria-hidden />
             <Text as="h1" textStyle="heading/S">
               {title}
@@ -238,7 +238,7 @@ export function DashboardRenderer(props: DashboardRendererProps) {
                 Editing
               </Text>
             )}
-          </HStack>
+          </div>
           {controls}
         </Box>
       )}

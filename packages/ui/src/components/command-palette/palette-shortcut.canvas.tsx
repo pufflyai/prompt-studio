@@ -1,4 +1,4 @@
-import { Button, HStack, Kbd } from "@chakra-ui/react";
+import { Button, Kbd } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Tooltip } from "../primitives/tooltip";
 import { PaletteShortcut } from "./palette-shortcut";
@@ -27,10 +27,10 @@ export const InTooltip: Story = {
     <Tooltip
       open
       content={
-        <HStack>
+        <div className="pstdio-row">
           <span>New note</span>
           <PaletteShortcut {...args} />
-        </HStack>
+        </div>
       }
     >
       <Button>New note</Button>
@@ -43,13 +43,13 @@ export const KeysInTooltip: Story = {
     <Tooltip
       open
       content={
-        <HStack>
+        <div className="pstdio-row">
           <span>Open search</span>
-          <HStack gap="shortcut-key-gap">
+          <div className="pstdio-row" style={{ gap: "1px" }}>
             <Kbd>⌘</Kbd>
             <Kbd>K</Kbd>
-          </HStack>
-        </HStack>
+          </div>
+        </div>
       }
     >
       <Button>Open search</Button>

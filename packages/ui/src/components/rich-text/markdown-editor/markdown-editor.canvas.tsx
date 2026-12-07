@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { mermaidFixtures } from "@/components/mermaid-renderer/mermaid-fixtures";
@@ -285,9 +284,9 @@ export const SelectionToolbarEditorScroll: Story = {
   id: "patterns-editors-markdown-editor--selection-toolbar-editor-scroll",
   args: { defaultState: scrollingMarkdown },
   render: (args) => (
-    <Box height="360px">
+    <div style={{ height: "360px" }}>
       <MarkdownEditor {...args} />
-    </Box>
+    </div>
   ),
 };
 export const SelectionToolbarAncestorScroll: Story = {
@@ -299,8 +298,8 @@ export const EmptyDocument: Story = {
   id: "patterns-editors-markdown-editor--empty-document",
   args: { defaultState: "", isEditable: true, placeholder: "Describe the tool you need...", fullWidth: true },
   render: (args) => (
-    <Box height="320px">
+    <div style={{ height: "320px" }}>
       <MarkdownEditor {...args} />
-    </Box>
+    </div>
   ),
 };

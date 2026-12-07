@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ReactNode } from "react";
 import type { Diff } from "./diff-drawer";
@@ -59,9 +58,17 @@ const meta: CanvasMeta<typeof DiffDrawer> = {
   fullscreen: true,
   decorators: [
     (Story: StoryFn) => (
-      <Box height="100vh" width="100vw" border="1px solid" borderColor="border.subtle" overflow="hidden">
+      <div
+        style={{
+          height: "100vh",
+          width: "100vw",
+          border: "1px solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          overflow: "hidden",
+        }}
+      >
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };

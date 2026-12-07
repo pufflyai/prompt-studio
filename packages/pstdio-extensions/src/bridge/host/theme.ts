@@ -1,6 +1,6 @@
 import type { ThemePreference } from "../contract";
 
-export const collectChakraThemeVariables = (root?: HTMLElement | null) => {
+export const collectThemeVariables = (root?: HTMLElement | null) => {
   if (typeof document === "undefined") return {};
 
   const computed = getComputedStyle(root ?? document.documentElement);

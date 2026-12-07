@@ -1,4 +1,4 @@
-import { Button, CloseButton, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, CloseButton, Text } from "@chakra-ui/react";
 import type { ViewFilterGroup } from "@pstdio/sdk/extensions";
 import { useEffect, useId, useRef, useState } from "react";
 import { handleDialogAcceptShortcut } from "@/components/overlays/dialog-accept-shortcut";
@@ -286,7 +286,7 @@ export const KanbanRendererCreateDialog = (props: KanbanRendererCreateDialogProp
           </Dialog.Header>
           <ScrollArea flex="1" minH="0" height="auto">
             <Dialog.Body>
-              <Stack gap="md">
+              <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
                 {config.fields.map((field) => (
                   <CreateFieldControl
                     key={field.id}
@@ -300,7 +300,7 @@ export const KanbanRendererCreateDialog = (props: KanbanRendererCreateDialogProp
                   />
                 ))}
                 {editableAttributes.length > 0 ? (
-                  <Stack gap="2xs">
+                  <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
                     <Text textStyle="label/S/medium">{config.labels.properties}</Text>
                     <ParamEditorHorizontal
                       variant="small"
@@ -319,7 +319,7 @@ export const KanbanRendererCreateDialog = (props: KanbanRendererCreateDialogProp
                         )
                       }
                     />
-                  </Stack>
+                  </div>
                 ) : null}
                 {unresolved ? (
                   <>
@@ -341,11 +341,11 @@ export const KanbanRendererCreateDialog = (props: KanbanRendererCreateDialogProp
                     {error}
                   </Text>
                 ) : null}
-              </Stack>
+              </div>
             </Dialog.Body>
           </ScrollArea>
           <Dialog.Footer justifyContent="end">
-            <HStack gap="2">
+            <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
               <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
                 {config.labels.cancel}
               </Button>
@@ -358,7 +358,7 @@ export const KanbanRendererCreateDialog = (props: KanbanRendererCreateDialogProp
                 disabled={!valid || Boolean(unresolved)}
                 submitting={waiting}
               />
-            </HStack>
+            </div>
           </Dialog.Footer>
         </Dialog.Content>
       </Dialog.Positioner>

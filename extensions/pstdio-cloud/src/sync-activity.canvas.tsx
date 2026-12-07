@@ -1,4 +1,3 @@
-import { HStack, Stack } from "@chakra-ui/react";
 import { createWebviewClient, type ProjectSyncStatus } from "@pstdio/sdk/extensions";
 import { useState } from "react";
 import { Button } from "./button";
@@ -76,8 +75,15 @@ export const DownloadDetails = () => {
           fallback.replace(/\{\{(\w+)\}\}/g, (_match, key) => String(values?.[key] ?? key)),
       }}
     >
-      <Stack p="md" gap="md">
-        <HStack flexWrap="wrap" gap="xs">
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          padding: "var(--pstdio-space-xl)",
+          gap: "var(--pstdio-space-xl)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "var(--pstdio-space-md)" }}>
           {modes.map((value) => (
             <Button
               key={value}
@@ -89,10 +95,10 @@ export const DownloadDetails = () => {
               {value}
             </Button>
           ))}
-        </HStack>
+        </div>
         {active && <SyncProgress sync={sync} />}
         <SyncActivity sync={sync} />
-      </Stack>
+      </div>
     </CloudContext>
   );
 };

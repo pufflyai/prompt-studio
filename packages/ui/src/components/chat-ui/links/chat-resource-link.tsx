@@ -1,4 +1,4 @@
-import { Box, Icon } from "@chakra-ui/react";
+import { Icon } from "@chakra-ui/react";
 import { ResourceBadge } from "@/components/primitives/resource-badge";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { getFileTypeIcon } from "@/utils/get-file-type-icon";
@@ -26,7 +26,7 @@ export const ChatResourceLink = (props: ChatResourceLinkProps) => {
   const href = presentation ? presentation.href : (handler?.resolveHref(candidate) ?? null);
   return (
     <Tooltip content={href ?? candidate.source}>
-      <Box as="span" display="inline-block" verticalAlign="middle" maxW="full">
+      <span style={{ display: "inline-block", verticalAlign: "middle", maxWidth: "100%" }}>
         <ChatLinkAnchor candidate={candidate} resolvedHref={href}>
           <ResourceBadge
             fileName={presentation?.label ?? label}
@@ -36,7 +36,7 @@ export const ChatResourceLink = (props: ChatResourceLinkProps) => {
             cursor="pointer"
           />
         </ChatLinkAnchor>
-      </Box>
+      </span>
     </Tooltip>
   );
 };

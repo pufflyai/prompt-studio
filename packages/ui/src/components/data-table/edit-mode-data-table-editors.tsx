@@ -1,4 +1,4 @@
-import { Box, chakra, Flex, IconButton } from "@chakra-ui/react";
+import { chakra, IconButton } from "@chakra-ui/react";
 import { Check, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -16,14 +16,14 @@ const InlineEditActions = (props: InlineEditActionsProps) => {
   const { cancelLabel, saveLabel, onCancel, onSave } = props;
 
   return (
-    <Flex gap="2xs" flexShrink="0">
+    <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-xs)", flexShrink: "0" }}>
       <IconButton type="button" size="2xs" variant="ghost" aria-label={saveLabel} onClick={onSave}>
         <Check />
       </IconButton>
       <IconButton type="button" size="2xs" variant="ghost" aria-label={cancelLabel} onClick={onCancel}>
         <X />
       </IconButton>
-    </Flex>
+    </div>
   );
 };
 
@@ -99,7 +99,16 @@ export const EditModeHeaderEditor = (props: EditModeHeaderEditorProps) => {
   const { accessibleName, draft, onCancel, onChange, onSave } = props;
 
   return (
-    <Box position="absolute" inset="0" width="100%" height="10" background="bg.subtle" zIndex="1">
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "calc(var(--ui-spacing) * 10)",
+        background: "var(--pstdio-surface-subtle)",
+        zIndex: "1",
+      }}
+    >
       <EditModeTextSurface
         accessibleName={`Rename column ${accessibleName}`}
         textStyle="label/S/medium"
@@ -108,15 +117,23 @@ export const EditModeHeaderEditor = (props: EditModeHeaderEditorProps) => {
         onSave={onSave}
         onCancel={onCancel}
       />
-      <Box position="absolute" top="50%" right="2xs" transform="translateY(-50%)" background="bg.subtle">
+      <div
+        style={{
+          position: "absolute",
+          top: "50%",
+          right: "var(--pstdio-space-xs)",
+          transform: "translateY(-50%)",
+          background: "var(--pstdio-surface-subtle)",
+        }}
+      >
         <InlineEditActions
           saveLabel="Save column name"
           cancelLabel="Cancel column rename"
           onSave={onSave}
           onCancel={onCancel}
         />
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 };
 
@@ -174,16 +191,20 @@ export const EditModeCellEditor = (props: EditModeCellEditorProps) => {
                 />
               )}
             </ScrollArea>
-            <Flex
+            <div
+              className="pstdio-flex"
               data-table-cell-editor-footer
-              height="8"
-              flexShrink="0"
-              alignItems="center"
-              justifyContent="flex-end"
-              paddingX="xs"
-              borderTopWidth="1px"
-              borderColor="border.subtle"
-              background="bg.subtle"
+              style={{
+                height: "calc(var(--ui-spacing) * 8)",
+                flexShrink: "0",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                paddingInline: "var(--pstdio-space-md)",
+                borderTopWidth: "1px",
+                borderTopStyle: "solid",
+                borderColor: "var(--pstdio-border-subtle)",
+                background: "var(--pstdio-surface-subtle)",
+              }}
             >
               <InlineEditActions
                 saveLabel="Save cell"
@@ -191,7 +212,7 @@ export const EditModeCellEditor = (props: EditModeCellEditorProps) => {
                 onSave={onSave}
                 onCancel={onCancel}
               />
-            </Flex>
+            </div>
           </Popover.Content>
         </Popover.Positioner>
       </Portal>

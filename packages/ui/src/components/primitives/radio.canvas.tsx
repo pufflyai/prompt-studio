@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ReactNode } from "react";
 import { Radio, RadioGroup } from "@/components/primitives/radio";
@@ -43,11 +42,11 @@ const Options: Story = {
     value: "selected",
   },
   render: () => (
-    <Stack gap="sm">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
       <Radio value="selected">TypeScript</Radio>
       <Radio value="python">Python</Radio>
       <Radio value="go">Go</Radio>
-    </Stack>
+    </div>
   ),
 };
 

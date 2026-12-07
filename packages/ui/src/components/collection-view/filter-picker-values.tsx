@@ -1,4 +1,4 @@
-import { Box, Button, Icon, Stack } from "@chakra-ui/react";
+import { Button, Icon, Stack } from "@chakra-ui/react";
 import { normalizeBooleanViewRule, type ViewFilterRule } from "@pstdio/sdk/extensions";
 import { Check, X } from "lucide-react";
 import { useState } from "react";
@@ -40,11 +40,13 @@ const ScalarPickerValue = (props: FilterPickerValuesProps & { rule: ViewFilterRu
       <ScrollArea flex="1" minH="0" viewportProps={{ overscrollBehavior: "contain" }}>
         <RuleValueEditor field={field} rule={{ ...rule, value }} options={options} onChange={setValue} />
       </ScrollArea>
-      <Box paddingX="sm" paddingBottom="sm" flexShrink={0}>
+      <div
+        style={{ paddingInline: "var(--pstdio-space-lg)", paddingBottom: "var(--pstdio-space-lg)", flexShrink: "0" }}
+      >
         <Button size="sm" variant="primary" width="full" disabled={!complete} onClick={submit}>
           Apply filter
         </Button>
-      </Box>
+      </div>
     </Stack>
   );
 };
@@ -58,7 +60,7 @@ export const FilterPickerValues = (props: FilterPickerValuesProps) => {
   if (field.type.kind === "boolean")
     return (
       <FilterValuePanel>
-        <Stack gap="0">
+        <div className="pstdio-stack" style={{ gap: 0 }}>
           {[true, false].map((value) => {
             const selected =
               Boolean(props.rule) &&
@@ -78,7 +80,7 @@ export const FilterPickerValues = (props: FilterPickerValuesProps) => {
               />
             );
           })}
-        </Stack>
+        </div>
       </FilterValuePanel>
     );
   if (scalar) return <ScalarPickerValue key={field.id} {...props} rule={rule} />;

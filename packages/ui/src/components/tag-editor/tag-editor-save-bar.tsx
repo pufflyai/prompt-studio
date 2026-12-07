@@ -1,4 +1,4 @@
-import { Button, HStack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 
 export interface TagEditorSaveBarProps {
   onSave: () => void;
@@ -17,7 +17,7 @@ export const TagEditorSaveBar = (props: TagEditorSaveBarProps) => {
   const { onSave, onReset, hasChanges, isSaving, resetLabel = "Reset", saveLabel = "Save" } = props;
 
   return (
-    <HStack gap="xs">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
       {hasChanges ? (
         <Button size="sm" variant="ghost" onClick={onReset} disabled={isSaving}>
           {resetLabel}
@@ -26,6 +26,6 @@ export const TagEditorSaveBar = (props: TagEditorSaveBarProps) => {
       <Button size="sm" variant="primary" onClick={onSave} loading={isSaving} disabled={!hasChanges}>
         {saveLabel}
       </Button>
-    </HStack>
+    </div>
   );
 };

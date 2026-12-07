@@ -1,11 +1,10 @@
-import { Stack } from "@chakra-ui/react";
 import { useState } from "react";
 import { GanttChart } from "./gantt-chart";
 import { galleryMilestones, galleryTasks } from "./visualization-data";
 export const GanttDemo = () => {
   const [selectedId, setSelectedId] = useState<string>();
   return (
-    <Stack w="full">
+    <div className="pstdio-stack" style={{ width: "100%" }}>
       <GanttChart
         tasks={galleryTasks}
         milestones={galleryMilestones}
@@ -15,6 +14,6 @@ export const GanttDemo = () => {
         selectedId={selectedId}
         onSelect={setSelectedId}
       />
-    </Stack>
+    </div>
   );
 };

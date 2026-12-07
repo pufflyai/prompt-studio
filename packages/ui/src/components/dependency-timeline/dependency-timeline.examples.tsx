@@ -1,4 +1,4 @@
-import { Box, Flex, IconButton, Input, Text } from "@chakra-ui/react";
+import { IconButton, Input, Text } from "@chakra-ui/react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { KanbanRendererCard } from "../kanban-renderer/kanban-renderer-card";
@@ -25,7 +25,15 @@ interface ExampleHeaderProps {
 const ExampleHeader = (props: ExampleHeaderProps) => {
   const { label, collapsed, onToggle } = props;
   return (
-    <Flex h="full" bg="bg" align="center" gap="sm">
+    <div
+      className="pstdio-flex"
+      style={{
+        height: "100%",
+        backgroundColor: "var(--ui-background)",
+        alignItems: "center",
+        gap: "var(--pstdio-space-lg)",
+      }}
+    >
       <IconButton
         size="2xs"
         variant="ghost"
@@ -35,7 +43,7 @@ const ExampleHeader = (props: ExampleHeaderProps) => {
         {collapsed ? <ChevronRight /> : <ChevronDown />}
       </IconButton>
       <Text textStyle="label/S/medium">{label}</Text>
-    </Flex>
+    </div>
   );
 };
 
@@ -94,7 +102,7 @@ export const DependencyTimelineExample = (props: ExampleProps) => {
   const toggle = (values: string[], id: string) =>
     values.includes(id) ? values.filter((value) => value !== id) : [...values, id];
   return (
-    <Box h="600px">
+    <div style={{ height: "600px" }}>
       <DependencyTimeline
         aria-label="Release timeline"
         today="2026-10-10"
@@ -137,6 +145,6 @@ export const DependencyTimelineExample = (props: ExampleProps) => {
           setDropTarget(undefined);
         }}
       />
-    </Box>
+    </div>
   );
 };

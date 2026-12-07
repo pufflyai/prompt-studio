@@ -20,7 +20,7 @@ interface FrameEditorMenuProps {
 export const FrameEditorMenu = (props: FrameEditorMenuProps) => (
   <Box as="aside" aria-label="Frame editor" display={props.open ? "flex" : "none"} h="full" w="full" minH="0" bg="bg">
     <ScrollArea flex="1" minH="0">
-      <Box ref={props.outlet} />
+      <div ref={props.outlet} />
     </ScrollArea>
   </Box>
 );

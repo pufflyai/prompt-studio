@@ -1,4 +1,4 @@
-import { Box, Icon, Stack } from "@chakra-ui/react";
+import { Icon } from "@chakra-ui/react";
 import { FileText, Folder, Settings, Star } from "lucide-react";
 import type { ReactNode } from "react";
 import { ItemSection } from "@/components/layout/item-section";
@@ -11,9 +11,9 @@ const meta = {
   component: ItemSection,
   decorators: [
     (Story: StoryFn) => (
-      <Box padding="lg" background="bg" maxWidth="300px">
+      <div style={{ padding: "var(--pstdio-space-2xl)", background: "var(--ui-background)", maxWidth: "300px" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };
@@ -38,11 +38,14 @@ export const Default = {
   render: () => (
     <ItemSection title="Files">
       <Menu.Root>
-        <Stack gap="0" paddingLeft="xs" paddingY="xs">
+        <div
+          className="pstdio-stack"
+          style={{ gap: 0, paddingLeft: "var(--pstdio-space-md)", paddingBlock: "var(--pstdio-space-md)" }}
+        >
           <SectionMenuItem id="overview" label="Project Overview" icon={<Icon as={FileText} boxSize="16px" />} />
           <SectionMenuItem id="assets" label="Assets" icon={<Icon as={Folder} boxSize="16px" />} />
           <SectionMenuItem id="settings" label="Settings" icon={<Icon as={Settings} boxSize="16px" />} />
-        </Stack>
+        </div>
       </Menu.Root>
     </ItemSection>
   ),
@@ -50,24 +53,30 @@ export const Default = {
 export const MultipleSections = {
   id: "components-layout-item-section--multiple-sections",
   render: () => (
-    <Stack gap="sm">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
       <ItemSection title="Favorites">
         <Menu.Root>
-          <Stack gap="0" paddingLeft="xs" paddingY="xs">
+          <div
+            className="pstdio-stack"
+            style={{ gap: 0, paddingLeft: "var(--pstdio-space-md)", paddingBlock: "var(--pstdio-space-md)" }}
+          >
             <SectionMenuItem id="dashboard" label="Main Dashboard" icon={<Icon as={Star} boxSize="16px" />} />
             <SectionMenuItem id="reports" label="Reports" icon={<Icon as={FileText} boxSize="16px" />} />
-          </Stack>
+          </div>
         </Menu.Root>
       </ItemSection>
       <ItemSection title="Recent" defaultOpen={false}>
         <Menu.Root>
-          <Stack gap="0" paddingLeft="xs" paddingY="xs">
+          <div
+            className="pstdio-stack"
+            style={{ gap: 0, paddingLeft: "var(--pstdio-space-md)", paddingBlock: "var(--pstdio-space-md)" }}
+          >
             <SectionMenuItem id="alpha" label="Project Alpha" icon={<Icon as={Folder} boxSize="16px" />} />
             <SectionMenuItem id="beta" label="Project Beta" icon={<Icon as={Folder} boxSize="16px" />} />
-          </Stack>
+          </div>
         </Menu.Root>
       </ItemSection>
-    </Stack>
+    </div>
   ),
 };
 export const WithSecondaryLabels = {
@@ -75,11 +84,14 @@ export const WithSecondaryLabels = {
   render: () => (
     <ItemSection title="Members">
       <Menu.Root>
-        <Stack gap="0" paddingLeft="xs" paddingY="xs">
+        <div
+          className="pstdio-stack"
+          style={{ gap: 0, paddingLeft: "var(--pstdio-space-md)", paddingBlock: "var(--pstdio-space-md)" }}
+        >
           <SectionMenuItem id="john" label="John Doe" description="Admin" />
           <SectionMenuItem id="jane" label="Jane Smith" description="Editor" />
           <SectionMenuItem id="bob" label="Bob Wilson" description="Viewer" disabled />
-        </Stack>
+        </div>
       </Menu.Root>
     </ItemSection>
   ),

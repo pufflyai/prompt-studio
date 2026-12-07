@@ -1,4 +1,4 @@
-import { Box, Button, Flex } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState, useSyncExternalStore } from "react";
 import { PlanRoot } from "./plan-root";
@@ -8,9 +8,16 @@ function TimelineStory(props: { failConfigure?: boolean; loading?: "tickets" | "
   const [fixture, setFixture] = useState(() => createTimelineFixture(props));
   useSyncExternalStore(fixture.subscribe, fixture.getSnapshot);
   return (
-    <Flex h="600px" w="full" minW="0" direction="column">
+    <div style={{ display: "flex", height: "600px", width: "100%", minWidth: 0, flexDirection: "column" }}>
       {props.windowed ? (
-        <Flex gap="2" wrap="wrap" p="2">
+        <div
+          style={{
+            display: "flex",
+            gap: "calc(var(--ui-spacing) * 2)",
+            flexWrap: "wrap",
+            padding: "calc(var(--ui-spacing) * 2)",
+          }}
+        >
           <Button size="xs" onClick={() => fixture.hold()}>
             Hold next window
           </Button>
@@ -36,12 +43,12 @@ function TimelineStory(props: { failConfigure?: boolean; loading?: "tickets" | "
             Replace host
           </Button>
           <output aria-label="Requested windows">{JSON.stringify(fixture.requests)}</output>
-        </Flex>
+        </div>
       ) : null}
-      <Box flex="1" minH="0" minW="0">
+      <div style={{ flex: "1", minHeight: 0, minWidth: 0 }}>
         <PlanRoot host={fixture.host} t={(_key, fallback) => fallback ?? _key} />
-      </Box>
-    </Flex>
+      </div>
+    </div>
   );
 }
 const meta: CanvasMeta<typeof TimelineStory> = {

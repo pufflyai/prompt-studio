@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import type { ChatInputQuestionPrompt } from "./chat-input-question-prompt";
@@ -34,7 +34,7 @@ function QuestionForm(props: QuestionFormProps) {
   const question = useQuestionPromptState(prompt);
   const [answers, setAnswers] = useState<string[][]>();
   return (
-    <Stack gap="sm">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
       <QuestionPromptControls
         isEditable
         questionPrompt={prompt}
@@ -53,7 +53,7 @@ function QuestionForm(props: QuestionFormProps) {
         Submit answer
       </Button>
       {answers ? <Text textStyle="label/S/regular">{JSON.stringify(answers)}</Text> : null}
-    </Stack>
+    </div>
   );
 }
 const meta: CanvasMeta<typeof QuestionForm> = {

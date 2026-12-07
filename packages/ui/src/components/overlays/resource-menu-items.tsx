@@ -1,10 +1,11 @@
-import { HStack, Icon } from "@chakra-ui/react";
+import { Icon } from "@chakra-ui/react";
 import { Check, ChevronRight } from "lucide-react";
 import { Fragment } from "react";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
 import { ListRow } from "../list-row/list-row";
 import type { ResourceContextAction } from "./resource-context-menu";
+import { groupResourceMenuActions } from "./resource-menu-groups";
 
 interface ResourceMenuItemsProps {
   actions: ResourceContextAction[];
@@ -43,10 +44,10 @@ const ResourceMenuItem = (props: { action: ResourceContextAction; onSelect: Reso
         icon={action.icon}
         endContent={
           action.isSelected ? (
-            <HStack gap="xs">
+            <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
               {action.endContent}
               <Icon as={Check} boxSize="3.5" />
-            </HStack>
+            </div>
           ) : (
             action.endContent
           )
@@ -59,18 +60,7 @@ const ResourceMenuItem = (props: { action: ResourceContextAction; onSelect: Reso
 
 export const ResourceMenuItems = (props: ResourceMenuItemsProps) => {
   const { actions, onSelect } = props;
-  const groups = new Map<string, { label?: string; selectionMode?: "single"; actions: ResourceContextAction[] }>();
-  for (const action of actions) {
-    const id = action.group?.id ?? "ungrouped";
-    const group = groups.get(id) ?? {
-      label: action.group?.label,
-      selectionMode: action.group?.selectionMode,
-      actions: [],
-    };
-    if (action.group?.selectionMode === "single") group.selectionMode = "single";
-    group.actions.push(action);
-    groups.set(id, group);
-  }
+  const groups = groupResourceMenuActions(actions);
   return [...groups.entries()].map(([id, group], index) => (
     <Fragment key={id}>
       {index > 0 ? <Menu.Separator /> : null}

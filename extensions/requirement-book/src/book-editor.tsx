@@ -1,4 +1,4 @@
-import { Button, Field, HStack, Input, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Button, Field, Input, Text, Textarea } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
 import { useState } from "react";
 import { findRule, type Rule } from "./book-model";
@@ -24,13 +24,7 @@ export function RuleEditor(props: EditorProps) {
   const unknown = references.filter((ref) => ref === rule.ref || !findRule(rules, ref));
   const valid = reason.trim() && title.trim() && statement.trim() && unknown.length === 0;
   return (
-    <Stack
-      as="form"
-      h="full"
-      minH="0"
-      w="full"
-      gap="md"
-      p="lg"
+    <form
       onSubmit={(event) => {
         event.preventDefault();
         if (valid)
@@ -45,22 +39,40 @@ export function RuleEditor(props: EditorProps) {
             reason.trim(),
           );
       }}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: 0,
+        width: "100%",
+        gap: "var(--pstdio-space-xl)",
+        padding: "var(--pstdio-space-2xl)",
+      }}
     >
-      <HStack justify="space-between" flexShrink="0" flexWrap="wrap">
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          justifyContent: "space-between",
+          flexShrink: "0",
+          flexWrap: "wrap",
+        }}
+      >
         <Text as="h2" textStyle="label/L/medium">
           Edit rule
         </Text>
-        <HStack gap="xs">
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
           <Button size="xs" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
           <Button size="xs" variant="solid" type="submit" disabled={!valid}>
             Save suggestion
           </Button>
-        </HStack>
-      </HStack>
+        </div>
+      </div>
       <ScrollArea flex="1" minH="0">
-        <Stack gap="md">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
           <Field.Root required>
             <Field.Label>Title</Field.Label>
             <Input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -88,8 +100,8 @@ export function RuleEditor(props: EditorProps) {
               <Field.ErrorText>Choose an existing, different requirement: {unknown.join(", ")}</Field.ErrorText>
             )}
           </Field.Root>
-        </Stack>
+        </div>
       </ScrollArea>
-    </Stack>
+    </form>
   );
 }

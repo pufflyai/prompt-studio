@@ -130,7 +130,7 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
         <Text textStyle="mono/XS" role="timer">
           {timeLabel(currentTime, fps)} / {timeLabel(duration, fps)}
         </Text>
-        <Box flex="1" />
+        <div style={{ flex: "1" }} />
         {props.settings && <TimelineSettings>{props.settings}</TimelineSettings>}
       </TimelineToolbar>
       <ScrollArea
@@ -271,9 +271,9 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
             </TimelineRow>
           )}
           {!tracks.length && !props.markers?.length && (
-            <Text p="sm" color="fg.muted">
+            <p style={{ padding: "var(--pstdio-space-lg)", color: "var(--ui-muted-foreground)" }}>
               No animation tracks
-            </Text>
+            </p>
           )}
         </Box>
       </ScrollArea>

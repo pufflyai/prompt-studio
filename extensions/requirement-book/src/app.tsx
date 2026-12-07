@@ -1,4 +1,4 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { WebviewHostProps } from "@pstdio/sdk/extensions";
 import { AlertMessage, DeleteConfirmationModal, Palette, ScrollArea } from "@pstdio/ui";
 import { AuthoringForm } from "./authoring-form";
@@ -18,20 +18,38 @@ export function BookApp(props: Props) {
   const { data, section } = state;
   if (!data)
     return (
-      <Stack p="lg">
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          padding: "var(--pstdio-space-2xl)",
+        }}
+      >
         {state.error ? (
           <AlertMessage status="error" title="Could not load the book">
             {state.error}
             <Button onClick={state.refresh}>Retry</Button>
           </AlertMessage>
         ) : (
-          <Text>Loading requirement book…</Text>
+          <p>Loading requirement book…</p>
         )}
-      </Stack>
+      </div>
     );
   const heading = section ?? data.chapters.find((chapter) => chapter.id === state.chapter)?.title ?? "Requirement book";
   return (
-    <Stack h="100dvh" minH="0" minW="0" gap="0" bg="bg" color="fg">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100dvh",
+        minHeight: 0,
+        minWidth: 0,
+        gap: 0,
+        backgroundColor: "var(--ui-background)",
+        color: "var(--ui-foreground)",
+      }}
+    >
       <BookControls
         data={data}
         heading={heading}
@@ -46,17 +64,31 @@ export function BookApp(props: Props) {
         </AlertMessage>
       )}
       {!data.exists ? (
-        <Stack p="lg" gap="md">
-          <Text>No canonical book exists in this revision.</Text>
-          <Text color="fg.muted">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            padding: "var(--pstdio-space-2xl)",
+            gap: "var(--pstdio-space-xl)",
+          }}
+        >
+          <p>No canonical book exists in this revision.</p>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>
             Choose a working workspace containing the migrated book. Accepted intent appears when that repository
             migration reaches the target branch.
-          </Text>
-        </Stack>
+          </p>
+        </div>
       ) : null}
       {data.exists && section ? (
         <ScrollArea flex="1" minH="0">
-          <Stack p="lg">
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--pstdio-space-md, 0.5rem)",
+              padding: "var(--pstdio-space-2xl)",
+            }}
+          >
             <ReviewList
               data={data}
               section={section}
@@ -65,7 +97,7 @@ export function BookApp(props: Props) {
               run={state.run}
               onOpen={state.open}
             />
-          </Stack>
+          </div>
         </ScrollArea>
       ) : null}
       {data.exists && !section ? (
@@ -124,6 +156,6 @@ export function BookApp(props: Props) {
         buttonText="Create removal suggestion"
         onDelete={state.remove}
       />
-    </Stack>
+    </div>
   );
 }

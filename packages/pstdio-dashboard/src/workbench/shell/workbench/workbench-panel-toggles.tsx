@@ -1,4 +1,4 @@
-import { IconButton } from "@pstdio/ui-core/workbench";
+import { IconButton } from "@pstdio/ui/workbench";
 import type { WorkbenchCore, WorkbenchShellOpenRegion } from "../../model";
 import { resolveArrangement } from "../../model/registries/layout/panel-positions";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";

@@ -1,4 +1,4 @@
-import { Box, Flex, Icon, Text } from "@chakra-ui/react";
+import { Box, Icon, Text } from "@chakra-ui/react";
 import { resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CanvasItem } from "../canvas-model";
@@ -61,7 +61,16 @@ export const ItemFrame = (props: ItemProps) => {
       outlineOffset="2px"
     >
       {props.visible && (
-        <Flex align="center" gap="xs" wrap="wrap" pb="xs" cursor="default">
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "var(--pstdio-space-md)",
+            flexWrap: "wrap",
+            paddingBottom: "var(--pstdio-space-md)",
+            cursor: "default",
+          }}
+        >
           <Tooltip content="Move with the arrow keys. Hold Shift for larger steps." openDelay={300}>
             <Button
               variant="ghost-static"
@@ -95,7 +104,7 @@ export const ItemFrame = (props: ItemProps) => {
               {item.name}
             </Text>
           )}
-        </Flex>
+        </div>
       )}
       <Box
         minH={`${item.height}px`}
@@ -107,7 +116,7 @@ export const ItemFrame = (props: ItemProps) => {
         borderRadius="xs"
         data-canvas-preview={item.id}
       >
-        <Box inert={!selected} pointerEvents={selected ? "auto" : "none"}>
+        <div inert={!selected} style={{ pointerEvents: selected ? "auto" : "none" }}>
           {/* A new build of this canvas restarts only its own frames. */}
           <FramePreview
             key={item.preview.revision}
@@ -116,7 +125,7 @@ export const ItemFrame = (props: ItemProps) => {
             container={wrapper}
             selected={selected}
           />
-        </Box>
+        </div>
         {!selected && (
           <Button
             position="absolute"

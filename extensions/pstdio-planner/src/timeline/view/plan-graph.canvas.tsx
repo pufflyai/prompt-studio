@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { buildPlan } from "../model/build-plan";
 import { buildTracks } from "../model/tracks";
@@ -63,7 +62,7 @@ function TimelineGraphStory(props: {
     shown.sections.flatMap(({ rows }) => rows),
   );
   return (
-    <Box h="600px">
+    <div style={{ height: "600px" }}>
       <PlanGraph
         sections={sections}
         tracks={tracks}
@@ -83,7 +82,7 @@ function TimelineGraphStory(props: {
         onReview={() => {}}
         onCreateDeadline={() => {}}
       />
-    </Box>
+    </div>
   );
 }
 const meta: CanvasMeta<typeof TimelineGraphStory> = {

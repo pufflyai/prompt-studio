@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Popover, Portal, Stack, Text, useRecipe, useSlotRecipe } from "@chakra-ui/react";
+import { Button, Popover, Portal, Text, useRecipe, useSlotRecipe } from "@chakra-ui/react";
 import { EmptyState, PopoverHeader, ScrollArea } from "@pstdio/ui";
 import { psTheme } from "@pstdio/ui/theme";
 import { Pause, Play, Square } from "lucide-react";
@@ -111,16 +111,23 @@ export function AutoBuildActivityContent(props: Omit<AutoBuildActivityProps, "op
   const danger = useRecipe({ recipe: psTheme.getRecipe("button") })({ variant: "destructive" });
   return (
     <>
-      <Box display="flex" flexDirection="column" minH="0" flex="1" p="0">
+      <div style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: "1", padding: 0 }}>
         <ScrollArea flex="1" minH="0" h="0" viewportProps={{ minH: "0", flex: "1" }}>
-          <Stack gap="md" p="sm">
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--pstdio-space-xl)",
+              padding: "var(--pstdio-space-lg)",
+            }}
+          >
             <AutoBuildWarnings {...sessions} enabled={enabled} t={t} />
             {(requestPage?.total ?? 0) > 0 ||
             reviewRequests.some(({ state }) => state === "open") ||
             requestErrors.length ? (
               <AutoBuildRequests onOpen={onOpenRequests} t={t} />
             ) : null}
-            <Stack gap="2xs">
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
               <Text textStyle="label/2XS/medium" color="fg.muted">
                 {t("timeline.autoBuild.supervisor", "Supervisor")}
               </Text>
@@ -133,14 +140,22 @@ export function AutoBuildActivityContent(props: Omit<AutoBuildActivityProps, "op
               ) : (
                 <EmptyState size="sm" title={t("timeline.autoBuild.noSupervisor", "No supervisor")} />
               )}
-            </Stack>
+            </div>
             <AutoBuildSessions {...sessions} t={t} />
-          </Stack>
+          </div>
         </ScrollArea>
-      </Box>
-      <Box flexShrink="0" p="sm">
-        <Stack w="full" alignItems="end">
-          <Box position="relative" w="full" h="3.5rem">
+      </div>
+      <div style={{ flexShrink: "0", padding: "var(--pstdio-space-lg)" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--pstdio-space-md, 0.5rem)",
+            width: "100%",
+            alignItems: "end",
+          }}
+        >
+          <div style={{ position: "relative", width: "100%", height: "3.5rem" }}>
             <AutoBuildAlert
               failed={failed}
               error={sessions.error}
@@ -148,7 +163,7 @@ export function AutoBuildActivityContent(props: Omit<AutoBuildActivityProps, "op
               onDismissActionError={onDismissActionError}
               t={t}
             />
-          </Box>
+          </div>
           {enabled ? (
             <Button size="sm" variant="outline" disabled={disabled} onClick={() => void onPause?.()}>
               <Pause />
@@ -156,7 +171,7 @@ export function AutoBuildActivityContent(props: Omit<AutoBuildActivityProps, "op
             </Button>
           ) : null}
           {!enabled && paused ? (
-            <HStack gap="xs">
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
               <Button size="sm" variant="outline" disabled={disabled} onClick={() => void onResume?.()}>
                 <Play />
                 {t("timeline.autoBuild.resume", "Resume")}
@@ -165,7 +180,7 @@ export function AutoBuildActivityContent(props: Omit<AutoBuildActivityProps, "op
                 <Square />
                 {t("timeline.autoBuild.stop", "Stop Auto Build")}
               </Button>
-            </HStack>
+            </div>
           ) : null}
           {!enabled && !paused ? (
             <Button size="sm" variant="outline" disabled={disabled} onClick={onConfigure}>
@@ -173,8 +188,8 @@ export function AutoBuildActivityContent(props: Omit<AutoBuildActivityProps, "op
               {t("timeline.autoBuild.start", "Auto Build")}
             </Button>
           ) : null}
-        </Stack>
-      </Box>
+        </div>
+      </div>
     </>
   );
 }

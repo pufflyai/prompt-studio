@@ -1,5 +1,5 @@
 import "@pstdio/ui/style.css";
-import { Box } from "@chakra-ui/react";
+
 import { defineExtensionView } from "@pstdio/sdk/extensions";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { createRoot } from "react-dom/client";
@@ -10,9 +10,19 @@ export default defineExtensionView<PreviewProps>({
     const root = createRoot(mount);
     root.render(
       <ChakraProvider value={psTheme}>
-        <Box h="100dvh" w="full" minH="0" minW="0" overflow="hidden" bg="bg" color="fg">
+        <div
+          style={{
+            height: "100dvh",
+            width: "100%",
+            minHeight: 0,
+            minWidth: 0,
+            overflow: "hidden",
+            backgroundColor: "var(--ui-background)",
+            color: "var(--ui-foreground)",
+          }}
+        >
           <PreviewRoot host={host} propsStore={propsStore} />
-        </Box>
+        </div>
       </ChakraProvider>,
     );
     return () => root.unmount();

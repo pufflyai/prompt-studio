@@ -1,4 +1,4 @@
-import { Button, Container, HStack, Text } from "@chakra-ui/react";
+import { Button, Container } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 import { ParamEditor } from "./param-editor";
@@ -118,7 +118,7 @@ const PropertyRows: Story = {
         name: "Project Name",
         type: "property",
         description: "The unique identifier for this project",
-        value: <Text>My Cool Project</Text>,
+        value: <p>My Cool Project</p>,
       },
       {
         id: "visibility",
@@ -126,21 +126,21 @@ const PropertyRows: Story = {
         type: "property",
         description: "Who can see this project",
         value: (
-          <HStack gap="sm">
+          <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)" }}>
             <Button size="xs" variant="outline">
               Public
             </Button>
             <Button size="xs" variant="ghost">
               Change
             </Button>
-          </HStack>
+          </div>
         ),
       },
       {
         id: "version",
         name: "Version",
         type: "property",
-        value: <Text>1.0.0</Text>,
+        value: <p>1.0.0</p>,
       },
     ],
   },

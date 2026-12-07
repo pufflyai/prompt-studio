@@ -1,4 +1,4 @@
-import { HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Icon, IconButton, Text } from "@chakra-ui/react";
 import type { ViewFilterCondition, ViewFilterRule } from "@pstdio/sdk/extensions";
 import { X } from "lucide-react";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
@@ -119,8 +119,19 @@ export const ViewFilterRuleEditor = (props: ViewFilterRuleEditorProps) => {
   const itemLabel = useCollectionItemLabel();
 
   return (
-    <Stack data-testid="view-filter-rule-editor" gap="2xs" minW="0">
-      <HStack gap="xs" paddingX="xs" paddingTop="2xs">
+    <div
+      className="pstdio-stack"
+      data-testid="view-filter-rule-editor"
+      style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}
+    >
+      <div
+        className="pstdio-row"
+        style={{
+          gap: "var(--pstdio-space-md)",
+          paddingInline: "var(--pstdio-space-md)",
+          paddingTop: "var(--pstdio-space-xs)",
+        }}
+      >
         <Text textStyle="label/S/regular" color="fg.muted" flexShrink={0}>
           {field.type.kind === "boolean" && typeof rule.value === "boolean" ? itemLabel : field.label}
         </Text>
@@ -128,13 +139,13 @@ export const ViewFilterRuleEditor = (props: ViewFilterRuleEditorProps) => {
         <IconButton aria-label="Remove filter" variant="ghost" size="2xs" marginLeft="auto" onClick={onDelete}>
           <Icon as={X} />
         </IconButton>
-      </HStack>
+      </div>
       <RuleValueEditor
         field={field}
         rule={rule}
         options={options}
         onChange={(value) => onChange(selectRuleValues(field, rule, value))}
       />
-    </Stack>
+    </div>
   );
 };

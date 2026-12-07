@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Kbd, Stack, Text } from "@chakra-ui/react";
+import { Button, Kbd, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import {
   ChevronDown,
@@ -41,15 +41,15 @@ const SectionLabel = (props: { children: string }) => (
 export const States: Story = {
   id: "components-data-display-list-row--states",
   render: () => (
-    <Stack gap="md" maxW="22rem">
-      <Stack gap="2xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)", maxWidth: "22rem" }}>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Default</SectionLabel>
         <ListRow {...baseItem} />
         <ListRow {...{ ...baseItem, description: "Project entry point and high-level summary" }} />
         <ListRow {...baseItem} isSelected />
         <ListRow {...{ ...baseItem, label: "Run pipeline", description: "Coming soon", disabled: true }} />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Compact</SectionLabel>
         <ListRow {...baseItem} variant="compact" />
         <ListRow {...{ ...baseItem, description: "Project entry point and high-level summary" }} variant="compact" />
@@ -58,24 +58,24 @@ export const States: Story = {
           {...{ ...baseItem, label: "Run pipeline", description: "Coming soon", disabled: true }}
           variant="compact"
         />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Empty State</SectionLabel>
         <ListRow id="empty-files" label="No files" variant="empty-state" disabled />
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   ),
 };
 export const Tones: Story = {
   id: "components-data-display-list-row--tones",
   render: () => (
-    <Stack gap="md" maxW="22rem">
-      <Stack gap="2xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)", maxWidth: "22rem" }}>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Default tone</SectionLabel>
         <ListRow {...{ ...baseItem, label: "Open file" }} />
         <ListRow {...{ ...baseItem, label: "Open file" }} variant="compact" />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Danger tone</SectionLabel>
         <ListRow {...{ id: "delete", label: "Delete project", icon: <Trash2 size={14} /> }} tone="danger" />
         <ListRow
@@ -92,15 +92,15 @@ export const Tones: Story = {
           tone="danger"
           variant="compact"
         />
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   ),
 };
 export const Decorations: Story = {
   id: "components-data-display-list-row--decorations",
   render: () => (
-    <Stack gap="md" maxW="22rem">
-      <Stack gap="2xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)", maxWidth: "22rem" }}>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Indicator + colored icon</SectionLabel>
         <ListRow
           {...{
@@ -117,27 +117,27 @@ export const Decorations: Story = {
             iconColor: "yellow.500",
           }}
         />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Two texts in a row</SectionLabel>
         <ListRow
           {...{
             id: "ticket",
             icon: <Ticket size={14} />,
             label: (
-              <HStack gap="2">
+              <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
                 <Text textStyle="label/M/regular" color="fg.muted" flexShrink={0}>
                   PST-1
                 </Text>
                 <Text textStyle="label/M/regular" truncate>
                   Ship the unified ListRow component
                 </Text>
-              </HStack>
+              </div>
             ),
           }}
         />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Tooltip on hover</SectionLabel>
         <ListRow {...{ ...baseItem, label: "Hover me", tooltip: "Project entry point" }} />
         <ListRow
@@ -145,31 +145,31 @@ export const Decorations: Story = {
             ...baseItem,
             label: "With Kbd tooltip",
             tooltip: (
-              <HStack gap="shortcut-key-gap">
+              <div className="pstdio-row" style={{ gap: "1px" }}>
                 <Text textStyle="label/XS">Press</Text>
                 <Kbd size="sm">⌘</Kbd>
                 <Kbd size="sm">O</Kbd>
-              </HStack>
+              </div>
             ),
           }}
         />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>End content (Kbd)</SectionLabel>
         <ListRow
           {...{
             ...baseItem,
             label: "Open palette",
             endContent: (
-              <HStack gap="shortcut-key-gap">
+              <div className="pstdio-row" style={{ gap: "1px" }}>
                 <Kbd size="sm">⌘</Kbd>
                 <Kbd size="sm">K</Kbd>
-              </HStack>
+              </div>
             ),
           }}
         />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Truncation</SectionLabel>
         <ListRow
           {...{
@@ -181,8 +181,8 @@ export const Decorations: Story = {
               "Likewise, this description goes on and on, eventually wrapping or truncating depending on the available container width.",
           }}
         />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Workspace badge in subtitle slot</SectionLabel>
         <ListRow
           {...{
@@ -217,8 +217,8 @@ export const Decorations: Story = {
           }}
           variant="compact"
         />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Workspace badge as end content</SectionLabel>
         <ListRow
           {...{
@@ -255,8 +255,8 @@ export const Decorations: Story = {
           }}
           variant="compact"
         />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Right icon + long content</SectionLabel>
         <ListRow
           {...{
@@ -266,22 +266,22 @@ export const Decorations: Story = {
               "An extremely long ticket title that competes with end content for horizontal space and must truncate gracefully",
             description: "Plus a description that is also quite long and needs to share the row with a Kbd shortcut.",
             endContent: (
-              <HStack gap="shortcut-key-gap">
+              <div className="pstdio-row" style={{ gap: "1px" }}>
                 <Kbd size="sm">⌘</Kbd>
                 <Kbd size="sm">↵</Kbd>
-              </HStack>
+              </div>
             ),
           }}
         />
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   ),
 };
 export const Interactions: Story = {
   id: "components-data-display-list-row--interactions",
   render: () => (
-    <Stack gap="md" maxW="22rem">
-      <Stack gap="2xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)", maxWidth: "22rem" }}>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Hover actions</SectionLabel>
         <ListRow
           {...{
@@ -300,8 +300,8 @@ export const Interactions: Story = {
             ],
           }}
         />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Resource actions (right-click) with a tooltip</SectionLabel>
         <ListRow
           {...{
@@ -313,15 +313,15 @@ export const Interactions: Story = {
             ],
           }}
         />
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   ),
 };
 export const ShortcutSlots: Story = {
   id: "components-data-display-list-row--shortcut-slots",
   render: () => (
-    <Stack gap="md" maxW="22rem">
-      <Stack gap="2xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)", maxWidth: "22rem" }}>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Action tooltip with Kbd hint (hover the icon)</SectionLabel>
         <ListRow
           {...{
@@ -332,10 +332,10 @@ export const ShortcutSlots: Story = {
                 label: "Add",
                 icon: <Plus size={14} />,
                 tooltip: (
-                  <HStack gap="2">
-                    <Text>Add</Text>
+                  <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
+                    <p>Add</p>
                     <Kbd>⌘N</Kbd>
-                  </HStack>
+                  </div>
                 ),
                 onAction: () => {},
               },
@@ -343,8 +343,8 @@ export const ShortcutSlots: Story = {
             ],
           }}
         />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Action menu items with trailing Kbd (open menu)</SectionLabel>
         <ListRow
           {...{
@@ -372,8 +372,8 @@ export const ShortcutSlots: Story = {
             ],
           }}
         />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Context menu items with trailing Kbd (right-click)</SectionLabel>
         <ListRow
           {...{
@@ -384,8 +384,8 @@ export const ShortcutSlots: Story = {
             ],
           }}
         />
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   ),
 };
 const folderItem: ListRowItem = {
@@ -408,14 +408,14 @@ const ExpandableExample = () => {
 export const Tree: Story = {
   id: "components-data-display-list-row--tree",
   render: () => (
-    <Stack gap="md" maxW="22rem">
-      <Stack gap="2xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)", maxWidth: "22rem" }}>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Expandable container</SectionLabel>
         <ExpandableExample />
-      </Stack>
-      <Stack gap="2xs">
+      </div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         <SectionLabel>Nested at depth</SectionLabel>
-        <Stack gap="0">
+        <div className="pstdio-stack" style={{ gap: 0 }}>
           <ListRow {...folderItem} showExpandToggle isExpanded depth={0} variant="tree" />
           <ListRow {...{ ...baseItem, id: "nested-1", label: "index.ts" }} depth={1} variant="tree" />
           <ListRow
@@ -427,9 +427,9 @@ export const Tree: Story = {
           />
           <ListRow {...{ ...baseItem, id: "nested-2", label: "button.tsx" }} depth={2} variant="tree" />
           <ListRow {...{ ...baseItem, id: "nested-3", label: "input.tsx" }} depth={2} variant="tree" isSelected />
-        </Stack>
-      </Stack>
-    </Stack>
+        </div>
+      </div>
+    </div>
   ),
 };
 const dropdownItems: (ListRowItem & {
@@ -440,10 +440,10 @@ const dropdownItems: (ListRowItem & {
     label: "Open",
     icon: <FileText size={14} />,
     endContent: (
-      <HStack gap="shortcut-key-gap">
+      <div className="pstdio-row" style={{ gap: "1px" }}>
         <Kbd size="sm">⌘</Kbd>
         <Kbd size="sm">O</Kbd>
-      </HStack>
+      </div>
     ),
   },
   {
@@ -451,10 +451,10 @@ const dropdownItems: (ListRowItem & {
     label: "Duplicate",
     icon: <Copy size={14} />,
     endContent: (
-      <HStack gap="shortcut-key-gap">
+      <div className="pstdio-row" style={{ gap: "1px" }}>
         <Kbd size="sm">⌘</Kbd>
         <Kbd size="sm">D</Kbd>
-      </HStack>
+      </div>
     ),
   },
   {
@@ -494,13 +494,13 @@ const MenuExample = (props: { label: string }) => (
 export const InsideMenu: Story = {
   id: "components-data-display-list-row--inside-menu",
   render: () => (
-    <Box>
-      <Stack gap="md">
-        <Stack gap="2xs">
+    <div>
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
           <SectionLabel>Full Width</SectionLabel>
           <MenuExample label="Open menu" />
-        </Stack>
-      </Stack>
-    </Box>
+        </div>
+      </div>
+    </div>
   ),
 };

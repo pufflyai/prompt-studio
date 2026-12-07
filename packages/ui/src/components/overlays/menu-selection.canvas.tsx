@@ -1,4 +1,4 @@
-import { Button, Icon, Stack, Text } from "@chakra-ui/react";
+import { Button, Icon } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Check, GitBranch, RotateCcw } from "lucide-react";
 import { useState } from "react";
@@ -19,7 +19,7 @@ const SelectionMenus = () => {
     ? "Layout options — a long selected value whose full text remains available in a tooltip"
     : "Layout options";
   return (
-    <Stack align="start">
+    <div className="pstdio-stack" style={{ alignItems: "start" }}>
       <Button onClick={() => setLongLabel((value) => !value)}>Toggle long dropdown label</Button>
       <Button onClick={() => setExplicitTooltip((value) => !value)}>Toggle explicit dropdown tooltip</Button>
       <Menu.Root closeOnSelect={false}>
@@ -27,12 +27,12 @@ const SelectionMenus = () => {
           {explicitTooltip ? (
             <Tooltip content="Explicit dropdown explanation">
               <Button maxWidth="64" minWidth="0">
-                <Text truncate>{label}</Text>
+                <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</p>
               </Button>
             </Tooltip>
           ) : (
             <Button maxWidth="64" minWidth="0">
-              <Text truncate>{label}</Text>
+              <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</p>
             </Button>
           )}
         </Menu.Trigger>
@@ -62,7 +62,7 @@ const SelectionMenus = () => {
             </Menu.RadioItemGroup>
             <Menu.Item value="reset">
               <Icon as={RotateCcw} boxSize="3.5" />
-              <Text>Reset layout</Text>
+              <p>Reset layout</p>
             </Menu.Item>
             <Menu.Item value="shortcut">
               <Menu.ItemText>Open resource</Menu.ItemText>
@@ -122,7 +122,7 @@ const SelectionMenus = () => {
       >
         <Button>Resource options</Button>
       </ResourceActionMenu>
-    </Stack>
+    </div>
   );
 };
 const meta = {

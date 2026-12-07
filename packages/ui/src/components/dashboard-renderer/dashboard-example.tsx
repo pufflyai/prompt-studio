@@ -1,4 +1,4 @@
-import { Box, HStack, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, Text, useSlotRecipe } from "@chakra-ui/react";
 import { useState } from "react";
 import { SelectionMenu } from "@/components/param-editor/inputs/selection-menu";
 import { SegmentedControl } from "@/components/primitives/segmented-control";
@@ -27,8 +27,14 @@ export function DashboardExample() {
     { id: "3", name: "Last 3 days" },
   ];
   return (
-    <Stack gap="md" p="md" minW="0">
-      <HStack justify="space-between" flexWrap="wrap" gap="sm">
+    <div
+      className="pstdio-stack"
+      style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)", minWidth: 0 }}
+    >
+      <div
+        className="pstdio-row"
+        style={{ justifyContent: "space-between", flexWrap: "wrap", gap: "var(--pstdio-space-lg)" }}
+      >
         <SelectionMenu
           triggerAriaLabel="Example behavior"
           triggerLabel={behaviors.find(({ id }) => id === behavior)?.name}
@@ -48,7 +54,7 @@ export function DashboardExample() {
             { value: "phone", label: "Phone" },
           ]}
         />
-      </HStack>
+      </div>
       <Box css={styles.preview} data-size={size} borderWidth="1px" borderColor="border.subtle">
         <DashboardRenderer
           value={value}
@@ -73,6 +79,6 @@ export function DashboardExample() {
           }
         />
       </Box>
-    </Stack>
+    </div>
   );
 }

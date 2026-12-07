@@ -228,7 +228,7 @@ export const MarkdownSlashCommandPlugin = () => {
                 <Dialog.Title>Insert image</Dialog.Title>
               </Dialog.Header>
               <Dialog.Body>
-                <Flex direction="column" gap="sm">
+                <div className="pstdio-flex" style={{ flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
                   <Field.Root required>
                     <Field.Label>Image URL</Field.Label>
                     <Input autoFocus value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} />
@@ -237,7 +237,7 @@ export const MarkdownSlashCommandPlugin = () => {
                     <Field.Label>Alt text</Field.Label>
                     <Input value={imageAlt} onChange={(event) => setImageAlt(event.target.value)} />
                   </Field.Root>
-                </Flex>
+                </div>
               </Dialog.Body>
               <Dialog.Footer>
                 <Button type="button" variant="ghost" onClick={closeImageDialog}>

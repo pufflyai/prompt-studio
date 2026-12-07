@@ -17,14 +17,14 @@ interface SettingsReadErrorProps {
 function SettingsReadError(props: SettingsReadErrorProps) {
   const { message, onRetry } = props;
   return (
-    <Stack gap="sm" align="start">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)", alignItems: "start" }}>
       <Text role="alert" color="fg.error">
         {message}
       </Text>
       <Button size="sm" variant="outline" onClick={onRetry}>
         Retry
       </Button>
-    </Stack>
+    </div>
   );
 }
 
@@ -40,7 +40,7 @@ export function TimelineSettings({ host }: { host: GuestHost }) {
       <Stack maxW="3xl" w="full" mx="auto" px="lg" pb="lg" gap="lg">
         {error ? <SettingsReadError message={String(error)} onRetry={retry} /> : null}
         {value ? (
-          <Stack gap="2xs">
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
             <HStack minH="tag-editor-row">
               <TagEditorHeading>Milestones</TagEditorHeading>
             </HStack>
@@ -70,7 +70,7 @@ export function TimelineSettings({ host }: { host: GuestHost }) {
                 onActivate={() => setEditor({ kind: "deadline" })}
               />
             </SimpleCard>
-          </Stack>
+          </div>
         ) : null}
         {!value && !error ? (
           <Stack role="status" aria-label="Loading settings" gap="md">

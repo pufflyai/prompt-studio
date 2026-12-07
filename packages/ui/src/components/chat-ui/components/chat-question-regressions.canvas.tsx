@@ -1,4 +1,4 @@
-import { Box, Button, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Button, IconButton, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { PaperclipIcon } from "lucide-react";
 import { useState } from "react";
@@ -30,9 +30,9 @@ function QuestionPanel(props: QuestionPanelProps) {
     queued ? [{ id: "queued-message", prompt: "Review the release notes", position: 1 }] : [],
   );
   return (
-    <Stack w="32rem" gap="sm">
+    <div className="pstdio-stack" style={{ width: "32rem", gap: "var(--pstdio-space-lg)" }}>
       {queued ? <Button onClick={() => setActivePrompt(questionPrompt)}>Ask a question</Button> : null}
-      <Box h="24rem">
+      <div style={{ height: "24rem" }}>
         <ChatPanel
           messages={[]}
           emptyStateTitle="Question replies"
@@ -63,11 +63,11 @@ function QuestionPanel(props: QuestionPanelProps) {
             setActivePrompt(undefined);
           }}
         />
-      </Box>
+      </div>
       <Text as="output" aria-label="Question response">
         {JSON.stringify(response ?? null)}
       </Text>
-    </Stack>
+    </div>
   );
 }
 export const QueuedEditInterruptedByQuestion: Story = {

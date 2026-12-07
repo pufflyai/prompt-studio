@@ -1,4 +1,4 @@
-import { Box, Button, Skeleton, Stack } from "@chakra-ui/react";
+import { Button, Skeleton, Stack } from "@chakra-ui/react";
 import { EmptyState } from "@/components/primitives/empty-state";
 
 interface DeferredDiffLoadProps {
@@ -12,7 +12,14 @@ export const DeferredDiffLoad = (props: DeferredDiffLoadProps) => {
   const { title, actionLabel, isLoadingDiff, onAction } = props;
 
   return (
-    <Box bg="bg" p="md" borderTop="1px solid" borderColor="border.subtle">
+    <div
+      style={{
+        backgroundColor: "var(--ui-background)",
+        padding: "var(--pstdio-space-xl)",
+        borderTop: "1px solid",
+        borderColor: "var(--pstdio-border-subtle)",
+      }}
+    >
       <EmptyState title={title} paddingY="sm">
         {actionLabel ? (
           <Button size="xs" variant="outline" loading={isLoadingDiff} onClick={onAction}>
@@ -20,7 +27,7 @@ export const DeferredDiffLoad = (props: DeferredDiffLoadProps) => {
           </Button>
         ) : null}
       </EmptyState>
-    </Box>
+    </div>
   );
 };
 

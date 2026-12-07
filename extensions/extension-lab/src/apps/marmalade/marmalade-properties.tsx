@@ -1,4 +1,4 @@
-import { Button, chakra, HStack, SimpleGrid, Stack } from "@chakra-ui/react";
+import { Button, chakra, SimpleGrid } from "@chakra-ui/react";
 import { NumberInput, ParamEditor } from "@pstdio/ui/param-editor";
 import type {
   MarmaladeProperties as LayerProperties,
@@ -27,7 +27,7 @@ const Field = (props: FieldProps) => {
   const id = `marmalade-${label.toLowerCase().replaceAll(" ", "-")}`;
   // The shared input uses a zero step to accept decimals without quantizing them.
   return (
-    <Stack gap="2xs" minW="0">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
       <chakra.label htmlFor={id} color="fg.muted" textStyle="label/XS">
         {label}
       </chakra.label>
@@ -70,7 +70,7 @@ const Field = (props: FieldProps) => {
           onCancel={() => marmaladeStore.cancelPreview()}
         />
       )}
-    </Stack>
+    </div>
   );
 };
 export const MarmaladeProperties = (props: { state: MarmaladeState; layer: MarmaladeLayer }) => {
@@ -87,7 +87,17 @@ export const MarmaladeProperties = (props: { state: MarmaladeState; layer: Marma
     raw && Number.isFinite(Number(raw)) ? change(Number(raw)) : undefined;
   const adjustment = { ...defaultAdjustments, ...layer.adjustments };
   return (
-    <Stack gap="sm" p="sm" borderBottomWidth="1px" borderColor="border.subtle">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--pstdio-space-lg)",
+        padding: "var(--pstdio-space-lg)",
+        borderBottomWidth: "1px",
+        borderBottomStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+      }}
+    >
       <Field label="Name" value={layer.name} disabled={disabled} required action={(name) => properties({ name })} />
       <SimpleGrid columns={2} gap="sm">
         {(["x", "y"] as const).map((axis) => (
@@ -242,7 +252,7 @@ export const MarmaladeProperties = (props: { state: MarmaladeState; layer: Marma
               }
             />
           ))}
-          <HStack>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md, 0.5rem)" }}>
             <Button
               size="xs"
               variant="ghost"
@@ -251,9 +261,9 @@ export const MarmaladeProperties = (props: { state: MarmaladeState; layer: Marma
             >
               Reset adjustments
             </Button>
-          </HStack>
+          </div>
         </>
       ) : null}
-    </Stack>
+    </div>
   );
 };

@@ -1,4 +1,4 @@
-import { Box, Button, CloseButton, Flex, Input, Stack, Tabs, Text } from "@chakra-ui/react";
+import { Box, Button, CloseButton, Input, Tabs, Text } from "@chakra-ui/react";
 import { Breadcrumb, ScopedDialog as Dialog, getIconComponent, Portal, TreeList } from "@pstdio/ui";
 import { CodeEditor, DiffViewer } from "@pstdio/ui/diff";
 import { ResourceListRenderer } from "@pstdio/ui/kanban-renderer";
@@ -78,7 +78,7 @@ const WorkspacesPreview = (props: { compact?: boolean; initial?: "create" }) => 
         : attribute.type,
   }));
   return (
-    <Stack h="full" gap="0" minH="0">
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", gap: 0, minHeight: 0 }}>
       <Breadcrumb
         items={[
           {
@@ -152,7 +152,7 @@ const WorkspacesPreview = (props: { compact?: boolean; initial?: "create" }) => 
           {opened}
         </Text>
       )}
-    </Stack>
+    </div>
   );
 };
 export const GroupedByDevice = () => <WorkspacesPreview />;
@@ -162,7 +162,7 @@ export const ProjectFiles = () => {
   const [selected, setSelected] = useState("README.md");
   const [expanded, setExpanded] = useState<string[]>(["src"]);
   return (
-    <Flex h="full" minH="0">
+    <div style={{ display: "flex", height: "100%", minHeight: 0 }}>
       <Box w="2xs" borderRightWidth="1px" borderColor="border.subtle">
         <TreeList
           sections={[
@@ -190,11 +190,17 @@ export const ProjectFiles = () => {
           onNavigate={({ nodeId }) => setSelected(nodeId)}
         />
       </Box>
-      <Stack flex="1" minW="0" gap="0">
-        <Text px="md" py="sm" color="fg.muted">
+      <div style={{ display: "flex", flexDirection: "column", flex: "1", minWidth: 0, gap: 0 }}>
+        <p
+          style={{
+            paddingInline: "var(--pstdio-space-xl)",
+            paddingBlock: "var(--pstdio-space-lg)",
+            color: "var(--ui-muted-foreground)",
+          }}
+        >
           {selected}
-        </Text>
-        <Box flex="1" minH="0">
+        </p>
+        <div style={{ flex: "1", minHeight: 0 }}>
           <CodeEditor
             key={selected}
             language={selected.endsWith(".ts") ? "typescript" : "markdown"}
@@ -207,14 +213,14 @@ export const ProjectFiles = () => {
             isEditable
             showLineNumbers
           />
-        </Box>
-      </Stack>
-    </Flex>
+        </div>
+      </div>
+    </div>
   );
 };
 
 export const WorktreeChanges = () => (
-  <Box h="full" minH="0">
+  <div style={{ height: "100%", minHeight: 0 }}>
     <DiffViewer
       diffs={[
         {
@@ -230,14 +236,21 @@ export const WorktreeChanges = () => (
       changedFilePaths={["src/index.ts"]}
       defaultSelectedPath="src/index.ts"
     />
-  </Box>
+  </div>
 );
 
 const CreateWorkspaceForm = (props: { onCreate: (name: string) => void }) => {
   const [name, setName] = useState("");
   return (
-    <Stack gap="md" py="md">
-      <Text>Git worktree</Text>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--pstdio-space-xl)",
+        paddingBlock: "var(--pstdio-space-xl)",
+      }}
+    >
+      <p>Git worktree</p>
       <Input
         aria-label="Workspace name"
         placeholder="Workspace name"
@@ -247,7 +260,7 @@ const CreateWorkspaceForm = (props: { onCreate: (name: string) => void }) => {
       <Button variant="primary" disabled={!name.trim()} onClick={() => props.onCreate(name.trim())}>
         <Plus /> Create workspace
       </Button>
-    </Stack>
+    </div>
   );
 };
 export const CreateWorkspaceModal = () => <WorkspacesPreview initial="create" />;

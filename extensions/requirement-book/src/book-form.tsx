@@ -1,4 +1,4 @@
-import { Button, CloseButton, Dialog, Field, HStack, Input, Portal, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Button, CloseButton, Dialog, Field, Input, Portal, Text, Textarea } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
 import type { KanbanRendererCreateRowConfig } from "@pstdio/ui/kanban-renderer";
 import { useRef, useState } from "react";
@@ -168,7 +168,7 @@ export function BookForm(props: FormProps) {
             </Dialog.CloseTrigger>
             <ScrollArea maxH="60vh">
               <Dialog.Body>
-                <Stack gap="md">
+                <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
                   {fields.map((field) => (
                     <Field.Root key={field.id} required={field.required}>
                       <Field.Label>{field.label}</Field.Label>
@@ -230,11 +230,11 @@ export function BookForm(props: FormProps) {
                       Retry opening draft
                     </Button>
                   ) : null}
-                </Stack>
+                </div>
               </Dialog.Body>
             </ScrollArea>
             <Dialog.Footer>
-              <HStack gap="sm">
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)" }}>
                 <Button variant="ghost" disabled={saving} onClick={close}>
                   {submissionUnconfirmed && !hasSubmissionProof ? "Inspect book" : "Cancel"}
                 </Button>
@@ -250,7 +250,7 @@ export function BookForm(props: FormProps) {
                 >
                   {saving ? "Saving…" : submitLabel}
                 </Button>
-              </HStack>
+              </div>
             </Dialog.Footer>
           </Dialog.Content>
         </Dialog.Positioner>

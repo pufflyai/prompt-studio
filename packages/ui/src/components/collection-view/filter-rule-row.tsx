@@ -1,4 +1,4 @@
-import { HStack, Icon, IconButton, Text } from "@chakra-ui/react";
+import { Icon, IconButton, Text } from "@chakra-ui/react";
 import { normalizeBooleanViewRule, type ViewFilterGroup, type ViewFilterRule } from "@pstdio/sdk/extensions";
 import { X } from "lucide-react";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
@@ -57,7 +57,11 @@ export const FilterRuleRow = (props: FilterRuleRowProps) => {
   const itemLabel = useCollectionItemLabel();
 
   return (
-    <HStack data-testid="filter-rule-row" gap="xs" minH="1.75rem" minW="0">
+    <div
+      className="pstdio-row"
+      data-testid="filter-rule-row"
+      style={{ gap: "var(--pstdio-space-md)", minHeight: "1.75rem", minWidth: 0 }}
+    >
       <RuleLead {...props} />
       <RuleSelect
         aria-label="Field"
@@ -87,10 +91,10 @@ export const FilterRuleRow = (props: FilterRuleRowProps) => {
           This field is no longer available
         </Text>
       )}
-      <HStack flex="1" />
+      <div className="pstdio-row" style={{ flex: "1" }} />
       <IconButton aria-label="Remove filter" variant="ghost" size="2xs" flexShrink={0} onClick={onDelete}>
         <Icon as={X} />
       </IconButton>
-    </HStack>
+    </div>
   );
 };

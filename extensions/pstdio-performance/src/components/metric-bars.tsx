@@ -28,7 +28,7 @@ export const MetricBars = (props: MetricBarsProps) => {
     <HStack h={height} gap="3xs" alignItems="end" aria-hidden>
       {Array.from({ length: count }, (_, column) => (
         // Columns are positional; a sample has no identity of its own here.
-        <HStack key={column} flex="1" h="full" gap="performance-bar-gap" alignItems="end">
+        <div key={column} style={{ display: "flex", flex: "1", height: "100%", gap: "1px", alignItems: "end" }}>
           {padded.map((bars, index) => {
             const bar = bars[column];
             let color = bar?.value === null || !bar ? "border" : colors[index];
@@ -41,7 +41,7 @@ export const MetricBars = (props: MetricBarsProps) => {
               <Box key={index} flex="1" h={`${size}%`} bg={color} borderTopRadius="2xs" />
             );
           })}
-        </HStack>
+        </div>
       ))}
     </HStack>
   );

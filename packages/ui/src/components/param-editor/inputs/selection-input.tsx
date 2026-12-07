@@ -1,4 +1,3 @@
-import { Box, Flex } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import type { SelectionGroup } from "../param-editor.types";
 import { ParamEditorLabel } from "../param-editor-label";
@@ -122,19 +121,27 @@ export const SelectionInput = (props: SelectionInputProps) => {
 
     if (fullWidth)
       return (
-        <Box>
-          {label ? <Box mb="xs">{label}</Box> : null}
+        <div>
+          {label ? <div style={{ marginBottom: "var(--pstdio-space-md)" }}>{label}</div> : null}
           {valueElement}
-        </Box>
+        </div>
       );
 
     return (
-      <Box>
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+      <div>
+        <div
+          className="pstdio-flex"
+          style={{
+            alignItems: "center",
+            justifyContent: "space-between",
+            minHeight: "2rem",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
           {label}
           {valueElement}
-        </Flex>
-      </Box>
+        </div>
+      </div>
     );
   }
 
@@ -143,9 +150,7 @@ export const SelectionInput = (props: SelectionInputProps) => {
       triggerLabel={
         <>
           {selectionOptionIcon(triggerOption, "14px")}
-          <Box as="span" truncate>
-            {getDisplayText()}
-          </Box>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{getDisplayText()}</span>
         </>
       }
       options={availableOptions}
@@ -169,19 +174,27 @@ export const SelectionInput = (props: SelectionInputProps) => {
 
   if (fullWidth)
     return (
-      <Box>
-        {label ? <Box mb="xs">{label}</Box> : null}
+      <div>
+        {label ? <div style={{ marginBottom: "var(--pstdio-space-md)" }}>{label}</div> : null}
         {menu}
-      </Box>
+      </div>
     );
 
   return (
-    <Box>
-      <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+    <div>
+      <div
+        className="pstdio-flex"
+        style={{
+          alignItems: "center",
+          justifyContent: "space-between",
+          minHeight: "2rem",
+          gap: "var(--pstdio-space-md)",
+        }}
+      >
         {/* A long value truncates in its button instead of squeezing out the label. */}
-        {label ? <Box flexShrink={0}>{label}</Box> : null}
+        {label ? <div style={{ flexShrink: "0" }}>{label}</div> : null}
         {menu}
-      </Flex>
-    </Box>
+      </div>
+    </div>
   );
 };

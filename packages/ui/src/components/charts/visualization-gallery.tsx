@@ -292,10 +292,10 @@ export function VisualizationGallery() {
           </SimpleGrid>
           <SimpleCard>
             <SimpleCardBody>
-              <Stack gap="sm">
+              <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
                 <Text textStyle="label/M/medium">Gantt dependencies</Text>
                 <GanttDemo />
-              </Stack>
+              </div>
             </SimpleCardBody>
           </SimpleCard>
         </Stack>

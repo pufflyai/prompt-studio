@@ -104,12 +104,12 @@ export const CustomEmptyState: Story = {
       showEmptyState
       emptyState={
         <Stack height="100%" align="center" justify="center" gap="md" borderWidth="1px" borderRadius="md">
-          <Stack gap="xs" textAlign="center">
+          <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)", textAlign: "center" }}>
             <Text textStyle="heading/S">No work queued</Text>
             <Text color="fg.muted" textStyle="body/S">
               Create a row to start tracking work in this view.
             </Text>
-          </Stack>
+          </div>
           <Button size="sm">
             <Plus />
             Create row

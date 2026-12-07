@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Box, Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -47,12 +47,12 @@ const Narrow: Story = {
 const LeavingParticipant = () => {
   const [visible, setVisible] = useState(participants);
   return (
-    <Stack gap="md">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       <DocumentParticipants participants={visible} label="Other editors" />
       <Button size="xs" onClick={() => setVisible([])}>
         Disconnect
       </Button>
-    </Stack>
+    </div>
   );
 };
 const Leave: Story = {

@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -7,10 +7,10 @@ import { IconPicker } from "./icon-picker";
 const Picker = (props: { disabled?: boolean }) => {
   const [icon, setIcon] = useState<string | null>("folder");
   return (
-    <Stack p="lg" align="start">
+    <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-2xl)", alignItems: "start" }}>
       <IconPicker value={icon} onChange={setIcon} disabled={props.disabled} />
       <Text role="status">{icon}</Text>
-    </Stack>
+    </div>
   );
 };
 const meta = { title: "UI V1/Design system/Components/Forms/Icon picker", component: Picker } satisfies CanvasMeta<

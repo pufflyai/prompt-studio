@@ -71,3 +71,30 @@
 .pstdio-nested-navigation-chevron {
   scale: var(--pstdio-nav-chevron-scale, 1) 1;
 }
+
+.pstdio-navigation-back[data-slot="button"],
+.pstdio-navigation-drop-target {
+  inline-size: 100%;
+  justify-content: flex-start;
+  min-inline-size: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.pstdio-navigation-back[data-slot="button"]:hover:not([data-disabled]) {
+  background: var(--pstdio-surface-hover);
+}
+
+.pstdio-navigation-back[data-slot="button"] > span:first-of-type {
+  flex: 1;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstdio-navigation-drop-target[data-drop-active] {
+  background: var(--pstdio-drop);
+  color: var(--pstdio-drop-muted);
+}

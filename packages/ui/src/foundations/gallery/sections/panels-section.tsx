@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Stack, Text } from "@chakra-ui/react";
 import { KanbanSquare, MessageCircle, Search, Settings, Terminal } from "lucide-react";
 import { useState } from "react";
 import { Palette, type PaletteEntry } from "@/components/command-palette/palette";
@@ -55,7 +55,7 @@ const PanelPaletteDemo = () => {
   const [open, setOpen] = useState(false);
 
   return (
-    <Stack gap="sm" alignItems="flex-start">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)", alignItems: "flex-start" }}>
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
         <Search size={14} />
         Open palette
@@ -74,7 +74,7 @@ const PanelPaletteDemo = () => {
         }
         onClose={() => setOpen(false)}
       />
-    </Stack>
+    </div>
   );
 };
 
@@ -101,14 +101,18 @@ export const PanelsSection = () => {
       <GalleryCard title="Disclosure panel" names={["ItemSection"]}>
         <Stack borderWidth="1px" borderColor="border.subtle" borderRadius="xs" overflow="hidden">
           <ItemSection title="Panel group" defaultOpen>
-            <Stack gap="xs" padding="sm">
+            <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)", padding: "var(--pstdio-space-lg)" }}>
               {panelRows.map((row) => (
-                <HStack key={row} justifyContent="space-between" gap="sm">
+                <div
+                  className="pstdio-row"
+                  key={row}
+                  style={{ justifyContent: "space-between", gap: "var(--pstdio-space-lg)" }}
+                >
                   <Text textStyle="label/S/regular">{row}</Text>
                   <Badge colorPalette="gray">Open</Badge>
-                </HStack>
+                </div>
               ))}
-            </Stack>
+            </div>
           </ItemSection>
         </Stack>
       </GalleryCard>
@@ -118,14 +122,23 @@ export const PanelsSection = () => {
           {panelGroups.map((group, index) => (
             <Box key={group.title} borderTopWidth={index === 0 ? "0" : "1px"} borderTopColor="border.subtle">
               <ItemSection title={group.title} defaultOpen={index !== 1} action={<Button size="xs">Edit</Button>}>
-                <Stack gap="0" paddingBottom="xs">
+                <div className="pstdio-stack" style={{ gap: 0, paddingBottom: "var(--pstdio-space-md)" }}>
                   {group.rows.map((row) => (
-                    <HStack key={row} minH="1.75rem" justifyContent="space-between" gap="sm" paddingX="sm">
+                    <div
+                      className="pstdio-row"
+                      key={row}
+                      style={{
+                        minHeight: "1.75rem",
+                        justifyContent: "space-between",
+                        gap: "var(--pstdio-space-lg)",
+                        paddingInline: "var(--pstdio-space-lg)",
+                      }}
+                    >
                       <Text textStyle="label/S/regular">{row}</Text>
                       <Badge colorPalette={index === 2 ? "green" : "gray"}>{index === 2 ? "Ready" : "Set"}</Badge>
-                    </HStack>
+                    </div>
                   ))}
-                </Stack>
+                </div>
               </ItemSection>
             </Box>
           ))}
@@ -147,34 +160,43 @@ export const PanelsSection = () => {
             minSizePx={160}
             contentMinSizePx={260}
             resizablePanel={
-              <Stack width="full" gap="0" bg="bg.subtle">
+              <div
+                className="pstdio-stack"
+                style={{ width: "100%", gap: 0, backgroundColor: "var(--pstdio-surface-subtle)" }}
+              >
                 <Header variant="narrow">
                   <Text textStyle="label/S/medium">Panel index</Text>
                 </Header>
-                <Stack gap="2xs" padding="sm">
+                <div
+                  className="pstdio-stack"
+                  style={{ gap: "var(--pstdio-space-xs)", padding: "var(--pstdio-space-lg)" }}
+                >
                   {panelRows.map((row) => (
                     <Button key={row} size="xs" variant="ghost" justifyContent="flex-start">
                       {row}
                     </Button>
                   ))}
-                </Stack>
-              </Stack>
+                </div>
+              </div>
             }
             contentPanel={
-              <Stack width="full" gap="0">
+              <div className="pstdio-stack" style={{ width: "100%", gap: 0 }}>
                 <Header variant="main" background="bg">
                   <Text textStyle="label/M/medium">Panel detail</Text>
                   <Button size="xs" marginInlineStart="auto">
                     Save
                   </Button>
                 </Header>
-                <Stack gap="xs" padding="md">
+                <div
+                  className="pstdio-stack"
+                  style={{ gap: "var(--pstdio-space-md)", padding: "var(--pstdio-space-xl)" }}
+                >
                   <Text textStyle="heading/S/medium">Validation notes</Text>
                   <Text textStyle="paragraph/S/regular" color="fg.muted">
                     Dense panel layouts keep navigation, context, and edit actions visible together.
                   </Text>
-                </Stack>
-              </Stack>
+                </div>
+              </div>
             }
           />
         </Box>

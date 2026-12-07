@@ -1,4 +1,4 @@
-import { Button, HStack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useRef, useState } from "react";
 import { startChatMountMetric } from "../performance/chat-mount-metrics";
@@ -139,14 +139,14 @@ function SessionSwitchingBenchmark() {
     void run();
   };
   const controls = (
-    <HStack gap="xs">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
       <Button size="xs" onClick={() => switchSession(switchFixture.primarySession)}>
         Primary
       </Button>
       <Button size="xs" onClick={() => switchSession(switchFixture.secondarySession)}>
         Secondary
       </Button>
-    </HStack>
+    </div>
   );
   const messages = activeSession?.messages ?? [];
   return (

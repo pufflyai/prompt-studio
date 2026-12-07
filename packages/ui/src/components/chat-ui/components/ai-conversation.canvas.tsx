@@ -1,4 +1,4 @@
-import { Box, Stack } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import rawConversationMessages from "../mocks/full-conversation-normalized.json";
 import { ChatPrimitives } from "./ai-conversation";
@@ -106,7 +106,7 @@ const ConversationPreview = () => {
     <Box h="640px" maxW="960px" w="full" borderWidth="1px" borderRadius="md" bg="bg" overflow="hidden">
       <ChatPrimitives.Root>
         <ChatPrimitives.Viewport>
-          <Stack gap="sm">
+          <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
             {storyMessages.map((message) => (
               <ChatMessage.Root key={message.id} from={getMessageOrigin(message.role)}>
                 <ChatMessage.Content from={getMessageOrigin(message.role)}>
@@ -114,7 +114,7 @@ const ConversationPreview = () => {
                 </ChatMessage.Content>
               </ChatMessage.Root>
             ))}
-          </Stack>
+          </div>
         </ChatPrimitives.Viewport>
         <ChatPrimitives.ScrollToBottom aria-label="Scroll to latest message" />
       </ChatPrimitives.Root>

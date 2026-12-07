@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { DisplayMenu } from "./display-menu";
@@ -42,7 +41,7 @@ const Wrapper = (props: { initialSettings?: KanbanRendererSettings } = {}) => {
     props.initialSettings ?? DEFAULT_KANBAN_RENDERER_SETTINGS,
   );
   return (
-    <Box p="lg">
+    <div style={{ padding: "var(--pstdio-space-2xl)" }}>
       <DisplayMenu
         settings={settings}
         groupingOptions={buildGroupingOptions(attributes)}
@@ -59,16 +58,16 @@ const Wrapper = (props: { initialSettings?: KanbanRendererSettings } = {}) => {
           }))
         }
       />
-      <Text mt="sm" data-testid="view-mode-value">
+      <p data-testid="view-mode-value" style={{ marginTop: "var(--pstdio-space-lg)" }}>
         {settings.viewMode}
-      </Text>
-      <Text mt="sm" data-testid="column-grouping-value">
+      </p>
+      <p data-testid="column-grouping-value" style={{ marginTop: "var(--pstdio-space-lg)" }}>
         {settings.columnGrouping}
-      </Text>
-      <Text mt="sm" data-testid="display-properties-value">
+      </p>
+      <p data-testid="display-properties-value" style={{ marginTop: "var(--pstdio-space-lg)" }}>
         {settings.displayProperties.join(",")}
-      </Text>
-    </Box>
+      </p>
+    </div>
   );
 };
 export const Default: Story = {

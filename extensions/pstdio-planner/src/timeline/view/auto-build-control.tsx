@@ -1,4 +1,4 @@
-import { Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import { type GuestHost, sessionBrowser } from "@pstdio/sdk/extensions";
 import { lazy, Suspense } from "react";
 import { PlannerReadError } from "../../views/planner-read-error";
@@ -33,7 +33,16 @@ export function AutoBuildControl(props: AutoBuildControlProps) {
   }
   const Control = props.onClose ? AutoBuildDialogContent : AutoBuildButton;
   return (
-    <Stack position="relative" gap="xs" h={props.onClose ? "full" : undefined} minH="0">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        position: "relative",
+        gap: "var(--pstdio-space-md)",
+        height: props.onClose ? "100%" : undefined,
+        minHeight: 0,
+      }}
+    >
       <PlannerReadError error={autoBuild.readError} retry={autoBuild.retry} />
       <Suspense fallback={null}>
         <Control
@@ -94,6 +103,6 @@ export function AutoBuildControl(props: AutoBuildControlProps) {
           t={t}
         />
       </Suspense>
-    </Stack>
+    </div>
   );
 }

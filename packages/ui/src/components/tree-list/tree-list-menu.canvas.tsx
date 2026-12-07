@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { HelpCircle, Plus } from "lucide-react";
 import { useState } from "react";
@@ -9,7 +8,7 @@ const MenuTree = () => {
   const [expandedNodeIds, setExpandedNodeIds] = useState<string[]>([]);
   const menuItems = [{ id: "docs", label: "Documentation", onAction: () => setSelected("Documentation selected") }];
   return (
-    <Box w="full">
+    <div style={{ width: "100%" }}>
       <TreeList
         expandedNodeIds={expandedNodeIds}
         onToggleNode={(id) =>
@@ -32,8 +31,8 @@ const MenuTree = () => {
           },
         ]}
       />
-      <Text>{selected}</Text>
-    </Box>
+      <p>{selected}</p>
+    </div>
   );
 };
 const meta = {
@@ -47,8 +46,8 @@ export const MenuAndBranch: CanvasFrame<typeof meta> = {
 export const FooterMenu: CanvasFrame<typeof meta> = {
   id: "components-tree-list-menu-rows--footer-menu",
   render: () => (
-    <Box h="20rem" display="flex" alignItems="flex-end" p="md">
-      <Box w="xs">
+    <div style={{ height: "20rem", display: "flex", alignItems: "flex-end", padding: "var(--pstdio-space-xl)" }}>
+      <div style={{ width: "20rem" }}>
         <TreeList
           sections={[
             {
@@ -65,7 +64,7 @@ export const FooterMenu: CanvasFrame<typeof meta> = {
             },
           ]}
         />
-      </Box>
-    </Box>
+      </div>
+    </div>
   ),
 };

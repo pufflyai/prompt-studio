@@ -1,4 +1,4 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 
@@ -31,7 +31,7 @@ const DraftTransactionsScene = () => {
     };
   };
   return (
-    <Stack gap="md">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       <Button
         size="xs"
         alignSelf="start"
@@ -48,7 +48,7 @@ const DraftTransactionsScene = () => {
         getRowId={(row) => String(row.id)}
         editMode={{ columns, onColumnsChange: setColumns, onDataChange: setData, createDraft }}
       />
-    </Stack>
+    </div>
   );
 };
 

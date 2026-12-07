@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Archive, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -128,25 +127,25 @@ export const WideBoard: Story = {
   description:
     "Hold the primary mouse button and drag empty space or a column heading to pan horizontally. Cards still open and drag between columns. Column controls keep their normal actions. Touch and scrollbars use native scrolling.",
   render: () => (
-    <Box maxW="lg" height="md">
+    <div style={{ maxWidth: "32rem", height: "28rem" }}>
       <Wrapper />
-    </Box>
+    </div>
   ),
 };
 export const EdgeScrolling: Story = {
   id: "patterns-kanban-renderer-board--edge-scrolling",
   description: "Hold a dragged card near either side of the board to scroll. Moving closer to the edge scrolls faster.",
   render: () => (
-    <Box maxW="lg" height="md">
+    <div style={{ maxWidth: "32rem", height: "28rem" }}>
       <Wrapper />
-    </Box>
+    </div>
   ),
 };
 export const WithContextMenuActions: Story = {
   id: "patterns-kanban-renderer-board--with-context-menu-actions",
   render: () => (
-    <Box maxW="lg" height="md">
+    <div style={{ maxWidth: "32rem", height: "28rem" }}>
       <Wrapper />
-    </Box>
+    </div>
   ),
 };

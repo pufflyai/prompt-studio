@@ -1,4 +1,3 @@
-import { Box, Stack, Text } from "@chakra-ui/react";
 import { Circle, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { TreeList } from "../tree-list/tree-list";
@@ -8,9 +7,9 @@ export const Relationships = () => {
   const [resource, setResource] = useState("ticket");
   const node = (id: string, label: string) => ({ id, label, icon: id === "session" ? <MessageCircle /> : <Circle /> });
   return (
-    <Stack>
-      <Text>{resource === "session" ? "Review the release" : "PS-204 · Keep work easy to reach"}</Text>
-      <Box w="xs">
+    <div className="pstdio-stack">
+      <p>{resource === "session" ? "Review the release" : "PS-204 · Keep work easy to reach"}</p>
+      <div style={{ width: "20rem" }}>
         <TreeList
           sections={
             resource === "session"
@@ -31,7 +30,7 @@ export const Relationships = () => {
           }
           onNavigate={(node) => setResource(node.nodeId)}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };

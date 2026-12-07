@@ -1,6 +1,6 @@
 import "@/components/rich-text/shared/plugins/FloatingTextFormatToolbarPlugin/FloatingTextFormatToolbarPlugin.css";
 
-import { Box, Button, HStack } from "@chakra-ui/react";
+import { Box, Button } from "@chakra-ui/react";
 import { $isAutoLinkNode, $isLinkNode, TOGGLE_LINK_COMMAND } from "@lexical/link";
 import {
   INSERT_CHECK_LIST_COMMAND,
@@ -264,7 +264,7 @@ function FloatingTextToolbar({
       zIndex="tooltip"
       className={`floating-text-format-toolbar ${isToolbarActive ? "active" : ""}`}
     >
-      <HStack gap="xs">
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
         <FloatingToolbarButtons
           editor={editor}
           blockType={blockType}
@@ -281,7 +281,7 @@ function FloatingTextToolbar({
         <Button size="xs" variant="ghost" onMouseDown={(event) => event.preventDefault()} onClick={onComment}>
           Add comment
         </Button>
-      </HStack>
+      </div>
     </Box>
   );
 }

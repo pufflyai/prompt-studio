@@ -1,4 +1,3 @@
-import { Box, VStack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { WorkspaceBadge } from "@/components/primitives/workspace-badge";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -11,9 +10,9 @@ const meta: CanvasMeta<typeof WorkspaceBadge> = {
   },
   decorators: [
     (Story) => (
-      <Box p="sm">
+      <div style={{ padding: "var(--pstdio-space-lg)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };
@@ -143,7 +142,7 @@ const FallbackSessionStatus: Story = {
 const StateMatrix: Story = {
   id: "components-data-display-workspace-badge--state-matrix",
   render: () => (
-    <VStack align="start" gap="sm">
+    <div className="pstdio-stack-center" style={{ alignItems: "start", gap: "var(--pstdio-space-lg)" }}>
       <WorkspaceBadge workspaceType="worktree" initializing shorthand="A1" />
       <WorkspaceBadge workspaceType="worktree" shorthand="A2" sessionStatus="in_progress" hasMultipleWorkspaces />
       <WorkspaceBadge
@@ -156,7 +155,7 @@ const StateMatrix: Story = {
       <WorkspaceBadge workspaceType="worktree" sessionStatus="failed" />
       <WorkspaceBadge workspaceType="folder" label="Project workspace" sessionStatus="in_progress" />
       <WorkspaceBadge workspaceType="remote" label="Cloud development" sessionStatus="completed" />
-    </VStack>
+    </div>
   ),
 };
 

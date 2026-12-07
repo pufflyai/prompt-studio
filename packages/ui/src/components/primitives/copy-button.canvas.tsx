@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 import { CopyButton } from "./copy-button";
@@ -27,12 +27,12 @@ const Draft: Story = {
     text: "I built a daily research tool in Prompt Studio.\n\nIt finds useful conversations and suggests replies.",
   },
   render: (args) => (
-    <Stack gap="sm">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
       <Text textStyle="paragraph/S/regular" whiteSpace="pre-wrap">
         {typeof args.text === "function" ? args.text() : args.text}
       </Text>
       <CopyButton {...args} />
-    </Stack>
+    </div>
   ),
 };
 const Disabled: Story = {

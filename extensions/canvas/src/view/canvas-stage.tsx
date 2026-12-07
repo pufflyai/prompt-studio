@@ -1,4 +1,4 @@
-import { Box, Flex, Icon, Text } from "@chakra-ui/react";
+import { Box, Icon, Text } from "@chakra-ui/react";
 import { ResizableSplitLayout, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CanvasDefinition } from "../canvas-model";
@@ -100,7 +100,7 @@ export const CanvasStage = (props: StageProps) => {
               setAnimationOpen(!collapsed);
               if (collapsed) requestAnimationFrame(() => animationToggle.current?.focus());
             }}
-            resizablePanel={<Box ref={setAnimationOutlet} minH="0" data-animation-tray />}
+            resizablePanel={<div ref={setAnimationOutlet} data-animation-tray style={{ minHeight: 0 }} />}
             contentPanel={
               <ResizableSplitLayout
                 resizableSide="right"
@@ -116,7 +116,7 @@ export const CanvasStage = (props: StageProps) => {
                 }}
                 resizablePanel={<FrameEditorMenu outlet={setOutlet} open={showEditor} />}
                 contentPanel={
-                  <Box flex="1" minW="0" position="relative">
+                  <div style={{ flex: "1", minWidth: 0, position: "relative" }}>
                     <CanvasViewport
                       instructions={instructions}
                       viewportRef={shell}
@@ -142,7 +142,16 @@ export const CanvasStage = (props: StageProps) => {
                       </Box>
                     </CanvasViewport>
                     {visible && selected !== undefined && (
-                      <Flex position="absolute" top="sm" right="sm" gap="2xs" data-canvas-control>
+                      <div
+                        data-canvas-control
+                        style={{
+                          display: "flex",
+                          position: "absolute",
+                          top: "var(--pstdio-space-lg)",
+                          right: "var(--pstdio-space-lg)",
+                          gap: "var(--pstdio-space-xs)",
+                        }}
+                      >
                         {hasAnimation && !animationOpen && (
                           <Tooltip content="Open animation timeline">
                             <Button
@@ -169,9 +178,9 @@ export const CanvasStage = (props: StageProps) => {
                             </Button>
                           </Tooltip>
                         )}
-                      </Flex>
+                      </div>
                     )}
-                  </Box>
+                  </div>
                 }
               />
             }

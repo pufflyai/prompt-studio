@@ -1,4 +1,4 @@
-import { Box, Flex, Input } from "@chakra-ui/react";
+import { Input } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
@@ -54,35 +54,43 @@ export const DateInput = (props: DateInputProps) => {
 
     if (fullWidth) {
       return (
-        <Box>
+        <div>
           {!hideLabel && (
-            <Box mb="xs">
+            <div style={{ marginBottom: "var(--pstdio-space-md)" }}>
               <ParamEditorLabel name={name} description={description} />
-            </Box>
+            </div>
           )}
           {valueElement}
-        </Box>
+        </div>
       );
     }
 
     return (
-      <Box>
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+      <div>
+        <div
+          className="pstdio-flex"
+          style={{
+            alignItems: "center",
+            justifyContent: "space-between",
+            minHeight: "2rem",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           {valueElement}
-        </Flex>
-      </Box>
+        </div>
+      </div>
     );
   }
 
   return (
-    <Box>
+    <div>
       {fullWidth ? (
-        <Box>
+        <div>
           {!hideLabel && (
-            <Box mb="xs">
+            <div style={{ marginBottom: "var(--pstdio-space-md)" }}>
               <ParamEditorLabel name={name} description={description} />
-            </Box>
+            </div>
           )}
           <Input
             className="nodrag"
@@ -101,9 +109,17 @@ export const DateInput = (props: DateInputProps) => {
               }
             }}
           />
-        </Box>
+        </div>
       ) : (
-        <Flex alignItems="center" justifyContent="space-between" minHeight="2rem" gap="xs">
+        <div
+          className="pstdio-flex"
+          style={{
+            alignItems: "center",
+            justifyContent: "space-between",
+            minHeight: "2rem",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           <Input
             className="nodrag"
@@ -122,8 +138,8 @@ export const DateInput = (props: DateInputProps) => {
               }
             }}
           />
-        </Flex>
+        </div>
       )}
-    </Box>
+    </div>
   );
 };

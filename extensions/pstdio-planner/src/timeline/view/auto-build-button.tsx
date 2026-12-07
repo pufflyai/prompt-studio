@@ -1,4 +1,4 @@
-import { Button, CloseButton, Dialog, HStack, Portal, useRecipe } from "@chakra-ui/react";
+import { Button, CloseButton, Dialog, Portal, useRecipe } from "@chakra-ui/react";
 import { installPrismGlobal } from "@pstdio/ui";
 import { psTheme } from "@pstdio/ui/theme";
 import { Play } from "lucide-react";
@@ -184,10 +184,10 @@ export function AutoBuildButton(props: AutoBuildButtonProps) {
           <Dialog.Positioner>
             <Dialog.Content>
               <Dialog.Header>
-                <HStack gap="xs">
+                <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
                   <Dialog.Title>{t("timeline.autoBuild.start", "Auto Build")}</Dialog.Title>
                   <AutoBuildHelp t={t} />
-                </HStack>
+                </div>
                 <Dialog.CloseTrigger asChild>
                   <CloseButton size="sm" disabled={disabled} />
                 </Dialog.CloseTrigger>

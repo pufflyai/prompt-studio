@@ -1,4 +1,4 @@
-import { HStack, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Spinner, Text } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import { AlertMessage } from "@/components/primitives/alert";
 import { TagEditor } from "./tag-editor";
@@ -142,17 +142,27 @@ export const TagSettingsPanel = <TValue extends SortableValue>(props: TagSetting
   };
 
   return (
-    <Stack boxSizing="border-box" minH="100%" p="lg" gap="lg" bg="bg" color="fg">
+    <div
+      className="pstdio-stack"
+      style={{
+        boxSizing: "border-box",
+        minHeight: "100%",
+        padding: "var(--pstdio-space-2xl)",
+        gap: "var(--pstdio-space-2xl)",
+        backgroundColor: "var(--ui-background)",
+        color: "var(--ui-foreground)",
+      }}
+    >
       {error ? (
         <AlertMessage status="error" colorPalette="red" title={errorTitle} size="sm">
           {error}
         </AlertMessage>
       ) : null}
       {loadedValues === undefined ? (
-        <HStack gap="sm" color="fg.muted">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", color: "var(--ui-muted-foreground)" }}>
           <Spinner size="sm" />
           <Text textStyle="paragraph/S/regular">{loadingText}</Text>
-        </HStack>
+        </div>
       ) : (
         <TagEditor
           {...editorProps}
@@ -181,6 +191,6 @@ export const TagSettingsPanel = <TValue extends SortableValue>(props: TagSetting
           }
         />
       )}
-    </Stack>
+    </div>
   );
 };

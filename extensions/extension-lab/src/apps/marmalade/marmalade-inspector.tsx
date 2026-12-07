@@ -1,4 +1,4 @@
-import { Button, HStack, IconButton, Stack, Text, useRecipe } from "@chakra-ui/react";
+import { Button, IconButton, Stack, Text, useRecipe } from "@chakra-ui/react";
 import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import {
   EmptyState,
@@ -127,7 +127,7 @@ const MarmaladeInspectorContent = ({ input }: { input: ExampleViewInput }) => {
           if (resizePointer.current === undefined || keyboardResize.current) layout.save(size);
         }}
         contentPanel={
-          <Stack h="full" minH="0" gap="0">
+          <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>
             <Text textStyle="label/S/medium" px="sm" py="sm" flexShrink="0">
               Properties
             </Text>
@@ -142,13 +142,29 @@ const MarmaladeInspectorContent = ({ input }: { input: ExampleViewInput }) => {
                 </Text>
               )}
             </ScrollArea>
-          </Stack>
+          </div>
         }
         resizablePanel={
-          <Stack h="full" minH="0" gap="0">
-            <HStack px="sm" py="sm" gap="2xs">
+          <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                paddingInline: "var(--pstdio-space-lg)",
+                paddingBlock: "var(--pstdio-space-lg)",
+                gap: "var(--pstdio-space-xs)",
+              }}
+            >
               <Text textStyle="label/S/medium">Layers</Text>
-              <HStack flex="1" justify="flex-end" gap="2xs">
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  flex: "1",
+                  justifyContent: "flex-end",
+                  gap: "var(--pstdio-space-xs)",
+                }}
+              >
                 <Tooltip content="Add text layer">
                   <IconButton
                     aria-label="Add text layer"
@@ -177,8 +193,8 @@ const MarmaladeInspectorContent = ({ input }: { input: ExampleViewInput }) => {
                     </IconButton>
                   </Tooltip>
                 ))}
-              </HStack>
-            </HStack>
+              </div>
+            </div>
             <ScrollArea flex="1" minH="0">
               {state.document.layers.length ? (
                 <TreeList
@@ -199,7 +215,7 @@ const MarmaladeInspectorContent = ({ input }: { input: ExampleViewInput }) => {
                 </EmptyState>
               )}
             </ScrollArea>
-          </Stack>
+          </div>
         }
       />
     </Stack>

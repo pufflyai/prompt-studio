@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Text } from "@chakra-ui/react";
+import { Button, HStack, Text } from "@chakra-ui/react";
 import { defineChart, lineY, ruleX } from "@tanstack/charts";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
@@ -33,8 +33,8 @@ function BuildHistory({ markerLabel = "Release marker" }: { markerLabel?: string
     ],
   });
   return (
-    <Box>
-      <HStack>
+    <div>
+      <div className="pstdio-row">
         <Button size="xs" aria-pressed={showMarker} onClick={() => setShowMarker(!showMarker)}>
           {markerLabel}
         </Button>
@@ -54,13 +54,13 @@ function BuildHistory({ markerLabel = "Release marker" }: { markerLabel?: string
             </Popover.Positioner>
           </Portal>
         </Popover.Root>
-      </HStack>
+      </div>
       <Chart
         definition={chart}
         ariaLabel={showMarker ? `Build count with a ${markerLabel.toLowerCase()}` : "Build count"}
         height={220}
       />
-    </Box>
+    </div>
   );
 }
 

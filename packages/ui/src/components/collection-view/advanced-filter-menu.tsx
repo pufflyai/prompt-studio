@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import type { ViewFilterGroup } from "@pstdio/sdk/extensions";
 import { Plus } from "lucide-react";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
@@ -20,8 +20,12 @@ export const AdvancedFilterMenu = (props: AdvancedFilterMenuProps) => {
   const firstField = fields[0];
 
   return (
-    <Stack data-testid="advanced-filter-menu" gap="2xs" minW="0">
-      <Stack gap="2xs" paddingX="xs">
+    <div
+      className="pstdio-stack"
+      data-testid="advanced-filter-menu"
+      style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}
+    >
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", paddingInline: "var(--pstdio-space-md)" }}>
         {filter.rules.map((rule, index) => (
           <FilterRuleRow
             key={`${index}:${rule.attributeId}`}
@@ -40,16 +44,23 @@ export const AdvancedFilterMenu = (props: AdvancedFilterMenuProps) => {
             No filter rules. Add one to narrow this view.
           </Text>
         ) : null}
-      </Stack>
-      <Box borderTopWidth="1px" borderColor="border.subtle" />
-      <HStack gap="2xs" paddingX="2xs" paddingBottom="2xs">
+      </div>
+      <div style={{ borderTopWidth: "1px", borderTopStyle: "solid", borderColor: "var(--pstdio-border-subtle)" }} />
+      <div
+        className="pstdio-row"
+        style={{
+          gap: "var(--pstdio-space-xs)",
+          paddingInline: "var(--pstdio-space-xs)",
+          paddingBottom: "var(--pstdio-space-xs)",
+        }}
+      >
         {firstField ? (
           <Button size="2xs" variant="ghost" onClick={() => onChange(addRule(filter, newRule(firstField)))}>
             <Plus />
             Add filter rule
           </Button>
         ) : null}
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 };

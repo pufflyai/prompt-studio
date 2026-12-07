@@ -1,4 +1,4 @@
-import { Badge, Box, Button, Icon as ChakraIcon, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Icon as ChakraIcon } from "@chakra-ui/react";
 import {
   CalendarClock,
   CheckCircle2,
@@ -176,7 +176,7 @@ export const CompositesSection = () => {
       description="Composed UI surfaces that own richer state, density, or workflow structure."
     >
       <GalleryCard title="Workflow renderer" names={["KanbanRenderer"]} gridColumn={{ base: "auto", xl: "span 2" }}>
-        <Box height="28rem" minW="0" overflow="hidden">
+        <div style={{ height: "28rem", minWidth: 0, overflow: "hidden" }}>
           <KanbanRenderer
             storageKey="component-gallery-composites-workflow"
             rows={workflowRows}
@@ -190,13 +190,13 @@ export const CompositesSection = () => {
             }}
             getBoardColumnConfig={kanbanRendererColumnColor}
           />
-        </Box>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Data table" names={["DataTable"]} gridColumn={{ base: "auto", xl: "span 2" }}>
-        <Box height="18rem" minW="0" overflow="hidden">
+        <div style={{ height: "18rem", minWidth: 0, overflow: "hidden" }}>
           <DataTable data={tableRows} hiddenColumns={["id"]} columnIcons={tableColumnIcons} />
-        </Box>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Tree navigation" names={["TreeList"]}>
@@ -250,7 +250,7 @@ export const CompositesSection = () => {
             </Activity.Comment>
             <Activity.Timeline>
               <Activity.Event actor={agent} icon={<CircleDot size={12} />} timestamp="09:24">
-                attached <Text as="span">validation results</Text>
+                attached <span>validation results</span>
               </Activity.Event>
               <Activity.Event actor={reviewer} icon={<MessageSquare size={12} />} timestamp="09:26">
                 left a final comment
@@ -264,9 +264,9 @@ export const CompositesSection = () => {
       </GalleryCard>
 
       <GalleryCard title="Diagram renderer" names={["MermaidRenderer"]} gridColumn={{ base: "auto", xl: "span 2" }}>
-        <Box minW="0" overflow="hidden">
+        <div style={{ minWidth: 0, overflow: "hidden" }}>
           <MermaidRenderer code={diagramCode} />
-        </Box>
+        </div>
       </GalleryCard>
 
       <CompositeChatSection />

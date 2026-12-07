@@ -41,7 +41,7 @@ test("Sidenav level entry and exit retain Main and its history", async ({ page, 
       }
     });
   });
-  await row("Sessions").click();
+  await row("Sessions").press("Enter");
   await expect(page).toHaveURL(/\/tickets$/);
   await expect(row("Tickets")).toHaveCount(0);
   await expect(sidenav).toHaveAttribute("data-slide-count", "1");
@@ -51,9 +51,9 @@ test("Sidenav level entry and exit retain Main and its history", async ({ page, 
   await expect(page).toHaveURL(/\/extensions\/pstdio\.session-browser\/conversation\?resource=/);
   const conversationUrl = page.url();
 
-  await backToProject.click();
+  await backToProject.press("Enter");
   await expect(page).toHaveURL(conversationUrl);
-  await expect(row("Sessions")).toBeVisible();
+  await expect(row("Sessions")).toBeFocused();
 
   await expect(sidenav).toHaveAttribute("data-slide-count", "2");
 

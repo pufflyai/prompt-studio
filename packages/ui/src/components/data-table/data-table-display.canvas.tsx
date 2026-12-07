@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 import { DataTable } from "./data-table";
@@ -9,9 +8,9 @@ const meta: CanvasMeta<typeof DataTable> = {
   component: DataTable,
   decorators: [
     (Story) => (
-      <Box height="96" padding="sm">
+      <div style={{ height: "calc(var(--ui-spacing) * 96)", padding: "var(--pstdio-space-lg)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: { data, initialPageSize: 10 },

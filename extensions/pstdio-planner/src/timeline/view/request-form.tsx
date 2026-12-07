@@ -1,5 +1,5 @@
 // Answer one review request and keep draft answers visible if the server refuses the write.
-import { Button, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import { Button, Icon, Stack, Text } from "@chakra-ui/react";
 import { QuestionPromptControls, useQuestionPromptState } from "@pstdio/ui/chat-ui";
 import { MessageSquare } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -63,17 +63,19 @@ export function RequestForm(props: RequestFormProps) {
         </time>
       </Text>
       <Instructions text={request.instructions} />
-      {request.state === "cancelled" ? <Text color="fg.muted">{request.outcomeText}</Text> : null}
+      {request.state === "cancelled" ? (
+        <p style={{ color: "var(--ui-muted-foreground)" }}>{request.outcomeText}</p>
+      ) : null}
       {request.state === "answered" ? (
-        <Stack gap="xs">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
           <Text color="green.fg" textStyle="label/S/medium">
             Answered
           </Text>
           {request.request.kind === "task" ? <Text textStyle="label/S/regular">{request.outcomeText}</Text> : null}
-        </Stack>
+        </div>
       ) : null}
       {request.state === "open" || (request.state === "answered" && request.request.kind === "decision") ? (
-        <Stack gap="sm">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
           {questions.length ? (
             <QuestionPromptControls
               isEditable={pending === undefined}
@@ -85,7 +87,7 @@ export function RequestForm(props: RequestFormProps) {
               onCustomAnswerChange={form.setCustomAnswer}
             />
           ) : null}
-          <Flex gap="xs" wrap="wrap">
+          <div style={{ display: "flex", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
             <Button
               size="sm"
               loading={pending === "answer"}
@@ -104,8 +106,8 @@ export function RequestForm(props: RequestFormProps) {
               <Icon as={MessageSquare} />
               Open session
             </Button>
-          </Flex>
-        </Stack>
+          </div>
+        </div>
       ) : null}
       {error ? (
         <Text role="alert" color="fg.error">

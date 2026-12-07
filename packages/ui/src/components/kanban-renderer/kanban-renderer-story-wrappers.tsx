@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { type ReactNode, useState } from "react";
 import { KanbanRenderer } from "./kanban-renderer";
 import { attributes, boardColumnColors, initialRows, type StoryRow } from "./kanban-renderer-story-fixtures";
@@ -101,7 +100,7 @@ export const Wrapper = (props: {
     setRows((current) => reorderRows(current, rowId, beforeRowId) as StoryRow[]);
 
   return (
-    <Box p="sm" height="560px">
+    <div style={{ padding: "var(--pstdio-space-lg)", height: "560px" }}>
       <KanbanRenderer<StoryRow>
         viewsSource={viewsSource}
         rows={props.showEmptyState ? [] : rows}
@@ -123,7 +122,7 @@ export const Wrapper = (props: {
           props.withTicketMenu ? () => [{ key: "open", label: "Open ticket", onClick: () => undefined }] : undefined
         }
       />
-    </Box>
+    </div>
   );
 };
 
@@ -152,7 +151,7 @@ export const CreateFormWrapper = () => {
   };
 
   return (
-    <Box p="sm" height="560px">
+    <div style={{ padding: "var(--pstdio-space-lg)", height: "560px" }}>
       <KanbanRenderer<StoryRow>
         rows={rows}
         storageKey="preview-kanban-renderer-create-form"
@@ -186,6 +185,6 @@ export const CreateFormWrapper = () => {
         onCreateRow={createRow}
         getBoardColumnConfig={() => ({ canCreate: true })}
       />
-    </Box>
+    </div>
   );
 };

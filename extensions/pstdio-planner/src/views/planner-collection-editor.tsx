@@ -69,7 +69,7 @@ export const PlannerCollectionEditor = (props: { host: GuestHost; kind: PlannerS
   }, [host, kind, attempt]);
   if (error && !session)
     return (
-      <Stack gap="sm">
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
         <Text role="alert" color="fg.error">
           {error}
         </Text>
@@ -84,7 +84,7 @@ export const PlannerCollectionEditor = (props: { host: GuestHost; kind: PlannerS
         >
           Retry
         </Button>
-      </Stack>
+      </div>
     );
   if (!session)
     return (
@@ -95,16 +95,26 @@ export const PlannerCollectionEditor = (props: { host: GuestHost; kind: PlannerS
       </Stack>
     );
   return (
-    <Stack h="full" minH="0" gap="sm">
+    <div
+      style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: "var(--pstdio-space-lg)" }}
+    >
       {error ? (
         <Text role="alert" color="fg.error">
           {error}
         </Text>
       ) : null}
-      <Stack flex="1" minH="0">
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          flex: "1",
+          minHeight: 0,
+        }}
+      >
         <CollectionDraft session={session} kind={kind} onError={setError} />
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 const CollectionDraft = (props: {
@@ -173,7 +183,7 @@ const CollectionFields = (props: {
           </Button>
         ) : null}
         {groups.map((group) => (
-          <Stack key={group.id} gap="2xs">
+          <div key={group.id} style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
             <HStack minH="tag-editor-row" justify="space-between" gap="xs">
               {kind === "tags" ? (
                 <Editable.Root
@@ -192,7 +202,7 @@ const CollectionFields = (props: {
                 <TagEditorHeading>{group.name}</TagEditorHeading>
               )}
               {kind === "tags" ? (
-                <HStack gap="xs">
+                <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
                   <SegmentedControl
                     options={[
                       { value: "single_select", label: "Single" },
@@ -216,7 +226,7 @@ const CollectionFields = (props: {
                   >
                     <Icon as={Trash2} />
                   </IconButton>
-                </HStack>
+                </div>
               ) : null}
             </HStack>
             <SimpleCard style={{ overflow: "hidden" }}>
@@ -261,7 +271,7 @@ const CollectionFields = (props: {
                 deleteNotificationText={(value) => `Remove “${value.name}”?`}
               />
             </SimpleCard>
-          </Stack>
+          </div>
         ))}
         <DeleteConfirmationModal
           open={deleting !== undefined}

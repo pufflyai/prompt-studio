@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import { type CanvasFrame, type CanvasMeta, type CanvasRender, composePreview } from "@pstdio/canvas";
 import { useState } from "react";
 import { SearchableMenu } from "@/components/overlays/searchable-menu";
@@ -25,8 +25,11 @@ export const createCanvasExampleNavigator = (meta: CanvasMeta, frames: Record<st
     const active = examples.find((example) => example.id === selected)!;
     const { Component } = active;
     return (
-      <Stack h="full" minH="0" gap="sm" p="sm">
-        <Box>
+      <div
+        className="pstdio-stack"
+        style={{ height: "100%", minHeight: 0, gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-lg)" }}
+      >
+        <div>
           <SearchableMenu
             trigger={
               <Button variant="outline" aria-label="Choose example">
@@ -42,12 +45,12 @@ export const createCanvasExampleNavigator = (meta: CanvasMeta, frames: Record<st
             searchPlaceholder="Find example"
             emptyState="No examples found"
           />
-        </Box>
+        </div>
         {active.description && <Text textStyle="paragraph/S/regular">{active.description}</Text>}
         <ScrollArea flex="1" minH="0">
           <Component key={active.id} />
         </ScrollArea>
-      </Stack>
+      </div>
     );
   };
 };

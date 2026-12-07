@@ -1,5 +1,6 @@
 import type { CanvasPreview } from "@pstdio/canvas";
-import { ChakraProvider, psTheme, ThemePreferenceProvider } from "@pstdio/ui";
+import "@ui-sdk/core/web.css";
+import { ThemePreferenceProvider } from "@pstdio/ui";
 
 // The host picks each frame's theme, so frames never store a theme choice.
 const storage = { getItem: () => null, setItem: () => {} };
@@ -7,11 +8,9 @@ const storage = { getItem: () => null, setItem: () => {} };
 const preview: CanvasPreview = {
   decorators: [
     (Frame, { theme }) => (
-      <ChakraProvider value={psTheme}>
-        <ThemePreferenceProvider initialPreference={theme.id} themePreferences={[theme]} storage={storage}>
-          <Frame />
-        </ThemePreferenceProvider>
-      </ChakraProvider>
+      <ThemePreferenceProvider initialPreference={theme.id} themePreferences={[theme]} storage={storage}>
+        <Frame />
+      </ThemePreferenceProvider>
     ),
   ],
 };

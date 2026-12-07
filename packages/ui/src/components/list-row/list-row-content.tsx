@@ -1,7 +1,8 @@
-import { Box, chakra, HStack, Icon, Stack, Text, useRecipe } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Tooltip } from "@/components/primitives/tooltip";
-import type { ListRowItem, ListRowProps, RowContentProps } from "./list-row.types";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
+import type { ListRowItem, RowContentProps } from "./list-row.types";
 import { preventRowAccessoryDrag } from "./list-row-accessory-events";
 import { RowActions } from "./list-row-actions";
 
@@ -35,181 +36,81 @@ export const createResourceRowActions = (item: ListRowItem, showContextMenuTrigg
     {
       id: "resource-actions",
       label: "Resource actions",
-      icon: <Icon as={ChevronDown} boxSize="14px" />,
+      icon: <ChevronDown data-pstdio-icon="small" aria-hidden />,
       menuItems: [...inlineMenuItems, ...resourceMenuItems],
     },
   ];
-};
-
-const iconLabelGaps: Record<string, string> = { collection: "compact", tree: "1" };
-const denseVariants = new Set(["compact", "collection", "full-width", "tree", "file", "empty-state"]);
-
-const resolveLabelColor = (input: {
-  isEmptyStateVariant: boolean;
-  isDisabled: boolean;
-  tone: ListRowProps["tone"];
-}) => {
-  if (input.isEmptyStateVariant) return "fg.menu-item.secondary";
-  if (input.isDisabled) return "fg.muted";
-  if (input.tone === "muted") return "fg.subtle";
-  if (input.tone === "danger") return "red.500";
-  return "fg";
-};
-
-const RowLabel = (props: { label: ListRowItem["label"]; textStyle: string; color: string; labelId: string }) => {
-  const { label, textStyle, color, labelId } = props;
-
-  if (typeof label === "string") {
-    return (
-      <Text id={labelId} textStyle={textStyle} color={color} truncate>
-        {label}
-      </Text>
-    );
-  }
-
-  return (
-    <Box id={labelId} minW="0" maxW="full" overflow="hidden" color={color}>
-      {label}
-    </Box>
-  );
-};
-
-const RowDescription = (props: {
-  id: string;
-  description: ListRowItem["description"];
-  textStyle: string;
-  color: string;
-  marginLeft: string;
-}) => {
-  const { id, description, textStyle, color, marginLeft } = props;
-  if (!description) return null;
-
-  if (typeof description === "string") {
-    return (
-      <Text id={id} ml={marginLeft} textStyle={textStyle} color={color} truncate>
-        {description}
-      </Text>
-    );
-  }
-
-  return (
-    <Box id={id} ml={marginLeft} minW="0" maxW="full" overflow="hidden">
-      {description}
-    </Box>
-  );
 };
 
 const RowChevron = (
   props: Pick<RowContentProps, "isExpanded" | "isDisabled" | "showChevron"> & { onToggleExpand?: () => void },
 ) => {
   const { isExpanded, isDisabled, showChevron, onToggleExpand } = props;
-  const chevron = useRecipe({ key: "treeChevron" });
+  if (!showChevron) return null;
+  const glyph = <ChevronRight className="pstdio-list-row-chevron" data-open={isExpanded} aria-hidden />;
+
+  if (!onToggleExpand) return <span className="pstdio-list-row-chevron-slot">{glyph}</span>;
+
   return (
-    <>
-      {showChevron && onToggleExpand ? (
-        // A separate toggle (the row itself opens the item) looks exactly like the plain chevron.
-        <chakra.button
-          type="button"
-          aria-label={isExpanded ? "Collapse group" : "Expand group"}
-          aria-expanded={isExpanded}
-          disabled={isDisabled}
-          color="fg.muted"
-          bg="transparent"
-          flexShrink={0}
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          padding="0"
-          // A 20px target around the 12px chevron; the negative margin keeps the layout identical.
-          minW="20px"
-          minH="20px"
-          margin="-4px"
-          borderRadius="2xs"
-          cursor="pointer"
-          _hover={{ color: "fg" }}
-          _disabled={{ cursor: "not-allowed" }}
-          _focusVisible={{ outline: "2px solid", outlineColor: "colorPalette.focusRing" }}
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggleExpand();
-          }}
-          onMouseDown={preventRowAccessoryDrag}
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          <Icon as={ChevronRight} boxSize="12px" css={chevron()} data-open={isExpanded} />
-        </chakra.button>
-      ) : null}
-      {showChevron && !onToggleExpand ? (
-        <Box color="fg.muted" flexShrink={0} display="flex" alignItems="center">
-          <Icon as={ChevronRight} boxSize="12px" css={chevron()} data-open={isExpanded} />
-        </Box>
-      ) : null}
-    </>
+    <Button
+      type="button"
+      data-variant="ghost"
+      className="pstdio-list-row-chevron-button"
+      aria-label={isExpanded ? "Collapse group" : "Expand group"}
+      aria-expanded={isExpanded}
+      disabled={isDisabled}
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggleExpand();
+      }}
+      onMouseDown={preventRowAccessoryDrag}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
+      {glyph}
+    </Button>
   );
 };
 
 const RowContent = (props: RowContentProps & { labelId: string; onToggleExpand?: () => void }) => {
-  const { item, isExpanded, showChevron, isDisabled, variant, tone, labelId, onToggleExpand } = props;
-  const isEmptyStateVariant = variant === "empty-state";
-  const isDenseVariant = denseVariants.has(variant ?? "");
-  const labelTextStyle = isDenseVariant ? "label/S/regular" : "label/M/regular";
-  const descriptionTextStyle = isDenseVariant ? "label/XS" : "label/S/regular";
-  const descriptionMarginLeft = isDenseVariant ? "0" : "2px";
-  const iconPx = variant === "tree" || variant === "collection" ? "16px" : "14px";
-  const iconLabelGap = iconLabelGaps[variant ?? ""] ?? "2";
-
-  const labelColor = resolveLabelColor({
-    isEmptyStateVariant,
-    isDisabled,
-    tone,
-  });
-  const defaultIconColor = tone === "muted" ? "fg.subtle" : "fg.muted";
-  const iconColor = item.iconColor ?? (tone === "danger" ? "red.500" : defaultIconColor);
-  const descriptionColor = tone === "danger" ? "red.400" : "fg.menu-item.secondary";
+  const { item, isExpanded, showChevron, isDisabled, labelId, onToggleExpand } = props;
 
   return (
-    <HStack gap="2" minW="0" flex="1" overflow="hidden" alignItems="center">
+    <div className="pstdio-list-row-content">
       <RowChevron {...{ showChevron, isExpanded, isDisabled, onToggleExpand }} />
-      {item.startContent ? (
-        <Box flexShrink={0} display="flex" alignItems="center">
-          {item.startContent}
-        </Box>
-      ) : null}
-      <Stack gap="0" minW="0" flex="1">
-        <HStack gap={iconLabelGap} minW="0" alignItems="center">
+      {item.startContent ? <div className="pstdio-list-row-start">{item.startContent}</div> : null}
+      <div className="pstdio-list-row-text">
+        <div className="pstdio-list-row-heading">
           {item.icon ? (
-            <Box
-              color={iconColor}
-              flexShrink={0}
-              display="inline-flex"
-              alignItems="center"
-              justifyContent="center"
-              boxSize={iconPx}
-              fontSize={iconPx}
-              lineHeight="1"
-              css={{ "& > svg": { width: iconPx, height: iconPx } }}
-            >
+            <span className="pstdio-list-row-icon" style={{ color: semanticUiColor(item.iconColor) }}>
               {item.icon}
-            </Box>
+            </span>
           ) : null}
           {item.indicator ? (
             <Tooltip content={item.indicator.tooltip} disabled={!item.indicator.tooltip}>
-              <Box color={item.indicator.color ?? "fg.muted"} flexShrink={0}>
+              <span className="pstdio-list-row-indicator" style={{ color: semanticUiColor(item.indicator.color) }}>
                 {item.indicator.icon}
-              </Box>
+              </span>
             </Tooltip>
           ) : null}
-          <RowLabel labelId={labelId} label={item.label} textStyle={labelTextStyle} color={labelColor} />
-        </HStack>
-        <RowDescription
-          id={`${labelId}-description`}
-          description={item.description}
-          textStyle={descriptionTextStyle}
-          color={descriptionColor}
-          marginLeft={descriptionMarginLeft}
-        />
-      </Stack>
-    </HStack>
+          <div
+            id={labelId}
+            className="pstdio-list-row-label"
+            data-truncated={typeof item.label === "string" || undefined}
+          >
+            {item.label}
+          </div>
+        </div>
+        {item.description ? (
+          <div
+            id={`${labelId}-description`}
+            className="pstdio-list-row-description"
+            data-truncated={typeof item.description === "string" || undefined}
+          >
+            {item.description}
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 };
 
@@ -219,22 +120,10 @@ export const ListRowContent = (props: {
   isExpanded: boolean;
   showChevron: boolean;
   isDisabled: boolean;
-  tone: ListRowProps["tone"];
-  variant: ListRowProps["variant"];
   showContextMenuTrigger: boolean;
   onToggleExpand?: () => void;
 }) => {
-  const {
-    labelId,
-    item,
-    isDisabled,
-    isExpanded,
-    showChevron,
-    tone = "default",
-    variant = "default",
-    showContextMenuTrigger,
-    onToggleExpand,
-  } = props;
+  const { labelId, item, isDisabled, isExpanded, showChevron, showContextMenuTrigger, onToggleExpand } = props;
   const actions = createResourceRowActions(item, showContextMenuTrigger);
 
   return (
@@ -245,14 +134,12 @@ export const ListRowContent = (props: {
         isExpanded={isExpanded}
         showChevron={showChevron}
         isDisabled={isDisabled}
-        tone={tone}
-        variant={variant}
         onToggleExpand={onToggleExpand}
       />
       {item.endContent ? (
-        <Box id={`${labelId}-end`} color="fg.muted" flexShrink={0} display="flex" alignItems="center">
+        <div id={`${labelId}-end`} className="pstdio-list-row-end">
           {item.endContent}
-        </Box>
+        </div>
       ) : null}
       {actions.length > 0 ? (
         <RowActions

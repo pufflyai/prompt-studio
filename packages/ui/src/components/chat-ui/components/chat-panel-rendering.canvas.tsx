@@ -1,4 +1,4 @@
-import { Box, Button, HStack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useRef, useState } from "react";
 import { updateStreamingTextPart } from "../performance/chat-performance-fixtures";
@@ -42,8 +42,8 @@ function RenderingBenchmark() {
     markAfterPaint("chat-rendering:stream-complete");
   };
   return (
-    <Box h="100vh" display="flex" flexDirection="column">
-      <HStack flexWrap="wrap" p="sm">
+    <div style={{ height: "100vh", display: "flex", flexDirection: "column" }}>
+      <div className="pstdio-row" style={{ flexWrap: "wrap", padding: "var(--pstdio-space-lg)" }}>
         {Object.keys(chatRenderingFixtures).map((name) => (
           <Button key={name} onClick={() => mount(name)}>
             {name}
@@ -56,11 +56,11 @@ function RenderingBenchmark() {
         <Button onClick={() => void stream()} disabled={streaming}>
           Stream response
         </Button>
-      </HStack>
-      <Box flex="1" minH="0" display={hidden ? "none" : "block"} data-testid="rendering-chat">
+      </div>
+      <div data-testid="rendering-chat" style={{ flex: "1", minHeight: 0, display: hidden ? "none" : "block" }}>
         <ChatPanel conversationKey={identity} messages={messages} streaming={streaming} {...defaultChatPanelProps} />
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 }
 export const RenderingWorkloads: Story = {

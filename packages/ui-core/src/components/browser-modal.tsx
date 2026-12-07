@@ -10,10 +10,11 @@ import {
   CommandList,
   CommandShortcut,
 } from "@ui-sdk/react/command";
-import { Dialog, DialogClose, DialogContent, DialogShortcut, DialogTitle, DialogTrigger } from "@ui-sdk/react/dialog";
+import { DialogClose, DialogShortcut, DialogTitle, DialogTrigger } from "@ui-sdk/react/dialog";
 import { ArrowDown, ArrowUp, CornerDownLeft, Search, X } from "lucide-react";
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import { IconButtonTooltip } from "./icon-button";
+import { SearchDialog, SearchDialogSurface } from "./search-dialog";
 
 type Shortcut = ComponentProps<typeof CommandShortcut>["shortcut"];
 
@@ -51,18 +52,22 @@ export const BrowserModal = ({
   onSelect,
 }: BrowserModalProps) => {
   const search = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <SearchDialog open={open} query={query} onClearQuery={() => setQuery("")} onOpenChange={onOpenChange}>
       {trigger && (
         <DialogTrigger shortcut={trigger.shortcut} className="pstdio-browser-trigger">
           {trigger.label} {trigger.shortcut && <DialogShortcut />}
         </DialogTrigger>
       )}
-      <DialogContent className="pstdio-browser-modal" initialFocus={() => search.current}>
+      <SearchDialogSurface className="pstdio-browser-modal" initialFocus={() => search.current}>
         <DialogTitle className="pstdio-browser-title">{title}</DialogTitle>
-        <Command autoHighlight>
-          <header className="pstdio-browser-search">
+        <Command autoHighlight query={query} onQueryChange={setQuery}>
+          <header className="pstdio-search-header pstdio-browser-search">
             <Search aria-hidden="true" data-pstdio-icon="base" />
             <CommandInput ref={search} aria-label={searchLabel} placeholder={placeholder} />
             <IconButtonTooltip label="Close browser">
@@ -103,7 +108,7 @@ export const BrowserModal = ({
           </CommandList>
           <CommandEmpty>{emptyMessage}</CommandEmpty>
         </Command>
-        <footer className="pstdio-browser-footer">
+        <footer className="pstdio-search-footer pstdio-browser-footer">
           <span>
             <kbd>
               <ArrowUp aria-label="Up" />
@@ -121,7 +126,7 @@ export const BrowserModal = ({
             <kbd>Esc</kbd> Close
           </span>
         </footer>
-      </DialogContent>
-    </Dialog>
+      </SearchDialogSurface>
+    </SearchDialog>
   );
 };

@@ -1,5 +1,5 @@
 import "@pstdio/ui/style.css";
-import { Flex } from "@chakra-ui/react";
+
 import { createWebviewQueryClient, defineExtensionView } from "@pstdio/sdk/extensions";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import type { ComponentProps } from "react";
@@ -14,7 +14,7 @@ function TimelineActions(props: Pick<ComponentProps<typeof AutoBuildControl>, "h
   const [client] = useState(() => createPlanClient(host));
   return (
     <ChakraProvider value={psTheme}>
-      <Flex h="100dvh" minW="0" align="center" justify="end">
+      <div style={{ display: "flex", height: "100dvh", minWidth: 0, alignItems: "center", justifyContent: "end" }}>
         <AutoBuildControl
           host={host}
           t={t}
@@ -26,7 +26,7 @@ function TimelineActions(props: Pick<ComponentProps<typeof AutoBuildControl>, "h
             })
           }
         />
-      </Flex>
+      </div>
     </ChakraProvider>
   );
 }

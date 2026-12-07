@@ -1,4 +1,3 @@
-import { Stack, Text } from "@chakra-ui/react";
 import { Chart, chartColor } from "@pstdio/ui/charts";
 import { colorLegend, defineChart, dot, lineY, ruleY, text } from "@tanstack/charts";
 import { focusGroupX } from "@tanstack/charts/focus";
@@ -82,12 +81,12 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
         const point = primaryPoint?.datum as Point | undefined;
         return (
           point && (
-            <Stack gap="xs">
-              <Text>{new Date(point.time).toLocaleString()}</Text>
-              <Text>
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
+              <p>{new Date(point.time).toLocaleString()}</p>
+              <p>
                 {primaryPoint?.groupLabel ?? "Usage"}: {Math.round(point.used)}% used
-              </Text>
-            </Stack>
+              </p>
+            </div>
           )
         );
       }}

@@ -1,4 +1,4 @@
-import { Badge, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, Text } from "@chakra-ui/react";
 import { AlertMessage, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
@@ -23,33 +23,41 @@ export function BookSuggestion(props: SuggestionProps) {
   return (
     <SimpleCard>
       <SimpleCardBody>
-        <Stack gap="md">
-          <HStack justify="space-between" flexWrap="wrap">
-            <HStack gap="sm">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--pstdio-space-md, 0.5rem)",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)" }}>
               <Badge colorPalette={suggestion.appliedRevision ? "green" : "blue"}>{status}</Badge>
               <Text color="fg.muted" textStyle="paragraph/XS/regular">
                 {suggestion.id}
               </Text>
-            </HStack>
+            </div>
             {unread && (
               <Badge colorPalette="blue" variant="plain">
                 New
               </Badge>
             )}
-          </HStack>
+          </div>
           <Text as="h2" textStyle="label/L/medium">
             {suggestion.title}
           </Text>
           <Text textStyle="paragraph/S/regular" color="fg.muted">
             {suggestion.reason}
           </Text>
-          <HStack gap="xs" flexWrap="wrap">
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
             {suggestion.operations.map((operation) => (
               <Badge key={`${operation.type}-${operation.after?.ref ?? operation.before?.ref}`}>
                 {operation.type} {operation.after?.ref ?? operation.before?.ref}
               </Badge>
             ))}
-          </HStack>
+          </div>
           <Button
             size="xs"
             variant="ghost"
@@ -64,7 +72,7 @@ export function BookSuggestion(props: SuggestionProps) {
             {expanded ? "Hide comparison" : "Review changes"}
           </Button>
           {expanded && (
-            <Stack gap="lg">
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-2xl)" }}>
               {issues.length > 0 && (
                 <AlertMessage status="warning" title="Reconciliation required">
                   {issues.join(" ")}
@@ -85,23 +93,40 @@ export function BookSuggestion(props: SuggestionProps) {
               ) : (
                 <>
                   {issues.length > 0 && (
-                    <Stack gap="sm">
+                    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
                       <Text textStyle="paragraph/S/regular">
                         Inspect the current branch content above. Keeping the proposal replaces it with the displayed
                         proposed version and clears previous local review.
                       </Text>
-                      <HStack flexWrap="wrap" gap="sm">
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                          gap: "var(--pstdio-space-lg)",
+                        }}
+                      >
                         <Button size="xs" variant="outline" onClick={() => onAction(suggestion.id, "reconcile")}>
                           Use proposed content against current
                         </Button>
                         <Button size="xs" variant="ghost" onClick={() => onAction(suggestion.id, "discard")}>
                           Discard suggestion
                         </Button>
-                      </HStack>
-                    </Stack>
+                      </div>
+                    </div>
                   )}
-                  <HStack justify="space-between" gap="sm" flexWrap="wrap">
-                    <HStack gap="sm" flexWrap="wrap">
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "var(--pstdio-space-lg)",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div
+                      style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}
+                    >
                       <Button
                         size="xs"
                         variant="outline"
@@ -118,13 +143,13 @@ export function BookSuggestion(props: SuggestionProps) {
                       >
                         Apply to working branch
                       </Button>
-                    </HStack>
-                  </HStack>
+                    </div>
+                  </div>
                 </>
               )}
-            </Stack>
+            </div>
           )}
-        </Stack>
+        </div>
       </SimpleCardBody>
     </SimpleCard>
   );

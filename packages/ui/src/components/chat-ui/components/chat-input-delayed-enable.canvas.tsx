@@ -1,4 +1,4 @@
-import { Button, HStack, Input, Stack } from "@chakra-ui/react";
+import { Button, Input } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createSerializedPromptState } from "../utils/editor-state";
@@ -15,7 +15,7 @@ const DelayedEnableComposer = (props: { autoFocus?: boolean; lockedOnMount?: boo
     setTimeout(() => setDisabled(false), LOCK_MS);
   };
   return (
-    <Stack w="32rem" gap="xs">
+    <div className="pstdio-stack" style={{ width: "32rem", gap: "var(--pstdio-space-md)" }}>
       <ChatInput
         defaultState={createSerializedPromptState("")}
         isDisabled={disabled}
@@ -23,7 +23,7 @@ const DelayedEnableComposer = (props: { autoFocus?: boolean; lockedOnMount?: boo
         focusSignal={focusSignal}
         onSubmit={lockBriefly}
       />
-      <HStack gap="xs">
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
         <Button size="xs" variant="outline" onClick={() => setDisabled(false)}>
           Unlock
         </Button>
@@ -38,8 +38,8 @@ const DelayedEnableComposer = (props: { autoFocus?: boolean; lockedOnMount?: boo
           Load request
         </Button>
         <Input size="xs" aria-label="Notes" />
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 const meta: CanvasMeta<typeof DelayedEnableComposer> = {

@@ -1,5 +1,5 @@
 import { type ResourceContextAction, ResourceContextMenu } from "@pstdio/ui";
-import { NavigationTrack, Panel } from "@pstdio/ui-core/workbench";
+import { NavigationTrack, Panel } from "@pstdio/ui/workbench";
 import type { WorkbenchCore } from "../../model";
 import { useNavigationDepth } from "../../navigation/use-navigation-depth";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
@@ -8,6 +8,7 @@ import { useModeChrome } from "../region/mode-chrome";
 import { usePanelDragSurface, usePanelPositionActions } from "../region/panel-position-controls";
 import { WorkbenchRegion } from "../region/region";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { useSidenavReturnFocus } from "./use-sidenav-return-focus";
 import { useStatusBarVisibility } from "./use-status-bar-visibility";
 import { WorkbenchStatusBarItems } from "./workbench-status-bar-items";
 
@@ -19,6 +20,7 @@ interface WorkbenchSidenavProps {
 export const WorkbenchSidenav = (props: WorkbenchSidenavProps) => {
   const { workbench, contextActions } = props;
   const depth = useNavigationDepth(workbench);
+  const { viewport, rememberFocus } = useSidenavReturnFocus(workbench, depth);
   const drag = usePanelDragSurface(workbench, "sidenav");
   const positionActions = usePanelPositionActions(workbench, "sidenav");
 
@@ -41,7 +43,7 @@ export const WorkbenchSidenav = (props: WorkbenchSidenavProps) => {
               width: "100%",
             }}
           >
-            <div className="workbench-navigation-viewport">
+            <div ref={viewport} className="workbench-navigation-viewport" onFocusCapture={rememberFocus}>
               <NavigationTrack depth={depth}>
                 <div className="workbench-navigation-page">
                   <WorkbenchRegion workbench={workbench} region="sidenav" title="Sidenav" />

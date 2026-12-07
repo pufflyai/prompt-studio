@@ -1,17 +1,17 @@
-import { chakra } from "@chakra-ui/react";
 import { Button } from "@ui-sdk/react/button";
 import {
   forwardRef,
   type ReactElement,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type Ref,
   useId,
   useState,
 } from "react";
 import type { ListRowItem, ListRowProps } from "./list-row.types";
 import { ListRowChrome } from "./list-row-chrome";
 import { ListRowContent } from "./list-row-content";
-import { computePaddingLeft, createListRowRootProps, resolveListRowSizing } from "./list-row-root-props";
+import { createListRowRootProps } from "./list-row-root-props";
 
 export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   const {
@@ -58,6 +58,12 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
     onDrop,
     onClick,
     onKeyDown,
+    flex,
+    minH,
+    minW,
+    borderBottomWidth,
+    borderColor,
+    style,
     ...rootProps
   } = props;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -134,14 +140,12 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   };
 
   const hasDescription = item.description !== undefined;
-  const paddingLeft = computePaddingLeft(depth);
-  const verticalPadding = variant === "default" || hasDescription ? "xs" : "2xs";
   const activationProps = { onClick: handleClick };
-  const { rowHeight, minHeight } = resolveListRowSizing(variant, hasDescription);
   const rowRole = roleProp ?? (hasMenuItems ? "button" : "option");
 
   const rowProps = createListRowRootProps({
-    rootProps: { ...rootProps, id },
+    rootProps: { ...rootProps, id, style },
+    legacyStyle: { flex, minH, minW, borderBottomWidth, borderColor },
     labelId,
     hasDescription,
     hasEndContent: Boolean(item.endContent),
@@ -150,10 +154,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
     isSelected,
     isExpanded,
     showChevron,
-    rowHeight,
-    minHeight,
-    verticalPadding,
-    paddingLeft,
+    depth,
     selectedBg,
     hoverBg,
     tone,
@@ -168,8 +169,6 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
       isExpanded={isExpanded}
       showChevron={showChevron}
       isDisabled={isDisabled}
-      tone={tone}
-      variant={variant}
       showContextMenuTrigger={showContextMenuTrigger}
       onToggleExpand={!expandOnClick ? onToggleExpand : undefined}
     />
@@ -191,29 +190,35 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
 
   if (asChild) {
     return wrap(
-      <chakra.div ref={ref} {...rowProps} {...dragProps} {...activationProps} {...{ onKeyDown, onPointerMove }}>
+      <div
+        ref={ref as Ref<HTMLDivElement>}
+        {...rowProps}
+        {...dragProps}
+        {...activationProps}
+        {...{ onKeyDown, onPointerMove }}
+      >
         {content}
-      </chakra.div>,
+      </div>,
     );
   }
   if (item.href && !showChevron && !isDisabled && !hasMenuItems) {
     return wrap(
-      <chakra.a
-        ref={ref}
+      <a
+        ref={ref as Ref<HTMLAnchorElement>}
         href={item.href}
-        {...(rowProps as object)}
+        {...rowProps}
         {...dragProps}
         {...{ onClick: handleClick, onKeyDown, onPointerMove }}
       >
         {content}
-      </chakra.a>,
+      </a>,
     );
   }
 
   if (hasActions || (showChevron && !expandOnClick)) {
     return wrap(
-      <chakra.div
-        ref={ref}
+      <div
+        ref={ref as Ref<HTMLDivElement>}
         aria-disabled={isDisabled || undefined}
         {...rowProps}
         {...dragProps}
@@ -222,22 +227,22 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
         {...{ onKeyDown: handleKeyDown, onPointerMove }}
       >
         {content}
-      </chakra.div>,
+      </div>,
     );
   }
 
   return wrap(
-    <chakra.button
-      asChild
-      ref={ref}
+    <Button
+      data-variant="list-row"
+      ref={ref as Ref<HTMLButtonElement>}
       type="button"
       disabled={isDisabled}
-      {...(rowProps as object)}
+      {...rowProps}
       {...dragProps}
       {...activationProps}
       {...{ onKeyDown, onPointerMove }}
     >
-      <Button data-variant="list-row">{content}</Button>
-    </chakra.button>,
+      {content}
+    </Button>,
   );
 });

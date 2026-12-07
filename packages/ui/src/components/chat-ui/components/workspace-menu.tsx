@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Icon, IconButton, Text } from "@chakra-ui/react";
+import { Button, Icon, IconButton, Text } from "@chakra-ui/react";
 import { ArrowUpRight, ChevronDown, GitBranch } from "lucide-react";
 import { ListRow } from "@/components/list-row/list-row";
 import { SearchableMenu, type SearchableMenuItem } from "@/components/overlays/searchable-menu";
@@ -68,7 +68,7 @@ const renderWorkspaceMenuButton = (props: WorkspaceMenuButtonProps) => {
       {!opensWorkspace && !disabled ? <Icon as={ChevronDown} boxSize="14px" color="fg.muted" /> : null}
     </Button>
   );
-  return disabled ? <Box minW="0">{button}</Box> : button;
+  return disabled ? <div style={{ minWidth: 0 }}>{button}</div> : button;
 };
 
 export const ChatWorkspaceMenu = (props: ChatWorkspaceMenuProps) => {
@@ -96,7 +96,7 @@ export const ChatWorkspaceMenu = (props: ChatWorkspaceMenuProps) => {
   }
 
   return (
-    <HStack gap="sm" minW="0">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
       <SearchableMenu
         trigger={
           <Tooltip content={workspaces.length === 0 ? "No workspaces" : "Select workspace"}>
@@ -128,6 +128,6 @@ export const ChatWorkspaceMenu = (props: ChatWorkspaceMenuProps) => {
           </IconButton>
         </Tooltip>
       ) : null}
-    </HStack>
+    </div>
   );
 };

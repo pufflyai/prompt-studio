@@ -1,4 +1,4 @@
-import { Box, Button } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
@@ -9,9 +9,9 @@ const meta = {
   title: "UI V1/Design system/Patterns/Chat/Message surfaces",
   component: ChatPanel,
   render: (args) => (
-    <Box maxW="chat-content" h="md">
+    <div style={{ maxWidth: "46rem", height: "28rem" }}>
       <ChatPanel {...args} />
-    </Box>
+    </div>
   ),
   args: {
     messages: [
@@ -114,7 +114,7 @@ export const DeliveryHandoff: Story = {
         current.map((message, index) => (index === current.length - 1 ? { ...message, id } : message)),
       );
     return (
-      <Box maxW="chat-content" h="md">
+      <div style={{ maxWidth: "46rem", height: "28rem" }}>
         <Button
           onClick={() =>
             setMessages((current) => [
@@ -133,7 +133,7 @@ export const DeliveryHandoff: Story = {
         <Button onClick={() => replaceLastUser(`saved-${messages.length}`)}>Confirm delivery</Button>
         <Button onClick={() => replaceLastUser(`native-${messages.length}`)}>Receive native message</Button>
         <ChatPanel {...args} conversationKey="delivery-handoff" messages={messages} />
-      </Box>
+      </div>
     );
   },
 };

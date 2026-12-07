@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack } from "@chakra-ui/react";
+import { Box, Button } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { useState } from "react";
@@ -22,8 +22,8 @@ export const SwitchHarness = () => {
   const [provider, setProvider] = useState(readings[0]);
   return (
     <ChakraProvider value={psTheme}>
-      <Stack gap="md" align="start">
-        <HStack>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)", alignItems: "start" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md, 0.5rem)" }}>
           {readings.map((reading) => (
             <Button
               key={reading.id}
@@ -35,11 +35,11 @@ export const SwitchHarness = () => {
               {reading.label}
             </Button>
           ))}
-        </HStack>
+        </div>
         <Box h="6" css={{ "& > button": { height: "full" } }}>
           <MeterReadout provider={provider} />
         </Box>
-      </Stack>
+      </div>
     </ChakraProvider>
   );
 };

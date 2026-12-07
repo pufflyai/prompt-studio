@@ -1,4 +1,4 @@
-import { Box, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, useSlotRecipe } from "@chakra-ui/react";
 import { type KeyboardCoordinateGetter, useDroppable } from "@dnd-kit/core";
 import { ArrowUp } from "lucide-react";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
@@ -60,7 +60,7 @@ export const QueueSendNow = (props: { visible: boolean; targeted: boolean; reaso
         data-queue-send-now
       >
         <ArrowUp size={14} />
-        <Text>{"drop here to send now"}</Text>
+        <p>{"drop here to send now"}</p>
       </Box>
     </Box>
   );

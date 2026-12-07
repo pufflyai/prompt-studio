@@ -1,4 +1,4 @@
-import { Flex, Grid, Stack, Text } from "@chakra-ui/react";
+import { Grid, Text } from "@chakra-ui/react";
 import type { PageParams } from "@pstdio/sdk/extensions";
 import { ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useEffect, useState } from "react";
@@ -52,38 +52,38 @@ function Overview(props: { summary: MonitoringSummary; range: string; locale: st
       <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" }} gap="sm">
         <SimpleCard style={{ minWidth: 0 }}>
           <SimpleCardBody>
-            <Stack gap="sm">
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
               <Text as="h2" textStyle="heading/S">
                 {t("cloud-workspaces.history-running-title", "Running workspaces")}
               </Text>
               <ActivityChart key={range} points={summary.points} peak={summary.peak} locale={locale} t={t} />
-            </Stack>
+            </div>
           </SimpleCardBody>
         </SimpleCard>
         <SimpleCard style={{ minWidth: 0 }}>
           <SimpleCardBody>
-            <Stack gap="sm">
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
               <Text as="h2" textStyle="heading/S">
                 {t("cloud-workspaces.monitoring-estimate", "Estimated compute cost")}
               </Text>
               {usage.costUsd === null ? (
-                <Text color="fg.muted">
+                <p style={{ color: "var(--ui-muted-foreground)" }}>
                   {t(
                     "cloud-workspaces.monitoring-cost-unavailable",
                     "Set a default hourly rate in Cloud Workspaces settings. Different template rates require per-template activity from the controller.",
                   )}
-                </Text>
+                </p>
               ) : (
                 <CostChart key={range} buckets={summary.buckets} locale={locale} t={t} />
               )}
               {usage.unpricedRuntimeMs > 0 && (
-                <Text color="fg.muted">
+                <p style={{ color: "var(--ui-muted-foreground)" }}>
                   {t("cloud-workspaces.monitoring-missing-rates", "{{runtime}} without a rate", {
                     runtime: format.hours(usage.unpricedRuntimeMs),
                   })}
-                </Text>
+                </p>
               )}
-            </Stack>
+            </div>
           </SimpleCardBody>
         </SimpleCard>
       </Grid>
@@ -132,13 +132,31 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
   }, [client, range, refresh]);
 
   return (
-    <Stack h="full" minH="0" gap="0">
-      <Stack as="header" gap="sm" p="md" flexShrink={0} borderBottomWidth="1px">
-        <Flex justify="space-between" align="center" gap="sm" wrap="wrap">
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>
+      <header
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--pstdio-space-lg)",
+          padding: "var(--pstdio-space-xl)",
+          flexShrink: "0",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "var(--pstdio-space-lg)",
+            flexWrap: "wrap",
+          }}
+        >
           <Text color="fg.muted" textStyle="label/S/regular">
             {summary?.name}
           </Text>
-          <Flex align="center" gap="xs" wrap="wrap">
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
             <MonitoringRangeControl range={range} onChange={(value) => update({ "monitoring-range": value })} t={t} />
             <MonitoringAction
               label={t("cloud-workspaces.refresh", "Refresh")}
@@ -148,11 +166,18 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
                 setRefresh((value) => value + 1);
               }}
             />
-          </Flex>
-        </Flex>
-      </Stack>
+          </div>
+        </div>
+      </header>
       <ScrollArea flex="1" minH="0">
-        <Stack p="md" gap="md">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            padding: "var(--pstdio-space-xl)",
+            gap: "var(--pstdio-space-xl)",
+          }}
+        >
           {error && !dismissed && (
             <MonitoringError
               message={error}
@@ -167,8 +192,8 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
             </Text>
           )}
           {summary && <Overview summary={summary} range={range} locale={locale} t={t} />}
-        </Stack>
+        </div>
       </ScrollArea>
-    </Stack>
+    </div>
   );
 }

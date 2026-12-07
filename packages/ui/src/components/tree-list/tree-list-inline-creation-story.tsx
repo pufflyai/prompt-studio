@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import { FileText, Folder } from "lucide-react";
 import { useState } from "react";
 import { TreeList } from "./tree-list";
@@ -37,13 +37,16 @@ export const TreeListInlineCreationStory = (props: { type?: "file" | "folder" })
   ];
 
   return (
-    <Stack maxW="20rem" gap="md">
-      <Stack borderWidth="1px" p="xs">
+    <div className="pstdio-stack" style={{ maxWidth: "20rem", gap: "var(--pstdio-space-xl)" }}>
+      <div
+        className="pstdio-stack"
+        style={{ borderWidth: "1px", borderStyle: "solid", padding: "var(--pstdio-space-md)" }}
+      >
         <TreeList sections={sections} expandedSectionIds={["files"]} rowVariant="tree" />
-      </Stack>
+      </div>
       <Text textStyle="label/XS" color="fg.muted">
         Enter commits the {label} name. Escape or blur cancels creation.
       </Text>
-    </Stack>
+    </div>
   );
 };

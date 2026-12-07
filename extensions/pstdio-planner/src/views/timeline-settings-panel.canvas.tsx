@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import type { GuestHost } from "@pstdio/sdk/extensions";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
@@ -66,9 +65,9 @@ const TimelineSettingsPreview = () => {
   const [host] = useState(createHost);
   return (
     <ChakraProvider value={psTheme}>
-      <Box h="600px">
+      <div style={{ height: "600px" }}>
         <TimelineSettings host={host} />
-      </Box>
+      </div>
     </ChakraProvider>
   );
 };

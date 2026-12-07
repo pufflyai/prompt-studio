@@ -1,4 +1,4 @@
-import { Panel } from "@pstdio/ui-core/workbench";
+import { Panel } from "@pstdio/ui/workbench";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
 import { WorkbenchNavChrome } from "../header/workbench-nav-chrome";

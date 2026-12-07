@@ -1,4 +1,4 @@
-import { Box, Table, useSlotRecipe } from "@chakra-ui/react";
+import { Table, useSlotRecipe } from "@chakra-ui/react";
 import type { Table as TanStackTable } from "@tanstack/react-table";
 import { Fragment } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -68,7 +68,7 @@ export const DataTableGrid = (props: DataTableGridProps) => {
   const shownSelected = data.filter((row) => selected.has(row)).length;
 
   return (
-    <Box position="relative" flex="1" minHeight="0">
+    <div style={{ position: "relative", flex: "1", minHeight: 0 }}>
       <ScrollArea height="100%" maxWidth="unset" showHorizontalScrollbar>
         <DataTableColumnDrag columnIds={columnIds} onMove={onMoveColumn}>
           <Table.Root css={styles.root} className="data-table" tableLayout="fixed" style={{ width: layout.width }}>
@@ -151,6 +151,6 @@ export const DataTableGrid = (props: DataTableGridProps) => {
           selectedRows={selectedRecords}
         />
       ) : null}
-    </Box>
+    </div>
   );
 };

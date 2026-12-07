@@ -12,13 +12,20 @@ export const TreeListBackground = (props: TreeListBackgroundProps) => {
   const { actions, children } = props;
 
   return (
-    <Box position="relative" flex="1 0 auto" minH="full" w="full" minW="0" maxW="full">
+    <div
+      style={{
+        position: "relative",
+        flex: "1 0 auto",
+        minHeight: "100%",
+        width: "100%",
+        minWidth: 0,
+        maxWidth: "100%",
+      }}
+    >
       <ResourceContextMenu actions={actions} closeOnSelect={false}>
         <Box position="absolute" inset="0" zIndex={0} aria-hidden data-tree-list-background="true" />
       </ResourceContextMenu>
-      <Box position="relative" zIndex={1} w="full" minW="0" maxW="full">
-        {children}
-      </Box>
-    </Box>
+      <div style={{ position: "relative", zIndex: "1", width: "100%", minWidth: 0, maxWidth: "100%" }}>{children}</div>
+    </div>
   );
 };

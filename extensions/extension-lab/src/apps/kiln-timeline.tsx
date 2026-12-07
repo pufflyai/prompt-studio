@@ -1,4 +1,4 @@
-import { Box, Button, chakra, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, chakra, HStack, IconButton, Input, Text } from "@chakra-ui/react";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import { type ExampleHost, usePageSelection } from "../view-context";
@@ -14,7 +14,7 @@ const KilnPlayback = () => {
   const state = useExampleStore(kilnStore);
 
   return (
-    <HStack gap="2xs">
+    <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)" }}>
       <IconButton aria-label="First frame" size="2xs" variant="ghost" onClick={() => seek(1)}>
         <ExampleIcon name="SkipBack" />
       </IconButton>
@@ -48,7 +48,7 @@ const KilnPlayback = () => {
       <IconButton aria-label="Last frame" size="2xs" variant="ghost" onClick={() => seek(kilnFrameCount)}>
         <ExampleIcon name="SkipForward" />
       </IconButton>
-    </HStack>
+    </div>
   );
 };
 
@@ -59,30 +59,73 @@ export const KilnTimeline = (props: { host: ExampleHost }) => {
   const timecode = `${String(Math.floor((state.frame - 1) / kilnFrameRate)).padStart(2, "0")}:${String((state.frame - 1) % kilnFrameRate).padStart(2, "0")}`;
 
   return (
-    <Stack h="full" gap="0" bg="bg.panel" overflow="hidden">
-      <HStack px="md" h="10" flexShrink={0} borderBottomWidth="1px" borderColor="border.subtle" justify="space-between">
-        <HStack gap="sm">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        gap: 0,
+        backgroundColor: "var(--pstdio-editor-background)",
+        overflow: "hidden",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          paddingInline: "var(--pstdio-space-xl)",
+          height: "calc(var(--ui-spacing) * 10)",
+          flexShrink: "0",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          justifyContent: "space-between",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)" }}>
           <ExampleIcon name="Clapperboard" size={14} />
           <Text textStyle="paragraph/XS/semibold">Animation</Text>
           <Text color="fg.muted" textStyle="paragraph/XS/regular">
             5s loop
           </Text>
-        </HStack>
+        </div>
         <KilnPlayback />
         <HStack gap="sm" textStyle="paragraph/XS/regular">
-          <Text color="fg.muted">{kilnFrameRate} fps</Text>
-          <Text fontVariantNumeric="tabular-nums" minW="10">
-            {timecode}
-          </Text>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>{kilnFrameRate} fps</p>
+          <p style={{ fontVariantNumeric: "tabular-nums", minWidth: "calc(var(--ui-spacing) * 10)" }}>{timecode}</p>
         </HStack>
-      </HStack>
-      <HStack flex="1" minH="0" gap="0" align="stretch">
-        <Stack w="44" flexShrink={0} gap="0" borderRightWidth="1px" borderColor="border.subtle">
-          <HStack h="8" flexShrink={0} px="md" borderBottomWidth="1px" borderColor="border.subtle">
+      </div>
+      <div style={{ display: "flex", flex: "1", minHeight: 0, gap: 0, alignItems: "stretch" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            width: "calc(var(--ui-spacing) * 44)",
+            flexShrink: "0",
+            gap: 0,
+            borderRightWidth: "1px",
+            borderRightStyle: "solid",
+            borderColor: "var(--pstdio-border-subtle)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "var(--pstdio-space-md, 0.5rem)",
+              height: "calc(var(--ui-spacing) * 8)",
+              flexShrink: "0",
+              paddingInline: "var(--pstdio-space-xl)",
+              borderBottomWidth: "1px",
+              borderBottomStyle: "solid",
+              borderColor: "var(--pstdio-border-subtle)",
+            }}
+          >
             <Text color="fg.muted" textStyle="label/XS">
               OBJECT / CHANNEL
             </Text>
-          </HStack>
+          </div>
           {kilnTracks.map((track) => {
             const object = kilnObjects.find((item) => item.id === track.objectId)!;
             return (
@@ -100,16 +143,16 @@ export const KilnTimeline = (props: { host: ExampleHost }) => {
                 onClick={() => host.page.updateParams({ selection: object.id })}
               >
                 <ExampleIcon name={object.icon} color={`${object.tint}.300`} size={13} />
-                <Text>{object.name}</Text>
+                <p>{object.name}</p>
                 <Text ms="auto" color="fg.muted" textStyle="paragraph/XS/regular">
                   {track.label}
                 </Text>
               </Button>
             );
           })}
-        </Stack>
-        <Box flex="1" minW="0" px="md" overflow="hidden">
-          <Box position="relative" h="full">
+        </div>
+        <div style={{ flex: "1", minWidth: 0, paddingInline: "var(--pstdio-space-xl)", overflow: "hidden" }}>
+          <div style={{ position: "relative", height: "100%" }}>
             {ticks.map((tick) => (
               <Box
                 key={tick}
@@ -122,7 +165,15 @@ export const KilnTimeline = (props: { host: ExampleHost }) => {
                 pointerEvents="none"
               />
             ))}
-            <Box position="relative" h="8" borderBottomWidth="1px" borderColor="border.subtle">
+            <div
+              style={{
+                position: "relative",
+                height: "calc(var(--ui-spacing) * 8)",
+                borderBottomWidth: "1px",
+                borderBottomStyle: "solid",
+                borderColor: "var(--pstdio-border-subtle)",
+              }}
+            >
               {ticks.map((tick) => (
                 <Text
                   key={tick}
@@ -151,18 +202,21 @@ export const KilnTimeline = (props: { host: ExampleHost }) => {
                 cursor="ew-resize"
                 _focusVisible={{ opacity: "0.25" }}
               />
-            </Box>
+            </div>
             {kilnTracks.map((track) => {
               const object = kilnObjects.find((item) => item.id === track.objectId)!;
               const active = selectedId === object.id;
               return (
-                <Box
+                <div
                   key={object.id}
-                  position="relative"
-                  h="9"
-                  bg={active ? "bg.active" : undefined}
-                  borderBottomWidth="1px"
-                  borderColor="border.subtle"
+                  style={{
+                    position: "relative",
+                    height: "calc(var(--ui-spacing) * 9)",
+                    backgroundColor: active ? "var(--pstdio-surface-selected)" : undefined,
+                    borderBottomWidth: "1px",
+                    borderBottomStyle: "solid",
+                    borderColor: "var(--pstdio-border-subtle)",
+                  }}
                 >
                   <Box
                     position="absolute"
@@ -195,7 +249,7 @@ export const KilnTimeline = (props: { host: ExampleHost }) => {
                       }}
                     />
                   ))}
-                </Box>
+                </div>
               );
             })}
             <Box
@@ -221,9 +275,9 @@ export const KilnTimeline = (props: { host: ExampleHost }) => {
                 {state.frame}
               </Box>
             </Box>
-          </Box>
-        </Box>
-      </HStack>
+          </div>
+        </div>
+      </div>
       <HStack
         h="6"
         px="md"
@@ -234,11 +288,11 @@ export const KilnTimeline = (props: { host: ExampleHost }) => {
         color="fg.muted"
         flexShrink={0}
       >
-        <Text>2 animated objects · 10 keyframes</Text>
-        <Text>
+        <p>2 animated objects · 10 keyframes</p>
+        <p>
           Frame {state.frame} / {kilnFrameCount}
-        </Text>
+        </p>
       </HStack>
-    </Stack>
+    </div>
   );
 };

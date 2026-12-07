@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { useState } from "react";
 import { withTitleField } from "../collection-view/collection-view-fields";
 import { countFilterRules } from "../collection-view/collection-view-filter";
@@ -62,7 +61,11 @@ export const ResourceListRenderer = (props: ResourceListRendererProps) => {
         : undefined,
   });
   return (
-    <Stack data-testid="resource-list-renderer" height="full" minH="0" gap="0" bg="bg" overflow="hidden">
+    <div
+      className="pstdio-stack"
+      data-testid="resource-list-renderer"
+      style={{ height: "100%", minHeight: 0, gap: 0, backgroundColor: "var(--ui-background)", overflow: "hidden" }}
+    >
       {props.hideToolbar ? null : (
         <KanbanRendererToolbar
           {...props}
@@ -113,6 +116,6 @@ export const ResourceListRenderer = (props: ResourceListRendererProps) => {
           onSubmit={props.onCreateRow}
         />
       ) : null}
-    </Stack>
+    </div>
   );
 };

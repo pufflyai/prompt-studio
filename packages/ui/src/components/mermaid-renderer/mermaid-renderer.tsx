@@ -103,7 +103,7 @@ export const MermaidRenderer = (props: MermaidRendererProps) => {
   };
 
   return (
-    <Box width="100%">
+    <div style={{ width: "100%" }}>
       <MermaidPreviewContent
         code={code}
         error={error}
@@ -137,6 +137,6 @@ export const MermaidRenderer = (props: MermaidRendererProps) => {
           onZoomChange={setFullscreenZoom}
         />
       </MermaidFullscreen>
-    </Box>
+    </div>
   );
 };

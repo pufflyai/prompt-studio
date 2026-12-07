@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, Stack, Text } from "@chakra-ui/react";
 import { type DragEvent, useEffect, useState } from "react";
 import { EmptyState } from "@/components/primitives/empty-state";
 import {
@@ -100,26 +100,30 @@ export const ColumnFileBrowser = <T extends ColumnFileItem>(props: ColumnFileBro
   }, [activeFileId, firstFolder, hasExternalPath, items, onFolderOpen, selectedPath]);
 
   return (
-    <Stack height="100%" direction="row" gap="0">
+    <div className="pstdio-stack" style={{ height: "100%", flexDirection: "row", gap: 0 }}>
       {columns.map((column, columnIndex) => {
         const allowContextMenu = column.breadcrumb.length > 0 && (Boolean(onDeleteItem) || Boolean(onDownloadFile));
         const parentFolder = column.breadcrumb[column.breadcrumb.length - 1] ?? null;
 
         return (
-          <Stack
-            gap="xs"
-            p="xs"
-            height="100%"
+          <div
+            className="pstdio-stack"
             key={column.breadcrumb.map((item) => item.id).join("/") || "root"}
-            minW="240px"
-            maxW="320px"
-            borderRightWidth="1px"
+            style={{
+              gap: "var(--pstdio-space-md)",
+              padding: "var(--pstdio-space-md)",
+              height: "100%",
+              minWidth: "240px",
+              maxWidth: "320px",
+              borderRightWidth: "1px",
+              borderRightStyle: "solid",
+            }}
           >
-            <HStack justify="flex-end" gap="0">
+            <div className="pstdio-row" style={{ justifyContent: "flex-end", gap: 0 }}>
               <Text textStyle="paragraph/S/regular" color="fg.muted">
                 {column.items.length} item{column.items.length === 1 ? "" : "s"}
               </Text>
-            </HStack>
+            </div>
 
             <Stack
               gap="xs"
@@ -148,7 +152,15 @@ export const ColumnFileBrowser = <T extends ColumnFileItem>(props: ColumnFileBro
               ))}
 
               {column.items.length === 0 ? (
-                <Box borderWidth="1px" borderColor="border.subtle" p="md" height="100%">
+                <div
+                  style={{
+                    borderWidth: "1px",
+                    borderStyle: "solid",
+                    borderColor: "var(--pstdio-border-subtle)",
+                    padding: "var(--pstdio-space-xl)",
+                    height: "100%",
+                  }}
+                >
                   <EmptyState title={emptyLabel} size="sm" textAlign="left" alignItems="flex-start" height="100%">
                     {onUploadClick ? (
                       <Button size="sm" variant="outline" onClick={onUploadClick}>
@@ -156,12 +168,12 @@ export const ColumnFileBrowser = <T extends ColumnFileItem>(props: ColumnFileBro
                       </Button>
                     ) : null}
                   </EmptyState>
-                </Box>
+                </div>
               ) : null}
             </Stack>
-          </Stack>
+          </div>
         );
       })}
-    </Stack>
+    </div>
   );
 };

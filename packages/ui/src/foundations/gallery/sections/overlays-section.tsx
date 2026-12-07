@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Text } from "@chakra-ui/react";
 import { Archive, Copy, FileText, GitBranch, Lock, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { PaletteShortcut } from "@/components/command-palette/palette-shortcut";
@@ -19,7 +19,7 @@ const DeleteModalDemo = () => {
   const [open, setOpen] = useState(false);
 
   return (
-    <Box>
+    <div>
       <Button size="sm" variant="destructive" onClick={() => setOpen(true)}>
         Open delete dialog
       </Button>
@@ -31,7 +31,7 @@ const DeleteModalDemo = () => {
         notificationText="Deleting this pipeline removes all versions. This cannot be undone."
         buttonText="Delete pipeline"
       />
-    </Box>
+    </div>
   );
 };
 
@@ -39,14 +39,14 @@ export const OverlaysSection = () => {
   return (
     <GallerySection title="Overlays & menus" description="Tooltips, menus, context actions, and dialogs.">
       <GalleryCard title="Tooltip & shortcut" names={["Tooltip", "PaletteShortcut"]}>
-        <HStack gap="md" alignItems="center">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xl)", alignItems: "center" }}>
           <Tooltip content="Click to copy this link">
             <Button size="sm" variant="ghost">
               <Copy size={16} />
             </Button>
           </Tooltip>
           <PaletteShortcut binding="Mod+P" />
-        </HStack>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Searchable menu" names={["SearchableMenu"]}>
@@ -55,17 +55,20 @@ export const OverlaysSection = () => {
           items={branchItems}
           searchPlaceholder="Search branches…"
           emptyState={
-            <Box padding="sm">
+            <div style={{ padding: "var(--pstdio-space-lg)" }}>
               <Text textStyle="label/S/regular" color="fg.muted">
                 No branches found
               </Text>
-            </Box>
+            </div>
           }
         />
       </GalleryCard>
 
       <GalleryCard title="Dropdown menu" names={["Menu.Root", "Menu.Content"]}>
-        <Stack gap="sm" alignItems="flex-start" width="100%">
+        <div
+          className="pstdio-stack"
+          style={{ gap: "var(--pstdio-space-lg)", alignItems: "flex-start", width: "100%" }}
+        >
           <Menu.Root defaultOpen positioning={{ placement: "bottom-start" }}>
             <Menu.Trigger asChild>
               <Button variant="outline">Open menu</Button>
@@ -89,25 +92,28 @@ export const OverlaysSection = () => {
               </Menu.Item>
             </Menu.Content>
           </Menu.Root>
-        </Stack>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Popover" names={["Popover.Root", "Popover.Content"]}>
-        <Stack gap="sm" alignItems="flex-start" width="100%">
+        <div
+          className="pstdio-stack"
+          style={{ gap: "var(--pstdio-space-lg)", alignItems: "flex-start", width: "100%" }}
+        >
           <Popover.Root defaultOpen positioning={{ placement: "bottom-start" }}>
             <Popover.Trigger asChild>
               <Button variant="outline">Open popover</Button>
             </Popover.Trigger>
             <Popover.Content position="static" width="220px" p="sm" bg="bg">
-              <Stack gap="2xs">
+              <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
                 <Text textStyle="label/S/medium">Display settings</Text>
                 <Text textStyle="paragraph/S/regular" color="fg.muted">
                   Density, sorting, and visible fields.
                 </Text>
-              </Stack>
+              </div>
             </Popover.Content>
           </Popover.Root>
-        </Stack>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Context menu" names={["ResourceContextMenu"]}>

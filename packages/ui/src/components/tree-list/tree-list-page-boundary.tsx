@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Spinner, Text } from "@chakra-ui/react";
+import { Box, Button, Spinner, Text } from "@chakra-ui/react";
 import { useEffect, useRef } from "react";
 
 export interface TreeListPagination {
@@ -29,14 +29,14 @@ export const TreeListPageBoundary = (props: { pagination: TreeListPagination }) 
     <Box ref={boundary} minH="6" role="status" aria-live="polite">
       {pagination.loading ? <Spinner size="xs" aria-label="Loading more items" /> : null}
       {pagination.error ? (
-        <HStack gap="xs">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
           <Text color="fg.error" textStyle="label/XS">
             {pagination.error}
           </Text>
           <Button variant="ghost" size="xs" onClick={pagination.loadMore}>
             Retry
           </Button>
-        </HStack>
+        </div>
       ) : null}
     </Box>
   );

@@ -159,7 +159,7 @@ function MessagePartsContent(props: MessagePartsProps) {
         const { invocations, nextIndex } = collectToolInvocations(parts, partIndex);
         partIndex = nextIndex;
         nodes.push(
-          <Box key={key} width="full">
+          <div key={key} style={{ width: "100%" }}>
             <RenderToolInvocationTimeline
               invocations={invocations}
               expansionKey={key}
@@ -167,13 +167,13 @@ function MessagePartsContent(props: MessagePartsProps) {
               labeledBlocks
               hideQuestionForms={hideQuestionForms}
             />
-          </Box>,
+          </div>,
         );
         break;
       }
       case "file":
         nodes.push(
-          <Box key={key} width="fit-content">
+          <div key={key} style={{ width: "fit-content" }}>
             <ResourceBadge
               fileName={filePartLabel(part)}
               size="sm"
@@ -181,12 +181,12 @@ function MessagePartsContent(props: MessagePartsProps) {
               icon={filePartThumbnail(part)}
               onSelect={() => openFilePart(part, linkHandler)}
             />
-          </Box>,
+          </div>,
         );
         break;
       case "error":
         nodes.push(
-          <Box key={key} py="2" width="full">
+          <div key={key} style={{ paddingBlock: "calc(var(--ui-spacing) * 2)", width: "100%" }}>
             <AlertMessage
               width="full"
               dismissible={false}
@@ -196,14 +196,14 @@ function MessagePartsContent(props: MessagePartsProps) {
               title={getErrorMessage(part)}
               size="sm"
             />
-          </Box>,
+          </div>,
         );
         break;
       case "token_usage":
         break;
       case "alert":
         nodes.push(
-          <Box key={key} width="full">
+          <div key={key} style={{ width: "100%" }}>
             <AlertMessage
               width={part.status === "error" ? "full" : undefined}
               dismissible={false}
@@ -216,7 +216,7 @@ function MessagePartsContent(props: MessagePartsProps) {
             >
               {part.message}
             </AlertMessage>
-          </Box>,
+          </div>,
         );
         break;
       default:

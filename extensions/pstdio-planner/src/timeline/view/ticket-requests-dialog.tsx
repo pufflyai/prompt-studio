@@ -1,4 +1,4 @@
-import { CloseButton, Dialog, Portal, Text } from "@chakra-ui/react";
+import { CloseButton, Dialog, Portal } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
 import { type ReactNode, useEffect } from "react";
 import type { TimelineRequestScope } from "../commands/request-page";
@@ -90,7 +90,7 @@ export function RequestsDialog(props: RequestsDialogProps) {
             <Dialog.Body>
               <ScrollArea>
                 {loading ? (
-                  <Text>Loading requests…</Text>
+                  <p>Loading requests…</p>
                 ) : (
                   <RequestsPanel row={row} heading={false} pendingOnly={pendingOnly} {...handlers} />
                 )}

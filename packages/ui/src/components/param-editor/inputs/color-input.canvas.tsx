@@ -1,4 +1,4 @@
-import { Box, Container } from "@chakra-ui/react";
+import { Container } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ColorInput } from "./color-input";
 
@@ -15,9 +15,7 @@ export const ClosesOnBlur: Story = {
     return (
       <Container padding="md">
         <ColorInput {...props} />
-        <Box as="button" mt="md">
-          Next field
-        </Box>
+        <button style={{ marginTop: "var(--pstdio-space-xl)" }}>Next field</button>
       </Container>
     );
   },

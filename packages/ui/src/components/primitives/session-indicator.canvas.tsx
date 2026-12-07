@@ -1,4 +1,4 @@
-import { HStack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { SessionIndicator, sessionCompletionStatuses } from "@/components/primitives/session-indicator";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -51,14 +51,14 @@ const Undefined: Story = {
 const AllStatuses: Story = {
   id: "components-feedback-session-indicator--all-statuses",
   render: () => (
-    <HStack gap="md">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xl)" }}>
       {[...sessionCompletionStatuses, undefined].map((status) => (
-        <HStack key={status ?? "undefined"} gap="xs">
+        <div className="pstdio-row" key={status ?? "undefined"} style={{ gap: "var(--pstdio-space-md)" }}>
           <SessionIndicator status={status} />
           <Text textStyle="label/S/regular">{status ?? "undefined"}</Text>
-        </HStack>
+        </div>
       ))}
-    </HStack>
+    </div>
   ),
 };
 

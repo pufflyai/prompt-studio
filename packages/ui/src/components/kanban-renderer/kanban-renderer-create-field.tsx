@@ -1,4 +1,4 @@
-import { Button, Icon, Input, Stack, Text, Textarea, Wrap } from "@chakra-ui/react";
+import { Button, Icon, Input, Text, Textarea, Wrap } from "@chakra-ui/react";
 import { Paperclip } from "lucide-react";
 import { useRef } from "react";
 import { AttachmentChip } from "@/components/overlays/attachment-chip";
@@ -44,7 +44,7 @@ const FilesControl = (props: {
   const files = Array.isArray(value) ? (value as File[]) : [];
 
   return (
-    <Stack gap="2xs" align="start">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", alignItems: "start" }}>
       <input
         ref={input}
         hidden
@@ -76,7 +76,7 @@ const FilesControl = (props: {
           ))}
         </Wrap>
       ) : null}
-    </Stack>
+    </div>
   );
 };
 
@@ -164,7 +164,7 @@ export const CreateFieldControl = (props: CreateFieldControlProps) => {
     return <MarkdownControl disabled={disabled} field={field} value={value} onChange={onChange} />;
 
   return (
-    <Stack gap="2xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
       <Text textStyle="label/S/medium">{`${field.label}${field.required ? " *" : ""}`}</Text>
       {field.description ? (
         <Text textStyle="paragraph/XS/regular" color="fg.muted">
@@ -172,6 +172,6 @@ export const CreateFieldControl = (props: CreateFieldControlProps) => {
         </Text>
       ) : null}
       <FieldInput {...props} />
-    </Stack>
+    </div>
   );
 };

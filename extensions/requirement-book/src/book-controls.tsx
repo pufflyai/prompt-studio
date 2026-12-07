@@ -1,4 +1,4 @@
-import { Button, HStack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import { SearchableMenu } from "@pstdio/ui";
 import { Search } from "lucide-react";
 import type { BookClient } from "./client";
@@ -16,11 +16,24 @@ interface Props {
 export function BookControls(props: Props) {
   const { data, section, heading, client, run, onSearch } = props;
   return (
-    <HStack px="md" py="xs" gap="sm" minW="0" borderBottomWidth="1px" borderColor="border.subtle" flexShrink="0">
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        paddingInline: "var(--pstdio-space-xl)",
+        paddingBlock: "var(--pstdio-space-md)",
+        gap: "var(--pstdio-space-lg)",
+        minWidth: 0,
+        borderBottomWidth: "1px",
+        borderBottomStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+        flexShrink: "0",
+      }}
+    >
       <Text as="h1" textStyle="label/M/medium" minW="0" flex="1" truncate title={heading}>
         {heading}
       </Text>
-      <HStack gap="xs" minW="0">
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)", minWidth: 0 }}>
         <Button size="xs" variant="ghost" aria-label="Search requirements" onClick={onSearch}>
           <Search />
         </Button>
@@ -47,9 +60,9 @@ export function BookControls(props: Props) {
           lazyMount
           trigger={
             <Button size="xs" variant="ghost" aria-label="Book workspace" maxW="160px" minW="0">
-              <Text as="span" truncate>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {data.workspaces.find((item) => item.id === data.workspaceId)?.label ?? "Workspace"}
-              </Text>
+              </span>
             </Button>
           }
           items={data.workspaces.map((item) => ({
@@ -61,7 +74,7 @@ export function BookControls(props: Props) {
           searchPlaceholder="Find a workspace…"
           emptyState="No local workspaces"
         />
-      </HStack>
-    </HStack>
+      </div>
+    </div>
   );
 }

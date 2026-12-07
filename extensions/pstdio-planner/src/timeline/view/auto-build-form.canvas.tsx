@@ -1,4 +1,4 @@
-import { Dialog, HStack, Portal } from "@chakra-ui/react";
+import { Dialog, Portal } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ReactNode } from "react";
 import { autoBuildStoryConfiguration } from "./auto-build.story-fixture";
@@ -14,10 +14,10 @@ function FormPreview(props: { children: ReactNode }) {
         <Dialog.Positioner>
           <Dialog.Content>
             <Dialog.Header>
-              <HStack gap="xs">
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
                 <Dialog.Title>Auto Build</Dialog.Title>
                 <AutoBuildHelp t={(_key, fallback) => fallback ?? _key} />
-              </HStack>
+              </div>
             </Dialog.Header>
             {children}
           </Dialog.Content>

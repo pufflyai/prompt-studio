@@ -22,13 +22,12 @@ export const CollectionViewTab = (props: CollectionViewTabProps) => {
   const target = useDroppable({ id, disabled: !reorderable });
   return (
     <ResourceContextMenu actions={actions} positioning={{ placement: "bottom-start" }}>
-      <Box
-        position="relative"
-        flexShrink="0"
+      <div
         ref={(node: HTMLDivElement | null) => {
           drag.setNodeRef(node);
           target.setNodeRef(node);
         }}
+        style={{ position: "relative", flexShrink: "0" }}
       >
         <Tabs.Context>
           {(tabs) => (
@@ -76,7 +75,7 @@ export const CollectionViewTab = (props: CollectionViewTabProps) => {
             right={dropEdge === "after" ? "0" : undefined}
           />
         ) : null}
-      </Box>
+      </div>
     </ResourceContextMenu>
   );
 };

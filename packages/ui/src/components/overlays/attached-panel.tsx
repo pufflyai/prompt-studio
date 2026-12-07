@@ -27,9 +27,9 @@ export const AttachedPanel = (props: AttachedPanelProps) => {
       {...rest}
     >
       {header}
-      <Flex flex="1" minH={0} direction="column">
+      <div className="pstdio-flex" style={{ flex: "1", minHeight: 0, flexDirection: "column" }}>
         {children}
-      </Flex>
+      </div>
     </Flex>
   );
 };

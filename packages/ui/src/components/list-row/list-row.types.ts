@@ -1,7 +1,6 @@
-import type { chakra, IconProps } from "@chakra-ui/react";
 import type {
-  ComponentPropsWithoutRef,
   ComponentType,
+  HTMLAttributes,
   DragEvent as ReactDragEvent,
   MouseEvent as ReactMouseEvent,
   ReactNode,
@@ -78,12 +77,12 @@ export interface ListRowItem {
   label: ReactNode;
   description?: ReactNode;
   icon?: ReactNode;
-  iconColor?: IconProps["color"];
+  iconColor?: string;
   /** Subdued foreground; the row remains fully interactive. */
   tone?: ListRowTone;
   indicator?: {
     icon: ReactNode;
-    color?: IconProps["color"];
+    color?: string;
     tooltip?: string | null;
   };
   /** Custom content rendered on the right, before any hover actions. Use for Kbd shortcuts, counts, or badges. */
@@ -109,7 +108,7 @@ export interface ListRowItem {
   children?: ListRowItem[];
 }
 
-type ListRowRootProps = ComponentPropsWithoutRef<typeof chakra.div>;
+type ListRowRootProps = HTMLAttributes<HTMLElement>;
 
 /** Props for the row surface used by lists, trees, menus, and dense navigation UIs. */
 export interface ListRowProps
@@ -129,6 +128,16 @@ export interface ListRowProps
       | "onKeyDown"
       | keyof ListRowItem
     > {
+  /** @deprecated Pass a CSS flex value in style. */
+  flex?: string | number;
+  /** @deprecated Pass a CSS min-width in style. */
+  minW?: string | number;
+  /** @deprecated Pass a CSS min-height in style. */
+  minH?: string | number;
+  /** @deprecated Pass a CSS border width in style. */
+  borderBottomWidth?: string | number;
+  /** @deprecated Pass a CSS border color in style. */
+  borderColor?: string;
   depth?: number;
   /** Applies selected styling without owning selection state. */
   isSelected?: boolean;
@@ -141,8 +150,8 @@ export interface ListRowProps
   /** Shows context-menu actions from an inline trigger in addition to right-click access. */
   showContextMenuTrigger?: boolean;
   variant?: ListRowVariant;
-  selectedBg?: ListRowRootProps["bg"];
-  hoverBg?: ListRowRootProps["bg"];
+  selectedBg?: string;
+  hoverBg?: string;
   /** Wrap content into a single child element. Used for `<Menu.Item asChild><ListRow asChild>…</ListRow></Menu.Item>` and link components. */
   asChild?: boolean;
   onToggleExpand?: () => void;
@@ -161,6 +170,4 @@ export interface RowContentProps {
   isExpanded: boolean;
   showChevron: boolean;
   isDisabled: boolean;
-  variant: ListRowVariant;
-  tone: ListRowTone;
 }

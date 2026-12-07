@@ -69,7 +69,7 @@ export const SearchModalContent = (props: SearchModalContentProps) => {
   return (
     <>
       {(title || showSearch || showCloseButton) && (
-        <header className="search-modal-header">
+        <header className="pstdio-search-header search-modal-header">
           {title && <h2 className={showSearch ? "search-modal-title-hidden" : undefined}>{title}</h2>}
           {showSearch && (
             <InputGroup className="search-modal-input">
@@ -99,7 +99,7 @@ export const SearchModalContent = (props: SearchModalContentProps) => {
       </div>
       {hasFooterStart || hasFooterEnd ? (
         <footer
-          className="search-modal-footer"
+          className="pstdio-search-footer search-modal-footer"
           style={{ justifyContent: footerJustifyContent(hasFooterStart, hasFooterEnd) }}
         >
           {hasFooterStart ? <div style={{ minWidth: 0 }}>{footerStart}</div> : null}

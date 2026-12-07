@@ -72,7 +72,7 @@ export function PlanGraph(props: PlanViewProps) {
   const canvasHeight = Math.max(box.height, height / zoom - trackHeaderHeight);
 
   return (
-    <Box h="full" minH="0" minW="0" position="relative">
+    <div style={{ height: "100%", minHeight: 0, minWidth: 0, position: "relative" }}>
       <Box
         ref={ref}
         data-timeline-viewport
@@ -126,6 +126,6 @@ export function PlanGraph(props: PlanViewProps) {
         </Box>
       </Box>
       <ZoomControls zoom={zoom} onChange={change} />
-    </Box>
+    </div>
   );
 }

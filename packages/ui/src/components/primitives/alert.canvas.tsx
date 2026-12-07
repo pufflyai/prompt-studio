@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Link, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Link } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -44,7 +44,7 @@ const AlertActionsPreview = () => {
   const [requested, setRequested] = useState<string[]>([]);
   const [expanded, setExpanded] = useState<string[]>([]);
   return (
-    <Stack gap="sm" width="lg" maxW="full">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)", width: "32rem", maxWidth: "100%" }}>
       <Button
         alignSelf="flex-start"
         size="xs"
@@ -73,14 +73,14 @@ const AlertActionsPreview = () => {
               </>
             }
           >
-            <Stack gap="2xs">
-              <Text>{example.message}</Text>
-              {requested.includes(example.status) && <Text>Action requested</Text>}
-              {expanded.includes(example.status) && <Text>Your work is saved. You can keep using the workspace.</Text>}
-            </Stack>
+            <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+              <p>{example.message}</p>
+              {requested.includes(example.status) && <p>Action requested</p>}
+              {expanded.includes(example.status) && <p>Your work is saved. You can keep using the workspace.</p>}
+            </div>
           </AlertMessage>
         ))}
-    </Stack>
+    </div>
   );
 };
 const Actions: Story = {
@@ -90,40 +90,36 @@ const Actions: Story = {
 const Statuses: Story = {
   id: "primitives-alertmessage--statuses",
   render: () => (
-    <Stack gap="sm">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
       <AlertMessage status="info" title="Pipeline saved" />
       <AlertMessage status="success" title="Workspace ready">
         Everything is configured and ready to go.
       </AlertMessage>
       <AlertMessage status="warning" title="Merge conflicts detected" />
       <AlertMessage status="error" title="Hook failed" />
-    </Stack>
+    </div>
   ),
 };
 const Links: Story = {
   render: () => (
-    <Stack width="sm" maxW="full" gap="sm">
+    <div className="pstdio-stack" style={{ width: "24rem", maxWidth: "100%", gap: "var(--pstdio-space-lg)" }}>
       <AlertMessage status="error" title="Setup failed. See “https://example.com/setup”.">
-        <Stack gap="xs">
-          <Text>
-            Open (http://localhost:3000/status?check=setup#result), or read https://example.com/guide_(setup).
-          </Text>
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+          <p>Open (http://localhost:3000/status?check=setup#result), or read https://example.com/guide_(setup).</p>
           <ul>
             <li>{"Open <https://example.com/callback?token=alpha!> to finish setup."}</li>
           </ul>
-          <Text>{"See https://example.com/docs/O'Reilly or 'https://example.com/O'Reilly?token=alpha!'."}</Text>
-          <Text>
-            {"Open 'https://example.com/verify!'—then return here. See https://example.com/status' for details."}
-          </Text>
-          <Text>{"Compare 'https://example.com/one':'https://example.com/two'…then continue."}</Text>
-          <Text>Unsupported link: javascript:alert(1)</Text>
+          <p>{"See https://example.com/docs/O'Reilly or 'https://example.com/O'Reilly?token=alpha!'."}</p>
+          <p>{"Open 'https://example.com/verify!'—then return here. See https://example.com/status' for details."}</p>
+          <p>{"Compare 'https://example.com/one':'https://example.com/two'…then continue."}</p>
+          <p>Unsupported link: javascript:alert(1)</p>
           <Link href="https://example.com/account">Account settings</Link>
-        </Stack>
+        </div>
       </AlertMessage>
       <AlertMessage status="warning" title="Update available">
         {`Open https://example.com/releases/${"notices-".repeat(24)}details for details.`}
       </AlertMessage>
-    </Stack>
+    </div>
   ),
 };
 const NarrowActions: Story = {
@@ -151,13 +147,13 @@ const WarningActions: Story = {
   id: "primitives-alertmessage--warning-actions",
   render: () => (
     <AlertMessage status="warning" title="No connection available">
-      <Stack gap="xs">
-        <Text>Review the connection settings, then check again.</Text>
-        <Flex gap="xs" wrap="wrap">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+        <p>Review the connection settings, then check again.</p>
+        <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
           <Button variant="outline">Review settings</Button>
           <Button variant="outline">Check again</Button>
-        </Flex>
-      </Stack>
+        </div>
+      </div>
     </AlertMessage>
   ),
 };
@@ -165,7 +161,7 @@ const WarningActions: Story = {
 const Recoverable: Story = {
   id: "primitives-alertmessage--recoverable",
   render: () => (
-    <Stack gap="sm">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
       <AlertMessage
         status="error"
         title="Could not load conversation"
@@ -177,13 +173,13 @@ const Recoverable: Story = {
       <AlertMessage status="error" title="Could not load conversation" onClose={() => {}}>
         This session no longer exists.
       </AlertMessage>
-    </Stack>
+    </div>
   ),
 };
 const LongContent: Story = {
   id: "primitives-alertmessage--long-content",
   render: () => (
-    <Box width="sm" maxW="full">
+    <div style={{ width: "24rem", maxWidth: "100%" }}>
       <AlertMessage
         status="error"
         role="alert"
@@ -193,7 +189,7 @@ const LongContent: Story = {
       >
         {`Unable to load /${"unbroken-resource-path".repeat(30)}.`}
       </AlertMessage>
-    </Box>
+    </div>
   ),
 };
 const VariableContentPreview = (props: { titleOnly?: boolean; constrained?: boolean }) => {
@@ -204,10 +200,18 @@ const VariableContentPreview = (props: { titleOnly?: boolean; constrained?: bool
     "\n",
   );
   return (
-    <Stack width="sm" maxW="full" height={constrained ? "48" : undefined} minH="0">
+    <div
+      className="pstdio-stack"
+      style={{
+        width: "24rem",
+        maxWidth: "100%",
+        height: constrained ? "calc(var(--ui-spacing) * 48)" : undefined,
+        minHeight: 0,
+      }}
+    >
       {dismissed ? (
         <>
-          <Text>Dismissed</Text>
+          <p>Dismissed</p>
           <Button
             onClick={() => {
               setDismissed(false);
@@ -226,14 +230,14 @@ const VariableContentPreview = (props: { titleOnly?: boolean; constrained?: bool
           endElement={<Button onClick={() => setRequested(true)}>{requested ? "Requested" : "Retry"}</Button>}
         >
           {titleOnly ? null : (
-            <Box as="pre">
+            <pre>
               {details}
               {requested ? "\nRetry requested" : ""}
-            </Box>
+            </pre>
           )}
         </AlertMessage>
       )}
-    </Stack>
+    </div>
   );
 };
 const VariableContent: Story = {
@@ -253,7 +257,7 @@ const RetryFailurePreview = () => {
   const [failure, setFailure] = useState("Git is unavailable.");
   const [retrying, setRetrying] = useState(false);
   return (
-    <Stack width="sm" maxW="full">
+    <div className="pstdio-stack" style={{ width: "24rem", maxWidth: "100%" }}>
       <Button
         disabled={!retrying}
         onClick={() => {
@@ -272,12 +276,12 @@ const RetryFailurePreview = () => {
           </Button>
         }
       >
-        <Stack>
-          <Text>Fix the issue and try again.</Text>
-          <Text>{failure}</Text>
-        </Stack>
+        <div className="pstdio-stack">
+          <p>Fix the issue and try again.</p>
+          <p>{failure}</p>
+        </div>
       </AlertMessage>
-    </Stack>
+    </div>
   );
 };
 const RetryFailure: Story = {
@@ -288,21 +292,21 @@ const RetryFailure: Story = {
 const PageScrolling: Story = {
   id: "primitives-alertmessage--page-scrolling",
   render: () => (
-    <Box height="96" width="lg" maxW="full">
+    <div style={{ height: "calc(var(--ui-spacing) * 96)", width: "32rem", maxWidth: "100%" }}>
       <ScrollArea viewportProps={{ "aria-label": "Article", role: "region" }}>
-        <Stack gap="md" p="sm">
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-lg)" }}>
           <AlertMessage status="info" title="Preview notice">
             Keep reading by scrolling over this notice.
           </AlertMessage>
           <AlertMessage status="info" title="Import details" maxH="40">
             {Array.from({ length: 30 }, (_, index) => `Imported document ${index + 1}.`).join("\n")}
           </AlertMessage>
-          <Box minH="96">
-            <Text>Continue reading the article.</Text>
-          </Box>
-        </Stack>
+          <div style={{ minHeight: "calc(var(--ui-spacing) * 96)" }}>
+            <p>Continue reading the article.</p>
+          </div>
+        </div>
       </ScrollArea>
-    </Box>
+    </div>
   ),
 };
 

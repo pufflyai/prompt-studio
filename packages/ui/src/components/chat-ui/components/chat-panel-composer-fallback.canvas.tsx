@@ -1,4 +1,4 @@
-import { Box, Button, Input, Stack } from "@chakra-ui/react";
+import { Button, Input } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { AlertMessage } from "@/components/primitives/alert";
@@ -8,11 +8,11 @@ const ComposerFallbackStory = (props: ChatPanelProps) => {
   const [unavailable, setUnavailable] = useState(true);
   const [draft, setDraft] = useState("Keep this unsent draft.");
   return (
-    <Stack h="lg">
+    <div className="pstdio-stack" style={{ height: "32rem" }}>
       <Button size="sm" onClick={() => setUnavailable((value) => !value)}>
         Toggle messaging availability
       </Button>
-      <Box flex="1" minH="0">
+      <div style={{ flex: "1", minHeight: 0 }}>
         <ChatPanel
           {...props}
           chatInputDefaultValue={draft}
@@ -22,8 +22,8 @@ const ComposerFallbackStory = (props: ChatPanelProps) => {
           }
           submitDisabled={unavailable || props.submitDisabled}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 const meta = {

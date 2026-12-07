@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { FileText, Folder } from "lucide-react";
 import { useState } from "react";
@@ -54,7 +54,10 @@ const MovableFilesStory = () => {
     },
   ];
   return (
-    <Stack maxW="20rem" h="16rem" borderWidth="1px" gap="0">
+    <div
+      className="pstdio-stack"
+      style={{ maxWidth: "20rem", height: "16rem", borderWidth: "1px", borderStyle: "solid", gap: 0 }}
+    >
       <Text p="xs" textStyle="label/S/regular" color="fg.muted">
         Drag README.md or src onto docs or the empty tree background.
       </Text>
@@ -68,7 +71,7 @@ const MovableFilesStory = () => {
           else setFileParent(parent);
         }}
       />
-    </Stack>
+    </div>
   );
 };
 export const MovableFiles: Story = {

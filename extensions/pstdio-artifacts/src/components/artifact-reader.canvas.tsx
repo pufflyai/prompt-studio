@@ -1,5 +1,5 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { weeklyActivityHtml } from "../../examples/weekly-activity";
 import { ArtifactReader } from "./artifact-reader";
@@ -47,14 +47,14 @@ const InteractiveReader = () => {
     : [exampleArtifact];
   const selected = revisions.find((revision) => revision.id === selectedId) ?? revisions[0]!;
   return (
-    <Stack height="full" minHeight="0" gap="0">
-      <Button alignSelf="start" onClick={() => setManyVersions((value) => !value)}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>
+      <Button style={{ alignSelf: "start" }} onClick={() => setManyVersions((value) => !value)}>
         {manyVersions ? "Show one version" : "Show many versions"}
       </Button>
-      <Box flex="1" minHeight="0" minWidth="0">
+      <div style={{ flex: "1", minHeight: 0, minWidth: 0 }}>
         <ArtifactReader content={{ ...content, ...selected }} revisions={revisions} onSelect={setSelectedId} />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 export const Interactive: Story = {
@@ -71,9 +71,9 @@ export const NarrowHeader: Story = {
   id: "extensions-artifacts-reader--narrow-header",
   decorators: [
     (Story) => (
-      <Box width="xs" height="full" data-testid="narrow-reader">
+      <div data-testid="narrow-reader" style={{ width: "20rem", height: "100%" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: { content: { ...content, label: "A longer label for the current version" } },

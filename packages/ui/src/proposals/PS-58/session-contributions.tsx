@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, Button, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
 import { Cat, GitBranch, Paperclip } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { AttachmentList } from "../../components/chat-ui/components/attachment-list";
@@ -21,14 +21,22 @@ interface ContributionProps {
 }
 
 const Point = (props: { name: string; shape: string; visible: boolean; children: ReactNode }) => (
-  <Stack gap="2xs" minW="0" border={props.visible ? "accent" : undefined} p={props.visible ? "2xs" : "0"}>
+  <div
+    className="pstdio-stack"
+    style={{
+      gap: "var(--pstdio-space-xs)",
+      minWidth: 0,
+      border: props.visible ? "accent" : undefined,
+      padding: props.visible ? "var(--pstdio-space-xs)" : 0,
+    }}
+  >
     {props.visible && (
       <Text textStyle="label/XS/regular" color="fg.muted">
         {props.name} · {props.shape}
       </Text>
     )}
     {props.children}
-  </Stack>
+  </div>
 );
 
 const petProgress = (time: number, reducedMotion: boolean) => {
@@ -52,12 +60,12 @@ export const SessionContributions = (props: ContributionProps) => {
 
   return (
     <Stack p="md" gap="md" width="full" maxW={narrow ? "sm" : "3xl"}>
-      <Stack gap="xs">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
         <Text textStyle="label/L/medium">Session contribution points</Text>
         <Text textStyle="label/S/regular" color="fg.muted">
           Prototype only. Toggle contributions in Frame editor while typing; use Play to move the pet.
         </Text>
-        <HStack flexWrap="wrap" gap="xs">
+        <div className="pstdio-row" style={{ flexWrap: "wrap", gap: "var(--pstdio-space-md)" }}>
           <Button
             size="xs"
             variant="outline"
@@ -68,8 +76,8 @@ export const SessionContributions = (props: ContributionProps) => {
           <Text textStyle="label/XS/regular" color="fg.muted">
             {saved ? "Saved session · workspace fixed" : "New session · workspace selectable"}
           </Text>
-        </HStack>
-      </Stack>
+        </div>
+      </div>
 
       <Stack css={styles.root}>
         {pet && (
@@ -86,7 +94,7 @@ export const SessionContributions = (props: ContributionProps) => {
         )}
 
         <Box className="ps-chat-composer__workspace" css={styles.workspace}>
-          <Box display={workspaces ? undefined : "none"}>
+          <div style={{ display: workspaces ? undefined : "none" }}>
             <Point name="chat.workspace.content" shape="full-width block" visible={showBounds}>
               <ChatWorkspaceHub
                 workspaceControl={
@@ -99,7 +107,9 @@ export const SessionContributions = (props: ContributionProps) => {
                     }
                   >
                     <GitBranch size={14} />
-                    <Text truncate>{saved ? "feature/saved-session" : workspace}</Text>
+                    <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {saved ? "feature/saved-session" : workspace}
+                    </p>
                   </Button>
                 }
                 additions={27}
@@ -121,7 +131,7 @@ export const SessionContributions = (props: ContributionProps) => {
                 }
               />
             </Point>
-          </Box>
+          </div>
 
           <ChatInput
             defaultState={createSerializedPromptState(text)}
@@ -149,7 +159,10 @@ export const SessionContributions = (props: ContributionProps) => {
             }
             actions={
               harness ? (
-                <HStack gap="2xs" border={showBounds ? "accent" : undefined}>
+                <div
+                  className="pstdio-row"
+                  style={{ gap: "var(--pstdio-space-xs)", border: showBounds ? "accent" : undefined }}
+                >
                   {showBounds && (
                     <Text textStyle="label/XS/regular" color="fg.muted">
                       chat.input.harness · inline row
@@ -165,29 +178,35 @@ export const SessionContributions = (props: ContributionProps) => {
                   >
                     Permissions
                   </Button>
-                </HStack>
+                </div>
               ) : undefined
             }
           />
 
-          <Box display={footer ? undefined : "none"}>
+          <div style={{ display: footer ? undefined : "none" }}>
             <Point name="chat.workspace.bottom" shape="full-width footer block" visible={showBounds}>
-              <HStack p="xs" justify="space-between" flexWrap="wrap">
+              <div
+                className="pstdio-row"
+                style={{ padding: "var(--pstdio-space-md)", justifyContent: "space-between", flexWrap: "wrap" }}
+              >
                 <Text textStyle="label/S/regular">PS-58 · In progress</Text>
                 <Button size="xs" variant="ghost" onClick={() => setReceipt("Open linked ticket (local preview)")}>
                   Open ticket
                 </Button>
-              </HStack>
-              <HStack p="xs" justify="space-between" flexWrap="wrap">
+              </div>
+              <div
+                className="pstdio-row"
+                style={{ padding: "var(--pstdio-space-md)", justifyContent: "space-between", flexWrap: "wrap" }}
+              >
                 <Text textStyle="label/XS/regular" color="fg.muted">
                   Another extension · review checklist
                 </Text>
                 <Button size="xs" variant="ghost" onClick={() => setReceipt("Checklist updated (local preview)")}>
                   Mark reviewed
                 </Button>
-              </HStack>
+              </div>
             </Point>
-          </Box>
+          </div>
         </Box>
       </Stack>
 

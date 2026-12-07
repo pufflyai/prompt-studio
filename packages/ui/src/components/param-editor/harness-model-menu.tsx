@@ -1,4 +1,4 @@
-import { Box, Button, Icon, Text } from "@chakra-ui/react";
+import { Button, Icon, Text } from "@chakra-ui/react";
 import { ChevronDown, Cpu, TerminalIcon } from "lucide-react";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { ListRow } from "../list-row/list-row";
@@ -127,7 +127,7 @@ const renderMenuTriggerButton = (props: MenuTriggerButtonProps) => {
       <ChevronDown size={14} />
     </Button>
   );
-  return disabled ? <Box minW="0">{button}</Box> : button;
+  return disabled ? <div style={{ minWidth: 0 }}>{button}</div> : button;
 };
 
 export const HarnessModelMenu = (props: HarnessModelMenuProps) => {

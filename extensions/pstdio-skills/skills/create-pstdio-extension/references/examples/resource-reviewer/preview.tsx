@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Text } from "@chakra-ui/react";
 import { createWebviewClient, type GuestHost, type PropsStore, type ResourceRef } from "@pstdio/sdk/extensions";
 import { Header, ScrollArea } from "@pstdio/ui";
 import { useState, useSyncExternalStore } from "react";
@@ -35,9 +35,25 @@ const ReviewPreview = (props: ReviewPreviewProps) => {
     }
   };
   return (
-    <Flex direction="column" h="full" minH="0" minW="0" overflow="hidden">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: 0,
+        minWidth: 0,
+        overflow: "hidden",
+      }}
+    >
       <ScrollArea flex="1" minH="0" minW="0" viewportProps={{ "aria-label": "Review preview" }}>
-        <Stack p="lg" gap="md">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            padding: "var(--pstdio-space-2xl)",
+            gap: "var(--pstdio-space-xl)",
+          }}
+        >
           {error || saveError ? (
             <Text role="alert" color="fg.error">
               {error ?? saveError}
@@ -48,7 +64,7 @@ const ReviewPreview = (props: ReviewPreviewProps) => {
               <Text textStyle="heading/M">{settings.heading}</Text>
               <Text textStyle="paragraph/M/regular">{getItem(id).description}</Text>
               {settings.showDetails ? (
-                <Stack gap="sm">
+                <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
                   {["Purpose", "Inputs", "Output", "Review", "Ownership", "Next steps"].map((section) => (
                     <Box key={section} layerStyle="panel" p="md">
                       <Text textStyle="label/M/medium">{section}</Text>
@@ -58,27 +74,27 @@ const ReviewPreview = (props: ReviewPreviewProps) => {
                       </Text>
                     </Box>
                   ))}
-                </Stack>
+                </div>
               ) : null}
             </>
           ) : (
             <Text role="status">Loading preview…</Text>
           )}
-        </Stack>
+        </div>
       </ScrollArea>
       <Header flexShrink="0" borderTopWidth="1px" borderColor="border.subtle" px="sm">
         <Button size="sm" variant="ghost" disabled={saving || !settings} onClick={() => void reset()}>
           Reset settings
         </Button>
       </Header>
-    </Flex>
+    </div>
   );
 };
 
 export const PreviewRoot = (props: PreviewRootProps) => {
   const { host, propsStore } = props;
   const { resource } = useSyncExternalStore(propsStore.subscribe, propsStore.get, propsStore.get);
-  if (!resource) return <Text p="md">Select a review item.</Text>;
+  if (!resource) return <p style={{ padding: "var(--pstdio-space-xl)" }}>Select a review item.</p>;
   // Rebinding a single-instance view resets transient UI state, not saved settings.
   return <ReviewPreview key={resource.id} host={host} id={resource.id} />;
 };

@@ -1,4 +1,4 @@
-import { Badge, Box, HStack, Icon, Spinner, Text } from "@chakra-ui/react";
+import { Badge, Box, Icon, Spinner, Text } from "@chakra-ui/react";
 import { ChevronDown, CloudIcon, FolderIcon, GitBranchIcon } from "lucide-react";
 import type { MouseEvent } from "react";
 import { type SessionCompletionStatus, SessionIndicator } from "@/components/primitives/session-indicator";
@@ -124,7 +124,10 @@ const WorkspaceTypeIndicator = (props: {
   const displayLabel = label ?? shorthand;
 
   return (
-    <HStack as="span" gap="2xs" alignItems="center" color="fg.muted" minW="0">
+    <span
+      className="pstdio-row"
+      style={{ gap: "var(--pstdio-space-xs)", alignItems: "center", color: "var(--ui-muted-foreground)", minWidth: 0 }}
+    >
       <Icon as={WorkspaceTypeIcon} boxSize="3.5" flexShrink={0} aria-label={workspaceTypeLabel} />
       {initializing ? <Spinner size="xs" color="fg.muted" /> : null}
       {displayLabel ? (
@@ -132,7 +135,7 @@ const WorkspaceTypeIndicator = (props: {
           {displayLabel}
         </Text>
       ) : null}
-    </HStack>
+    </span>
   );
 };
 
@@ -166,14 +169,14 @@ const WorkspaceDiffTotals = (props: { diffAdditions?: number; diffDeletions?: nu
   }
 
   return (
-    <HStack as="span" gap="3xs" flexShrink={0}>
+    <span className="pstdio-row" style={{ gap: "var(--pstdio-space-2xs)", flexShrink: "0" }}>
       <Text as="span" textStyle="label/XS/medium" color="fg.success">
         +{diffAdditions}
       </Text>
       <Text as="span" textStyle="label/XS/medium" color="fg.error">
         -{diffDeletions}
       </Text>
-    </HStack>
+    </span>
   );
 };
 

@@ -1,4 +1,4 @@
-import { Button, CloseButton, HStack, Stack } from "@chakra-ui/react";
+import { Button, CloseButton } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, getIconComponent, ScrollArea } from "@pstdio/ui";
 import { KanbanRendererList } from "@pstdio/ui/kanban-renderer";
 import { ParamEditor } from "@pstdio/ui/param-editor";
@@ -80,14 +80,14 @@ const DeviceMenuPreview = (props: { initial?: "create" }) => {
               </ScrollArea>
             </Dialog.Body>
             <Dialog.Footer>
-              <HStack gap="2">
+              <div style={{ display: "flex", alignItems: "center", gap: "calc(var(--ui-spacing) * 2)" }}>
                 <Button size="sm" variant="ghost" onClick={close}>
                   Cancel
                 </Button>
                 <Button size="sm" variant="primary" onClick={close}>
                   <Plus /> Create workspace
                 </Button>
-              </HStack>
+              </div>
             </Dialog.Footer>
           </Dialog.Content>
         </Dialog.Positioner>
@@ -98,7 +98,7 @@ const DeviceMenuPreview = (props: { initial?: "create" }) => {
 export const DeviceContextMenu = () => <DeviceMenuPreview />;
 export const CreateWorkspaceModal = () => <DeviceMenuPreview initial="create" />;
 export const ChangesWithoutOptions = () => (
-  <Stack h="full">
+  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md, 0.5rem)", height: "100%" }}>
     <WorktreeChanges />
-  </Stack>
+  </div>
 );

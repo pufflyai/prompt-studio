@@ -1,4 +1,4 @@
-import { Button, Input, Stack } from "@chakra-ui/react";
+import { Button, Input } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useRef, useState } from "react";
 import { Header } from "../layout/header";
@@ -42,13 +42,13 @@ const DeferredFocusFixture = () => {
   // Parent effects run after Terminal requests focus and before its deferred construction.
   useEffect(() => next.current?.focus(), []);
   return (
-    <Stack>
+    <div className="pstdio-stack">
       <Input ref={next} aria-label="Next control" />
       <Button onClick={() => setGeneration(generation + 1)}>Open another terminal</Button>
       <TerminalFrame>
         <Terminal key={generation} bridge={bridge} />
       </TerminalFrame>
-    </Stack>
+    </div>
   );
 };
 export const DeferredFocusRespectsNewChoice: Story = {
@@ -68,7 +68,7 @@ const PopupRestoreFocusFixture = () => {
     setMenuClosed(true);
   }, [open]);
   return (
-    <Stack>
+    <div className="pstdio-stack">
       <Header tabIndex={0}>
         <Button ref={trigger} aria-haspopup="menu" aria-controls="terminal-actions">
           Row actions
@@ -86,7 +86,7 @@ const PopupRestoreFocusFixture = () => {
           <Terminal bridge={bridge} />
         </TerminalFrame>
       ) : null}
-    </Stack>
+    </div>
   );
 };
 export const DeferredFocusIgnoresPopupRestore: Story = {
@@ -97,7 +97,7 @@ const LateMountFocusFixture = () => {
   const [bridge] = useState(() => createScriptedTerminalBridge({ initial: [{ data: "Late terminal ready\r\n" }] }));
   const [mounted, setMounted] = useState(false);
   return (
-    <Stack>
+    <div className="pstdio-stack">
       <div role="menu" aria-label="Existing tab actions">
         <Button role="menuitem" onClick={() => setMounted(true)}>
           Finish pending terminal load
@@ -111,7 +111,7 @@ const LateMountFocusFixture = () => {
           <Terminal bridge={bridge} />
         </TerminalFrame>
       ) : null}
-    </Stack>
+    </div>
   );
 };
 export const LateMountPreservesMenuFocus: Story = {
@@ -122,7 +122,7 @@ const RestoredPanelFocusFixture = () => {
   const [bridge] = useState(() => createScriptedTerminalBridge({ initial: [{ data: "Restored terminal ready\r\n" }] }));
   const [restored, setRestored] = useState(false);
   return (
-    <Stack>
+    <div className="pstdio-stack">
       <ResourceContextMenu actions={[{ key: "move-right", label: "Move panel to right" }]}>
         <Header aria-label="Side panel header" tabIndex={0} onFocus={() => setRestored(true)}>
           Side panel
@@ -133,7 +133,7 @@ const RestoredPanelFocusFixture = () => {
           <Terminal bridge={bridge} />
         </TerminalFrame>
       ) : null}
-    </Stack>
+    </div>
   );
 };
 export const LateMountPreservesPanelHeaderFocus: Story = {

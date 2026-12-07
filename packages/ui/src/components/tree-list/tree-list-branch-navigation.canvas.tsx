@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { TreeList } from "./tree-list";
@@ -7,7 +7,7 @@ const NavigableBranch = () => {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [opened, setOpened] = useState("Nothing open");
   return (
-    <Stack>
+    <div className="pstdio-stack">
       <TreeList
         sections={[
           {
@@ -30,7 +30,7 @@ const NavigableBranch = () => {
         onNavigate={({ node }) => setOpened(String(node.label))}
       />
       <Text role="status">{opened}</Text>
-    </Stack>
+    </div>
   );
 };
 const meta = {

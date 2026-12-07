@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, Play, Signal } from "lucide-react";
 import { useState } from "react";
@@ -150,9 +149,9 @@ export const LargeList: Story = {
   args: { items: largeItems },
   decorators: [
     (Story) => (
-      <Box height="600px" display="flex" flexDirection="column">
+      <div style={{ height: "600px", display: "flex", flexDirection: "column" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };

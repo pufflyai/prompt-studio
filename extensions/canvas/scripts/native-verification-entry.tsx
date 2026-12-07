@@ -1,4 +1,4 @@
-import { Box, Button } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasBuildManifest } from "@pstdio/canvas";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { Component, type ReactNode, useState } from "react";
@@ -99,16 +99,16 @@ const Harness = () => {
       <CanvasThemeContext value={{ id: dark ? "pstdio-dark" : "pstdio-light", mode: dark ? "dark" : "light" }}>
         <CanvasThemeProvider>
           <FrameLoaderContext value={load}>
-            <Box w="full" h="100vh" display="flex" flexDirection="column">
+            <div style={{ width: "100%", height: "100vh", display: "flex", flexDirection: "column" }}>
               <Button size="xs" onClick={() => setDark(!dark)}>
                 Switch verification theme
               </Button>
-              <Box flex="1" minH="0">
+              <div style={{ flex: "1", minHeight: 0 }}>
                 <Boundary>
                   <CanvasStage canvas={canvas} runtime={runtime} />
                 </Boundary>
-              </Box>
-            </Box>
+              </div>
+            </div>
           </FrameLoaderContext>
         </CanvasThemeProvider>
       </CanvasThemeContext>

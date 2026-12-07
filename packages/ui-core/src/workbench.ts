@@ -1,5 +1,11 @@
 export { IconButton } from "./components/icon-button";
+export { NavigationBackButton } from "./components/navigation-back-button";
 export { NavigationTrack } from "./components/navigation-track";
+export {
+  hasDraggedTreeNode,
+  readDraggedTreeNodeId,
+  writeDraggedTreeNodeId,
+} from "./components/tree-drag-transfer";
 export type { WorkbenchDock } from "./recipes/workbench/dock-layout";
 export type { DockPosition, WorkbenchRegionId } from "./recipes/workbench/docking";
 export { WorkbenchLiveView, WorkbenchViewOutlet, WorkbenchViews } from "./recipes/workbench/live-view";

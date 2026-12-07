@@ -1,4 +1,4 @@
-import { HStack, Input, Stack, Textarea } from "@chakra-ui/react";
+import { Input, Textarea } from "@chakra-ui/react";
 import { Checkbox } from "@/components/primitives/checkbox";
 import { NumberInputField, NumberInputRoot } from "@/components/primitives/number-input";
 import { Radio, RadioGroup } from "@/components/primitives/radio";
@@ -18,11 +18,11 @@ export const InputsSection = () => {
 
       <GalleryCard title="Radio group" names={["RadioGroup", "Radio"]}>
         <RadioGroup defaultValue="typescript">
-          <Stack gap="sm">
+          <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
             <Radio value="typescript">TypeScript</Radio>
             <Radio value="python">Python</Radio>
             <Radio value="go">Go</Radio>
-          </Stack>
+          </div>
         </RadioGroup>
       </GalleryCard>
 
@@ -31,22 +31,22 @@ export const InputsSection = () => {
       </GalleryCard>
 
       <GalleryCard title="Text inputs" names={["Input", "Textarea"]}>
-        <Stack gap="sm" width="100%">
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)", width: "100%" }}>
           {inputSizes.map((size) => (
             <Input key={size} size={size} placeholder={`${size} input`} />
           ))}
           <Textarea placeholder="Notes" minHeight="80px" />
-        </Stack>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Number input" names={["NumberInputRoot", "NumberInputField"]}>
-        <HStack gap="sm" flexWrap="wrap" alignItems="center">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap", alignItems: "center" }}>
           {inputSizes.map((size) => (
             <NumberInputRoot key={size} min={0} max={100} step={1} defaultValue="50" size={size} width="120px">
               <NumberInputField />
             </NumberInputRoot>
           ))}
-        </HStack>
+        </div>
       </GalleryCard>
     </GallerySection>
   );

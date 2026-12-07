@@ -103,7 +103,7 @@ export const KanbanRendererContent = (props: KanbanRendererContentProps) => {
     return (
       <>
         {filterMessage}
-        <Box flex="1" minH="0">
+        <div style={{ flex: "1", minHeight: 0 }}>
           {boardColumns.length > 0 ? (
             <KanbanRendererBoard
               onLoadMore={props.onLoadMore}
@@ -126,7 +126,7 @@ export const KanbanRendererContent = (props: KanbanRendererContentProps) => {
               height="100%"
             />
           ) : null}
-        </Box>
+        </div>
       </>
     );
   }

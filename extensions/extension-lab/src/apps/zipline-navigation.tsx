@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, IconButton, Text } from "@chakra-ui/react";
 import { ExampleIcon } from "../icon";
 
 const workspaceItems = [
@@ -15,8 +15,18 @@ const railItems = [
 ];
 
 export const ZiplineRail = () => (
-  <Stack h="full" py="sm" align="center" justify="space-between">
-    <Stack align="center" gap="sm">
+  <div
+    style={{
+      display: "flex",
+      flexDirection: "column",
+      gap: "var(--pstdio-space-md, 0.5rem)",
+      height: "100%",
+      paddingBlock: "var(--pstdio-space-lg)",
+      alignItems: "center",
+      justifyContent: "space-between",
+    }}
+  >
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--pstdio-space-lg)" }}>
       <Box boxSize="9" borderRadius="md" bg="bg.accent-primary.default" display="grid" placeItems="center">
         <ExampleIcon name="Zap" color="fg.button.primary.default" />
       </Box>
@@ -31,25 +41,51 @@ export const ZiplineRail = () => (
           <ExampleIcon name={item.icon} />
         </IconButton>
       ))}
-    </Stack>
-    <Box boxSize="8" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
+    </div>
+    <div
+      style={{
+        width: "calc(var(--ui-spacing) * 8)",
+        height: "calc(var(--ui-spacing) * 8)",
+        borderRadius: "9999px",
+        backgroundColor: "var(--ui-muted)",
+        display: "grid",
+        placeItems: "center",
+      }}
+    >
       <Text textStyle="paragraph/XS/semibold">MC</Text>
-    </Box>
-  </Stack>
+    </div>
+  </div>
 );
 
 export const WorkspaceNav = () => (
-  <Stack h="full" p="sm" gap="lg">
-    <HStack px="sm" py="xs" justify="space-between">
-      <Stack gap="0">
+  <div
+    style={{
+      display: "flex",
+      flexDirection: "column",
+      height: "100%",
+      padding: "var(--pstdio-space-lg)",
+      gap: "var(--pstdio-space-2xl)",
+    }}
+  >
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--pstdio-space-md, 0.5rem)",
+        paddingInline: "var(--pstdio-space-lg)",
+        paddingBlock: "var(--pstdio-space-md)",
+        justifyContent: "space-between",
+      }}
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
         <Text textStyle="paragraph/S/semibold">Northstar</Text>
         <Text color="fg.muted" textStyle="paragraph/XS/regular">
           Product workspace
         </Text>
-      </Stack>
+      </div>
       <ExampleIcon name="ChevronsUpDown" color="fg.muted" size={13} />
-    </HStack>
-    <Stack gap="2xs">
+    </div>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
       <Text px="sm" textStyle="label/XS" color="fg.muted">
         WORKSPACE
       </Text>
@@ -68,8 +104,8 @@ export const WorkspaceNav = () => (
           </Text>
         </Button>
       ))}
-    </Stack>
-    <Stack gap="2xs">
+    </div>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
       <Text px="sm" textStyle="label/XS" color="fg.muted">
         TEAMS
       </Text>
@@ -79,10 +115,10 @@ export const WorkspaceNav = () => (
           {team}
         </Button>
       ))}
-    </Stack>
+    </div>
     <Button disabled mt="auto" variant="ghost" size="sm" justifyContent="flex-start">
       <ExampleIcon name="Settings" />
       Workspace settings
     </Button>
-  </Stack>
+  </div>
 );

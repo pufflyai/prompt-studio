@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { KanbanRendererSkeleton } from "./kanban-renderer-skeleton";
 
@@ -9,9 +8,9 @@ const meta: CanvasMeta<typeof KanbanRendererSkeleton> = {
   args: { viewMode: "board" },
   decorators: [
     (Story) => (
-      <Box height="100vh">
+      <div style={{ height: "100vh" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };

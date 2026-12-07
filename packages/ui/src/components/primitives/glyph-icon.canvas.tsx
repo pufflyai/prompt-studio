@@ -1,4 +1,4 @@
-import { Box, Button, Grid, HStack, Icon, Stack, Text } from "@chakra-ui/react";
+import { Button, Icon, Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 import { getIconComponent } from "./icon-options";
@@ -17,9 +17,9 @@ const meta = {
   title: "UI V1/Design system/Foundations/Icons/Prompt Studio glyphs",
   decorators: [
     (Story: StoryFn) => (
-      <Box padding="lg" background="bg">
+      <div style={{ padding: "var(--pstdio-space-2xl)", background: "var(--ui-background)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };
@@ -47,9 +47,19 @@ const GlyphTable = (props: {
     use: string;
   }[];
 }) => (
-  <Stack gap="none">
+  <div className="pstdio-stack" style={{ gap: "0" }}>
     {props.entries.map((entry) => (
-      <HStack key={entry.name} gap="sm" py="xs" borderBottomWidth="1px" borderColor="border.subtle">
+      <div
+        className="pstdio-row"
+        key={entry.name}
+        style={{
+          gap: "var(--pstdio-space-lg)",
+          paddingBlock: "var(--pstdio-space-md)",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
         <Icon as={getIconComponent(entry.name)} boxSize="icon-sm" color="fg" />
         <Text textStyle="label/S/medium" minWidth="9rem">
           {entry.name}
@@ -57,9 +67,9 @@ const GlyphTable = (props: {
         <Text textStyle="paragraph/S/regular" color="fg.muted">
           {entry.use}
         </Text>
-      </HStack>
+      </div>
     ))}
-  </Stack>
+  </div>
 );
 /** Ring marks for the ticket lifecycle, matching `cmp/StatusRing` in the design system. */
 const StatusRings = {
@@ -79,18 +89,18 @@ const LevelBars = {
 const SizesAndColor = {
   id: "foundations-icons-prompt-studio-glyphs--sizes-and-color",
   render: () => (
-    <Stack gap="md">
-      <HStack gap="md" alignItems="center">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xl)", alignItems: "center" }}>
         {["icon-xs", "icon-sm", "icon-md", "2rem", "3rem"].map((size) => (
           <Icon key={size} as={getIconComponent("status-review")} boxSize={size} color="fg" />
         ))}
-      </HStack>
-      <HStack gap="md" alignItems="center">
+      </div>
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xl)", alignItems: "center" }}>
         {["fg.muted", "red.500", "orange.500", "green.500", "blue.500", "purple.500"].map((color) => (
           <Icon key={color} as={getIconComponent("status-done")} boxSize="icon-md" color={color} />
         ))}
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   ),
 };
 /**
@@ -103,23 +113,23 @@ const InlineAlignment = {
   render: () => {
     const marks = ["status-todo", "status-done", "level-low", "level-xhigh", "flame", "bug", "tag"];
     return (
-      <Stack gap="md" alignItems="flex-start">
-        <HStack gap="xs">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)", alignItems: "flex-start" }}>
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
           {marks.map((name) => (
             <Button key={name} size="sm" variant="outline">
               <Icon as={getIconComponent(name)} boxSize="icon-xs" />
               {name}
             </Button>
           ))}
-        </HStack>
-        <Stack gap="2xs">
+        </div>
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
           {marks.map((name) => (
-            <HStack key={name} gap="xs">
+            <div className="pstdio-row" key={name} style={{ gap: "var(--pstdio-space-md)" }}>
               <Icon as={getIconComponent(name)} boxSize="icon-xs" />
               <Text textStyle="paragraph/S/regular">Menu row — {name}</Text>
-            </HStack>
+            </div>
           ))}
-        </Stack>
+        </div>
         <Text textStyle="paragraph/S/regular">
           Inline with text:{" "}
           {marks.map((name) => (
@@ -127,7 +137,7 @@ const InlineAlignment = {
           ))}
           end.
         </Text>
-      </Stack>
+      </div>
     );
   },
 };
@@ -135,16 +145,19 @@ const InlineAlignment = {
 const AllGlyphs = {
   id: "foundations-icons-prompt-studio-glyphs--all-glyphs",
   render: () => (
-    <Grid templateColumns="repeat(auto-fill, minmax(9rem, 1fr))" gap="sm">
+    <div
+      className="pstdio-grid"
+      style={{ gridTemplateColumns: "repeat(auto-fill, minmax(9rem, 1fr))", gap: "var(--pstdio-space-lg)" }}
+    >
       {[...STATUS_GLYPHS, ...LEVEL_GLYPHS].map((entry) => (
-        <HStack key={entry.name} gap="xs">
+        <div className="pstdio-row" key={entry.name} style={{ gap: "var(--pstdio-space-md)" }}>
           <Icon as={getIconComponent(entry.name)} boxSize="icon-sm" color="fg.muted" />
           <Text textStyle="label/2XS" color="fg.subtle">
             {entry.name}
           </Text>
-        </HStack>
+        </div>
       ))}
-    </Grid>
+    </div>
   ),
 };
 

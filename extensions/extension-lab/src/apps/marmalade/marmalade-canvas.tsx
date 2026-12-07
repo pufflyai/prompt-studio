@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Stack } from "@chakra-ui/react";
+import { Box, Button, IconButton } from "@chakra-ui/react";
 import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { EmptyState, Tooltip } from "@pstdio/ui";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
@@ -53,8 +53,28 @@ const MarmaladeCanvasContent = () => {
   const draftStart = draft?.points[0];
   const draftEnd = draft?.points.at(-1);
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg.subtle">
-      <HStack px="sm" py="xs" gap="xs" borderBottomWidth="1px" borderColor="border.subtle">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: 0,
+        gap: 0,
+        backgroundColor: "var(--pstdio-surface-subtle)",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          paddingInline: "var(--pstdio-space-lg)",
+          paddingBlock: "var(--pstdio-space-md)",
+          gap: "var(--pstdio-space-md)",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
         {(["undo", "redo"] as const).map((type) => (
           <Tooltip key={type} content={type === "undo" ? "Undo" : "Redo"}>
             <IconButton
@@ -68,7 +88,7 @@ const MarmaladeCanvasContent = () => {
             </IconButton>
           </Tooltip>
         ))}
-        <Box flex="1" />
+        <div style={{ flex: "1" }} />
         <Button
           variant="ghost"
           size="xs"
@@ -76,7 +96,7 @@ const MarmaladeCanvasContent = () => {
         >
           Fit
         </Button>
-      </HStack>
+      </div>
       {error ? <EditingError error={error} retry={() => marmaladeStore.retry()} /> : null}
       <Box
         flex="1"
@@ -214,11 +234,11 @@ const MarmaladeCanvasContent = () => {
           </g>
         </svg>
         {!state.document.layers.length ? (
-          <Box position="absolute" inset="0" display="grid" placeItems="center" pointerEvents="none">
+          <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", pointerEvents: "none" }}>
             <EmptyState title="No layers" />
-          </Box>
+          </div>
         ) : null}
       </Box>
-    </Stack>
+    </div>
   );
 };

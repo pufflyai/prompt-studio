@@ -1,4 +1,4 @@
-import { Button, Icon as ChakraIcon, Flex, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Button, Icon as ChakraIcon, Flex, IconButton, Stack } from "@chakra-ui/react";
 import { X } from "lucide-react";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
@@ -33,7 +33,7 @@ export function SelectionToolbar(props: SelectionToolbarProps) {
         <IconButton aria-label="clear-selection" onClick={onClearSelection} size="xs">
           <ChakraIcon as={X} boxSize="16px" />
         </IconButton>
-        <Text>{selectedCount} rows selected</Text>
+        <p>{selectedCount} rows selected</p>
         {selectedCount !== totalCount && (
           <Button size="xs" onClick={onSelectAll}>
             Select all {totalCount} rows

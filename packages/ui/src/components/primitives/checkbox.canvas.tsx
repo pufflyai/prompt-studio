@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ReactNode } from "react";
 import { Checkbox } from "@/components/primitives/checkbox";
@@ -53,11 +52,11 @@ const DisabledChecked: Story = {
 const Sizes: Story = {
   id: "components-inputs-checkbox--sizes",
   render: () => (
-    <Stack gap="md">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       <Checkbox size="sm">Small</Checkbox>
       <Checkbox size="md">Medium</Checkbox>
       <Checkbox size="lg">Large</Checkbox>
-    </Stack>
+    </div>
   ),
 };
 

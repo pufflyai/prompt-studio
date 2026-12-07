@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { DependencyTimeline } from "./dependency-timeline";
 import { DependencyTimelineExample } from "./dependency-timeline.examples";
@@ -33,7 +32,7 @@ export const Empty: Story = {
 export const NoTracks: Story = {
   id: "components-layout-dependency-timeline--no-tracks",
   render: () => (
-    <Box h="400px">
+    <div style={{ height: "400px" }}>
       <DependencyTimeline
         today="2026-10-10"
         tracks={[]}
@@ -45,7 +44,7 @@ export const NoTracks: Story = {
           },
         ]}
       />
-    </Box>
+    </div>
   ),
 };
 export const SelectedDependencies: Story = {
@@ -60,8 +59,8 @@ export const LargePlan: Story = {
 export const Minimal: Story = {
   id: "components-layout-dependency-timeline--minimal",
   render: () => (
-    <Box h="400px">
+    <div style={{ height: "400px" }}>
       <DependencyTimeline today="2026-10-10" tracks={[{ id: "work", label: "Work" }]} sections={[]} />
-    </Box>
+    </div>
   ),
 };

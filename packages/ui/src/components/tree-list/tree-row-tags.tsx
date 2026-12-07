@@ -1,4 +1,4 @@
-import { Badge, HStack, Icon, Stack, Text, VisuallyHidden } from "@chakra-ui/react";
+import { Badge, Icon, Text, VisuallyHidden } from "@chakra-ui/react";
 import type { TreeNodeTag } from "@pstdio/sdk/extensions";
 import { getIconComponent } from "../primitives/icon-options";
 import { Tooltip } from "../primitives/tooltip";
@@ -50,20 +50,20 @@ export const TreeRowTags = (props: TreeRowTagsProps) => {
   const hidden = tags.slice(maxVisible);
 
   return (
-    <HStack gap="2xs" minW="0" overflow="hidden">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0, overflow: "hidden" }}>
       {visible.map((tag) => (
         <TreeRowTag key={tag.id} tag={tag} />
       ))}
       {hidden.length > 0 ? (
         <Tooltip
           content={
-            <Stack gap="2xs">
+            <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
               {hidden.map((tag) => (
                 <Text key={tag.id} textStyle="label/XS/regular">
                   {tag.label}
                 </Text>
               ))}
-            </Stack>
+            </div>
           }
         >
           <Badge size="sm" variant="ticket" colorPalette="gray" flexShrink={0}>
@@ -77,6 +77,6 @@ export const TreeRowTags = (props: TreeRowTagsProps) => {
           {badge.label}
         </Badge>
       ) : null}
-    </HStack>
+    </div>
   );
 };

@@ -1,4 +1,4 @@
-import { Button, Flex, Icon, IconButton } from "@chakra-ui/react";
+import { Button, Icon, IconButton } from "@chakra-ui/react";
 import { Check, ChevronDown } from "lucide-react";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
@@ -132,12 +132,21 @@ export const SelectionMenu = (props: SelectionMenuProps) => {
         _expanded={{ bg: "bg.active", borderColor: "border.accent-light" }}
         _focusVisible={{ borderColor: "border.accent-light", outline: "none", boxShadow: "none" }}
       >
-        <Flex alignItems="center" justifyContent="space-between" gap="xs" minW="0" w={fullWidth ? "full" : undefined}>
-          <Flex alignItems="center" gap="xs" minW="0">
+        <div
+          className="pstdio-flex"
+          style={{
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "var(--pstdio-space-md)",
+            minWidth: 0,
+            width: fullWidth ? "100%" : undefined,
+          }}
+        >
+          <div className="pstdio-flex" style={{ alignItems: "center", gap: "var(--pstdio-space-md)", minWidth: 0 }}>
             {triggerLabel}
-          </Flex>
+          </div>
           <Icon as={ChevronDown} boxSize="3.5" flexShrink={0} />
-        </Flex>
+        </div>
       </Button>
     );
 

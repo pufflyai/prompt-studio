@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import { BookFinding } from "./book-findings";
 import { BookSuggestion, type SuggestionAction } from "./book-suggestion";
 import type { BookClient } from "./client";
@@ -41,7 +41,7 @@ export function ReviewList(props: Props) {
               onResolve={() => run(() => client.commands["findings.save"]({ ...finding, resolved: true }))}
             />
           ))}
-          {!findings.length && <Text color="fg.muted">No active findings.</Text>}
+          {!findings.length && <p style={{ color: "var(--ui-muted-foreground)" }}>No active findings.</p>}
         </>
       )}
       {section === "Suggestions" && (
@@ -57,7 +57,7 @@ export function ReviewList(props: Props) {
               onAction={onAction}
             />
           ))}
-          {!suggestions.length && <Text color="fg.muted">No local suggestions.</Text>}
+          {!suggestions.length && <p style={{ color: "var(--ui-muted-foreground)" }}>No local suggestions.</p>}
         </>
       )}
     </Stack>

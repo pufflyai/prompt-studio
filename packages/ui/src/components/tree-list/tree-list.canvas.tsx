@@ -1,4 +1,4 @@
-import { Box, Button, Flex, HStack, Kbd, Stack, Text } from "@chakra-ui/react";
+import { Button, Kbd, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Check, Copy, EllipsisVertical, FileText, Folder, Plus, Search, Settings, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -121,7 +121,7 @@ const SectionedNavigationStory = () => {
     setLastEvent(`${event.sectionId}:${event.nodeId}`);
   };
   return (
-    <Stack maxW="18rem" gap="md">
+    <div className="pstdio-stack" style={{ maxWidth: "18rem", gap: "var(--pstdio-space-xl)" }}>
       <TreeList
         sections={navigationSections}
         expandedSectionIds={expandedSections}
@@ -134,12 +134,12 @@ const SectionedNavigationStory = () => {
         onToggleSection={(id) => setExpandedSections((current) => toggleId(current, id))}
         onToggleNode={(id) => setExpandedNodes((current) => toggleId(current, id))}
       />
-      <Box borderWidth="1px" p="sm">
+      <div style={{ borderWidth: "1px", borderStyle: "solid", padding: "var(--pstdio-space-lg)" }}>
         <Text textStyle="paragraph/S/regular" color="fg.muted">
           {lastEvent}
         </Text>
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 const FileTreeStory = () => {
@@ -159,7 +159,10 @@ const FileTreeStory = () => {
     })),
   })) as TreeListSection[];
   return (
-    <Stack maxW="20rem" borderWidth="1px" p="xs">
+    <div
+      className="pstdio-stack"
+      style={{ maxWidth: "20rem", borderWidth: "1px", borderStyle: "solid", padding: "var(--pstdio-space-md)" }}
+    >
       <TreeList
         sections={sections}
         expandedNodeIds={expandedNodes}
@@ -167,7 +170,7 @@ const FileTreeStory = () => {
         rowVariant="tree"
         onToggleNode={(id) => setExpandedNodes((current) => toggleId(current, id))}
       />
-    </Stack>
+    </div>
   );
 };
 const shortcutSections: TreeListSection[] = [
@@ -185,10 +188,10 @@ const shortcutSections: TreeListSection[] = [
             label: "Add",
             icon: <Plus size={14} />,
             tooltip: (
-              <HStack gap="2">
-                <Text>Add</Text>
+              <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
+                <p>Add</p>
                 <Kbd>⌘N</Kbd>
-              </HStack>
+              </div>
             ),
           },
           { id: "copy", label: "Copy", icon: <Copy size={14} /> },
@@ -211,7 +214,10 @@ const shortcutSections: TreeListSection[] = [
   },
 ];
 const ShortcutTreeStory = () => (
-  <Stack maxW="20rem" borderWidth="1px" p="xs">
+  <div
+    className="pstdio-stack"
+    style={{ maxWidth: "20rem", borderWidth: "1px", borderStyle: "solid", padding: "var(--pstdio-space-md)" }}
+  >
     <TreeList
       sections={shortcutSections}
       expandedSectionIds={["workspace"]}
@@ -222,7 +228,7 @@ const ShortcutTreeStory = () => (
     <Text textStyle="label/XS" color="fg.muted">
       Hover the Add icon for a tooltip with a Kbd hint. Click the row chevron / right-click for menus with trailing Kbd.
     </Text>
-  </Stack>
+  </div>
 );
 const reorderSections: TreeListSection[] = [
   {
@@ -248,8 +254,11 @@ const ReorderableStory = () => {
   const [nodeOrderBySection, setNodeOrderBySection] = useState<Record<string, string[]>>({});
   const sections = applyTreeListOrder(reorderSections, sectionOrder, nodeOrderBySection);
   return (
-    <Stack maxW="20rem" gap="md">
-      <Stack borderWidth="1px" p="xs">
+    <div className="pstdio-stack" style={{ maxWidth: "20rem", gap: "var(--pstdio-space-xl)" }}>
+      <div
+        className="pstdio-stack"
+        style={{ borderWidth: "1px", borderStyle: "solid", padding: "var(--pstdio-space-md)" }}
+      >
         <TreeList
           sections={sections}
           expandedSectionIds={["favorites", "projects"]}
@@ -262,7 +271,7 @@ const ReorderableStory = () => {
             setNodeOrderBySection((current) => ({ ...current, [sectionId]: nextNodeIds }))
           }
         />
-      </Stack>
+      </div>
       <Button
         size="sm"
         variant="outline"
@@ -276,7 +285,7 @@ const ReorderableStory = () => {
       <Text textStyle="label/XS" color="fg.muted">
         Drag a section header or a row (move 4px to start). Nested rows stay anchored to their parent.
       </Text>
-    </Stack>
+    </div>
   );
 };
 const visibilitySections: TreeListSection[] = [
@@ -300,8 +309,11 @@ const VisibilityStory = () => {
   const [nodeOverrides, setNodeOverrides] = useState<Record<string, VisibilityOverride>>({});
   const sections = filterVisibleSections(visibilitySections, sectionOverrides, nodeOverrides);
   return (
-    <Stack maxW="20rem" gap="md">
-      <Stack borderWidth="1px" p="xs">
+    <div className="pstdio-stack" style={{ maxWidth: "20rem", gap: "var(--pstdio-space-xl)" }}>
+      <div
+        className="pstdio-stack"
+        style={{ borderWidth: "1px", borderStyle: "solid", padding: "var(--pstdio-space-md)" }}
+      >
         <TreeList
           sections={sections}
           expandedSectionIds={["primary", "advanced"]}
@@ -309,8 +321,8 @@ const VisibilityStory = () => {
           sectionGap="md"
           nodeGap="1px"
         />
-      </Stack>
-      <HStack gap="xs">
+      </div>
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
         <Button
           size="sm"
           variant="outline"
@@ -325,11 +337,11 @@ const VisibilityStory = () => {
         >
           Hide Activity
         </Button>
-      </HStack>
+      </div>
       <Text textStyle="label/XS" color="fg.muted">
         The Advanced section is hiddenByDefault. Overrides toggle visibility without mutating the source tree.
       </Text>
-    </Stack>
+    </div>
   );
 };
 const SectionedNavigation: Story = {
@@ -371,7 +383,10 @@ const EmptiedSectionStory = () => {
   const [sectionOrder, setSectionOrder] = useState<string[]>([]);
   const [nodeOrderBySection, setNodeOrderBySection] = useState<Record<string, string[]>>({});
   return (
-    <Stack maxW="20rem" borderWidth="1px" p="xs">
+    <div
+      className="pstdio-stack"
+      style={{ maxWidth: "20rem", borderWidth: "1px", borderStyle: "solid", padding: "var(--pstdio-space-md)" }}
+    >
       <TreeList
         sections={applyTreeListOrder(pinnedSections, sectionOrder, nodeOrderBySection)}
         rowVariant="compact"
@@ -383,7 +398,7 @@ const EmptiedSectionStory = () => {
           setNodeOrderBySection((current) => ({ ...current, [sectionId]: nextNodeIds }))
         }
       />
-    </Stack>
+    </div>
   );
 };
 const EmptiedSectionAcceptsRows: Story = {
@@ -441,8 +456,8 @@ const BackgroundContextMenuStory = () => {
     customizationMenuIcons,
   );
   return (
-    <Stack maxW="20rem" gap="md">
-      <Box borderWidth="1px" h="16rem" overflow="hidden">
+    <div className="pstdio-stack" style={{ maxWidth: "20rem", gap: "var(--pstdio-space-xl)" }}>
+      <div style={{ borderWidth: "1px", borderStyle: "solid", height: "16rem", overflow: "hidden" }}>
         <TreeList
           sections={sections}
           expandedSectionIds={["workspace-actions", "navigation"]}
@@ -451,13 +466,13 @@ const BackgroundContextMenuStory = () => {
           nodeGap="1px"
           backgroundContextActions={backgroundContextActions}
         />
-      </Box>
+      </div>
       <Text textStyle="label/XS" color="fg.muted">
         Right-click the empty area below the items to open the customize menu. Toggle entries (they disappear /
         reappear), or Reset to default — the menu stays open across toggles. Only opted-in categories and header/footer
         rows are listed (e.g. "Navigation", "Search", "Help"); leaf rows are never hideable. "Files" is hiddenByDefault.
       </Text>
-    </Stack>
+    </div>
   );
 };
 const BackgroundContextMenu: Story = {
@@ -483,7 +498,10 @@ const BackgroundContextMenuInScrollAreaStory = () => {
     customizationMenuIcons,
   );
   return (
-    <Flex direction="column" h="20rem" maxW="20rem" borderWidth="1px">
+    <div
+      className="pstdio-flex"
+      style={{ flexDirection: "column", height: "20rem", maxWidth: "20rem", borderWidth: "1px", borderStyle: "solid" }}
+    >
       <ScrollArea
         flex="1"
         minH="0"
@@ -494,7 +512,7 @@ const BackgroundContextMenuInScrollAreaStory = () => {
           style: { minWidth: "100%", width: "100%", minHeight: "100%", display: "flex", flexDirection: "column" },
         }}
       >
-        <Box w="full" minW="0" flex="1 0 auto" display="flex" flexDirection="column">
+        <div style={{ width: "100%", minWidth: 0, flex: "1 0 auto", display: "flex", flexDirection: "column" }}>
           <TreeList
             sections={sections}
             expandedSectionIds={["workspace-actions", "navigation"]}
@@ -504,9 +522,9 @@ const BackgroundContextMenuInScrollAreaStory = () => {
             backgroundContextActions={backgroundContextActions}
             scrollRef={scrollRef}
           />
-        </Box>
+        </div>
       </ScrollArea>
-    </Flex>
+    </div>
   );
 };
 const BackgroundContextMenuInScrollArea: Story = {

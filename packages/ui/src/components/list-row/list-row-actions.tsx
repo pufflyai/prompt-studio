@@ -1,4 +1,3 @@
-import { Box, HStack, useRecipe } from "@chakra-ui/react";
 import { Fragment } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
@@ -16,13 +15,13 @@ interface RowActionsProps {
 
 export const RowActions = (props: RowActionsProps) => {
   const { actions, alwaysVisible = false, context } = props;
-  const accessoryRecipe = useRecipe({ key: "listRowAccessory" });
   if (actions.length === 0) return null;
 
   return (
-    <HStack
-      gap="0"
-      css={accessoryRecipe({ visibility: alwaysVisible ? "always" : "hover" })}
+    // biome-ignore lint/a11y/noStaticElementInteractions: The wrapper contains button events so they do not activate the row.
+    <div
+      className="pstdio-list-row-actions"
+      data-hover-only={!alwaysVisible || undefined}
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
       onMouseDown={preventRowAccessoryDrag}
@@ -39,8 +38,6 @@ export const RowActions = (props: RowActionsProps) => {
               <Menu.Trigger asChild>
                 <ActionIconButton
                   tooltip={action.tooltip ?? action.label}
-                  variant="ghost"
-                  size="2xs"
                   aria-label={action.label}
                   disabled={action.disabled}
                 >
@@ -61,13 +58,21 @@ export const RowActions = (props: RowActionsProps) => {
                               if (!item.readOnly) item.onAction?.();
                             }}
                           >
-                            <HStack gap="2" minW="0" w="full" justify="space-between">
-                              <HStack gap="2" minW="0">
-                                {item.icon ? <Box>{item.icon as never}</Box> : null}
-                                <Box minW="0">{item.label}</Box>
-                              </HStack>
-                              {item.endContent ? <Box flexShrink={0}>{item.endContent}</Box> : null}
-                            </HStack>
+                            <div
+                              className="pstdio-row"
+                              style={{
+                                gap: "calc(var(--ui-spacing) * 2)",
+                                minWidth: 0,
+                                width: "100%",
+                                justifyContent: "space-between",
+                              }}
+                            >
+                              <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)", minWidth: 0 }}>
+                                {item.icon ? <div>{item.icon as never}</div> : null}
+                                <div style={{ minWidth: 0 }}>{item.label}</div>
+                              </div>
+                              {item.endContent ? <div style={{ flexShrink: "0" }}>{item.endContent}</div> : null}
+                            </div>
                           </Menu.Item>
                         </Tooltip>
                       </Fragment>
@@ -83,8 +88,6 @@ export const RowActions = (props: RowActionsProps) => {
           <ActionIconButton
             key={action.id}
             tooltip={action.tooltip ?? action.label}
-            variant="ghost"
-            size="2xs"
             aria-label={action.label}
             disabled={action.disabled}
             aria-pressed={action.pressed}
@@ -97,6 +100,6 @@ export const RowActions = (props: RowActionsProps) => {
           </ActionIconButton>
         );
       })}
-    </HStack>
+    </div>
   );
 };

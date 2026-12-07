@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ReviewRequestView } from "../../data/review-request-types";
 import type { PlanRow } from "../contracts";
@@ -33,9 +32,9 @@ const meta: CanvasMeta<typeof GraphCard> = {
   render: (args) => <EditableCardPreview {...args} />,
   decorators: [
     (Story) => (
-      <Box position="relative" minH="300px">
+      <div style={{ position: "relative", minHeight: "300px" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {

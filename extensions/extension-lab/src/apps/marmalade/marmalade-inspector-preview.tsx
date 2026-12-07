@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import { ResizableSplitLayout, ScrollArea } from "@pstdio/ui";
 import { useState } from "react";
 import { MarmaladePropertyInput } from "./marmalade-property-input";
@@ -8,10 +8,12 @@ const Properties = () => {
   const [accepted, setAccepted] = useState("The Great Wave");
   const [draft, setDraft] = useState(accepted);
   return (
-    <Stack h="full" minH="0" gap="sm">
+    <div
+      style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: "var(--pstdio-space-lg)" }}
+    >
       <Text textStyle="label/S/medium">Properties</Text>
       <ScrollArea flex="1" minH="0">
-        <Stack gap="sm">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
           <MarmaladePropertyInput
             id="proposal-layer-name"
             label="Layer name"
@@ -25,42 +27,55 @@ const Properties = () => {
             onCancel={() => setDraft(accepted)}
           />
           <Text textStyle="label/S/regular">{draft}</Text>
-        </Stack>
+        </div>
       </ScrollArea>
-    </Stack>
+    </div>
   );
 };
 
 const Layers = () => (
-  <Stack h="full" minH="0" gap="sm">
+  <div
+    style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: "var(--pstdio-space-lg)" }}
+  >
     <Text textStyle="label/S/medium">Layers</Text>
     <ScrollArea flex="1" minH="0">
-      <Stack gap="xs">
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
         {Array.from({ length: 24 }, (_, index) => (
           <Button key={index} size="xs" variant="ghost">
             Layer {index + 1}
           </Button>
         ))}
-      </Stack>
+      </div>
     </ScrollArea>
-  </Stack>
+  </div>
 );
 
 export const MarmaladeInspectorPreview = () => {
   const [size, setSize] = useState(240);
   const [open, setOpen] = useState(true);
   return (
-    <Stack h="100vh" minH="0" gap="sm" p="md" bg="bg" color="fg">
-      <HStack gap="xs" flexWrap="wrap">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100vh",
+        minHeight: 0,
+        gap: "var(--pstdio-space-lg)",
+        padding: "var(--pstdio-space-xl)",
+        backgroundColor: "var(--ui-background)",
+        color: "var(--ui-foreground)",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
         <Button size="xs" variant="outline" onClick={() => setOpen(!open)}>
           {open ? "Close preview" : "Reopen preview"}
         </Button>
         <Text textStyle="label/XS" color="fg.muted">
           Preview retains group size only in memory.
         </Text>
-      </HStack>
+      </div>
       {open ? (
-        <Box flex="1" minH="0" minW="0">
+        <div style={{ flex: "1", minHeight: 0, minWidth: 0 }}>
           <ResizableSplitLayout
             h="full"
             resizableSide="bottom"
@@ -73,8 +88,8 @@ export const MarmaladeInspectorPreview = () => {
             resizablePanel={<Layers />}
             contentPanel={<Properties />}
           />
-        </Box>
+        </div>
       ) : null}
-    </Stack>
+    </div>
   );
 };

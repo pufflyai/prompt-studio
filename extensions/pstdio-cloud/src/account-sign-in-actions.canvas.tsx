@@ -1,4 +1,4 @@
-import { HStack, Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { AccountSignInProvider } from "@pstdio/sdk/extensions";
 import { createWebviewClient } from "@pstdio/sdk/extensions";
 import { SimpleCard, SimpleCardBody } from "@pstdio/ui";
@@ -25,13 +25,23 @@ export const AccountSignIn = () => {
     <CloudContext value={{ client, t: (key, fallback = key) => fallback }}>
       <SimpleCard>
         <SimpleCardBody>
-          <Stack gap="sm" position="relative">
-            <HStack gap="xs">
+          <div
+            style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)", position: "relative" }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
               <CloudIcon name="user-round" />
               <Text textStyle="label/M/medium">Account</Text>
-            </HStack>
-            <HStack justify="space-between" flexWrap="wrap">
-              <Text>{provider ? "Waiting for sign-in…" : "Not signed in"}</Text>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--pstdio-space-md, 0.5rem)",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+              }}
+            >
+              <p>{provider ? "Waiting for sign-in…" : "Not signed in"}</p>
               <AccountSignInActions
                 pending={!!provider}
                 signIn={(selected) => {
@@ -43,9 +53,9 @@ export const AccountSignIn = () => {
                   setFailed(true);
                 }}
               />
-            </HStack>
+            </div>
             <AccountSignInNotice attempt={failed ? { id: "cancelled", status: "failed" } : undefined} />
-          </Stack>
+          </div>
         </SimpleCardBody>
       </SimpleCard>
     </CloudContext>

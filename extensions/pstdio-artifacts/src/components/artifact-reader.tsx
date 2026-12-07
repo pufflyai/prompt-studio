@@ -1,13 +1,12 @@
-import { Box, Button, Center, Spinner, Stack, Text } from "@chakra-ui/react";
-import { createGlyphIcon, Header, ScopedMenu as Menu, Portal, ScrollArea } from "@pstdio/ui";
+import "./artifact-reader.css";
+import { Button } from "@ui-sdk/react/button";
+import { Menu, MenuContent, MenuItemIndicator, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@ui-sdk/react/menu";
+import { Check, ChevronDown, History, LoaderCircle } from "lucide-react";
 import { type UIEvent, useState } from "react";
 import type { ArtifactContent, ArtifactSummary } from "../artifacts";
 import { useArtifactTranslations } from "../translations";
 import { HtmlPreview } from "./html-preview";
 
-const ChevronDown = createGlyphIcon("arrow-down-1");
-const History = createGlyphIcon("history");
-const Check = createGlyphIcon("check");
 const VERSION_PAGE_SIZE = 100;
 interface ArtifactReaderProps {
   content?: ArtifactContent;
@@ -36,17 +35,17 @@ export const ArtifactReader = (props: ArtifactReaderProps) => {
       setVersionLimit((limit) => Math.min(limit + VERSION_PAGE_SIZE, revisions.length));
   };
   let preview = (
-    <Center height="full">
-      <Spinner />
-    </Center>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%" }}>
+      <LoaderCircle className="artifact-loading" aria-hidden />
+    </div>
   );
   if (readError) {
     preview = (
-      <Center height="full">
-        <Text role="alert" color="fg.muted" title={readError}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%" }}>
+        <p role="alert" className="artifact-library-hint" title={readError}>
           {t("reader.unavailable", "Artifacts unavailable")}
-        </Text>
-      </Center>
+        </p>
+      </div>
     );
   } else if (content) {
     preview = (
@@ -54,76 +53,51 @@ export const ArtifactReader = (props: ArtifactReaderProps) => {
     );
   }
   return (
-    <Stack height="full" gap="0" minHeight="0" minWidth="0">
-      <Header flexShrink="0" minWidth="0" justifyContent="flex-end">
-        <Menu.Root
-          lazyMount
-          unmountOnExit
-          positioning={{ placement: "bottom-end" }}
-          onOpenChange={({ open }) => {
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", gap: 0, minHeight: 0, minWidth: 0 }}>
+      <header className="artifact-reader-header">
+        <Menu
+          onOpenChange={(open) => {
             if (!open) setVersionLimit(VERSION_PAGE_SIZE);
           }}
         >
-          <Menu.Trigger asChild>
-            <Button
-              variant="outline"
+          <MenuTrigger
+            render={<Button data-variant="outline" className="artifact-versions-trigger" />}
+            aria-label={t("reader.versions", "Versions")}
+          >
+            <History aria-hidden />
+            <span className="artifact-truncate">{selectedLabel}</span>
+            <ChevronDown aria-hidden />
+          </MenuTrigger>
+          <MenuContent align="end" className="artifact-versions-menu" onScroll={loadMoreVersions}>
+            <MenuRadioGroup
               aria-label={t("reader.versions", "Versions")}
-              minWidth="0"
-              maxWidth="64"
-              flexShrink="1"
+              value={selectedId}
+              onValueChange={(id) => onSelect(id)}
             >
-              <History />
-              <Text truncate textStyle="paragraph/S/medium">
-                {selectedLabel}
-              </Text>
-              <ChevronDown />
-            </Button>
-          </Menu.Trigger>
-          <Portal>
-            <Menu.Positioner>
-              <Menu.Content
-                width="64"
-                minWidth="0"
-                maxWidth="var(--available-width)"
-                maxHeight="min(var(--available-height), var(--chakra-sizes-xs))"
-              >
-                <ScrollArea
-                  flex="1"
-                  minHeight="0"
-                  viewportProps={{ overscrollBehavior: "contain", tabIndex: -1, onScroll: loadMoreVersions }}
-                >
-                  <Menu.RadioItemGroup
-                    aria-label={t("reader.versions", "Versions")}
-                    value={selectedId}
-                    onValueChange={(event) => onSelect(event.value)}
-                  >
-                    {visibleRevisions.map(({ revision, index }) => (
-                      <Menu.RadioItem key={revision.id} value={revision.id}>
-                        <Stack flex="1" minWidth="0" gap="0">
-                          <Menu.ItemText truncate>
-                            {revision.label?.trim() ||
-                              t("reader.version", "Version {{number}}", { number: revisions.length - index })}
-                            {revision.id === latest?.id ? t("reader.latest", " · Latest") : ""}
-                          </Menu.ItemText>
-                          <Text asChild textStyle="label/S/regular" color="fg.muted">
-                            <time dateTime={revision.publishedAt}>{date.format(new Date(revision.publishedAt))}</time>
-                          </Text>
-                        </Stack>
-                        <Menu.ItemIndicator>
-                          <Check />
-                        </Menu.ItemIndicator>
-                      </Menu.RadioItem>
-                    ))}
-                  </Menu.RadioItemGroup>
-                </ScrollArea>
-              </Menu.Content>
-            </Menu.Positioner>
-          </Portal>
-        </Menu.Root>
-      </Header>
-      <Box flex="1" minHeight="0" width="full" bg="bg.muted" overflow="hidden">
+              {visibleRevisions.map(({ revision, index }) => (
+                <MenuRadioItem key={revision.id} value={revision.id} closeOnSelect>
+                  <span className="artifact-version-text">
+                    <span className="artifact-truncate">
+                      {revision.label?.trim() ||
+                        t("reader.version", "Version {{number}}", { number: revisions.length - index })}
+                      {revision.id === latest?.id ? t("reader.latest", " · Latest") : ""}
+                    </span>
+                    <time className="artifact-library-date" dateTime={revision.publishedAt}>
+                      {date.format(new Date(revision.publishedAt))}
+                    </time>
+                  </span>
+                  <MenuItemIndicator>
+                    <Check aria-hidden />
+                  </MenuItemIndicator>
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuContent>
+        </Menu>
+      </header>
+      <div style={{ flex: "1", minHeight: 0, width: "100%", backgroundColor: "var(--ui-muted)", overflow: "hidden" }}>
         {preview}
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };

@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import { useState } from "react";
 import { ActionErrorSlot } from "./action-error-slot";
 import { AlertMessage } from "./alert";
@@ -14,7 +14,7 @@ interface ReadErrorRecoveryProps {
 export const ReadErrorRecovery = ({ title, error, retry, retryLabel = "Retry" }: ReadErrorRecoveryProps) => {
   const [attempt, setAttempt] = useState(0);
   return (
-    <Stack gap="2xs" align="start" w="full">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", alignItems: "start", width: "100%" }}>
       <Button
         size="xs"
         variant="outline"
@@ -25,13 +25,13 @@ export const ReadErrorRecovery = ({ title, error, retry, retryLabel = "Retry" }:
       >
         {retryLabel}
       </Button>
-      <Box position="relative" w="full" minH="5rem">
+      <div style={{ position: "relative", width: "100%", minHeight: "5rem" }}>
         <ActionErrorSlot edge="top">
           <AlertMessage key={attempt} compact status="error" maxH="4rem" title={title}>
             {error}
           </AlertMessage>
         </ActionErrorSlot>
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };

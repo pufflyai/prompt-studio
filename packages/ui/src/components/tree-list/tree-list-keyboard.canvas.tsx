@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { TreeList } from "./tree-list";
@@ -14,7 +14,7 @@ const KeyboardRows = (props: { empty?: boolean; moveSelection?: boolean; select?
   const [selected, setSelected] = useState<string[]>(empty ? [] : ["b", "c"]);
   const [order, setOrder] = useState(moveSelection ? ["a", "b", "c", "d"] : ["a", "b", "c"]);
   return (
-    <Stack w="80">
+    <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 80)" }}>
       <TreeList
         sections={[
           {
@@ -38,7 +38,7 @@ const KeyboardRows = (props: { empty?: boolean; moveSelection?: boolean; select?
       <Text role="status" textStyle="label/XS">
         Selected: {selected.join(", ")}
       </Text>
-    </Stack>
+    </div>
   );
 };
 export const SelectionMoves: Story = {

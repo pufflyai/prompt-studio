@@ -1,4 +1,4 @@
-import { Box, HStack, Icon, IconButton, Text } from "@chakra-ui/react";
+import { Box, Icon, IconButton, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Circle, CircleDot, MoreHorizontal, Paperclip, Pin, PinOff, Tag, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -74,7 +74,7 @@ const createStoryId = (prefix: string) => `${prefix}-${Date.now()}-${Math.random
 const CommentActions = (props: CommentActionsProps) => {
   const { comment, onDelete, onTogglePin } = props;
   return (
-    <HStack gap="2xs">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)" }}>
       {comment.isPinned ? (
         <Text textStyle="label/XS/medium" color="fg.muted">
           Pinned
@@ -91,17 +91,17 @@ const CommentActions = (props: CommentActionsProps) => {
             <Menu.Content minW="180px" bg="bg">
               <Menu.Item value="pin-comment" onClick={() => onTogglePin(comment.id)}>
                 <Icon as={comment.isPinned ? PinOff : Pin} boxSize="14px" />
-                <Text>{comment.isPinned ? "Unpin comment" : "Pin comment"}</Text>
+                <p>{comment.isPinned ? "Unpin comment" : "Pin comment"}</p>
               </Menu.Item>
               <Menu.Item value="delete-comment" color="red.fg" onClick={() => onDelete(comment.id)}>
                 <Icon as={Trash2} boxSize="14px" />
-                <Text>Delete comment</Text>
+                <p>Delete comment</p>
               </Menu.Item>
             </Menu.Content>
           </Menu.Positioner>
         </Portal>
       </Menu.Root>
-    </HStack>
+    </div>
   );
 };
 const StoryActivityComment = (props: StoryActivityCommentProps) => {
@@ -131,13 +131,11 @@ const StoryActivityComment = (props: StoryActivityCommentProps) => {
   );
 };
 const FeatureLabel = () => (
-  <HStack as="span" gap="2xs" whiteSpace="nowrap">
-    <Text as="span">added label</Text>
+  <span className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", whiteSpace: "nowrap" }}>
+    <span>added label</span>
     <Box as="span" boxSize="6px" borderRadius="full" background="purple.400" />
-    <Text as="span" color="fg">
-      Feature
-    </Text>
-  </HStack>
+    <span style={{ color: "var(--ui-foreground)" }}>Feature</span>
+  </span>
 );
 const ActivitySetupExample = () => {
   const [comments, setComments] = useState(initialComments);
@@ -184,7 +182,7 @@ const ActivitySetupExample = () => {
     setComments((current) => current.filter((comment) => comment.id !== commentId));
   };
   return (
-    <Box>
+    <div>
       <Activity.Root>
         <Activity.Header />
         <Activity.Feed>
@@ -250,7 +248,7 @@ const ActivitySetupExample = () => {
           />
         </Activity.Feed>
       </Activity.Root>
-    </Box>
+    </div>
   );
 };
 export const Setup: Story = {

@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { useQuery } from "@tanstack/react-query";
 import { resolveExtensionChoices, resolveHarnessIcons } from "./catalog";
 import { createSetupView, type SetupClient } from "./create-view";
@@ -32,9 +31,7 @@ const Setup = ({ client }: { client: SetupClient }) => {
       />
     );
   return (
-    <Stack h="full" minH="0" gap="0">
-      {content}
-    </Stack>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>{content}</div>
   );
 };
 export default createSetupView(Setup);

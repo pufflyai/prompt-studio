@@ -1,4 +1,4 @@
-import { Box, Progress as ProgressBar, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Box, Progress as ProgressBar, Spinner, Text } from "@chakra-ui/react";
 import type { ProjectSyncFile, ProjectSyncSource, ProjectSyncStatus } from "@pstdio/sdk/extensions";
 import { TreeList, type TreeListNode } from "@pstdio/ui";
 import { useState } from "react";
@@ -120,7 +120,7 @@ export const SyncActivity = (props: { sync: ProjectSyncStatus }) => {
     );
   if (!sources?.length || !pending) return null;
   return (
-    <Stack gap="xs">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
       <Text textStyle="label/S/medium" color="fg.muted">
         {t("activity.data", "Project data")}
       </Text>
@@ -135,6 +135,6 @@ export const SyncActivity = (props: { sync: ProjectSyncStatus }) => {
           }
         />
       </Box>
-    </Stack>
+    </div>
   );
 };

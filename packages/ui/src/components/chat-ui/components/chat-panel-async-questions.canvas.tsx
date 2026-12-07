@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
@@ -75,8 +75,8 @@ function AsyncQuestions(props: { decision?: boolean; terminal?: boolean; long?: 
   const [lastReply, setLastReply] = useState("");
   const [failNext, setFailNext] = useState(false);
   return (
-    <Stack height="700px" gap="md">
-      <HStack>
+    <div className="pstdio-stack" style={{ height: "700px", gap: "var(--pstdio-space-xl)" }}>
+      <div className="pstdio-row">
         <Button onClick={() => setFailNext(true)}>Reject next answer</Button>
         <Button
           onClick={() =>
@@ -90,9 +90,9 @@ function AsyncQuestions(props: { decision?: boolean; terminal?: boolean; long?: 
         >
           Ask another
         </Button>
-      </HStack>
-      <Text>{lastReply}</Text>
-      <Box flex="1" minHeight="0">
+      </div>
+      <p>{lastReply}</p>
+      <div style={{ flex: "1", minHeight: 0 }}>
         <ChatPanel
           conversationKey="async-questions"
           messages={messages}
@@ -102,7 +102,7 @@ function AsyncQuestions(props: { decision?: boolean; terminal?: boolean; long?: 
           chatInputPlaceholder="Message the agent..."
           chatInputDefaultValue="Keep this unsent release draft"
           attachedResources={["release-notes.md"]}
-          attachmentList={<Text>release-notes.md</Text>}
+          attachmentList={<p>release-notes.md</p>}
           composerDecision={
             decision
               ? {
@@ -133,8 +133,8 @@ function AsyncQuestions(props: { decision?: boolean; terminal?: boolean; long?: 
             );
           }}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }
 export const PendingAndAnswered: Story = {

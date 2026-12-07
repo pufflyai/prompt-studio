@@ -1,4 +1,4 @@
-import { Box, HStack, Icon, Text } from "@chakra-ui/react";
+import { Box, Icon, Text } from "@chakra-ui/react";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { ListRow } from "@/components/list-row/list-row";
@@ -14,10 +14,10 @@ export const SearchableMenuRow = (props: SearchableMenuRowProps) => {
   const { item, multiple } = props;
   const iconSize = item.variant === "compact" ? "3" : "3.5";
   let endContent: ReactNode = multiple ? (
-    <HStack gap="xs">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
       {item.secondaryLabel}
       {item.isSelected ? <Icon as={Check} boxSize="3.5" /> : null}
-    </HStack>
+    </div>
   ) : undefined;
   if (!multiple && item.isSelected) endContent = <Icon as={Check} boxSize="3.5" />;
   const content = (
@@ -39,12 +39,12 @@ export const SearchableMenuRow = (props: SearchableMenuRowProps) => {
         description={multiple ? undefined : item.secondaryLabel}
         label={
           multiple ? (
-            <HStack minW="0" gap="xs">
+            <div className="pstdio-row" style={{ minWidth: 0, gap: "var(--pstdio-space-md)" }}>
               {item.icon ? <Icon as={item.icon} boxSize={iconSize} color={item.iconColor ?? "fg.muted"} /> : null}
               <Text textStyle="label/S/regular" truncate>
                 {item.label}
               </Text>
-            </HStack>
+            </div>
           ) : (
             item.label
           )

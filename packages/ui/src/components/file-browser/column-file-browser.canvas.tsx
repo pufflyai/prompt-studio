@@ -1,4 +1,4 @@
-import { Box, Stack, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { ColumnFileBrowser } from "@/components/file-browser/column-file-browser";
@@ -110,9 +110,9 @@ const meta = {
   component: ColumnFileBrowser,
   decorators: [
     (Story: StoryFn) => (
-      <Box padding="sm" background="bg">
+      <div style={{ padding: "var(--pstdio-space-lg)", background: "var(--ui-background)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };
@@ -141,7 +141,7 @@ export const Default = {
       setActivity("Upload clicked.");
     };
     return (
-      <Stack gap="sm">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
         <Box borderWidth="1px" borderColor="border.subtle" borderRadius="md" overflow="hidden" height="420px">
           <ColumnFileBrowser
             items={demoItems}
@@ -158,7 +158,7 @@ export const Default = {
         <Text textStyle="paragraph/XS/regular" color="fg.muted">
           {activity}
         </Text>
-      </Stack>
+      </div>
     );
   },
 };
@@ -177,7 +177,7 @@ export const EmptyFolder = {
       setActivity("Upload clicked.");
     };
     return (
-      <Stack gap="sm">
+      <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
         <Box borderWidth="1px" borderColor="border.subtle" borderRadius="md" overflow="hidden" height="280px">
           <ColumnFileBrowser
             items={emptyItems}
@@ -190,7 +190,7 @@ export const EmptyFolder = {
         <Text textStyle="paragraph/XS/regular" color="fg.muted">
           {activity}
         </Text>
-      </Stack>
+      </div>
     );
   },
 };

@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import {
   type AccountStatus,
   createWebviewClient,
@@ -114,7 +113,16 @@ const Popover = (props: { sync: ProjectSyncStatus; project?: CloudProjectState }
       }}
     >
       {/* The status bar popover bounds its webview; this frame stands in for that bound. */}
-      <Box w="performance-popover" h="md" display="flex" flexDirection="column" borderWidth="1px">
+      <div
+        style={{
+          width: "23.75rem",
+          height: "28rem",
+          display: "flex",
+          flexDirection: "column",
+          borderWidth: "1px",
+          borderStyle: "solid",
+        }}
+      >
         <CloudDetailsView
           projectId="synthetic"
           data={{ account, sync, devices, project, signingIn: false }}
@@ -123,7 +131,7 @@ const Popover = (props: { sync: ProjectSyncStatus; project?: CloudProjectState }
           refresh={async () => {}}
           openSettings={async () => {}}
         />
-      </Box>
+      </div>
     </CloudContext>
   );
 };

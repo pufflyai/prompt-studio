@@ -1,4 +1,4 @@
-import { HStack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import { ListRow } from "@pstdio/ui";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
@@ -23,7 +23,7 @@ export const PigeonInboxRow = (props: PigeonInboxRowProps) => {
       isSelected={selected}
       icon={<ExampleIcon name={thread.unread ? "Mail" : "MailOpen"} color={thread.unread ? "fg" : "fg.muted"} />}
       label={
-        <HStack gap="md" minW="0">
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xl)", minWidth: 0 }}>
           <Text
             w="40"
             flexShrink={0}
@@ -38,7 +38,7 @@ export const PigeonInboxRow = (props: PigeonInboxRowProps) => {
           <Text truncate flex="1" color="fg.muted" textStyle="paragraph/S/regular">
             {thread.preview}
           </Text>
-        </HStack>
+        </div>
       }
       endContent={
         <Text color="fg.muted" textStyle="paragraph/XS/regular" whiteSpace="nowrap">

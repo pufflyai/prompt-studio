@@ -1,4 +1,4 @@
-import { Box, Button, Icon, Stack } from "@chakra-ui/react";
+import { Button, Icon } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { FolderGit2, GitBranch } from "lucide-react";
 import { useRef, useState } from "react";
@@ -35,9 +35,9 @@ const meta: CanvasMeta<typeof SearchableMenu> = {
     "Searchable selection menu for switching between local option sets. RULE: Menu item subtitles must add distinct context and never contain the same information as the title.",
   decorators: [
     (Story) => (
-      <Box maxWidth="320px">
+      <div style={{ maxWidth: "320px" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };
@@ -178,7 +178,10 @@ export const PortalledInsideDialog: Story = {
                   <Dialog.Title>Create workspace</Dialog.Title>
                 </Dialog.Header>
                 <Dialog.Body>
-                  <Stack alignItems="flex-start" gap="3">
+                  <div
+                    className="pstdio-stack"
+                    style={{ alignItems: "flex-start", gap: "calc(var(--ui-spacing) * 3)" }}
+                  >
                     <SearchableMenu
                       portalContainer={dialogRef}
                       positioning={{ strategy: "fixed", hideWhenDetached: true }}
@@ -243,7 +246,7 @@ export const PortalledInsideDialog: Story = {
                       </Portal>
                     </Dialog.Root>
                     <Button variant="primary">Create workspace</Button>
-                  </Stack>
+                  </div>
                 </Dialog.Body>
               </form>
             </Dialog.Content>

@@ -105,7 +105,7 @@ export const ConversationBrowse = (props: ConversationBrowseProps) => {
   const activeItem = activeIndex === null ? null : items[activeIndex];
 
   return (
-    <Box position="relative" w="10" flexShrink={0}>
+    <div style={{ position: "relative", width: "calc(var(--ui-spacing) * 10)", flexShrink: "0" }}>
       <Flex
         direction="column"
         align="flex-start"
@@ -141,6 +141,6 @@ export const ConversationBrowse = (props: ConversationBrowseProps) => {
         ))}
       </Flex>
       {activeItem && cardPosition ? <ConversationBrowseCard item={activeItem} position={cardPosition} /> : null}
-    </Box>
+    </div>
   );
 };

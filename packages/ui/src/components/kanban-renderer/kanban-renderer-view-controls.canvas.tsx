@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
 import { useState } from "react";
@@ -37,7 +36,7 @@ const ViewControlsBoard = (props: ViewControlsBoardProps) => {
   // Reset during the first render, before the renderer picks its first view in an effect.
   useState(reset);
   return (
-    <Box p="sm" height="560px">
+    <div style={{ padding: "var(--pstdio-space-lg)", height: "560px" }}>
       <KanbanRenderer<StoryRow>
         rows={rows}
         storageKey={storageKey}
@@ -54,7 +53,7 @@ const ViewControlsBoard = (props: ViewControlsBoardProps) => {
         }
         onReorder={(rowId, beforeRowId) => setRows((current) => reorder(current, rowId, beforeRowId))}
       />
-    </Box>
+    </div>
   );
 };
 /** Search narrows the cards, marks each match, and counts matches against each column's total. */

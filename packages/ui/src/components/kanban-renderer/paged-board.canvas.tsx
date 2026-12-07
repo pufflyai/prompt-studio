@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useState } from "react";
 import { KanbanRenderer } from "./kanban-renderer";
@@ -35,7 +34,7 @@ const PagedBoard = () => {
     return () => clearTimeout(timer);
   }, [loading]);
   return (
-    <Stack height="600px">
+    <div className="pstdio-stack" style={{ height: "600px" }}>
       <KanbanRenderer
         storageKey="preview-paged-board"
         rows={rows.slice(0, loaded)}
@@ -61,7 +60,7 @@ const PagedBoard = () => {
           onCollapsedGroupsChange: () => {},
         }}
       />
-    </Stack>
+    </div>
   );
 };
 const meta = {

@@ -1,4 +1,4 @@
-import { Button, Text } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { RichMessage } from "@/components/rich-text/rich-message/rich-message";
@@ -58,7 +58,7 @@ const StreamingMessage = () => {
       />
       <Button onClick={() => setText("Read https://docs.example.com/guide and more.")}>Next chunk</Button>
       <Button onClick={() => setStreaming(false)}>Finish</Button>
-      <Text data-testid="asked-icons">{asked.join(" ")}</Text>
+      <p data-testid="asked-icons">{asked.join(" ")}</p>
     </>
   );
 };

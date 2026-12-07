@@ -1,4 +1,4 @@
-import { Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import { PlannerReadError } from "../../views/planner-read-error";
 import type { TimelineRequestScope } from "../commands/request-page";
@@ -44,9 +44,9 @@ export function RequestWindowControls(props: {
   const notice = <PlannerReadError error={props.error} retry={props.retry ?? (() => {})} />;
   if (!result || (result.total <= 25 && !offset)) return notice;
   return (
-    <Stack gap="sm">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
       {notice}
-      <Flex align="center" gap="sm">
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)" }}>
         <Button
           size="xs"
           variant="outline"
@@ -61,15 +61,15 @@ export function RequestWindowControls(props: {
         <Button size="xs" variant="outline" disabled={loading || !result.hasNext} onClick={() => move(offset + 25)}>
           Next
         </Button>
-      </Flex>
-    </Stack>
+      </div>
+    </div>
   );
 }
 export function TicketRequestWindow(props: { client: PlanClient; ticketId: string }) {
   const { client, ticketId } = props;
   const page = useRequestWindow(client, { ticketId });
   return (
-    <Stack gap="sm">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
       {page.result ? (
         <RequestsPanel
           row={{ requests: page.result.requests, requestErrors: page.result.errors }}
@@ -78,6 +78,6 @@ export function TicketRequestWindow(props: { client: PlanClient; ticketId: strin
         />
       ) : null}
       <RequestWindowControls {...page} />
-    </Stack>
+    </div>
   );
 }

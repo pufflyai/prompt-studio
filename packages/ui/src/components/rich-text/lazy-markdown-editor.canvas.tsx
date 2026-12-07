@@ -1,4 +1,4 @@
-import { Button, HStack, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { LazyMarkdownEditor } from "./lazy-markdown-editor";
@@ -15,13 +15,13 @@ const LoadingPreview = () => {
   const [fullWidth, setFullWidth] = useState(false);
   const [inset, setInset] = useState(true);
   return (
-    <Stack gap="md" minW="0">
-      <HStack>
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)", minWidth: 0 }}>
+      <div className="pstdio-row">
         <Button onClick={() => setFullWidth(!fullWidth)}>Toggle full width</Button>
         <Button onClick={() => setInset(!inset)}>Toggle inset</Button>
-      </HStack>
+      </div>
       <MarkdownEditorSkeleton fullWidth={fullWidth} padding={inset ? undefined : "0"} />
-    </Stack>
+    </div>
   );
 };
 export const Default: Story = {

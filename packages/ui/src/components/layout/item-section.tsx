@@ -1,4 +1,4 @@
-import { Box, Collapsible, Flex, Text } from "@chakra-ui/react";
+import { Box, Collapsible, Text } from "@chakra-ui/react";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -17,7 +17,7 @@ export const ItemSection = (props: ItemSectionProps) => {
 
   return (
     <Collapsible.Root defaultOpen={defaultOpen} width="full">
-      <Flex>
+      <div className="pstdio-flex">
         <Collapsible.Trigger
           _hover={{
             background: "bg.hover",
@@ -45,7 +45,7 @@ export const ItemSection = (props: ItemSectionProps) => {
             {action}
           </Box>
         )}
-      </Flex>
+      </div>
       <Collapsible.Content>{children}</Collapsible.Content>
     </Collapsible.Root>
   );

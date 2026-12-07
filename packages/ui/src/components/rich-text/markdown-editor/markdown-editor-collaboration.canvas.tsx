@@ -1,4 +1,4 @@
-import { Box, Button, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, SimpleGrid, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { $getRoot, $getSelection, $isRangeSelection, getNearestEditorFromDOMNode } from "lexical";
 import { useEffect, useState } from "react";
@@ -58,7 +58,7 @@ const CollaborationScene = (props: {
     [documents],
   );
   return (
-    <Stack gap="md">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       {commitOrder ? (
         <Button
           size="xs"
@@ -133,9 +133,21 @@ const CollaborationScene = (props: {
       </Button>
       <SimpleGrid columns={{ base: 1, lg: 2 }} gap="md">
         {documents.map((document, index) => (
-          <Stack key={document.guid} gap="sm" minW="0" data-testid={`device-${index}`}>
+          <div
+            className="pstdio-stack"
+            key={document.guid}
+            data-testid={`device-${index}`}
+            style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}
+          >
             <Text textStyle="label/M/medium">{index === 0 ? "Laptop" : "Desktop"}</Text>
-            <Box minH="20rem" borderWidth="1px" borderColor="border.subtle">
+            <div
+              style={{
+                minHeight: "20rem",
+                borderWidth: "1px",
+                borderStyle: "solid",
+                borderColor: "var(--pstdio-border-subtle)",
+              }}
+            >
               <MarkdownEditor
                 defaultState={source}
                 isEditable
@@ -157,20 +169,18 @@ const CollaborationScene = (props: {
                   setLastChanges((current) => current.map((text, item) => (item === index ? value : text)))
                 }
               />
-            </Box>
+            </div>
             <Box as="pre" textStyle="mono/XS" whiteSpace="pre-wrap" data-testid="source">
               {sources[index]}
             </Box>
             <Box as="pre" textStyle="mono/XS" whiteSpace="pre-wrap" data-testid="last-local-change">
               {lastChanges[index]}
             </Box>
-            <Box as="output" data-testid="selection-offset">
-              {selections[index]}
-            </Box>
-          </Stack>
+            <output data-testid="selection-offset">{selections[index]}</output>
+          </div>
         ))}
       </SimpleGrid>
-    </Stack>
+    </div>
   );
 };
 

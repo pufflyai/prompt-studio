@@ -25,6 +25,7 @@ import {
   type Resource,
   stepHistory,
 } from "./workbench-model";
+import { WorkbenchNavigation } from "./workbench-navigation";
 import { WorkbenchPane } from "./workbench-pane";
 import { shell } from "./workbench-styles";
 
@@ -225,13 +226,15 @@ export const WorkbenchExample = () => {
             visible: navigationOpen,
             onVisibleChange: showNavigation,
             content: (
-              <ResourceTree
-                resources={resources}
-                active={layout.panes.main.active}
-                expanded={expanded}
-                onExpandedChange={setExpanded}
-                onOpen={open}
-              />
+              <WorkbenchNavigation resources={resources} onOpenSession={(id) => open(id, "main")}>
+                <ResourceTree
+                  resources={resources}
+                  active={layout.panes.main.active}
+                  expanded={expanded}
+                  onExpandedChange={setExpanded}
+                  onOpen={open}
+                />
+              </WorkbenchNavigation>
             ),
           }}
           side={{

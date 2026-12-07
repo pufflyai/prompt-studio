@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { KanbanRendererMove, ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
 import { type ReactNode, useDeferredValue, useState } from "react";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
@@ -156,13 +155,8 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
     knownColumnKeys: resolveKnownColumnKeys(settings.columnGrouping, attributes, filter, rows),
     structureRows: rows,
   });
-  const grouped = applyKanbanPageCounts(
-    localGrouped,
-    props.page?.result?.groups,
-    attributes,
-    settings,
-    props.page?.result?.filteredTotal,
-  );
+  const counts = props.page?.result;
+  const grouped = applyKanbanPageCounts(localGrouped, counts?.groups, attributes, settings, counts?.filteredTotal);
 
   const listItems =
     settings.viewMode === "list"
@@ -215,7 +209,11 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
   });
 
   return (
-    <Stack data-testid="kanban-renderer" height="100%" minH="0" gap="0" background="bg" overflow="hidden">
+    <div
+      className="pstdio-stack"
+      data-testid="kanban-renderer"
+      style={{ height: "100%", minHeight: 0, gap: 0, background: "var(--ui-background)", overflow: "hidden" }}
+    >
       {hideToolbar ? null : (
         <KanbanRendererToolbar
           itemLabel={props.itemLabel}
@@ -283,6 +281,6 @@ export const KanbanRenderer = <TRow extends KanbanRendererRow>(props: KanbanRend
           onSubmit={onCreateRow}
         />
       ) : null}
-    </Stack>
+    </div>
   );
 };

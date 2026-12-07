@@ -1,4 +1,4 @@
-import { Box, HStack, Icon, Input, Stack, Text } from "@chakra-ui/react";
+import { HStack, Icon, Input, Stack, Text } from "@chakra-ui/react";
 import type { ViewFilterGroup, ViewFilterRule } from "@pstdio/sdk/extensions";
 import { ChevronRight, ListFilter, Search } from "lucide-react";
 import { useState } from "react";
@@ -57,15 +57,19 @@ export const FilterMenu = (props: FilterMenuProps) => {
           onChange={(event) => setQuery(event.target.value)}
         />
       </HStack>
-      <HStack alignItems="stretch" gap="0" flex="1" minH="0">
-        <Stack
+      <div className="pstdio-row" style={{ alignItems: "stretch", gap: 0, flex: "1", minHeight: 0 }}>
+        <div
+          className="pstdio-stack"
           data-testid="filter-property-column"
-          width="11.75rem"
-          flexShrink={0}
-          borderRightWidth="1px"
-          borderColor="border.subtle"
-          gap="0"
-          minH="0"
+          style={{
+            width: "11.75rem",
+            flexShrink: "0",
+            borderRightWidth: "1px",
+            borderRightStyle: "solid",
+            borderColor: "var(--pstdio-border-subtle)",
+            gap: 0,
+            minHeight: 0,
+          }}
         >
           <ScrollArea flex="1" minH="0" viewportProps={{ overscrollBehavior: "contain" }} contentProps={contentProps}>
             {visible.map((field) => (
@@ -82,22 +86,31 @@ export const FilterMenu = (props: FilterMenuProps) => {
               />
             ))}
           </ScrollArea>
-        </Stack>
-        <Stack flex="1" minW="0" minH="0" gap="0">
+        </div>
+        <div className="pstdio-stack" style={{ flex: "1", minWidth: 0, minHeight: 0, gap: 0 }}>
           {active ? (
-            <Box data-testid="filter-value-column" flex="1" minH="0">
+            <div data-testid="filter-value-column" style={{ flex: "1", minHeight: 0 }}>
               <FilterPickerValues
                 field={active}
                 rule={filter.rules.find((rule) => rule.attributeId === active.id)}
                 options={optionsFor(active)}
                 onSelectRule={onSelectRule}
               />
-            </Box>
+            </div>
           ) : null}
-        </Stack>
-      </HStack>
+        </div>
+      </div>
       {props.onAddAdvanced || props.onClear ? (
-        <HStack data-testid="filter-menu-footer" padding="2xs" borderTopWidth="1px" borderColor="border.subtle">
+        <div
+          className="pstdio-row"
+          data-testid="filter-menu-footer"
+          style={{
+            padding: "var(--pstdio-space-xs)",
+            borderTopWidth: "1px",
+            borderTopStyle: "solid",
+            borderColor: "var(--pstdio-border-subtle)",
+          }}
+        >
           {props.onAddAdvanced ? (
             <ListRow
               id="advanced-filter"
@@ -109,7 +122,7 @@ export const FilterMenu = (props: FilterMenuProps) => {
               onActivate={props.onAddAdvanced}
             />
           ) : (
-            <Box flex="1" />
+            <div style={{ flex: "1" }} />
           )}
           {props.onClear ? (
             <ListRow
@@ -124,7 +137,7 @@ export const FilterMenu = (props: FilterMenuProps) => {
               onActivate={props.onClear}
             />
           ) : null}
-        </HStack>
+        </div>
       ) : null}
     </Stack>
   );

@@ -210,7 +210,10 @@ export const ChatInput = (props: ChatInputProps) => {
       {...(!occupied && !showDraftWithQuestion ? attachmentEventHandlers : {})}
       onClick={handleContainerClick}
     >
-      <Flex direction="column" color="fg" gap="xs">
+      <div
+        className="pstdio-flex"
+        style={{ flexDirection: "column", color: "var(--ui-foreground)", gap: "var(--pstdio-space-md)" }}
+      >
         <ComposerTakeover
           request={request}
           question={questionPrompt}
@@ -230,7 +233,7 @@ export const ChatInput = (props: ChatInputProps) => {
         />
         {/* Keep the editor mounted so a takeover preserves selection, composition and undo history. */}
         <Box display={occupied ? "none" : undefined} {...(showDraftWithQuestion ? attachmentEventHandlers : {})}>
-          {attachmentList ? <Box mb="xs">{attachmentList}</Box> : null}
+          {attachmentList ? <div style={{ marginBottom: "var(--pstdio-space-md)" }}>{attachmentList}</div> : null}
           <ScrollArea maxH="10rem" showHorizontalScrollbar={false} contentProps={{ pr: "2xs" }}>
             <Flex ref={editorContainer} minH={COMPOSER_CONTROL_HEIGHT} align="center">
               <PromptEditor
@@ -276,7 +279,7 @@ export const ChatInput = (props: ChatInputProps) => {
             runAction={runAction}
           />
         ) : null}
-      </Flex>
+      </div>
     </Box>
   );
 };

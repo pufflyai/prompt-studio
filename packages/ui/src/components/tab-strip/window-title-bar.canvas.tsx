@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Stack } from "@chakra-ui/react";
+import { Box, Button, HStack, IconButton } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Folder, ListTree, PanelBottom, PanelRight, Plus } from "lucide-react";
 import { useState } from "react";
@@ -70,9 +70,9 @@ const MenuExample = () => {
   return (
     <>
       <Example />
-      <Stack p="md" align="start">
+      <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-xl)", alignItems: "start" }}>
         <ResourceContextMenu actions={actions}>
-          <Box p="md">Right-click project</Box>
+          <div style={{ padding: "var(--pstdio-space-xl)" }}>Right-click project</div>
         </ResourceContextMenu>
         <ResourceActionMenu actions={actions}>
           <Button>Project actions</Button>
@@ -89,7 +89,7 @@ const MenuExample = () => {
             </Popover.Positioner>
           </Portal>
         </Popover.Root>
-      </Stack>
+      </div>
     </>
   );
 };
@@ -129,9 +129,9 @@ export const Overflow: Story = {
 export const FullScreen: Story = {
   id: "components-navigation-window-title-bar--full-screen",
   render: () => (
-    <Box data-window-full-screen="">
+    <div data-window-full-screen="">
       <Example />
-    </Box>
+    </div>
   ),
 };
 export const EmptyActions: Story = {

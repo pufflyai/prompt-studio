@@ -1,4 +1,4 @@
-import { Box, Button, Icon, IconButton, Input, Stack, Tabs, Text } from "@chakra-ui/react";
+import { Button, Icon, IconButton, Input, Tabs, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Minus, MoreHorizontal, Plus, SquareArrowOutUpRight } from "lucide-react";
 import type { ReactNode } from "react";
@@ -10,9 +10,9 @@ const meta = {
   component: Header,
   decorators: [
     (Story: () => ReactNode) => (
-      <Box padding="sm" background="bg">
+      <div style={{ padding: "var(--pstdio-space-lg)", background: "var(--ui-background)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 } satisfies CanvasMeta<typeof Header>;
@@ -22,7 +22,7 @@ const variants: HeaderVariant[] = ["main", "narrow", "input"];
 export const Variants: Story = {
   id: "components-navigation-header--variants",
   render: () => (
-    <Stack gap="md">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       {variants.map((variant) => (
         <Header key={variant} variant={variant} background="bg.muted">
           {variant === "input" ? (
@@ -30,19 +30,22 @@ export const Variants: Story = {
           ) : (
             <>
               <Text textStyle={variant === "narrow" ? "label/S/medium" : "label/M/medium"}>{variant}</Text>
-              <Stack direction="row" gap="xs" marginInlineStart="auto">
+              <div
+                className="pstdio-stack"
+                style={{ flexDirection: "row", gap: "var(--pstdio-space-md)", marginInlineStart: "auto" }}
+              >
                 <Button size={variant === "narrow" ? "xs" : "sm"} variant="ghost">
                   Action
                 </Button>
                 <IconButton size={variant === "narrow" ? "xs" : "sm"} variant="ghost" aria-label="More actions">
                   <Icon as={MoreHorizontal} boxSize="16px" />
                 </IconButton>
-              </Stack>
+              </div>
             </>
           )}
         </Header>
       ))}
-    </Stack>
+    </div>
   ),
 };
 export const SearchInput: Story = {

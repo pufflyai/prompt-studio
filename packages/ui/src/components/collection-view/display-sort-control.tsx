@@ -1,4 +1,4 @@
-import { HStack, Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { ViewSort } from "@pstdio/sdk/extensions";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { fieldIcon } from "./collection-view-field-icon";
@@ -18,8 +18,15 @@ export const DisplaySortControl = (props: DisplaySortControlProps) => {
   const sort = sorts[0];
   const field = sort ? findField(fields, sort.attributeId) : undefined;
   return (
-    <Stack data-testid="display-sort-control" gap="1px">
-      <HStack paddingX="xs" minH="7" gap="xs">
+    <div className="pstdio-stack" data-testid="display-sort-control" style={{ gap: "1px" }}>
+      <div
+        className="pstdio-row"
+        style={{
+          paddingInline: "var(--pstdio-space-md)",
+          minHeight: "calc(var(--ui-spacing) * 7)",
+          gap: "var(--pstdio-space-md)",
+        }}
+      >
         <Text textStyle="label/S/regular" flex="1">
           Ordering
         </Text>
@@ -39,9 +46,16 @@ export const DisplaySortControl = (props: DisplaySortControlProps) => {
             )
           }
         />
-      </HStack>
+      </div>
       {sort ? (
-        <HStack paddingX="xs" minH="7" gap="xs">
+        <div
+          className="pstdio-row"
+          style={{
+            paddingInline: "var(--pstdio-space-md)",
+            minHeight: "calc(var(--ui-spacing) * 7)",
+            gap: "var(--pstdio-space-md)",
+          }}
+        >
           <Text textStyle="label/S/regular" flex="1">
             Direction
           </Text>
@@ -60,8 +74,8 @@ export const DisplaySortControl = (props: DisplaySortControlProps) => {
               }
             }}
           />
-        </HStack>
+        </div>
       ) : null}
-    </Stack>
+    </div>
   );
 };

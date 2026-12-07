@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Box, Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ThemePreferenceProvider, useThemePreference } from "../../utils/theme-preference";
 import { CodeDiffEditor, CodeEditor } from "./code-editor";
@@ -63,21 +63,21 @@ export const Diff: Story = {
 const ThemeSwitchingEditors = () => {
   const { toggleThemePreference } = useThemePreference();
   return (
-    <Stack height="full">
+    <div className="pstdio-stack" style={{ height: "100%" }}>
       <Button alignSelf="start" onClick={toggleThemePreference}>
         Toggle theme
       </Button>
-      <Box flex="1" minHeight="0">
+      <div style={{ flex: "1", minHeight: 0 }}>
         <CodeEditor language="typescript" defaultCode="const greeting = 'Hello';" isEditable />
-      </Box>
-      <Box flex="1" minHeight="0">
+      </div>
+      <div style={{ flex: "1", minHeight: 0 }}>
         <CodeDiffEditor
           language="typescript"
           original="const greeting = 'Hello';"
           modified="const greeting = 'Welcome';"
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 export const ThemeSwitching: Story = {

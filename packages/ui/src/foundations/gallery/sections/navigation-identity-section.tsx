@@ -1,4 +1,4 @@
-import { Avatar, Badge, Box, HStack, Icon, Stack, Tabs, Text } from "@chakra-ui/react";
+import { Avatar, Badge, Box, Icon, Tabs, Text } from "@chakra-ui/react";
 import { Clock, MessageSquare, Settings, UserRound, Users, X } from "lucide-react";
 import { GalleryCard, GallerySection } from "../gallery-frame";
 
@@ -20,8 +20,8 @@ const GalleryAvatar = (props: GalleryAvatarProps) => {
   const { name, label, colorPalette, size, status } = props;
 
   return (
-    <HStack gap="xs" minW="0">
-      <Box position="relative" flexShrink={0}>
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", minWidth: 0 }}>
+      <div style={{ position: "relative", flexShrink: "0" }}>
         <Avatar.Root size={size} colorPalette={colorPalette}>
           <Avatar.Fallback name={name} />
         </Avatar.Root>
@@ -37,16 +37,16 @@ const GalleryAvatar = (props: GalleryAvatarProps) => {
             background={statusColor[status]}
           />
         ) : null}
-      </Box>
-      <Stack gap="0" minW="0">
+      </div>
+      <div className="pstdio-stack" style={{ gap: 0, minWidth: 0 }}>
         <Text textStyle="label/S/medium" truncate>
           {name}
         </Text>
         <Text textStyle="label/XS" color="fg.muted" truncate>
           {label}
         </Text>
-      </Stack>
-    </HStack>
+      </div>
+    </div>
   );
 };
 
@@ -73,12 +73,12 @@ export const NavigationIdentitySection = () => {
             </Tabs.Trigger>
           </Tabs.List>
           <Tabs.Content value="activity" paddingTop="sm">
-            <Stack gap="xs">
+            <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
               <Text textStyle="label/S/medium">Build queue</Text>
               <Text textStyle="label/S/regular" color="fg.muted">
                 Three runs are waiting for review.
               </Text>
-            </Stack>
+            </div>
           </Tabs.Content>
           <Tabs.Content value="comments" paddingTop="sm">
             <Text textStyle="label/S/regular" color="fg.muted">
@@ -89,7 +89,7 @@ export const NavigationIdentitySection = () => {
       </GalleryCard>
 
       <GalleryCard title="Tab sizes" names={["Tabs"]}>
-        <Stack gap="sm">
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
           <Tabs.Root defaultValue="details" variant="subtle" size="xs">
             <Tabs.List>
               <Tabs.Trigger value="details">
@@ -132,16 +132,16 @@ export const NavigationIdentitySection = () => {
               </Tabs.Trigger>
             </Tabs.List>
           </Tabs.Root>
-        </Stack>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Avatars" names={["Avatar"]}>
-        <Stack gap="sm">
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
           <GalleryAvatar name="Jordan Lee" label="Reviewer" colorPalette="blue" size="sm" status="online" />
           <GalleryAvatar name="System Agent" label="Automation" colorPalette="purple" size="xs" status="away" />
           <GalleryAvatar name="Mira Patel" label="Offline" colorPalette="gray" size="2xs" status="offline" />
-        </Stack>
-        <HStack gap="0" paddingTop="xs">
+        </div>
+        <div className="pstdio-row" style={{ gap: 0, paddingTop: "var(--pstdio-space-md)" }}>
           {["AL", "MK", "SC", "PT"].map((name, index) => (
             <Avatar.Root
               key={name}
@@ -157,7 +157,7 @@ export const NavigationIdentitySection = () => {
           <Badge marginLeft="xs" variant="number" colorPalette="gray">
             +4
           </Badge>
-        </HStack>
+        </div>
       </GalleryCard>
     </GallerySection>
   );

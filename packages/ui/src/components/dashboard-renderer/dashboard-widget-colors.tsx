@@ -1,4 +1,4 @@
-import { HStack, Stack, Text, VisuallyHidden } from "@chakra-ui/react";
+import { Text, VisuallyHidden } from "@chakra-ui/react";
 import { useState } from "react";
 import { DisplayMenuSelect } from "@/components/kanban-renderer/display-menu";
 import { SelectionMenu, selectionOptionIcon } from "@/components/param-editor/inputs/selection-menu";
@@ -22,7 +22,7 @@ export function WidgetColors(props: WidgetColorsProps) {
   const selected = key === undefined ? widget.color : widget.seriesColors?.[key];
   const option = dashboardColorOptions.find(({ id }) => id === selected) ?? dashboardColorOptions[0];
   return (
-    <Stack gap="xs">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
       {series && key !== undefined && (
         <DisplayMenuSelect
           label={series.label}
@@ -31,7 +31,7 @@ export function WidgetColors(props: WidgetColorsProps) {
           onSelect={setSelectedKey}
         />
       )}
-      <HStack justify="space-between" gap="xs">
+      <div className="pstdio-row" style={{ justifyContent: "space-between", gap: "var(--pstdio-space-md)" }}>
         <Text textStyle="label/S/regular">{label}</Text>
         <SelectionMenu
           size="xs"
@@ -57,7 +57,7 @@ export function WidgetColors(props: WidgetColorsProps) {
             onChange({ ...widget, seriesColors: color ? { ...seriesColors, [key]: color } : seriesColors });
           }}
         />
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 }

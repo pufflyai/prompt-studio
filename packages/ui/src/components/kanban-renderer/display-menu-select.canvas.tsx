@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { DisplayMenuSelect } from "./display-menu";
@@ -6,7 +5,7 @@ import { DisplayMenuSelect } from "./display-menu";
 const LongGroupingMenu = () => {
   const [value, setValue] = useState("none");
   return (
-    <Box width="18rem">
+    <div style={{ width: "18rem" }}>
       <DisplayMenuSelect
         label="Grouping"
         value={value}
@@ -16,8 +15,8 @@ const LongGroupingMenu = () => {
           ...Array.from({ length: 30 }, (_, index) => ({ value: String(index), label: `Property ${index + 1}` })),
         ]}
       />
-      <Text data-testid="grouping">{value}</Text>
-    </Box>
+      <p data-testid="grouping">{value}</p>
+    </div>
   );
 };
 const meta: CanvasMeta = { title: "UI V1/Design system/Patterns/Collection view/Display select" };

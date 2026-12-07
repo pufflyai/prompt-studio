@@ -1,4 +1,4 @@
-import { Box, Button, Field, Flex, Grid, IconButton, Input, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, Field, Grid, IconButton, Input, Stack, Text } from "@chakra-ui/react";
 import { Film, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { KeyframeTimeline, moveLoopBoundary } from "@/components/keyframe-timeline";
@@ -41,13 +41,21 @@ const StudyFrame = (props: { motion?: boolean }) => {
     return () => clearInterval(timer);
   }, [playing, loop, rate, range]);
   return (
-    <Stack p="md" gap="sm" bg="bg" h="full">
-      <Flex justify="space-between">
+    <div
+      className="pstdio-stack"
+      style={{
+        padding: "var(--pstdio-space-xl)",
+        gap: "var(--pstdio-space-lg)",
+        backgroundColor: "var(--ui-background)",
+        height: "100%",
+      }}
+    >
+      <div className="pstdio-flex" style={{ justifyContent: "space-between" }}>
         <Text textStyle="label/M/medium">{motion ? "Chat turn" : `Dots · ${version}`}</Text>
         <Button size="xs" variant="outline" onClick={() => setSelected(!selected)}>
           {selected ? "Clear selection" : "Select frame"}
         </Button>
-      </Flex>
+      </div>
       <ResizableSplitLayout
         resizableSide="bottom"
         separator="line"
@@ -174,9 +182,17 @@ const StudyFrame = (props: { motion?: boolean }) => {
               </Stack>
             }
             contentPanel={
-              <Box flex="1" minW="0" position="relative">
+              <div style={{ flex: "1", minWidth: 0, position: "relative" }}>
                 {selected && (
-                  <Flex position="absolute" top="sm" right="sm" gap="xs">
+                  <div
+                    className="pstdio-flex"
+                    style={{
+                      position: "absolute",
+                      top: "var(--pstdio-space-lg)",
+                      right: "var(--pstdio-space-lg)",
+                      gap: "var(--pstdio-space-md)",
+                    }}
+                  >
                     {motion && !timelineOpen && (
                       <IconButton
                         size="xs"
@@ -197,7 +213,7 @@ const StudyFrame = (props: { motion?: boolean }) => {
                         <SlidersHorizontal />
                       </IconButton>
                     )}
-                  </Flex>
+                  </div>
                 )}
                 <Box
                   onClick={() => setSelected(true)}
@@ -209,23 +225,31 @@ const StudyFrame = (props: { motion?: boolean }) => {
                 >
                   {motion ? (
                     <Stack opacity={values.opacity / 100}>
-                      <Text>Build a tool for reviewing UI motion.</Text>
-                      <Text>{time < 3 ? "Working" : "Ready for review"}</Text>
+                      <p>Build a tool for reviewing UI motion.</p>
+                      <p>{time < 3 ? "Working" : "Ready for review"}</p>
                     </Stack>
                   ) : (
                     <Grid templateColumns={`repeat(${values.density}, 1fr)`} gap="md" opacity={values.opacity / 100}>
                       {Array.from({ length: values.density * 4 }, (_, index) => (
-                        <Box key={index} boxSize="2" borderRadius="full" bg="fg.muted" />
+                        <div
+                          key={index}
+                          style={{
+                            width: "calc(var(--ui-spacing) * 2)",
+                            height: "calc(var(--ui-spacing) * 2)",
+                            borderRadius: "9999px",
+                            backgroundColor: "var(--ui-muted-foreground)",
+                          }}
+                        />
                       ))}
                     </Grid>
                   )}
                 </Box>
-              </Box>
+              </div>
             }
           />
         }
       />
-    </Stack>
+    </div>
   );
 };
 export const ShaderParameters = () => <StudyFrame />;

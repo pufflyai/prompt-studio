@@ -1,4 +1,4 @@
-import { ListRow } from "@pstdio/ui";
+import { NavigationBackButton } from "@pstdio/ui/workbench";
 import type { WorkbenchCore } from "../../model";
 import {
   MODE_RETURN_COMMAND_ID,
@@ -7,7 +7,6 @@ import {
 import { runUserAction } from "../../model/shared/run-user-action";
 import { useNavigationDepth } from "../../navigation/use-navigation-depth";
 import { WorkbenchShortcutHint } from "../../shell/keybindings/shortcut-hint";
-import { WorkbenchIcon } from "../../shell/shared/icon";
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
 
 export const TreeModeReturn = (props: { workbench: WorkbenchCore }) => {
@@ -21,20 +20,17 @@ export const TreeModeReturn = (props: { workbench: WorkbenchCore }) => {
 
   return (
     <fieldset aria-label="Return navigation" className="workbench-navigation-return">
-      <ListRow
+      <NavigationBackButton
         id="workbench.navigation.root"
-        role="button"
         label={label}
-        icon={<WorkbenchIcon name="ArrowLeft" size={14} />}
-        variant="compact"
-        endContent={
+        shortcut={
           <WorkbenchShortcutHint
             workbench={workbench}
             action={{ kind: "command", commandId: MODE_RETURN_COMMAND_ID }}
             modeOnly
           />
         }
-        onActivate={() => {
+        onClick={() => {
           void runUserAction(workbench, label, () => workbench.commands.executeCommand(MODE_RETURN_COMMAND_ID));
         }}
       />

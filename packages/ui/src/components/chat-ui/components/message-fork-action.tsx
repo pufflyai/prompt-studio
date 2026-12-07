@@ -1,4 +1,4 @@
-import { HStack, IconButton } from "@chakra-ui/react";
+import { IconButton } from "@chakra-ui/react";
 import { GitFork } from "lucide-react";
 import { useState } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
@@ -28,7 +28,7 @@ export const MessageForkAction = (props: MessageForkActionProps) => {
     }
   };
   return (
-    <HStack gap="2xs" position="relative">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", position: "relative" }}>
       <Tooltip content={disabledReason ?? "Fork conversation"}>
         <IconButton
           aria-label="Fork conversation"
@@ -47,6 +47,6 @@ export const MessageForkAction = (props: MessageForkActionProps) => {
           <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
         </ActionErrorSlot>
       ) : null}
-    </HStack>
+    </div>
   );
 };

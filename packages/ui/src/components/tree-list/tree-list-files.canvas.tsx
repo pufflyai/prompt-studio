@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { File, Folder } from "lucide-react";
 import { TreeList } from "./tree-list";
@@ -12,7 +11,7 @@ type Story = CanvasFrame<typeof meta>;
 export const CompactFiles: Story = {
   id: "components-data-display-tree-list-files--compact-files",
   render: () => (
-    <Box h="full" w="full">
+    <div style={{ height: "100%", width: "100%" }}>
       <TreeList
         sections={[
           {
@@ -38,6 +37,6 @@ export const CompactFiles: Story = {
         activeNodeId="src/notes.ts"
         nodeGap="0"
       />
-    </Box>
+    </div>
   ),
 };

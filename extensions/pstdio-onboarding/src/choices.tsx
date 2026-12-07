@@ -1,4 +1,4 @@
-import { HStack, Icon, Stack, Text } from "@chakra-ui/react";
+import { Icon, Stack, Text } from "@chakra-ui/react";
 import { Checkbox, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,12 +28,12 @@ const ChoiceCard = (props: ChoiceCardProps) => {
           onCheckedChange={({ checked }) => onChange(checked === true)}
           inputProps={{ "aria-label": label }}
         >
-          <HStack gap="xs" minW="0">
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)", minWidth: 0 }}>
             {icon}
             <Text textStyle="label/M/regular" whiteSpace="nowrap">
               {label}
             </Text>
-          </HStack>
+          </div>
         </Checkbox>
       </SimpleCardBody>
     </SimpleCard>
@@ -55,7 +55,7 @@ export const HarnessChoices = (props: HarnessChoicesProps) => {
   const { selected, detected, installed, platform, disabled, onChange, icons = {} } = props;
   const { t } = useTranslation("common");
   return (
-    <Stack gap="lg">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-2xl)" }}>
       {[true, false].map((existing) => {
         const choices = harnessChoices.filter(
           ({ id }) => (detected.includes(id) || installed.includes(`pstdio.harness-${id}`)) === existing,
@@ -82,7 +82,7 @@ export const HarnessChoices = (props: HarnessChoicesProps) => {
           </Stack>
         );
       })}
-    </Stack>
+    </div>
   );
 };
 
@@ -102,7 +102,7 @@ export const WorkChoices = (props: {
     ]),
   ];
   return (
-    <Stack gap="xl">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-3xl)" }}>
       <Stack gap="xs" role="group" aria-label={t("onboarding.workAreas")}>
         {workChoices.map((choice) => (
           <ChoiceCard
@@ -124,29 +124,35 @@ export const WorkChoices = (props: {
           const group = names.filter((name) => installed.includes(`pstdio.${name}`) === existing);
           if (!group.length) return null;
           return (
-            <Stack key={String(existing)} gap="xs">
+            <div
+              key={String(existing)}
+              style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}
+            >
               <Text textStyle="label/S/medium" color="fg.muted">
                 {t(existing ? "onboarding.installed" : "onboarding.extensions")}
               </Text>
               <SimpleCard>
                 <SimpleCardBody>
-                  <Stack gap="xs">
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
                     {group.map((name) => {
                       const entry = choices[name];
                       return (
-                        <HStack key={name} gap="xs">
+                        <div
+                          key={name}
+                          style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}
+                        >
                           <ExtensionIcon name={entry.icon} size="xs" />
                           <Text textStyle="label/S/regular">{entry.name}</Text>
-                        </HStack>
+                        </div>
                       );
                     })}
-                  </Stack>
+                  </div>
                 </SimpleCardBody>
               </SimpleCard>
-            </Stack>
+            </div>
           );
         })}
       </Stack>
-    </Stack>
+    </div>
   );
 };

@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 
 interface SidenavFooterProps {
@@ -13,8 +12,8 @@ export const SidenavFooter = (props: SidenavFooterProps) => {
   }
 
   return (
-    <Box bg="bg" position="sticky" bottom="0" overflow="hidden">
+    <div style={{ backgroundColor: "var(--ui-background)", position: "sticky", bottom: 0, overflow: "hidden" }}>
       {children}
-    </Box>
+    </div>
   );
 };

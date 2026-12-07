@@ -152,7 +152,7 @@ test("publishes HTML, isolates its preview, and preserves revisions across live 
       root.setAttribute("data-theme", "dark");
       root.setAttribute("data-color-mode", "dark");
       root.style.colorScheme = "dark";
-      root.style.setProperty("--chakra-colors-bg", "#101820");
+      root.style.setProperty("--ui-background", "#101820");
     });
     await expect(preview.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(preview.locator("body")).toHaveCSS("background-color", "rgb(16, 24, 32)");
@@ -166,7 +166,7 @@ test("publishes HTML, isolates its preview, and preserves revisions across live 
       root.setAttribute("data-theme", "light");
       root.setAttribute("data-color-mode", "light");
       root.style.colorScheme = "light";
-      root.style.removeProperty("--chakra-colors-bg");
+      root.style.removeProperty("--ui-background");
     });
     await expect(preview.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(preview.getByRole("button", { name: "Complete", exact: true })).toBeVisible();

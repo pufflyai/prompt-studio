@@ -1,5 +1,5 @@
 import "@pstdio/ui/style.css";
-import { Icon, Stack } from "@chakra-ui/react";
+import { Icon } from "@chakra-ui/react";
 import { ChakraProvider, psTheme, ResourceBadge, resolveIconComponent } from "@pstdio/ui";
 import { useState } from "react";
 import { BookBrowser } from "./book-browser";
@@ -25,7 +25,17 @@ export function Documentation() {
   const [editor, setEditor] = useState<Rule | null>(null);
   return (
     <ChakraProvider value={psTheme}>
-      <Stack h="100dvh" minH="0" bg="bg" color="fg">
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--pstdio-space-md, 0.5rem)",
+          height: "100dvh",
+          minHeight: 0,
+          backgroundColor: "var(--ui-background)",
+          color: "var(--ui-foreground)",
+        }}
+      >
         <BookBrowser
           rules={book.rules}
           chapters={book.chapters}
@@ -40,7 +50,7 @@ export function Documentation() {
           onSave={() => setEditor(null)}
           onCancel={() => setEditor(null)}
         />
-      </Stack>
+      </div>
     </ChakraProvider>
   );
 }
@@ -52,7 +62,14 @@ export function Resources() {
   ];
   return (
     <ChakraProvider value={psTheme}>
-      <Stack p="lg" gap="md">
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          padding: "var(--pstdio-space-2xl)",
+          gap: "var(--pstdio-space-xl)",
+        }}
+      >
         {chapters.map((chapter) => (
           <ResourceBadge
             key={chapter.id}
@@ -63,7 +80,7 @@ export function Resources() {
         {resourceSpecs.map((spec) => (
           <ResourceBadge key={spec.id} fileName={spec.label} icon={<Icon as={resolveIconComponent(spec.icon)} />} />
         ))}
-      </Stack>
+      </div>
     </ChakraProvider>
   );
 }

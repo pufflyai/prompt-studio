@@ -1,4 +1,4 @@
-import { Box, HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
+import { HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Trash2 } from "lucide-react";
 import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
@@ -18,16 +18,19 @@ const meta = {
       gap="md"
     >
       <Text textStyle="label/M/medium">Delete actions</Text>
-      <Box data-testid="idle-reference" color="fg.subtle" background="transparent" />
-      <Box data-testid="active-reference" color="fg.error" background="bg.error" />
-      <HStack gap="sm">
+      <div data-testid="idle-reference" style={{ color: "var(--pstdio-fg-disabled)", background: "transparent" }} />
+      <div
+        data-testid="active-reference"
+        style={{ color: "var(--pstdio-fg-error)", background: "var(--pstdio-bg-error)" }}
+      />
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)" }}>
         <IconButton variant="destructive-ghost" aria-label="Delete item">
           <Icon as={Trash2} />
         </IconButton>
         <IconButton variant="destructive-ghost" aria-label="Delete disabled item" disabled>
           <Icon as={Trash2} />
         </IconButton>
-      </HStack>
+      </div>
       <HStack className="group" data-testid="status-row" gap="sm" padding="sm">
         <Text textStyle="label/S">Status row</Text>
         <IconButton variant="destructive-ghost" size="xs" aria-label="Delete status">

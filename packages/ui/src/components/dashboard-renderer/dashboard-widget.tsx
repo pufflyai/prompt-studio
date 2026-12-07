@@ -84,17 +84,32 @@ export function WidgetCard(props: WidgetCardProps) {
     >
       <WidgetHeading title={widget.title.trim()} description={cardDescription} controls={controls} />
       {widget.kind === "metric" && (
-        <Box px="md" pb="md" flex="1" minH="0" display="flex" flexDirection="column" justifyContent="center">
-          <HStack align="center" justify="space-between" gap="md">
+        <div
+          style={{
+            paddingInline: "var(--pstdio-space-xl)",
+            paddingBottom: "var(--pstdio-space-xl)",
+            flex: "1",
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+          }}
+        >
+          <div
+            className="pstdio-row"
+            style={{ alignItems: "center", justifyContent: "space-between", gap: "var(--pstdio-space-xl)" }}
+          >
             <Text textStyle="heading/M">{source?.metric?.value ?? "—"}</Text>
             {source && Boolean(source.series?.length) && (
-              <Box w="24" h="12" minW="0">
+              <div
+                style={{ width: "calc(var(--ui-spacing) * 24)", height: "calc(var(--ui-spacing) * 12)", minWidth: 0 }}
+              >
                 <DashboardChart widget={widget} source={source} sparkline />
-              </Box>
+              </div>
             )}
-          </HStack>
+          </div>
           {metricDescription && <Text css={styles.cardDescription}>{metricDescription}</Text>}
-        </Box>
+        </div>
       )}
       {(widget.kind === "line" || widget.kind === "bar") && (
         <Box css={styles.plot}>

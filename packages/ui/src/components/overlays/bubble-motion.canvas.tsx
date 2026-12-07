@@ -1,4 +1,4 @@
-import { Button, Input, Stack } from "@chakra-ui/react";
+import { Button, Input } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { MessageCircle } from "lucide-react";
 import { useState } from "react";
@@ -14,9 +14,9 @@ const FloatingPanel = () => {
         <MessageCircle />
       </BubbleButton>
       <BubblePanel isOpen={open} title="Side Panel" closeLabel="Minimize" onClose={() => setOpen(false)}>
-        <Stack p="sm">
+        <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-lg)" }}>
           <Input aria-label="Draft" placeholder="A draft stays here when minimized" />
-        </Stack>
+        </div>
       </BubblePanel>
     </>
   );

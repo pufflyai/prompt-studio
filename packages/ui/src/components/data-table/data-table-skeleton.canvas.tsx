@@ -1,4 +1,4 @@
-import { Box, Stack, Text } from "@chakra-ui/react";
+import { Stack, Text } from "@chakra-ui/react";
 import { DataTableSkeleton } from ".";
 
 const meta = {
@@ -10,7 +10,7 @@ export const LoadingSkeleton = {
   id: "components-data-display-data-table--loading-skeleton",
   render: () => (
     <Stack width="100%" maxWidth="820px" marginX="auto" padding="sm" gap="md" background="bg">
-      <Box>
+      <div>
         <Text textStyle="label/S/medium" marginBottom="xs">
           Known columns: real headers render instantly, only the rows shimmer.
         </Text>
@@ -21,13 +21,13 @@ export const LoadingSkeleton = {
             { id: "amount", label: "Amount" },
           ]}
         />
-      </Box>
-      <Box>
+      </div>
+      <div>
         <Text textStyle="label/S/medium" marginBottom="xs">
           Unknown columns: header cells shimmer too.
         </Text>
         <DataTableSkeleton columnCount={4} rowCount={3} />
-      </Box>
+      </div>
     </Stack>
   ),
 };

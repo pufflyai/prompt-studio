@@ -1,5 +1,5 @@
 import "@pstdio/ui/style.css";
-import { Button, Heading, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, Heading, Input, Text } from "@chakra-ui/react";
 import {
   createWebviewClient,
   defineExtensionView,
@@ -25,7 +25,14 @@ const NoteView = (props: { context: ExtensionViewRenderContext<WebviewHostProps>
     }
   };
   return (
-    <Stack p="md" gap="sm">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        padding: "var(--pstdio-space-xl)",
+        gap: "var(--pstdio-space-lg)",
+      }}
+    >
       <Heading size="sm">{resource?.label ?? "New note"}</Heading>
       {resource?.type !== "note" && (
         <>
@@ -52,7 +59,7 @@ const NoteView = (props: { context: ExtensionViewRenderContext<WebviewHostProps>
         </Button>
       )}
       {error && <Text role="alert">{error}</Text>}
-    </Stack>
+    </div>
   );
 };
 export default defineExtensionView<WebviewHostProps>({

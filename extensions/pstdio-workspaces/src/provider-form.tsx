@@ -1,4 +1,4 @@
-import { Button, type ButtonProps, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, type ButtonProps, Stack, Text } from "@chakra-ui/react";
 import type { ExtensionWorkspaceProvider } from "@pstdio/sdk/extensions";
 import { DialogFormFooter, handleDialogAcceptShortcut, ScrollArea } from "@pstdio/ui";
 import {
@@ -30,7 +30,7 @@ export const ProviderForm = ({
 }) => {
   const [selected, setSelected] = useState(providers[0]?.id);
   const provider = providers.find((item) => item.id === selected) ?? providers[0];
-  if (!provider) return <Text>Attach a project folder or enable a workspace provider in settings.</Text>;
+  if (!provider) return <p>Attach a project folder or enable a workspace provider in settings.</p>;
   return (
     <ProviderParams
       key={provider.id}
@@ -82,7 +82,7 @@ const ProviderParams = ({
       onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void create(), !busy && !validation)}
     >
       <ScrollArea flex="1" minH="0" contentProps={{ px: "sm", py: "md" }}>
-        <Stack gap="0">
+        <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
           <WorkspaceProviderFields
             typeLabel="Workspace type"
             providers={providers}
@@ -99,10 +99,10 @@ const ProviderParams = ({
               {error}
             </Text>
           )}
-        </Stack>
+        </div>
       </ScrollArea>
       <DialogFormFooter>
-        <HStack gap="2">
+        <div style={{ display: "flex", alignItems: "center", gap: "calc(var(--ui-spacing) * 2)" }}>
           <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
             Cancel
           </Button>
@@ -115,7 +115,7 @@ const ProviderParams = ({
           >
             Create workspace
           </Button>
-        </HStack>
+        </div>
       </DialogFormFooter>
     </Stack>
   );

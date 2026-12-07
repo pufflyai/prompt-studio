@@ -1,4 +1,4 @@
-import { Badge, Button, Icon, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, Icon, Text } from "@chakra-ui/react";
 import { FileText, Folder, Home, Settings, Trash2 } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { ItemSection } from "@/components/layout/item-section";
@@ -12,11 +12,14 @@ export const LayoutSection = () => {
       <GalleryCard title="Header" names={["Header"]}>
         <Header variant="main" background="bg.muted">
           <Text textStyle="label/M/medium">Header title</Text>
-          <Stack direction="row" gap="xs" marginInlineStart="auto">
+          <div
+            className="pstdio-stack"
+            style={{ flexDirection: "row", gap: "var(--pstdio-space-md)", marginInlineStart: "auto" }}
+          >
             <Button size="sm" variant="ghost">
               Action
             </Button>
-          </Stack>
+          </div>
         </Header>
       </GalleryCard>
 
@@ -57,16 +60,19 @@ export const LayoutSection = () => {
 
       <GalleryCard title="Item section" names={["ItemSection"]}>
         <ItemSection title="Settings" defaultOpen>
-          <Stack gap="0" paddingLeft="xs" paddingY="xs">
+          <div
+            className="pstdio-stack"
+            style={{ gap: 0, paddingLeft: "var(--pstdio-space-md)", paddingBlock: "var(--pstdio-space-md)" }}
+          >
             <Text textStyle="paragraph/S/regular" padding="2xs">
               Collapsible section content
             </Text>
-          </Stack>
+          </div>
         </ItemSection>
       </GalleryCard>
 
       <GalleryCard title="Rows" names={["ListRow"]}>
-        <Stack gap="2xs" width="100%">
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)", width: "100%" }}>
           <ListRow
             id="overview-row"
             label="Overview"
@@ -77,7 +83,7 @@ export const LayoutSection = () => {
           <ListRow id="settings-row" label="Settings" icon={<Settings size={14} />} isSelected />
           <ListRow id="disabled-row" label="Locked resource" description="Managed by workspace policy" disabled />
           <ListRow id="delete-row" label="Delete project" icon={<Trash2 size={14} />} tone="danger" />
-        </Stack>
+        </div>
       </GalleryCard>
     </GallerySection>
   );

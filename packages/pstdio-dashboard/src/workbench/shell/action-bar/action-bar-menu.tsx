@@ -1,6 +1,5 @@
-import { ScopedMenu as Menu, Portal, type ResourceContextAction, ResourceMenuItems } from "@pstdio/ui";
+import { ResourceActionMenu, type ResourceContextAction } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
-import { useEffect, useRef } from "react";
 import type { NativeActionBarSnapshot } from "../../extension-host/contributions/action-bar-snapshot";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
@@ -32,15 +31,6 @@ export const ActionBarMenuButton = (props: ActionBarMenuProps) => {
     run,
     resourceActions = [],
   } = props;
-  const pending = useRef<Action | undefined>(undefined);
-  const pendingResource = useRef<ResourceContextAction | undefined>(undefined);
-  useEffect(
-    () => () => {
-      pending.current = undefined;
-      pendingResource.current = undefined;
-    },
-    [],
-  );
   const actions: ResourceContextAction[] = [
     ...item.items.map((action) => ({
       key: action.id,
@@ -50,61 +40,35 @@ export const ActionBarMenuButton = (props: ActionBarMenuProps) => {
       isSelected: action.selected,
       isDisabled: !available(action),
       endContent: <WorkbenchShortcutHint workbench={workbench} action={action.action} includeLayers />,
-      onSelect: () => {
-        const target = action.action;
-        if (
-          target.kind === "command" &&
-          workbench.commands.getCommand(target.commandId)?.command.copyResultToClipboard
-        ) {
-          run(action);
-          return;
-        }
-        pending.current = action;
-      },
+      ...resolveTiming(action, workbench, run),
     })),
     ...(item.includeResourceActions ? resourceActions : []),
   ];
   return (
-    <Menu.Root
-      lazyMount
-      unmountOnExit
+    <ResourceActionMenu
+      actions={actions}
+      contentLabel={item.label}
       positioning={{ placement: horizontal ? "bottom-start" : "right-start" }}
-      onExitComplete={() => {
-        const action = pending.current;
-        pending.current = undefined;
-        if (action) run(action);
-        const resourceAction = pendingResource.current;
-        pendingResource.current = undefined;
-        void resourceAction?.onClick?.();
-      }}
     >
-      <Menu.Trigger asChild>
-        <SdkButton
-          aria-label={item.label}
-          aria-keyshortcuts={reorderShortcuts}
-          data-variant="ghost"
-          data-size="xs"
-          disabled={item.disabled}
-          tabIndex={tabIndex}
-          onFocus={onFocus}
-        >
-          <WorkbenchIcon name={item.icon ?? "Ellipsis"} />
-        </SdkButton>
-      </Menu.Trigger>
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content aria-label={item.label}>
-            <ResourceMenuItems
-              actions={actions}
-              onSelect={(action) => {
-                action.onSelect?.();
-                if (action.closeOnSelect === false) void action.onClick?.();
-                else pendingResource.current = action;
-              }}
-            />
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.Root>
+      <SdkButton
+        aria-label={item.label}
+        aria-keyshortcuts={reorderShortcuts}
+        data-variant="ghost"
+        data-size="xs"
+        disabled={item.disabled}
+        tabIndex={tabIndex}
+        onFocus={onFocus}
+      >
+        <WorkbenchIcon name={item.icon ?? "Ellipsis"} />
+      </SdkButton>
+    </ResourceActionMenu>
   );
+};
+
+const resolveTiming = (action: Action, workbench: WorkbenchCore, run: (action: Action) => void) => {
+  const target = action.action;
+  if (target.kind === "command" && workbench.commands.getCommand(target.commandId)?.command.copyResultToClipboard) {
+    return { onSelect: () => run(action) };
+  }
+  return { onClick: () => run(action) };
 };

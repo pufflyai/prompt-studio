@@ -1,6 +1,6 @@
 // Mount the execution plan with the host's shared UI and dispose it when the view closes.
 import "@pstdio/ui/style.css";
-import { Box } from "@chakra-ui/react";
+
 import { createWebviewQueryClient, defineExtensionView } from "@pstdio/sdk/extensions";
 import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
@@ -13,11 +13,21 @@ function Timeline(props: ComponentProps<typeof PlanRoot>) {
   const visible = useWebviewVisibility();
   return (
     <ChakraProvider value={psTheme}>
-      <Box h="100dvh" w="full" minH="0" minW="0" overflow="hidden" bg="bg" color="fg">
+      <div
+        style={{
+          height: "100dvh",
+          width: "100%",
+          minHeight: 0,
+          minWidth: 0,
+          overflow: "hidden",
+          backgroundColor: "var(--ui-background)",
+          color: "var(--ui-foreground)",
+        }}
+      >
         <Activity mode={visible ? "visible" : "hidden"}>
           <PlanRoot host={host} t={t} />
         </Activity>
-      </Box>
+      </div>
     </ChakraProvider>
   );
 }

@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -14,7 +13,7 @@ const EditableGroup = (props: { editing?: boolean }) => {
     { id: "remove", label: "Remove group", icon: <Trash2 />, onAction: () => setRemoved(true) },
   ];
   return (
-    <Box maxW="20rem">
+    <div style={{ maxWidth: "20rem" }}>
       <TreeList
         sections={
           removed
@@ -43,7 +42,7 @@ const EditableGroup = (props: { editing?: boolean }) => {
         expandedSectionIds={expanded ? ["research"] : []}
         onToggleSection={() => setExpanded(!expanded)}
       />
-    </Box>
+    </div>
   );
 };
 const meta = {

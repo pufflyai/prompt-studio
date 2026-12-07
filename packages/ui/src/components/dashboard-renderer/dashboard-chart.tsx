@@ -1,4 +1,4 @@
-import { Box, VisuallyHidden } from "@chakra-ui/react";
+import { VisuallyHidden } from "@chakra-ui/react";
 import {
   barY,
   type ChartTooltipAnchor,
@@ -62,7 +62,7 @@ export function DashboardChart(props: { widget: DashboardWidget; source: Dashboa
         ]
       : [mark];
   return (
-    <Box ref={container} h="full" minH="0">
+    <div ref={container} style={{ height: "100%", minHeight: 0 }}>
       {sparkline && (
         <VisuallyHidden as="ul" aria-label={`${widgetLabel(widget)} daily values`}>
           {points.map(({ label, value }) => (
@@ -120,6 +120,6 @@ export function DashboardChart(props: { widget: DashboardWidget; source: Dashboa
           },
         )}
       />
-    </Box>
+    </div>
   );
 }

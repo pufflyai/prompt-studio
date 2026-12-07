@@ -1,4 +1,4 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import {
   artifactChanged,
   createWebviewClient,
@@ -74,18 +74,25 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
     };
   }, [host]);
   return (
-    <Box w="full" h="full" minH="0" minW="0" display="flex" flexDirection="column">
+    <div style={{ width: "100%", height: "100%", minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column" }}>
       {error && (
-        <Flex gap="sm" align="center" p="sm">
+        <div
+          style={{
+            display: "flex",
+            gap: "var(--pstdio-space-lg)",
+            alignItems: "center",
+            padding: "var(--pstdio-space-lg)",
+          }}
+        >
           <Text role="alert" color="fg.error" textStyle="paragraph/S/regular">
             {error}
           </Text>
           <Button size="xs" variant="ghost" onClick={() => void connection.current?.retry()}>
             Retry save
           </Button>
-        </Flex>
+        </div>
       )}
-      <Box flex="1" minH="0" minW="0">
+      <div style={{ flex: "1", minHeight: 0, minWidth: 0 }}>
         {runtime ? (
           <FrameHostContext.Provider value={host}>
             <CanvasStage canvas={canvas} runtime={runtime} visible={visible} />
@@ -95,8 +102,8 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
             Loading canvas…
           </Text>
         )}
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 };
 
@@ -180,9 +187,9 @@ const RecentCanvases = ({
 
   // Keep DOM order stable on a return visit. Moving an iframe can restart its document.
   return [...recent].sort().map((source) => (
-    <Box key={source} display={source === id ? "block" : "none"} h="full" minH="0">
+    <div key={source} style={{ display: source === id ? "block" : "none", height: "100%", minHeight: 0 }}>
       <CanvasPane host={host} id={source} visible={visible && source === id} selected={source === id && selected} />
-    </Box>
+    </div>
   ));
 };
 

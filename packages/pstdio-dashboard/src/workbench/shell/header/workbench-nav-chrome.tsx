@@ -1,5 +1,5 @@
 import { ResourceContextMenu } from "@pstdio/ui";
-import { IconButton } from "@pstdio/ui-core/workbench";
+import { IconButton } from "@pstdio/ui/workbench";
 import type { WorkbenchCore } from "../../model";
 import { workbenchTopHeaderLeadingMenuPath, workbenchTopHeaderTrailingMenuPath } from "../../model";
 import { isSingleViewPage } from "../../model/registries/pages/page-main";

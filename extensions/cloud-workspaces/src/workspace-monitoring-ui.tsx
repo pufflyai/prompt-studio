@@ -1,4 +1,4 @@
-import { Button, Flex, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Button, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
 import { isLocalizedString } from "@pstdio/sdk/extensions";
 import { createGlyphIcon, getIconComponent, SegmentedControl, SimpleCard, SimpleCardBody, Tooltip } from "@pstdio/ui";
 import { historyRanges } from "./workspace-history-range";
@@ -58,9 +58,9 @@ export function MonitoringError(props: { message: string; retry?: () => void; di
   const { message, retry, dismiss, t } = props;
   return (
     <Stack role="status" gap="xs" p="sm" borderWidth="1px" rounded="xs">
-      <Text overflowWrap="anywhere">{message}</Text>
+      <p style={{ overflowWrap: "anywhere" }}>{message}</p>
       {(retry || dismiss) && (
-        <Flex gap="xs" wrap="wrap">
+        <div style={{ display: "flex", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
           {retry && (
             <Button size="xs" onClick={retry}>
               {t("cloud-workspaces.monitoring-retry", "Retry")}
@@ -71,7 +71,7 @@ export function MonitoringError(props: { message: string; retry?: () => void; di
               {t("cloud-workspaces.monitoring-dismiss", "Dismiss")}
             </Button>
           )}
-        </Flex>
+        </div>
       )}
     </Stack>
   );

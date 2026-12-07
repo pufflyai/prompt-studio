@@ -1,4 +1,4 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { Flex, Text } from "@chakra-ui/react";
 import { useEffect, useRef } from "react";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -97,7 +97,7 @@ export const Sidenav = (props: SidenavProps) => {
           style: { minWidth: "100%", width: "100%", minHeight: "100%", display: "flex", flexDirection: "column" },
         }}
       >
-        <Box w="full" minW="0" flex="1 0 auto" display="flex" flexDirection="column">
+        <div style={{ width: "100%", minWidth: 0, flex: "1 0 auto", display: "flex", flexDirection: "column" }}>
           {sections.length === 0 ? (
             <Text textStyle="paragraph/S/regular" color="fg.muted" p="3">
               {emptyLabel}
@@ -119,7 +119,7 @@ export const Sidenav = (props: SidenavProps) => {
               scrollRef={viewportRef}
             />
           )}
-        </Box>
+        </div>
       </ScrollArea>
 
       <SidenavFooter>{footer}</SidenavFooter>

@@ -1,4 +1,4 @@
-import { HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { IconButton, Text } from "@chakra-ui/react";
 import { commandRef } from "@pstdio/sdk/extensions";
 import { PopoverHeader, ScrollArea, Tooltip } from "@pstdio/ui";
 import { useState } from "react";
@@ -48,7 +48,17 @@ export const CloudDetailsView = (props: CloudDetailsViewProps) => {
   const status = cloudStatus(data?.account, data?.sync, data?.project, online);
   const settingsLabel = t("settings.open", "Cloud settings");
   return (
-    <Stack gap="0" minH="0" maxH="100dvh" overflow="hidden" position="relative">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 0,
+        minHeight: 0,
+        maxHeight: "100dvh",
+        overflow: "hidden",
+        position: "relative",
+      }}
+    >
       <PopoverHeader
         icon={<CloudIcon name="cloud" />}
         title={t("popover.title", "Prompt Studio Cloud")}
@@ -62,48 +72,56 @@ export const CloudDetailsView = (props: CloudDetailsViewProps) => {
         }
       />
       <ScrollArea minH="0" contentProps={{ paddingX: "md", paddingBottom: "sm" }}>
-        <Stack gap="md">
-          <Stack gap="xs">
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
             <Text textStyle="label/S/medium" color="fg.muted">
               {t("account.title", "Account")}
             </Text>
-            <HStack gap="xs">
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
               <CloudIcon name="user-round" />
               <Text textStyle="label/S/regular">
                 {data?.account.login?.email ??
                   (data?.account.login ? t("status.signedIn", "Signed in") : t("account.signedOut", "Not signed in"))}
               </Text>
-            </HStack>
-          </Stack>
+            </div>
+          </div>
           {connected && (
-            <Stack gap="xs">
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
               <Text textStyle="label/S/medium" color="fg.muted">
                 {t("devices.title", "Devices")}
               </Text>
               {data.devices
                 .filter((device) => device.online)
                 .map((device) => (
-                  <HStack key={device.id} justify="space-between">
-                    <HStack gap="xs">
+                  <div
+                    key={device.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "var(--pstdio-space-md, 0.5rem)",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
                       <CloudIcon name={device.current ? "laptop" : "monitor"} />
                       <Text textStyle="label/S/regular">{device.name}</Text>
-                    </HStack>
+                    </div>
                     <Text textStyle="label/S/regular" color="fg.muted">
                       {device.current ? t("devices.current", "This device") : t("devices.online", "Online")}
                     </Text>
-                  </HStack>
+                  </div>
                 ))}
-            </Stack>
+            </div>
           )}
-          <Stack gap="xs">
+          <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
             <CloudLabel data={data} online={online} error={error ?? data?.project?.error} />
             {data && earlyAccess && status?.active && <SyncProgress sync={data.sync} />}
             {projectId && data && earlyAccess && <CloudProjectRecovery data={data} refresh={refresh} />}
-          </Stack>
+          </div>
           {data && <SyncActivity sync={data.sync} />}
-        </Stack>
+        </div>
       </ScrollArea>
       {navigationError && <CloudError message={navigationError} onClose={() => setNavigationError(undefined)} />}
-    </Stack>
+    </div>
   );
 };

@@ -1,5 +1,5 @@
 // Compose the feature-branch graph with its milestone timeline and the selected ticket's details.
-import { Box, Flex, Stack } from "@chakra-ui/react";
+
 import { createWebviewQueryClient, type GuestHost } from "@pstdio/sdk/extensions";
 import { useWebviewScope } from "@pstdio/sdk/extensions/react";
 import { type HostStorage, HostStorageProvider, installPrismGlobal } from "@pstdio/ui";
@@ -69,12 +69,14 @@ function ProjectPlanRoot(props: PlanRootProps) {
   }, [host, storageAttempt]);
   const viewsSource = plan ? timelineViewsSource(client, plan.savedViews) : undefined;
   return (
-    <Stack h="full" minH="0" gap="0" position="relative">
+    <div
+      style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0, position: "relative" }}
+    >
       <PlannerReadError
         error={error ?? storageError}
         retry={error ? retry : () => retryStorage((attempt) => attempt + 1)}
       />
-      <Box flex="1" minH="0">
+      <div style={{ flex: "1", minHeight: 0 }}>
         {plan && storage && viewsSource ? (
           <HostStorageProvider storage={storage}>
             <TimelinePresentationProvider key={plan.projectId} projectId={plan.projectId} storage={storage}>
@@ -83,8 +85,8 @@ function ProjectPlanRoot(props: PlanRootProps) {
           </HostStorageProvider>
         ) : null}
         {(!plan || !storage) && !error && !storageError ? <PlanLoading t={t} /> : null}
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }
 
@@ -176,7 +178,7 @@ function PlanContent(props: PlanContentProps) {
       }),
   });
   return (
-    <Flex direction="column" h="full" minH="0" minW="0">
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, minWidth: 0 }}>
       <PlannerReadError error={windowError} retry={retryWindow} />
       <PlannerReadError error={selectionError} retry={retrySelection} />
       <PlanHeader
@@ -189,8 +191,8 @@ function PlanContent(props: PlanContentProps) {
         resultLabel={plan ? `${plan.page.filteredTotal} of ${plan.page.total}` : ""}
       />
       {plan ? (
-        <Flex flex="1" minH="0" minW="0">
-          <Box flex="1" minH="0" minW="0">
+        <div style={{ display: "flex", flex: "1", minHeight: 0, minWidth: 0 }}>
+          <div style={{ flex: "1", minHeight: 0, minWidth: 0 }}>
             <PlanGraph
               {...viewProps}
               paging={paging}
@@ -215,7 +217,7 @@ function PlanContent(props: PlanContentProps) {
                 });
               }}
             />
-          </Box>
+          </div>
           {selected ? (
             <Suspense fallback={null}>
               <Details
@@ -229,7 +231,7 @@ function PlanContent(props: PlanContentProps) {
               />
             </Suspense>
           ) : null}
-        </Flex>
+        </div>
       ) : (
         <PlanLoadingBody t={t} />
       )}
@@ -277,6 +279,6 @@ function PlanContent(props: PlanContentProps) {
           }}
         />
       ) : null}
-    </Flex>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Separator, Stack, Text, useRecipe } from "@chakra-ui/react";
+import { Badge, Box, Button, Separator, useRecipe } from "@chakra-ui/react";
 import type { LexicalEditor } from "lexical";
 import { FileText, History, RotateCcw } from "lucide-react";
 import { useRef, useState } from "react";
@@ -26,16 +26,29 @@ function ResourceReview() {
     return <PlannerPreview openCount={controller.openCount} onOpen={() => setCollectionOpen(false)} />;
 
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg" color="fg">
-      <HStack
-        px="md"
-        py="sm"
-        borderBottomWidth="1px"
-        borderColor="border.subtle"
-        justify="space-between"
-        flexWrap="wrap"
+    <div
+      className="pstdio-stack"
+      style={{
+        height: "100%",
+        minHeight: 0,
+        gap: 0,
+        backgroundColor: "var(--ui-background)",
+        color: "var(--ui-foreground)",
+      }}
+    >
+      <div
+        className="pstdio-row"
+        style={{
+          paddingInline: "var(--pstdio-space-xl)",
+          paddingBlock: "var(--pstdio-space-lg)",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+        }}
       >
-        <HStack minW="0" gap="xs">
+        <div className="pstdio-row" style={{ minWidth: 0, gap: "var(--pstdio-space-md)" }}>
           {resource.id === "PS-118" && (
             <Button
               variant="ghost"
@@ -56,7 +69,7 @@ function ResourceReview() {
               </Button>
             }
             searchPlaceholder="Find a resource"
-            emptyState={<Text p="sm">No resources</Text>}
+            emptyState={<p style={{ padding: "var(--pstdio-space-lg)" }}>No resources</p>}
             items={controller.resources.map((item) => ({
               id: item.id,
               label: item.label,
@@ -64,8 +77,8 @@ function ResourceReview() {
               onSelect: () => controller.selectResource(item.id),
             }))}
           />
-        </HStack>
-        <HStack gap="xs">
+        </div>
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
           {resource.status && (
             <SearchableMenu
               trigger={
@@ -74,7 +87,7 @@ function ResourceReview() {
                 </Button>
               }
               searchPlaceholder="Change status"
-              emptyState={<Text p="sm">No statuses</Text>}
+              emptyState={<p style={{ padding: "var(--pstdio-space-lg)" }}>No statuses</p>}
               items={["Backlog", "In progress", "Done"].map((status) => ({
                 id: status,
                 label: status,
@@ -89,10 +102,19 @@ function ResourceReview() {
               Activity
             </Button>
           )}
-        </HStack>
-      </HStack>
+        </div>
+      </div>
       <ScrollArea flex="1" minH="0" contentProps={{ width: "full" }}>
-        <Stack maxW="chat-content" mx="auto" px="md" py="lg" gap="xl">
+        <div
+          className="pstdio-stack"
+          style={{
+            maxWidth: "46rem",
+            marginInline: "auto",
+            paddingInline: "var(--pstdio-space-xl)",
+            paddingBlock: "var(--pstdio-space-2xl)",
+            gap: "var(--pstdio-space-3xl)",
+          }}
+        >
           <Box
             css={styles}
             onBlurCapture={(event) => {
@@ -135,12 +157,12 @@ function ResourceReview() {
             )}
           </Box>
           {activity && (
-            <Box ref={activityRef}>
+            <div ref={activityRef}>
               <Separator mb="lg" />
               <ResourceActivity key={resource.id} controller={controller} />
-            </Box>
+            </div>
           )}
-        </Stack>
+        </div>
       </ScrollArea>
       {showMarkdown && (
         <ScrollArea maxH="48" borderTopWidth="1px" borderColor="border.subtle">
@@ -149,7 +171,18 @@ function ResourceReview() {
           </Box>
         </ScrollArea>
       )}
-      <HStack px="sm" py="xs" gap="md" flexWrap="wrap" borderTopWidth="1px" borderColor="border.subtle">
+      <div
+        className="pstdio-row"
+        style={{
+          paddingInline: "var(--pstdio-space-lg)",
+          paddingBlock: "var(--pstdio-space-md)",
+          gap: "var(--pstdio-space-xl)",
+          flexWrap: "wrap",
+          borderTopWidth: "1px",
+          borderTopStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
         <Badge variant="chip">Prototype controls</Badge>
         <Switch checked={controller.failHandoff} onCheckedChange={({ checked }) => controller.setFailHandoff(checked)}>
           Fail handoffs
@@ -157,27 +190,38 @@ function ResourceReview() {
         <Switch checked={showMarkdown} onCheckedChange={({ checked }) => setShowMarkdown(checked)}>
           Show Markdown
         </Switch>
-      </HStack>
+      </div>
       <HandoffDialog controller={controller} />
       <SessionPreview controller={controller} />
       <ChangePreview controller={controller} />
-    </Stack>
+    </div>
   );
 }
 
 export function TicketReviewPrototype() {
   const [version, setVersion] = useState(0);
   return (
-    <Stack w="full" h="100vh" minH="0" gap="0">
-      <HStack justify="end" px="sm" py="xs" bg="bg" borderBottomWidth="1px" borderColor="border.subtle">
+    <div className="pstdio-stack" style={{ width: "100%", height: "100vh", minHeight: 0, gap: 0 }}>
+      <div
+        className="pstdio-row"
+        style={{
+          justifyContent: "end",
+          paddingInline: "var(--pstdio-space-lg)",
+          paddingBlock: "var(--pstdio-space-md)",
+          backgroundColor: "var(--ui-background)",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
         <Button variant="ghost" size="xs" onClick={() => setVersion(version + 1)}>
           <RotateCcw />
           Reset prototype
         </Button>
-      </HStack>
-      <Box flex="1" minH="0">
+      </div>
+      <div style={{ flex: "1", minHeight: 0 }}>
         <ResourceReview key={version} />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }

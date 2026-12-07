@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import {
   Bell,
@@ -181,7 +181,16 @@ const SidenavShell = (props: SidenavShellProps) => {
     else closeSidenav();
   };
   return (
-    <Stack align="stretch" h="560px" borderWidth="1px" borderColor="border.subtle">
+    <div
+      className="pstdio-stack"
+      style={{
+        alignItems: "stretch",
+        height: "560px",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+      }}
+    >
       <ResizableSplitLayout
         flex="1"
         minH="0"
@@ -203,21 +212,21 @@ const SidenavShell = (props: SidenavShellProps) => {
             width="full"
             header={
               header ?? (
-                <HStack gap="2" w="100%">
+                <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)", width: "100%" }}>
                   <Search size={14} />
                   <Input size="sm" placeholder="Search docs" />
-                </HStack>
+                </div>
               )
             }
             footer={
-              <HStack justify="space-between" w="100%">
+              <div className="pstdio-row" style={{ justifyContent: "space-between", width: "100%" }}>
                 <Text textStyle="paragraph/XS/regular" color="fg.muted">
                   Footer actions stay visible
                 </Text>
                 <Button size="xs" variant="ghost">
                   Help
                 </Button>
-              </HStack>
+              </div>
             }
             onOpenChange={setOpenState}
             onNavigate={(event) => {
@@ -227,13 +236,21 @@ const SidenavShell = (props: SidenavShellProps) => {
           />
         }
         contentPanel={
-          <Stack flex="1" p="4" gap="3" minW="0">
-            <HStack gap="2" flexWrap="wrap">
+          <div
+            className="pstdio-stack"
+            style={{
+              flex: "1",
+              padding: "calc(var(--ui-spacing) * 4)",
+              gap: "calc(var(--ui-spacing) * 3)",
+              minWidth: 0,
+            }}
+          >
+            <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)", flexWrap: "wrap" }}>
               <Button size="sm" onClick={openSidenav}>
                 Reopen Sidenav
               </Button>
               <Badge colorPalette={openState ? "green" : "orange"}>{openState ? "Open" : "Hidden"}</Badge>
-            </HStack>
+            </div>
 
             <Box borderWidth="1px" borderColor="border.subtle" borderRadius="md" p="3">
               <Text textStyle="paragraph/S/medium">Navigation output</Text>
@@ -247,10 +264,10 @@ const SidenavShell = (props: SidenavShellProps) => {
                 Content area reclaims width when sidenav is hidden.
               </Text>
             </Box>
-          </Stack>
+          </div>
         }
       />
-    </Stack>
+    </div>
   );
 };
 const meta: CanvasMeta<typeof Sidenav> = {
@@ -304,18 +321,18 @@ export const NamespaceIsolation: Story = {
   render: () => {
     return (
       <Stack direction={{ base: "column", lg: "row" }} gap="4" p="4">
-        <Box flex="1" minW="0">
+        <div style={{ flex: "1", minWidth: 0 }}>
           <Text mb="2" textStyle="paragraph/S/medium">
             Sidenav A
           </Text>
           <SidenavShell storageKey="preview-sidenav-namespace-a" sections={sidenavSections} />
-        </Box>
-        <Box flex="1" minW="0">
+        </div>
+        <div style={{ flex: "1", minWidth: 0 }}>
           <Text mb="2" textStyle="paragraph/S/medium">
             Sidenav B
           </Text>
           <SidenavShell storageKey="preview-sidenav-namespace-b" sections={sidenavSections} />
-        </Box>
+        </div>
       </Stack>
     );
   },

@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import { Switch } from "@pstdio/ui";
 import { useTranslations } from "../translations";
 
@@ -12,7 +12,7 @@ export const ReactRenderControl = (props: ReactRenderControlProps) => {
   const { state, pending, onEnabledChange } = props;
   const { t } = useTranslations();
   return (
-    <Stack gap="xs">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
       <Switch
         size="sm"
         checked={state?.enabled ?? false}
@@ -27,6 +27,6 @@ export const ReactRenderControl = (props: ReactRenderControlProps) => {
           {t("reactScan.unavailable", "React Scan is unavailable in this build.")}
         </Text>
       ) : null}
-    </Stack>
+    </div>
   );
 };

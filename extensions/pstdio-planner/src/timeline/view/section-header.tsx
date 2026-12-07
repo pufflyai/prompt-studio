@@ -1,5 +1,5 @@
 // Draw a milestone header as one line: toggle, editable name, status icons, a rule to the progress bar, and delete.
-import { Box, Flex, Icon, IconButton, Text, useRecipe } from "@chakra-ui/react";
+import { Box, Icon, IconButton, Text, useRecipe } from "@chakra-ui/react";
 import { psTheme, Tooltip } from "@pstdio/ui";
 import { CheckCircle2, ChevronsDownUp, ChevronsUpDown, MessageCircleWarning, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -82,7 +82,17 @@ export function SectionHeader(props: Props) {
   const complete = isComplete(entry.section);
   const label = deadline ? (deadline.name ?? formatDay(deadline.date)) : "Unscheduled";
   return (
-    <Flex align="center" gap="xs" h="full" minW="0" pr="sm" bg="bg">
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--pstdio-space-md)",
+        height: "100%",
+        minWidth: 0,
+        paddingRight: "var(--pstdio-space-lg)",
+        backgroundColor: "var(--ui-background)",
+      }}
+    >
       <Tooltip content={`${entry.collapsed ? "Expand" : "Collapse"} ${label}`}>
         <IconButton
           size="2xs"
@@ -132,10 +142,18 @@ export function SectionHeader(props: Props) {
           </Box>
         </Tooltip>
       ) : null}
-      <Box flex="1" minW="16px" h="1px" bg="border" mx="xs" />
+      <div
+        style={{
+          flex: "1",
+          minWidth: "16px",
+          height: "1px",
+          backgroundColor: "var(--ui-border)",
+          marginInline: "var(--pstdio-space-md)",
+        }}
+      />
       {deadline ? <MilestoneEta eta={entry.section.eta} /> : null}
       <Progress entry={entry} />
       {deadline ? <DeleteButton deadlineId={deadline.id} label={label} onDelete={onDelete} /> : null}
-    </Flex>
+    </div>
   );
 }

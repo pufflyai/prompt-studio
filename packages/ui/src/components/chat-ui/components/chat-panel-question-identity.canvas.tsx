@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import type { ChatInputQuestionResponse } from "./chat-input-question-prompt";
@@ -14,7 +14,7 @@ function RepeatedQuestion() {
   const [request, setRequest] = useState(1);
   const [submitted, setSubmitted] = useState<ChatInputQuestionResponse>();
   return (
-    <Stack height="600px" gap="md">
+    <div className="pstdio-stack" style={{ height: "600px", gap: "var(--pstdio-space-xl)" }}>
       <Button
         onClick={() => {
           setRequest((current) => current + 1);
@@ -23,8 +23,8 @@ function RepeatedQuestion() {
       >
         Ask again
       </Button>
-      <Text>{submitted ? JSON.stringify(submitted) : `Request ${request}`}</Text>
-      <Box flex="1" minHeight="0">
+      <p>{submitted ? JSON.stringify(submitted) : `Request ${request}`}</p>
+      <div style={{ flex: "1", minHeight: 0 }}>
         <ChatPanel
           messages={[]}
           streaming={false}
@@ -41,8 +41,8 @@ function RepeatedQuestion() {
             setSubmitted(response);
           }}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }
 export const RepeatedRequest: Story = {
@@ -69,11 +69,11 @@ function AsyncQuestions() {
       },
     ]);
   return (
-    <Stack h="600px" gap="md">
-      <Stack direction="row">
+    <div className="pstdio-stack" style={{ height: "600px", gap: "var(--pstdio-space-xl)" }}>
+      <div className="pstdio-stack" style={{ flexDirection: "row" }}>
         <Button onClick={() => ask("first", "Which language?", ["TypeScript", "Python"])}>Ask first</Button>
         <Button onClick={() => ask("second", "Which validation?", ["Browser", "Native"])}>Ask another</Button>
-      </Stack>
+      </div>
       <ChatPanel
         chatInputPlaceholder="Write a prompt"
         messages={messages}
@@ -81,7 +81,7 @@ function AsyncQuestions() {
         emptyStateDescription=""
         chatInputDefaultValue="Keep this unsent draft"
         attachedResources={["draft.txt"]}
-        attachmentList={<Text>draft.txt</Text>}
+        attachmentList={<p>draft.txt</p>}
         onSubmitMessage={async (_text, attachments, response) => {
           if (attachments.length) throw Error("A question answer must not contain draft files");
           setMessages((current) =>
@@ -96,7 +96,7 @@ function AsyncQuestions() {
           );
         }}
       />
-    </Stack>
+    </div>
   );
 }
 export const QueuedRequests: Story = {

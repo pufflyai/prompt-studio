@@ -1,4 +1,25 @@
 @import "./tokens.css";
 @import "./recipes.css";
+@import "./list-row.css";
+@import "./search-dialog.css";
 @import "./themed-controls.css";
 @import "./nested-tree-navigation.css";
+
+:where(.pstdio-flex, .pstdio-row, .pstdio-stack, .pstdio-stack-center, .pstdio-center) {
+  display: flex;
+}
+:where(.pstdio-row, .pstdio-stack-center, .pstdio-center) {
+  align-items: center;
+}
+:where(.pstdio-row, .pstdio-stack, .pstdio-stack-center) {
+  gap: var(--pstdio-space-md, 0.5rem);
+}
+:where(.pstdio-stack, .pstdio-stack-center) {
+  flex-direction: column;
+}
+:where(.pstdio-center) {
+  justify-content: center;
+}
+:where(.pstdio-grid) {
+  display: grid;
+}

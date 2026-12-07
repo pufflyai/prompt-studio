@@ -1,4 +1,4 @@
-import { Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useState } from "react";
 import { RichMessage } from "./rich-message";
@@ -22,11 +22,11 @@ const StreamingMessage = () => {
     return () => clearInterval(timer);
   }, [replay]);
   return (
-    <Stack maxW="xl">
+    <div className="pstdio-stack" style={{ maxWidth: "36rem" }}>
       <Button onClick={() => setText(`${text} New chunk.`)}>Append chunk</Button>
       <Button onClick={() => setReplay(true)}>Replay stream</Button>
       <RichMessage defaultState={text} streaming fullWidth />
-    </Stack>
+    </div>
   );
 };
 const meta = {

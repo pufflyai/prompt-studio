@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -14,7 +14,7 @@ const MeasuredRowsStory = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);
   return (
-    <Stack w="80" gap="sm">
+    <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 80)", gap: "var(--pstdio-space-lg)" }}>
       <Button onClick={() => setCount(100)}>Add sessions</Button>
       <ScrollArea height="64" viewportRef={scrollRef}>
         <TreeList
@@ -35,7 +35,7 @@ const MeasuredRowsStory = () => {
           ]}
         />
       </ScrollArea>
-    </Stack>
+    </div>
   );
 };
 export const AddedRows: Story = {
@@ -48,9 +48,9 @@ const HiddenRowsStory = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState(false);
   return (
-    <Stack w="80" gap="sm">
+    <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 80)", gap: "var(--pstdio-space-lg)" }}>
       <Button onClick={() => setHidden((value) => !value)}>{hidden ? "Show list" : "Hide list"}</Button>
-      <Box display={hidden ? "none" : "block"}>
+      <div style={{ display: hidden ? "none" : "block" }}>
         <ScrollArea height="96" viewportRef={scrollRef}>
           <TreeList
             virtualize
@@ -66,8 +66,8 @@ const HiddenRowsStory = () => {
             ]}
           />
         </ScrollArea>
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 export const HiddenAndShown: Story = {

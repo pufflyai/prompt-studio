@@ -1,4 +1,4 @@
-import { Box, Icon, Input, InputGroup, Stack, Text } from "@chakra-ui/react";
+import { Icon, Input, InputGroup, Text } from "@chakra-ui/react";
 import { FileText, Search } from "lucide-react";
 import { useRef } from "react";
 import { Header } from "@/components/layout/header";
@@ -42,9 +42,7 @@ const FlatFileLabel = (props: FlatFileLabelProps) => {
       <Text as="span" color="fg.default">
         {fileName}
       </Text>{" "}
-      <Text as="span" color="fg.muted">
-        {dirPath}
-      </Text>
+      <span style={{ color: "var(--ui-muted-foreground)" }}>{dirPath}</span>
     </Text>
   );
 };
@@ -108,7 +106,18 @@ export const FileListPanel = (props: FileListPanelProps) => {
   const emptyTitle = searchQuery.trim() ? "No matching files" : "No changed files";
 
   return (
-    <Stack h="full" minH="0" minW="0" w="full" gap="0" overflow="hidden" bg="bg">
+    <div
+      className="pstdio-stack"
+      style={{
+        height: "100%",
+        minHeight: 0,
+        minWidth: 0,
+        width: "100%",
+        gap: 0,
+        overflow: "hidden",
+        backgroundColor: "var(--ui-background)",
+      }}
+    >
       <Header flexShrink={0} borderBottomWidth="1px" borderColor="border.subtle" bg="bg">
         <InputGroup startElement={<Search size={14} />}>
           <Input
@@ -140,11 +149,11 @@ export const FileListPanel = (props: FileListPanelProps) => {
             scrollRef={scrollRef}
           />
         ) : (
-          <Box px="xs" py="xs">
+          <div style={{ paddingInline: "var(--pstdio-space-md)", paddingBlock: "var(--pstdio-space-md)" }}>
             <EmptyState title={emptyTitle} size="sm" textAlign="left" alignItems="flex-start" />
-          </Box>
+          </div>
         )}
       </ScrollArea>
-    </Stack>
+    </div>
   );
 };

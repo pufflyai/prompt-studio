@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { ViewFilterGroup, ViewSort } from "@pstdio/sdk/extensions";
 import { useEffect, useState } from "react";
 import { DisplayMenu } from "../kanban-renderer/display-menu";
@@ -80,7 +79,7 @@ export const Bar = (props: BarProps) => {
   }, [editedSorts, setSorts]);
 
   return (
-    <Box bg="bg">
+    <div style={{ backgroundColor: "var(--ui-background)" }}>
       <CollectionViewBar
         itemLabel="Ticket"
         storageKey={storageKey}
@@ -109,6 +108,6 @@ export const Bar = (props: BarProps) => {
           />
         }
       />
-    </Box>
+    </div>
   );
 };

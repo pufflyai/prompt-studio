@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { ParamEditorFieldLabel } from "../param-editor/param-editor-field-label";
 
@@ -9,9 +8,18 @@ interface FilterValuePanelProps {
 export const FilterValuePanel = (props: FilterValuePanelProps) => {
   const { children } = props;
   return (
-    <Stack height="full" minH="0" gap="xs" padding="sm" minW="0">
+    <div
+      className="pstdio-stack"
+      style={{
+        height: "100%",
+        minHeight: 0,
+        gap: "var(--pstdio-space-md)",
+        padding: "var(--pstdio-space-lg)",
+        minWidth: 0,
+      }}
+    >
       <ParamEditorFieldLabel name="Value" />
       {children}
-    </Stack>
+    </div>
   );
 };

@@ -1,4 +1,4 @@
-import { Box, HStack, IconButton, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, HStack, IconButton, Text, useSlotRecipe } from "@chakra-ui/react";
 import { useDraggable } from "@dnd-kit/core";
 import { GripVertical, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -103,7 +103,7 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
           <GripVertical size={14} />
         </IconButton>
       )}
-      <Stack flex="1" minW="0" gap="2xs">
+      <div className="pstdio-stack" style={{ flex: "1", minWidth: 0, gap: "var(--pstdio-space-xs)" }}>
         {editor ??
           (readOnly ? (
             <Box css={styles.content} data-read-only>
@@ -121,7 +121,7 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
               </button>
             </Box>
           ))}
-      </Stack>
+      </div>
       {onRemove && !editor && !disabled ? (
         <HStack css={styles.actions} data-visible={hovered || focused || editing}>
           <IconButton

@@ -20,7 +20,6 @@ import {
   TreeItemLabel,
   TreeRowMenu,
 } from "@pstdio/ui-core/components";
-import { Panel } from "@pstdio/ui-core/workbench";
 import {
   ChevronDown,
   CircleCheck,
@@ -254,61 +253,59 @@ export const ResourceTree = ({
     { value: "review", label: "Review", children: resources.filter(({ kind }) => kind !== "note") },
   ];
   return (
-    <Panel navigation aria-label="Project navigation">
-      <WorkbenchScroll label="Project resources">
-        <Tree
-          aria-label="Workspace resources"
-          className="pstdio-tree"
-          items={groups.map(({ value, label, children }) => ({
-            value,
-            label,
-            children: children.map(({ id, title }) => ({ value: id, label: title })),
-          }))}
-          value={active}
-          expanded={expanded}
-          onExpandedChange={onExpandedChange}
-          onValueChange={(id) => {
-            if (id && resources.some((resource) => resource.id === id)) onOpen(id, "main");
-          }}
-        >
-          {groups.map(({ value, label, children }) => (
-            <TreeItem key={value} value={value} aria-label={label}>
-              <TreeItemLabel>
-                <TreeItemIndicator>
-                  <ChevronDown data-pstdio-icon="base" aria-hidden="true" />
-                </TreeItemIndicator>
-                <span>{label}</span>
-                <Badge tone="outline">{children.length}</Badge>
-              </TreeItemLabel>
-              <TreeGroup>
-                {children.map((resource) => (
-                  <TreeRowMenu
-                    key={resource.id}
-                    render={
-                      <TreeItem
-                        value={resource.id}
-                        aria-label={resource.title}
-                        aria-keyshortcuts="Shift+F10 ContextMenu"
-                      />
-                    }
-                    actions={panes.map((pane) => ({
-                      label: `Open in ${paneLabels[pane]} panel`,
-                      icon: paneIcons[pane],
-                      run: () => onOpen(resource.id, pane),
-                    }))}
-                  >
-                    <TreeItemLabel>
-                      <ResourceIcon kind={resource.kind} />
-                      <span>{resource.title}</span>
-                    </TreeItemLabel>
-                  </TreeRowMenu>
-                ))}
-              </TreeGroup>
-            </TreeItem>
-          ))}
-        </Tree>
-      </WorkbenchScroll>
-    </Panel>
+    <WorkbenchScroll label="Project resources">
+      <Tree
+        aria-label="Workspace resources"
+        className="pstdio-tree"
+        items={groups.map(({ value, label, children }) => ({
+          value,
+          label,
+          children: children.map(({ id, title }) => ({ value: id, label: title })),
+        }))}
+        value={active}
+        expanded={expanded}
+        onExpandedChange={onExpandedChange}
+        onValueChange={(id) => {
+          if (id && resources.some((resource) => resource.id === id)) onOpen(id, "main");
+        }}
+      >
+        {groups.map(({ value, label, children }) => (
+          <TreeItem key={value} value={value} aria-label={label}>
+            <TreeItemLabel>
+              <TreeItemIndicator>
+                <ChevronDown data-pstdio-icon="base" aria-hidden="true" />
+              </TreeItemIndicator>
+              <span>{label}</span>
+              <Badge tone="outline">{children.length}</Badge>
+            </TreeItemLabel>
+            <TreeGroup>
+              {children.map((resource) => (
+                <TreeRowMenu
+                  key={resource.id}
+                  render={
+                    <TreeItem
+                      value={resource.id}
+                      aria-label={resource.title}
+                      aria-keyshortcuts="Shift+F10 ContextMenu"
+                    />
+                  }
+                  actions={panes.map((pane) => ({
+                    label: `Open in ${paneLabels[pane]} panel`,
+                    icon: paneIcons[pane],
+                    run: () => onOpen(resource.id, pane),
+                  }))}
+                >
+                  <TreeItemLabel>
+                    <ResourceIcon kind={resource.kind} />
+                    <span>{resource.title}</span>
+                  </TreeItemLabel>
+                </TreeRowMenu>
+              ))}
+            </TreeGroup>
+          </TreeItem>
+        ))}
+      </Tree>
+    </WorkbenchScroll>
   );
 };
 

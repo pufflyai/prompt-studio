@@ -1,4 +1,4 @@
-import { Box, HStack } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { TokenEditorToken } from "@/components/internal/token-editor-data";
 import { ColorInput } from "@/components/param-editor/inputs/color-input";
 import { NumberInput } from "@/components/param-editor/inputs/number-input";
@@ -231,7 +231,7 @@ const DimensionTokenEditor = (props: TokenEditorControlProps) => {
   };
 
   return (
-    <HStack gap="2xs" minW="0">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
       <NumberValueInput
         label={`${token.id} number`}
         value={parsed.amount}
@@ -246,7 +246,7 @@ const DimensionTokenEditor = (props: TokenEditorControlProps) => {
         width="5rem"
         onChange={(nextValue) => update({ unit: nextValue })}
       />
-    </HStack>
+    </div>
   );
 };
 
@@ -261,7 +261,7 @@ const BorderTokenEditor = (props: TokenEditorControlProps) => {
   };
 
   return (
-    <HStack gap="2xs" minW="0" flexWrap="wrap">
+    <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0, flexWrap: "wrap" }}>
       <NumberValueInput
         label={`${token.id} border width`}
         value={parsed.width}
@@ -284,7 +284,7 @@ const BorderTokenEditor = (props: TokenEditorControlProps) => {
         onChange={(nextValue) => update({ style: nextValue })}
       />
       {isColorValue(parsed.color) ? (
-        <Box width="8.75rem" minW="0">
+        <div style={{ width: "8.75rem", minWidth: 0 }}>
           <ColorInput
             id={`${token.id} border color`}
             name={`${token.id} border color`}
@@ -294,9 +294,9 @@ const BorderTokenEditor = (props: TokenEditorControlProps) => {
             hideLabel
             fullWidth
           />
-        </Box>
+        </div>
       ) : (
-        <Box width="8rem" minW="0">
+        <div style={{ width: "8rem", minWidth: 0 }}>
           <TextInput
             id={`${token.id} border color`}
             name={`${token.id} border color`}
@@ -306,9 +306,9 @@ const BorderTokenEditor = (props: TokenEditorControlProps) => {
             hideLabel
             fullWidth
           />
-        </Box>
+        </div>
       )}
-    </HStack>
+    </div>
   );
 };
 

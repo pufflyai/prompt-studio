@@ -1,7 +1,8 @@
-import { Box, Icon, Input, Stack, Text } from "@chakra-ui/react";
+import { Box, Icon, Input, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { Eye } from "lucide-react";
+import { CircleHelp, Eye } from "lucide-react";
 import { useState } from "react";
+import { MenuDisabledReason } from "@/components/overlays/menu-disabled-reason";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import { getIconComponent } from "@/components/primitives/icon-options";
 
@@ -36,7 +37,7 @@ const InlineActionMenu = () => {
   const [editing, setEditing] = useState(false);
   const [shown, setShown] = useState(true);
   return (
-    <Stack>
+    <div className="pstdio-stack">
       <ResourceContextMenu
         closeOnSelect={false}
         actions={[
@@ -46,15 +47,15 @@ const InlineActionMenu = () => {
       >
         {menuTarget}
       </ResourceContextMenu>
-      <Text>{shown ? "Shown" : "Hidden"}</Text>
+      <p>{shown ? "Shown" : "Hidden"}</p>
       {editing ? <Input autoFocus size="xs" aria-label="Name" onBlur={() => setEditing(false)} /> : null}
-    </Stack>
+    </div>
   );
 };
 const NestedVisibilityMenu = () => {
   const [shown, setShown] = useState(true);
   return (
-    <Stack>
+    <div className="pstdio-stack">
       <ResourceContextMenu
         closeOnSelect={false}
         actions={[
@@ -81,14 +82,14 @@ const NestedVisibilityMenu = () => {
       >
         {menuTarget}
       </ResourceContextMenu>
-      <Text>{shown ? "Notes shown" : "Notes hidden"}</Text>
-    </Stack>
+      <p>{shown ? "Notes shown" : "Notes hidden"}</p>
+    </div>
   );
 };
 const LongVisibilityMenu = () => {
   const [selected, setSelected] = useState("Nothing selected");
   return (
-    <Stack>
+    <div className="pstdio-stack">
       <ResourceContextMenu
         closeOnSelect={false}
         actions={[
@@ -101,8 +102,8 @@ const LongVisibilityMenu = () => {
       >
         {menuTarget}
       </ResourceContextMenu>
-      <Text>{selected}</Text>
-    </Stack>
+      <p>{selected}</p>
+    </div>
   );
 };
 const meta: CanvasMeta<typeof ResourceContextMenu> = {
@@ -138,7 +139,7 @@ export const KeyboardAndTouch: Story = {
   id: "components-overlays-resource-context-menu--keyboard-and-touch",
   render: () => (
     <ResourceContextMenu actions={[{ key: "customize", label: "Customize navigation", onClick: () => undefined }]}>
-      <Box p="md">
+      <div style={{ padding: "var(--pstdio-space-xl)" }}>
         <ResourceContextMenu
           actions={[
             { key: "open", label: "Open session", onClick: () => undefined },
@@ -149,7 +150,7 @@ export const KeyboardAndTouch: Story = {
             Session row
           </Box>
         </ResourceContextMenu>
-      </Box>
+      </div>
     </ResourceContextMenu>
   ),
 };
@@ -164,14 +165,14 @@ export const LongMenuScrolls: Story = {
 export const EscapeRespectsNewFocus: Story = {
   id: "components-overlays-resource-context-menu--escape-respects-new-focus",
   render: () => (
-    <Stack>
+    <div className="pstdio-stack">
       <ResourceContextMenu actions={createActions(1)}>
         <Box tabIndex={0} p="md">
           Context target
         </Box>
       </ResourceContextMenu>
       <Input aria-label="Next control" />
-    </Stack>
+    </div>
   ),
 };
 export const LongSubmenuScrolls: Story = {
@@ -191,4 +192,29 @@ export const ResourceAndSurfaceGroups: CanvasFrame<typeof meta> = {
       { key: "pin", label: "Pin tab", group: { id: "tab", label: "Tab" } },
     ],
   },
+};
+
+export const KeyboardHelpAndReturn: Story = {
+  id: "components-overlays-resource-context-menu--keyboard-help-and-return",
+  render: () => (
+    <ResourceContextMenu
+      actions={[
+        { key: "open", label: "Open session" },
+        ...["Project is read-only", "Session is running"].map((reason) => ({
+          key: reason,
+          label: `Action unavailable: ${reason}`,
+          isDisabled: true,
+          endContent: (
+            <MenuDisabledReason reason={reason}>
+              <CircleHelp size={14} />
+            </MenuDisabledReason>
+          ),
+        })),
+      ]}
+    >
+      <div tabIndex={0} style={{ padding: "var(--pstdio-space-xl)" }}>
+        <button type="button">Focus this session</button>
+      </div>
+    </ResourceContextMenu>
+  ),
 };

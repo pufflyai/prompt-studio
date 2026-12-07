@@ -1,4 +1,4 @@
-import { Button, HStack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 
 interface EditingErrorProps {
   error: string;
@@ -7,13 +7,21 @@ interface EditingErrorProps {
 export const EditingError = (props: EditingErrorProps) => {
   const { error, retry } = props;
   return (
-    <HStack gap="xs" px="sm" py="xs">
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "var(--pstdio-space-md)",
+        paddingInline: "var(--pstdio-space-lg)",
+        paddingBlock: "var(--pstdio-space-md)",
+      }}
+    >
       <Text role="alert" color="fg.error" textStyle="label/XS" flex="1">
         {error}
       </Text>
       <Button variant="outline" size="xs" onClick={() => void retry()}>
         Retry
       </Button>
-    </HStack>
+    </div>
   );
 };

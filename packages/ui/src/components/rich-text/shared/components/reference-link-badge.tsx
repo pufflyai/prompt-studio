@@ -1,4 +1,4 @@
-import { Box, Link } from "@chakra-ui/react";
+import { Link } from "@chakra-ui/react";
 import { isChatWebLink, parseChatLink } from "@/components/chat-ui/links/chat-link";
 import { ChatLinkAnchor } from "@/components/chat-ui/links/chat-link-anchor";
 import { useChatLinkHandler } from "@/components/chat-ui/links/chat-link-context";
@@ -27,7 +27,7 @@ export const ReferenceLinkBadge = (props: { href: string; target: string }) => {
     );
   if (handler) return <ChatResourceLink candidate={candidate} label={label} />;
   return (
-    <Box width="fit-content" display="inline-block">
+    <div style={{ width: "fit-content", display: "inline-block" }}>
       <ChatLinkAnchor candidate={candidate}>
         <ResourceBadge
           fileName={label}
@@ -45,6 +45,6 @@ export const ReferenceLinkBadge = (props: { href: string; target: string }) => {
           }}
         />
       </ChatLinkAnchor>
-    </Box>
+    </div>
   );
 };

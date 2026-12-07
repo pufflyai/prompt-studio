@@ -17,7 +17,7 @@ test("menu layout keeps the newer keyboard selection when an old hovered item mo
   });
   await first.hover();
   await expect(first).toHaveAttribute("data-highlighted", "");
-  await expect(menu).toBeFocused();
+  await expect.poll(() => menu.evaluate((element) => element.contains(element.ownerDocument.activeElement))).toBe(true);
   const before = await first.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const events: object[] = [];
@@ -58,6 +58,29 @@ test("menu layout keeps the newer keyboard selection when an old hovered item mo
         event.y <= before.y + before.height,
     ),
   ).toBe(true);
-  await expect(menu).toBeFocused();
+  await expect(last).toBeFocused();
   await expect(last).toHaveAttribute("data-highlighted", "");
+});
+
+test("context menu tabs through disabled reasons and returns to the opening control", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/src/components/overlays/resource-context-menu.canvas.tsx#KeyboardHelpAndReturn",
+  );
+  const opener = preview.getByRole("button", { name: "Focus this session" });
+  await opener.focus();
+  await page.keyboard.press("Shift+F10");
+  const menu = preview.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Open session" })).toBeFocused();
+  const first = menu.getByRole("img", { name: "Project is read-only" });
+  const second = menu.getByRole("img", { name: "Session is running" });
+  await page.keyboard.press("Tab");
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(second).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(opener).toBeFocused();
 });

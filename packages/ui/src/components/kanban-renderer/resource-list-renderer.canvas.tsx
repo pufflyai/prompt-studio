@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import { useState } from "react";
 import { ResourceListRenderer } from "./resource-list-renderer";
 
@@ -8,7 +8,7 @@ export const GroupedAndNested = () => {
   const [opened, setOpened] = useState("");
   const [created, setCreated] = useState(0);
   return (
-    <Stack height="full" minH="0" gap="0">
+    <div className="pstdio-stack" style={{ height: "100%", minHeight: 0, gap: 0 }}>
       <Text aria-live="polite">
         {opened ? `Opened ${opened}` : "Choose a resource"} · Created {created}
       </Text>
@@ -61,7 +61,7 @@ export const GroupedAndNested = () => {
           setCreated((count) => count + 1);
         }}
       />
-    </Stack>
+    </div>
   );
 };
 
@@ -82,7 +82,7 @@ const channelOptions = [
 export const NestedGroups = () => {
   const [opened, setOpened] = useState("");
   return (
-    <Stack height="full" minH="0" gap="0">
+    <div className="pstdio-stack" style={{ height: "100%", minHeight: 0, gap: 0 }}>
       <Text aria-live="polite" paddingX="sm" paddingY="2xs" textStyle="label/XS/regular" color="fg.muted">
         {opened ? `Opened ${opened}` : "Open Display to add sub-groupings or hide child rows"}
       </Text>
@@ -157,6 +157,6 @@ export const NestedGroups = () => {
         ]}
         onRowClick={(row) => setOpened(row.title)}
       />
-    </Stack>
+    </div>
   );
 };

@@ -28,11 +28,20 @@ const PanelCard = (props: PanelCardProps) => {
           <Icon as={MoreHorizontal} boxSize="14px" />
         </IconButton>
       </Header>
-      <Flex flex="1" minH="0" align="center" justify="center" px="sm">
+      <div
+        className="pstdio-flex"
+        style={{
+          flex: "1",
+          minHeight: 0,
+          alignItems: "center",
+          justifyContent: "center",
+          paddingInline: "var(--pstdio-space-lg)",
+        }}
+      >
         <Text fontSize="sm" color="fg.muted" textAlign="center">
           {description}
         </Text>
-      </Flex>
+      </div>
     </Flex>
   );
 };
@@ -54,9 +63,16 @@ const meta = {
   },
   decorators: [
     (Story: () => ReactNode) => (
-      <Box h="100vh" w="100vw" bg="bg" color="fg">
+      <div
+        style={{
+          height: "100vh",
+          width: "100vw",
+          backgroundColor: "var(--ui-background)",
+          color: "var(--ui-foreground)",
+        }}
+      >
         <Story />
-      </Box>
+      </div>
     ),
   ],
 } satisfies CanvasMeta<typeof ResizableSplitLayout>;
@@ -101,7 +117,17 @@ export const ResponsiveNavigation: Story = {
   description: "Hide the resizable navigation panel on small screens while keeping content mounted.",
 };
 const ActivityRail = () => (
-  <Flex as="nav" direction="column" align="center" flexShrink={0} w="3.5rem" py="xs" gap="2xs">
+  <nav
+    className="pstdio-flex"
+    style={{
+      flexDirection: "column",
+      alignItems: "center",
+      flexShrink: "0",
+      width: "3.5rem",
+      paddingBlock: "var(--pstdio-space-md)",
+      gap: "var(--pstdio-space-xs)",
+    }}
+  >
     <IconButton size="sm" variant="subtle" aria-label="Files">
       <Icon as={PanelLeft} boxSize="18px" />
     </IconButton>
@@ -111,10 +137,19 @@ const ActivityRail = () => (
     <IconButton size="sm" variant="ghost" aria-label="Agents">
       <Icon as={Bot} boxSize="18px" />
     </IconButton>
-  </Flex>
+  </nav>
 );
 const StatusTray = () => (
-  <Flex as="footer" align="center" flexShrink={0} h="2rem" px="sm" gap="sm">
+  <footer
+    className="pstdio-flex"
+    style={{
+      alignItems: "center",
+      flexShrink: "0",
+      height: "2rem",
+      paddingInline: "var(--pstdio-space-lg)",
+      gap: "var(--pstdio-space-lg)",
+    }}
+  >
     <Text fontSize="xs" color="fg.muted">
       main
     </Text>
@@ -124,13 +159,16 @@ const StatusTray = () => (
     <Text fontSize="xs" color="fg.muted" marginInlineStart="auto">
       Claude Code · idle
     </Text>
-  </Flex>
+  </footer>
 );
 // The workbench shell: flat activity rail, header row and status tray around
 // rounded panel cards separated by grip handles.
 const PanelShell = () => (
-  <Flex direction="column" h="full" w="full" minH="0" minW="0">
-    <Flex flex="1" minH="0" minW="0">
+  <div
+    className="pstdio-flex"
+    style={{ flexDirection: "column", height: "100%", width: "100%", minHeight: 0, minWidth: 0 }}
+  >
+    <div className="pstdio-flex" style={{ flex: "1", minHeight: 0, minWidth: 0 }}>
       <ActivityRail />
       <Box flex="1" minH="0" minW="0" py="panel-gap" pr="panel-gap">
         <ResizableSplitLayout
@@ -152,7 +190,10 @@ const PanelShell = () => (
               resizeLabel="Resize sidenav"
               resizablePanel={<PanelCard title="Sidenav" description="project · resizable" bg="bg.subtle" />}
               contentPanel={
-                <Flex direction="column" h="full" w="full" minH="0" minW="0">
+                <div
+                  className="pstdio-flex"
+                  style={{ flexDirection: "column", height: "100%", width: "100%", minHeight: 0, minWidth: 0 }}
+                >
                   <Header variant="main" flexShrink={0} px="xs">
                     <Text textStyle="label/M/medium" truncate>
                       workspace A
@@ -171,15 +212,15 @@ const PanelShell = () => (
                     resizablePanel={<PanelCard title="Secondary Panel" description="resource · hideable" />}
                     contentPanel={<PanelCard title="main" description="resource · always on" />}
                   />
-                </Flex>
+                </div>
               }
             />
           }
         />
       </Box>
-    </Flex>
+    </div>
     <StatusTray />
-  </Flex>
+  </div>
 );
 export const WorkbenchShell: Story = {
   id: "components-layout-resizable-split-layout--workbench-shell",

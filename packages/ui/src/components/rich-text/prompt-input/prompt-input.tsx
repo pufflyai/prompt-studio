@@ -1,4 +1,4 @@
-import { Flex, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import { MarkNode } from "@lexical/mark";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
@@ -67,7 +67,10 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
   );
 
   return (
-    <Flex direction="column" justifyContent="space-between" width="100%" position="relative">
+    <div
+      className="pstdio-flex"
+      style={{ flexDirection: "column", justifyContent: "space-between", width: "100%", position: "relative" }}
+    >
       <LexicalComposer initialConfig={initialConfig}>
         <HistoryPlugin />
         <RichTextPlugin
@@ -105,7 +108,7 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
         <CommandMenuPlugin key={commands.map((command) => command.name).join("\n")} commands={commands} />
         {debug ? <TreeViewPlugin /> : ""}
       </LexicalComposer>
-    </Flex>
+    </div>
   );
 };
 

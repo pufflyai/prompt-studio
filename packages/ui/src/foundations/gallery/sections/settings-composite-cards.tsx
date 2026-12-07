@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { Github } from "lucide-react";
 import { IntegrationCard } from "@/components/primitives/integration-card";
 import type { TagEditorValue } from "@/components/tag-editor";
@@ -15,7 +14,7 @@ export const SettingsCompositeCards = () => {
   return (
     <>
       <GalleryCard title="Tags" names={["TagEditor"]} gridColumn={{ base: "auto", xl: "span 2" }}>
-        <Box overflowX="auto" minW="0">
+        <div style={{ overflowX: "auto", minWidth: 0 }}>
           <TagEditor
             title="Ticket tags"
             description="Manage tag values used across boards and filters."
@@ -23,7 +22,7 @@ export const SettingsCompositeCards = () => {
             onValuesChange={() => undefined}
             showDefault
           />
-        </Box>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Integration card" names={["IntegrationCard"]}>

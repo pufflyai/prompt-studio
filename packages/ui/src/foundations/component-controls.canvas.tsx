@@ -1,16 +1,16 @@
-import { Button, Field, Flex, Input, NumberInput, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Button, Field, Input, NumberInput, Text, Textarea } from "@chakra-ui/react";
 import { useState } from "react";
 import { Checkbox, Radio, RadioGroup, SegmentedControl, Slider, Switch } from "@/components/primitives";
 
 export default { title: "UI V1/Design system/Foundations/Control states" };
 
 export const ButtonStates = () => (
-  <Stack p="md" gap="lg">
+  <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-2xl)" }}>
     <Text textStyle="heading/M">Buttons &amp; actions</Text>
     {(["primary", "outline", "ghost", "destructive", "destructive-ghost", "subtle"] as const).map((variant) => (
-      <Stack key={variant} gap="xs">
+      <div className="pstdio-stack" key={variant} style={{ gap: "var(--pstdio-space-md)" }}>
         <Text textStyle="mono/XS">{variant}</Text>
-        <Flex gap="sm" wrap="wrap">
+        <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
           <Button variant={variant}>Button</Button>
           <Button variant={variant} disabled>
             Disabled
@@ -18,21 +18,21 @@ export const ButtonStates = () => (
           <Button variant={variant} loading>
             Loading
           </Button>
-        </Flex>
-      </Stack>
+        </div>
+      </div>
     ))}
-    <Flex gap="xs" align="center" wrap="wrap">
+    <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-md)", alignItems: "center", flexWrap: "wrap" }}>
       {(["2xs", "xs", "sm", "md", "lg", "2xl"] as const).map((size) => (
         <Button key={size} size={size}>
           {size}
         </Button>
       ))}
-    </Flex>
-  </Stack>
+    </div>
+  </div>
 );
 
 export const FieldStates = () => (
-  <Stack p="md" gap="md">
+  <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-xl)" }}>
     <Text textStyle="heading/M">Inputs</Text>
     <Field.Root>
       <Field.Label>Project name</Field.Label>
@@ -59,14 +59,14 @@ export const FieldStates = () => (
         </NumberInput.Control>
       </NumberInput.Root>
     </Field.Root>
-  </Stack>
+  </div>
 );
 
 export const SelectionStates = () => {
   const [tab, setTab] = useState("board");
   const [value, setValue] = useState([40]);
   return (
-    <Stack p="md" gap="md">
+    <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-xl)" }}>
       <Text textStyle="heading/M">Selection controls</Text>
       <Checkbox defaultChecked>Enable notifications</Checkbox>
       <Checkbox>Unchecked</Checkbox>
@@ -76,13 +76,13 @@ export const SelectionStates = () => {
       <Switch>Off switch</Switch>
       <Switch disabled>Disabled switch</Switch>
       <RadioGroup defaultValue="first" aria-label="Example radio group">
-        <Flex gap="md">
+        <div className="pstdio-flex" style={{ gap: "var(--pstdio-space-xl)" }}>
           <Radio value="first">First</Radio>
           <Radio value="second">Second</Radio>
           <Radio value="third" disabled>
             Disabled
           </Radio>
-        </Flex>
+        </div>
       </RadioGroup>
       <SegmentedControl
         aria-label="View"
@@ -96,6 +96,6 @@ export const SelectionStates = () => {
       />
       <Text textStyle="label/S/medium">Slider · {value[0]}</Text>
       <Slider aria-label={["Example value"]} value={value} onValueChange={(details) => setValue(details.value)} />
-    </Stack>
+    </div>
   );
 };

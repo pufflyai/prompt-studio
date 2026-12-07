@@ -1,4 +1,4 @@
-import { Flex, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import type { VectorValue } from "../param-editor.types";
 import { ParamEditorControlItem } from "../param-editor-control-item";
@@ -37,7 +37,7 @@ const VectorAxisField = (props: VectorAxisFieldProps) => {
   const { label, fieldId, value, min, max, step, onCommit } = props;
 
   return (
-    <Flex alignItems="center" gap="1" flexShrink={0}>
+    <div className="pstdio-flex" style={{ alignItems: "center", gap: "calc(var(--ui-spacing) * 1)", flexShrink: "0" }}>
       <Text textStyle="label/XS/regular" color="fg.muted" width="1rem" flexShrink={0}>
         {label}
       </Text>
@@ -53,7 +53,7 @@ const VectorAxisField = (props: VectorAxisFieldProps) => {
         hideSlider
         onChange={(_, next) => onCommit(next)}
       />
-    </Flex>
+    </div>
   );
 };
 

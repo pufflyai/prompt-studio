@@ -1,5 +1,5 @@
 // Show the selected ticket's place in the ticket tree, its requests, blockers, and dependencies.
-import { Box, Button, CloseButton, Flex, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, CloseButton, Text } from "@chakra-ui/react";
 import type { NavigationTarget } from "@pstdio/sdk/extensions";
 import { ScrollArea } from "@pstdio/ui";
 import type { Plan, PlanRow } from "../contracts";
@@ -27,20 +27,35 @@ export function Details(props: DetailsProps) {
   return (
     <Box w={{ base: "260px", lg: "320px" }} flexShrink="0" minH="0" borderLeftWidth="1px" borderColor="border.subtle">
       <ScrollArea h="full" minH="0">
-        <Stack p="md" gap="md">
-          <Flex align="start" gap="sm">
-            <Stack gap="xs" flex="1" minW="0">
-              <Flex align="center" gap="xs">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            padding: "var(--pstdio-space-xl)",
+            gap: "var(--pstdio-space-xl)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "start", gap: "var(--pstdio-space-lg)" }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--pstdio-space-md)",
+                flex: "1",
+                minWidth: 0,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
                 <StatusIcon row={row} />
                 <ReviewStatusIcon row={row} />
                 <Text textStyle="label/S/medium" color="fg.muted">
                   {[...row.ancestors, row].map(({ shorthand }) => shorthand).join("/")}
                 </Text>
-              </Flex>
+              </div>
               <Text textStyle="label/L/medium">{row.title}</Text>
-            </Stack>
+            </div>
             <CloseButton size="sm" aria-label="Close details" onClick={onClose} />
-          </Flex>
+          </div>
           <InstructionLinks row={row} plan={plan} onOpen={onOpen}>
             <BlockReasonPanel row={row} />
           </InstructionLinks>
@@ -75,7 +90,7 @@ export function Details(props: DetailsProps) {
           <Button size="sm" variant="outline" onClick={() => onOpen(row.target)}>
             Open ticket
           </Button>
-        </Stack>
+        </div>
       </ScrollArea>
     </Box>
   );

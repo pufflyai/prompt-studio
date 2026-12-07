@@ -1,5 +1,4 @@
-import "@pstdio/ui/style.css";
-import { Center, Spinner, Stack, Text } from "@chakra-ui/react";
+import "@ui-sdk/core/web.css";
 import {
   createWebviewClient,
   defineExtensionView,
@@ -8,7 +7,8 @@ import {
   registerWebviewResourceAction,
 } from "@pstdio/sdk/extensions";
 import { useScopedQueries, useWebviewCommandQuery, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { AlertMessage, ChakraProvider, psTheme } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
+import { LoaderCircle, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { createArtifactQueries, createArtifactRevisionSelection } from "./artifact-queries";
@@ -116,15 +116,15 @@ const ArtifactsApp = (props: AppProps) => {
   };
 
   let body = (
-    <Center flex="1">
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", flex: "1" }}>
       {readError ? (
-        <Text role="alert" color="fg.muted" title={readError}>
+        <p role="alert" className="artifact-library-hint" title={readError}>
           {context.t("reader.unavailable", "Artifacts unavailable")}
-        </Text>
+        </p>
       ) : (
-        <Spinner />
+        <LoaderCircle className="artifact-loading" aria-hidden />
       )}
-    </Center>
+    </div>
   );
   if (id && items) {
     body = (
@@ -152,21 +152,33 @@ const ArtifactsApp = (props: AppProps) => {
     );
   }
   return (
-    <Stack height="100dvh" minHeight="0" gap="0" bg="bg" color="fg" position="relative">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100dvh",
+        minHeight: 0,
+        gap: 0,
+        backgroundColor: "var(--ui-background)",
+        color: "var(--ui-foreground)",
+        position: "relative",
+      }}
+    >
       {actionError ? (
-        <AlertMessage
-          size="sm"
-          status="error"
-          title={actionError}
-          position="absolute"
-          bottom="xs"
-          insetInline="sm"
-          zIndex="docked"
-          onClose={() => setActionError(undefined)}
-        />
+        <div className="artifact-action-error" role="alert">
+          <span>{actionError}</span>
+          <Button
+            data-variant="ghost"
+            data-size="sm"
+            aria-label={context.t("reader.dismissError", "Dismiss error")}
+            onClick={() => setActionError(undefined)}
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
       ) : null}
       {body}
-    </Stack>
+    </div>
   );
 };
 
@@ -174,15 +186,13 @@ const View = (props: { context: ExtensionViewRenderContext<HostProps> }) => {
   const { context } = props;
   const hostProps = useSyncExternalStore(context.propsStore.subscribe, context.propsStore.get, context.propsStore.get);
   return (
-    <ChakraProvider value={psTheme}>
-      <ArtifactTranslations value={{ t: context.t, locale: context.locale }}>
-        <ArtifactsApp
-          key={`${hostProps.projectId}:${hostProps.resource?.id ?? "library"}`}
-          context={context}
-          hostProps={hostProps}
-        />
-      </ArtifactTranslations>
-    </ChakraProvider>
+    <ArtifactTranslations value={{ t: context.t, locale: context.locale }}>
+      <ArtifactsApp
+        key={`${hostProps.projectId}:${hostProps.resource?.id ?? "library"}`}
+        context={context}
+        hostProps={hostProps}
+      />
+    </ArtifactTranslations>
   );
 };
 

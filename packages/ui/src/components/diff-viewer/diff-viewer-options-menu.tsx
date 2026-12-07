@@ -1,4 +1,4 @@
-import { Box, IconButton } from "@chakra-ui/react";
+import { IconButton } from "@chakra-ui/react";
 import {
   Check,
   ChevronsDownUp,
@@ -40,9 +40,9 @@ interface DiffViewerMenuItemProps {
 }
 
 const SelectionIndicator = (props: { selected: boolean }) => (
-  <Box w="14px" flexShrink={0} display="flex" justifyContent="center">
+  <div style={{ width: "14px", flexShrink: "0", display: "flex", justifyContent: "center" }}>
     {props.selected ? <Check size={14} /> : null}
-  </Box>
+  </div>
 );
 
 const DiffViewerMenuItem = (props: DiffViewerMenuItemProps) => {

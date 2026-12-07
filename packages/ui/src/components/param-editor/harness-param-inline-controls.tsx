@@ -1,4 +1,4 @@
-import { Button, Flex, type HTMLChakraProps, Icon, Text } from "@chakra-ui/react";
+import { Button, type HTMLChakraProps, Icon, Text } from "@chakra-ui/react";
 import type { AgentInfo } from "@pstdio/sdk/resources";
 import { Check, ChevronDown, Circle } from "lucide-react";
 import { forwardRef, type ReactNode } from "react";
@@ -160,7 +160,16 @@ export const HarnessParamInlineControls = (props: HarnessParamInlineControlsProp
   if (entries.length === 0) return null;
 
   return (
-    <Flex align="center" justify="flex-end" gap="2xs" minW="0" wrap="wrap">
+    <div
+      className="pstdio-flex"
+      style={{
+        alignItems: "center",
+        justifyContent: "flex-end",
+        gap: "var(--pstdio-space-xs)",
+        minWidth: 0,
+        flexWrap: "wrap",
+      }}
+    >
       {entries.map(([key, descriptor]) => (
         <ParamControl
           key={key}
@@ -173,6 +182,6 @@ export const HarnessParamInlineControls = (props: HarnessParamInlineControlsProp
           size={size}
         />
       ))}
-    </Flex>
+    </div>
   );
 };

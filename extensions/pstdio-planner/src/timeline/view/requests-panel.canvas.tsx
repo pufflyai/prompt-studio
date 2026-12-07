@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ReviewRequestView } from "../../data/review-request-types";
 import type { PlanRow } from "../contracts";
@@ -148,9 +147,9 @@ const meta: CanvasMeta<typeof RequestsPanel> = {
   component: RequestsPanel,
   decorators: [
     (Story) => (
-      <Box w="320px" p="md">
+      <div style={{ width: "320px", padding: "var(--pstdio-space-xl)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: { row, onAnswer: async () => {}, onOpenChat: async () => {} },

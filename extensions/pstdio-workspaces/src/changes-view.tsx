@@ -1,5 +1,5 @@
 import "@pstdio/ui/style.css";
-import { Box, Flex, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import {
   createWebviewClient,
   defineExtensionView,
@@ -77,21 +77,27 @@ const Changes = ({ client, host }: { client: Client; host: WebviewHostProps }) =
   const error = writeError || preference.error || summary.error || bodies.find((body) => body.error)?.error;
   if (!ready)
     return (
-      <Flex h="full" align="center" justify="center" p="md">
-        <Text>
-          {String(resource?.metadata?.workspaceError || "Changes require a ready workspace with Git support.")}
-        </Text>
-      </Flex>
+      <div
+        style={{
+          display: "flex",
+          height: "100%",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "var(--pstdio-space-xl)",
+        }}
+      >
+        <p>{String(resource?.metadata?.workspaceError || "Changes require a ready workspace with Git support.")}</p>
+      </div>
     );
   return (
-    <Flex direction="column" h="100dvh" minH="0" minW="0">
+    <div style={{ display: "flex", flexDirection: "column", height: "100dvh", minHeight: 0, minWidth: 0 }}>
       {error && (
         <Text role="alert" p="sm" color="fg.error">
           {String(error)}
         </Text>
       )}
-      <Box flex="1" minH="0" position="relative">
-        <Box position="absolute" inset="0" display="flex" minH="0" minW="0">
+      <div style={{ flex: "1", minHeight: 0, position: "relative" }}>
+        <div style={{ position: "absolute", inset: 0, display: "flex", minHeight: 0, minWidth: 0 }}>
           {preference.data !== undefined ? (
             <DiffViewer
               diffs={diffs}
@@ -118,9 +124,9 @@ const Changes = ({ client, host }: { client: Client; host: WebviewHostProps }) =
               Loading changes...
             </Text>
           )}
-        </Box>
-      </Box>
-    </Flex>
+        </div>
+      </div>
+    </div>
   );
 };
 const View = ({ context }: { context: ExtensionViewRenderContext<WebviewHostProps> }) => {

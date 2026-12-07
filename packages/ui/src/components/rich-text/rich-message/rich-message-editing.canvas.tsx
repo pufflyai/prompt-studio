@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { RichMessage } from "./rich-message";
@@ -15,13 +15,11 @@ function EditingTransition() {
   const [editable, setEditable] = useState(false);
   const [value, setValue] = useState(source);
   return (
-    <Stack>
+    <div className="pstdio-stack">
       <Button onClick={() => setEditable((current) => !current)}>{editable ? "Finish editing" : "Edit message"}</Button>
       <RichMessage defaultState={source} isEditable={editable} onChange={setValue} />
-      <Box as="pre" data-testid="emitted-markdown">
-        {value}
-      </Box>
-    </Stack>
+      <pre data-testid="emitted-markdown">{value}</pre>
+    </div>
   );
 }
 export const EnableEditing: Story = {

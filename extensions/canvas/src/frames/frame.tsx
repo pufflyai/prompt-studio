@@ -1,4 +1,4 @@
-import { Box, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import { type FrameBootstrap, type FrameMessage, type FrameRequest, frameProtocol } from "@pstdio/canvas";
 import { useThemePreference } from "@pstdio/ui";
 import {
@@ -190,10 +190,10 @@ export const FramePreview = (props: FramePreviewProps) => {
   if (ready) phase = "ready";
   if (error) phase = "error";
   return (
-    <Box data-ui-canvas-frame data-frame-startup={phase}>
+    <div data-ui-canvas-frame data-frame-startup={phase}>
       {editorOutlet &&
         createPortal(
-          <Box hidden={!frameSelected} data-frame-editor={item.id}>
+          <div hidden={!frameSelected} data-frame-editor={item.id}>
             {/* Motion-only frames still mount the editor so Playback can own the timeline; the panel opens only for controls. */}
             {parameters && (Object.keys(parameters.controls).length > 0 || parameters.motion) && (
               <Suspense fallback={null}>
@@ -206,7 +206,7 @@ export const FramePreview = (props: FramePreviewProps) => {
                 />
               </Suspense>
             )}
-          </Box>,
+          </div>,
           editorOutlet,
         )}
       {error && (
@@ -252,6 +252,6 @@ export const FramePreview = (props: FramePreviewProps) => {
       >
         Reset frame
       </Button>
-    </Box>
+    </div>
   );
 };

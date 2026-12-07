@@ -1,4 +1,4 @@
-import { Badge, Box } from "@chakra-ui/react";
+import { Badge } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { AlertMessage } from "../primitives/alert";
@@ -23,7 +23,7 @@ const EditableBadgeWrapper = () => {
     );
   };
   return (
-    <Box p="sm" height="560px">
+    <div style={{ padding: "var(--pstdio-space-lg)", height: "560px" }}>
       <KanbanRenderer<StoryRow>
         rows={rows}
         storageKey="preview-kanban-renderer-editable-badge"
@@ -40,7 +40,7 @@ const EditableBadgeWrapper = () => {
           canCreate: false,
         })}
       />
-    </Box>
+    </div>
   );
 };
 export const EditableDisplayBadge: Story = {
@@ -53,7 +53,7 @@ const ClearableSingleSelectBadgeWrapper = () => {
     attribute.id === "priority" ? { ...attribute, editable: true } : attribute,
   );
   return (
-    <Box p="sm" height="560px">
+    <div style={{ padding: "var(--pstdio-space-lg)", height: "560px" }}>
       <KanbanRenderer<StoryRow>
         rows={rows}
         storageKey="preview-kanban-renderer-clearable-single-badge"
@@ -72,7 +72,7 @@ const ClearableSingleSelectBadgeWrapper = () => {
           )
         }
       />
-    </Box>
+    </div>
   );
 };
 export const ClearSingleSelectBadgeByRepicking: Story = {
@@ -92,7 +92,7 @@ const EditableMultiSelectBadgeWrapper = () => {
     );
   };
   return (
-    <Box p="sm" height="560px">
+    <div style={{ padding: "var(--pstdio-space-lg)", height: "560px" }}>
       <KanbanRenderer<StoryRow>
         rows={rows}
         storageKey="preview-kanban-renderer-editable-multi-badge"
@@ -109,7 +109,7 @@ const EditableMultiSelectBadgeWrapper = () => {
           canCreate: false,
         })}
       />
-    </Box>
+    </div>
   );
 };
 export const EditableMultiSelectBadge: Story = {
@@ -145,7 +145,7 @@ const customRendererAttributes: AttributeDescriptor[] = [
 export const CustomAttributeRenderer: Story = {
   id: "patterns-kanban-renderer-regression-cases--custom-attribute-renderer",
   render: () => (
-    <Box p="sm" height="560px">
+    <div style={{ padding: "var(--pstdio-space-lg)", height: "560px" }}>
       <KanbanRenderer<CustomRendererRow>
         rows={customRendererRows}
         storageKey="preview-kanban-renderer-custom-attribute"
@@ -158,7 +158,7 @@ export const CustomAttributeRenderer: Story = {
         }}
         defaultSorts={[{ attributeId: "updated", direction: "desc" }]}
       />
-    </Box>
+    </div>
   ),
 };
 interface WorkspaceDisplayRow extends StoryRow {
@@ -198,7 +198,7 @@ const workspaceDisplayRows: WorkspaceDisplayRow[] = initialRows.slice(0, 4).map(
 export const WorkspaceDisplayProperty: Story = {
   id: "patterns-kanban-renderer-regression-cases--workspace-display-property",
   render: () => (
-    <Box p="sm" height="560px">
+    <div style={{ padding: "var(--pstdio-space-lg)", height: "560px" }}>
       <KanbanRenderer<WorkspaceDisplayRow>
         rows={workspaceDisplayRows}
         storageKey="preview-kanban-renderer-workspace-display"
@@ -211,13 +211,13 @@ export const WorkspaceDisplayProperty: Story = {
         }}
         defaultSorts={[{ attributeId: "updated", direction: "desc" }]}
       />
-    </Box>
+    </div>
   ),
 };
 const FailedActionExample = () => {
   const [error, setError] = useState<string>();
   return (
-    <Box p="sm" height="560px">
+    <div style={{ padding: "var(--pstdio-space-lg)", height: "560px" }}>
       {error ? <AlertMessage status="error" title={error} onClose={() => setError(undefined)} /> : null}
       <KanbanRenderer<StoryRow>
         rows={initialRows}
@@ -229,7 +229,7 @@ const FailedActionExample = () => {
         }}
         onActionError={(error) => setError(error instanceof Error ? error.message : String(error))}
       />
-    </Box>
+    </div>
   );
 };
 export const FailedAction: Story = {

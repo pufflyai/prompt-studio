@@ -1,4 +1,4 @@
-import { Box, Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { CollectionBadge, KanbanRendererCard } from "@pstdio/ui/kanban-renderer";
 import { useState } from "react";
@@ -34,8 +34,8 @@ function TicketResourceBadges(props: { resources: LinkedResource[] }) {
   const { resources } = props;
   const [opened, setOpened] = useState<string | null>(null);
   return (
-    <Box maxW="sm">
-      <Stack gap="md">
+    <div style={{ maxWidth: "24rem" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
         <KanbanRendererCard
           eyebrow="PS-1044"
           title="Show all linked resources as badges on ticket cards"
@@ -56,8 +56,8 @@ function TicketResourceBadges(props: { resources: LinkedResource[] }) {
             Opened: {opened}
           </Text>
         ) : null}
-      </Stack>
-    </Box>
+      </div>
+    </div>
   );
 }
 

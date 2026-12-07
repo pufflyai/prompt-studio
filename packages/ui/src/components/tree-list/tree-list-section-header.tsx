@@ -27,12 +27,7 @@ const TreeListSectionActions = (props: TreeListSectionActionsProps) => {
         if (action.menuItems && action.menuItems.length > 0) {
           return (
             <ResourceActionMenu key={action.id} actions={createResourceContextActions(action.menuItems)}>
-              <ActionIconButton
-                tooltip={action.tooltip ?? action.label}
-                variant="ghost"
-                size="2xs"
-                aria-label={action.label}
-              >
+              <ActionIconButton tooltip={action.tooltip ?? action.label} aria-label={action.label}>
                 {action.icon}
               </ActionIconButton>
             </ResourceActionMenu>
@@ -42,8 +37,6 @@ const TreeListSectionActions = (props: TreeListSectionActionsProps) => {
           <ActionIconButton
             key={action.id}
             tooltip={action.tooltip ?? action.label}
-            variant="ghost"
-            size="2xs"
             aria-label={action.label}
             onClick={(event) => {
               event.stopPropagation();
@@ -108,19 +101,19 @@ export const TreeListSectionHeader = (props: TreeListSectionHeaderProps) => {
             : undefined
         }
       >
-        <HStack gap="1" flex="1" minW="0">
+        <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 1)", flex: "1", minWidth: 0 }}>
           {section.icon}
           <Text textStyle="label/XS" textTransform="uppercase" color="fg.muted" letterSpacing="0.08em" truncate>
             {section.label}
           </Text>
           {collapsible ? (
-            <Box color="fg.muted" flexShrink={0}>
+            <div style={{ color: "var(--ui-muted-foreground)", flexShrink: "0" }}>
               <Box asChild css={chevron()} data-open={expanded}>
                 <ChevronRight size={14} />
               </Box>
-            </Box>
+            </div>
           ) : null}
-        </HStack>
+        </div>
         <TreeListSectionActions sectionId={section.id} actions={section.actions ?? []} />
       </HStack>
     </ResourceContextMenu>

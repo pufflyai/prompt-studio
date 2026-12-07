@@ -284,16 +284,41 @@ export const DiffCardHeader = (props: DiffCardHeaderProps) => {
         {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
       </IconButton>
 
-      <Grid templateColumns="minmax(0, max-content) auto" alignItems="center" justifyContent="start" gap="2xs" minW={0}>
-        <Box minW={0} overflow="hidden" textOverflow="ellipsis" whiteSpace="nowrap" title={filePath}>
+      <div
+        className="pstdio-grid"
+        style={{
+          gridTemplateColumns: "minmax(0, max-content) auto",
+          alignItems: "center",
+          justifyContent: "start",
+          gap: "var(--pstdio-space-xs)",
+          minWidth: 0,
+        }}
+      >
+        <div
+          title={filePath}
+          style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        >
           {diff.change === "renamed" && (
             <Text as="span" textStyle="sm">
-              <Text as="span" color="fg.muted" textDecoration="line-through" mr="xs">
+              <span
+                style={{
+                  color: "var(--ui-muted-foreground)",
+                  textDecoration: "line-through",
+                  marginRight: "var(--pstdio-space-md)",
+                }}
+              >
                 {diff.oldPath}
-              </Text>
-              <Box as="span" display="inline-flex" alignItems="center" verticalAlign="middle" mr="xs">
+              </span>
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  verticalAlign: "middle",
+                  marginRight: "var(--pstdio-space-md)",
+                }}
+              >
                 <ChevronRight size={12} />
-              </Box>
+              </span>
               {diff.newPath}
             </Text>
           )}
@@ -307,7 +332,7 @@ export const DiffCardHeader = (props: DiffCardHeaderProps) => {
               {filePath}
             </Text>
           )}
-        </Box>
+        </div>
 
         <Box
           opacity={isCopied ? "1" : "0"}
@@ -335,12 +360,12 @@ export const DiffCardHeader = (props: DiffCardHeaderProps) => {
             </IconButton>
           </Tooltip>
         </Box>
-      </Grid>
+      </div>
 
       {showStats ? (
-        <Box flexShrink={0}>
+        <div style={{ flexShrink: "0" }}>
           <DiffBubble variant="ghost" additions={additions} deletions={deletions} />
-        </Box>
+        </div>
       ) : null}
     </Grid>
   );

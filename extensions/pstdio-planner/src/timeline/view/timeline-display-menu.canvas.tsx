@@ -1,4 +1,4 @@
-import { Button, Flex, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useCollectionViewStore } from "@pstdio/ui/collection-view";
 import { useState } from "react";
@@ -38,17 +38,25 @@ export const SaveDisplay = () => {
   const { settings } = useCollectionViewStore("timeline-display-close", timelineInitialState, (state) => state);
   const [saved, setSaved] = useState("");
   return (
-    <Stack h="600px" p="md">
-      <Flex justify="end">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--pstdio-space-md, 0.5rem)",
+        height: "600px",
+        padding: "var(--pstdio-space-xl)",
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "end" }}>
         <TimelineDisplayMenu
           storageKey="timeline-display-close"
           attributes={[{ id: "id", label: "ID", type: { kind: "string" }, displayable: true }]}
         />
-      </Flex>
-      <Flex justify="end">
+      </div>
+      <div style={{ display: "flex", justifyContent: "end" }}>
         <Button onClick={() => setSaved(JSON.stringify(settings.displayProperties))}>Save view</Button>
-      </Flex>
+      </div>
       <output aria-label="Saved display properties">{saved}</output>
-    </Stack>
+    </div>
   );
 };

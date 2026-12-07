@@ -1,4 +1,4 @@
-import { Box, Button } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
 import type { SessionMessage } from "./message-types";
@@ -10,7 +10,7 @@ export const PromptHistoryPanel = (props: { prompts?: string[]; pendingPrompt?: 
     prompts.map((text, index) => ({ id: String(index), role: "user", parts: [{ type: "text", text }] })),
   );
   return (
-    <Box w="full" h="600px">
+    <div style={{ width: "100%", height: "600px" }}>
       <ChatPanel
         conversationKey="prompt-history"
         messages={messages}
@@ -32,14 +32,14 @@ export const PromptHistoryPanel = (props: { prompts?: string[]; pendingPrompt?: 
           ])
         }
       />
-    </Box>
+    </div>
   );
 };
 export const PromptHistoryResetPanel = () => {
   const [conversation, setConversation] = useState(0);
   const [prompt, setPrompt] = useState("Original prompt");
   return (
-    <Box w="full" h="600px">
+    <div style={{ width: "100%", height: "600px" }}>
       <Button onClick={() => setConversation((value) => value + 1)}>Switch conversation</Button>
       <Button onClick={() => setPrompt("Updated prompt")}>Update history</Button>
       <ChatPanel
@@ -49,6 +49,6 @@ export const PromptHistoryResetPanel = () => {
         emptyStateDescription="Send a prompt"
         chatInputPlaceholder="Use Arrow Up to recall a prompt"
       />
-    </Box>
+    </div>
   );
 };

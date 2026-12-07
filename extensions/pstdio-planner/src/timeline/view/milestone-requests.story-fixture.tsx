@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { useRef, useState } from "react";
 import type { PlanRow } from "../contracts";
 import type { ViewSection } from "./plan-view";
@@ -29,7 +28,7 @@ export function MilestoneNeedsAttentionPreview(props: { rows: PlanRow[] }) {
   };
   return (
     <>
-      <Box h="10">
+      <div style={{ height: "calc(var(--ui-spacing) * 10)" }}>
         <SectionHeader
           entry={entry}
           onToggle={() => {}}
@@ -41,7 +40,7 @@ export function MilestoneNeedsAttentionPreview(props: { rows: PlanRow[] }) {
             setOpen(true);
           }}
         />
-      </Box>
+      </div>
       <TicketRequestsDialog
         title={name}
         rows={rows}

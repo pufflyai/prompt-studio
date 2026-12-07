@@ -1,4 +1,4 @@
-import { Badge, Box, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, Icon, Text } from "@chakra-ui/react";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -21,13 +21,13 @@ export const IntegrationCard = (props: IntegrationCardProps) => {
   return (
     <SimpleCard>
       <SimpleCardBody>
-        <HStack gap="4" alignItems="flex-start">
+        <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 4)", alignItems: "flex-start" }}>
           <Icon boxSize="1em" fontSize="2xl" flexShrink="0" color="fg.muted">
             {icon}
           </Icon>
-          <Box flex="1" minW="0">
-            <Stack gap="1">
-              <HStack gap="2" flexWrap="wrap">
+          <div style={{ flex: "1", minWidth: 0 }}>
+            <div className="pstdio-stack" style={{ gap: "calc(var(--ui-spacing) * 1)" }}>
+              <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)", flexWrap: "wrap" }}>
                 <Text textStyle="sm" fontWeight="semibold">
                   {name}
                 </Text>
@@ -44,10 +44,10 @@ export const IntegrationCard = (props: IntegrationCardProps) => {
                     {category}
                   </Badge>
                 )}
-              </HStack>
-              <Text color="fg.muted">{description}</Text>
-            </Stack>
-          </Box>
+              </div>
+              <p style={{ color: "var(--ui-muted-foreground)" }}>{description}</p>
+            </div>
+          </div>
           <Button
             type="button"
             disabled={active}
@@ -64,7 +64,7 @@ export const IntegrationCard = (props: IntegrationCardProps) => {
             )}
             {actionLabel ?? (active ? "Active" : "Connect")}
           </Button>
-        </HStack>
+        </div>
       </SimpleCardBody>
     </SimpleCard>
   );

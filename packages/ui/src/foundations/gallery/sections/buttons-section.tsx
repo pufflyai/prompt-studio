@@ -1,4 +1,4 @@
-import { Button, ButtonGroup, HStack, Icon, IconButton, Kbd } from "@chakra-ui/react";
+import { Button, ButtonGroup, Icon, IconButton, Kbd } from "@chakra-ui/react";
 import { ChevronDown, Download, Plus, Settings, Trash2 } from "lucide-react";
 import { HorizontalMenuStack } from "@/components/layout/horizontal-menu-stack";
 import { GalleryCard, GallerySection } from "../gallery-frame";
@@ -7,17 +7,17 @@ export const ButtonsSection = () => {
   return (
     <GallerySection title="Buttons & actions" description="Action variants, sizes, states, and groupings.">
       <GalleryCard title="Variants" names={["Button"]}>
-        <HStack gap="sm" flexWrap="wrap">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
           <Button variant="primary">Primary</Button>
           <Button variant="destructive">Destructive</Button>
           <Button variant="outline">Outline</Button>
           <Button variant="ghost">Ghost</Button>
           <Button variant="subtle">Subtle</Button>
-        </HStack>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Sizes" names={["Button"]}>
-        <HStack gap="sm" flexWrap="wrap" alignItems="center">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap", alignItems: "center" }}>
           <Button size="2xs" variant="primary">
             2xs
           </Button>
@@ -36,11 +36,11 @@ export const ButtonsSection = () => {
           <Button size="lg" variant="primary">
             Lg
           </Button>
-        </HStack>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="States" names={["Button"]}>
-        <HStack gap="sm" flexWrap="wrap">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
           <Button variant="primary" loading>
             Loading
           </Button>
@@ -56,11 +56,11 @@ export const ButtonsSection = () => {
             <Icon as={Trash2} />
             Destructive
           </Button>
-        </HStack>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Icon buttons" names={["IconButton"]}>
-        <HStack gap="sm">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)" }}>
           <IconButton variant="primary" aria-label="Add item">
             <Icon as={Plus} />
           </IconButton>
@@ -73,15 +73,15 @@ export const ButtonsSection = () => {
           <IconButton variant="destructive-ghost" aria-label="Delete permanently">
             <Icon as={Trash2} />
           </IconButton>
-        </HStack>
+        </div>
       </GalleryCard>
 
       <GalleryCard title="Groups" names={["HStack", "HorizontalMenuStack", "ButtonGroup"]}>
-        <HStack gap="sm">
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)" }}>
           <Button variant="primary">Save</Button>
           <Button variant="outline">Cancel</Button>
-        </HStack>
-        <HStack gap="sm" flexWrap="wrap">
+        </div>
+        <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
           <ButtonGroup size="sm" variant="outline" attached>
             <Button variant="outline">Button</Button>
             <IconButton variant="outline" aria-label="More actions">
@@ -94,12 +94,12 @@ export const ButtonsSection = () => {
               <Icon as={ChevronDown} />
             </IconButton>
           </ButtonGroup>
-        </HStack>
+        </div>
         <HorizontalMenuStack>
-          <HStack gap="sm">
+          <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)" }}>
             <Button variant="ghost">Home</Button>
             <Button variant="ghost">About</Button>
-          </HStack>
+          </div>
           <Button variant="outline">Settings</Button>
         </HorizontalMenuStack>
       </GalleryCard>

@@ -1,4 +1,4 @@
-import { Badge, Editable, HStack, Icon, Input, Stack, Text } from "@chakra-ui/react";
+import { Badge, Editable, Icon, Input, Text } from "@chakra-ui/react";
 import type { ViewFilterRule } from "@pstdio/sdk/extensions";
 import { getIconComponent } from "@/components/primitives/icon-options";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -149,7 +149,7 @@ const OptionChecklist = (props: RuleValueProps) => {
   const selected = listValue(rule);
 
   return (
-    <Stack gap="0" flex="1" minH="0">
+    <div className="pstdio-stack" style={{ gap: 0, flex: "1", minHeight: 0 }}>
       <ScrollArea flex="1" minH="0" viewportProps={{ overscrollBehavior: "contain" }}>
         {options.map((option) => {
           const checked = selected.includes(option.value);
@@ -162,7 +162,7 @@ const OptionChecklist = (props: RuleValueProps) => {
               aria-checked={checked}
               variant="compact"
               label={
-                <HStack minW="0" gap="xs">
+                <div className="pstdio-row" style={{ minWidth: 0, gap: "var(--pstdio-space-md)" }}>
                   {option.icon ? (
                     <Icon
                       as={getIconComponent(option.icon)}
@@ -173,24 +173,24 @@ const OptionChecklist = (props: RuleValueProps) => {
                   <Text textStyle="label/S/regular" truncate>
                     {option.label}
                   </Text>
-                </HStack>
+                </div>
               }
               endContent={
-                <HStack gap="xs">
+                <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
                   {option.count !== undefined ? (
                     <Badge variant="number" size="xs" colorPalette="gray">
                       {option.count}
                     </Badge>
                   ) : null}
                   <MenuSelectionCheck selected={checked} />
-                </HStack>
+                </div>
               }
               onActivate={() => onChange(toggle(selected, option.value))}
             />
           );
         })}
       </ScrollArea>
-    </Stack>
+    </div>
   );
 };
 

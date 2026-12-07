@@ -1,4 +1,4 @@
-import { HStack, Icon, Text } from "@chakra-ui/react";
+import { Icon, Text } from "@chakra-ui/react";
 import { Info } from "lucide-react";
 import { Tooltip } from "../primitives/tooltip";
 
@@ -12,7 +12,7 @@ export const ParamEditorLabel = (props: ParamEditorLabelProps) => {
   const { name, description, compact = false } = props;
 
   return (
-    <HStack gap="1" alignItems="center" minW="0">
+    <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 1)", alignItems: "center", minWidth: 0 }}>
       <Text
         textStyle={compact ? "label/XS/medium" : "label/S/medium"}
         color="fg.muted"
@@ -43,6 +43,6 @@ export const ParamEditorLabel = (props: ParamEditorLabelProps) => {
           </Icon>
         </Tooltip>
       ) : null}
-    </HStack>
+    </div>
   );
 };

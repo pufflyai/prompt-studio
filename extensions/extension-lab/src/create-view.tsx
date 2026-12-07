@@ -71,9 +71,7 @@ const ExampleRoot = (props: ExampleRootProps) => {
             {error}
           </Text>
         ) : null}
-        <Box flex="1" minH="0" minW="0">
-          {ready ? <Component input={input} /> : null}
-        </Box>
+        <div style={{ flex: "1", minHeight: 0, minWidth: 0 }}>{ready ? <Component input={input} /> : null}</div>
       </Box>
     </ViewContext>
   );

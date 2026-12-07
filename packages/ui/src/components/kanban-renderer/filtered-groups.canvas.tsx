@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { KanbanRenderer } from "./kanban-renderer";
@@ -26,7 +25,7 @@ const FilteredGroups = (props: { mode: ViewMode; empty?: boolean; grouped?: bool
   const reset = useKanbanRendererStore(key, (state) => state.reset, initial);
   useState(reset);
   return (
-    <Box height={props.mode === "list" && props.grouped !== false ? "20rem" : "32rem"}>
+    <div style={{ height: props.mode === "list" && props.grouped !== false ? "20rem" : "32rem" }}>
       <KanbanRenderer
         rows={props.empty ? [] : initialRows}
         attributes={attributes}
@@ -35,7 +34,7 @@ const FilteredGroups = (props: { mode: ViewMode; empty?: boolean; grouped?: bool
         defaultFilter={initial.filter}
         emptyTitle="No tickets yet"
       />
-    </Box>
+    </div>
   );
 };
 export const Board: Story = {

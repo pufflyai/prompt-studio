@@ -1,4 +1,4 @@
-import { PaletteShortcut, Tooltip, type TreeListActionMenuItem } from "@pstdio/ui";
+import { MenuDisabledReason, PaletteShortcut, type TreeListActionMenuItem } from "@pstdio/ui";
 import type { KeybindingSequence, WorkbenchCoreContributionContext } from "../../model";
 import { reportUserActionError } from "../../model/shared/run-user-action";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
@@ -46,12 +46,9 @@ export const createMenuEndContent = (input: {
   const { binding, external, disabledReason } = input;
   if (disabledReason)
     return (
-      <Tooltip content={disabledReason}>
-        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Focus reveals the disabled reason. */}
-        <span role="img" tabIndex={0} aria-label={disabledReason}>
-          <WorkbenchIcon name="Info" />
-        </span>
-      </Tooltip>
+      <MenuDisabledReason reason={disabledReason}>
+        <WorkbenchIcon name="Info" />
+      </MenuDisabledReason>
     );
   if (external) return <WorkbenchIcon name="ArrowUpRight" size={14} color="fg.muted" />;
   if (binding) return <PaletteShortcut binding={binding} />;

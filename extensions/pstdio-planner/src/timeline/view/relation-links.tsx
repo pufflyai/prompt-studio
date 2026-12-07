@@ -1,4 +1,4 @@
-import { Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Button, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import { PlannerReadError } from "../../views/planner-read-error";
 import type { PlanLink } from "../contracts";
@@ -9,19 +9,19 @@ export function Links(props: { title: string; links: PlanLink[]; onSelect: (id: 
   const { title, links, onSelect } = props;
   if (!links.length) return null;
   return (
-    <Stack gap="xs">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
       <Text textStyle="label/S/medium" color="fg.muted">
         {title}
       </Text>
-      <Flex gap="xs" wrap="wrap">
+      <div style={{ display: "flex", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
         {links.map((link) => (
           <Button key={link.id} size="2xs" variant="outline" onClick={() => onSelect(link.id)}>
             {link.done ? "✓ " : ""}
             {link.shorthand}
           </Button>
         ))}
-      </Flex>
-    </Stack>
+      </div>
+    </div>
   );
 }
 export function RelationshipWindow(props: {
@@ -38,11 +38,11 @@ export function RelationshipWindow(props: {
   );
   if (!value) return <PlannerReadError error={error} retry={retry} />;
   return (
-    <Stack gap="xs">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
       <PlannerReadError error={error} retry={retry} />
       <Links title={direction === "dependsOn" ? "Depends on" : "Holding up"} links={value.links} onSelect={onSelect} />
       {value.total > 25 || offset > 0 ? (
-        <Flex align="center" gap="sm">
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)" }}>
           <Button size="xs" variant="outline" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 25))}>
             Previous
           </Button>
@@ -52,8 +52,8 @@ export function RelationshipWindow(props: {
           <Button size="xs" variant="outline" disabled={!value.hasNext} onClick={() => setOffset(offset + 25)}>
             Next
           </Button>
-        </Flex>
+        </div>
       ) : null}
-    </Stack>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ReactNode } from "react";
 import { Switch } from "@/components/primitives/switch";
@@ -65,11 +65,11 @@ const DisabledChecked: Story = {
 const Sizes: Story = {
   id: "components-inputs-switch--sizes",
   render: () => (
-    <Stack gap="md">
+    <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       <Switch size="sm">Small</Switch>
       <Switch size="md">Medium</Switch>
       <Switch size="lg">Large</Switch>
-    </Stack>
+    </div>
   ),
 };
 const WithTrackLabel: Story = {

@@ -1,4 +1,4 @@
-import { Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { DashboardEmbeddedExample } from "./dashboard-embedded-example";
@@ -130,12 +130,12 @@ function GroupedBarExample() {
   const series = [...(source.series ?? [])];
   if (refreshed) series.push({ label: "Today", value: 1, group: "Unassigned (3)" });
   return (
-    <Stack h="full" minH="0" gap="0">
+    <div className="pstdio-stack" style={{ height: "100%", minHeight: 0, gap: 0 }}>
       <Button alignSelf="start" size="xs" onClick={() => setRefreshed(true)}>
         Add named group
       </Button>
       <DashboardRenderer value={value} sources={[{ ...source, series }]} onChange={setValue} />
-    </Stack>
+    </div>
   );
 }
 

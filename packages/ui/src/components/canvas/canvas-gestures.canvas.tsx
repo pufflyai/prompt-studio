@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Canvas } from "./canvas";
 import { FreeformCanvasExample } from "./canvas.examples";
@@ -16,9 +16,9 @@ export const NestedCanvases: Story = {
   id: "components-layout-canvas-gestures--nested-canvases",
   render: (args) => (
     <Canvas {...args} h="600px" aria-label="Outer canvas">
-      <Box p="lg" data-canvas-control>
+      <div data-canvas-control style={{ padding: "var(--pstdio-space-2xl)" }}>
         <Canvas h="300px" zoom={1} onPan={innerPan} onZoom={innerZoom} aria-label="Inner canvas" />
-      </Box>
+      </div>
     </Canvas>
   ),
 };
@@ -37,10 +37,10 @@ export const PanAfterPinch: Story = {
 export const InvalidControlledZoom: Story = {
   id: "components-layout-canvas-gestures--invalid-controlled-zoom",
   render: (args) => (
-    <Stack>
+    <div className="pstdio-stack">
       {[0, -1, Number.NaN, Number.POSITIVE_INFINITY].map((zoom, index) => (
         <Canvas key={index} {...args} h="32" zoom={zoom} aria-label={`Invalid zoom ${index}`} />
       ))}
-    </Stack>
+    </div>
   ),
 };

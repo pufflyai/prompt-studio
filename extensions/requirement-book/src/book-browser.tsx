@@ -1,4 +1,4 @@
-import { IconButton as ActionIconButton, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { IconButton as ActionIconButton, Button, Text } from "@chakra-ui/react";
 import { ResizableSplitLayout, ScrollArea, SearchableMenu, TreeList } from "@pstdio/ui";
 import { MarkdownPreview } from "@pstdio/ui/rich-text";
 import { FileText, Pencil, Trash2 } from "lucide-react";
@@ -34,13 +34,36 @@ interface PreviewProps {
 function RulePreview(props: PreviewProps) {
   const { rule, rules, chapters, onMove, onOpen, onEdit, onRemove } = props;
   return (
-    <Stack h="full" minH="0" minW="0" w="full" gap="0">
-      <HStack px="md" py="2xs" gap="sm" minW="0" flexShrink="0" borderBottomWidth="1px" borderColor="border.subtle">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: 0,
+        minWidth: 0,
+        width: "100%",
+        gap: 0,
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          paddingInline: "var(--pstdio-space-xl)",
+          paddingBlock: "var(--pstdio-space-xs)",
+          gap: "var(--pstdio-space-lg)",
+          minWidth: 0,
+          flexShrink: "0",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
         <RuleIdTag reference={rule.ref} />
         <Text as="h2" textStyle="label/M/medium" minW="0" flex="1" truncate title={rule.title}>
           {rule.title}
         </Text>
-        <HStack gap="2xs" flexShrink="0">
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)", flexShrink: "0" }}>
           <SearchableMenu
             lazyMount
             trigger={
@@ -69,35 +92,42 @@ function RulePreview(props: PreviewProps) {
           >
             <Trash2 />
           </ActionIconButton>
-        </HStack>
-      </HStack>
+        </div>
+      </div>
       <ScrollArea flex="1" minH="0">
-        <Stack p="md" gap="md">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            padding: "var(--pstdio-space-xl)",
+            gap: "var(--pstdio-space-xl)",
+          }}
+        >
           <MarkdownPreview defaultState={rule.statement} isEditable={false} fullWidth />
-          {rule.rationale && <Text>{rule.rationale}</Text>}
+          {rule.rationale && <p>{rule.rationale}</p>}
           {rule.governing.length > 0 && (
-            <HStack flexWrap="wrap" gap="xs">
+            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "var(--pstdio-space-md)" }}>
               {rule.governing.map((ref) => (
                 <RuleTag key={ref} reference={ref} onOpen={onOpen} />
               ))}
-            </HStack>
+            </div>
           )}
           <BookAcceptance conditions={rule.acceptance} />
           {rule.related.length > 0 && (
-            <Stack gap="sm">
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
               <Text as="h3" textStyle="label/M/medium">
                 Related
               </Text>
-              <HStack flexWrap="wrap" gap="xs">
+              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "var(--pstdio-space-md)" }}>
                 {rule.related.map((ref) => (
                   <RuleTag key={ref} reference={ref} title={findRule(rules, ref)?.title} onOpen={onOpen} />
                 ))}
-              </HStack>
-            </Stack>
+              </div>
+            </div>
           )}
-        </Stack>
+        </div>
       </ScrollArea>
-    </Stack>
+    </div>
   );
 }
 export function BookBrowser(props: BrowserProps) {
@@ -147,9 +177,7 @@ export function BookBrowser(props: BrowserProps) {
             onNavigate={(event) => onSelect(event.nodeId)}
           />
           {!results.length && (
-            <Text p="sm" color="fg.muted">
-              No rules yet.
-            </Text>
+            <p style={{ padding: "var(--pstdio-space-lg)", color: "var(--ui-muted-foreground)" }}>No rules yet.</p>
           )}
         </ScrollArea>
       }
@@ -168,9 +196,7 @@ export function BookBrowser(props: BrowserProps) {
             />
           )}
           {!editor && !rule && (
-            <Text p="md" color="fg.muted">
-              Select a rule.
-            </Text>
+            <p style={{ padding: "var(--pstdio-space-xl)", color: "var(--ui-muted-foreground)" }}>Select a rule.</p>
           )}
         </>
       }

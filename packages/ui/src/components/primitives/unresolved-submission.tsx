@@ -1,4 +1,4 @@
-import { Button, HStack, Text } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import { useState } from "react";
 import { AlertMessage } from "./alert";
 
@@ -35,8 +35,8 @@ export const UnresolvedSubmission = (props: UnresolvedSubmissionProps) => {
   };
   return (
     <AlertMessage status="warning" title={submission.message} compact>
-      <Text>The draft is available. Inspect your resources before starting another submission.</Text>
-      <HStack gap="xs" wrap="wrap">
+      <p>The draft is available. Inspect your resources before starting another submission.</p>
+      <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
         <Button size="xs" onClick={onInspect ?? onClose}>
           Inspect resources
         </Button>
@@ -56,7 +56,7 @@ export const UnresolvedSubmission = (props: UnresolvedSubmissionProps) => {
         >
           Discard draft
         </Button>
-      </HStack>
+      </div>
       {copyError ? (
         <AlertMessage compact status="error" title="Could not copy the draft." onClose={() => setCopyError(false)} />
       ) : null}

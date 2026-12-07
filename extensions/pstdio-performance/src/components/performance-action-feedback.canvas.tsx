@@ -1,4 +1,4 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { PerformancePopoverContent } from "./performance-popover-content";
@@ -11,7 +11,7 @@ const PerformanceActionFeedback = () => {
   const [pendingExtensions, setPendingExtensions] = useState<ReadonlySet<string>>(new Set());
 
   return (
-    <Stack gap="sm">
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
       <Button
         size="sm"
         onClick={() => {
@@ -23,7 +23,15 @@ const PerformanceActionFeedback = () => {
       >
         Finish pending actions
       </Button>
-      <Box width="performance-popover" borderWidth="1px" borderColor="border" bg="bg">
+      <div
+        style={{
+          width: "23.75rem",
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--ui-border)",
+          backgroundColor: "var(--ui-background)",
+        }}
+      >
         <PerformancePopoverContent
           snapshot={{ ...smoothSnapshot, pausedExtensionIds: ["installed-motion"] }}
           copying={copying}
@@ -38,8 +46,8 @@ const PerformanceActionFeedback = () => {
             onEnabledChange: setRequested,
           }}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 const meta = {
