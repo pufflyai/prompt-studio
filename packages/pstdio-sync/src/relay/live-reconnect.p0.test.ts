@@ -282,6 +282,7 @@ test("a relay that ends the lease just before the device's expiry renews without
     projectId: "project",
     signal: controller.signal,
     access: async () => {
+      if (cached && Date.now() >= Date.parse(cached.expiresAt)) cached = undefined;
       cached ??= {
         token: `token-${++issued}`,
         expiresAt: new Date(Date.now() + (issued === 1 ? 3_000 : 60_000)).toISOString(),
