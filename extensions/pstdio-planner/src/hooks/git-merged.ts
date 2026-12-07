@@ -12,19 +12,30 @@ export const gitMergedHook = defineHook({
       const result = await recordAttemptMerge(ctx, payload);
       if (!result.complete) return;
       const anchors = [...(payload.anchors ?? []), ...(payload.workspace?.anchors_json ?? [])];
-      const transition = await markTicketsDone(
-        ctx,
-        anchors.filter((anchor) => anchor.type === "ticket").map((anchor) => anchor.id),
-      );
-      if (result.event && !transition?.reason) {
-        const { event } = result;
-        await attemptEventsCollection(ctx.storage).put(event.id, {
+      const event = result.event;
+      const events = attemptEventsCollection(ctx.storage);
+      if (event) {
+        await events.put(event.id, {
           ...event,
-          metadata: { ...event.metadata, ticketCompletionApplied: true },
+          metadata: { ...event.metadata, ticketCompletion: "started" },
         });
       }
+      const transition = await markTicketsDone(
+        ctx,
+        anchors
+          .filter((anchor) => anchor.type === "ticket" && (!result.ticketId || anchor.id === result.ticketId))
+          .map((anchor) => anchor.id),
+      );
+      if (event) {
+        await events.put(
+          event.id,
+          transition?.reason ? event : { ...event, metadata: { ...event.metadata, ticketCompletion: "applied" } },
+        );
+      }
     };
-    if (payload.workspace) await withWriteGuard(ctx, `attempt:${payload.workspace.id}`, applyMerge);
+    const workspaceId = payload.workspace?.id;
+    if (workspaceId)
+      await withWriteGuard(ctx, "attempt-launch", () => withWriteGuard(ctx, `attempt:${workspaceId}`, applyMerge));
     else await applyMerge();
   },
 });

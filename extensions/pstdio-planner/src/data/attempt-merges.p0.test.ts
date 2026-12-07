@@ -2,7 +2,12 @@ import { expect, test } from "bun:test";
 import { loadAttemptReadiness } from "../commands/attempt-readiness";
 import { stackSubmissionFixture } from "../commands/stack-submission.fixture";
 import { gitMergedHook } from "../hooks/git-merged";
-import { attemptEventsCollection, attemptSelectionsCollection, putAttempt } from "./attempt-storage";
+import {
+  ATTEMPT_EVENTS_COLLECTION,
+  attemptEventsCollection,
+  attemptSelectionsCollection,
+  putAttempt,
+} from "./attempt-storage";
 import { ticketsCollection } from "./collections";
 
 test("a recorded squash merge satisfies code dependencies only in targets containing it", async () => {
@@ -116,6 +121,31 @@ test("replaying an earlier merge records its exact revision without completing n
     await tickets.put("Child", { ...done, statusId: "in-progress" });
     await gitMergedHook.run(ctx as never, newestMerge);
     expect((await tickets.get("Child"))?.statusId).toBe("in-progress");
+
+    const interruptedMerge = { ...newestMerge, commitSha: earlier };
+    const storage = {
+      ...f.storage,
+      collection(name: string) {
+        const collection = f.storage.collection<Record<string, unknown>>(name);
+        if (name !== ATTEMPT_EVENTS_COLLECTION) return collection;
+        return {
+          ...collection,
+          async put(id: string, value: Record<string, unknown>) {
+            const metadata = value.metadata as Record<string, unknown> | undefined;
+            if (metadata?.ticketCompletion === "applied") throw new Error("Receipt write interrupted");
+            return collection.put(id, value);
+          },
+        };
+      },
+    };
+    await expect(Promise.resolve(gitMergedHook.run({ ...ctx, storage } as never, interruptedMerge))).rejects.toThrow(
+      "Receipt write interrupted",
+    );
+    const transitioned = (await tickets.get("Child"))!;
+    expect(transitioned.statusId).toBe("done");
+    await tickets.put("Child", { ...transitioned, statusId: "in-progress" });
+    await expect(Promise.resolve(gitMergedHook.run(ctx as never, interruptedMerge))).rejects.toThrow("Reconcile");
+    expect((await tickets.get("Child"))?.statusId).toBe("in-progress");
   } finally {
     await f.cleanup();
   }
@@ -151,6 +181,10 @@ test("leaves completion pending when an exact source is ambiguous, unsubmitted, 
     expect(await attemptEventsCollection(f.storage).list()).toEqual([]);
 
     await putAttempt(f.storage, { ...f.attempt, revisions: [revision] });
+    await putAttempt(f.storage, { ...f.attempt, workspaceId: "alternative", revisions: [] });
+    await gitMergedHook.run(f.ctx as never, event);
+    expect((await ticketsCollection(f.ctx).get("Child"))?.statusId).toBe("in-progress");
+
     await attemptSelectionsCollection(f.storage).put(f.attempt.ticketId, {
       ticketId: f.attempt.ticketId,
       workspaceId: "replacement",
