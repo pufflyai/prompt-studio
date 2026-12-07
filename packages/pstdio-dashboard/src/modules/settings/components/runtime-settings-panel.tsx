@@ -85,7 +85,7 @@ export const RuntimeSettingsPanel = (props: { projectId?: string }) => {
             value: (
               <NumberInputRoot
                 size="sm"
-                width="20"
+                style={{ width: "5rem" }}
                 min={1}
                 step={1}
                 value={value}

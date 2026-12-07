@@ -61,6 +61,7 @@ candidate UI package before updating an extension's published dependency pin.
 | `ResourceBadge` | Pass native attributes and `style` for layout. Use `onSelect` for an activatable badge and `onRemove` for its separate removal action. |
 | `Checkbox`, `Switch` and `Radio` | Pass accessible labels, event handlers and refs directly to the control button. Use `style` or `className` for layout. The change callbacks still receive an object with `checked` or `value`. |
 | `SelectionMenu` | Single required choices use radio items. A choice that can be cleared by selecting it again uses a checkbox item. |
+| `NumberInputRoot` and `NumberInputField` | Use native styles for width. `onValueChange` reports the draft text as `value` and its numeric interpretation as `valueAsNumber`. |
 | `Slider` | Pass CSS layout through `style` or `className`, and provide one accessible name per thumb. `onValueChangeEnd` fires when a changed value is committed. |
 | `ParamEditorControlList`, `ParamEditorInlineGroup` and `Chip` | Use native element attributes, `style` and `className` for layout and appearance. |
 | `EmptyState`, `LoadingState` and `DropIndicator` | Use native attributes and `style` for custom positioning and spacing. |

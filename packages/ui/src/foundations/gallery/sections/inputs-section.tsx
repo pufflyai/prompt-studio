@@ -42,7 +42,15 @@ export const InputsSection = () => {
       <GalleryCard title="Number input" names={["NumberInputRoot", "NumberInputField"]}>
         <div className="pstdio-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap", alignItems: "center" }}>
           {inputSizes.map((size) => (
-            <NumberInputRoot key={size} min={0} max={100} step={1} defaultValue="50" size={size} width="120px">
+            <NumberInputRoot
+              key={size}
+              min={0}
+              max={100}
+              step={1}
+              defaultValue="50"
+              size={size}
+              style={{ width: "120px" }}
+            >
               <NumberInputField />
             </NumberInputRoot>
           ))}

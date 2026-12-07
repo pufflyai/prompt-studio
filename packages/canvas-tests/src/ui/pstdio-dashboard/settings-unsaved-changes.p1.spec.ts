@@ -40,6 +40,10 @@ test("concurrency toggle stages unlimited sessions and Reset restores the saved 
   await expect(save).toHaveCount(0);
   await expect(reset).toHaveCount(0);
   await expect(toggle).toBeChecked();
+  await limit.press("ArrowUp");
+  await expect(limit).toHaveValue("5");
+  await reset.click();
+  await expect(limit).toHaveValue("4");
   await toggle.press("Space");
   await expect(limit).toHaveCount(0);
   await expect(save).toBeEnabled();

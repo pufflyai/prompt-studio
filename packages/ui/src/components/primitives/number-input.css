@@ -1,0 +1,48 @@
+.pstdio-number-input[data-slot="number-input"] {
+  min-inline-size: 0;
+}
+
+.pstdio-number-input [data-slot="number-input-group"] {
+  display: flex;
+  align-items: stretch;
+  min-inline-size: 0;
+}
+
+.pstdio-number-input [data-slot="number-input-control"] {
+  flex: 1;
+  inline-size: 100%;
+  min-inline-size: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.pstdio-number-input-steppers {
+  display: flex;
+  flex-direction: column;
+  justify-content: stretch;
+  min-inline-size: 1.25rem;
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  border-inline-start: 0;
+  border-start-end-radius: var(--ui-radius);
+  border-end-end-radius: var(--ui-radius);
+}
+
+.pstdio-number-input-steppers > button {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-muted-foreground);
+}
+
+.pstdio-number-input-steppers > button:first-child {
+  border-block-end: var(--pstdio-border-width) solid var(--ui-border);
+}
+
+.pstdio-number-input-steppers > button:hover:enabled {
+  background: var(--pstdio-surface-hover);
+  color: var(--ui-foreground);
+}

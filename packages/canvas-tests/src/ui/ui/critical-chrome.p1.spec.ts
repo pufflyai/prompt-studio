@@ -82,6 +82,12 @@ test("long resource dropdowns stay inside their field and remain selectable", as
       return bounds.left >= 0 && bounds.right <= element.ownerDocument.documentElement.clientWidth;
     }),
   ).toBe(true);
-  await preview.getByRole("menuitemradio", { name: "Next", exact: true }).click();
-  await expect(preview.getByRole("button", { name: "Next", exact: true })).toBeVisible();
+  const next = preview.getByRole("menuitemcheckbox", { name: "Next", exact: true });
+  await next.click();
+  const selected = preview.getByRole("button", { name: "Next", exact: true });
+  await expect(selected).toBeVisible();
+  await selected.press("ArrowDown");
+  await expect(next).toBeChecked();
+  await next.click();
+  await expect(selected).toHaveCount(0);
 });

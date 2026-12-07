@@ -16,7 +16,7 @@ const NumberParameterValue = (props: RuleValueProps) => {
   return (
     <NumberInputRoot
       size="sm"
-      width="full"
+      style={{ width: "100%" }}
       value={draft.text}
       onValueChange={(details) => {
         const source = Number.isFinite(details.valueAsNumber) ? details.valueAsNumber : undefined;

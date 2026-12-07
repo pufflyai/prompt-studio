@@ -232,7 +232,7 @@ const PreviewGeneralFields = (props: { id: string; value: string; setValue: (val
               value: (
                 <NumberInputRoot
                   size="sm"
-                  width="20"
+                  style={{ width: "5rem" }}
                   min={1}
                   value={value}
                   onValueChange={({ value }) => setValue(value)}

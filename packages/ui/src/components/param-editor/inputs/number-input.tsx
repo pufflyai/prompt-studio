@@ -126,7 +126,7 @@ const NumberFormInput = (props: NumberInputProps) => {
           )}
           <NumberInputRoot
             disabled={disabled || readOnly}
-            width="100%"
+            style={{ width: "100%" }}
             size={size}
             value={`${value}`}
             step={step}
@@ -141,7 +141,6 @@ const NumberFormInput = (props: NumberInputProps) => {
             <NumberInputField
               className="nodrag"
               aria-label={name}
-              readOnly={readOnly}
               placeholder={hideLabel ? name : undefined}
               onBlur={flushChange}
               onKeyUp={(e) => {
@@ -165,7 +164,7 @@ const NumberFormInput = (props: NumberInputProps) => {
           {!hideLabel && <ParamEditorLabel name={name} description={description} />}
           <NumberInputRoot
             disabled={disabled || readOnly}
-            width="5rem"
+            style={{ width: "5rem" }}
             size={size}
             value={`${value}`}
             step={step}
@@ -180,7 +179,6 @@ const NumberFormInput = (props: NumberInputProps) => {
             <NumberInputField
               className="nodrag"
               aria-label={name}
-              readOnly={readOnly}
               placeholder={hideLabel ? name : undefined}
               onBlur={flushChange}
               onKeyUp={(e) => {

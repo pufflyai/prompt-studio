@@ -1,19 +1,70 @@
-import { NumberInput as ChakraNumberInput } from "@chakra-ui/react";
-import * as React from "react";
+import {
+  NumberInputControl,
+  NumberInputDecrement,
+  NumberInputGroup,
+  NumberInputIncrement,
+  NumberInput as SdkNumberInput,
+} from "@ui-sdk/react/number-input";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import type { ComponentProps, FormEvent, ReactNode } from "react";
+import "./number-input.css";
 
-export interface NumberInputProps extends ChakraNumberInput.RootProps {}
+interface NumberInputValueChange {
+  value: string;
+  valueAsNumber: number;
+}
 
-export const NumberInputRoot = React.forwardRef<HTMLDivElement, NumberInputProps>(function NumberInput(props, ref) {
-  const { children, ...rest } = props;
+export interface NumberInputProps
+  extends Omit<
+    ComponentProps<typeof SdkNumberInput>,
+    "children" | "className" | "defaultValue" | "value" | "onValueChange"
+  > {
+  children?: ReactNode;
+  className?: string;
+  defaultValue?: string;
+  value?: string;
+  size?: "2xs" | "xs" | "sm" | "md" | "lg";
+  onValueChange?: (details: NumberInputValueChange) => void;
+}
+
+const parseNumericDraft = (value: string) => {
+  if (!value.trim()) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+};
+
+export const NumberInputRoot = (props: NumberInputProps) => {
+  const { children, className, defaultValue, value, size = "sm", onValueChange, ...rest } = props;
+  const readDraft = (event: FormEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const text = event.target.value;
+    onValueChange?.({ value: text, valueAsNumber: parseNumericDraft(text) ?? Number.NaN });
+  };
   return (
-    <ChakraNumberInput.Root ref={ref} variant="outline" {...rest}>
-      {children}
-      <ChakraNumberInput.Control>
-        <ChakraNumberInput.IncrementTrigger />
-        <ChakraNumberInput.DecrementTrigger />
-      </ChakraNumberInput.Control>
-    </ChakraNumberInput.Root>
+    <SdkNumberInput
+      {...rest}
+      className={["pstdio-number-input", className].filter(Boolean).join(" ")}
+      data-size={size}
+      value={value === undefined ? undefined : parseNumericDraft(value)}
+      defaultValue={defaultValue === undefined ? undefined : parseNumericDraft(defaultValue)}
+      onValueChange={(changed, details) => {
+        if (details.reason === "input-change") return;
+        onValueChange?.({ value: changed === null ? "" : String(changed), valueAsNumber: changed ?? Number.NaN });
+      }}
+    >
+      <NumberInputGroup onChangeCapture={readDraft}>
+        {children}
+        <div className="pstdio-number-input-steppers">
+          <NumberInputIncrement aria-label="Increase value">
+            <ChevronUp size={12} aria-hidden />
+          </NumberInputIncrement>
+          <NumberInputDecrement aria-label="Decrease value">
+            <ChevronDown size={12} aria-hidden />
+          </NumberInputDecrement>
+        </div>
+      </NumberInputGroup>
+    </SdkNumberInput>
   );
-});
+};
 
-export const NumberInputField = ChakraNumberInput.Input;
+export const NumberInputField = NumberInputControl;

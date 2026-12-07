@@ -1,4 +1,4 @@
-import { mergeRefs } from "@chakra-ui/react";
+import { mergeProps } from "@ui-sdk/react/primitive";
 import {
   cloneElement,
   isValidElement,
@@ -33,7 +33,7 @@ export const TriggerTooltip = (props: {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [caption, setCaption] = useState({ text: "", id: undefined as string | undefined });
   const childRef = children.props.ref;
-  const mergedRef = useMemo(() => mergeRefs(childRef, setAnchor), [childRef]);
+  const mergedRef: Ref<HTMLElement> = mergeProps({ ref: childRef }, { ref: setAnchor }).ref;
   const overflowRef = useMemo(() => ({ current: anchor }), [anchor]);
 
   useLayoutEffect(() => {
