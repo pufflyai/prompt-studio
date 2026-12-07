@@ -17,22 +17,21 @@ The Remote Testing companion provides source upload, cloud execution, result col
 
 Open **Cloud Workspaces** in extension settings and configure **Deployed PocketCoder controller**. This connection is shared by projects that enable Cloud Workspaces on this device.
 
-For Kaset, sign in once from the deployed `prompt-studio-cloud` checkout:
+For Kaset, use a PocketCoder CLI build that includes `pcd auth login`:
 
 ```sh
-bun install --frozen-lockfile
-bun --no-env-file cloud-workspaces/login.ts https://workspaces.kaset.dev
+pcd auth login https://workspaces.kaset.dev
 ```
 
 Set **Endpoint** to `https://workspaces.kaset.dev` and paste the `sessionToken` from `~/.config/pocketcoder/device.json` into **Credential**. Select **Connect** (or **Reconnect**) and then **Check**. Open **Cloud Workspaces**. The Kaset service renews the short-lived PocketCoder key as needed. A device session expires after 30 days of inactivity. `pcd auth logout` revokes the same session if you use it in both clients.
 
-If the session expires or is revoked and the default credential file still exists, pass an unused private path to the sign-in command, for example:
+If the session expires or is revoked, run `pcd auth logout`, sign in again, and paste the new token into the same connection. To keep the extension session separate from your CLI session, set `POCKETCODER_CREDENTIAL_FILE` for the login:
 
 ```sh
-bun --no-env-file cloud-workspaces/login.ts https://workspaces.kaset.dev ~/.config/pocketcoder/kaset-replacement.json
+POCKETCODER_CREDENTIAL_FILE="$HOME/.config/pocketcoder/kaset-extension.json" pcd auth login https://workspaces.kaset.dev
 ```
 
-Paste the new file's `sessionToken` into the same connection. For a direct PocketCoder deployment, enter the controller URL and its scoped API key.
+Use the `sessionToken` from that file when connecting the extension. For a direct PocketCoder deployment, enter the controller URL and its scoped API key.
 
 Use `templates:read`, `workspaces:read`, `conversations:read`, and `logs:read` to browse the deployment. Add `workspaces:create` and `workspaces:cancel` to launch and stop workspaces. Limit keys to the required template families. The controller decides which machines and templates the principal may see.
 

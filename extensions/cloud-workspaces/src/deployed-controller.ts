@@ -87,7 +87,7 @@ async function requestDeployed<T>(connections: Connections, request: ExtensionCo
   if (status === 401) {
     if (controllerError === "sign_in_again") {
       const error = failure(
-        "Sign in to Kaset again using a new credential file, then replace the session token in Cloud Workspaces settings.",
+        "Sign in to Kaset again with pcd auth login, then replace the session token in Cloud Workspaces settings.",
       );
       throw Object.assign(error, { sessionExpired: true });
     }
