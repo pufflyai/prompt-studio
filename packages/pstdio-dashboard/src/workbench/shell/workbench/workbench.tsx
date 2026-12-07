@@ -17,7 +17,6 @@ import { useWorkbenchPanelHeaderVisible } from "../region/region-tabs";
 import { WorkbenchTabDragProvider } from "../region/tab-drag-context";
 import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { ViewActivityContext } from "../shared/view-activity-context";
 import { WorkbenchAttachedSidePanel, WorkbenchFloatingSidePanel } from "../side-panel/side-panel";
 import { useWorkbenchFileIconThemePreferences } from "../theme/use-workbench-file-icon-theme-preferences";
 import { useWorkbenchThemePreferences } from "../theme/use-workbench-theme-preferences";
@@ -205,30 +204,28 @@ export const Workbench = (props: WorkbenchProps) => {
   const fileIconThemePreferences = useWorkbenchFileIconThemePreferences(props.workbench);
 
   return (
-    <ViewActivityContext value={active}>
-      <UiScopeProvider active={active}>
-        <HostStorageScope scope={props.workbench.host.storageScope}>
-          <WorkbenchThemeProvider
-            themePreferences={themePreferences}
-            fileIconThemePreferences={fileIconThemePreferences}
-            defaultThemePreference={mode?.defaultTheme}
-            preferenceScope={mode?.defaultTheme ? mode.id : undefined}
-            themeStorage={props.themeStorage}
-          >
-            {props.singleTab ? (
-              <WorkbenchSingleTab workbench={props.workbench} titleBar={props.titleBar} {...props.singleTab} />
-            ) : (
-              <WorkbenchTabDragProvider workbench={props.workbench}>
-                <WorkbenchPanelViewHosts workbench={props.workbench}>
-                  <WorkbenchPanelMenuHosts workbench={props.workbench}>
-                    <WorkbenchContent {...props} />
-                  </WorkbenchPanelMenuHosts>
-                </WorkbenchPanelViewHosts>
-              </WorkbenchTabDragProvider>
-            )}
-          </WorkbenchThemeProvider>
-        </HostStorageScope>
-      </UiScopeProvider>
-    </ViewActivityContext>
+    <UiScopeProvider active={active}>
+      <HostStorageScope scope={props.workbench.host.storageScope}>
+        <WorkbenchThemeProvider
+          themePreferences={themePreferences}
+          fileIconThemePreferences={fileIconThemePreferences}
+          defaultThemePreference={mode?.defaultTheme}
+          preferenceScope={mode?.defaultTheme ? mode.id : undefined}
+          themeStorage={props.themeStorage}
+        >
+          {props.singleTab ? (
+            <WorkbenchSingleTab workbench={props.workbench} titleBar={props.titleBar} {...props.singleTab} />
+          ) : (
+            <WorkbenchTabDragProvider workbench={props.workbench}>
+              <WorkbenchPanelViewHosts workbench={props.workbench}>
+                <WorkbenchPanelMenuHosts workbench={props.workbench}>
+                  <WorkbenchContent {...props} />
+                </WorkbenchPanelMenuHosts>
+              </WorkbenchPanelViewHosts>
+            </WorkbenchTabDragProvider>
+          )}
+        </WorkbenchThemeProvider>
+      </HostStorageScope>
+    </UiScopeProvider>
   );
 };

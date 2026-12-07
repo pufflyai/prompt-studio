@@ -11,6 +11,7 @@ export { DialogFormFooter } from "./dialog-form-footer";
 export type { FolderPickerEntry, FolderPickerProps } from "./folder-picker-dialog";
 export { FolderPicker, FolderPickerDialog } from "./folder-picker-dialog";
 export type { FolderPickerDrive } from "./folder-picker-drive-menu";
+export { MenuDisabledReason } from "./menu-disabled-reason";
 export { PopoverHeader, type PopoverHeaderProps } from "./popover-header";
 export type { ResourceActionMenuProps, ResourceContextAction } from "./resource-context-menu";
 export { ResourceActionMenu, ResourceContextMenu } from "./resource-context-menu";

@@ -3,8 +3,8 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Info } from "lucide-react";
 import { useState } from "react";
 import { createSerializedPromptState } from "@/components/chat-ui/utils/editor-state";
+import { MenuDisabledReason } from "@/components/overlays/menu-disabled-reason";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
-import { Tooltip } from "@/components/primitives/tooltip";
 import { PromptEditor } from "./prompt-input";
 
 const reason = "Stop active or queued work before deleting.";
@@ -27,19 +27,14 @@ const Preview = (props: { completion: "row" | "menu" | "selection" | "tab" }) =>
               label: "Delete session",
               isDisabled: true,
               endContent: (
-                <Tooltip content={reason}>
-                  <Box
-                    as="span"
-                    role="img"
-                    tabIndex={0}
-                    aria-label={reason}
-                    onFocus={() => {
-                      if (props.completion === "menu") setReady(true);
-                    }}
-                  >
-                    <Info size={14} />
-                  </Box>
-                </Tooltip>
+                <MenuDisabledReason
+                  reason={reason}
+                  onFocus={() => {
+                    if (props.completion === "menu") setReady(true);
+                  }}
+                >
+                  <Info size={14} />
+                </MenuDisabledReason>
               ),
             },
           ]}
