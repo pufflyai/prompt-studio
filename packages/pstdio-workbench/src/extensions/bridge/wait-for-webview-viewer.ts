@@ -11,7 +11,11 @@ const watchPresentation = (workbench: WorkbenchCore, check: () => void) => [
 
 /** A result can present UI only when the caller stayed visible from admission to completion. */
 export const captureWebviewPresentation = (workbench: WorkbenchCore, identity?: PlacementIdentity) => {
-  const exposed = () => workbench.activation.isActive() && (!identity || workbench.viewers.isViewerPresented(identity));
+  const projectId = workbench.pages.store.getState().projectId;
+  const exposed = () =>
+    workbench.activation.isActive() &&
+    workbench.pages.store.getState().projectId === projectId &&
+    (!identity || workbench.viewers.isViewerPresented(identity));
   let current = exposed();
   const dispose = () => {
     for (const unsubscribe of subscriptions.splice(0)) unsubscribe();

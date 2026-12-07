@@ -26,6 +26,7 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
   const { workbench, placement, extensionId, projectId, hostEvents } = input;
   const identity = placement?.placementIdentity;
   const captured = workbench.viewers.captureContext(identity);
+  const invokingProjectId = projectId ?? captured.projectId;
   const data = input.isBackgroundRead && workbench.viewers.captureDataContext(identity);
   const overlayCurrent = placement && workbench.overlays.captureInvocation(placement.instanceId);
   const invocation = {
@@ -109,25 +110,30 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
     executeCommand: async (request, signal) => {
       const isFrameCurrent = hostEvents?.captureConnection();
       const isRetained = () =>
-        isFrameCurrent?.() !== false && data?.isViewerCurrent?.() !== false && overlayCurrent?.() !== false;
+        invokingProjectId === workbench.pages.store.getState().projectId &&
+        isFrameCurrent?.() !== false &&
+        data?.isViewerCurrent?.() !== false &&
+        overlayCurrent?.() !== false;
       if (data && input.isBackgroundRead?.(request.commandId)) {
         requireCurrentViewer(isRetained);
         return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isRetained });
       }
-      if (data && identity && signal && !invocation.isViewerCurrent()) {
+      const isInLayout = () => isRetained() && data?.isViewerParked?.() !== true;
+      const isForegroundCurrent = () => invocation.isViewerCurrent() && (!data || isInLayout());
+      if (data && identity && signal && !isForegroundCurrent()) {
         requireCurrentViewer(isRetained);
         do {
           await waitForWebviewViewer(workbench, identity, isRetained, signal);
           signal.throwIfAborted();
         } while (!workbench.viewers.isViewerPresented(identity));
         const resumed = workbench.viewers.captureContext(identity);
-        const isCurrent = () => isRetained() && resumed.isViewerCurrent?.() === true;
+        const isCurrent = () => isInLayout() && resumed.isViewerCurrent?.() === true;
         signal.throwIfAborted();
         requireCurrentViewer(isCurrent);
         return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isCurrent });
       }
-      requireCurrentViewer();
-      return executeCaptured(request, signal);
+      requireCurrentViewer(isForegroundCurrent);
+      return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isForegroundCurrent });
     },
     placement:
       placement && (placement.placementIdentity || isOverlay())

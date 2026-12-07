@@ -100,7 +100,7 @@ const useWebviewVisibility = (visible = true) => {
 
 export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const identity = props.placement?.placementIdentity;
-  const connection = useWebviewConnection(props.workbench, identity, props.visible);
+  const connection = useWebviewConnection(props.workbench, identity);
   // The mounted surface stays warm while its adapters follow the current viewer generation.
   return <ActiveExtensionWebviewFrame key={connection.key} {...props} />;
 };

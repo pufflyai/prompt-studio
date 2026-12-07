@@ -1,8 +1,52 @@
 import { expect, test } from "bun:test";
 import { modePanelFixture, pageRef } from "../../core/controllers/page-runtime/mode-panel-state.fixture";
+import { createResourceViewerFixture } from "../../core/controllers/resource-viewers/resource-viewer-test-fixture";
 import { retainRecentViewPlacements } from "../../react/region/retained-view-lifetime";
 import { getBridgeWebviewHostEventPublisher } from "./bridge-webview-renderer";
 import { withFrameSignal } from "./webview-command-streams";
+import { createWorkbenchWebviewHostAdapters } from "./webview-host-capabilities";
+
+test("a pinned webview defers new writes while its page is away", async () => {
+  const { w, openMain, other } = createResourceViewerFixture({ tabs: true });
+  const cancellation = new AbortController();
+  try {
+    await openMain("pinned");
+    const placement = w.layout.getActivePanel("main")!;
+    const hostEvents = getBridgeWebviewHostEventPublisher(w, placement);
+    hostEvents.bind(() => {});
+    const write = "example.readers.command.write";
+    const read = "example.readers.command.read";
+    const calls: string[] = [];
+    const adapters = createWorkbenchWebviewHostAdapters({
+      workbench: w,
+      placement,
+      projectId: "project",
+      hostEvents,
+      isBackgroundRead: (commandId) => commandId === read,
+      async executeCommand(request) {
+        calls.push(request.commandId);
+      },
+    });
+    other();
+    expect(w.viewers.captureContext(placement.placementIdentity).isViewerCurrent?.()).toBe(true);
+    const pending = adapters.executeCommand({ commandId: write }, cancellation.signal);
+    void pending.catch(() => {});
+    await adapters.executeCommand({ commandId: read }, cancellation.signal);
+    expect(calls).toEqual([read]);
+
+    await openMain("pinned");
+    await pending;
+    expect(calls).toEqual([read, write]);
+
+    await openMain("another-tab");
+    expect(w.viewers.isViewerPresented(placement.placementIdentity!)).toBe(false);
+    await adapters.executeCommand({ commandId: write }, cancellation.signal);
+    expect(calls).toEqual([read, write, write]);
+  } finally {
+    cancellation.abort();
+    await w.dispose();
+  }
+});
 
 test("leaving a loading preview releases its cancelled view before returning", async () => {
   const { w, open, navigate } = modePanelFixture();

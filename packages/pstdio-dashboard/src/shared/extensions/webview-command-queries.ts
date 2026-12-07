@@ -56,8 +56,10 @@ export const createDashboardWebviewCommandQueries = (input: {
     )
       return retained();
     return (
-      captured?.isViewerCurrent?.() !== false ||
-      (retained() && identity !== undefined && workbench?.viewers.isViewerPresented(identity))
+      retained() &&
+      data?.isViewerParked?.() !== true &&
+      (captured?.isViewerCurrent?.() !== false ||
+        (identity !== undefined && workbench?.viewers.isViewerPresented(identity)))
     );
   };
   const assertProject = () => {

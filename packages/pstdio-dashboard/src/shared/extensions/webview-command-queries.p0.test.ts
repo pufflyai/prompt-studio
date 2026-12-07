@@ -174,6 +174,50 @@ test("dashboard built-in queries use each actual core's command and retire its p
   }
 });
 
+test("an undeclared query waits while its pinned page is away", async () => {
+  const f = await fixture();
+  const workbench = f.core();
+  const page = (id: string) => ({ kind: "page" as const, extensionId: "example.tool", id });
+  const resource = { extensionId: "example.tool", type: "note", id: "document", projectId: "project" };
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  workbench.views.registerView({ id: "note", title: "Note", body: { kind: "react", render: () => null } });
+  workbench.pages.registerPage({
+    id: "home",
+    ref: page("home"),
+    path: "home",
+    modeId: "project",
+    main: { kind: "panels" },
+    slots: [],
+  });
+  workbench.pages.registerPage({
+    id: "notes",
+    ref: page("notes"),
+    path: "notes",
+    modeId: "project",
+    parentId: "home",
+    resource: { kinds: [{ kind: "resource-kind", extensionId: "example.tool", id: "note" }] },
+    main: { kind: "view", view: { kind: "view", id: "note" }, presentation: "tabs", cardinality: "many" },
+    slots: [],
+  });
+  const open = () => workbench.pageLocations.navigate({ kind: "page", page: page("notes"), resource, open: "pin" });
+  try {
+    expect(open().ok).toBe(true);
+    const placement = workbench.layout.getActivePanel("main")!;
+    const frame = f.frame(workbench, { placement });
+    expect(workbench.pageLocations.navigate({ kind: "page", page: page("home") }).ok).toBe(true);
+    expect(workbench.viewers.captureContext(placement.placementIdentity).isViewerCurrent?.()).toBe(true);
+    const waiting = frame.request();
+    void waiting.catch(() => {});
+    await turn();
+    expect(f.calls).toHaveLength(0);
+    expect(open().ok).toBe(true);
+    expect((await waiting)?.data).toEqual({ title: "first" });
+    expect(f.calls).toHaveLength(1);
+  } finally {
+    await f.dispose();
+  }
+});
+
 test("a declared read loses access when a deletion barrier retains its old tab", async () => {
   const f = await fixture();
   const workbench = f.core();

@@ -143,6 +143,11 @@ test("navigating away from a retained page keeps its connected frame mounted", a
       expect(workbench.pageLocations.navigate({ kind: "page", page }).ok).toBe(true);
     });
     expect(connections).toBe(1);
+    await act(async () => {
+      expect(workbench.pageLocations.navigate({ kind: "page", page: away }).ok).toBe(true);
+      expect(workbench.pageLocations.navigate({ kind: "page", page }).ok).toBe(true);
+    });
+    expect(connections).toBe(1);
   } finally {
     await act(async () => renderer?.unmount());
     await workbench.dispose();

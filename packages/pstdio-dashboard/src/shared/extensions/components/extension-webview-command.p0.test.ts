@@ -202,6 +202,47 @@ test("applies extension navigation once and preserves the webview response", asy
   expect(result).toBe(response);
 });
 
+test("a read from a frame without a placement cannot surface after a project switch", async () => {
+  const workbench = createWorkbench();
+  const projectId = "project";
+  const extensionId = "example.notes";
+  const commandId = `${extensionId}.command.read`;
+  const started = Promise.withResolvers<void>();
+  const finished = Promise.withResolvers<void>();
+  const outcomes: boolean[] = [];
+  workbench.pageLocations.setProject(projectId);
+  const frame = createFrameCommandAdapters({
+    workbench,
+    projectId,
+    declarations: () => ({ commands: [{ id: commandId, extensionId, title: "Read", readOnly: true }] }),
+    clearError() {},
+    async execute(_request, _signal, canPresent) {
+      started.resolve();
+      await finished.promise;
+      outcomes.push(canPresent?.() === true);
+      return { outcome: { status: "success", value: "project data" } };
+    },
+  });
+  const adapters = createWorkbenchWebviewHostAdapters({
+    workbench,
+    projectId,
+    extensionId,
+    isBackgroundRead: (id) => id === commandId,
+    executeCommand: frame.executeCommand,
+  });
+  try {
+    const pending = adapters.executeCommand({ commandId }, undefined);
+    await started.promise;
+    workbench.pageLocations.setProject("other");
+    finished.resolve();
+    await expect(pending).rejects.toThrow("no longer open");
+    expect(outcomes).toEqual([false]);
+  } finally {
+    finished.resolve();
+    await workbench.dispose();
+  }
+});
+
 test("a retained webview can read in the background without starting a write or opening another page", async () => {
   const workbench = createWorkbench();
   const extensionId = "example.notes";

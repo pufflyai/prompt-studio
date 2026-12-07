@@ -91,6 +91,7 @@ export const createViewerCaptures = (
       return (
         captured && {
           generation: captured.generation,
+          isParked: () => captured.parked,
           isCurrent: () =>
             captured.current &&
             captured.isResourceCurrent?.() !== false &&
