@@ -136,6 +136,8 @@ export const InlineAction: Story = {
 };
 export const KeyboardAndTouch: Story = {
   id: "components-overlays-resource-context-menu--keyboard-and-touch",
+  description:
+    "Open the focused row with Shift+F10, dismiss it, then open it again. Restoring focus to the context target must keep its menu available for the next keyboard action.",
   render: () => (
     <ResourceContextMenu actions={[{ key: "customize", label: "Customize navigation", onClick: () => undefined }]}>
       <Box p="md">
