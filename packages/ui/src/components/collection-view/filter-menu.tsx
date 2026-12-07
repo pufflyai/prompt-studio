@@ -1,14 +1,15 @@
-import { HStack, Icon, Input, Stack, Text } from "@chakra-ui/react";
 import type { ViewFilterGroup, ViewFilterRule } from "@pstdio/sdk/extensions";
+import { Input } from "@ui-sdk/react/input";
 import { ChevronRight, ListFilter, Search } from "lucide-react";
 import { useState } from "react";
-import { ScrollArea } from "@/components/primitives/scroll-area";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { ListRow } from "../list-row/list-row";
 import { fieldIcon } from "./collection-view-field-icon";
 import { isOptionField } from "./collection-view-fields";
+import { FilterPickerScroll } from "./filter-picker-scroll";
 import { FilterPickerValues } from "./filter-picker-values";
 import type { RuleValueOption } from "./filter-rule-value";
+import "./filter-picker.css";
 
 export interface FilterMenuProps {
   /** The filterable fields, in menu order. */
@@ -19,8 +20,6 @@ export interface FilterMenuProps {
   onAddAdvanced?: () => void;
   onClear?: () => void;
 }
-
-const contentProps = { p: "2xs", display: "flex", flexDirection: "column", gap: "1px" } as const;
 
 /** Browse properties and select values before closing the picker. */
 export const FilterMenu = (props: FilterMenuProps) => {
@@ -33,96 +32,62 @@ export const FilterMenu = (props: FilterMenuProps) => {
   const active = visible.find((field) => field.id === activeId);
 
   return (
-    <Stack data-testid="filter-menu" layerStyle="filterPicker" gap="0" overflow="hidden">
-      <HStack
-        height="2.25rem"
-        gap="xs"
-        paddingX="sm"
-        borderBottomWidth="1px"
-        borderColor="border.subtle"
-        outlineOffset="-1px"
-        _focusWithin={{ outline: "1px solid", outlineColor: "border.accent" }}
-      >
-        <Icon as={Search} boxSize="0.875rem" color="fg.muted" />
+    <div data-testid="filter-menu" className="pstdio-filter-picker">
+      <div className="pstdio-filter-picker-search">
+        <Search size={14} aria-hidden />
         <Input
           autoFocus
           aria-label="Filter properties"
           value={query}
           placeholder="Filter by…"
-          variant="flushed"
-          border="0"
-          _focusVisible={{ outline: "none", boxShadow: "none" }}
-          height="full"
-          padding="0"
           onChange={(event) => setQuery(event.target.value)}
         />
-      </HStack>
-      <div className="pstdio-row" style={{ alignItems: "stretch", gap: 0, flex: "1", minHeight: 0 }}>
-        <div
-          className="pstdio-stack"
-          data-testid="filter-property-column"
-          style={{
-            width: "11.75rem",
-            flexShrink: "0",
-            borderRightWidth: "1px",
-            borderRightStyle: "solid",
-            borderColor: "var(--pstdio-border-subtle)",
-            gap: 0,
-            minHeight: 0,
-          }}
-        >
-          <ScrollArea flex="1" minH="0" viewportProps={{ overscrollBehavior: "contain" }} contentProps={contentProps}>
-            {visible.map((field) => (
-              <ListRow
-                key={field.id}
-                id={field.id}
-                role="button"
-                variant="compact"
-                isSelected={active?.id === field.id}
-                icon={<Icon as={fieldIcon(field)} boxSize="3" />}
-                label={field.label}
-                endContent={<Icon as={ChevronRight} boxSize="3" color="fg.subtle" />}
-                onActivate={() => setActiveId(field.id)}
-              />
-            ))}
-          </ScrollArea>
+      </div>
+      <div className="pstdio-filter-picker-columns">
+        <div data-testid="filter-property-column" className="pstdio-filter-picker-properties">
+          <FilterPickerScroll>
+            {visible.map((field) => {
+              const FieldIcon = fieldIcon(field);
+              return (
+                <ListRow
+                  key={field.id}
+                  id={field.id}
+                  role="button"
+                  variant="compact"
+                  isSelected={active?.id === field.id}
+                  icon={<FieldIcon size={12} aria-hidden />}
+                  label={field.label}
+                  endContent={<ChevronRight size={12} aria-hidden />}
+                  onActivate={() => setActiveId(field.id)}
+                />
+              );
+            })}
+          </FilterPickerScroll>
         </div>
-        <div className="pstdio-stack" style={{ flex: "1", minWidth: 0, minHeight: 0, gap: 0 }}>
+        <div data-testid="filter-value-column" className="pstdio-filter-picker-values">
           {active ? (
-            <div data-testid="filter-value-column" style={{ flex: "1", minHeight: 0 }}>
-              <FilterPickerValues
-                field={active}
-                rule={filter.rules.find((rule) => rule.attributeId === active.id)}
-                options={optionsFor(active)}
-                onSelectRule={onSelectRule}
-              />
-            </div>
+            <FilterPickerValues
+              field={active}
+              rule={filter.rules.find((rule) => rule.attributeId === active.id)}
+              options={optionsFor(active)}
+              onSelectRule={onSelectRule}
+            />
           ) : null}
         </div>
       </div>
       {props.onAddAdvanced || props.onClear ? (
-        <div
-          className="pstdio-row"
-          data-testid="filter-menu-footer"
-          style={{
-            padding: "var(--pstdio-space-xs)",
-            borderTopWidth: "1px",
-            borderTopStyle: "solid",
-            borderColor: "var(--pstdio-border-subtle)",
-          }}
-        >
+        <footer className="pstdio-filter-picker-footer" data-testid="filter-menu-footer">
           {props.onAddAdvanced ? (
             <ListRow
               id="advanced-filter"
               role="button"
               variant="compact"
-              flex="1"
               label="Advanced filter"
-              icon={<Icon as={ListFilter} boxSize="3" />}
+              icon={<ListFilter size={12} aria-hidden />}
               onActivate={props.onAddAdvanced}
             />
           ) : (
-            <div style={{ flex: "1" }} />
+            <span />
           )}
           {props.onClear ? (
             <ListRow
@@ -130,15 +95,14 @@ export const FilterMenu = (props: FilterMenuProps) => {
               role="button"
               aria-label="Clear all"
               variant="compact"
-              flex="1"
               label=""
-              endContent={<Text textStyle="label/S/regular">Clear all</Text>}
+              endContent={<span>Clear all</span>}
               disabled={filter.rules.length === 0 && !filter.groups?.length}
               onActivate={props.onClear}
             />
           ) : null}
-        </div>
+        </footer>
       ) : null}
-    </Stack>
+    </div>
   );
 };

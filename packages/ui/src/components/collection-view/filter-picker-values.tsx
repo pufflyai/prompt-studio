@@ -1,12 +1,12 @@
-import { Button, Icon, Stack } from "@chakra-ui/react";
 import { normalizeBooleanViewRule, type ViewFilterRule } from "@pstdio/sdk/extensions";
+import { Button } from "@ui-sdk/react/button";
 import { Check, X } from "lucide-react";
 import { useState } from "react";
 import type { AttributeDescriptor } from "../kanban-renderer/types";
 import { ListRow } from "../list-row/list-row";
 import { MenuSelectionCheck } from "../overlays/menu-selection-check";
-import { ScrollArea } from "../primitives/scroll-area";
 import { newRule, selectRuleValues } from "./collection-view-rules";
+import { FilterPickerScroll } from "./filter-picker-scroll";
 import { RuleValueEditor, type RuleValueOption } from "./filter-rule-value";
 import { FilterValuePanel } from "./filter-value-panel";
 
@@ -26,10 +26,9 @@ const ScalarPickerValue = (props: FilterPickerValuesProps & { rule: ViewFilterRu
     if (complete) onSelectRule(selectRuleValues(field, rule, value));
   };
   return (
-    <Stack
-      height="full"
-      minH="0"
-      gap="xs"
+    <fieldset
+      className="pstdio-filter-picker-scalar"
+      aria-label="Filter value"
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
@@ -37,17 +36,15 @@ const ScalarPickerValue = (props: FilterPickerValuesProps & { rule: ViewFilterRu
         }
       }}
     >
-      <ScrollArea flex="1" minH="0" viewportProps={{ overscrollBehavior: "contain" }}>
+      <FilterPickerScroll>
         <RuleValueEditor field={field} rule={{ ...rule, value }} options={options} onChange={setValue} />
-      </ScrollArea>
-      <div
-        style={{ paddingInline: "var(--pstdio-space-lg)", paddingBottom: "var(--pstdio-space-lg)", flexShrink: "0" }}
-      >
-        <Button size="sm" variant="primary" width="full" disabled={!complete} onClick={submit}>
+      </FilterPickerScroll>
+      <div className="pstdio-filter-picker-apply">
+        <Button data-size="sm" data-variant="primary" disabled={!complete} onClick={submit}>
           Apply filter
         </Button>
       </div>
-    </Stack>
+    </fieldset>
   );
 };
 
@@ -73,7 +70,7 @@ export const FilterPickerValues = (props: FilterPickerValuesProps) => {
                 role="button"
                 aria-pressed={selected}
                 variant="compact"
-                icon={<Icon as={value ? Check : X} boxSize="3" />}
+                icon={value ? <Check size={12} aria-hidden /> : <X size={12} aria-hidden />}
                 label={value ? "Yes" : "No"}
                 endContent={<MenuSelectionCheck selected={selected} />}
                 onActivate={() => onSelectRule(selectRuleValues(field, rule, value))}

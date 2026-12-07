@@ -1,0 +1,100 @@
+.pstdio-filter-picker {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: min(30rem, calc(100dvh - var(--pstdio-space-xl)), var(--pstdio-view-bar-available-height, 100dvh));
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.pstdio-filter-picker-search {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+  block-size: 2.25rem;
+  padding-inline: var(--pstdio-space-sm);
+  border-block-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  color: var(--ui-muted-foreground);
+}
+
+.pstdio-filter-picker-search:focus-within {
+  outline: var(--pstdio-focus-width) solid var(--ui-ring);
+  outline-offset: var(--pstdio-focus-inset);
+}
+
+.pstdio-filter-picker-search > svg {
+  flex: none;
+}
+
+.pstdio-filter-picker-search > input[data-slot="input"] {
+  block-size: 100%;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+.pstdio-filter-picker-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 11.75rem) minmax(0, 1fr);
+  min-block-size: 0;
+}
+
+.pstdio-filter-picker-properties,
+.pstdio-filter-picker-values {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.pstdio-filter-picker-properties {
+  border-inline-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+}
+
+.pstdio-filter-picker-scroll[data-slot="scroll-area"] {
+  min-block-size: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.pstdio-filter-picker-scroll > [data-slot="scroll-area-viewport"] {
+  block-size: 100%;
+  overscroll-behavior: contain;
+}
+
+.pstdio-filter-picker-scroll [data-slot="scroll-area-content"] {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: 1px;
+  padding: var(--pstdio-space-2xs);
+}
+
+.pstdio-filter-picker-scalar {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-block-size: 0;
+  min-inline-size: 0;
+  gap: var(--pstdio-space-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pstdio-filter-picker-apply {
+  padding: 0 var(--pstdio-space-lg) var(--pstdio-space-lg);
+}
+
+.pstdio-filter-picker-apply > button {
+  inline-size: 100%;
+}
+
+.pstdio-filter-picker-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: var(--pstdio-space-xs);
+  border-block-start: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+}

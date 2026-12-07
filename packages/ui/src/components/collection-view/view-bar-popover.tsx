@@ -1,8 +1,10 @@
-import { createContext, type ReactNode, type RefObject, useContext } from "react";
+import { type CSSProperties, createContext, type ReactNode, type RefObject, useContext } from "react";
 import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
 
 const ViewBarPopoverContext = createContext(false);
+// Resolve the positioning engine's local size on the positioner so nested panes can inherit it.
+const positionerStyle = { "--pstdio-view-bar-available-height": "var(--available-height)" } as CSSProperties;
 
 export interface ViewBarPopoverProps {
   open: boolean;
@@ -41,7 +43,7 @@ export const ViewBarPopover = (props: ViewBarPopoverProps) => {
       }}
     >
       <Portal disabled={nested}>
-        <Popover.Positioner>
+        <Popover.Positioner style={positionerStyle}>
           <Popover.Content
             data-testid={testId}
             width={width}
