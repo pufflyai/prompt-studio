@@ -20,6 +20,7 @@ export type {
 } from "./bridge/extension-webview-host-adapters";
 export { createExtensionWebviewHostCapabilities } from "./bridge/extension-webview-host-capabilities";
 export { createTerminalSessionCapability } from "./bridge/terminal-session-capability";
+export { useBridgeWebviewFrame } from "./bridge/use-bridge-webview-frame";
 export { useStatusBarContext } from "./bridge/use-status-bar-context";
 export {
   captureWebviewPresentation,

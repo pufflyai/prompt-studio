@@ -1,12 +1,10 @@
 import { Box, Center, Stack, Text } from "@chakra-ui/react";
 import type { WebviewHostProps } from "@pstdio/sdk/extensions";
-import { useUiScope } from "@pstdio/ui";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
-import { createWebviewDiagnostics, ExtensionFrame, type ExtensionFrameProps } from "pstdio-extensions/bridge/host";
+import { ExtensionFrame, type ExtensionFrameProps } from "pstdio-extensions/bridge/host";
 import { useEffect, useState } from "react";
 import type { WorkbenchCore } from "../../core";
-import { useWebviewKeyboardShortcuts } from "../../react/keybindings/use-webview-keyboard-shortcuts";
-import { useWebviewObservation } from "../../react/resource-changes/webview-observation";
+import { useBridgeWebviewFrame } from "./use-bridge-webview-frame";
 import { useStatusBarContext } from "./use-status-bar-context";
 import { resolveWebviewPageProps } from "./webview-page-props";
 
@@ -18,21 +16,19 @@ type BridgeWebviewFrameProps = Omit<ExtensionFrameProps, "onDiagnostics" | "onEr
 /** A bridged webview that shows one failure message, in theme colors, when it cannot load. */
 export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
   const { view, workbench, statusBar, ...frameProps } = props;
-  const surface = useUiScope();
-  const keyboard = useWebviewKeyboardShortcuts(workbench);
   const [pageState, setPageState] = useState(workbench.pages.store.getState);
   useEffect(() => workbench.pages.store.subscribe((state) => setPageState(state)), [workbench]);
   const statusBarContext = useStatusBarContext(statusBar ? workbench : undefined);
   const host = frameProps.props as Partial<WebviewHostProps> | undefined;
   const pageProps = resolveWebviewPageProps(pageState, { ...host?.viewLocation, resource: host?.resource });
-  const [error, setError] = useState<string | null>(null);
-  const observed = useWebviewObservation(
+  const { error, frame } = useBridgeWebviewFrame({
     workbench,
-    host?.resource,
-    frameProps.capabilities,
-    props.visible !== false && !error,
-  );
-  const diagnostics = createWebviewDiagnostics(view);
+    resource: host?.resource,
+    capabilities: frameProps.capabilities,
+    onKeyboardEvent: frameProps.onKeyboardEvent,
+    visible: frameProps.visible,
+    view,
+  });
 
   return (
     <Box
@@ -58,24 +54,8 @@ export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
       <ExtensionFrame
         view={view}
         {...frameProps}
-        capabilities={observed}
-        {...keyboard}
-        themeRoot={() => surface?.root.current ?? null}
-        onKeyboardEvent={(event) => {
-          if (!workbench.activation.isActive()) return;
-          if (frameProps.onKeyboardEvent) frameProps.onKeyboardEvent(event);
-          else document.dispatchEvent(new KeyboardEvent("keydown", { ...event, bubbles: true, cancelable: true }));
-        }}
+        {...frame}
         props={{ ...frameProps.props, ...pageProps, statusBarContext }}
-        onReady={() => {
-          diagnostics.onReady();
-          setError(null);
-        }}
-        onDiagnostics={diagnostics.onDiagnostics}
-        onError={(nextError) => {
-          diagnostics.onError(nextError);
-          setError(nextError.message);
-        }}
       />
     </Box>
   );

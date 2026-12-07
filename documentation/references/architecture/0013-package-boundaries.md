@@ -43,9 +43,9 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    it adds no host or provider dependency to the synchronization package.
 
    `pstdio-api-contracts`, `pstdio-file-types`, `pstdio-theme`, `pstdio-paths`,
-   `pstdio-logging`, `pstdio-scheduler`, `pstdio-wt`, `pstdio-db`, and
+   `pstdio-logging`, `pstdio-wt`, `pstdio-db`, and
    `pstdio-storage` define stable contracts, file-type metadata, paths, logging,
-   scheduling, git, persistence, and filesystem storage primitives.
+   Git, persistence, and filesystem storage primitives.
    `pstdio-storage` reuses asset reference types from `pstdio-sync-contracts`
    and does not depend on `pstdio-db`. They do not
    depend on SDK, UI, workbench, dashboard, or API host packages.
@@ -132,6 +132,8 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    `pstdio-api/extension-watch-worker` is the fourth private export. The compiled CLI
    uses it to start the macOS process that owns extension file watches before it loads
    the API or opens a database.
+
+   The API extension feature owns the scheduler and its cron backend.
 
    Host tests use fake harnesses, such as the one from
    `writeProvisionHarnessExtension` or `workbench-fixture`. They never load the

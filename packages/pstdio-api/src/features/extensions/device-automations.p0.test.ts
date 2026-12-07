@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
-import { createTestCronDriver } from "pstdio-scheduler/testing";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import {
   assignDeviceAutomation,
@@ -12,6 +11,7 @@ import { createDeviceAutomationFixture, replicateRecords } from "./device-automa
 import { openAutomationRuns } from "./extension-schedule-admission/runs";
 import { createExtensionScheduler } from "./extension-scheduler";
 import { createProjectExtensionLifecycle } from "./project-extension-lifecycle";
+import { createTestCronDriver } from "./scheduler/testing";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
