@@ -1,57 +1,85 @@
+import type { Locator } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { expect, test } from "../scripts/webview-test";
 import { uiOrigin } from "../ui-server";
 
-test("returning to a webview left during load completes its first read", async ({ page, request }) => {
-  const response = await request.post(`${uiOrigin}/v1/projects`, {
-    data: folderProjectInput({ name: "Interrupted webview load" }),
+const reattachWebview = (iframe: Locator) =>
+  // Reinserting an iframe replaces its browsing context on browsers without moveBefore.
+  iframe.evaluate((element) => {
+    const parent = element.parentNode!;
+    const next = element.nextSibling;
+    element.remove();
+    parent.insertBefore(element, next);
   });
-  await expect(response).toBeOK();
-  const { id } = (await response.json()) as { id: string };
-  const moduleRequested = Promise.withResolvers<void>();
-  const releaseModule = Promise.withResolvers<void>();
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.route(
-    (url) => url.pathname.endsWith("/test.webview-host.view.page/assets/module.js"),
-    async (route) => {
-      moduleRequested.resolve();
-      await releaseModule.promise;
-      // Leaving can remove the browsing context that made this request.
-      await route.continue().catch(() => undefined);
-    },
-    { times: 1 },
-  );
-  try {
-    await page.addInitScript((projectId: string) => {
-      if (window === window.top) localStorage.setItem("dashboard-wb2:selected-project:global", projectId);
-    }, id);
-    const url = `/projects/${id}/extensions/test.webview-host/host`;
-    await page.goto(url, { waitUntil: "domcontentloaded" });
-    await moduleRequested.promise;
-    const iframe = page.locator('iframe[title="Host page"]');
-    const firstFrame = await (await iframe.elementHandle())!.contentFrame();
-    expect(firstFrame).toBeTruthy();
 
-    await page.getByRole("option", { name: "Home", exact: true }).click();
-    await expect(page).toHaveURL(/\/extensions\/pstdio\.home\/home$/);
-    await expect(iframe).toBeHidden();
-    releaseModule.resolve();
-    // Let the interrupted load settle before returning, so it cannot use the reopened viewer.
-    const closedViewer = "The calling viewer is no longer open";
-    await expect.poll(() => firstFrame!.isDetached() || errors.includes(closedViewer)).toBe(true);
+const interruptedLoads = [
+  { title: "returning to a webview left during load completes its first read", reattach: false },
+  { title: "returning during a replacement frame load completes its first read", reattach: true },
+];
 
-    await page.goBack();
-    await expect(page).toHaveURL(url);
-    expect(errors).not.toContain(closedViewer);
-    await expect(iframe.contentFrame().getByLabel("Counter")).toHaveText("0");
-    await iframe.contentFrame().getByRole("button", { name: "Increment" }).click();
-    await expect(iframe.contentFrame().getByLabel("Counter")).toHaveText("1");
-  } finally {
-    releaseModule.resolve();
-    await request.delete(`${uiOrigin}/v1/projects/${id}`);
-  }
-});
+for (const { title, reattach } of interruptedLoads)
+  test(title, async ({ page, request }) => {
+    const response = await request.post(`${uiOrigin}/v1/projects`, {
+      data: folderProjectInput({ name: "Interrupted webview load" }),
+    });
+    await expect(response).toBeOK();
+    const { id } = (await response.json()) as { id: string };
+    const moduleRequested = Promise.withResolvers<void>();
+    const releaseModule = Promise.withResolvers<void>();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    try {
+      await page.addInitScript((projectId: string) => {
+        if (window === window.top) localStorage.setItem("dashboard-wb2:selected-project:global", projectId);
+      }, id);
+      const url = `/projects/${id}/extensions/test.webview-host/host`;
+      const iframe = page.locator('iframe[title="Host page"]');
+      const counter = iframe.contentFrame().getByLabel("Counter");
+      const increment = iframe.contentFrame().getByRole("button", { name: "Increment" });
+
+      if (reattach) {
+        await page.goto(url);
+        await expect(counter).toHaveText("0");
+        await increment.click();
+        await expect(counter).toHaveText("1");
+      }
+
+      await page.route(
+        (url) => url.pathname.endsWith("/test.webview-host.view.page/assets/module.js"),
+        async (route) => {
+          moduleRequested.resolve();
+          await releaseModule.promise;
+          // Leaving can remove the browsing context that made this request.
+          await route.continue().catch(() => undefined);
+        },
+        { times: 1 },
+      );
+      if (reattach) await reattachWebview(iframe);
+      else await page.goto(url, { waitUntil: "domcontentloaded" });
+      await moduleRequested.promise;
+      const loadingFrame = await (await iframe.elementHandle())!.contentFrame();
+      expect(loadingFrame).toBeTruthy();
+
+      await page.getByRole("option", { name: "Home", exact: true }).click();
+      await expect(page).toHaveURL(/\/extensions\/pstdio\.home\/home$/);
+      await expect(iframe).toBeHidden();
+      releaseModule.resolve();
+      // Let the interrupted load settle before returning, so it cannot use the reopened viewer.
+      const closedViewer = "The calling viewer is no longer open";
+      await expect.poll(() => loadingFrame!.isDetached() || errors.includes(closedViewer)).toBe(true);
+
+      await page.goBack();
+      await expect(page).toHaveURL(url);
+      expect(errors).not.toContain(closedViewer);
+      const savedCount = reattach ? 1 : 0;
+      await expect(counter).toHaveText(String(savedCount));
+      await increment.click();
+      await expect(counter).toHaveText(String(savedCount + 1));
+    } finally {
+      releaseModule.resolve();
+      await request.delete(`${uiOrigin}/v1/projects/${id}`);
+    }
+  });
 
 test("moving a webview between panels preserves its browsing context", async ({ page, request }) => {
   const response = await request.post(`${uiOrigin}/v1/projects`, {
@@ -128,14 +156,7 @@ test("a webview connects when its frame is reattached while the runtime loads", 
       waitUntil: "domcontentloaded",
     });
     await runtimeRequested.promise;
-    // Reinserting an iframe gives it a new browsing context, as React StrictMode
-    // and DOM moves without moveBefore do.
-    await page.locator('iframe[title="Host page"]').evaluate((iframe) => {
-      const parent = iframe.parentNode!;
-      const next = iframe.nextSibling;
-      iframe.remove();
-      parent.insertBefore(iframe, next);
-    });
+    await reattachWebview(page.locator('iframe[title="Host page"]'));
     reattached.resolve();
     await expect(
       page.locator('iframe[title="Host page"]').contentFrame().getByRole("heading", { name: "Host contract" }),

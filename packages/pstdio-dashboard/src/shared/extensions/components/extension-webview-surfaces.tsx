@@ -94,11 +94,13 @@ export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
   const [ready, setReady] = useState(false);
   // A retained page can lose its viewer authority before the guest makes its first read.
   if (props.deferLoad && !ready) return null;
-  return <MountedBridgedWebviewSurface {...props} ready={ready} onReady={() => setReady(true)} />;
+  return <MountedBridgedWebviewSurface {...props} ready={ready} onReadyChange={setReady} />;
 };
 
-const MountedBridgedWebviewSurface = (props: BridgedWebviewSurfaceProps & { ready: boolean; onReady(): void }) => {
-  const { capabilities, extensionProps, hostEvents, onReady, ready, theme, view } = props;
+const MountedBridgedWebviewSurface = (
+  props: BridgedWebviewSurfaceProps & { ready: boolean; onReadyChange(ready: boolean): void },
+) => {
+  const { capabilities, extensionProps, hostEvents, onReadyChange, ready, theme, view } = props;
   const surface = useUiScope();
   const keyboard = useWebviewKeyboardShortcuts(props.workbench);
   const [error, setError] = useState<string | null>(null);
@@ -137,10 +139,14 @@ const MountedBridgedWebviewSurface = (props: BridgedWebviewSurfaceProps & { read
         capabilities={observed}
         hostEvents={hostEvents}
         title={view.label}
+        onRestart={() => {
+          setError(null);
+          onReadyChange(false);
+        }}
         onReady={() => {
           diagnostics.onReady();
           setError(null);
-          onReady();
+          onReadyChange(true);
         }}
         onDiagnostics={diagnostics.onDiagnostics}
         onError={(err) => {
