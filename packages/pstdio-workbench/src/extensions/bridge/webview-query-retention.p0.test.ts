@@ -463,3 +463,39 @@ test("closing a query waiting for presentation prevents it from starting later",
   await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   expect(started).toBe(false);
 });
+
+test("guarded background reads cannot reuse a foreground query executor", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "runtime", extensionId: "pstdio" });
+  const events = createHostEventPublisher();
+  const calls: (true | undefined)[] = [];
+  const create = (readOnly: boolean) =>
+    createWebviewCommandQueryAdapter({
+      queries,
+      events,
+      owner: "owner",
+      projectId: "project",
+      extensionId: "example.tool",
+      isBackgroundRead: () => readOnly,
+      requireCurrent() {},
+      captureRead: (_command, requireReadOnly) => async () => {
+        calls.push(requireReadOnly);
+        return readOnly ? "guarded" : "foreground";
+      },
+    });
+  const request = {
+    operation: "read",
+    owner: "owner",
+    requestId: "read",
+    command: { commandId: "example.tool.command.read" },
+  } as const;
+  try {
+    expect(await create(false).request(request)).toMatchObject({ data: "foreground" });
+    const guarded = create(true);
+    expect(guarded.seeds().values).toEqual([]);
+    expect(await guarded.request(request)).toMatchObject({ data: "guarded" });
+    expect(guarded.seeds().values).toMatchObject([{ snapshot: { data: "guarded" } }]);
+    expect(calls).toEqual([undefined, true]);
+  } finally {
+    await queries.dispose();
+  }
+});

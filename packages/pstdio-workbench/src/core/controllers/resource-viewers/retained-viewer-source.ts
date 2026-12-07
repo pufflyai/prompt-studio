@@ -32,11 +32,9 @@ export const captureRetainedViewer = (
   const slot = page && pageSlots(page).find((candidate) => candidate.id === identity.slotId);
   if (!page || !slot) return;
   const key = pageStateKey(page, location, getWorkbenchPageRegistryInternals(core.pages).resources);
-  const removalVersion = core.resources.getRemovalVersion();
   const resourceKey = resource && viewerResourceKey(core, resource, identity);
   return () => {
     if (core.pages.getPage(identity.pageId) !== page) return false;
-    if (resource && core.resources.wasRemovedSince(resource, removalVersion)) return false;
     const owner = core.pages.store.getState().pageStates[key];
     if (slot.item.kind === "view") return owner?.openStaticSlotIds.includes(identity.slotId) === true;
     return (

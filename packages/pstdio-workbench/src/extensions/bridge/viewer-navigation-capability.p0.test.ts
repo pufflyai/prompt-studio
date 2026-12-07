@@ -85,6 +85,25 @@ test("the visible viewer follows optimistic tab removal", async () => {
   }
 });
 
+test("deleting a resource revokes data reads while a close barrier retains its tab", async () => {
+  const { w, side } = await setup();
+  const placement = side();
+  const identity = placement.placementIdentity!;
+  const barrier = w.resources.onWillRemove(() => [identity]);
+  try {
+    const read = w.viewers.captureDataContext(identity);
+    expect(read.isViewerCurrent?.()).toBe(true);
+    w.shell.setSidePanelPresentation("closed");
+    w.resources.removed(placement.resource!);
+    expect(w.layout.listPanelInstances("side").some((panel) => panel.instanceId === placement.instanceId)).toBe(true);
+    expect(read.isViewerCurrent?.()).toBe(false);
+    expect(w.viewers.captureDataContext(identity).isViewerCurrent?.()).toBe(false);
+  } finally {
+    barrier.dispose();
+    await w.dispose();
+  }
+});
+
 test("webview resource actions can switch their calling viewer", async () => {
   const { w, side, capabilities } = await setup();
   w.commands.registerCommand(

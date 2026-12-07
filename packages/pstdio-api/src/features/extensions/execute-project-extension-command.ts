@@ -47,6 +47,18 @@ const executeCommand = async (
   const command = snapshot.runtime.commands.find((candidate) => candidate.id === commandId);
   const handler = command ?? snapshot.runtime.privateHandlers.find((candidate) => candidate.id === commandId);
   if (!handler) throw new ExtensionCommandNotFoundError(commandId);
+  if (
+    body.requireReadOnly &&
+    (!command?.readOnly || command.mutating || command.confirmation || command.resourceMutation)
+  ) {
+    const outcome: CommandOutcome = {
+      ok: false,
+      status: "rejected",
+      code: "command_read_required",
+      reason: "This command is no longer declared as a read.",
+    };
+    return { commandId, extensionId: handler.extensionId, eventIds: [], events: [], outcome };
+  }
   if (body.source === "automation" && !command?.automation) {
     const outcome: CommandOutcome = {
       ok: false,

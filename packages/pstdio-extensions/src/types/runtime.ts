@@ -90,7 +90,8 @@ export interface RuntimeCommandRecord {
   cli?: RuntimeCliContribution;
   automation: boolean;
   copyResultToClipboard?: boolean;
-  mutating?: boolean;
+  mutating: boolean;
+  readOnly?: true;
   confirmation?: import("@pstdio/sdk/extensions").CommandDefinition["confirmation"];
   resourceMutation?: import("@pstdio/sdk/extensions").CommandDefinition["resourceMutation"];
   // biome-ignore lint/suspicious/noExplicitAny: handler invoked with extension-specific params

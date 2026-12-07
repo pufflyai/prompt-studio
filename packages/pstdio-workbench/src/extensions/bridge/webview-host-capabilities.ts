@@ -18,6 +18,7 @@ interface CreateWorkbenchWebviewHostAdaptersInput extends WorkbenchTextEditingIn
   queryAuthority?: { id: string; assertCurrent(): void };
   warn?: (message: string) => void;
   isBackgroundRead?(commandId: string): boolean;
+  isFrameVisible?(): boolean;
   executeCommand?: ExtensionWebviewHostAdapters["executeCommand"];
 }
 
@@ -113,7 +114,10 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
       }
       if (data && identity && signal && !invocation.isViewerCurrent()) {
         requireCurrentViewer(isRetained);
-        await waitForWebviewViewer(workbench, identity, isRetained, signal);
+        do {
+          await waitForWebviewViewer(workbench, identity, isRetained, signal);
+          signal.throwIfAborted();
+        } while (!workbench.viewers.isViewerPresented(identity));
         const resumed = workbench.viewers.captureContext(identity);
         const isCurrent = () => isRetained() && resumed.isViewerCurrent?.() === true;
         signal.throwIfAborted();
@@ -155,6 +159,7 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
           isViewerCurrent: () =>
             invocation.isViewerCurrent() &&
             workbench.activation.isActive() &&
+            input.isFrameVisible?.() !== false &&
             (!identity || workbench.viewers.isViewerPresented(identity)),
           projectId: projectId ?? invocation.projectId,
         });

@@ -28,7 +28,7 @@ Pass the frame's stable `hostEvents` publisher to the adapters. The factory owns
 signals and the stream manager. Disconnect aborts pending commands and streams. Recreating the
 adapters during a React render keeps the stream manager for that publisher.
 
-The dashboard lets a retained webview run commands declared with `mutating: false`
+The dashboard lets a retained webview run commands declared with `readOnly: true`
 after its page leaves the layout. Reads stay bound to the placement, project, and resource.
 Commands that need the original viewer context can wait for the user to return. Queries
 and commands stop waiting if the frame disconnects or the placement closes. A read's

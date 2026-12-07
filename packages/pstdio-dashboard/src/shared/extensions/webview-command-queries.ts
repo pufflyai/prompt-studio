@@ -68,6 +68,7 @@ export const createDashboardWebviewCommandQueries = (input: {
     extensionId,
     events: input.events,
     workbench,
+    isBackgroundRead: input.isBackgroundRead,
     captureRead: reader.captureRead,
     prepare(request, signal) {
       assertProject();

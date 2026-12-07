@@ -36,14 +36,18 @@ export const createWebviewCommandQueryAdapter = (input: {
   workbench?: WorkbenchCore;
   requireCurrent(request: WebviewCommandQueryRequest): void;
   prepare?(request: WebviewCommandQueryRequest, signal: AbortSignal): Promise<void> | undefined;
-  captureRead(command: WebviewCommandQueryDefinition["command"]): (signal: AbortSignal) => Promise<unknown>;
+  isBackgroundRead?(commandId: string): boolean;
+  captureRead(
+    command: WebviewCommandQueryDefinition["command"],
+    requireReadOnly?: true,
+  ): (signal: AbortSignal) => Promise<unknown>;
 }) => {
   const root = getWebviewCommandQuerySources(input.queries);
   const { owner, projectId, extensionId, events } = input;
   const context = input.workbench ? getWebviewCommandQueryContext(input.workbench) : undefined;
   if (context) root.bindContext(context);
   return {
-    seeds: () => ({ owner, values: root.seeds(owner, context?.id) }),
+    seeds: () => ({ owner, values: root.seeds(owner, context?.id, input.isBackgroundRead) }),
     async request(request: WebviewCommandQueryRequest) {
       return serveWebviewQuery({
         channel: "commands.query",
@@ -64,13 +68,15 @@ export const createWebviewCommandQueryAdapter = (input: {
             dependency: request.dependency,
           });
           const command = definition.command;
+          const requireReadOnly = input.isBackgroundRead?.(command.commandId) ? true : undefined;
           return root.source({
             owner,
             projectId,
             extensionId,
             definition,
             context: sourceContext(command.commandId, context),
-            read: captureRead(context, projectId, command.commandId, input.captureRead(command)),
+            requireReadOnly,
+            read: captureRead(context, projectId, command.commandId, input.captureRead(command, requireReadOnly)),
           });
         },
       });

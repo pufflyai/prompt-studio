@@ -170,8 +170,9 @@ export const useExecuteExtensionCommand = (
       }: { commandId: string; body: Omit<CommandExecuteRequest, "projectId">; signal?: AbortSignal },
       { api, projectId },
     ) => api.extensions.execute(commandId, { ...body, projectId }, { signal }),
-    accept: (response, _value, _cache, { projectId, owner }) => {
-      publishExtensionCommandEvent(response, { projectId }, owner);
-      surfaceWebviewCommandOutcome(response, showNotice);
+    accept: (response, { body }, _cache, { projectId, owner }) => {
+      const readOnly = body.requireReadOnly === true;
+      publishExtensionCommandEvent(response, { projectId }, owner, readOnly ? { publishOutcome: false } : undefined);
+      if (!readOnly) surfaceWebviewCommandOutcome(response, showNotice);
     },
   });

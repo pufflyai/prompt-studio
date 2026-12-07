@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
+import { fixtureTest } from "../scripts/fixture-test";
 import { expect, test } from "../scripts/webview-test";
 import { uiOrigin } from "../ui-server";
 
@@ -12,13 +13,14 @@ const reattachWebview = (iframe: Locator) =>
     parent.insertBefore(element, next);
   });
 
+const backgroundTest = fixtureTest("backgroundWebview");
 const backgroundLoads = [
   { title: "a retained webview completes its first read in the background", reattach: false },
   { title: "a replacement frame completes its first read in the background", reattach: true },
 ];
 
 for (const { title, reattach } of backgroundLoads)
-  test(title, async ({ page, request }) => {
+  backgroundTest(title, async ({ page, request }) => {
     const response = await request.post(`${uiOrigin}/v1/projects`, {
       data: folderProjectInput({ name: "Interrupted webview load" }),
     });
@@ -32,8 +34,8 @@ for (const { title, reattach } of backgroundLoads)
       await page.addInitScript((projectId: string) => {
         if (window === window.top) localStorage.setItem("dashboard-wb2:selected-project:global", projectId);
       }, id);
-      const url = `/projects/${id}/extensions/test.webview-host/host`;
-      const iframe = page.locator('iframe[title="Host page"]');
+      const url = `/projects/${id}/extensions/test.background-webview/host`;
+      const iframe = page.locator('iframe[title="Background webview"]');
       const counter = iframe.contentFrame().getByLabel("Counter");
       const increment = iframe.contentFrame().getByRole("button", { name: "Increment" });
 
@@ -45,7 +47,7 @@ for (const { title, reattach } of backgroundLoads)
       }
 
       await page.route(
-        (url) => url.pathname.endsWith("/test.webview-host.view.page/assets/module.js"),
+        (url) => url.pathname.endsWith("/test.background-webview.view.page/assets/module.js"),
         async (route) => {
           moduleRequested.resolve();
           await releaseModule.promise;

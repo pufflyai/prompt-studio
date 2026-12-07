@@ -11,7 +11,7 @@ import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
 import type { WebviewSizing } from "pstdio-extensions/bridge/contract";
 import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import i18n from "@/i18n";
 import { buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -84,6 +84,20 @@ const useWebviewLocale = () => {
   }, []);
   return locale;
 };
+const useWebviewVisibility = (visible = true) => {
+  const visibility = useRef({ visible });
+  useLayoutEffect(() => {
+    if (visibility.current.visible !== visible) visibility.current = { visible };
+  }, [visible]);
+  return {
+    isFrameVisible: () => visibility.current.visible,
+    captureFrameVisibility: () => {
+      const captured = visibility.current;
+      return () => captured.visible && visibility.current === captured;
+    },
+  };
+};
+
 export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const identity = props.placement?.placementIdentity;
   const connection = useWebviewConnection(props.workbench, identity, props.visible);
@@ -94,6 +108,7 @@ export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
 const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const owner = getRuntimeCollections();
   const queryScope = useDashboardQueryScope();
+  const visibility = useWebviewVisibility(props.visible);
   const { extensionId, extensionInstanceId, installName, projectId, resource, terminal, title, webview, webviewId } =
     props;
   const { themePreference, themePreferences } = useThemePreference();
@@ -177,6 +192,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
         resource: resource ?? props.placement?.resource,
         slot: webviewCommandSlot({ projectId, webviewId, slotKind: props.slotKind }),
         declarations,
+        captureFrameVisibility: visibility.captureFrameVisibility,
         clearError,
         execute: ({ commandId, ...body }, signal) =>
           executeCommand.mutateAsync({ signal, commandId, body: { ...body, source: "dashboard" } }),
@@ -211,6 +227,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
     workbench: props.workbench,
     placement: props.placement,
     textTarget: props.textTarget,
+    isFrameVisible: visibility.isFrameVisible,
     isBackgroundRead,
     ownedPreferences: createDashboardOwnedPreferences({
       runtime: owner,

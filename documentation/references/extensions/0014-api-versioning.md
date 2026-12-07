@@ -623,3 +623,11 @@ the additive API 0.6.3 step, after the released API 0.6.2 in 0.50.0. Older hosts
 project a managed folder.
 
 *Updated at: 2026-12-01*
+
+
+## Background command reads (API 0.6.4)
+
+Extensions can declare a command with `readOnly: true` to let a retained webview finish
+reading while another page is open. The host checks the active command declaration before
+execution. Older commands remain supported and wait for the viewer to return when they
+need its presentation. Extensions using the new declaration should require `^0.6.4`.

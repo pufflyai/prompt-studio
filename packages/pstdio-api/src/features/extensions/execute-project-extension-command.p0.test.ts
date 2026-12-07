@@ -32,6 +32,21 @@ test("resource-resolved parameters reach commands invoked directly through the A
   });
 });
 
+test("a read-only request rechecks the current handler before running it", async () => {
+  const snapshot = await fixture.deps.extensionRuntimeCatalog.get("project-1");
+  const command = snapshot.runtime.commands[0]!;
+  let invocations = 0;
+  command.run = async () => ++invocations;
+  command.readOnly = true;
+  expect((await execute({ requireReadOnly: true })).outcome).toMatchObject({ status: "success", value: 1 });
+  command.mutating = true;
+  expect((await execute({ requireReadOnly: true })).outcome).toMatchObject({
+    status: "rejected",
+    code: "command_read_required",
+  });
+  expect(invocations).toBe(1);
+});
+
 test("an omitted workspace uses the trusted default workspace in the command context", async () => {
   const result = await execute();
   expect(result.outcome).toMatchObject({

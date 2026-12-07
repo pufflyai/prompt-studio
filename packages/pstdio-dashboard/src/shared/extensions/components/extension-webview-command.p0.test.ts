@@ -134,7 +134,7 @@ test("webview command results replace the captured caller and return the success
   const caller = workbench.layout.getActivePanel("side")!;
   const commandId = `${owner}.command.read-next`;
   const declarations = {
-    commands: [{ id: commandId, extensionId: owner, title: "Read next record", mutating: false }],
+    commands: [{ id: commandId, extensionId: owner, title: "Read next record", readOnly: true }],
   };
   const response = {
     outcome: {
@@ -224,16 +224,16 @@ test("a retained webview can read in the background without starting a write or 
   const legacy = `${extensionId}.command.legacy`;
   const declarations = {
     commands: [
-      { id: read, extensionId, title: "Read note", mutating: false },
+      { id: read, extensionId, title: "Read note", readOnly: true },
       { id: write, extensionId, title: "Save note", mutating: true },
       {
         id: rename,
         extensionId,
         title: "Rename note",
-        mutating: false,
+        readOnly: true,
         resourceMutation: { kind: "rename", resourceType: "note", idParam: "id", labelParam: "title" },
       },
-      { id: create, extensionId, title: "Create note", mutating: false },
+      { id: create, extensionId, title: "Create note", readOnly: true },
       { id: legacy, extensionId, title: "Legacy command" },
     ],
     keybindings: [
@@ -254,6 +254,7 @@ test("a retained webview can read in the background without starting a write or 
   const requests: string[] = [];
   const holdRead = () => ({ started: Promise.withResolvers<void>(), finish: Promise.withResolvers<void>() });
   let held: ReturnType<typeof holdRead> | undefined;
+  let frameVisibility = { visible: true };
   try {
     workbench.pageLocations.setProject(projectId);
     navigate("notes");
@@ -263,6 +264,10 @@ test("a retained webview can read in the background without starting a write or 
       projectId,
       placement: placement.placementIdentity,
       declarations: () => declarations,
+      captureFrameVisibility: () => {
+        const captured = frameVisibility;
+        return () => captured.visible && frameVisibility === captured;
+      },
       clearError() {},
       execute: async ({ commandId }) => {
         requests.push(commandId);
@@ -294,6 +299,10 @@ test("a retained webview can read in the background without starting a write or 
     await Promise.resolve();
     expect(requests).toEqual([read]);
     navigate("notes");
+    workbench.activation.setActive(false);
+    await Promise.resolve();
+    expect(requests).toEqual([read]);
+    workbench.activation.setActive(true);
     await expect(resumed).resolves.toEqual({ outcome: { status: "success" } });
     expect(requests).toEqual([read, legacy]);
 
@@ -309,6 +318,14 @@ test("a retained webview can read in the background without starting a write or 
       expect(workbench.pages.store.getState().location?.page).toEqual(page("notes"));
     }
 
+    held = holdRead();
+    const hiddenHeader = adapters.executeCommand({ commandId: read }, undefined);
+    await held.started.promise;
+    frameVisibility = { visible: false };
+    held.finish.resolve();
+    expect(await hiddenHeader).toBe(response);
+    expect(workbench.pages.store.getState().location?.page).toEqual(page("notes"));
+
     navigate("home");
     held = holdRead();
     const pending = adapters.executeCommand({ commandId: read }, undefined);
@@ -319,7 +336,7 @@ test("a retained webview can read in the background without starting a write or 
     held.finish.resolve();
     await expect(pending).rejects.toThrow("no longer open");
     await expect(adapters.executeCommand({ commandId: read }, undefined)).rejects.toThrow("no longer open");
-    expect(requests).toEqual([read, legacy, read, read, read]);
+    expect(requests).toEqual([read, legacy, read, read, read, read]);
   } finally {
     await workbench.dispose();
   }

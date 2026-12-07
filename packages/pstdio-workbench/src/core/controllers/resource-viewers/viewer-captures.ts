@@ -7,6 +7,7 @@ import { viewerResourceKey } from "./displayed-viewers";
 interface CaptureSource {
   resource?: ResourceRef;
   isRetained?(): boolean;
+  isResourceCurrent?(): boolean;
 }
 
 interface CaptureLease {
@@ -17,6 +18,7 @@ interface CaptureLease {
   current: boolean;
   parked: boolean;
   isRetained?: CaptureSource["isRetained"];
+  isResourceCurrent?: CaptureSource["isResourceCurrent"];
 }
 
 export const createViewerCaptures = (
@@ -43,7 +45,7 @@ export const createViewerCaptures = (
         }
         continue;
       }
-      if (sameProject && lease.isRetained?.()) {
+      if (sameProject && lease.isResourceCurrent?.() !== false && lease.isRetained?.()) {
         lease.parked = true;
         continue;
       }
@@ -75,6 +77,7 @@ export const createViewerCaptures = (
           current: true,
           parked: false,
           isRetained: source.isRetained,
+          isResourceCurrent: source.isResourceCurrent,
         };
         leases.set(key, lease);
       }
@@ -82,7 +85,10 @@ export const createViewerCaptures = (
       return (
         captured && {
           generation: captured.generation,
-          isCurrent: () => captured.current && (!captured.parked || captured.isRetained?.() === true),
+          isCurrent: () =>
+            captured.current &&
+            captured.isResourceCurrent?.() !== false &&
+            (!captured.parked || captured.isRetained?.() === true),
         }
       );
     },

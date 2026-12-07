@@ -234,8 +234,11 @@ export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore
   const dataCaptures = createViewerCaptures(resolveCore, (core, identity) => {
     const source = currentViewerSource(core, identity);
     if (!source) return undefined;
+    const { resource } = source;
+    const removalVersion = core.resources.getRemovalVersion();
     return {
-      resource: source.resource,
+      resource,
+      isResourceCurrent: resource && (() => !core.resources.wasRemovedSince(resource, removalVersion)),
       isRetained:
         source.widget.tabRetention !== "preview"
           ? captureRetainedViewer(core, source.identity, source.widget.pageOwnerLocation, source.resource)

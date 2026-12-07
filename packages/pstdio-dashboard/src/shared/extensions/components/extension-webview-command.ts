@@ -15,12 +15,14 @@ interface ExtensionCommandInput {
   resource?: ResourceRef;
   workspaceId?: string;
   metadata?: Record<string, unknown>;
+  requireReadOnly?: true;
   slot?: import("@pstdio/sdk/api").CommandExecuteRequest["slot"];
 }
 interface ExecuteWebviewCommandInput extends ExtensionCommandInput {
   placement?: PlacementIdentity;
   isViewerCurrent?(): boolean;
   onNavigationCommit?(): void;
+  captureFrameVisibility?(): () => boolean;
   executeExtensionCommand: (input: ExtensionCommandInput, signal?: AbortSignal) => Promise<unknown>;
   declarations?: Parameters<typeof runWorkbenchWebviewCommandOperation>[0]["metadata"];
   trackOperation?: false;
@@ -45,7 +47,15 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
   }
   const execute = async (signal?: AbortSignal) => {
     const response = await executeExtensionCommand(
-      { commandId, metadata, params, workspaceId, resource, ...(slot ? { slot } : {}) },
+      {
+        commandId,
+        metadata,
+        params,
+        workspaceId,
+        resource,
+        ...(slot ? { slot } : {}),
+        ...(isRead ? { requireReadOnly: true } : {}),
+      },
       signal,
     );
     if (isRead && input.isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
@@ -54,7 +64,9 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
   const projectId = input.projectId;
   if (workbench && projectId) {
     const presentation = isRead ? captureWebviewPresentation(workbench, input.placement) : undefined;
-    const canPresent = () => input.isViewerCurrent?.() !== false && presentation?.isCurrent() !== false;
+    const isFramePresented = isRead ? input.captureFrameVisibility?.() : undefined;
+    const canPresent = () =>
+      input.isViewerCurrent?.() !== false && presentation?.isCurrent() !== false && isFramePresented?.() !== false;
     const dispose = () => presentation?.dispose();
     input.signal?.addEventListener("abort", dispose, { once: true });
     const dispatch = (signal?: AbortSignal) =>
@@ -108,6 +120,7 @@ export const createFrameCommandAdapters = (input: {
   resource?: ResourceRef;
   slot?: ExtensionCommandInput["slot"];
   declarations(): ExecuteWebviewCommandInput["declarations"];
+  captureFrameVisibility?: ExecuteWebviewCommandInput["captureFrameVisibility"];
   execute: ExecuteWebviewCommandInput["executeExtensionCommand"];
   clearError(): void;
 }) => {
@@ -122,6 +135,7 @@ export const createFrameCommandAdapters = (input: {
         placement: input.placement,
         isViewerCurrent: invocation?.isViewerCurrent,
         onNavigationCommit: invocation?.onNavigationCommit,
+        captureFrameVisibility: input.captureFrameVisibility,
         slot: input.slot,
         workbench: input.workbench,
         projectId: input.projectId,
