@@ -1,10 +1,8 @@
 import { filterVisibleTabs, getTabVisibilityStore, useHostStorage, useTabVisibilityStore } from "@pstdio/ui";
 import { useEffect } from "react";
 import {
-  getActiveWorkbenchLocationPanel,
   getAnchorResource,
   headerTrailingMenuPath,
-  isWorkbenchPanelPlacementVisible,
   type WorkbenchCore,
   type WorkbenchPanelRegion,
   type WorkbenchRegion,
@@ -12,6 +10,7 @@ import {
   workbenchPanelRegions,
   workbenchRegionTabLeadingMenuPath,
 } from "../../model";
+import { isPlacementEligibleForRegion } from "../../model/registries/layout/panel-widget-eligibility";
 import { isSingleViewPage } from "../../model/registries/pages/page-main";
 import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
 import { listWorkbenchMenuItemsFromState } from "../menus/menu-items";
@@ -34,23 +33,6 @@ interface WorkbenchPanelHeaderVisibility {
 
 export const shouldShowPanelHeader = (input: WorkbenchPanelHeaderVisibility) =>
   input.hasTabs === true || input.hasPanelMenus === true || input.hasHeaderActions === true;
-
-export const isPlacementEligibleForRegion = (
-  workbench: WorkbenchCore,
-  region: WorkbenchRegion,
-  placement: WorkbenchWidgetPlacement,
-  resource = workbench.getPrimaryResource(),
-  modeId = workbench.modes.getActiveModeId(),
-) => {
-  if (placement.resource && !workbench.resources.preview.resolve(placement.resource)) return false;
-  const widget = workbench.layout.getWidget(placement.contributionId);
-  return widget
-    ? isWorkbenchPanelPlacementVisible(widget, resource, modeId, placement, {
-        ignoreResourceLocation: region === "side" || region === "secondary",
-        location: getActiveWorkbenchLocationPanel(workbench.layout.getLayout()),
-      })
-    : false;
-};
 
 export const useWorkbenchRegionTabsState = (
   workbench: WorkbenchCore,

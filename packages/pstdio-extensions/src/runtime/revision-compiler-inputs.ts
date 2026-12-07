@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { revisionSnapshotPath } from "./revision-snapshot-path";
+import { type RevisionSnapshot, revisionSnapshotPath } from "./revision-snapshot-path";
 
 interface CompilerConfig {
   extends?: string | string[];
@@ -86,32 +86,43 @@ export const inspectCompilerConfiguration = (
     current = dirname(current);
   }
 };
-const frozenCompilerContents = (input: RevisionCompilerInput, generationRoot: string) => {
+// Absolute locations that frozenCompilerContents maps into the snapshot.
+export function* revisionCompilerPaths(input: RevisionCompilerInput) {
+  for (const reference of input.references) if (reference) yield reference;
+  try {
+    const options = (Bun.JSON5.parse(input.contents.toString()) as CompilerConfig).compilerOptions;
+    if (typeof options?.baseUrl === "string" && isAbsolute(options.baseUrl)) yield options.baseUrl;
+    for (const targets of Object.values(options?.paths ?? {}))
+      if (Array.isArray(targets))
+        for (const target of targets) if (typeof target === "string" && isAbsolute(target)) yield target;
+  } catch {}
+}
+const frozenCompilerContents = (input: RevisionCompilerInput, snapshot: RevisionSnapshot) => {
   let contents = input.contents.toString();
   try {
     const config = Bun.JSON5.parse(contents) as CompilerConfig;
     if (config.extends) {
       const parents = references(config).map((reference, index) =>
-        input.references[index] ? revisionSnapshotPath(generationRoot, input.references[index]!) : reference,
+        input.references[index] ? revisionSnapshotPath(snapshot, input.references[index]!) : reference,
       );
       config.extends = Array.isArray(config.extends) ? parents : parents[0];
     }
     const options = config.compilerOptions;
     if (options) {
       if (typeof options.baseUrl === "string" && isAbsolute(options.baseUrl))
-        options.baseUrl = revisionSnapshotPath(generationRoot, options.baseUrl);
+        options.baseUrl = revisionSnapshotPath(snapshot, options.baseUrl);
       for (const targets of Object.values(options.paths ?? {}) as string[][])
         for (let index = 0; index < targets.length; index++)
-          if (isAbsolute(targets[index]!)) targets[index] = revisionSnapshotPath(generationRoot, targets[index]!);
+          if (isAbsolute(targets[index]!)) targets[index] = revisionSnapshotPath(snapshot, targets[index]!);
     }
     contents = JSON.stringify(config);
   } catch {}
   return contents;
 };
-export const copyRevisionCompilerInputs = (inputs: Map<string, RevisionCompilerInput>, generationRoot: string) => {
+export const copyRevisionCompilerInputs = (inputs: Map<string, RevisionCompilerInput>, snapshot: RevisionSnapshot) => {
   for (const [path, input] of inputs) {
-    const target = revisionSnapshotPath(generationRoot, path);
+    const target = revisionSnapshotPath(snapshot, path);
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, frozenCompilerContents(input, generationRoot));
+    writeFileSync(target, frozenCompilerContents(input, snapshot));
   }
 };

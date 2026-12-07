@@ -13,6 +13,8 @@ on:
       - design/art/**
       - extensions/*/README.md
       - extensions/*/docs/**
+      - .pstdio/extensions/extension-lab/README.md
+      - .pstdio/extensions/extension-lab/docs/**
       - clients/landing-page/Dockerfile
       - package.json
       - bun.lock

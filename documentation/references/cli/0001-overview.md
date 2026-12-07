@@ -71,7 +71,7 @@ Extension commands are documented with their extensions:
 
 - [Planner CLI](../../../extensions/pstdio-planner/docs/0004-cli.md)
 - [Reports CLI](../../../extensions/pstdio-reports/README.md)
-- [Extension Lab CLI](../../../extensions/extension-lab/README.md)
+- [Extension Lab CLI](../../../.pstdio/extensions/extension-lab/README.md)
 
 ### Stream extension command output
 

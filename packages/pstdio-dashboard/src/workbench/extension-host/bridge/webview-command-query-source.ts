@@ -12,6 +12,7 @@ interface Source {
   owner: string;
   command: WebviewCommandQueryDefinition["command"];
   context?: string;
+  requireReadOnly?: true;
   query: ScopedQuery<unknown>;
   snapshot(): WebviewCommandQuerySnapshot;
   observe(listener: () => void): () => void;
@@ -41,9 +42,15 @@ const createRoot = (queries: ScopedQueryClient) => {
         ),
       );
     },
-    seeds(owner: string, context?: string) {
+    seeds(owner: string, context?: string, isBackgroundRead?: (commandId: string) => boolean) {
       return [...(owners.get(owner) ?? [])]
-        .filter((source) => source.context === (source.command.commandId.includes(".command.") ? undefined : context))
+        .filter((source) => {
+          const { commandId } = source.command;
+          return (
+            source.context === (commandId.includes(".command.") ? undefined : context) &&
+            source.requireReadOnly === (isBackgroundRead?.(commandId) ? true : undefined)
+          );
+        })
         .map(
           (source) =>
             ({
@@ -58,12 +65,13 @@ const createRoot = (queries: ScopedQueryClient) => {
       extensionId: string;
       definition: WebviewCommandQueryDefinition;
       context?: string;
+      requireReadOnly?: true;
       read(signal: AbortSignal): Promise<unknown>;
     }) {
       const { definition, owner, projectId, extensionId } = input;
       const query = queries.forScope({ projectId, extensionId }).query({
         id: "webview.command",
-        params: { owner, command: definition.command, context: input.context },
+        params: { owner, command: definition.command, context: input.context, requireReadOnly: input.requireReadOnly },
         dependsOn: definition.dependsOn,
         dependency: { ...definition.dependency, projectId, extensionId: definition.dependency?.extensionId },
         read: input.read,
@@ -74,6 +82,7 @@ const createRoot = (queries: ScopedQueryClient) => {
         owner,
         command: structuredClone(definition.command),
         context: input.context,
+        requireReadOnly: input.requireReadOnly,
         ...getWebviewQuerySource(query),
       };
       entries.set(query, source);

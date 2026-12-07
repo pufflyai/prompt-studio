@@ -50,4 +50,14 @@ export const verifyPackagedOpaqueWebview = async (
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goto(`${baseUrl}/projects/${projectId}/extensions/test.webview-host/host`);
   await expect(frame.getByLabel("Counter")).toHaveText("1");
+  await expect
+    .poll(() =>
+      frame.locator("body").evaluate((body) =>
+        Array.from(body.ownerDocument.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).some((link) => {
+          const { pathname } = new URL(link.href);
+          return link.sheet !== null && pathname.startsWith("/v1/extensions/") && pathname.endsWith("/stylesheet");
+        }),
+      ),
+    )
+    .toBe(true);
 };

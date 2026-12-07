@@ -16,7 +16,7 @@ The adapter also snapshots `state.ref.current` when its layout effect mounts rat
 
 Presence can be stopped before a queued close decision or exit-animation completion is delivered. Its watcher has already observed `present=false`, so reconnection does not retry the decision. A suspended exit can also lose its animation listeners as DOM references are cleared. The native Tickets display popup consequently returns visibly with `data-state="closed"`.
 
-## Decision
+## Original decision
 
 Patch Zag's dependency tracker in both module formats to compare current dependency values with the values from its last committed effect. Skip initial registration and unchanged effect replays. Run changed-property watchers when effects reconnect, including changes committed during suspension.
 
@@ -33,10 +33,16 @@ Reconciliation does nothing when Presence is already unmounted and `present` is 
 
 View-owned portal containers hide overlays immediately while their content is suspended. A dismissal revision closes application-owned state when that content resumes. These are platform lifecycle ownership; the dependency patches repair Zag’s property and effect reconciliation.
 
+## Upstream replacement
+
+Zag React 1.49.0 compares watched values across effect reconnection and captures the machine’s current state at cleanup. It replaces the React adapter patch. Ark UI 5.40.1 brings that version into the workspace.
+
+A closed Tickets display popover still returns visibly after navigation with unpatched Zag Presence 1.49.0. Keep Presence reconciliation on machine entry and re-entry in both module formats. The newer machine supplies its own running-animation check and cancellation handling.
+
 ## Limitations
 
 The patches touch the shared React adapter and Presence state machine. They must retain initial-mount and unchanged StrictMode replay behavior. Whole-workbench suspension still preserves unfinished overlay state because it does not advance a view's dismissal revision.
 
 ## Removal
 
-Remove the dependency patches when Zag reconciles properties and Presence across Activity effect cleanup and reconnection. Verify controlled and uncontrolled popovers, tooltips, nested activity scopes, hidden status widgets, trigger toggles, keyboard dismissal, and retained workbench draft restoration. Regressions are `packages/canvas-tests/src/ui/pstdio-dashboard/overlay-navigation.p1.spec.ts` and the real app journey `packages/e2e/src/ui/overlay-navigation.p1.spec.ts`. The collection case exercises pointer-down close followed by navigation during its exit animation, not only navigation from an open popup.
+Remove the Presence patch when Zag reconciles a queued or suspended exit across Activity effect cleanup and reconnection. Verify controlled and uncontrolled popovers, tooltips, nested activity scopes, hidden status widgets, trigger toggles, keyboard dismissal, and retained workbench draft restoration. Regressions are `packages/canvas-tests/src/ui/pstdio-dashboard/overlay-navigation.p1.spec.ts` and the real app journey `packages/e2e/src/ui/overlay-navigation.p1.spec.ts`. The collection case exercises pointer-down close followed by navigation during its exit animation, not only navigation from an open popup.

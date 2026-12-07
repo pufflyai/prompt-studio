@@ -24,7 +24,7 @@ for (const conflict of [false, true]) {
       const outer = join(root, "store", "outer");
       const shared = join(root, "store", "shared");
       const other = join(root, "store", "other");
-      const generation = join(root, "generation");
+      const generation = { root: join(root, "generation"), base: root };
       const packages = new Map() as ReturnType<typeof collectRevisionDependencies>;
       packages.contents = new Map();
       packages.compilerInputs = new Map();
@@ -68,7 +68,7 @@ test("nested package roots share their frozen files and dependency bindings", as
   const source = join(root, "source");
   const outer = join(root, "outer");
   const inner = join(outer, "inner");
-  const generation = join(root, "generation");
+  const generation = { root: join(root, "generation"), base: root };
   const packages = new Map() as ReturnType<typeof collectRevisionDependencies>;
   packages.contents = new Map();
   packages.compilerInputs = new Map();

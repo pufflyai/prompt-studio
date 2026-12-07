@@ -45,6 +45,20 @@ const queryImports: Bun.BunPlugin = {
   },
 };
 
+// Prism 1 grammars read a global that Bun can split into an independently loaded chunk.
+const prismLanguageImports: Bun.BunPlugin = {
+  name: "pstdio-canvas-prism-language-imports",
+  setup(build) {
+    build.onLoad({ filter: /[\\/]prismjs[\\/]components[\\/]prism-.*\.js$/ }, async ({ path }) => {
+      if (/prism-core(?:\.min)?\.js$/.test(path)) return;
+      return {
+        contents: `const Prism = globalThis.Prism ?? require("../prism.js");\n${await Bun.file(path).text()}`,
+        loader: "js",
+      };
+    });
+  },
+};
+
 const ownFiles = (root: string, canvas: CanvasEntry) =>
   new Set([join(root, canvas.id), ...(canvas.preview ? [join(root, canvas.preview)] : [])]);
 
@@ -112,7 +126,7 @@ const bunBuild = (root: string, entry: string, canvases: CanvasEntry[], outdir?:
     },
     naming: { entry: "[name]-[hash].[ext]", chunk: "chunk-[hash].[ext]", asset: "[name]-[hash].[ext]" },
     loader,
-    plugins: [projectReact(reactBase(root, canvases)), ownPackage, queryImports],
+    plugins: [projectReact(reactBase(root, canvases)), ownPackage, queryImports, prismLanguageImports],
   });
 
 type BuildLogs = Bun.BuildOutput["logs"];

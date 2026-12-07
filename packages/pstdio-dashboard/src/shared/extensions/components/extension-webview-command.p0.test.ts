@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
+import { isWorkbenchWebviewReadCommand } from "../../../workbench/extension-host/bridge/webview-command-operations";
+import { createWorkbenchWebviewHostAdapters } from "../../../workbench/extension-host/bridge/webview-host-capabilities";
 import { emptyWorkbenchExtensionMetadata } from "../../../workbench/extension-host/contributions/extension-contributions";
 import { registerWorkbenchExtensionContributions } from "../../../workbench/extension-host/host/workbench-extension-host";
 import { createWorkbench } from "../../../workbench/model";
@@ -95,7 +97,7 @@ describe("executeWebviewCommand", () => {
   });
 });
 
-test("webview command results replace the captured caller through the public navigation contract", async () => {
+test("webview command results replace the captured caller and return the successful response", async () => {
   const workbench = createWorkbench();
   const owner = "example.records";
   const panel = { kind: "placement" as const, extensionId: owner, id: "viewer" };
@@ -110,7 +112,7 @@ test("webview command results replace the captured caller through the public nav
     item: {
       kind: "binding",
       binding: {
-        cardinality: "many",
+        cardinality: "one",
         view: { kind: "view", id: "record" },
         kinds: [{ kind: "resource-kind", extensionId: owner, id: "record" }],
       },
@@ -127,22 +129,40 @@ test("webview command results replace the captured caller through the public nav
   });
   workbench.pageLocations.setProject("project");
   workbench.pageLocations.navigate({ kind: "page", page });
-  workbench.modePlacements.openPlacement({ panel, resource: resource("draft"), open: "pin" });
+  workbench.modePlacements.openPlacement({ panel, resource: resource("draft") });
   const caller = workbench.layout.getActivePanel("side")!;
-  await executeWebviewCommand({
-    commandId: `${owner}.command.create`,
-    projectId: "project",
+  const commandId = `${owner}.command.read-next`;
+  const declarations = {
+    commands: [{ id: commandId, extensionId: owner, title: "Read next record", readOnly: true as const }],
+  };
+  const response = {
+    outcome: {
+      status: "success",
+      value: "next record",
+      navigationRequests: [
+        { kind: "viewer", operation: "replace", from: resource("draft"), resource: resource("created") },
+      ],
+    },
+  };
+  const frame = createFrameCommandAdapters({
     workbench,
+    projectId: "project",
     placement: caller.placementIdentity,
-    executeExtensionCommand: async () => ({
-      outcome: {
-        status: "success",
-        navigationRequests: [
-          { kind: "viewer", operation: "replace", from: resource("draft"), resource: resource("created") },
-        ],
-      },
-    }),
+    declarations: () => declarations,
+    clearError() {},
+    execute: async (_request, _signal, canPresent) => {
+      expect(canPresent?.()).toBe(true);
+      return response;
+    },
   });
+  const commands = createWorkbenchWebviewHostAdapters({
+    workbench,
+    projectId: "project",
+    placement: caller,
+    isBackgroundRead: (id) => isWorkbenchWebviewReadCommand(id, declarations),
+    executeCommand: frame.executeCommand,
+  });
+  expect(await commands.executeCommand({ commandId }, undefined)).toBe(response);
   expect(workbench.layout.getActivePanel("side")?.instanceId).toBe(caller.instanceId);
   expect(workbench.layout.getActivePanel("side")?.resource?.id).toBe("created");
 });
@@ -179,6 +199,203 @@ test("applies extension navigation once and preserves the webview response", asy
   });
   expect(navigations).toBe(1);
   expect(result).toBe(response);
+});
+
+test("switching projects revokes reads from a frame without a placement even after returning", async () => {
+  const workbench = createWorkbench();
+  const projectId = "project";
+  const extensionId = "example.notes";
+  const commandId = `${extensionId}.command.read`;
+  const started = Promise.withResolvers<void>();
+  const finished = Promise.withResolvers<void>();
+  const outcomes: boolean[] = [];
+  workbench.pageLocations.setProject(projectId);
+  const frame = createFrameCommandAdapters({
+    workbench,
+    projectId,
+    declarations: () => ({ commands: [{ id: commandId, extensionId, title: "Read", readOnly: true }] }),
+    clearError() {},
+    async execute(_request, _signal, canPresent) {
+      started.resolve();
+      await finished.promise;
+      outcomes.push(canPresent?.() === true);
+      return { outcome: { status: "success", value: "project data" } };
+    },
+  });
+  const adapters = createWorkbenchWebviewHostAdapters({
+    workbench,
+    projectId,
+    extensionId,
+    isBackgroundRead: (id) => id === commandId,
+    executeCommand: frame.executeCommand,
+  });
+  try {
+    const pending = adapters.executeCommand({ commandId }, undefined);
+    await started.promise;
+    workbench.pageLocations.setProject("other");
+    workbench.pageLocations.setProject(projectId);
+    finished.resolve();
+    await expect(pending).rejects.toThrow("no longer open");
+    expect(outcomes).toEqual([false]);
+  } finally {
+    finished.resolve();
+    await workbench.dispose();
+  }
+});
+
+test("a retained webview can read in the background without starting a write or opening another page", async () => {
+  const workbench = createWorkbench();
+  const extensionId = "example.notes";
+  const page = (id: string) => ({ kind: "page" as const, extensionId, id });
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  workbench.views.registerView({ id: "notes", title: "Notes", body: { kind: "react", render: () => null } });
+  for (const id of ["notes", "home", "details"])
+    workbench.pages.registerPage({
+      id,
+      ref: page(id),
+      title: id,
+      path: id,
+      modeId: "project",
+      main: { kind: "view", view: { kind: "view", id: "notes" }, cardinality: "one", presentation: "page" },
+      slots: [],
+    });
+  const navigate = (id: string) => workbench.pageLocations.navigate({ kind: "page", page: page(id) });
+  const projectId = "project";
+  const read = `${extensionId}.command.read`;
+  const write = `${extensionId}.command.write`;
+  const rename = `${extensionId}.command.rename`;
+  const create = `${extensionId}.command.create`;
+  const legacy = `${extensionId}.command.legacy`;
+  const copy = `${extensionId}.command.copy`;
+  const declarations = {
+    commands: [
+      { id: read, extensionId, title: "Read note", readOnly: true },
+      { id: write, extensionId, title: "Save note", mutating: true },
+      {
+        id: rename,
+        extensionId,
+        title: "Rename note",
+        readOnly: true,
+        resourceMutation: { kind: "rename", resourceType: "note", idParam: "id", labelParam: "title" },
+      },
+      { id: create, extensionId, title: "Create note", readOnly: true },
+      { id: legacy, extensionId, title: "Legacy command" },
+      { id: copy, extensionId, title: "Copy note", readOnly: true, copyResultToClipboard: true },
+    ],
+    keybindings: [
+      {
+        id: `${extensionId}.keybinding.create`,
+        extensionId,
+        layer: "create",
+        action: { kind: "command", target: { command: { kind: "command", id: "create", extensionId } } },
+        key: "N",
+        canonicalChord: "N",
+        parsed: { key: "N", ctrl: false, shift: false, alt: false, meta: false, modifiers: [] },
+      },
+    ],
+  } satisfies NonNullable<Parameters<typeof isWorkbenchWebviewReadCommand>[1]>;
+  const response = {
+    outcome: { status: "success", value: "note", navigationRequests: [{ kind: "page", page: page("details") }] },
+  };
+  const requests: string[] = [];
+  const presentation: boolean[] = [];
+  const holdRead = () => ({ started: Promise.withResolvers<void>(), finish: Promise.withResolvers<void>() });
+  let held: ReturnType<typeof holdRead> | undefined;
+  let frameVisibility = { visible: true };
+  try {
+    workbench.pageLocations.setProject(projectId);
+    navigate("notes");
+    const placement = workbench.pages.getContent()!;
+    const frame = createFrameCommandAdapters({
+      workbench,
+      projectId,
+      placement: placement.placementIdentity,
+      declarations: () => declarations,
+      captureFrameVisibility: () => {
+        const captured = frameVisibility;
+        return () => captured.visible && frameVisibility === captured;
+      },
+      clearError() {},
+      execute: async ({ commandId }, _signal, canPresent) => {
+        requests.push(commandId);
+        if (held) {
+          held.started.resolve();
+          await held.finish.promise;
+        }
+        if (canPresent) presentation.push(canPresent());
+        return commandId === legacy ? { outcome: { status: "success" } } : response;
+      },
+    });
+    const adapters = createWorkbenchWebviewHostAdapters({
+      workbench,
+      placement: { ...placement, instanceId: placement.widgetId, panelId: placement.contributionId, closable: false },
+      projectId,
+      extensionId,
+      isBackgroundRead: (commandId) => isWorkbenchWebviewReadCommand(commandId, declarations),
+      executeCommand: frame.executeCommand,
+    });
+
+    navigate("home");
+    expect(await adapters.executeCommand({ commandId: read }, undefined)).toBe(response);
+    for (const commandId of [write, rename, create, copy, "unknown.command.unknown"])
+      await expect(adapters.executeCommand({ commandId }, undefined)).rejects.toThrow("no longer open");
+    await adapters.navigation.open({ kind: "page", page: page("details") });
+    expect(workbench.pages.store.getState().location?.page).toEqual(page("home"));
+    expect(requests).toEqual([read]);
+
+    const resumed = adapters.executeCommand({ commandId: legacy }, new AbortController().signal);
+    await Promise.resolve();
+    expect(requests).toEqual([read]);
+    navigate("notes");
+    workbench.activation.setActive(false);
+    await Promise.resolve();
+    expect(requests).toEqual([read]);
+    workbench.activation.setActive(true);
+    await expect(resumed).resolves.toEqual({ outcome: { status: "success" } });
+    expect(requests).toEqual([read, legacy]);
+
+    for (const initiallyVisible of [false, true]) {
+      navigate(initiallyVisible ? "notes" : "home");
+      held = holdRead();
+      const completion = adapters.executeCommand({ commandId: read }, undefined);
+      await held.started.promise;
+      if (initiallyVisible) navigate("home");
+      navigate("notes");
+      held.finish.resolve();
+      expect(await completion).toBe(response);
+      expect(workbench.pages.store.getState().location?.page).toEqual(page("notes"));
+    }
+
+    held = holdRead();
+    const hiddenHeader = adapters.executeCommand({ commandId: read }, undefined);
+    await held.started.promise;
+    frameVisibility = { visible: false };
+    held.finish.resolve();
+    expect(await hiddenHeader).toBe(response);
+    expect(workbench.pages.store.getState().location?.page).toEqual(page("notes"));
+
+    held = holdRead();
+    const acceptedEdit = frame.executeEditingCommand({ commandId: write });
+    await held.started.promise;
+    navigate("home");
+    held.finish.resolve();
+    expect(await acceptedEdit).toBe(response);
+    expect(workbench.pages.store.getState().location?.page).toEqual(page("home"));
+
+    held = holdRead();
+    const pending = adapters.executeCommand({ commandId: read }, undefined);
+    await held.started.promise;
+    workbench.pageLocations.setProject("other");
+    workbench.pageLocations.setProject(projectId);
+    navigate("notes");
+    held.finish.resolve();
+    await expect(pending).rejects.toThrow("no longer open");
+    await expect(adapters.executeCommand({ commandId: read }, undefined)).rejects.toThrow("no longer open");
+    expect(requests).toEqual([read, legacy, read, read, read, write, read]);
+    expect(presentation).toEqual([false, false, false, false, false]);
+  } finally {
+    await workbench.dispose();
+  }
 });
 
 test("dashboard webviews receive structured command rejections", async () => {

@@ -2,6 +2,7 @@ import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import { getApiClient } from "@/lib/api";
 import { getPerformanceDiagnosticsAdapter } from "@/shared/app/performance-diagnostics";
 import type { ExtensionWebviewHostAdapters } from "../../workbench/extension-host/bridge/extension-webview-host-adapters";
+import type { WebviewFrameVisibility } from "../../workbench/extension-host/bridge/wait-for-webview-viewer";
 import { createWorkbenchWebviewHostAdapters } from "../../workbench/extension-host/bridge/webview-host-capabilities";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../workbench/model";
 import { createAccountAdapter } from "./account-capability";
@@ -17,6 +18,8 @@ interface CreateDashboardExtensionWebviewAdaptersInput {
   projectId?: string;
   webviewId: string;
   textTarget?: NativeDocumentTarget;
+  isBackgroundRead?(commandId: string): boolean;
+  frameVisibility?: WebviewFrameVisibility;
   workbench?: WorkbenchCore;
   placement?: WorkbenchPanelInstance;
   ownedPreferences?: Parameters<typeof createWorkbenchWebviewHostAdapters>[0]["ownedPreferences"];

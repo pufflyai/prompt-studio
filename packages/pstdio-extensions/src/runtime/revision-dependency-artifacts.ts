@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import type { collectRevisionDependencies } from "./revision-dependencies";
 import { hashRevisionInputs, hashRevisionInputsAsync, type RevisionHashInput } from "./revision-file-hash";
 import { copyRevisionFiles, revisionSourceFiles, visitRevisionFiles } from "./revision-file-inputs";
-import { revisionSnapshotLocation, revisionSnapshotPath } from "./revision-snapshot-path";
+import { type RevisionSnapshot, revisionSnapshotLocation, revisionSnapshotPath } from "./revision-snapshot-path";
 
 const dependencyHashInputs = (packages: ReturnType<typeof collectRevisionDependencies>, sourcePath: string) => {
   const inputs: RevisionHashInput[] = [];
@@ -35,13 +35,13 @@ export const copyRevisionDependencies = async (
   packages: ReturnType<typeof collectRevisionDependencies>,
   sourcePath: string,
   targetPath: string,
-  generationRoot: string,
+  snapshot: RevisionSnapshot,
 ) => {
   const targets = new Map<string, string>([[realpathSync(sourcePath), targetPath]]);
   function* files() {
     for (const [path, entry] of packages) {
       if (targets.has(path)) continue;
-      const target = revisionSnapshotPath(generationRoot, path);
+      const target = revisionSnapshotPath(snapshot, path);
       targets.set(path, target);
       yield* revisionSourceFiles(path, target, entry.allFiles ? undefined : entry.files);
     }
@@ -52,7 +52,7 @@ export const copyRevisionDependencies = async (
     for (const [location, dependency] of entry.bindings) {
       const target = targets.get(dependency);
       if (!target) continue;
-      const link = revisionSnapshotLocation(generationRoot, location);
+      const link = revisionSnapshotLocation(snapshot, location);
       linkRevisionDependency(links, link, target);
     }
 };

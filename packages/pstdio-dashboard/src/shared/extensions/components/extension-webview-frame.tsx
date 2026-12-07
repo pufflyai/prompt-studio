@@ -4,7 +4,7 @@ import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
 import type { WebviewSizing } from "pstdio-extensions/bridge/contract";
 import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import i18n from "@/i18n";
 import { buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -13,6 +13,8 @@ import { useActionError } from "@/shared/components/use-action-error";
 import { getExtensionTranslationContext, resolveLocalizableString } from "@/shared/extensions/extension-localization";
 import { getBridgeWebviewHostEventPublisher } from "../../../workbench/extension-host/bridge/bridge-webview-renderer";
 import { createExtensionWebviewHostCapabilities } from "../../../workbench/extension-host/bridge/extension-webview-host-capabilities";
+import type { WebviewFrameVisibility } from "../../../workbench/extension-host/bridge/wait-for-webview-viewer";
+import { isWorkbenchWebviewReadCommand } from "../../../workbench/extension-host/bridge/webview-command-operations";
 import type { WorkbenchCore, WorkbenchPanelInstance, WorkbenchTerminalController } from "../../../workbench/model";
 import {
   type ExtensionCommandEvent,
@@ -20,7 +22,6 @@ import {
   subscribeToExtensionCommandFeed,
 } from "../extension-webview-broadcast";
 import { createDashboardExtensionWebviewAdapters } from "../extension-webview-capabilities";
-import { subscribeWebviewExtensionEvents } from "../extension-webview-events";
 import { usePausedExtensions } from "../paused-extensions";
 import { useExecuteExtensionCommand, useProjectExtensions } from "../use-project-extensions";
 import { useDashboardQueryScope } from "../use-query-scope";
@@ -81,16 +82,40 @@ const useWebviewLocale = () => {
   }, []);
   return locale;
 };
-export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
-  const identity = props.placement?.placementIdentity;
-  const connection = useWebviewConnection(props.workbench, identity, props.visible);
-  // The mounted surface stays warm while its adapters follow the current viewer generation.
-  return <ActiveExtensionWebviewFrame key={connection.key} {...props} viewerGeneration={connection.generation} />;
+const useWebviewVisibility = (visible = true): WebviewFrameVisibility => {
+  const visibility = useRef({ visible });
+  const [listeners] = useState(() => new Set<() => void>());
+  useLayoutEffect(() => {
+    if (visibility.current.visible === visible) return;
+    visibility.current = { visible };
+    for (const listener of listeners) listener();
+  }, [listeners, visible]);
+  return {
+    isVisible: () => visibility.current.visible,
+    capture: () => {
+      const captured = visibility.current;
+      return () => captured.visible && visibility.current === captured;
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
 };
 
-const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewerGeneration?: number }) => {
+export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
+  const identity = props.placement?.placementIdentity;
+  const connection = useWebviewConnection(props.workbench, identity);
+  // The mounted surface stays warm while its adapters follow the current viewer generation.
+  return <ActiveExtensionWebviewFrame key={connection.key} {...props} />;
+};
+
+const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const owner = getRuntimeCollections();
   const queryScope = useDashboardQueryScope();
+  const visibility = useWebviewVisibility(props.visible);
   const { extensionId, extensionInstanceId, installName, projectId, resource, terminal, title, webview, webviewId } =
     props;
   const { themePreference, themePreferences } = useThemePreference();
@@ -121,7 +146,6 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
     ? parseExtensionWebviewPath(webview.runtimeUrl)?.scope.installedExtensionId
     : undefined;
   useEffect(() => subscribeToExtensionCommandFeed((event) => setLastCommand(event)), []);
-  useEffect(() => subscribeWebviewExtensionEvents(hostEvents, projectId), [hostEvents, projectId]);
 
   if (!webview) return null;
 
@@ -130,9 +154,12 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
     ? resolveLocalizableString(webview.title, extensionId, undefined, owner, projectId)
     : (title ?? "Extension view");
   const translations = getExtensionTranslationContext(extensionId, locale, owner, projectId);
+  const declarations = () => getCachedDashboardExtensionMetadata(projectId, owner);
+  const isBackgroundRead = (commandId: string) => isWorkbenchWebviewReadCommand(commandId, declarations());
   const commandQueries = projectId
     ? createDashboardWebviewCommandQueries({
         runtime: owner,
+        isBackgroundRead,
         queryScope,
         projectId,
         extensionId,
@@ -143,6 +170,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
         resource: resource ?? props.placement?.resource,
         workbench: props.workbench,
         placement: props.placement,
+        frameVisibility: visibility,
         events: hostEvents,
       })
     : undefined;
@@ -171,10 +199,11 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
         placement: props.placement?.placementIdentity,
         resource: resource ?? props.placement?.resource,
         slot: webviewCommandSlot({ projectId, webviewId, slotKind: props.slotKind }),
-        declarations: () => getCachedDashboardExtensionMetadata(projectId, owner),
+        declarations,
+        captureFrameVisibility: visibility.capture,
         clearError,
-        execute: ({ commandId, ...body }, signal) =>
-          executeCommand.mutateAsync({ signal, commandId, body: { ...body, source: "dashboard" } }),
+        execute: ({ commandId, ...body }, signal, canPresent) =>
+          executeCommand.mutateAsync({ signal, commandId, body: { ...body, source: "dashboard" }, canPresent }),
       }),
       streamCommand: projectId
         ? (input, signal) => {
@@ -206,6 +235,8 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
     workbench: props.workbench,
     placement: props.placement,
     textTarget: props.textTarget,
+    frameVisibility: visibility,
+    isBackgroundRead,
     ownedPreferences: createDashboardOwnedPreferences({
       runtime: owner,
       projectId,
@@ -260,11 +291,11 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
     <>
       {errorNotice}
       <BridgedWebviewSurface
+        key={JSON.stringify([view.id, view.webview.runtimeUrl, view.webview.moduleUrl])}
         visible={props.visible}
         workbench={props.workbench}
         sizing={props.sizing}
         loading={props.loading}
-        key={view.id}
         view={view}
         extensionProps={{
           projectId,

@@ -96,7 +96,7 @@ export interface WorkbenchPageLocationController {
   boot(projectId: string): WorkbenchPageNavigationResult;
   switchProject(projectId: string): WorkbenchPageNavigationResult;
   onDidNavigate(listener: (location: PageLocation) => void): { dispose(): void };
-  navigate(target: NavigationTargetPage): WorkbenchPageNavigationResult;
+  navigate(target: NavigationTargetPage, history?: "push" | "replace" | "none"): WorkbenchPageNavigationResult;
   updateParams(patch: Readonly<Record<string, PageParamValue | null>>): PageLocation;
   replay(location: PageLocation): WorkbenchPageNavigationResult;
   /** Update Main's route after selecting a view already in its current tray. */
