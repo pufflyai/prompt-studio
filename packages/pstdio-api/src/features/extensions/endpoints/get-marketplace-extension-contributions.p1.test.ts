@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { packageSha256 } from "pstdio-extensions/distribution";
+import { createRegistryClient, packageSha256 } from "pstdio-extensions/distribution";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 
@@ -54,6 +54,7 @@ test("reads only public JSON for the compatible release and never stages an unin
   const previewHash = packageSha256(new TextEncoder().encode(manifest));
   const requests: string[] = [];
   let servedManifest = manifest;
+  let previewDescriptor: unknown = { schemaVersion: 1, sha256: previewHash };
   registry = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -69,7 +70,7 @@ test("reads only public JSON for the compatible release and never stages an unin
               enginesPstdio: `^${EXTENSION_API_VERSION}`,
               sha256,
               withdrawn: false,
-              preview: { schemaVersion: 1, sha256: previewHash },
+              preview: previewDescriptor,
             },
             { id, version: "2.0.0", enginesPstdio: "^99.0.0", sha256, withdrawn: false },
           ],
@@ -89,6 +90,13 @@ test("reads only public JSON for the compatible release and never stages an unin
   servedManifest = "{}";
   expect((await read()).status).toBe(409);
   expect(install).not.toHaveBeenCalled();
+
+  previewDescriptor = { schemaVersion: 1, sha256: "invalid" };
+  expect((await read()).status).toBe(409);
+  expect(await createRegistryClient(registry.url.origin).latest(id, EXTENSION_API_VERSION)).toMatchObject({
+    id,
+    version,
+  });
 });
 
 test("shows preview unavailable for a legacy source without preparing its code", async () => {

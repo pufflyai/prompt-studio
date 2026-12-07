@@ -24,7 +24,11 @@ const releaseSchema = z.object({
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
   withdrawn: z.boolean(),
   bundles: z.array(extensionReleaseBundleSchema).max(12).optional(),
-  preview: contributionPreviewDescriptorSchema.optional(),
+  // Preview data can fail independently of an otherwise valid executable release.
+  preview: z
+    .unknown()
+    .transform((value) => contributionPreviewDescriptorSchema.safeParse(value).data)
+    .optional(),
 });
 export type RegistryRelease = z.infer<typeof releaseSchema>;
 const sourceSchema = z.object({ registry: z.string().url(), id: identity, version: registryVersionSchema });

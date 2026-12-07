@@ -22,10 +22,12 @@ const prepare = async (root: string, registry: string, output: string) => {
       console.log(`${id}@${manifest.version} is already published.`);
       continue;
     }
-    await verifyPublishedExtension(root, dir, releases);
     const packed = await packExtension(join(root, dir));
-    if (existing && existing.sha256 !== packed.sha256)
-      throw new Error(`The checked-out source no longer matches published ${id}@${manifest.version}.`);
+    if (existing && existing.sha256 !== packed.sha256) {
+      console.log(`Skipping backfill for ${id}@${manifest.version}: the checkout differs from the published package.`);
+      continue;
+    }
+    await verifyPublishedExtension(root, dir, releases);
     const artifacts = await buildRegistryReleaseArtifacts(
       root,
       { ...packed.manifest, bytes: packed.bytes, sha256: packed.sha256 },

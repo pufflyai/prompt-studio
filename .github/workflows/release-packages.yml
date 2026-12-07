@@ -144,7 +144,7 @@ jobs:
       source_sha: ${{ steps.verify.outputs.source_sha || (inputs.channel == 'patch' && inputs.source_sha || (steps.channel.outputs.channel == 'nightly' && github.sha || steps.stable.outputs.commit)) }}
       # Nightly tags are pruned, so nightly builds install core extensions from the main commit.
       extension_ref: ${{ steps.verify.outputs.commit || (steps.channel.outputs.channel == 'nightly' && github.sha || needs.prepare_patch.outputs.tag || steps.stable.outputs.tag) }}
-      runtime_extension_ref: ${{ steps.channel.outputs.channel == 'stable' && inputs.channel != 'patch' && vars.PSTDIO_ENABLE_STABLE_PSX == 'true' && 'psx:https://base.prompt.studio/psx' || '' }}
+      runtime_extension_ref: ${{ steps.channel.outputs.channel == 'stable' && vars.PSTDIO_ENABLE_STABLE_PSX == 'true' && 'psx:https://base.prompt.studio/psx' || '' }}
       targets: ${{ steps.channel.outputs.channel == 'nightly' && '["darwin-arm64","linux-x64"]' || '["darwin-arm64","darwin-x64","linux-x64","win32-x64"]' }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -355,6 +355,9 @@ jobs:
         uses: ./.github/actions/build-release
         env:
           PSTDIO_NATIVE_MAC_CLI: ${{ runner.temp }}/native-mac-cli/pstdio
+      - name: Verify the stable registry catalog before certification
+        if: env.PSTDIO_DEFAULT_EXTENSION_RELEASE_REF != '' && hashFiles('scripts/release/verify-psx-catalog.ts') != ''
+        run: bun scripts/release/verify-psx-catalog.ts "${PSTDIO_DEFAULT_EXTENSION_RELEASE_REF#psx:}"
       - name: Record source and build identity
         id: identity
         env:

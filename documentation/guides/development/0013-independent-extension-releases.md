@@ -55,8 +55,10 @@ prerelease and build-metadata versions before storing them.
 ## Deploy PSX
 
 The release workflow verifies the PSX container alongside the manager and relay
-and publishes it to GHCR. On first publication, make the PSX package public in
-the organization package settings so the pull check can pass. Pin the verified
+and publishes it to GHCR. On first publication the job pushes a verified image
+under `bootstrap` so the PSX package exists. If GHCR creates it private, the
+release stops before npm publication. Make the package public in its settings
+and rerun the release. Pin the verified
 release digest in the production Terraform configuration alongside the manager
 and relay. The module creates a private PSX bucket, database and runtime login,
 routes the service under psx_path, and runs its migration before deployment.
@@ -73,7 +75,7 @@ reads it, and that workflow runs only on main. The token must match deployment
 configuration. Never put it in a manifest, image or URL.
 
 Check the configured HTTPS address at /health and
-/api/pstdio/pstdio-notes/versions. A host uses the registry when
+/api/pstdio/notes/versions. A host uses the registry when
 `PSTDIO_EXTENSION_RELEASE_REF` is `psx:<registry URL>`. After the deployed pilot
 passes, set the repository variable `PSTDIO_ENABLE_STABLE_PSX` to `true` for the
 next normal stable release. This bakes the production registry URL as the runtime
