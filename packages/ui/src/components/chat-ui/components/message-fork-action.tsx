@@ -1,9 +1,10 @@
-import { IconButton } from "@chakra-ui/react";
-import { GitFork } from "lucide-react";
+import { Button } from "@ui-sdk/react/button";
+import { GitFork, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { ActionErrorSlot } from "@/components/primitives/action-error-slot";
 import { AlertMessage } from "@/components/primitives/alert";
 import { Tooltip } from "@/components/primitives/tooltip";
+import "./chat-message-chrome.css";
 
 interface MessageForkActionProps {
   messageId: string;
@@ -30,17 +31,21 @@ export const MessageForkAction = (props: MessageForkActionProps) => {
   return (
     <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", position: "relative" }}>
       <Tooltip content={disabledReason ?? "Fork conversation"}>
-        <IconButton
+        <Button
           aria-label="Fork conversation"
-          aria-disabled={Boolean(disabledReason) || forking}
+          disabled={Boolean(disabledReason)}
+          focusableWhenDisabled
           title={disabledReason}
-          variant="ghost"
-          size="2xs"
-          loading={forking}
+          data-variant="ghost"
+          data-size="2xs"
           onClick={fork}
         >
-          <GitFork size={12} />
-        </IconButton>
+          {forking ? (
+            <LoaderCircle className="pstdio-chat-working-spinner" size={12} aria-hidden />
+          ) : (
+            <GitFork size={12} aria-hidden />
+          )}
+        </Button>
       </Tooltip>
       {error ? (
         <ActionErrorSlot edge="below">

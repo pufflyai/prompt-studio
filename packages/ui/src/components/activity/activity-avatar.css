@@ -1,0 +1,12 @@
+.pstdio-activity-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  overflow: hidden;
+  border-radius: var(--pstdio-radius-pill);
+  font-size: var(--pstdio-font-caption);
+  font-weight: 500;
+}

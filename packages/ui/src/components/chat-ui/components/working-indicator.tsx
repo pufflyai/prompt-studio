@@ -1,5 +1,6 @@
-import { HStack, Spinner, Text } from "@chakra-ui/react";
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
+import "./chat-message-chrome.css";
 
 // Compact, unit-dropping elapsed format: "4s", "48s", "10m 20s", "1h 04m".
 const formatElapsed = (totalSeconds: number) => {
@@ -36,11 +37,9 @@ export const WorkingIndicator = (props: WorkingIndicatorProps) => {
   if (hidden) return null;
 
   return (
-    <HStack role="status" aria-label="Agent working" aria-live="off" gap="2xs" px="xs" py="2xs" flexShrink="0">
-      <Spinner size="xs" color="fg.info" />
-      <Text fontFamily="mono" textStyle="mono/XS" color="fg.muted" letterSpacing="-0.2px">
-        {formatElapsed((now - (startedAt ?? mountedAt)) / 1000)}
-      </Text>
-    </HStack>
+    <div className="pstdio-chat-working" role="status" aria-label="Agent working" aria-live="off">
+      <LoaderCircle className="pstdio-chat-working-spinner" size={12} aria-hidden />
+      <span>{formatElapsed((now - (startedAt ?? mountedAt)) / 1000)}</span>
+    </div>
   );
 };

@@ -1,0 +1,98 @@
+[data-chat-message-action-panel] {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-2xs);
+  min-block-size: 1.5rem;
+}
+
+[data-chat-message-action-panel],
+.pstdio-chat-message-copy {
+  transition: opacity 120ms ease;
+}
+
+[data-chat-message-action-panel][data-reveal-on-interaction],
+.pstdio-chat-message-copy[data-reveal-on-interaction] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+:is([data-chat-message-with-actions], .ai-message__root, [data-scope="ai-message"][data-part="root"]):is(
+    :hover,
+    :focus-within
+  )
+  :is([data-chat-message-action-panel], .pstdio-chat-message-copy)[data-reveal-on-interaction] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pstdio-chat-message-time,
+.pstdio-chat-model-swap {
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-caption);
+}
+
+.pstdio-chat-message-sender {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: var(--pstdio-radius-pill);
+}
+
+.pstdio-chat-message-sender [data-slot="avatar"] {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.pstdio-chat-working {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--pstdio-space-2xs);
+  padding: var(--pstdio-space-2xs) var(--pstdio-space-xs);
+  color: var(--ui-muted-foreground);
+  font: var(--pstdio-font-caption) var(--ui-font-mono);
+  letter-spacing: -0.2px;
+}
+
+.pstdio-chat-working > svg {
+  color: var(--pstdio-fg-info);
+}
+
+.pstdio-chat-working-spinner {
+  animation: pstdio-chat-working-spin 900ms linear infinite;
+}
+
+@keyframes pstdio-chat-working-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-chat-message-action-panel],
+  .pstdio-chat-message-copy {
+    transition: none;
+  }
+
+  .pstdio-chat-working-spinner {
+    animation: none;
+  }
+}
+
+.pstdio-chat-model-swap {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-md);
+  inline-size: 100%;
+  padding-block: var(--pstdio-space-md);
+  text-align: center;
+}
+
+.pstdio-chat-model-swap [data-slot="separator"] {
+  flex: 1;
+  border-block-start: var(--pstdio-border-width) dashed var(--ui-border);
+  background: none;
+}

@@ -1,4 +1,5 @@
-import { Separator, Text } from "@chakra-ui/react";
+import { Separator } from "@ui-sdk/react/separator";
+import "./chat-message-chrome.css";
 
 export interface ModelSwapSeparatorProps {
   fromModel: string;
@@ -9,20 +10,12 @@ export const ModelSwapSeparator = (props: ModelSwapSeparatorProps) => {
   const { fromModel, toModel } = props;
 
   return (
-    <div
-      className="pstdio-row"
-      style={{
-        width: "100%",
-        gap: "var(--pstdio-space-md)",
-        paddingBlock: "var(--pstdio-space-md)",
-        alignItems: "center",
-      }}
-    >
-      <Separator flex="1" variant="dashed" />
-      <Text textStyle="label/XS/regular" color="fg.muted" textAlign="center" flexShrink="0">
+    <div className="pstdio-chat-model-swap">
+      <Separator decorative />
+      <span>
         Model changed from {fromModel} to {toModel}.
-      </Text>
-      <Separator flex="1" variant="dashed" />
+      </span>
+      <Separator decorative />
     </div>
   );
 };
