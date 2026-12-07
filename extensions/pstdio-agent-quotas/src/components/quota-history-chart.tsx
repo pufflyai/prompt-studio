@@ -1,7 +1,7 @@
-import { Chart, chartColor } from "@pstdio/ui/charts";
 import { colorLegend, defineChart, dot, lineY, ruleY, text } from "@tanstack/charts";
 import { focusGroupX } from "@tanstack/charts/focus";
 import { decorative } from "@tanstack/charts/mark/decorative";
+import { Chart } from "@tanstack/charts/react/tooltip";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 
@@ -30,15 +30,27 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
       ? new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
       : date(value);
   const series = ["Usage", "Forecast", "Limit"];
-  const colors = [chartColor("vis.categorical.3"), chartColor("vis.alert.warning"), chartColor("vis.axis")];
-  const muted = chartColor("vis.text.secondary");
+  const foreground = "var(--pstdio-vis-axis, var(--ui-foreground))";
+  const muted = "var(--pstdio-vis-text-secondary, var(--ui-muted-foreground))";
+  const colors = [
+    "var(--pstdio-vis-categorical-3, var(--ui-primary))",
+    "var(--pstdio-vis-alert-warning, var(--pstdio-fg-warning))",
+    foreground,
+  ];
   const labels = [
-    { time: start, label, anchor: "start", offset: -25, fill: chartColor("vis.axis") },
+    { time: start, label, anchor: "start", offset: -25, fill: foreground },
     { time: start, label: leftLabel, anchor: "start", offset: -10, fill: muted },
     { time: end, label: resetLabel, anchor: "end", offset: -10, fill: muted },
   ] as const;
   const definition = defineChart(
     {
+      theme: {
+        foreground,
+        muted,
+        grid: "var(--pstdio-vis-grid, var(--ui-border))",
+        background: "var(--ui-background)",
+        palette: colors,
+      },
       // The plot's top margin holds the labels without covering the data.
       margin: { top: 36 },
       clip: false,
@@ -71,25 +83,27 @@ export const QuotaHistoryChart = (props: QuotaHistoryChartProps) => {
     { keyboard: true, focus: focusGroupX, tooltip: { use: tooltip } },
   );
   return (
-    <Chart
-      definition={definition}
-      height="3xs"
-      ariaLabel={[`${provider} ${label} quota history, percentage used`, leftLabel, resetLabel]
-        .filter(Boolean)
-        .join(", ")}
-      renderTooltipBody={({ primaryPoint }) => {
-        const point = primaryPoint?.datum as Point | undefined;
-        return (
-          point && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
-              <p>{new Date(point.time).toLocaleString()}</p>
-              <p>
-                {primaryPoint?.groupLabel ?? "Usage"}: {Math.round(point.used)}% used
-              </p>
-            </div>
-          )
-        );
-      }}
-    />
+    <div className="quota-chart">
+      <Chart
+        definition={definition}
+        style={{ height: "100%" }}
+        ariaLabel={[`${provider} ${label} quota history, percentage used`, leftLabel, resetLabel]
+          .filter(Boolean)
+          .join(", ")}
+        renderTooltipBody={({ primaryPoint }) => {
+          const point = primaryPoint?.datum as Point | undefined;
+          return (
+            point && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
+                <p>{new Date(point.time).toLocaleString()}</p>
+                <p>
+                  {primaryPoint?.groupLabel ?? "Usage"}: {Math.round(point.used)}% used
+                </p>
+              </div>
+            )
+          );
+        }}
+      />
+    </div>
   );
 };

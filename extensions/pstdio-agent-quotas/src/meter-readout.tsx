@@ -1,4 +1,4 @@
-import { Box, Button, Grid, HStack, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
 import { formatPercent, headlineLimits, providerSeverity, remainingColor } from "./format";
@@ -11,36 +11,28 @@ const ProviderReadout = (props: { provider: ProviderQuotas }) => {
   const { session, weekly } = headlineLimits(provider);
   const observedAt = Date.parse(provider.checkedAt);
   if (provider.status !== "available") {
-    return (
-      <Text textStyle="mono/XS" color="fg.subtle" whiteSpace="nowrap">
-        {`${provider.short} –`}
-      </Text>
-    );
+    return <span data-tone="fg.subtle">{`${provider.short} –`}</span>;
   }
   if (!session && !weekly && provider.limits[0]) {
     const limit = provider.limits[0];
     return (
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)", whiteSpace: "nowrap" }}>
-        <Text textStyle="mono/XS">{provider.short}</Text>
-        <Text textStyle="mono/XS" color={remainingColor(limit, observedAt)}>
-          {formatPercent(limit)}
-        </Text>
-      </div>
+      <span className="quota-meter-reading">
+        <span>{provider.short}</span>
+        <span data-tone={remainingColor(limit, observedAt)}>{formatPercent(limit)}</span>
+      </span>
     );
   }
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)", whiteSpace: "nowrap" }}>
-      <Text textStyle="mono/XS">{provider.short}</Text>
-      <Text textStyle="mono/XS" color={remainingColor(session, observedAt)}>
+    <span className="quota-meter-reading">
+      <span>{provider.short}</span>
+      <span data-tone={remainingColor(session, observedAt)}>
         {t("meter.session", "5h {{percent}}", { percent: formatPercent(session) })}
-      </Text>
-      <Text textStyle="mono/XS" color="fg.subtle">
-        ·
-      </Text>
-      <Text textStyle="mono/XS" color={remainingColor(weekly, observedAt)}>
+      </span>
+      <span data-tone="fg.subtle">·</span>
+      <span data-tone={remainingColor(weekly, observedAt)}>
         {t("meter.weekly", "wk {{percent}}", { percent: formatPercent(weekly) })}
-      </Text>
-    </div>
+      </span>
+    </span>
   );
 };
 
@@ -48,25 +40,12 @@ const Readout = ({ provider, pending }: { provider?: ProviderQuotas; pending?: b
   const t = useT();
   const severity = provider ? providerSeverity(provider) : "ok";
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
-      {provider ? (
-        <ProviderReadout provider={provider} />
-      ) : (
-        <Text textStyle="mono/XS" whiteSpace="nowrap">
-          {pending ? "…" : t("meter.none", "Quotas –")}
-        </Text>
-      )}
+    <span className="quota-meter-values">
+      {provider ? <ProviderReadout provider={provider} /> : <span>{pending ? "…" : t("meter.none", "Quotas –")}</span>}
       {severity !== "ok" && (
-        <span
-          style={{
-            color: severity === "error" ? "var(--pstdio-fg-error)" : "var(--pstdio-fg-warning)",
-            display: "inline-flex",
-          }}
-        >
-          <AlertTriangle size={12} aria-label={t("details.warning", "At risk")} />
-        </span>
+        <AlertTriangle size={12} data-severity={severity} aria-label={t("details.warning", "At risk")} />
       )}
-    </div>
+    </span>
   );
 };
 
@@ -86,50 +65,31 @@ export const MeterReadout = ({ provider, pending }: { provider?: ProviderQuotas;
   const outgoing = transition.outgoing;
   return (
     <Button
-      variant="ghost"
-      size="2xs"
+      className="quota-meter"
+      data-variant="ghost"
+      data-size="2xs"
       tabIndex={-1}
-      h="100dvh"
-      color="fg.muted"
       aria-label={provider ? `${provider.label} · ${hint}` : hint}
       aria-busy={pending || undefined}
     >
-      <Grid position="relative" textStyle="mono/XS" whiteSpace="nowrap">
+      <span className="quota-meter-grid">
         {/* Reserve the full reading and warning slot so the workbench never repositions adjacent items. */}
-        <HStack aria-hidden="true" gridArea="1 / 1" visibility="hidden" gap="xs">
-          <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-xs)" }}>
-            <Box width="8ch" />
-            <p>{t("meter.session", "5h {{percent}}", { percent: "100%" })}</p>
-            <p>·</p>
-            <p>{t("meter.weekly", "wk {{percent}}", { percent: "100%" })}</p>
-          </div>
-          <AlertTriangle size={12} />
-        </HStack>
+        <span className="quota-meter-sizer quota-meter-reading" aria-hidden="true">
+          <span className="quota-meter-sizer-name" />
+          <span>{t("meter.session", "5h {{percent}}", { percent: "100%" })}</span>
+          <span>·</span>
+          <span>{t("meter.weekly", "wk {{percent}}", { percent: "100%" })}</span>
+          <AlertTriangle size={12} aria-hidden />
+        </span>
         {outgoing && (
-          <Box
-            key={outgoing.id}
-            aria-hidden="true"
-            position="absolute"
-            inset="0"
-            display="flex"
-            alignItems="center"
-            pointerEvents="none"
-            animationName="fade-out"
-            animationDuration="fast"
-            animationFillMode="forwards"
-            _motionReduce={{ display: "none" }}
-          >
+          <span key={outgoing.id} className="quota-meter-outgoing" aria-hidden="true">
             <Readout provider={outgoing} />
-          </Box>
+          </span>
         )}
-        <Box
+        <span
           key={`current:${provider?.id ?? ""}`}
-          gridArea="1 / 1"
-          display="flex"
-          alignItems="center"
-          animationName={outgoing ? "fade-in" : undefined}
-          animationDuration="fast"
-          _motionReduce={{ animationName: "none" }}
+          className="quota-meter-current"
+          data-transition={Boolean(outgoing) || undefined}
           onAnimationEnd={(event) => {
             if (event.target === event.currentTarget) {
               setTransition((state) => ({ ...state, outgoing: undefined }));
@@ -137,8 +97,8 @@ export const MeterReadout = ({ provider, pending }: { provider?: ProviderQuotas;
           }}
         >
           <Readout provider={provider} pending={pending} />
-        </Box>
-      </Grid>
+        </span>
+      </span>
     </Button>
   );
 };

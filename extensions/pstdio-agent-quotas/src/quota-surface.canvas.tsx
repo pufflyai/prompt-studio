@@ -1,6 +1,6 @@
-import { Box } from "@chakra-ui/react";
+import "@ui-sdk/core/web.css";
+import "./quota.css";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { QuotaSurface } from "./quota-surface";
 import type { ProviderQuotas } from "./shared";
 
@@ -69,18 +69,16 @@ interface PreviewProps {
 }
 
 const Preview = ({ state }: PreviewProps) => (
-  <ChakraProvider value={psTheme}>
-    <Box w="performance-popover" bg="bg" borderWidth="1px" borderRadius="xs">
-      <QuotaSurface
-        now={now}
-        current={state === "readings" ? providers[1] : undefined}
-        canShowAll={state === "readings"}
-        pending={state === "loading"}
-        providers={{ loading: undefined, empty: [], readings: providers }[state]}
-        onDismissError={() => {}}
-      />
-    </Box>
-  </ChakraProvider>
+  <div className="quota-surface-preview">
+    <QuotaSurface
+      now={now}
+      current={state === "readings" ? providers[1] : undefined}
+      canShowAll={state === "readings"}
+      pending={state === "loading"}
+      providers={{ loading: undefined, empty: [], readings: providers }[state]}
+      onDismissError={() => {}}
+    />
+  </div>
 );
 
 export default { title: "Extensions/Agent Quotas/Quota overview", component: Preview } satisfies CanvasMeta<

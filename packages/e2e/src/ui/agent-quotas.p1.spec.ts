@@ -84,7 +84,7 @@ test("the quota popover refreshes automatically and keeps its expanded list in a
   await expect(claude.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "59");
   await page.setViewportSize({ width: 1024, height: 420 });
   await claude.getByRole("button", { name: "Quota charts for Claude Code" }).scrollIntoViewIfNeeded();
-  const viewport = frame.locator('[data-scope="scroll-area"][data-part="viewport"]');
+  const viewport = frame.locator('[data-slot="scroll-area-viewport"]');
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   expect(
     await viewport.evaluate((element) => {

@@ -1,6 +1,7 @@
-import { Box, Button } from "@chakra-ui/react";
+import "@ui-sdk/core/web.css";
+import "./quota.css";
 import type { CanvasMeta } from "@pstdio/canvas";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { MeterReadout } from "./meter-readout";
 import type { ProviderQuotas } from "./shared";
@@ -21,26 +22,24 @@ const readings = [
 export const SwitchHarness = () => {
   const [provider, setProvider] = useState(readings[0]);
   return (
-    <ChakraProvider value={psTheme}>
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)", alignItems: "start" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md, 0.5rem)" }}>
-          {readings.map((reading) => (
-            <Button
-              key={reading.id}
-              size="xs"
-              variant="outline"
-              aria-pressed={provider === reading}
-              onClick={() => setProvider(reading)}
-            >
-              {reading.label}
-            </Button>
-          ))}
-        </div>
-        <Box h="6" css={{ "& > button": { height: "full" } }}>
-          <MeterReadout provider={provider} />
-        </Box>
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)", alignItems: "start" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md, 0.5rem)" }}>
+        {readings.map((reading) => (
+          <Button
+            key={reading.id}
+            data-size="xs"
+            data-variant="outline"
+            aria-pressed={provider === reading}
+            onClick={() => setProvider(reading)}
+          >
+            {reading.label}
+          </Button>
+        ))}
       </div>
-    </ChakraProvider>
+      <div className="quota-meter-preview">
+        <MeterReadout provider={provider} />
+      </div>
+    </div>
   );
 };
 

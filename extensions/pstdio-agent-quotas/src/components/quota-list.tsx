@@ -1,5 +1,7 @@
-import { Badge, IconButton, Progress, Stack, Text } from "@chakra-ui/react";
-import { EmptyState, Tooltip } from "@pstdio/ui";
+/* biome-ignore-all lint/a11y/noRedundantRoles: Safari preserves list semantics with an explicit role when markers are hidden. */
+import { Button } from "@ui-sdk/react/button";
+import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/react/progress";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { AlertTriangle, ChartLine, Gauge } from "lucide-react";
 import { useId } from "react";
 import { formatPercent, formatResetIn, providerSeverity } from "../format";
@@ -45,24 +47,18 @@ const Limit = (props: { limit: QuotaLimit; provider: ProviderQuotas; detailed: b
         }}
       >
         <div style={{ display: "flex", alignItems: "baseline", gap: "var(--pstdio-space-md)", minWidth: 0 }}>
-          <Text textStyle="label/XS" truncate title={limit.label}>
+          <span className="quota-limit-label" title={limit.label}>
             {limit.label}
-          </Text>
-          <Text textStyle="label/XS" flexShrink="0">
-            {leftLabel}
-          </Text>
+          </span>
+          <span className="quota-limit-count">{leftLabel}</span>
         </div>
-        {resetLabel && (
-          <Text textStyle="label/XS" flexShrink="0">
-            {resetLabel}
-          </Text>
-        )}
+        {resetLabel && <span className="quota-limit-count">{resetLabel}</span>}
       </div>
-      <Progress.Root value={limit.remainingPercent} size="xs">
-        <Progress.Track aria-label={limit.label}>
-          <Progress.Range />
-        </Progress.Track>
-      </Progress.Root>
+      <Progress aria-label={limit.label} value={limit.remainingPercent} className="quota-progress">
+        <ProgressTrack>
+          <ProgressIndicator />
+        </ProgressTrack>
+      </Progress>
     </div>
   );
 };
@@ -82,32 +78,30 @@ const ProviderSection = (props: ProviderSectionProps) => {
   const nameId = useId();
   const available = provider.status === "available" && provider.limits.length > 0;
   return (
-    <Stack as="li" aria-labelledby={nameId} gap="sm" py="md">
+    <li className="quota-provider" aria-labelledby={nameId}>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
         <QuotaIcon name={provider.icon ?? "terminal"} />
-        <Text id={nameId} textStyle="paragraph/M/medium" flex="1">
-          {provider.label}
-        </Text>
+        <h3 id={nameId}>{provider.label}</h3>
         {severity !== "ok" && (
-          <Badge colorPalette={severity === "error" ? "red" : "orange"}>
+          <span className="quota-severity" data-severity={severity}>
             <AlertTriangle size={12} />
             {severity === "error" ? t("details.critical", "Critical") : t("details.warning", "At risk")}
-          </Badge>
+          </span>
         )}
         {available && (
-          <Tooltip
-            content={detailed ? t("details.showOverview", "Overview") : t("details.showDetails", "Detailed view")}
-          >
-            <IconButton
-              size="2xs"
-              variant={detailed ? "subtle" : "ghost"}
+          <Tooltip>
+            <TooltipTrigger
+              render={<Button data-size="2xs" data-variant={detailed ? "subtle" : "ghost"} />}
               aria-label={t("details.toggleCharts", "Quota charts for {{provider}}", { provider: provider.label })}
               aria-pressed={detailed}
               aria-controls={readingsId}
               onClick={() => onToggleDetails(provider.id)}
             >
-              <ChartLine aria-hidden="true" />
-            </IconButton>
+              <ChartLine size={16} aria-hidden />
+            </TooltipTrigger>
+            <TooltipContent>
+              {detailed ? t("details.showOverview", "Overview") : t("details.showDetails", "Detailed view")}
+            </TooltipContent>
           </Tooltip>
         )}
       </div>
@@ -121,11 +115,9 @@ const ProviderSection = (props: ProviderSectionProps) => {
           ))}
         </div>
       ) : (
-        <Text textStyle="paragraph/S/regular" color="fg.muted">
-          {provider.message ?? t("details.noData", "No quota data for this sign-in.")}
-        </Text>
+        <p className="quota-message">{provider.message ?? t("details.noData", "No quota data for this sign-in.")}</p>
       )}
-    </Stack>
+    </li>
   );
 };
 
@@ -133,10 +125,15 @@ export const QuotaList = (props: QuotaListProps) => {
   const { providers, detailedProvider, onToggleDetails, now } = props;
   const t = useT();
   if (!providers.length) {
-    return <EmptyState icon={<Gauge />} title={t("details.noHarness", "No enabled harnesses report quotas")} />;
+    return (
+      <div className="quota-empty">
+        <Gauge aria-hidden />
+        <p>{t("details.noHarness", "No enabled harnesses report quotas")}</p>
+      </div>
+    );
   }
   return (
-    <Stack as="ul" role="list" gap="0" listStyleType="none" m="0" p="0" divideY="1px" divideColor="border.subtle">
+    <ul className="quota-list" role="list">
       {providers.map((provider) => (
         <ProviderSection
           key={provider.id}
@@ -146,6 +143,6 @@ export const QuotaList = (props: QuotaListProps) => {
           now={now}
         />
       ))}
-    </Stack>
+    </ul>
   );
 };

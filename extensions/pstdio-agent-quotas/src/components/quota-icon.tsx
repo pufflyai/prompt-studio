@@ -1,16 +1,15 @@
-import { Icon } from "@chakra-ui/react";
-import { resolveIconComponent } from "@pstdio/ui";
+import { icons } from "lucide-react";
 
-export const QuotaIcon = (props: { name: string; size?: number }) => {
-  const { name, size } = props;
-  const boxSize = size === undefined ? "4" : `${size}px`;
+export const QuotaIcon = ({ name, size = 16 }: { name: string; size?: number }) => {
   if (name.startsWith("data:image/svg+xml;base64,")) {
-    return (
-      <Icon boxSize={boxSize} colorScheme="light" _dark={{ colorScheme: "dark" }} aria-hidden="true" asChild>
-        <img src={name} alt="" />
-      </Icon>
-    );
+    return <img src={name} width={size} height={size} alt="" />;
   }
-  const component = resolveIconComponent(name);
-  return component ? <Icon as={component} boxSize={boxSize} aria-hidden="true" /> : null;
+  const key = name
+    .replace(/Icon$/, "")
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join("");
+  const Icon = Object.hasOwn(icons, key) ? icons[key as keyof typeof icons] : undefined;
+  return Icon ? <Icon size={size} aria-hidden /> : null;
 };

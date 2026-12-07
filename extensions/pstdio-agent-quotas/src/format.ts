@@ -61,7 +61,7 @@ export const limitSeverity = (limit: QuotaLimit, observedAt: number, now = Date.
   return "ok";
 };
 
-/** Chakra semantic color for a limit. */
+/** Presentation tone for a limit. */
 export const remainingColor = (limit: QuotaLimit | undefined, observedAt: number, now = Date.now()) => {
   if (!limit) return "fg.subtle";
   const severity = limitSeverity(limit, observedAt, now);

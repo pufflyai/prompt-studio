@@ -1,5 +1,11 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
-import { ScrollArea } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { QuotaList } from "./components/quota-list";
@@ -47,35 +53,14 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
   const visibleProviders = showAll ? allProviders : quickProviders;
   const reading = showAll ? providers === undefined : !active && pending;
   return (
-    <Box minH={naturalHeight === undefined ? undefined : `${naturalHeight}px`}>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 0,
-          minHeight: 0,
-          maxHeight: "100dvh",
-          overflow: "clip",
-        }}
-      >
-        <div
-          ref={header}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            padding: "var(--pstdio-space-xl)",
-            paddingBottom: "var(--pstdio-space-md)",
-            flexShrink: "0",
-            gap: "var(--pstdio-space-md)",
-          }}
-        >
-          <Text as="h2" textStyle="paragraph/M/medium" flex="1">
-            {t("views.details", "Agent quotas")}
-          </Text>
+    <div style={{ minHeight: naturalHeight }}>
+      <section className="quota-surface" aria-label={t("views.details", "Agent quotas")}>
+        <div ref={header} className="quota-surface-header">
+          <h2>{t("views.details", "Agent quotas")}</h2>
           {(canShowAll || showAll) && (
             <Button
-              size="xs"
-              variant="ghost"
+              data-size="xs"
+              data-variant="ghost"
               aria-controls="quota-readings"
               aria-expanded={showAll}
               onClick={() => {
@@ -88,37 +73,44 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
             </Button>
           )}
         </div>
-        <ScrollArea minH="0" contentRef={content} viewportProps={{ overscrollBehaviorY: "contain" }}>
-          <Stack id="quota-readings" gap="sm" px="md" aria-busy={reading && !error}>
-            {error && (
-              <HStack role="alert" color="fg.error" justify="space-between">
-                <Text textStyle="paragraph/S/regular">{error}</Text>
-                <Button
-                  size="2xs"
-                  variant="ghost"
-                  aria-label={t("details.dismiss", "Dismiss error")}
-                  onClick={onDismissError}
-                >
-                  <X size={14} />
-                </Button>
-              </HStack>
-            )}
-            {reading && !error && (
-              <Text role="status" textStyle="paragraph/S/regular" color="fg.muted" pb="md">
-                {t("details.reading", "Reading quotas…")}
-              </Text>
-            )}
-            {(visibleProviders || (!reading && !error)) && (
-              <QuotaList
-                providers={visibleProviders ?? []}
-                detailedProvider={detailedProvider}
-                onToggleDetails={(id) => setDetailedProvider(detailedProvider === id ? undefined : id)}
-                now={now}
-              />
-            )}
-          </Stack>
+        <ScrollArea className="quota-scroll">
+          <ScrollAreaViewport>
+            <ScrollAreaContent ref={content}>
+              <div id="quota-readings" className="quota-readings" aria-busy={reading && !error}>
+                {error && (
+                  <div role="alert" className="quota-alert">
+                    <p>{error}</p>
+                    <Button
+                      data-size="2xs"
+                      data-variant="ghost"
+                      aria-label={t("details.dismiss", "Dismiss error")}
+                      onClick={onDismissError}
+                    >
+                      <X size={14} />
+                    </Button>
+                  </div>
+                )}
+                {reading && !error && (
+                  <p role="status" className="quota-loading">
+                    {t("details.reading", "Reading quotas…")}
+                  </p>
+                )}
+                {(visibleProviders || (!reading && !error)) && (
+                  <QuotaList
+                    providers={visibleProviders ?? []}
+                    detailedProvider={detailedProvider}
+                    onToggleDetails={(id) => setDetailedProvider(detailedProvider === id ? undefined : id)}
+                    now={now}
+                  />
+                )}
+              </div>
+            </ScrollAreaContent>
+          </ScrollAreaViewport>
+          <ScrollAreaScrollbar orientation="vertical">
+            <ScrollAreaThumb />
+          </ScrollAreaScrollbar>
         </ScrollArea>
-      </div>
-    </Box>
+      </section>
+    </div>
   );
 };

@@ -1,8 +1,8 @@
-import "@pstdio/ui/style.css";
-import { Button, Text } from "@chakra-ui/react";
+import "@ui-sdk/core/web.css";
+import "./quota.css";
 import { createWebviewClient, defineExtensionView, type PropsStore, type WebviewClient } from "@pstdio/sdk/extensions";
 import { useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { Component, type ContextType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./commands";
@@ -43,14 +43,14 @@ class MeterBoundary extends Component<{ children: ReactNode }, { error?: unknown
     const t = this.context;
     return (
       <Button
-        variant="ghost"
-        size="2xs"
+        className="quota-meter"
+        data-variant="ghost"
+        data-size="2xs"
+        data-tone="fg.warning"
         tabIndex={-1}
-        h="100dvh"
-        color="fg.warning"
         aria-label={t("meter.failedLabel", "Agent quotas failed to load")}
       >
-        <Text textStyle="mono/XS">{t("meter.failed", "Quotas !")}</Text>
+        {t("meter.failed", "Quotas !")}
       </Button>
     );
   }
@@ -61,13 +61,11 @@ export default defineExtensionView<StatusProps>({
     const client = createWebviewClient<typeof commands>(context.host);
     const root = createRoot(context.mount);
     root.render(
-      <ChakraProvider value={psTheme}>
-        <QuotaTranslations value={context.t}>
-          <MeterBoundary>
-            <Meter client={client} propsStore={context.propsStore} />
-          </MeterBoundary>
-        </QuotaTranslations>
-      </ChakraProvider>,
+      <QuotaTranslations value={context.t}>
+        <MeterBoundary>
+          <Meter client={client} propsStore={context.propsStore} />
+        </MeterBoundary>
+      </QuotaTranslations>,
     );
     return () => {
       root.unmount();

@@ -1,7 +1,7 @@
-import "@pstdio/ui/style.css";
+import "@ui-sdk/core/web.css";
+import "./quota.css";
 import { createWebviewClient, defineExtensionView, type PropsStore, type WebviewClient } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./commands";
@@ -60,11 +60,9 @@ export default defineExtensionView<StatusProps>({
     // Match the priority of the webview runtime’s default body overflow rules.
     body.style.setProperty("overflow", "clip", "important");
     root.render(
-      <ChakraProvider value={psTheme}>
-        <QuotaTranslations value={context.t}>
-          <QuotaView client={client} propsStore={context.propsStore} />
-        </QuotaTranslations>
-      </ChakraProvider>,
+      <QuotaTranslations value={context.t}>
+        <QuotaView client={client} propsStore={context.propsStore} />
+      </QuotaTranslations>,
     );
     return () => {
       root.unmount();
