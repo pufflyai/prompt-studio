@@ -16,14 +16,18 @@ import {
 } from "./workspace-provider-projection";
 import { findWorkspaceProvider, runWorkspaceProviderOperation } from "./workspace-provider-runtime";
 
-// Keep Git's configuration sources native, including conditional includes and hook policy.
-const workspaceMergeGitEnvironment = () =>
-  Object.fromEntries(
+const workspaceMergeGitEnvironment = () => {
+  // Command-scoped Git configuration can contain credentials. Keep the backing
+  // intact if the provider cannot use the same configuration as the merge.
+  if (Number(process.env.GIT_CONFIG_COUNT ?? "0") !== 0 || process.env.GIT_CONFIG_PARAMETERS)
+    throw new Error("Guarded cleanup requires Git policy from configuration files instead of command-scoped settings.");
+  return Object.fromEntries(
     ["XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM"].flatMap((name) => {
       const value = process.env[name];
       return value === undefined ? [] : [[name, value]];
     }),
   );
+};
 
 const hasHiddenTrackedFiles = async (root: string) => {
   const paths = await gitBytes(root, ["ls-files", "-v", "-z"]);
@@ -115,6 +119,7 @@ export const removeMergedWorktree = async (
   if (!handle || !remove || !handle.provider.removeMergedSource)
     throw new Error("The workspace provider does not support guarded merge cleanup. Update or re-enable the provider.");
 
+  const processEnvironment = workspaceMergeGitEnvironment();
   const removeCheckout = async (authorizeRemoval: WorkspaceProviderMergedCheckoutInput["authorizeRemoval"]) => {
     let authorized = false;
     await runWorkspaceProviderOperation(
@@ -140,7 +145,7 @@ export const removeMergedWorktree = async (
             return state;
           },
         }),
-      { timeoutMs: null, processEnvironment: workspaceMergeGitEnvironment() },
+      { timeoutMs: null, processEnvironment },
     );
     if (!authorized || lstatSync(ownedPath, { throwIfNoEntry: false }))
       throw new Error("The workspace provider did not complete guarded checkout removal.");
