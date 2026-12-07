@@ -25,6 +25,8 @@ export interface ResourceActionMenuProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   triggerDisabled?: boolean;
+  /** Menus on draggable rows wait for a completed pointer click. */
+  openOnClick?: boolean;
 }
 
 const focusMenuHelp = (event: Event | undefined, content: HTMLDivElement | null) => {
@@ -53,6 +55,7 @@ export const SharedResourceMenu = (props: ResourceActionMenuProps & { contextTri
     open: controlledOpen,
     onOpenChange,
     triggerDisabled,
+    openOnClick,
     contextTrigger = false,
   } = props;
   const container = useUiPortalContainer();
@@ -131,7 +134,17 @@ export const SharedResourceMenu = (props: ResourceActionMenuProps & { contextTri
           }}
         />
       ) : (
-        <MenuTrigger render={children} disabled={triggerDisabled} />
+        <MenuTrigger
+          render={children}
+          disabled={triggerDisabled}
+          onPointerDownCapture={
+            openOnClick
+              ? (event) => {
+                  if (event.button === 0 && event.pointerType !== "touch") event.preventDefault();
+                }
+              : undefined
+          }
+        />
       )}
       <MenuContent
         ref={content}

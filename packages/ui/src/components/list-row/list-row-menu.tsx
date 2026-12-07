@@ -37,6 +37,7 @@ export const ListRowMenu = (props: ListRowMenuProps) => {
       open={open}
       onOpenChange={onOpenChange}
       triggerDisabled={disabled}
+      openOnClick
       contentMinWidth="12.5rem"
       positioning={{ placement, gutter: 4 }}
     >
