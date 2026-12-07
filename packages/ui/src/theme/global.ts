@@ -1,7 +1,4 @@
-import { chatMessageRowLayoutCss } from "./chat-message-row-layout";
-
 export const globalCss = {
-  ...chatMessageRowLayoutCss,
   "*::selection": {
     bg: {
       base: "bg.accent-secondary.blue-medium",
@@ -50,11 +47,6 @@ export const globalCss = {
 
   ".sash": {
     zIndex: "docked",
-  },
-
-  "@keyframes message-fade-in": {
-    from: { opacity: 0, transform: "translateY(4px)" },
-    to: { opacity: 1, transform: "translateY(0)" },
   },
 
   "@media (min-width: 2560px)": {

@@ -1,7 +1,7 @@
 import { mock } from "bun:test";
 import assert from "node:assert/strict";
 import type { ParamEditorProps } from "@pstdio/ui/param-editor";
-import { type ComponentProps, createElement } from "react";
+import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import type { PreferenceRegistry } from "../../model/registries/preferences/preference-registry";
 
@@ -16,18 +16,6 @@ const { useParamEditorValues } = (await import(
   new URL("../../../../../ui/src/components/param-editor/param-editor-values.ts", import.meta.url).href
 )) as { useParamEditorValues: ValueHook };
 
-// This fixture runs in a separate Bun process: primitive mocks cannot affect other tests.
-const chakra = await import("@chakra-ui/react");
-mock.module("@chakra-ui/react", () => ({
-  ...chakra,
-  ...Object.fromEntries(
-    ["Button", "HStack", "IconButton", "Stack", "Text"].map((name) => [
-      name,
-      (props: Record<string, unknown>) => createElement(name.endsWith("Button") ? "button" : "div", props),
-    ]),
-  ),
-  ScrollArea: Object.fromEntries(["Root", "Viewport", "Content", "Scrollbar", "Corner"].map((name) => [name, "div"])),
-}));
 let editor: ReturnType<typeof useParamEditorValues>;
 const paramEditor = await import("@pstdio/ui/param-editor");
 mock.module("@pstdio/ui/param-editor", () => ({
@@ -37,7 +25,7 @@ mock.module("@pstdio/ui/param-editor", () => ({
     return null;
   },
 }));
-const { ChakraProvider, psTheme, SettingsActions } = await import("@pstdio/ui");
+const { SettingsActions } = await import("@pstdio/ui");
 const { WorkbenchPreferencesForm } = await import("./preferences-form");
 const { createPreferenceRegistry } = await import("../../model/registries/preferences/preference-registry");
 const { SettingsPageContext } = await import("../../shell/settings/settings-page-context");
@@ -56,9 +44,7 @@ const buttonClick = () => {
 
 const schema = { properties: { size: { type: "number", scope: "user", default: 0 } } } as const;
 const render = (preferences: PreferenceRegistry, mode: "apply" | "live" = "apply") => (
-  <ChakraProvider value={psTheme}>
-    <WorkbenchPreferencesForm preferences={preferences} names={["size"]} mode={mode} />
-  </ChakraProvider>
+  <WorkbenchPreferencesForm preferences={preferences} names={["size"]} mode={mode} />
 );
 const save = (tree: ReactTestRenderer): ComponentProps<typeof SettingsActions> => {
   return tree.root.findByType(SettingsActions).props as ComponentProps<typeof SettingsActions>;

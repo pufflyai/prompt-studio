@@ -1,0 +1,72 @@
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    border-width: 0;
+    border-style: solid;
+    border-color: var(--ui-border);
+  }
+
+  :where(html, body, #root) {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  :where(html, body) {
+    margin: 0;
+    overflow: hidden;
+  }
+
+  body {
+    background: var(--ui-background);
+    color: var(--ui-foreground);
+    font: var(--pstdio-font-normal) var(--ui-font-size) / var(--ui-line-height) var(--ui-font-sans);
+  }
+
+  #root {
+    display: flex;
+  }
+
+  :where(h1, h2, h3, h4, h5, h6, p, pre, address, figure, dl, dd, blockquote, ol, ul) {
+    margin: 0;
+  }
+
+  :where(ol, ul) {
+    padding: 0;
+    list-style: none;
+  }
+
+  :where(button, input, select, textarea) {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+
+  :where(img, svg, video, canvas) {
+    display: block;
+    vertical-align: middle;
+  }
+
+  :where(hr) {
+    border-color: var(--pstdio-border-subtle);
+  }
+}
+
+:root:has([data-window-title-bar]) {
+  --pstdio-toast-top-offset: calc(2.75rem + var(--pstdio-space-md));
+}
+
+@media (min-width: 2560px) {
+  html {
+    font-size: 1.25rem;
+  }
+}
+
+@media (min-width: 3840px) {
+  html {
+    font-size: 1.5rem;
+  }
+}

@@ -1,4 +1,4 @@
-import { ScopedMenu as Menu, Portal, ScrollArea, Switch } from "@pstdio/ui";
+import { ResourceActionMenu, ScrollArea, Switch } from "@pstdio/ui";
 import type {
   AttributeDescriptor,
   AttributeKind,
@@ -66,51 +66,31 @@ interface ColorPickerProps {
   onChange: (color: string) => void;
 }
 
+const ColorDot = ({ color }: { color: string }) => (
+  <Circle
+    aria-hidden="true"
+    size={14}
+    style={{ color: `var(--pstdio-swatch-${color})`, fill: `var(--pstdio-swatch-${color})` }}
+  />
+);
+
 const ColorPicker = (props: ColorPickerProps) => {
   const color = props.value ?? "gray";
 
   return (
-    <Menu.Root>
-      <Menu.Trigger asChild>
-        <SdkButton aria-label="Pick color" data-variant="ghost" data-size="xs">
-          <Circle
-            aria-hidden="true"
-            style={{
-              width: "14px",
-              height: "14px",
-              flexShrink: 0,
-              color: `var(--pstdio-swatch-${color})`,
-              fill: `var(--pstdio-swatch-${color})`,
-            }}
-          />
-        </SdkButton>
-      </Menu.Trigger>
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content minW="140px" bg="bg">
-            {COLOR_PALETTE.map((entry) => (
-              <Menu.Item key={entry} value={entry} onClick={() => props.onChange(entry)}>
-                <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
-                  <Circle
-                    aria-hidden="true"
-                    style={{
-                      width: "14px",
-                      height: "14px",
-                      flexShrink: 0,
-                      color: `var(--pstdio-swatch-${entry})`,
-                      fill: `var(--pstdio-swatch-${entry})`,
-                    }}
-                  />
-                  <p className="dashboard-label-small" style={{ fontWeight: 400 }}>
-                    {entry}
-                  </p>
-                </div>
-              </Menu.Item>
-            ))}
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.Root>
+    <ResourceActionMenu
+      contentMinWidth="140px"
+      actions={COLOR_PALETTE.map((entry) => ({
+        key: entry,
+        label: entry,
+        icon: <ColorDot color={entry} />,
+        onClick: () => props.onChange(entry),
+      }))}
+    >
+      <SdkButton aria-label="Pick color" data-variant="ghost" data-size="xs">
+        <ColorDot color={color} />
+      </SdkButton>
+    </ResourceActionMenu>
   );
 };
 
@@ -123,26 +103,18 @@ const KindMenu = (props: KindMenuProps) => {
   const current = KIND_OPTIONS.find((option) => option.value === props.value);
 
   return (
-    <Menu.Root>
-      <Menu.Trigger asChild>
-        <SdkButton data-size="xs" data-variant="outline">
-          {current?.label ?? props.value}
-        </SdkButton>
-      </Menu.Trigger>
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content minW="180px" bg="bg">
-            {KIND_OPTIONS.map((option) => (
-              <Menu.Item key={option.value} value={option.value} onClick={() => props.onChange(option.value)}>
-                <p className="dashboard-label-small" style={{ fontWeight: 400 }}>
-                  {option.label}
-                </p>
-              </Menu.Item>
-            ))}
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.Root>
+    <ResourceActionMenu
+      contentMinWidth="180px"
+      actions={KIND_OPTIONS.map((option) => ({
+        key: option.value,
+        label: option.label,
+        onClick: () => props.onChange(option.value),
+      }))}
+    >
+      <SdkButton data-size="xs" data-variant="outline">
+        {current?.label ?? props.value}
+      </SdkButton>
+    </ResourceActionMenu>
   );
 };
 

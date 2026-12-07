@@ -1,5 +1,5 @@
 import type { ITheme } from "@xterm/xterm";
-import psTheme from "../../theme/theme";
+import { terminal } from "../../theme/primitives/colors-terminal";
 import type { ThemePreferenceOption } from "../../utils/apply-theme-preference";
 
 /**
@@ -12,7 +12,7 @@ export type TerminalThemeName = "light" | "dark";
 
 const createTerminalTheme = (preset: TerminalThemeName) => {
   // xterm parses color strings itself, so resolve raw token values instead of CSS variables.
-  const color = (name: string) => psTheme.token(`colors.terminal.${preset}.${name}`);
+  const color = (name: keyof (typeof terminal)[TerminalThemeName]) => terminal[preset][name].value;
 
   return {
     background: color("background"),

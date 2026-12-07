@@ -2,7 +2,8 @@ import { DiffEditor, Editor, loader } from "@monaco-editor/react";
 import type * as Monaco from "monaco-editor";
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import type { MonacoThemeData } from "../../theme";
-import psTheme from "../../theme/theme";
+import { blacks } from "../../theme/primitives/colors";
+import { codeEditor } from "../../theme/primitives/colors-code-editor";
 import { useThemePreference } from "../../utils/theme-preference";
 import { type CodeSourcePosition, sourcePositionSelection } from "./source-position";
 
@@ -35,13 +36,13 @@ const darkTheme = {
   rules: [],
   // Monaco parses color strings itself, so resolve raw token values instead of CSS variables.
   colors: {
-    "editor.background": psTheme.token("colors.codeEditor.background"),
-    "editor.foreground": psTheme.token("colors.codeEditor.foreground"),
-    "editor.lineHighlightBackground": psTheme.token("colors.codeEditor.lineHighlightBackground"),
-    "editorCursor.foreground": psTheme.token("colors.codeEditor.cursor"),
-    "editorWhitespace.foreground": psTheme.token("colors.codeEditor.whitespace"),
-    "editorIndentGuide.background": psTheme.token("colors.codeEditor.indentGuide"),
-    "editorIndentGuide.activeBackground": psTheme.token("colors.codeEditor.indentGuideActive"),
+    "editor.background": codeEditor.background.value,
+    "editor.foreground": codeEditor.foreground.value,
+    "editor.lineHighlightBackground": codeEditor.lineHighlightBackground.value,
+    "editorCursor.foreground": codeEditor.cursor.value,
+    "editorWhitespace.foreground": codeEditor.whitespace.value,
+    "editorIndentGuide.background": codeEditor.indentGuide.value,
+    "editorIndentGuide.activeBackground": codeEditor.indentGuideActive.value,
   },
 } satisfies MonacoThemeData;
 
@@ -50,13 +51,13 @@ const lightTheme = {
   inherit: true,
   rules: [],
   colors: {
-    "editor.background": psTheme.token("colors.blacks.50"),
-    "editor.foreground": psTheme.token("colors.blacks.800"),
-    "editor.lineHighlightBackground": psTheme.token("colors.blacks.100"),
-    "editorCursor.foreground": psTheme.token("colors.blacks.600"),
-    "editorWhitespace.foreground": psTheme.token("colors.blacks.300"),
-    "editorIndentGuide.background": psTheme.token("colors.blacks.300"),
-    "editorIndentGuide.activeBackground": psTheme.token("colors.blacks.450"),
+    "editor.background": blacks[50].value,
+    "editor.foreground": blacks[800].value,
+    "editor.lineHighlightBackground": blacks[100].value,
+    "editorCursor.foreground": blacks[600].value,
+    "editorWhitespace.foreground": blacks[300].value,
+    "editorIndentGuide.background": blacks[300].value,
+    "editorIndentGuide.activeBackground": blacks[450].value,
   },
 } satisfies MonacoThemeData;
 

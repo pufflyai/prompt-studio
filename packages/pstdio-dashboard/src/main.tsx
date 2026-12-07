@@ -1,4 +1,5 @@
 import "./react-scan-bootstrap";
+import "./dashboard-reset.css";
 import "@pstdio/ui/style.css";
 
 import { PstdioApiError } from "@pstdio/sdk/client";
