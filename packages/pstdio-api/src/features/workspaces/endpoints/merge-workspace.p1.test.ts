@@ -683,6 +683,29 @@ test("preserves ordinary untracked drafts when repository status hides them", as
   expect(await readFile(draft, "utf8")).toBe("Keep this draft\n");
 });
 
+test("keeps a locked checkout usable when Git refuses removal and allows cleanup retry", async () => {
+  const { repo, workspace } = await newWorkspace("locked-cleanup");
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  await git(repo, ["worktree", "lock", workspace.root_path]);
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+  expect(response.status).toBe(200);
+  const commitSha = await git(repo, ["rev-parse", "HEAD"]);
+  expect(await response.json()).toMatchObject({ commitSha, cleanup: { status: "failed" } });
+  expect((await handle.deps.workspaceService.get(workspace.id))?.provider_state).toBe("ready");
+  expect(await readFile(join(workspace.root_path, "file.txt"), "utf8")).toBe("merge this\n");
+
+  await git(repo, ["worktree", "unlock", workspace.root_path]);
+  const retry = await post(`/workspaces/${workspace.id}/merge`, { cleanupCommit: commitSha });
+
+  expect(retry.status).toBe(200);
+  expect(await retry.json()).toMatchObject({ commitSha, cleanup: { status: "succeeded" } });
+  expect(await git(repo, ["rev-parse", "HEAD"])).toBe(commitSha);
+});
+
 test("retries finalization from a verified receipt after checkout removal interrupts cleanup", async () => {
   const { repo, workspace } = await newWorkspace("interrupted-cleanup");
   await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");

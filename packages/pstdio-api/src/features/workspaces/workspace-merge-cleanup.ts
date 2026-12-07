@@ -27,6 +27,32 @@ const hasHiddenTrackedFiles = async (root: string) => {
     });
 };
 
+const hasIntactCheckout = async (root: string, branchRef: string) => {
+  try {
+    const [top, ref, deleted] = await Promise.all([
+      git(root, ["rev-parse", "--show-toplevel"]),
+      git(root, ["symbolic-ref", "-q", "HEAD"]),
+      git(root, ["diff", "--name-only", "--diff-filter=D", "HEAD"]),
+    ]);
+    return ref === branchRef && !deleted && (await canonicalWorkspacePath(top)) === root;
+  } catch {
+    return false;
+  }
+};
+
+const restoreIntactCheckout = async (
+  deps: WorkspacesRouteDeps,
+  workspace: WorkspaceRecord,
+  root: string,
+  branchRef: string,
+) => {
+  if (!(await hasIntactCheckout(root, branchRef))) return;
+  await deps.workspaceService.updateProviderProjection(workspace.id, {
+    provider_state: "ready",
+    provider_error_json: isMergeCleanupPending(workspace) ? null : workspace.provider_error_json,
+  });
+};
+
 export const removeMergedWorktree = async (
   deps: WorkspacesRouteDeps,
   current: WorkspaceRecord,
@@ -113,15 +139,11 @@ export const removeMergedWorktree = async (
     // Scan after the other callbacks. Git checks tracked and untracked
     // changes again as part of its non-forced removal.
     await checkWorkspace();
+    await removeWorktree();
   } catch (error) {
-    if (!pending)
-      await deps.workspaceService.updateProviderProjection(current.id, {
-        provider_state: current.provider_state,
-        provider_error_json: current.provider_error_json,
-      });
+    await restoreIntactCheckout(deps, current, ownedPath, branchRef);
     throw error;
   }
-  await removeWorktree();
   return true;
 };
 
