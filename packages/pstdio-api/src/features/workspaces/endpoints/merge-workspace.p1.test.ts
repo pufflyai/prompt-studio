@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -394,23 +395,27 @@ test("uses the current target branch's Git merge options", async () => {
   expect(await readFile(join(repo, "other.txt"), "utf8")).toBe("workspace contribution\n");
 });
 
-test("refuses to overwrite the target checkout's ignored content", async () => {
-  const { repo, workspace } = await newWorkspace("target-ignored");
-  await git(repo, ["config", "core.ignorecase", "true"]);
-  await writeFile(join(repo, ".gitignore"), "Private.txt\n");
+test.each([
+  ["Private.txt", "private.txt"],
+  ["ς.local", "σ.local"],
+  [" note.local", " note.local"],
+])("refuses to overwrite ignored target content at %s", async (localPath, alternateSpelling) => {
+  const { repo, workspace } = await newWorkspace(`target-ignored-${localPath}`);
+  await writeFile(join(repo, ".gitignore"), `${localPath}\n`);
   await git(repo, ["add", ".gitignore"]);
   await git(repo, ["commit", "-m", "Ignore a local file"]);
   const before = await git(repo, ["rev-parse", "HEAD"]);
-  await writeFile(join(repo, "Private.txt"), "Keep this local file");
-  await writeFile(join(workspace.root_path, "private.txt"), "Workspace candidate");
-  await git(workspace.root_path, ["add", "-f", "private.txt"]);
+  await writeFile(join(repo, localPath), "Keep this local file");
+  const sourcePath = existsSync(join(repo, alternateSpelling)) ? alternateSpelling : localPath;
+  await writeFile(join(workspace.root_path, sourcePath), "Workspace candidate");
+  await git(workspace.root_path, ["add", "-f", sourcePath]);
   await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
 
   const response = await post(`/workspaces/${workspace.id}/merge`, {});
 
   expect(response.status).toBe(409);
   expect(await git(repo, ["rev-parse", "HEAD"])).toBe(before);
-  expect(await readFile(join(repo, "Private.txt"), "utf8")).toBe("Keep this local file");
+  expect(await readFile(join(repo, localPath), "utf8")).toBe("Keep this local file");
 });
 
 test("fences source deletion against a concurrent target ref update", async () => {

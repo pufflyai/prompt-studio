@@ -1,5 +1,5 @@
 import { join, relative } from "node:path";
-import { git } from "pstdio-wt";
+import { git, gitBytes } from "pstdio-wt";
 import { cancelWorkspaceSessions } from "./cancel-workspace-sessions";
 import type { WorkspacesRouteDeps } from "./deps";
 import { isGeneratedWorkspaceConfig } from "./workspace-config";
@@ -41,7 +41,9 @@ export const removeMergedWorktree = async (
   const rootPath = current.root_path;
   const checkWorkspace = async () => {
     if (await git(ownedPath, ["status", "--porcelain"])) throw new Error("The workspace has uncommitted changes.");
-    const ignored = await git(ownedPath, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"]);
+    const ignored = (
+      await gitBytes(ownedPath, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"])
+    ).toString();
     if (ignored) {
       const expected = join(relative(ownedPath, rootPath), ".pstdio", "config.json").replaceAll("\\", "/");
       const projectDir = (await deps.workspaceService.getDefault(current.project_id))?.root_path;
