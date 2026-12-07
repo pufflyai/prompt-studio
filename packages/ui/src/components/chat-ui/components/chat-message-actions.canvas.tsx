@@ -4,11 +4,13 @@ import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
 import type { SessionMessage } from "./message-types";
 
+const exampleTime = Date.now();
+
 const completedTurnMessages: SessionMessage[] = [
   {
     id: "completed-user-1",
     role: "user",
-    createdAt: Date.UTC(2026, 7, 6, 12),
+    createdAt: exampleTime - 10 * 60_000,
     parts: [{ type: "text", text: "Make the change." }],
   },
   {
@@ -32,7 +34,7 @@ const completedTurnMessages: SessionMessage[] = [
   {
     id: "completed-user-2",
     role: "user",
-    createdAt: Date.UTC(2026, 7, 6, 12, 4),
+    createdAt: exampleTime,
     parts: [{ type: "text", text: "Thanks." }],
   },
 ];

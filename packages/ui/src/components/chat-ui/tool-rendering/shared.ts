@@ -1,7 +1,8 @@
-import type { ToolPart } from "../components/message-types";
+import { getToolPartStatus, type ToolPart } from "../components/message-types";
 import type { Block, TitleSegment } from "../components/timeline";
 import { basenameSafe, buildDiffTitleSegments, buildFileDiffPreviews, extractDiffFilePaths } from "../utils/diff";
-import { toolTypeToIconName } from "../utils/get-icon";
+import { getToolPresentation, toolTypeToIconName } from "../utils/get-icon";
+import { normalizeToolName } from "../utils/tool-name";
 
 const TOOL_LABELS: Record<string, string> = {
   apply_patch: "Apply patch",
@@ -12,12 +13,10 @@ const TOOL_LABELS: Record<string, string> = {
   read: "Read file",
   skill: "Load skill",
   todowrite: "Update todos",
+  todo_write: "Update todos",
 };
 
 const STATE_LABELS: Record<string, string> = {
-  error: "failed",
-  "output-error": "failed",
-  input_streaming: "running",
   running: "running",
   completed: "completed",
   failed: "failed",
@@ -32,8 +31,6 @@ export type ApplyPatchMetadataFile = {
   after?: string;
 };
 
-export const normalizeToolType = (value: string) => value.replace(/^tool-/, "").toLowerCase();
-
 const toTitleCase = (value: string) => {
   return value
     .split(" ")
@@ -42,27 +39,24 @@ const toTitleCase = (value: string) => {
     .join(" ");
 };
 
-export const getToolType = (invocation: ToolPart) => normalizeToolType(invocation.tool ?? "tool");
-
 export const getToolLabel = (value: string) => {
-  const normalized = normalizeToolType(value);
-  return TOOL_LABELS[normalized] ?? toTitleCase(normalized.replace(/_/g, " "));
+  const normalized = normalizeToolName(value);
+  return getToolPresentation(value)?.label ?? TOOL_LABELS[normalized] ?? toTitleCase(normalized.replace(/_/g, " "));
 };
 
 export const getStateLabel = (invocation: ToolPart) => {
-  const state = invocation.state?.status ?? invocation.status;
+  const state = getToolPartStatus(invocation);
   if (!state || typeof state !== "string") return null;
 
   const normalized = state.replace(/-/g, "_");
-  if (STATE_LABELS[normalized]) return STATE_LABELS[normalized];
+  if (state === "pending" && getToolPresentation(invocation.tool ?? "")) return "running";
+  const label = STATE_LABELS[state] ?? STATE_LABELS[normalized];
+  if (label) return label;
   if (normalized.includes("stream")) return "running";
   return null;
 };
 
-export const isErrorState = (invocation: ToolPart) => {
-  const state = invocation.state?.status ?? invocation.status;
-  return state === "error" || state === "output-error" || state === "failed";
-};
+export const isErrorState = (invocation: ToolPart) => getToolPartStatus(invocation) === "failed";
 
 export const buildIndicator = (invocation: ToolPart) => {
   if (isErrorState(invocation)) {
@@ -71,7 +65,7 @@ export const buildIndicator = (invocation: ToolPart) => {
 
   return {
     type: "icon",
-    icon: toolTypeToIconName(getToolType(invocation)),
+    icon: toolTypeToIconName(invocation.tool),
   } as const;
 };
 

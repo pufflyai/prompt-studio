@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { buildChatMessageRows, getChatStickyRowIndex, hasChatRowGap } from "./chat-message-rows";
 import type { SessionMessage } from "./message-types";
+import { getToolGroupLabel } from "./tool-invocation-parts";
 
 const message = (id: string, role: SessionMessage["role"] = "assistant"): SessionMessage => ({
   id,
@@ -152,4 +153,34 @@ test("preserves existing virtual rows when streaming past part boundaries", () =
     buildChatMessageRows([{ ...message("reply"), parts: parts.slice(0, count) }], [], true).map((row) => row.key);
   expect(keys(5).slice(0, 1)).toEqual(keys(4));
   expect(keys(9).slice(0, 2)).toEqual(keys(8));
+});
+
+test("keeps consecutive tool calls together across virtual row boundaries", () => {
+  const tools = Array.from({ length: 10 }, (_, index) => ({
+    type: "tool" as const,
+    tool: "shell",
+    callId: `call-${index}`,
+  }));
+  const reply: SessionMessage = {
+    ...message("reply"),
+    parts: [
+      { type: "text", text: "I’ll look at the project." },
+      ...tools,
+      { type: "text", text: "Here’s what I found." },
+    ],
+  };
+  const rows = buildChatMessageRows([], [{ userMessage: message("user", "user"), responses: [reply] }]);
+  const responses = rows.filter((row) => row.type === "response");
+  const slices = responses.map((row) => row.message.parts.slice(row.partRange?.start, row.partRange?.end));
+  expect(slices[0].filter((part) => part.type === "tool")).toEqual(tools);
+  expect(slices[1]).toEqual([reply.parts.at(-1)!]);
+  expect(responses[1].showAssistantActions).toBe(true);
+});
+
+test("describes completed commands and mixed tool activity as a group", () => {
+  const command = { type: "tool", tool: "shell", status: "completed" } as const;
+  expect(getToolGroupLabel([command, command])).toBe("Ran 2 commands");
+  expect(getToolGroupLabel([command, { type: "tool", tool: "clock.sleep", status: "pending" }])).toBe(
+    "Running 2 tools…",
+  );
 });

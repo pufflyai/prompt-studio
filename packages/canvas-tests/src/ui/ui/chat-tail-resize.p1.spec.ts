@@ -38,7 +38,7 @@ test("chat follows a resizing stream and respects deliberate history reading", a
         (element as HTMLButtonElement).click();
         await new Promise(requestAnimationFrame);
       });
-      await expect(preview.getByRole("status")).toHaveText(`Responses: ${index}`);
+      await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText(`Responses: ${index}`);
     }
   };
   await resize.click();
@@ -51,7 +51,7 @@ test("chat follows a resizing stream and respects deliberate history reading", a
   await expect(latest).toBeVisible();
   const readingTop = await viewport.evaluate((element) => element.scrollTop);
   await append.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 31");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 31");
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
   await expect(latest).toBeVisible();
 
@@ -88,7 +88,7 @@ test("chat follows batched responses and preserves history through row remeasure
   await viewport.press("PageUp");
   await resize.click();
   await batch.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 58");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await expect(latest).toBeVisible();
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
   await latest.click();
@@ -130,8 +130,9 @@ test("chat measures against a live follow lock after stopping and returning near
   );
   await resize.click();
   await batch.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 58");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await expect(latest).toBeVisible();
+  await expect(viewport.getByRole("separator", { name: "New messages" }).locator("..")).toContainText("Step 31.");
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
   await latest.click();
   await expect(preview.getByText(/^Step 58\./)).toBeInViewport();
@@ -201,7 +202,7 @@ test("chat preserves stopped following at the tail across hidden arrivals", asyn
   const readingTop = await viewport.evaluate((element) => element.scrollTop);
   await preview.getByRole("button", { name: "Hide conversation" }).click();
   await batch.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 58");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await preview.getByRole("button", { name: "Show conversation" }).click();
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
@@ -231,7 +232,7 @@ test("chat stays stopped after a hidden round trip without arrivals", async ({ p
     () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   );
   await batch.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 58");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
 });
@@ -305,7 +306,7 @@ test("chat stays stopped when a visible content shrink brings the tail near the 
     return element.scrollTop;
   });
   await batch.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 58");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
   await expect(latest).toBeVisible();
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
