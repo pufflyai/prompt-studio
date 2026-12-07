@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { PointerEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { MermaidZoomControls } from "./mermaid-toolbar";
@@ -76,14 +75,10 @@ export const MermaidSvgView = (props: MermaidSvgViewProps) => {
   }, [canPan]);
 
   return (
-    <Box
+    <div
       data-testid="mermaid-diagram-surface"
-      position="relative"
-      minHeight={minHeight}
-      maxHeight={maxHeight}
-      overflow="hidden"
-      cursor={cursor}
-      touchAction={canPan ? "none" : "auto"}
+      className="pstdio-mermaid-surface"
+      style={{ minHeight, maxHeight, cursor, touchAction: canPan ? "none" : "auto" }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -91,30 +86,16 @@ export const MermaidSvgView = (props: MermaidSvgViewProps) => {
         setIsPanning(false);
       }}
     >
-      <Box
+      <div
         data-testid="mermaid-diagram-transform"
         data-pan-enabled={canPan ? "true" : "false"}
-        width="100%"
-        maxHeight={maxHeight}
-        textAlign="center"
-        transform={`translate3d(${offset.x}px, ${offset.y}px, 0) scale(${zoom})`}
-        transformOrigin="top left"
-        cursor={cursor}
-        css={{
-          "& img": {
-            display: "inline-block",
-            width: "auto",
-            maxWidth: "100%",
-            maxHeight,
-            height: "auto",
-            userSelect: "none",
-          },
-        }}
+        className="pstdio-mermaid-transform"
+        style={{ maxHeight, transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${zoom})`, cursor }}
       >
-        <img alt="Mermaid diagram" draggable={false} src={createSvgDataUrl(svg)} />
-      </Box>
+        <img alt="Mermaid diagram" draggable={false} src={createSvgDataUrl(svg)} style={{ maxHeight }} />
+      </div>
       {overlayActions}
       <MermaidZoomControls zoom={zoom} onZoomChange={onZoomChange} />
-    </Box>
+    </div>
   );
 };

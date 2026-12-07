@@ -1,4 +1,4 @@
-import { Icon, IconButton, Stack } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { Maximize2, Minus, Pencil, Plus } from "lucide-react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { MERMAID_MAX_ZOOM, MERMAID_MIN_ZOOM, zoomIn, zoomOut } from "./mermaid-zoom";
@@ -18,31 +18,30 @@ export const MermaidInlineToolbar = (props: MermaidInlineToolbarProps) => {
   const { isEditable, onRequestEdit, onOpenFullscreen } = props;
 
   return (
-    <Stack
+    <div
       data-testid="mermaid-inline-toolbar"
-      direction="row"
-      justify="flex-end"
-      align="center"
-      gap="xs"
-      position="absolute"
-      top="sm"
-      right="sm"
-      zIndex="1"
+      className="pstdio-mermaid-inline-toolbar"
       onPointerDown={(event) => event.stopPropagation()}
     >
       {isEditable && onRequestEdit ? (
         <Tooltip content="Edit source">
-          <IconButton aria-label="Edit" size="xs" variant="subtle" onClick={onRequestEdit}>
-            <Icon as={Pencil} boxSize="14px" />
-          </IconButton>
+          <Button aria-label="Edit" data-size="xs" data-variant="secondary" data-icon="true" onClick={onRequestEdit}>
+            <Pencil size={14} aria-hidden />
+          </Button>
         </Tooltip>
       ) : null}
       <Tooltip content="Open diagram">
-        <IconButton aria-label="Open diagram" size="xs" variant="subtle" onClick={onOpenFullscreen}>
-          <Icon as={Maximize2} boxSize="14px" />
-        </IconButton>
+        <Button
+          aria-label="Open diagram"
+          data-size="xs"
+          data-variant="secondary"
+          data-icon="true"
+          onClick={onOpenFullscreen}
+        >
+          <Maximize2 size={14} aria-hidden />
+        </Button>
       </Tooltip>
-    </Stack>
+    </div>
   );
 };
 
@@ -50,37 +49,35 @@ export const MermaidZoomControls = (props: MermaidZoomControlsProps) => {
   const { zoom, onZoomChange } = props;
 
   return (
-    <Stack
+    <div
       data-testid="mermaid-zoom-controls"
-      gap="2xs"
-      position="absolute"
-      right="sm"
-      bottom="sm"
-      zIndex="1"
+      className="pstdio-mermaid-zoom-controls"
       onPointerDown={(event) => event.stopPropagation()}
     >
       <Tooltip content="Zoom in">
-        <IconButton
+        <Button
           aria-label="Zoom in"
-          size="xs"
-          variant="subtle"
+          data-size="xs"
+          data-variant="secondary"
+          data-icon="true"
           onClick={() => onZoomChange(zoomIn(zoom))}
           disabled={zoom >= MERMAID_MAX_ZOOM}
         >
-          <Icon as={Plus} boxSize="14px" />
-        </IconButton>
+          <Plus size={14} aria-hidden />
+        </Button>
       </Tooltip>
       <Tooltip content="Zoom out">
-        <IconButton
+        <Button
           aria-label="Zoom out"
-          size="xs"
-          variant="subtle"
+          data-size="xs"
+          data-variant="secondary"
+          data-icon="true"
           onClick={() => onZoomChange(zoomOut(zoom))}
           disabled={zoom <= MERMAID_MIN_ZOOM}
         >
-          <Icon as={Minus} boxSize="14px" />
-        </IconButton>
+          <Minus size={14} aria-hidden />
+        </Button>
       </Tooltip>
-    </Stack>
+    </div>
   );
 };

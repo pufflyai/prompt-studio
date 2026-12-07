@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { downloadMermaidPng } from "./download-png";
@@ -7,6 +6,7 @@ import { MermaidFullscreen } from "./mermaid-fullscreen";
 import { MermaidSvgView } from "./mermaid-svg-view";
 import { MermaidInlineToolbar } from "./mermaid-toolbar";
 import { useMermaidRender } from "./use-mermaid-render";
+import "./mermaid-renderer.css";
 
 export interface MermaidRendererProps {
   code: string;
@@ -45,21 +45,21 @@ const MermaidPreviewContent = (props: MermaidPreviewContentProps) => {
 
   if (isRendering) {
     return (
-      <Box position="relative" minHeight={minHeight ?? "220px"} maxHeight={maxHeight} overflow="hidden">
-        <Text color="fg.muted" textStyle="paragraph/S/regular">
+      <div className="pstdio-mermaid-surface" style={{ minHeight: minHeight ?? "220px", maxHeight }}>
+        <p className="pstdio-mermaid-rendering" role="status">
           Rendering diagram...
-        </Text>
+        </p>
         {overlayActions}
-      </Box>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <Box position="relative" minHeight={minHeight ?? "220px"} maxHeight={maxHeight} overflow="hidden">
+      <div className="pstdio-mermaid-surface" style={{ minHeight: minHeight ?? "220px", maxHeight }}>
         <MermaidErrorState code={code} error={error} />
         {overlayActions}
-      </Box>
+      </div>
     );
   }
 

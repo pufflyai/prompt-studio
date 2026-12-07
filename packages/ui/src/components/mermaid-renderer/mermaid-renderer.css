@@ -1,0 +1,69 @@
+.pstdio-mermaid-surface {
+  position: relative;
+  overflow: hidden;
+}
+
+.pstdio-mermaid-rendering {
+  margin: 0;
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-label);
+}
+
+.pstdio-mermaid-transform {
+  inline-size: 100%;
+  text-align: center;
+  transform-origin: top left;
+}
+
+.pstdio-mermaid-transform img {
+  display: inline-block;
+  inline-size: auto;
+  max-inline-size: 100%;
+  block-size: auto;
+  user-select: none;
+}
+
+.pstdio-mermaid-inline-toolbar,
+.pstdio-mermaid-zoom-controls {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: var(--pstdio-space-md);
+  display: flex;
+}
+
+.pstdio-mermaid-inline-toolbar {
+  inset-block-start: var(--pstdio-space-md);
+  justify-content: end;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+}
+
+.pstdio-mermaid-zoom-controls {
+  inset-block-end: var(--pstdio-space-md);
+  flex-direction: column;
+  gap: var(--pstdio-space-2xs);
+}
+
+.pstdio-mermaid-error {
+  padding: var(--pstdio-space-md);
+  border-radius: var(--ui-radius);
+  background: var(--pstdio-widget-background, var(--ui-background));
+  font-size: var(--pstdio-font-label);
+}
+
+.pstdio-mermaid-error-title {
+  margin: 0;
+  color: var(--pstdio-fg-error);
+  font-weight: 500;
+}
+
+.pstdio-mermaid-error-details {
+  margin: var(--pstdio-space-2xs) 0 0;
+  color: var(--ui-muted-foreground);
+  white-space: pre-wrap;
+}
+
+.pstdio-mermaid-error pre {
+  margin: 0;
+  font-family: var(--ui-font-mono);
+}
