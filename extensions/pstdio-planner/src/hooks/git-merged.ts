@@ -1,7 +1,7 @@
 import { defineHook, gitEvents, type MergePayload } from "@pstdio/sdk/extensions";
 import { mergedSourceCommit, recordAttemptMerge } from "../data/attempt-merges";
 import { markTicketsDone } from "../data/mark-tickets-done";
-import { withWriteGuard } from "../data/write-guard";
+import { withQueuedWriteGuard } from "../data/write-guard";
 
 export const MERGE_COMPLETION_RECEIPTS = "planner-merge-completions";
 
@@ -36,7 +36,9 @@ export const gitMergedHook = defineHook({
       if (receiptId) await receipts.put(receiptId, { state: "applied" });
     };
     if (source && workspaceId)
-      await withWriteGuard(ctx, "attempt-launch", () => withWriteGuard(ctx, `attempt:${workspaceId}`, applyMerge));
+      await withQueuedWriteGuard(ctx, "attempt-launch", () =>
+        withQueuedWriteGuard(ctx, `attempt:${workspaceId}`, applyMerge),
+      );
     else await applyMerge();
   },
 });

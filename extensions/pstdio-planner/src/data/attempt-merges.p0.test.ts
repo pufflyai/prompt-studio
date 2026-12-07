@@ -4,6 +4,7 @@ import { stackSubmissionFixture } from "../commands/stack-submission.fixture";
 import { gitMergedHook, MERGE_COMPLETION_RECEIPTS } from "../hooks/git-merged";
 import { attemptEventsCollection, attemptSelectionsCollection, putAttempt } from "./attempt-storage";
 import { ticketsCollection } from "./collections";
+import { withWriteGuard } from "./write-guard";
 
 test("a recorded squash merge satisfies code dependencies only in targets containing it", async () => {
   const f = await stackSubmissionFixture();
@@ -50,6 +51,54 @@ test("a recorded squash merge satisfies code dependencies only in targets contai
       baseHeadSha: parentHead,
     });
   } finally {
+    await f.cleanup();
+  }
+});
+
+test.each(["attempt-launch", "workspace"])("verified merge delivery waits for the %s guard", async (busyGuard) => {
+  const f = await stackSubmissionFixture();
+  const release = Promise.withResolvers<void>();
+  try {
+    const source = await f.commit("source.txt");
+    await putAttempt(f.storage, {
+      ...f.attempt,
+      revisions: [
+        {
+          revision: 1,
+          baseSha: f.base,
+          headSha: source,
+          changeRequestReportId: "merge-report",
+          submittedAt: new Date().toISOString(),
+          submittedBy: { type: "agent", id: "owner", displayName: "Owner" },
+          reviews: [],
+        },
+      ],
+    });
+    const guard = busyGuard === "workspace" ? `attempt:${f.attempt.workspaceId}` : busyGuard;
+    const busy = withWriteGuard(f.ctx, guard, () => release.promise);
+    const event = {
+      projectId: f.ctx.projectId,
+      commitSha: f.base,
+      sourceCommitSha: source,
+      workspace: { id: f.attempt.workspaceId, anchors_json: [{ type: "ticket", id: "Child" }] } as never,
+    };
+    const delivered = Promise.resolve(gitMergedHook.run(f.ctx as never, event)).then(
+      () => true,
+      () => false,
+    );
+    try {
+      expect(await Promise.race([delivered, Bun.sleep(0).then(() => "waiting")])).toBe("waiting");
+      expect(await attemptEventsCollection(f.storage).list()).toEqual([]);
+    } finally {
+      release.resolve();
+      await busy;
+    }
+    expect(await delivered).toBe(true);
+    expect(await attemptEventsCollection(f.storage).list()).toContainEqual(
+      expect.objectContaining({ type: "attempt_merged", commitSha: f.base, metadata: { headSha: source } }),
+    );
+  } finally {
+    release.resolve();
     await f.cleanup();
   }
 });
