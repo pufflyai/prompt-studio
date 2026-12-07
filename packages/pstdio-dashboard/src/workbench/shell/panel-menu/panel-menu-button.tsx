@@ -1,5 +1,7 @@
-import { PANEL_HEADER_CONTROL_SIZE, ScopedPopover as Popover, Portal, ResourceContextMenu, Tooltip } from "@pstdio/ui";
+import { PANEL_HEADER_CONTROL_SIZE, ResourceContextMenu, Tooltip, useUiPortalContainer, useUiScope } from "@pstdio/ui";
 import { Button } from "@ui-sdk/react/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+import { type CSSProperties, useMemo } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { openOwnedViewMenu, selectViewMenuPlacement } from "../../model/controllers/panel-menus/open-view-menu";
 import { useMenuHeaderSettings } from "../header/use-menu-header-settings";
@@ -9,6 +11,7 @@ import { useFloatingMenu } from "./floating-menu-context";
 import { type PanelMenuEntry, resolvePanelMenuEntries } from "./panel-menu-entries";
 import { WorkbenchPanelMenuSlot } from "./panel-menu-hosts";
 import type { WorkbenchPanelMenuView } from "./use-panel-menu";
+import "./panel-menu-button.css";
 
 export const WorkbenchPanelMenuButton = (props: {
   workbench: WorkbenchCore;
@@ -20,6 +23,17 @@ export const WorkbenchPanelMenuButton = (props: {
   const owner = useWorkbenchActivePanel(workbench, panel);
   const { configure } = useMenuHeaderSettings(workbench, owner);
   const floatingMenu = useFloatingMenu();
+  const container = useUiPortalContainer();
+  const active = useUiScope()?.active ?? true;
+  const anchor = useMemo(
+    () => ({
+      getBoundingClientRect: () => {
+        const rect = floatingMenu.bounds.current?.getBoundingClientRect();
+        return DOMRect.fromRect(rect ? { x: rect.x, y: rect.y, width: rect.width, height: 0 } : {});
+      },
+    }),
+    [floatingMenu.bounds],
+  );
   const activity = workbench.viewMenus.getViewMenu(entry.id)?.purpose === "activity";
   const maxWidth = activity ? 480 : 320;
   const width = floatingMenu.size.width || maxWidth;
@@ -47,6 +61,7 @@ export const WorkbenchPanelMenuButton = (props: {
     for (const peer of closing) floatingMenu.setOpen(peer.placement.widgetId, false);
     if (nextOpen) selectViewMenuPlacement(workbench, entry.placement.widgetId);
   };
+  const visible = active && open;
   const sameSide = resolvePanelMenuEntries(workbench, panel).filter((candidate) => candidate.region === entry.region);
   const label = `${open ? "Close" : "Open"} ${view.label}${sameSide.length > 1 ? `: ${entry.title}` : ""}`;
   const icon = <WorkbenchIcon name={entry.icon} size={14} />;
@@ -94,70 +109,61 @@ export const WorkbenchPanelMenuButton = (props: {
         {view.canAttach ? (
           button
         ) : (
-          <Popover.Root
-            ids={{ trigger: triggerProps.id }}
-            open={open}
-            onOpenChange={({ open }) => select(open)}
-            closeOnInteractOutside={false}
-            lazyMount={false}
-            unmountOnExit={false}
-            positioning={{
-              placement: entry.side === "left" ? "bottom-start" : "bottom-end",
-              getAnchorRect: () => {
-                const rect = floatingMenu.bounds.current?.getBoundingClientRect();
-                return rect ? { x: rect.x, y: rect.y, width: rect.width, height: 0 } : null;
-              },
-              offset: { mainAxis: 0 },
-              flip: false,
-              slide: false,
-              overflowPadding: 0,
+          <Popover
+            container={container}
+            open={visible}
+            onOpenChange={(next) => {
+              if (active) select(next);
+            }}
+            dismissible={false}
+            onDismissAttempt={(details) => {
+              if (active && details.reason === "escape-key") select(false);
             }}
           >
-            <Tooltip content={entry.title} ids={{ trigger: triggerProps.id }}>
-              <Popover.Trigger asChild>
-                <Button
-                  data-dashboard-icon-button=""
-                  {...triggerProps}
-                  data-size={PANEL_HEADER_CONTROL_SIZE}
-                  data-variant="ghost"
-                >
-                  {icon}
-                </Button>
-              </Popover.Trigger>
+            <Tooltip content={entry.title} disabled={visible}>
+              <PopoverTrigger
+                render={
+                  <Button
+                    data-dashboard-icon-button=""
+                    {...triggerProps}
+                    data-size={PANEL_HEADER_CONTROL_SIZE}
+                    data-variant="ghost"
+                  >
+                    {icon}
+                  </Button>
+                }
+              />
             </Tooltip>
-            <Portal>
-              <Popover.Positioner>
-                <Popover.Content
-                  aria-label={entry.title}
-                  w="max-content"
-                  minW={`${minWidth}px`}
-                  maxW={`${Math.min(maxWidth, width)}px`}
-                  maxH={floatingMenu.size.height ? `${floatingMenu.size.height}px` : "var(--available-height)"}
-                  overflow="hidden"
-                  css={
-                    floatingMenu.size.height
-                      ? {
-                          "--workbench-menu-max-height": `${Math.max(0, floatingMenu.size.height - 2)}px`,
-                          '& iframe, & [data-workbench-region-scroll] > [data-slot="scroll-area-viewport"]': {
-                            maxHeight: `${Math.max(0, floatingMenu.size.height - 2)}px`,
-                          },
-                        }
-                      : undefined
-                  }
-                  p="0"
-                >
-                  {view.placementId === entry.placement.widgetId ? (
-                    <WorkbenchPanelMenuSlot
-                      key={entry.region}
-                      region={entry.region}
-                      presentation="floating"
-                      active={open}
-                    />
-                  ) : null}
-                </Popover.Content>
-              </Popover.Positioner>
-            </Portal>
-          </Popover.Root>
+            <PopoverContent
+              className="workbench-floating-panel-menu"
+              aria-label={entry.title}
+              side="bottom"
+              align={entry.side === "left" ? "start" : "end"}
+              collisionPadding={0}
+              anchor={anchor}
+              initialFocus="content"
+              keepMounted
+              style={
+                {
+                  minWidth,
+                  maxWidth: Math.min(maxWidth, width),
+                  maxHeight: floatingMenu.size.height || "var(--available-height)",
+                  "--workbench-menu-max-height": floatingMenu.size.height
+                    ? `${Math.max(0, floatingMenu.size.height - 2)}px`
+                    : undefined,
+                } as CSSProperties
+              }
+            >
+              {view.placementId === entry.placement.widgetId ? (
+                <WorkbenchPanelMenuSlot
+                  key={entry.region}
+                  region={entry.region}
+                  presentation="floating"
+                  active={visible}
+                />
+              ) : null}
+            </PopoverContent>
+          </Popover>
         )}
       </div>
     </ResourceContextMenu>

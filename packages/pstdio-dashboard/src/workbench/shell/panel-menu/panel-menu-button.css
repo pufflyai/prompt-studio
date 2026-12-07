@@ -1,0 +1,10 @@
+.workbench-floating-panel-menu[data-slot="popover-content"] {
+  width: max-content;
+  padding: 0;
+  overflow: hidden;
+  background: var(--ui-background);
+}
+
+.workbench-floating-panel-menu :is(iframe, [data-workbench-region-scroll] > [data-slot="scroll-area-viewport"]) {
+  max-height: var(--workbench-menu-max-height, none);
+}
