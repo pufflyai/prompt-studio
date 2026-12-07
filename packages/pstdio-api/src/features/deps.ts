@@ -46,6 +46,7 @@ import type { RuntimeRouteDeps } from "./runtime/routes";
 import type { createSessionImportService } from "./sessions/imports/service";
 import type { createSessionQueueLifecycle } from "./sessions/session-queue-lifecycle";
 import type { EventBus } from "./sync/event-bus";
+import type { createWorkspaceMergeReceipts } from "./workspaces/workspace-merge-receipts";
 
 export interface ReadinessChecks {
   database: boolean;
@@ -78,6 +79,7 @@ export interface RouteDeps {
   settingsService: ReturnType<typeof createSettingsService>;
   workspaceCapacityService: ReturnType<typeof createWorkspaceCapacityService>;
   workspaceService: ReturnType<typeof createWorkspaceService>;
+  workspaceMergeReceipts: ReturnType<typeof createWorkspaceMergeReceipts>;
   workspaceSessionService: ReturnType<typeof createWorkspaceSessionService>;
   skillService: ReturnType<typeof createSkillService>;
   fileService: ReturnType<typeof createFileService>;

@@ -4,6 +4,8 @@ import type {
   ListWorkspaceActivityInput,
   ListWorkspaceActivityResponse,
   ListWorkspaceFilesInput,
+  MergeWorkspaceInput,
+  MergeWorkspaceResponse,
   Page,
   PageQuery,
   RemoveWorktreeResponse,
@@ -55,6 +57,7 @@ export type WorkspaceClient = ReturnType<typeof createWorkspaceDiffClient> & {
     input: CreateWorkspaceInput | (ExtensionWorkspaceCreateInput & { projectId: string }),
   ): Promise<Workspace & ExtensionWorkspace>;
   rename(workspaceId: string, input: RenameWorkspaceInput): Promise<Workspace & ExtensionWorkspace>;
+  merge(workspaceId: string, input?: MergeWorkspaceInput): Promise<MergeWorkspaceResponse>;
   /** @deprecated No maintained client caller. Use `GET /v1/workspaces/{id}/activity` for this operation; the convenience method is removed in 0.45. */
   listActivity(
     workspaceId: string,
@@ -80,6 +83,7 @@ export const createWorkspaceClient = (
   request: RequestFn,
   streams: ReturnType<typeof createSessionStreamTransport>,
 ): WorkspaceClient => ({
+  merge: (id, body = {}) => request(`/v1/workspaces/${encodeURIComponent(id)}/merge`, { method: "POST", body }),
   watchDiff: (id, input) => watchWorkspaceDiff(streams, id, input),
   watchFiles: (id, input) => watchWorkspaceFiles(streams, id, input),
   ...createWorkspaceDiffClient(request),
