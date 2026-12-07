@@ -87,8 +87,6 @@ const config = defineConfig({
     slotRecipes: {
       statusBar: statusBarSlotRecipe,
       tag: tagSlotRecipe,
-      windowTitleBar: windowTitleBarRecipe,
-      windowTabs: windowTabsRecipe,
       colorPicker: colorPickerSlotRecipe,
       drawer: drawerSlotRecipe,
       tooltip: tooltipRecipe,

@@ -1,12 +1,5 @@
-import { createSlotRecipeContext, type HTMLChakraProps, type RecipeVariantProps } from "@chakra-ui/react";
 import type { ReactNode } from "react";
-import { windowTitleBarRecipe as recipe } from "@/theme/recipes/window-title-bar";
-
-const { withProvider, withContext } = createSlotRecipeContext({ recipe });
-interface RootProps extends HTMLChakraProps<"div">, RecipeVariantProps<typeof recipe> {}
-const Root = withProvider<HTMLDivElement, RootProps>("div", "root");
-const Content = withContext<HTMLDivElement, HTMLChakraProps<"div">>("div", "content");
-const Actions = withContext<HTMLDivElement, HTMLChakraProps<"div">>("div", "actions");
+import "./window-title-bar.css";
 
 export interface WindowTitleBarProps {
   platform: string;
@@ -18,11 +11,11 @@ export interface WindowTitleBarProps {
 export const WindowTitleBar = (props: WindowTitleBarProps) => {
   const { platform, children, actions } = props;
   return (
-    <Root controls={platform === "darwin" ? "mac" : "overlay"} data-window-title-bar="">
-      <Content>
+    <div data-window-title-bar data-window-controls={platform === "darwin" ? "mac" : "overlay"}>
+      <div className="ps-window-title-bar__content">
         {children}
-        {actions && <Actions>{actions}</Actions>}
-      </Content>
-    </Root>
+        {actions && <div className="ps-window-title-bar__actions">{actions}</div>}
+      </div>
+    </div>
   );
 };

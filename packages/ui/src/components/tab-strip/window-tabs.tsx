@@ -1,4 +1,3 @@
-import { Box, createSlotRecipeContext, type HTMLChakraProps } from "@chakra-ui/react";
 import {
   closestCenter,
   DndContext,
@@ -17,14 +16,7 @@ import { type ResourceContextAction, ResourceContextMenu } from "@/components/ov
 import { DropIndicator } from "@/components/primitives/drop-indicator";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
-import { windowTabsRecipe as recipe } from "@/theme/recipes/window-title-bar";
-
-const { withProvider, withContext } = createSlotRecipeContext({ recipe });
-const List = withProvider<HTMLDivElement, HTMLChakraProps<"div">>("div", "list");
-const Tab = withContext<HTMLDivElement, HTMLChakraProps<"div">>("div", "tab");
-const Trigger = withContext<HTMLButtonElement, HTMLChakraProps<"button">>("button", "trigger");
-const Label = withContext<HTMLSpanElement, HTMLChakraProps<"span">>("span", "label");
-const Close = withContext<HTMLButtonElement, HTMLChakraProps<"button">>("button", "close");
+import "./window-tabs.css";
 
 export interface WindowTab {
   id: string;
@@ -63,7 +55,8 @@ const WindowTabItem = (props: WindowTabItemProps) => {
   });
   return (
     <ResourceContextMenu actions={tab.contextActions ?? []}>
-      <Tab
+      <div
+        className="ps-window-tabs__tab"
         ref={setNodeRef}
         role="presentation"
         data-selected={selected ? "" : undefined}
@@ -76,9 +69,10 @@ const WindowTabItem = (props: WindowTabItemProps) => {
           closeDelay={150}
           positioning={{ placement: "bottom" }}
         >
-          <Trigger
+          <button
             {...(reorderable ? attributes : {})}
             {...listeners}
+            className="ps-window-tabs__trigger"
             ref={setActivatorNodeRef}
             type="button"
             role="tab"
@@ -93,13 +87,21 @@ const WindowTabItem = (props: WindowTabItemProps) => {
             }}
           >
             {tab.icon}
-            <Label ref={labelRef}>{tab.label}</Label>
-          </Trigger>
+            <span className="ps-window-tabs__label" ref={labelRef}>
+              {tab.label}
+            </span>
+          </button>
         </Tooltip>
         {tab.closable !== false ? (
-          <Close type="button" aria-label={`Close ${tab.label}`} title={`Close ${tab.label}`} onClick={onClose}>
+          <button
+            className="ps-window-tabs__close"
+            type="button"
+            aria-label={`Close ${tab.label}`}
+            title={`Close ${tab.label}`}
+            onClick={onClose}
+          >
             <X aria-hidden="true" />
-          </Close>
+          </button>
         ) : null}
         {dropEdge ? (
           <DropIndicator
@@ -108,7 +110,7 @@ const WindowTabItem = (props: WindowTabItemProps) => {
             style={dropEdge === "before" ? { left: 0 } : { right: 0 }}
           />
         ) : null}
-      </Tab>
+      </div>
     </ResourceContextMenu>
   );
 };
@@ -225,7 +227,7 @@ export const WindowTabs = (props: WindowTabsProps) => {
           contentProps={{ style: { height: "100%", width: "100%", minWidth: 0 } }}
           style={{ width: "fit-content", minWidth: 0, maxWidth: "100%", height: "1.75rem" }}
         >
-          <List ref={listRef} role="tablist" aria-label={label}>
+          <div className="ps-window-tabs__list" ref={listRef} role="tablist" aria-label={label}>
             {tabs.map((tab, index) => (
               <WindowTabItem
                 key={tab.id}
@@ -239,34 +241,31 @@ export const WindowTabs = (props: WindowTabsProps) => {
                 onKeyDown={(event) => handleKey(event, index)}
               />
             ))}
-          </List>
+          </div>
         </ScrollArea>
       </SortableContext>
-      <Box asChild pointerEvents="none">
-        <DragOverlay
-          dropAnimation={null}
-          modifiers={[
-            ({ transform, activeNodeRect }) => {
-              const viewport = viewportRef.current?.getBoundingClientRect();
-              if (!viewport || !activeNodeRect) return transform;
-              return {
-                ...transform,
-                x: Math.max(
-                  viewport.left - activeNodeRect.left,
-                  Math.min(transform.x, viewport.right - activeNodeRect.right),
-                ),
-                y: 0,
-              };
-            },
-          ]}
-        >
-          {activeId ? (
-            <Box layerStyle="floatingBar" textStyle="label/XS/medium" maxW="full" truncate>
-              {tabs.find((tab) => tab.id === activeId)?.label}
-            </Box>
-          ) : null}
-        </DragOverlay>
-      </Box>
+      <DragOverlay
+        style={{ pointerEvents: "none" }}
+        dropAnimation={null}
+        modifiers={[
+          ({ transform, activeNodeRect }) => {
+            const viewport = viewportRef.current?.getBoundingClientRect();
+            if (!viewport || !activeNodeRect) return transform;
+            return {
+              ...transform,
+              x: Math.max(
+                viewport.left - activeNodeRect.left,
+                Math.min(transform.x, viewport.right - activeNodeRect.right),
+              ),
+              y: 0,
+            };
+          },
+        ]}
+      >
+        {activeId ? (
+          <div className="ps-window-tabs__drag-preview">{tabs.find((tab) => tab.id === activeId)?.label}</div>
+        ) : null}
+      </DragOverlay>
     </DndContext>
   );
 };

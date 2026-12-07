@@ -1,0 +1,66 @@
+[data-window-title-bar] {
+  position: relative;
+  flex-shrink: 0;
+  inline-size: 100%;
+  block-size: 2.75rem;
+  color: var(--ui-foreground);
+  background: var(--ui-background);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+
+/* Native dragging consumes the click an open overlay uses for outside dismissal. */
+body:has(
+  [data-slot="menu-content"][data-open],
+  [data-slot="popover-content"][data-open],
+  [data-scope="menu"][data-part="content"][data-state="open"],
+  [data-scope="popover"][data-part="content"][data-state="open"]
+)
+[data-window-title-bar] {
+  -webkit-app-region: no-drag;
+}
+
+.ps-window-title-bar__content {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+  block-size: 100%;
+  min-inline-size: 0;
+  padding-inline: 0.625rem;
+
+  & :is(button, a, input, [role="tab"]) {
+    -webkit-app-region: no-drag;
+  }
+}
+
+[data-window-controls="mac"] .ps-window-title-bar__content {
+  padding-inline-start: 5.625rem;
+}
+
+[data-window-full-screen] [data-window-controls="mac"] .ps-window-title-bar__content {
+  padding-inline-start: 0.625rem;
+}
+
+[data-window-controls="overlay"] .ps-window-title-bar__content {
+  margin-left: var(--pstdio-title-bar-area-x, env(titlebar-area-x, 0px));
+  inline-size: var(--pstdio-title-bar-area-width, env(titlebar-area-width, 100%));
+}
+
+.ps-window-title-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+  flex-shrink: 0;
+  margin-inline-start: auto;
+
+  &:empty {
+    display: none;
+  }
+}
+
+[data-window-controls="overlay"] .ps-window-title-bar__actions::after {
+  content: "";
+  block-size: 1.25rem;
+  border-inline-start: 1px solid var(--pstdio-border-subtle);
+}
