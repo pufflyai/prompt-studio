@@ -39,7 +39,7 @@ This page describes `main`, which ships in the release after 0.43.x. Release 0.4
 
 ## Files that stay on each device
 
-Artifact mounts never sync `node_modules` or `.git` folders, or `.DS_Store` and `Thumbs.db` files, in any letter case. Writing a path through one of them throws an error that says it does not sync, and listings skip them. A synced folder that another device deletes is removed here together with its `node_modules`, `.DS_Store` and `Thumbs.db`. If it holds a `.git` folder, the folder and its history stay on disk and leave the synced tree.
+Artifact mounts never sync `node_modules` or `.git` folders, or `.DS_Store` and `Thumbs.db` files, in any letter case. Writing a path through one of them throws an error that says it does not sync, and listings skip them. A synced folder that another device deletes is removed here together with its `node_modules`, `.DS_Store` and `Thumbs.db`. If what is left includes a `.git` folder, the folder moves whole to `.publishers/pstdio-shared-files/kept/` in the extension's storage folder, so its history stays on this device.
 
 ## Drafts, prototypes, and published artifacts
 
