@@ -41,7 +41,7 @@ test("Auto Build activity closes when the Auto Build button is clicked again", a
   const trigger = preview.getByRole("button", { name: "Auto Build", exact: true });
   const activity = preview.getByRole("dialog", { name: "Auto Build activity", exact: true });
   await trigger.click();
-  await expect(activity).toBeVisible();
+  await expect(activity.getByRole("heading", { name: "Auto Build", exact: true })).toBeVisible();
   await trigger.click();
   await expect(activity).toHaveCount(0);
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
