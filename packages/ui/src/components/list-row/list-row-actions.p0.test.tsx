@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { psTheme } from "../../theme";
+import psTheme from "../../theme/theme";
 import { RowActions } from "./list-row-actions";
 
 test.each([1, 8])("action menus with %i items keep their trigger semantics with a tooltip", (count) => {

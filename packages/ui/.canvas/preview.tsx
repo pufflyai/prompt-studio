@@ -1,9 +1,9 @@
 import "../src/ui-foundation.css";
 import { ChakraProvider } from "@chakra-ui/react";
 import type { CanvasPreview } from "@pstdio/canvas";
-import { psTheme } from "@/theme";
 import { chartForestTheme } from "@/theme/custom/chart-theme.canvas-fixture";
 import { canvasVsCodeThemes } from "@/theme/custom/vscode-theme.canvas-fixture";
+import psTheme from "@/theme/theme";
 import { defaultThemePreferences } from "@/utils/apply-theme-preference";
 import { ThemePreferenceProvider } from "@/utils/theme-preference";
 

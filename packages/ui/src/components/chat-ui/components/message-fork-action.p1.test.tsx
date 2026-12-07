@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { psTheme } from "../../../theme";
+import psTheme from "../../../theme/theme";
 import { ChatMessageListResponse } from "./chat-message-list-items";
 import { MessageActionPanel } from "./message-action-panel";
 

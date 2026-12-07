@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { renderToString } from "react-dom/server";
-import { psTheme } from "../../theme";
+import psTheme from "../../theme/theme";
 import { ListRow } from "./list-row";
 
 const hasNestedButtons = (html: string) => {

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { psTheme } from "../../theme";
+import psTheme from "../../theme/theme";
 import { ParamEditor } from "./param-editor";
 import { ParamEditorField } from "./param-editor-field";
 

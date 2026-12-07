@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { psTheme } from "../../theme";
+import psTheme from "../../theme/theme";
 import { TreeList } from "./tree-list";
 import type { TreeListSection } from "./tree-list.types";
 import { buildVirtualRows, getFocusableRows, resolveTreeListKeyboardNavigation } from "./tree-list-model";
