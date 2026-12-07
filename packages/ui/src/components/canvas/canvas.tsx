@@ -1,11 +1,10 @@
-import { Box, useRecipe } from "@chakra-ui/react";
 import { useImperativeHandle, useLayoutEffect, useRef } from "react";
-import { canvasFrameRecipe, canvasRecipe } from "../../theme/recipes/canvas";
 import type { CanvasProps } from "./canvas.types";
 import { defaultCanvasZoomLimits } from "./canvas-geometry";
 import { createCanvasInteractions } from "./canvas-interactions";
 import { CanvasZoomControls } from "./canvas-zoom-controls";
 import { useCanvasNavigation } from "./use-canvas-navigation";
+import "./canvas.css";
 
 export const Canvas = (props: CanvasProps) => {
   const {
@@ -16,7 +15,17 @@ export const Canvas = (props: CanvasProps) => {
     onNavigationEnd,
     onFit,
     onReset,
-    variant,
+    variant = "plain",
+    className,
+    style,
+    h,
+    minH,
+    minW,
+    flex,
+    position,
+    overflow,
+    cursor,
+    overscrollBehaviorX,
     zoom,
     minZoom = defaultCanvasZoomLimits.minZoom,
     maxZoom = defaultCanvasZoomLimits.maxZoom,
@@ -25,20 +34,7 @@ export const Canvas = (props: CanvasProps) => {
   } = props;
   const viewport = useRef<HTMLDivElement>(null);
   const { navigation, zoomTo, zoomBy, resetZoom } = useCanvasNavigation(props, viewport);
-  const viewportProps: Record<string, unknown> = {};
-  const frameProps: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(rest)) {
-    const belongsToViewport =
-      key.startsWith("on") ||
-      key.startsWith("aria-") ||
-      key.startsWith("data-") ||
-      ["id", "role", "tabIndex", "title"].includes(key);
-    if (belongsToViewport) viewportProps[key] = value;
-    else frameProps[key] = value;
-  }
   const interactions = useRef<ReturnType<typeof createCanvasInteractions> | undefined>(undefined);
-  const styles = useRecipe({ recipe: canvasRecipe })({ variant });
-  const frameStyles = useRecipe({ recipe: canvasFrameRecipe })();
   useImperativeHandle(ref, () => viewport.current!, []);
   useLayoutEffect(() => {
     const controller = createCanvasInteractions(viewport.current!, () => navigation.current);
@@ -49,14 +45,31 @@ export const Canvas = (props: CanvasProps) => {
     };
   }, [navigation]);
   return (
-    <Box css={frameStyles} {...frameProps} data-canvas-frame>
-      <Box
+    <div
+      data-canvas-frame
+      className={className ? `pstdio-canvas-frame ${className}` : "pstdio-canvas-frame"}
+      style={{
+        height: h === "full" ? "100%" : h,
+        minHeight: minH,
+        minWidth: minW,
+        flex,
+        position,
+        overflow,
+        cursor,
+        overscrollBehaviorX,
+        ...style,
+      }}
+    >
+      {/* biome-ignore lint/a11y/useSemanticElements: The public viewport ref is an HTMLDivElement. */}
+      <div
         ref={viewport}
-        css={styles}
+        className="pstdio-canvas"
+        data-canvas-variant={variant}
         role="region"
         aria-label={label}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: The viewport receives pan, fit, and zoom keyboard shortcuts.
         tabIndex={0}
-        {...viewportProps}
+        {...rest}
         data-canvas-viewport
         onPointerDownCapture={(event) => interactions.current?.pointerDown(event)}
         onPointerMoveCapture={(event) => interactions.current?.pointerMove(event)}
@@ -66,9 +79,9 @@ export const Canvas = (props: CanvasProps) => {
         onClickCapture={(event) => interactions.current?.click(event)}
         onAuxClickCapture={(event) => interactions.current?.click(event)}
       >
-        <Box position="absolute" inset="0" zIndex="-1" touchAction="none" data-canvas-background />
+        <div data-canvas-background />
         {children}
-      </Box>
+      </div>
       <CanvasZoomControls
         zoom={zoom}
         minZoom={minZoom}
@@ -77,6 +90,6 @@ export const Canvas = (props: CanvasProps) => {
         onChange={zoomTo}
         onStep={zoomBy}
       />
-    </Box>
+    </div>
   );
 };

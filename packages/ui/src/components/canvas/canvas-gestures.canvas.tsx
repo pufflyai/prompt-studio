@@ -39,7 +39,7 @@ export const InvalidControlledZoom: Story = {
   render: (args) => (
     <div className="pstdio-stack">
       {[0, -1, Number.NaN, Number.POSITIVE_INFINITY].map((zoom, index) => (
-        <Canvas key={index} {...args} h="32" zoom={zoom} aria-label={`Invalid zoom ${index}`} />
+        <Canvas key={index} {...args} h="8rem" zoom={zoom} aria-label={`Invalid zoom ${index}`} />
       ))}
     </div>
   ),

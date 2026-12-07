@@ -1,6 +1,5 @@
-import { Button, Flex, IconButton, useRecipe } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { Minus, Plus } from "lucide-react";
-import { canvasZoomControlsRecipe } from "../../theme/recipes/canvas";
 import { Tooltip } from "../primitives/tooltip";
 
 interface CanvasZoomControlsProps {
@@ -13,25 +12,24 @@ interface CanvasZoomControlsProps {
 }
 export const CanvasZoomControls = (props: CanvasZoomControlsProps) => {
   const { zoom, minZoom, maxZoom, resetZoom, onChange, onStep } = props;
-  const styles = useRecipe({ recipe: canvasZoomControlsRecipe })();
   const resetPercent = Math.round(resetZoom * 100);
   return (
-    <Flex role="group" aria-label="Canvas zoom" css={styles} data-canvas-control>
+    <fieldset aria-label="Canvas zoom" className="pstdio-canvas-zoom" data-canvas-control>
       <Tooltip content="Zoom out">
-        <IconButton
-          size="xs"
-          variant="ghost"
+        <Button
+          data-size="xs"
+          data-variant="ghost"
           aria-label="Zoom out"
           disabled={zoom <= minZoom}
           onClick={() => onStep(-0.1)}
         >
           <Minus />
-        </IconButton>
+        </Button>
       </Tooltip>
       <Tooltip content={`Reset to ${resetPercent}%`}>
         <Button
-          size="xs"
-          variant="ghost"
+          data-size="xs"
+          data-variant="ghost"
           aria-label={`Reset zoom to ${resetPercent}%, current zoom ${Math.round(zoom * 100)}%`}
           onClick={() => onChange(resetZoom)}
         >
@@ -39,16 +37,16 @@ export const CanvasZoomControls = (props: CanvasZoomControlsProps) => {
         </Button>
       </Tooltip>
       <Tooltip content="Zoom in">
-        <IconButton
-          size="xs"
-          variant="ghost"
+        <Button
+          data-size="xs"
+          data-variant="ghost"
           aria-label="Zoom in"
           disabled={zoom >= maxZoom}
           onClick={() => onStep(0.1)}
         >
           <Plus />
-        </IconButton>
+        </Button>
       </Tooltip>
-    </Flex>
+    </fieldset>
   );
 };

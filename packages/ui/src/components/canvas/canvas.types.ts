@@ -1,6 +1,4 @@
-import type { BoxProps, RecipeVariantProps } from "@chakra-ui/react";
-import type { Ref } from "react";
-import type { canvasRecipe } from "../../theme/recipes/canvas";
+import type { CSSProperties, HTMLAttributes, Ref } from "react";
 
 export interface CanvasPoint {
   x: number;
@@ -37,10 +35,19 @@ type OwnedHandlers =
   | "onClickCapture"
   | "onAuxClickCapture";
 export interface CanvasProps
-  extends Omit<BoxProps, OwnedHandlers | keyof CanvasNavigation | "zoom">,
-    CanvasNavigation,
-    RecipeVariantProps<typeof canvasRecipe> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, OwnedHandlers | keyof CanvasNavigation>,
+    CanvasNavigation {
   ref?: Ref<HTMLDivElement>;
+  variant?: "plain" | "pan";
+  /** Frame dimensions. Native styles can also set these through `style`. */
+  h?: CSSProperties["height"] | "full";
+  minH?: CSSProperties["minHeight"];
+  minW?: CSSProperties["minWidth"];
+  flex?: CSSProperties["flex"];
+  position?: CSSProperties["position"];
+  overflow?: CSSProperties["overflow"];
+  cursor?: CSSProperties["cursor"];
+  overscrollBehaviorX?: CSSProperties["overscrollBehaviorX"];
   /** Positive, finite controlled scale. Update this when onZoom changes the caller's camera. */
   zoom: number;
   /** Positive lower scale bound. Defaults to 0.25 (25%). */

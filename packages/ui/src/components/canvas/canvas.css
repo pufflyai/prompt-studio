@@ -1,0 +1,75 @@
+.pstdio-canvas-frame {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ui-foreground);
+  background-color: var(--ui-background);
+  background-image: radial-gradient(circle, var(--pstdio-border-subtle) 1px, transparent 1px);
+  background-size: var(--pstdio-space-lg) var(--pstdio-space-lg);
+}
+
+.pstdio-canvas {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  cursor: default;
+
+  &:focus-visible {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: -2px;
+  }
+
+  &[data-panning] {
+    user-select: none;
+  }
+
+  &[data-canvas-variant="pan"] {
+    cursor: grab;
+
+    &[data-panning] {
+      cursor: grabbing;
+    }
+  }
+
+  & [data-canvas-background] {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    touch-action: none;
+  }
+
+  & [data-canvas-control] {
+    cursor: auto;
+  }
+}
+
+.pstdio-canvas-zoom {
+  position: absolute;
+  left: 50%;
+  bottom: var(--pstdio-space-sm);
+  z-index: 10;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-2xs);
+  margin: 0;
+  min-inline-size: 0;
+  padding: var(--pstdio-space-2xs);
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius);
+
+  & > button {
+    min-inline-size: 1.75rem;
+    min-block-size: 1.75rem;
+    padding-inline: var(--pstdio-space-xs);
+  }
+}
