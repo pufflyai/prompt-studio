@@ -1,8 +1,9 @@
-import { Button, HStack, Icon, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronDown, Monitor } from "lucide-react";
 import { ListRow } from "@/components/list-row/list-row";
 import { SearchableMenu, type SearchableMenuItem } from "@/components/overlays/searchable-menu";
 import { Tooltip } from "@/components/primitives/tooltip";
+import "./composer-workspace-controls.css";
 
 export interface ChatDeviceOption {
   id: string;
@@ -23,10 +24,8 @@ interface ChatDeviceMenuProps {
 
 const DeviceLabel = (props: { label: string }) => (
   <>
-    <Icon as={Monitor} boxSize="14px" color="fg" />
-    <Text textStyle="label/XS/medium" color="fg" truncate>
-      {props.label}
-    </Text>
+    <Monitor size={14} aria-hidden />
+    <span className="pstdio-composer-workspace-label">{props.label}</span>
   </>
 );
 
@@ -39,9 +38,17 @@ export const ChatDeviceMenu = (props: ChatDeviceMenuProps) => {
   if (isDisabled) {
     return (
       <Tooltip content={`Runs on ${label.toLowerCase() === "this device" ? "this device" : label}`}>
-        <HStack gap="2xs" px="2xs" minW="0" tabIndex={0} data-testid="session-device">
+        <Button
+          aria-label={label}
+          data-testid="session-device"
+          className="pstdio-composer-workspace-trigger"
+          data-size="xs"
+          data-variant="ghost"
+          disabled
+          focusableWhenDisabled
+        >
           <DeviceLabel label={label} />
-        </HStack>
+        </Button>
       </Tooltip>
     );
   }
@@ -52,9 +59,14 @@ export const ChatDeviceMenu = (props: ChatDeviceMenuProps) => {
     <SearchableMenu
       trigger={
         <Tooltip content="Select device">
-          <Button variant="ghost" size="xs" px="2xs" gap="2xs" minW="0" aria-label="Select device">
+          <Button
+            data-variant="ghost"
+            data-size="xs"
+            className="pstdio-composer-workspace-trigger"
+            aria-label="Select device"
+          >
             <DeviceLabel label={label} />
-            <Icon as={ChevronDown} boxSize="14px" color="fg.muted" />
+            <ChevronDown size={14} aria-hidden />
           </Button>
         </Tooltip>
       }
@@ -80,7 +92,7 @@ export const ChatDeviceMenu = (props: ChatDeviceMenuProps) => {
           variant="compact"
           id="empty"
           label="No devices"
-          icon={<Icon as={Monitor} boxSize="16px" />}
+          icon={<Monitor size={16} aria-hidden />}
           disabled
         />
       }

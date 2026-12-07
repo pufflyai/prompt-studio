@@ -1,7 +1,7 @@
-import { Spinner, Text } from "@chakra-ui/react";
 import { AlertTriangle } from "lucide-react";
 import type { ReactNode } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
+import "./composer-workspace-controls.css";
 
 type WorkspaceHubStatus = "ready" | "loading" | "error";
 
@@ -29,10 +29,10 @@ const HubStatus = (props: {
   if (status === "loading") {
     return (
       <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
-        <Spinner size="xs" color="fg.muted" />
-        <Text textStyle="label/XS/regular" color="fg.muted" truncate>
+        <span className="pstdio-composer-workspace-loading" aria-hidden />
+        <span className="pstdio-composer-workspace-label pstdio-composer-workspace-status" role="status">
           {statusLabel ?? "Setting up workspace..."}
-        </Text>
+        </span>
       </div>
     );
   }
@@ -40,11 +40,11 @@ const HubStatus = (props: {
   if (status === "error") {
     return (
       <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
-        <AlertTriangle size={14} color="var(--chakra-colors-fg-error)" />
+        <AlertTriangle size={14} color="var(--pstdio-fg-error)" aria-hidden />
         <Tooltip content={statusLabel ?? "Workspace setup failed"}>
-          <Text textStyle="label/XS/regular" color="fg.error" truncate>
+          <span className="pstdio-composer-workspace-label" style={{ color: "var(--pstdio-fg-error)" }}>
             {statusLabel ?? "Workspace setup failed"}
-          </Text>
+          </span>
         </Tooltip>
       </div>
     );
@@ -55,12 +55,12 @@ const HubStatus = (props: {
 
   return (
     <div className="pstdio-row" style={{ gap: "var(--pstdio-space-xs)" }}>
-      <Text textStyle="label/XS/medium" color="fg.success">
+      <span className="pstdio-composer-workspace-label" style={{ color: "var(--pstdio-fg-success)" }}>
         +{additions}
-      </Text>
-      <Text textStyle="label/XS/medium" color="fg.error">
+      </span>
+      <span className="pstdio-composer-workspace-label" style={{ color: "var(--pstdio-fg-error)" }}>
         −{deletions}
-      </Text>
+      </span>
     </div>
   );
 };

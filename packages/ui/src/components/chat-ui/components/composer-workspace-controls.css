@@ -1,0 +1,44 @@
+.pstdio-composer-workspace-trigger {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--pstdio-space-2xs);
+  padding-inline: var(--pstdio-space-2xs);
+
+  & > svg {
+    flex-shrink: 0;
+  }
+}
+
+.pstdio-composer-workspace-label {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--pstdio-font-caption);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstdio-composer-workspace-status {
+  color: var(--ui-muted-foreground);
+  font-weight: 400;
+}
+
+.pstdio-composer-workspace-loading {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1px solid var(--ui-muted-foreground);
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pstdio-composer-workspace-spin 700ms linear infinite;
+  }
+}
+
+@keyframes pstdio-composer-workspace-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

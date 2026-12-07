@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { Fragment } from "react";
 import type { ResourceBadgeProps } from "@/components/primitives/resource-badge";
@@ -36,7 +35,10 @@ export const AttachmentList = (props: AttachmentListProps) => {
   if (attachments.length === 0) return null;
 
   return (
-    <Stack marginBottom="sm" gap="1" flexDir="row" flexWrap="wrap">
+    <div
+      className="pstdio-row"
+      style={{ marginBottom: "var(--pstdio-space-sm)", gap: "var(--ui-spacing)", flexWrap: "wrap" }}
+    >
       {attachments.map((attachment) => {
         const select = onSelect ? () => onSelect(attachment) : undefined;
         const remove = onRemove ? () => onRemove(attachment) : undefined;
@@ -57,6 +59,6 @@ export const AttachmentList = (props: AttachmentListProps) => {
           />
         );
       })}
-    </Stack>
+    </div>
   );
 };

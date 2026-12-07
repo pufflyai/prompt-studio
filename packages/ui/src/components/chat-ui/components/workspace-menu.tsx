@@ -1,8 +1,9 @@
-import { Button, Icon, IconButton, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ArrowUpRight, ChevronDown, GitBranch } from "lucide-react";
 import { ListRow } from "@/components/list-row/list-row";
 import { SearchableMenu, type SearchableMenuItem } from "@/components/overlays/searchable-menu";
 import { Tooltip } from "@/components/primitives/tooltip";
+import "./composer-workspace-controls.css";
 export interface ChatWorkspaceOption {
   id: string;
   title: string;
@@ -49,25 +50,22 @@ interface WorkspaceMenuButtonProps {
 const renderWorkspaceMenuButton = (props: WorkspaceMenuButtonProps) => {
   const { label, disabled = false, opensWorkspace = false, onClick } = props;
 
-  const button = (
+  return (
     <Button
-      variant="ghost"
-      size="xs"
-      px="2xs"
-      minW="0"
+      data-variant="ghost"
+      data-size="xs"
+      className="pstdio-composer-workspace-trigger"
       aria-label={opensWorkspace ? "Open workspace" : "Select workspace"}
       disabled={disabled}
+      focusableWhenDisabled
       onClick={onClick}
     >
-      <Icon as={GitBranch} boxSize="14px" color="fg" />
-      <Text textStyle="label/XS/medium" color="fg" ml="2xs" truncate>
-        {label}
-      </Text>
-      {opensWorkspace ? <Icon as={ArrowUpRight} boxSize="14px" color="fg.muted" /> : null}
-      {!opensWorkspace && !disabled ? <Icon as={ChevronDown} boxSize="14px" color="fg.muted" /> : null}
+      <GitBranch size={14} aria-hidden />
+      <span className="pstdio-composer-workspace-label">{label}</span>
+      {opensWorkspace ? <ArrowUpRight size={14} aria-hidden /> : null}
+      {!opensWorkspace && !disabled ? <ChevronDown size={14} aria-hidden /> : null}
     </Button>
   );
-  return disabled ? <div style={{ minWidth: 0 }}>{button}</div> : button;
 };
 
 export const ChatWorkspaceMenu = (props: ChatWorkspaceMenuProps) => {
@@ -113,16 +111,22 @@ export const ChatWorkspaceMenu = (props: ChatWorkspaceMenuProps) => {
             variant="compact"
             id="empty"
             label="No workspaces"
-            icon={<Icon as={GitBranch} boxSize="16px" />}
+            icon={<GitBranch size={16} aria-hidden />}
             disabled
           />
         }
       />
       {onOpenWorkspace ? (
         <Tooltip content="Open workspace">
-          <IconButton size="xs" variant="ghost" aria-label="Open workspace" onClick={onOpenWorkspace}>
+          <Button
+            data-size="xs"
+            data-variant="ghost"
+            data-icon-button=""
+            aria-label="Open workspace"
+            onClick={onOpenWorkspace}
+          >
             <ArrowUpRight size={14} />
-          </IconButton>
+          </Button>
         </Tooltip>
       ) : null}
     </div>

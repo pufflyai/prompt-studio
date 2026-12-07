@@ -1,9 +1,9 @@
-import { IconButton, type IconButtonProps, Kbd } from "@chakra-ui/react";
 import { Button } from "@ui-sdk/react/button";
 import { ArrowUp, Pause } from "lucide-react";
+import type { ComponentProps } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
 
-export interface SendButtonProps extends IconButtonProps {
+export interface SendButtonProps extends Omit<ComponentProps<typeof Button>, "children"> {
   shortcut?: string;
   title?: string;
   canInterrupt: boolean;
@@ -14,29 +14,29 @@ export const SendButton = (props: SendButtonProps) => {
   const ariaLabel = rest["aria-label"] ?? title;
 
   const icon = canInterrupt ? (
-    <Pause size={16} strokeWidth={2} fill="currentColor" />
+    <Pause size={16} strokeWidth={2} fill="currentColor" aria-hidden />
   ) : (
-    <ArrowUp size={16} strokeWidth={2} />
+    <ArrowUp size={16} strokeWidth={2} aria-hidden />
   );
 
   const button = (
-    <IconButton
-      asChild
+    <Button
       data-testid="send-message-button"
-      size="xs"
-      variant="primary"
+      data-size="xs"
+      data-variant="solid"
+      data-icon-button=""
       aria-label={ariaLabel}
       title={title}
       {...rest}
     >
-      <Button data-variant="solid">{icon}</Button>
-    </IconButton>
+      {icon}
+    </Button>
   );
 
   if (title) {
     const tooltipContent = shortcut ? (
       <>
-        {title} <Kbd fontSize="xs">{shortcut}</Kbd>
+        {title} <kbd>{shortcut}</kbd>
       </>
     ) : (
       title
