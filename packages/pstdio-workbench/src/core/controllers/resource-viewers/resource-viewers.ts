@@ -4,6 +4,8 @@ import type {
   ResourceRef,
   ViewLocation,
 } from "pstdio-api-contracts/extension-kernel";
+import { getActivePlacement } from "../../registries/layout/layout-operations";
+import { isPlacementEligibleForRegion } from "../../registries/layout/panel-widget-eligibility";
 import type { NavigationInvocationContext } from "../../registries/navigation/navigation-registry";
 import { isPageContent, PAGE_MAIN_SLOT_ID } from "../../registries/pages/page-main";
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
@@ -23,7 +25,7 @@ import {
   viewerResourceKey,
 } from "./displayed-viewers";
 import { replaceMainViewerTab } from "./replace-main-viewer-tab";
-import { captureRetainedStaticViewer, retainedViewerSource } from "./retained-viewer-source";
+import { captureRetainedViewer, retainedViewerSource } from "./retained-viewer-source";
 import { createViewerCaptures } from "./viewer-captures";
 import { replaceViewerHost } from "./viewer-host-continuity";
 import { captureViewerMenuHosts } from "./viewer-menu-host-continuity";
@@ -231,10 +233,13 @@ export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore
   const captures = createViewerCaptures(resolveCore, openSource);
   const dataCaptures = createViewerCaptures(resolveCore, (core, identity) => {
     const source = currentViewerSource(core, identity);
-    if (!source) return retainedViewerSource(core, identity);
+    if (!source) return undefined;
     return {
       resource: source.resource,
-      isRetained: captureRetainedStaticViewer(core, source.identity, source.widget.pageOwnerLocation, source.resource),
+      isRetained:
+        source.widget.tabRetention !== "preview"
+          ? captureRetainedViewer(core, source.identity, source.widget.pageOwnerLocation, source.resource)
+          : undefined,
     };
   });
   const captureContext = (capture: typeof captures.capture, identity?: PlacementIdentity) => {
@@ -256,7 +261,11 @@ export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore
       const open = isFullscreenRegionFocusable(core, source.region) ?? core.shell.getPanelPolicy(source.region).open;
       if (!open) return false;
       if (core.pages.getContent()?.widgetId === source.widget.widgetId) return true;
-      return core.layout.getActivePanel(source.region)?.instanceId === source.widget.widgetId;
+      const region = core.layout.getLayout().regions[source.region];
+      const widgets = region.widgets.filter((placement) =>
+        isPlacementEligibleForRegion(core, source.region, placement),
+      );
+      return getActivePlacement({ ...region, widgets })?.widgetId === source.widget.widgetId;
     },
     getOpenGeneration(identity) {
       return captures.capture(identity)?.generation;

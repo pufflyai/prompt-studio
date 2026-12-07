@@ -30,11 +30,18 @@ test("a shared single-resource inspector follows its page's newly selected resou
   ]);
   s.navigate("reader", "a");
   const original = s.w.layout.listPanelInstances("side")[0]!;
+  const readA = s.w.viewers.captureDataContext(original.placementIdentity);
   s.navigate("reader", "b");
   expect(s.ids("side")).toEqual(["b"]);
   expect(s.w.layout.listPanelInstances("side")[0]?.instanceId).toBe(original.instanceId);
+  expect(readA.isViewerCurrent?.()).toBe(false);
+  const readB = s.w.viewers.captureDataContext(original.placementIdentity);
+  s.navigate("beta");
+  expect(s.ids("side")).toEqual([]);
+  expect(readB.isViewerCurrent?.()).toBe(true);
   s.navigate("reader", "a");
   expect(s.ids("side")).toEqual(["a"]);
+  expect(readB.isViewerCurrent?.()).toBe(false);
 });
 
 test("removing the routed resource preserves a different pinned Side tab", () => {

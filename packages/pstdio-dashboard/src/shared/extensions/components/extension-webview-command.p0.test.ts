@@ -252,9 +252,8 @@ test("a retained webview can read in the background without starting a write or 
     outcome: { status: "success", value: "note", navigationRequests: [{ kind: "page", page: page("details") }] },
   };
   const requests: string[] = [];
-  const started = Promise.withResolvers<void>();
-  const finish = Promise.withResolvers<void>();
-  let hold = false;
+  const holdRead = () => ({ started: Promise.withResolvers<void>(), finish: Promise.withResolvers<void>() });
+  let held: ReturnType<typeof holdRead> | undefined;
   try {
     workbench.pageLocations.setProject(projectId);
     navigate("notes");
@@ -267,9 +266,9 @@ test("a retained webview can read in the background without starting a write or 
       clearError() {},
       execute: async ({ commandId }) => {
         requests.push(commandId);
-        if (hold) {
-          started.resolve();
-          await finish.promise;
+        if (held) {
+          held.started.resolve();
+          await held.finish.promise;
         }
         return commandId === legacy ? { outcome: { status: "success" } } : response;
       },
@@ -298,17 +297,29 @@ test("a retained webview can read in the background without starting a write or 
     await expect(resumed).resolves.toEqual({ outcome: { status: "success" } });
     expect(requests).toEqual([read, legacy]);
 
+    for (const initiallyVisible of [false, true]) {
+      navigate(initiallyVisible ? "notes" : "home");
+      held = holdRead();
+      const completion = adapters.executeCommand({ commandId: read }, undefined);
+      await held.started.promise;
+      if (initiallyVisible) navigate("home");
+      navigate("notes");
+      held.finish.resolve();
+      expect(await completion).toBe(response);
+      expect(workbench.pages.store.getState().location?.page).toEqual(page("notes"));
+    }
+
     navigate("home");
-    hold = true;
+    held = holdRead();
     const pending = adapters.executeCommand({ commandId: read }, undefined);
-    await started.promise;
+    await held.started.promise;
     workbench.pageLocations.setProject("other");
     workbench.pageLocations.setProject(projectId);
     navigate("notes");
-    finish.resolve();
+    held.finish.resolve();
     await expect(pending).rejects.toThrow("no longer open");
     await expect(adapters.executeCommand({ commandId: read }, undefined)).rejects.toThrow("no longer open");
-    expect(requests).toEqual([read, legacy, read]);
+    expect(requests).toEqual([read, legacy, read, read, read]);
   } finally {
     await workbench.dispose();
   }

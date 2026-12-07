@@ -7,6 +7,7 @@ import {
   viewerResource,
 } from "../../core/controllers/resource-viewers/resource-viewer-test-fixture";
 import { executeWorkbenchExtensionCommandResponse } from "../host/workbench-extension-command";
+import { captureWebviewPresentation } from "./wait-for-webview-viewer";
 import { createWorkbenchWebviewHostCapabilities } from "./webview-host-capabilities";
 
 const target = (from: string, to: string) => ({
@@ -60,6 +61,26 @@ test("guest navigation follows fullscreen and workbench activation", async () =>
     });
     expect(w.pages.store.getState().location).toBe(location);
   } finally {
+    await w.dispose();
+  }
+});
+
+test("the visible viewer follows optimistic tab removal", async () => {
+  const { w, openSide, side } = await setup();
+  const first = side();
+  await openSide("y");
+  const second = side();
+  w.layout.activatePanel(first.instanceId);
+  const presentation = captureWebviewPresentation(w, first.placementIdentity);
+  const change = w.resources.preview.begin(first.resource!, { removed: true });
+  try {
+    expect(w.viewers.isViewerPresented(first.placementIdentity!)).toBe(false);
+    expect(w.viewers.isViewerPresented(second.placementIdentity!)).toBe(true);
+    change.rollback();
+    expect(w.viewers.isViewerPresented(first.placementIdentity!)).toBe(true);
+    expect(presentation.isCurrent()).toBe(false);
+  } finally {
+    presentation.dispose();
     await w.dispose();
   }
 });

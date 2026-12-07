@@ -1,6 +1,7 @@
 import type { PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
 import type { WorkbenchCore } from "@pstdio/workbench";
 import {
+  captureWebviewPresentation,
   createExtensionSlot,
   type ExtensionWebviewHostAdapters,
   executeWorkbenchExtensionCommandResponse,
@@ -31,11 +32,6 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
   const { commandId, executeExtensionCommand, metadata, params, workspaceId, resource, slot, workbench } = input;
   if (input.isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
   const isRead = isWorkbenchWebviewReadCommand(commandId, input.declarations);
-  const canPresent = () =>
-    input.isViewerCurrent?.() !== false &&
-    (!workbench ||
-      !isRead ||
-      (workbench.activation.isActive() && (!input.placement || workbench.viewers.isViewerPresented(input.placement))));
   const isExtensionCommand = commandId.includes(".command.");
   if (!isExtensionCommand && workbench?.commands.getCommand(commandId)) {
     const value = await workbench.commands.executeCommand(commandId, params, {
@@ -57,6 +53,10 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
   };
   const projectId = input.projectId;
   if (workbench && projectId) {
+    const presentation = isRead ? captureWebviewPresentation(workbench, input.placement) : undefined;
+    const canPresent = () => input.isViewerCurrent?.() !== false && presentation?.isCurrent() !== false;
+    const dispose = () => presentation?.dispose();
+    input.signal?.addEventListener("abort", dispose, { once: true });
     const dispatch = (signal?: AbortSignal) =>
       executeWorkbenchExtensionCommandResponse(
         { projectId, workbench, executeCommand: (_ignoredId, _ignoredBody, commandSignal) => execute(commandSignal) },
@@ -68,16 +68,21 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
           onNavigationCommit: input.onNavigationCommit,
         },
       );
-    if (input.trackOperation === false) return dispatch(input.signal);
-    return runWorkbenchWebviewCommandOperation({
-      workbench,
-      projectId,
-      resource,
-      request: { commandId, params, resource },
-      metadata: input.declarations,
-      signal: input.signal,
-      execute: dispatch,
-    });
+    try {
+      if (input.trackOperation === false) return await dispatch(input.signal);
+      return await runWorkbenchWebviewCommandOperation({
+        workbench,
+        projectId,
+        resource,
+        request: { commandId, params, resource },
+        metadata: input.declarations,
+        signal: input.signal,
+        execute: dispatch,
+      });
+    } finally {
+      input.signal?.removeEventListener("abort", dispose);
+      dispose();
+    }
   }
   return execute(input.signal);
 };

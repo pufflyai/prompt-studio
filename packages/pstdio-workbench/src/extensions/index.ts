@@ -21,7 +21,7 @@ export type {
 export { createExtensionWebviewHostCapabilities } from "./bridge/extension-webview-host-capabilities";
 export { createTerminalSessionCapability } from "./bridge/terminal-session-capability";
 export { useStatusBarContext } from "./bridge/use-status-bar-context";
-export { waitForWebviewViewer } from "./bridge/wait-for-webview-viewer";
+export { captureWebviewPresentation, waitForWebviewViewer } from "./bridge/wait-for-webview-viewer";
 export { WebviewHostCapabilityError } from "./bridge/webview-capability-params";
 export type {
   ExtensionWebviewArtifactCapabilities,
