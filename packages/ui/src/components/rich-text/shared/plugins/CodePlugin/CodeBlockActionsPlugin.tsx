@@ -1,9 +1,9 @@
 import { useUiScope } from "@/utils/ui-scope";
 import "./CodeBlockActionsPlugin.css";
 
-import { IconButton } from "@chakra-ui/react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { $findMatchingParent, mergeRegister } from "@lexical/utils";
+import { Button } from "@ui-sdk/react/button";
 import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_CRITICAL, SELECTION_CHANGE_COMMAND } from "lexical";
 import { Check, Copy } from "lucide-react";
 import type React from "react";
@@ -139,10 +139,10 @@ export function CodeBlockActionsPlugin({ anchorElem }: { anchorElem?: HTMLElemen
   return createPortal(
     <div hidden={!surfaceActive} className="code-block-actions" style={style}>
       <Tooltip content={isCopied ? "Copied" : "Copy code"}>
-        <IconButton
+        <Button
           aria-label={isCopied ? "Copied" : "Copy code"}
-          variant="subtle"
-          size="xs"
+          data-variant="subtle"
+          data-size="xs"
           onClick={async () => {
             const code = activeCodeElement.textContent ?? "";
             try {
@@ -160,7 +160,7 @@ export function CodeBlockActionsPlugin({ anchorElem }: { anchorElem?: HTMLElemen
           }}
         >
           {isCopied ? <Check size={14} /> : <Copy size={14} />}
-        </IconButton>
+        </Button>
       </Tooltip>
     </div>,
     anchorElem,

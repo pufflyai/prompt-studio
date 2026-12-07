@@ -1,6 +1,5 @@
 import "../theme/rich-text-theme.css";
 
-import { Flex, useRecipe } from "@chakra-ui/react";
 import { ClickableLinkPlugin } from "@lexical/react/LexicalClickableLinkPlugin";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
@@ -72,7 +71,6 @@ function RichMessageContent(props: RichMessageProps) {
   } = props;
   const { frontmatter, body } = splitFrontmatter(defaultState);
   const shouldTrackChanges = isEditable && Boolean(onChange);
-  const motion = useRecipe({ key: "streamingText" });
   const loadedRef = useRef({ body, resolver: resolveMarkdownUrl });
   const sourceDocumentRef = useRef<ReturnType<typeof createMarkdownSourceDocument> | null>(null);
 
@@ -93,18 +91,7 @@ function RichMessageContent(props: RichMessageProps) {
   };
 
   return (
-    <Flex
-      className="rich-text"
-      data-rich-message="true"
-      css={motion()}
-      justifyContent="space-between"
-      width="100%"
-      maxWidth="100%"
-      height="100%"
-      position="relative"
-      direction="column"
-      overflow="hidden"
-    >
+    <div className="rich-text pstdio-rich-message" data-rich-message="true">
       <MarkdownUrlProvider resolver={resolveMarkdownUrl}>
         <MarkdownTableSettingsContext value={CHAT_TABLE_SETTINGS}>
           <LexicalComposer initialConfig={initialConfig}>
@@ -148,6 +135,6 @@ function RichMessageContent(props: RichMessageProps) {
           </LexicalComposer>
         </MarkdownTableSettingsContext>
       </MarkdownUrlProvider>
-    </Flex>
+    </div>
   );
 }

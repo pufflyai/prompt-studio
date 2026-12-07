@@ -1,6 +1,8 @@
-import { Box, Button, Field, Flex, Icon, Input, Text } from "@chakra-ui/react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { LexicalTypeaheadMenuPlugin, type MenuTextMatch } from "@lexical/react/LexicalTypeaheadMenuPlugin";
+import { Button } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogTitle } from "@ui-sdk/react/dialog";
+import { Input } from "@ui-sdk/react/input";
 import {
   $addUpdateTag,
   $createParagraphNode,
@@ -14,7 +16,9 @@ import { Code2, Image as ImageIcon, Minus, Table2 } from "lucide-react";
 import { type ElementType, type FormEvent, type RefObject, useEffect, useId, useState } from "react";
 import * as ReactDOM from "react-dom";
 import { handleDialogAcceptShortcut } from "@/components/overlays/dialog-accept-shortcut";
-import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
+import { ScopedDialogContent } from "@/components/overlays/scoped-dialog-content";
+import { useUiPortalContainer } from "@/utils/ui-scope";
+import { useScopedOpen } from "@/utils/use-scoped-open";
 import { $createMarkdownImageNode } from "../../shared/nodes/MarkdownImageNode";
 import { useTypeaheadScope } from "../../shared/use-typeahead-scope";
 import { $replaceSlashWithBlock } from "./slash-command-blocks";
@@ -59,61 +63,43 @@ interface SlashCommandMenuProps {
 }
 
 const SlashCommandMenu = (props: SlashCommandMenuProps) => {
-  useTypeaheadScope(props.anchor);
-  const { options, selectedIndex, onSelect, onHighlight } = props;
+  const { anchor, options, selectedIndex, onSelect, onHighlight } = props;
+  const active = useTypeaheadScope(anchor);
   const menuId = useId();
 
   useEffect(() => {
-    document.getElementById(`${menuId}-${selectedIndex}`)?.scrollIntoView({ block: "nearest" });
-  }, [selectedIndex, menuId]);
+    if (active && selectedIndex !== null) {
+      anchor.current?.querySelector(`[data-slash-index="${selectedIndex}"]`)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [active, anchor, selectedIndex]);
 
   return (
-    <Box
-      role="listbox"
-      aria-label="Insert content"
-      position="absolute"
-      zIndex="popover"
-      layerStyle="modal"
-      minWidth="13rem"
-      overflow="hidden"
-      paddingY="2xs"
-    >
-      <Text paddingX="sm" paddingY="2xs" color="fg.muted" textStyle="label/S/medium">
-        Insert
-      </Text>
-      {options.length === 0 ? (
-        <Text padding="sm" color="fg.muted" textStyle="paragraph/S/regular">
-          No matching commands
-        </Text>
-      ) : null}
+    <div className="pstdio-markdown-slash-menu">
+      <div className="pstdio-markdown-menu-label">Insert</div>
+      {options.length === 0 ? <div className="pstdio-markdown-menu-label">No matching commands</div> : null}
       {options.map((option, index) => {
-        const selected = selectedIndex === index;
+        const Icon = option.icon;
         return (
-          <Flex
+          <button
             key={option.id}
             ref={option.setRefElement}
-            id={`${menuId}-${index}`}
+            id={active ? `typeahead-item-${index}` : `${menuId}-typeahead-item-${index}`}
+            data-slash-index={index}
             role="option"
-            aria-selected={selected}
-            alignItems="center"
-            gap="xs"
-            paddingX="sm"
-            paddingY="xs"
-            cursor="pointer"
-            background={selected ? "bg.active" : "transparent"}
-            _hover={{ background: selected ? "bg.active" : "bg.hover" }}
+            type="button"
+            tabIndex={-1}
+            aria-selected={selectedIndex === index}
+            className="pstdio-markdown-menu-option"
             onMouseEnter={() => onHighlight(index)}
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => onSelect(option, index)}
           >
-            <Icon as={option.icon} boxSize="16px" flexShrink={0} />
-            <Text minWidth="0" truncate textStyle="label/M/medium">
-              {option.label}
-            </Text>
-          </Flex>
+            <Icon size={16} aria-hidden />
+            <span>{option.label}</span>
+          </button>
         );
       })}
-    </Box>
+    </div>
   );
 };
 
@@ -141,6 +127,16 @@ export const MarkdownSlashCommandPlugin = () => {
     setImageParagraphKey(null);
     setTimeout(() => editor.focus(), 0);
   };
+
+  const container = useUiPortalContainer();
+  const dialog = useScopedOpen({
+    open: Boolean(imageParagraphKey),
+    onOpenChange: ({ open }: { open: boolean }) => {
+      if (!open && imageParagraphKey) closeImageDialog();
+    },
+  });
+  const imageUrlId = useId();
+  const imageAltId = useId();
 
   const insertImage = (event: FormEvent) => {
     event.preventDefault();
@@ -192,6 +188,7 @@ export const MarkdownSlashCommandPlugin = () => {
         }}
         menuRenderFn={(anchorElementRef, menu) => {
           if (!anchorElementRef.current) return null;
+          anchorElementRef.current.setAttribute("aria-label", "Insert content");
           return ReactDOM.createPortal(
             <SlashCommandMenu
               anchor={anchorElementRef}
@@ -207,50 +204,42 @@ export const MarkdownSlashCommandPlugin = () => {
           );
         }}
       />
-      <Dialog.Root
-        open={Boolean(imageParagraphKey)}
-        finalFocusEl={() => editor.getRootElement()}
-        onOpenChange={(details) => {
-          if (!details.open && imageParagraphKey) closeImageDialog();
-        }}
-      >
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content asChild>
-            <form
-              onSubmit={insertImage}
-              onKeyDownCapture={(event) => {
-                const form = event.currentTarget;
-                handleDialogAcceptShortcut(event, () => form.requestSubmit(), Boolean(imageUrl.trim()));
-              }}
-            >
-              <Dialog.Header>
-                <Dialog.Title>Insert image</Dialog.Title>
-              </Dialog.Header>
-              <Dialog.Body>
-                <div className="pstdio-flex" style={{ flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
-                  <Field.Root required>
-                    <Field.Label>Image URL</Field.Label>
-                    <Input autoFocus value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} />
-                  </Field.Root>
-                  <Field.Root>
-                    <Field.Label>Alt text</Field.Label>
-                    <Input value={imageAlt} onChange={(event) => setImageAlt(event.target.value)} />
-                  </Field.Root>
-                </div>
-              </Dialog.Body>
-              <Dialog.Footer>
-                <Button type="button" variant="ghost" onClick={closeImageDialog}>
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" disabled={!imageUrl.trim()}>
-                  Insert image
-                </Button>
-              </Dialog.Footer>
-            </form>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+      <Dialog container={container} open={dialog.open} onOpenChange={(open) => dialog.onOpenChange?.({ open })}>
+        <DialogBackdrop />
+        <ScopedDialogContent
+          className="pstdio-markdown-image-dialog"
+          initialFocus="[data-markdown-image-url]"
+          finalFocus={() => editor.getRootElement()}
+        >
+          <form
+            onSubmit={insertImage}
+            onKeyDownCapture={(event) => {
+              const form = event.currentTarget;
+              handleDialogAcceptShortcut(event, () => form.requestSubmit(), Boolean(imageUrl.trim()));
+            }}
+          >
+            <DialogTitle>Insert image</DialogTitle>
+            <label htmlFor={imageUrlId}>Image URL</label>
+            <Input
+              id={imageUrlId}
+              data-markdown-image-url=""
+              required
+              value={imageUrl}
+              onChange={(event) => setImageUrl(event.target.value)}
+            />
+            <label htmlFor={imageAltId}>Alt text</label>
+            <Input id={imageAltId} value={imageAlt} onChange={(event) => setImageAlt(event.target.value)} />
+            <footer>
+              <Button type="button" data-variant="ghost" onClick={closeImageDialog}>
+                Cancel
+              </Button>
+              <Button type="submit" data-variant="primary" disabled={!imageUrl.trim()}>
+                Insert image
+              </Button>
+            </footer>
+          </form>
+        </ScopedDialogContent>
+      </Dialog>
     </>
   );
 };

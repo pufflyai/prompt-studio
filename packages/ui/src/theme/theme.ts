@@ -17,7 +17,6 @@ import { dashboardRecipe } from "./recipes/dashboard";
 import { dataTableRecipe } from "./recipes/data-table";
 import { dialogSlotRecipe } from "./recipes/dialog";
 import { dividerRecipe } from "./recipes/divider";
-import { documentPresenceSlotRecipe } from "./recipes/document-presence";
 import { drawerSlotRecipe } from "./recipes/drawer";
 import { editableSlotRecipe } from "./recipes/editable";
 import { folderPickerSlotRecipe } from "./recipes/folder-picker";
@@ -30,13 +29,7 @@ import { keyframeTimelineRecipe } from "./recipes/keyframe-timeline";
 import { linkRecipe } from "./recipes/link";
 import { listRowAccessoryRecipe } from "./recipes/list-row-accessory";
 import { menuSlotRecipe } from "./recipes/menu";
-import {
-  bubbleLauncherRecipe,
-  bubblePanelRecipe,
-  streamingTextRecipe,
-  treeChevronRecipe,
-  treeRevealRecipe,
-} from "./recipes/motion";
+import { bubbleLauncherRecipe, bubblePanelRecipe, treeChevronRecipe, treeRevealRecipe } from "./recipes/motion";
 import { numberInputSlotRecipe } from "./recipes/number-input";
 import { popoverRecipe } from "./recipes/popover";
 import { popoverHeaderRecipe } from "./recipes/popover-header";
@@ -81,7 +74,6 @@ const config = defineConfig({
     recipes: {
       bubbleLauncher: bubbleLauncherRecipe,
       bubblePanel: bubblePanelRecipe,
-      streamingText: streamingTextRecipe,
       treeChevron: treeChevronRecipe,
       treeReveal: treeRevealRecipe,
       chatMessageSender: chatMessageSenderRecipe,
@@ -119,7 +111,6 @@ const config = defineConfig({
       dashboard: dashboardRecipe,
       chart: chartRecipe,
       dataTable: dataTableRecipe,
-      documentPresence: documentPresenceSlotRecipe,
       kanbanBoardColumn: kanbanBoardColumnSlotRecipe,
       stickyUserMessage: stickyUserMessageRecipe,
       scrollArea: scrollAreaSlotRecipe,

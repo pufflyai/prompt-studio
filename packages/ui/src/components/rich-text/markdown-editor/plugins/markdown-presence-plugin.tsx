@@ -1,6 +1,6 @@
-import { Box, useSlotRecipe } from "@chakra-ui/react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { documentParticipantColor } from "../../../primitives/document-participants";
 import type { MarkdownDocumentBinding } from "../../shared/markdown-document-context";
 import type { MarkdownSourceDocument } from "../../shared/markdown-source-document";
 import type { MarkdownCollaboration } from "./markdown-collaboration-plugin";
@@ -16,7 +16,6 @@ interface MarkdownPresencePluginProps {
 export const MarkdownPresencePlugin = (props: MarkdownPresencePluginProps) => {
   const { collaboration, source, bindingRef, containerRef } = props;
   const [editor] = useLexicalComposerContext();
-  const styles = useSlotRecipe({ key: "documentPresence" })({});
   const participants = useRef(collaboration.participants);
   const [markers, setMarkers] = useState<PresenceMarker[]>([]);
   const refresh = useRef(() => {});
@@ -76,24 +75,24 @@ export const MarkdownPresencePlugin = (props: MarkdownPresencePluginProps) => {
     refresh.current();
   }, [collaboration.participants]);
   return (
-    <Box aria-hidden="true" css={styles.overlay} data-markdown-presence>
+    <div aria-hidden="true" className="pstdio-markdown-presence" data-markdown-presence>
       {markers.map(({ participant, caret, selected, labelWidth, labelRight, labelBelow }) => (
-        <Box key={participant.id} colorPalette={participant.color}>
+        <div key={participant.id} style={documentParticipantColor(participant.color)}>
           {selected.map((rect, index) => (
-            <Box
+            <div
               key={`${index}:${rect.left}:${rect.top}`}
-              css={styles.selection}
+              className="pstdio-markdown-remote-selection"
               style={rect}
               data-remote-selection={participant.id}
             />
           ))}
-          <Box
-            css={styles.caret}
+          <div
+            className="pstdio-markdown-remote-caret"
             style={{ left: caret.left, top: caret.top, height: caret.height }}
             data-remote-caret={participant.id}
           >
-            <Box
-              css={styles.flag}
+            <div
+              className="pstdio-markdown-remote-flag"
               style={{
                 maxWidth: labelWidth,
                 left: labelRight ? undefined : 0,
@@ -103,10 +102,10 @@ export const MarkdownPresencePlugin = (props: MarkdownPresencePluginProps) => {
               }}
             >
               {participant.label}
-            </Box>
-          </Box>
-        </Box>
+            </div>
+          </div>
+        </div>
       ))}
-    </Box>
+    </div>
   );
 };

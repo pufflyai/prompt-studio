@@ -1,11 +1,10 @@
-import { Box } from "@chakra-ui/react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { TreeView } from "@lexical/react/LexicalTreeView";
 
 export function TreeViewPlugin() {
   const [editor] = useLexicalComposerContext();
   return (
-    <Box fontSize="xs" color="fg.muted" padding="4">
+    <div className="pstdio-markdown-debug-tree">
       <TreeView
         treeTypeButtonClassName="debug-treetype-button"
         timeTravelButtonClassName="debug-timetravel-button"
@@ -15,6 +14,6 @@ export function TreeViewPlugin() {
         viewClassName="tree-view-output"
         editor={editor}
       />
-    </Box>
+    </div>
   );
 }

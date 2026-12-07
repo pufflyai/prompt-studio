@@ -1,5 +1,5 @@
 /* -----------------------------------------------------------------------------
-   Rich Text styles (Chakra UI v3 semantic tokens & variable names)
+   Rich-text document styles
    ----------------------------------------------------------------------------- */
 
 .rich-text__ltr {
@@ -30,12 +30,12 @@
 
 .rich-text__quote {
   margin: 0;
-  margin-top: var(--chakra-spacing-xl, 1.5rem);
-  margin-left: var(--chakra-spacing-sm, 0.75rem);
-  margin-bottom: var(--chakra-spacing-xl, 1.5rem);
+  margin-top: var(--pstdio-space-xl);
+  margin-left: var(--pstdio-space-sm);
+  margin-bottom: var(--pstdio-space-xl);
   font-size: calc(15px * var(--rich-text-font-scale));
-  color: var(--chakra-colors-fg-muted);
-  border-left: 4px solid var(--chakra-colors-border);
+  color: var(--ui-muted-foreground);
+  border-left: 4px solid var(--ui-border);
   padding-left: 16px;
 }
 
@@ -77,15 +77,15 @@
 
 /* Inline code */
 .rich-text__textCode {
-  background-color: var(--chakra-colors-bg-code);
+  background-color: var(--pstdio-editor-background);
   padding: 1px 0.25rem;
-  font-family: var(--chakra-fonts-mono);
+  font-family: var(--ui-font-mono);
   font-size: 0.94em;
 }
 
 /* Links (use semantic blue) */
 .rich-text__link {
-  color: var(--chakra-colors-blue-600);
+  color: var(--pstdio-fg-info);
   text-decoration: none;
   cursor: pointer;
 }
@@ -95,15 +95,15 @@
 
 /* Code block with gutter line numbers */
 .rich-text__code {
-  background-color: var(--chakra-colors-bg-code);
-  font-family: var(--chakra-fonts-mono);
+  background-color: var(--pstdio-editor-background);
+  font-family: var(--ui-font-mono);
   display: block;
   padding: 8px 8px 8px 52px;
   line-height: 1.53;
   font-size: calc(13px * var(--rich-text-font-scale));
   margin: 0;
-  margin-top: var(--chakra-spacing-md, 1rem);
-  margin-bottom: var(--chakra-spacing-md, 1rem);
+  margin-top: var(--pstdio-space-md);
+  margin-bottom: var(--pstdio-space-md);
   overflow-x: auto;
   position: relative;
   tab-size: 2;
@@ -111,13 +111,13 @@
 .rich-text__code::before {
   content: attr(data-gutter);
   position: absolute;
-  background-color: var(--chakra-colors-bg-subtle);
+  background-color: var(--pstdio-surface-subtle);
   left: 0;
   top: 0;
   bottom: 0;
-  border-right: 1px solid var(--chakra-colors-border);
+  border-right: 1px solid var(--ui-border);
   padding: 8px;
-  color: var(--chakra-colors-fg-muted);
+  color: var(--ui-muted-foreground);
   white-space: pre-wrap;
   text-align: right;
   min-width: 25px;
@@ -127,8 +127,8 @@
 .rich-text__table {
   border-collapse: collapse;
   border-spacing: 0;
-  color: var(--chakra-colors-fg);
-  font-size: calc(var(--chakra-font-sizes-sm) * var(--rich-text-font-scale));
+  color: var(--ui-foreground);
+  font-size: calc(0.75rem * var(--rich-text-font-scale));
   line-height: 21px;
   overflow-y: auto;
   overflow-x: auto;
@@ -139,11 +139,11 @@
   background-color: transparent;
 }
 .rich-text__tableSelected {
-  outline: 2px solid var(--chakra-colors-blue-500);
+  outline: 2px solid var(--pstdio-fg-info);
 }
 
 .rich-text__tableCell {
-  border: 1px solid var(--chakra-colors-border);
+  border: 1px solid var(--ui-border);
   vertical-align: top;
   text-align: start;
   padding: 6px 8px;
@@ -159,7 +159,7 @@
   left: 0;
   width: 100%;
   height: 4px;
-  background-color: var(--chakra-colors-bg);
+  background-color: var(--ui-background);
 }
 
 .rich-text__tableCellResizer {
@@ -173,17 +173,17 @@
 }
 
 .rich-text__tableCellHeader {
-  background-color: var(--chakra-colors-bg-muted);
+  background-color: var(--ui-muted);
   font-weight: normal;
   text-align: start;
 }
 
 .rich-text__tableCellSelected {
-  background-color: var(--chakra-colors-blue-100);
+  background-color: var(--pstdio-bg-info);
 }
 
 .rich-text__tableCellPrimarySelected {
-  border: 2px solid var(--chakra-colors-blue-500);
+  border: 2px solid var(--pstdio-fg-info);
   display: block;
   height: calc(100% - 2px);
   position: absolute;
@@ -194,7 +194,7 @@
 }
 
 .rich-text__tableCellEditing {
-  outline: 1px solid var(--chakra-colors-border-subtle);
+  outline: 1px solid var(--pstdio-border-subtle);
   outline-offset: -1px;
   border-radius: 3px;
 }
@@ -203,7 +203,7 @@
 .rich-text__tableAddColumns,
 .rich-text__tableAddRows {
   position: absolute;
-  background-color: var(--chakra-colors-bg-muted);
+  background-color: var(--ui-muted);
   animation: table-controls 0.2s ease;
   border: 0;
   cursor: pointer;
@@ -251,7 +251,7 @@
 
 .rich-text__tableAddColumns:hover,
 .rich-text__tableAddRows:hover {
-  background-color: var(--chakra-colors-blue-100);
+  background-color: var(--pstdio-bg-info);
 }
 
 @keyframes table-controls {
@@ -267,7 +267,7 @@
   display: block;
   position: absolute;
   width: 1px;
-  background-color: var(--chakra-colors-blue-500);
+  background-color: var(--pstdio-fg-info);
   height: 100%;
   top: 0;
 }
@@ -282,21 +282,21 @@
   height: 20px;
 }
 .rich-text__tableCellActionButton {
-  background-color: var(--chakra-colors-bg-muted);
+  background-color: var(--ui-muted);
   display: block;
   border: 0;
   width: 20px;
   height: 20px;
-  color: var(--chakra-colors-fg);
+  color: var(--ui-foreground);
   cursor: pointer;
 }
 .rich-text__tableCellActionButton:hover {
-  background-color: var(--chakra-colors-bg-subtle);
+  background-color: var(--pstdio-surface-subtle);
 }
 
 .rich-text__characterLimit {
   display: inline;
-  background-color: var(--chakra-colors-red-100);
+  background-color: color-mix(in srgb, var(--pstdio-fg-error) 16%, var(--ui-background));
 }
 
 /* -----------------------------------------------------------------------------
@@ -314,8 +314,8 @@ ol.rich-text__ol4,
 ol.rich-text__ol5 {
   list-style-position: outside;
   padding-inline-start: var(--rich-text-list-indent);
-  margin-top: var(--chakra-spacing-3, 0.75rem);
-  margin-bottom: var(--chakra-spacing-3, 0.75rem);
+  margin-top: var(--pstdio-space-sm);
+  margin-bottom: var(--pstdio-space-sm);
 }
 
 /* Marker types */
@@ -343,7 +343,7 @@ ol.rich-text__ol5 {
 li.rich-text__listItem {
   display: list-item;
   list-style-position: outside;
-  padding-inline-start: var(--chakra-spacing-1, 0.25rem);
+  padding-inline-start: var(--pstdio-space-2xs);
 }
 
 /* Checklist items — styled to match the Chakra UI Checkbox component.
@@ -366,17 +366,17 @@ li.rich-text__listItemChecked::before {
   top: calc((1lh - 16px) / 2);
   width: 16px;
   height: 16px;
-  border-radius: var(--chakra-radii-xs, 4px);
+  border-radius: calc(0.5 * var(--ui-radius));
   cursor: pointer;
 }
 
 li.rich-text__listItemUnchecked::before {
-  border: 1px solid var(--chakra-colors-border);
+  border: 1px solid var(--ui-border);
 }
 
 li.rich-text__listItemChecked::before {
-  background: var(--chakra-colors-fg);
-  border: 1px solid var(--chakra-colors-fg);
+  background: var(--ui-foreground);
+  border: 1px solid var(--ui-foreground);
 }
 
 li.rich-text__listItemChecked::after {
@@ -388,7 +388,7 @@ li.rich-text__listItemChecked::after {
   width: 16px;
   height: 16px;
   cursor: pointer;
-  background-color: var(--chakra-colors-bg);
+  background-color: var(--ui-background);
   /* Chakra-style checkmark via mask so color adapts to theme */
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
@@ -432,49 +432,49 @@ li.rich-text__nestedListItem {
    Tokens for code highlighting
    ----------------------------------------------------------------------------- */
 .rich-text__tokenComment {
-  color: var(--chakra-colors-gray-500);
+  color: var(--ui-muted-foreground);
 }
 .rich-text__tokenPunctuation {
-  color: var(--chakra-colors-gray-400);
+  color: var(--ui-muted-foreground);
 }
 .rich-text__tokenProperty {
-  color: var(--chakra-colors-purple-600);
+  color: var(--pstdio-tag-purple);
 }
 .rich-text__tokenSelector {
-  color: var(--chakra-colors-green-600);
+  color: var(--pstdio-fg-success);
 }
 .rich-text__tokenOperator {
-  color: var(--chakra-colors-orange-600);
+  color: var(--pstdio-tag-orange);
 }
 .rich-text__tokenAttr {
-  color: var(--chakra-colors-blue-600);
+  color: var(--pstdio-fg-info);
 }
 .rich-text__tokenVariable {
-  color: var(--chakra-colors-yellow-600);
+  color: var(--pstdio-fg-warning);
 }
 .rich-text__tokenFunction {
-  color: var(--chakra-colors-pink-600);
+  color: var(--pstdio-tag-pink);
 }
 
 /* -----------------------------------------------------------------------------
    Mark/highlight styles
    ----------------------------------------------------------------------------- */
 .rich-text__mark {
-  background: var(--chakra-colors-yellow-100);
-  border-bottom: 2px solid var(--chakra-colors-yellow-200);
+  background: color-mix(in srgb, var(--pstdio-tag-yellow) 20%, var(--ui-background));
+  border-bottom: 2px solid color-mix(in srgb, var(--pstdio-tag-yellow) 32%, var(--ui-background));
   padding-bottom: 2px;
 }
 .rich-text__markOverlap {
-  background: var(--chakra-colors-yellow-200);
-  border-bottom: 2px solid var(--chakra-colors-yellow-300);
+  background: color-mix(in srgb, var(--pstdio-tag-yellow) 32%, var(--ui-background));
+  border-bottom: 2px solid color-mix(in srgb, var(--pstdio-tag-yellow) 48%, var(--ui-background));
 }
 .rich-text__mark.selected {
-  background: var(--chakra-colors-yellow-300);
-  border-bottom: 2px solid var(--chakra-colors-yellow-400);
+  background: color-mix(in srgb, var(--pstdio-tag-yellow) 48%, var(--ui-background));
+  border-bottom: 2px solid color-mix(in srgb, var(--pstdio-tag-yellow) 60%, var(--ui-background));
 }
 .rich-text__markOverlap.selected {
-  background: var(--chakra-colors-yellow-400);
-  border-bottom: 2px solid var(--chakra-colors-yellow-400);
+  background: color-mix(in srgb, var(--pstdio-tag-yellow) 60%, var(--ui-background));
+  border-bottom: 2px solid color-mix(in srgb, var(--pstdio-tag-yellow) 60%, var(--ui-background));
 }
 
 /* -----------------------------------------------------------------------------
@@ -482,11 +482,11 @@ li.rich-text__nestedListItem {
    ----------------------------------------------------------------------------- */
 .rich-text__layoutContainer {
   display: grid;
-  gap: var(--chakra-spacing-2, 0.5rem);
+  gap: var(--pstdio-space-xs);
 }
 
 .rich-text__layoutItem {
-  border-radius: var(--chakra-radii-sm);
+  border-radius: var(--ui-radius);
 }
 
 .rich-text__layoutItem > :first-child {
@@ -499,19 +499,19 @@ li.rich-text__nestedListItem {
    ----------------------------------------------------------------------------- */
 .draggable-block-demo__row {
   display: flex;
-  gap: var(--chakra-spacing-3, 0.75rem);
-  padding-block: var(--chakra-spacing-2, 0.5rem);
-  padding-inline: var(--chakra-spacing-4, 1rem);
+  gap: var(--pstdio-space-sm);
+  padding-block: var(--pstdio-space-xs);
+  padding-inline: var(--pstdio-space-md);
   position: relative;
   transition: outline-color 140ms ease;
 }
 
 .rich-text__row {
-  border-radius: var(--chakra-radii-lg);
+  border-radius: calc(2 * var(--ui-radius));
 }
 
 .draggable-block-demo__row:focus-within {
-  outline: 2px solid var(--chakra-colors-blue-200);
+  outline: 2px solid var(--ui-ring);
   outline-offset: 2px;
 }
 
@@ -525,9 +525,9 @@ li.rich-text__nestedListItem {
 }
 
 .draggable-block-demo__content--empty {
-  color: var(--chakra-colors-fg-muted);
+  color: var(--ui-muted-foreground);
   border-style: dashed;
-  background: var(--chakra-colors-bg-subtle);
+  background: var(--pstdio-surface-subtle);
 }
 
 .draggable-block-demo__handle-slot {
@@ -561,9 +561,9 @@ li.rich-text__nestedListItem {
   justify-content: center;
   width: 24px;
   height: 24px;
-  border: 1px solid var(--chakra-colors-border);
-  background: var(--chakra-colors-bg);
-  color: var(--chakra-colors-fg-muted);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-background);
+  color: var(--ui-muted-foreground);
   cursor: grab;
   transition:
     border-color 120ms ease,
@@ -588,9 +588,9 @@ li.rich-text__nestedListItem {
   justify-content: center;
   width: 24px;
   height: 24px;
-  border: 1px solid var(--chakra-colors-red-200);
-  background: var(--chakra-colors-red-50);
-  color: var(--chakra-colors-red-600);
+  border: 1px solid color-mix(in srgb, var(--pstdio-fg-error) 28%, var(--ui-background));
+  background: var(--pstdio-bg-error);
+  color: var(--pstdio-fg-error);
   cursor: pointer;
   transition:
     background 120ms ease,
@@ -598,8 +598,8 @@ li.rich-text__nestedListItem {
 }
 
 .draggable-block-demo__delete-button:hover {
-  background: var(--chakra-colors-red-100);
-  border-color: var(--chakra-colors-red-300);
+  background: color-mix(in srgb, var(--pstdio-fg-error) 16%, var(--ui-background));
+  border-color: color-mix(in srgb, var(--pstdio-fg-error) 40%, var(--ui-background));
 }
 
 .draggable-block-demo__delete-icon {
@@ -623,7 +623,7 @@ li.rich-text__nestedListItem {
 
 .draggable-block-demo__gap-line {
   width: 100%;
-  border-top: 1px dashed var(--chakra-colors-border);
+  border-top: 1px dashed var(--ui-border);
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
@@ -631,8 +631,8 @@ li.rich-text__nestedListItem {
 
 .draggable-block-demo__gap-button {
   pointer-events: auto;
-  border: 1px solid var(--chakra-colors-border);
-  background: var(--chakra-colors-bg);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-background);
   width: 20px;
   height: 20px;
   font-size: calc(18px * var(--rich-text-font-scale));
@@ -641,7 +641,7 @@ li.rich-text__nestedListItem {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: var(--chakra-colors-fg-muted);
+  color: var(--ui-muted-foreground);
   transition:
     background 120ms ease,
     color 120ms ease;
@@ -653,13 +653,13 @@ li.rich-text__nestedListItem {
 }
 
 .draggable-block-demo__gap-button:hover {
-  background: var(--chakra-colors-bg-subtle);
-  color: var(--chakra-colors-fg);
+  background: var(--pstdio-surface-subtle);
+  color: var(--ui-foreground);
 }
 
 .draggable-block-demo__indicator {
   position: absolute;
-  background: var(--chakra-colors-blue-500);
+  background: var(--pstdio-fg-info);
   pointer-events: none;
   border-radius: 2px;
   z-index: 12;
@@ -677,13 +677,13 @@ li.rich-text__nestedListItem {
    Headings & paragraphs (migrated to v3 token vars)
    ----------------------------------------------------------------------------- */
 .rich-text__h1 {
-  font-family: var(--chakra-fonts-body);
-  font-size: calc(var(--chakra-font-sizes-4xl) * var(--rich-text-font-scale));
-  font-weight: var(--chakra-font-weights-medium);
+  font-family: var(--ui-font-sans);
+  font-size: calc(2.25rem * var(--rich-text-font-scale));
+  font-weight: var(--pstdio-font-medium);
   line-height: 120%;
-  color: var(--chakra-colors-fg);
+  color: var(--ui-foreground);
   margin-top: 2.5rem;
-  margin-bottom: var(--chakra-spacing-md, 1rem);
+  margin-bottom: var(--pstdio-space-md);
 }
 
 .rich-text__h1:first-of-type {
@@ -691,62 +691,62 @@ li.rich-text__nestedListItem {
 }
 
 .rich-text__h1_2 {
-  font-family: var(--chakra-fonts-body);
-  font-size: calc(var(--chakra-font-sizes-3xl) * var(--rich-text-font-scale));
-  font-weight: var(--chakra-font-weights-medium);
+  font-family: var(--ui-font-sans);
+  font-size: calc(1.5rem * var(--rich-text-font-scale));
+  font-weight: var(--pstdio-font-medium);
   line-height: 120%;
-  color: var(--chakra-colors-fg);
-  margin-top: var(--chakra-spacing-3, 0.75rem);
-  margin-bottom: var(--chakra-spacing-2, 0.5rem);
+  color: var(--ui-foreground);
+  margin-top: var(--pstdio-space-sm);
+  margin-bottom: var(--pstdio-space-xs);
 }
 
 .rich-text__h2 {
-  font-family: var(--chakra-fonts-body);
-  font-size: calc(var(--chakra-font-sizes-3xl) * var(--rich-text-font-scale));
-  font-weight: var(--chakra-font-weights-medium);
+  font-family: var(--ui-font-sans);
+  font-size: calc(1.5rem * var(--rich-text-font-scale));
+  font-weight: var(--pstdio-font-medium);
   line-height: 120%;
-  color: var(--chakra-colors-fg, var(--chakra-colors-fg));
-  margin-top: var(--chakra-spacing-lg, 1.5rem);
-  margin-bottom: var(--chakra-spacing-md, 1rem);
+  color: var(--ui-foreground);
+  margin-top: var(--pstdio-space-lg);
+  margin-bottom: var(--pstdio-space-md);
 }
 
 .rich-text__h2_2 {
-  font-family: var(--chakra-fonts-body);
-  font-size: calc(var(--chakra-font-sizes-2xl) * var(--rich-text-font-scale));
-  font-weight: var(--chakra-font-weights-medium);
+  font-family: var(--ui-font-sans);
+  font-size: calc(1.25rem * var(--rich-text-font-scale));
+  font-weight: var(--pstdio-font-medium);
   line-height: 120%;
-  color: var(--chakra-colors-fg, var(--chakra-colors-fg));
-  margin-top: var(--chakra-spacing-2, 0.5rem);
-  margin-bottom: var(--chakra-spacing-1, 0.125rem);
+  color: var(--ui-foreground);
+  margin-top: var(--pstdio-space-xs);
+  margin-bottom: var(--pstdio-space-2xs);
 }
 
 .rich-text__h3 {
-  font-family: var(--chakra-fonts-body);
-  font-size: calc(var(--chakra-font-sizes-lg) * var(--rich-text-font-scale));
-  font-weight: var(--chakra-font-weights-medium);
+  font-family: var(--ui-font-sans);
+  font-size: calc(1rem * var(--rich-text-font-scale));
+  font-weight: var(--pstdio-font-medium);
   line-height: 120%;
-  color: var(--chakra-colors-fg, var(--chakra-colors-fg));
-  margin-top: var(--chakra-spacing-lg, 1.5rem);
-  margin-bottom: var(--chakra-spacing-md, 1rem);
+  color: var(--ui-foreground);
+  margin-top: var(--pstdio-space-lg);
+  margin-bottom: var(--pstdio-space-md);
 }
 
 .rich-text__h3_2 {
-  font-family: var(--chakra-fonts-body);
-  font-size: calc(var(--chakra-font-sizes-lg) * var(--rich-text-font-scale));
-  font-weight: var(--chakra-font-weights-medium);
+  font-family: var(--ui-font-sans);
+  font-size: calc(1rem * var(--rich-text-font-scale));
+  font-weight: var(--pstdio-font-medium);
   line-height: 120%;
-  color: var(--chakra-colors-fg, var(--chakra-colors-fg));
-  margin-top: var(--chakra-spacing-2, 0.5rem);
+  color: var(--ui-foreground);
+  margin-top: var(--pstdio-space-xs);
 }
 
 .rich-text__p {
-  font-family: var(--chakra-fonts-body);
-  font-size: calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale));
+  font-family: var(--ui-font-sans);
+  font-size: calc(0.875rem * var(--rich-text-font-scale));
   line-height: 171%;
   letter-spacing: 0.14px;
   margin: 0;
-  margin-top: var(--chakra-spacing-3, 0.75rem);
-  margin-bottom: var(--chakra-spacing-3, 0.75rem);
+  margin-top: var(--pstdio-space-sm);
+  margin-bottom: var(--pstdio-space-sm);
 }
 
 .rich-text__p:first-child {
@@ -758,9 +758,9 @@ li.rich-text__nestedListItem {
 }
 
 .rich-text[data-rich-message="true"] .rich-text__quote {
-  margin-top: var(--chakra-spacing-3, 0.75rem);
-  margin-left: var(--chakra-spacing-3, 0.75rem);
-  margin-bottom: var(--chakra-spacing-3, 0.75rem);
+  margin-top: var(--pstdio-space-sm);
+  margin-left: var(--pstdio-space-sm);
+  margin-bottom: var(--pstdio-space-sm);
 }
 
 .rich-text[data-rich-message="true"] .rich-text__code {
@@ -769,25 +769,25 @@ li.rich-text__nestedListItem {
 }
 
 .rich-text[data-rich-message="true"] .rich-text__h1 {
-  font-size: calc(var(--chakra-font-sizes-3xl) * var(--rich-text-font-scale));
-  margin-top: var(--chakra-spacing-5, 1.5rem);
-  margin-bottom: var(--chakra-spacing-4, 1rem);
+  font-size: calc(1.5rem * var(--rich-text-font-scale));
+  margin-top: var(--pstdio-space-lg);
+  margin-bottom: var(--pstdio-space-md);
 }
 
 .rich-text[data-rich-message="true"] .rich-text__h2 {
-  font-size: calc(var(--chakra-font-sizes-2xl) * var(--rich-text-font-scale));
-  margin-top: var(--chakra-spacing-4, 1rem);
-  margin-bottom: var(--chakra-spacing-3, 0.75rem);
+  font-size: calc(1.25rem * var(--rich-text-font-scale));
+  margin-top: var(--pstdio-space-md);
+  margin-bottom: var(--pstdio-space-sm);
 }
 
 .rich-text[data-rich-message="true"] .rich-text__h3 {
-  margin-top: var(--chakra-spacing-4, 1rem);
-  margin-bottom: var(--chakra-spacing-3, 0.75rem);
+  margin-top: var(--pstdio-space-md);
+  margin-bottom: var(--pstdio-space-sm);
 }
 
 .rich-text__p2 {
-  font-family: var(--chakra-fonts-body);
-  font-size: calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale));
+  font-family: var(--ui-font-sans);
+  font-size: calc(0.875rem * var(--rich-text-font-scale));
   line-height: 171%;
   letter-spacing: 0.14px;
   margin: 0;

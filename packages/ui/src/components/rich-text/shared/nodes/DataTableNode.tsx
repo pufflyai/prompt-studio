@@ -1,4 +1,4 @@
-import { Box } from "@chakra-ui/react";
+import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
 import {
   $applyNodeReplacement,
   $createParagraphNode,
@@ -39,12 +39,13 @@ const projectColumns = (table: MarkdownTableValue): DataTableEditModeColumn[] =>
 
 const MarkdownDataTable = (props: MarkdownDataTableProps) => {
   const { editor, nodeKey, table } = props;
+  const editable = useLexicalEditable();
   const defaultSettings = useContext(MarkdownTableSettingsContext);
   const shared = useContext(MarkdownDocumentContext);
   // Document tables own their view state; generated column ids repeat across documents.
   const [storage] = useState(() => ({ getItem: () => null, setItem: () => undefined }));
   const [isSelected, setSelected] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLElement>(null);
 
   const focusTable = () => {
     setTimeout(() => containerRef.current?.focus(), 0);
@@ -122,7 +123,7 @@ const MarkdownDataTable = (props: MarkdownDataTableProps) => {
     setTimeout(() => editor.focus(), 0);
   };
 
-  const handleClick = (event: MouseEvent<HTMLDivElement>) => {
+  const handleClick = (event: MouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
     if (!event.currentTarget.contains(target)) return;
     if (target.closest("button, input, textarea, [contenteditable='true'], [role='menuitem']")) return;
@@ -131,11 +132,12 @@ const MarkdownDataTable = (props: MarkdownDataTableProps) => {
     containerRef.current?.focus();
   };
 
-  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+  const handleBlur = (event: FocusEvent<HTMLElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setSelected(false);
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (!editable) return;
     const target = event.target as HTMLElement;
     const isTextInput = target.matches("input, textarea") || target.isContentEditable;
     const isUndo = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z";
@@ -157,17 +159,16 @@ const MarkdownDataTable = (props: MarkdownDataTableProps) => {
   };
 
   return (
-    <Box
+    // biome-ignore lint/a11y/useKeyWithClickEvents: The group also handles keyboard operations in capture so the grid cannot intercept them.
+    <section
       ref={containerRef}
+      className="pstdio-markdown-table-node"
       data-testid="markdown-table-node"
       data-selected={String(isSelected)}
       aria-label="Markdown table"
-      aria-selected={isSelected}
+      aria-description={editable && isSelected ? "Press Delete to remove this table" : undefined}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard focus selects the whole Markdown block for undo and removal.
       tabIndex={0}
-      outline={isSelected ? "2px solid" : "none"}
-      outlineColor="border.accent-light"
-      outlineOffset="2px"
-      borderRadius="sm"
       onFocus={() => setSelected(true)}
       onBlur={handleBlur}
       onClick={handleClick}
@@ -199,10 +200,10 @@ const MarkdownDataTable = (props: MarkdownDataTableProps) => {
           fullWidth
           getRowId={(row) => String(row.id)}
           initialPageSize={30}
-          isReadOnly={!editor.isEditable()}
+          isReadOnly={!editable}
         />
       </HostStorageProvider>
-    </Box>
+    </section>
   );
 };
 

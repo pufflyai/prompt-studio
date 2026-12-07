@@ -1,6 +1,5 @@
 import "./FloatingTextFormatToolbarPlugin.css";
 
-import { Box, HStack, Separator } from "@chakra-ui/react";
 import { $isAutoLinkNode, $isLinkNode, TOGGLE_LINK_COMMAND } from "@lexical/link";
 import {
   INSERT_CHECK_LIST_COMMAND,
@@ -272,11 +271,10 @@ function FloatingTextToolbar({
   }, [editor]);
 
   return (
-    <Box
+    <div
       hidden={!surfaceActive}
       inert={!isToolbarActive}
       ref={editorRef}
-      zIndex="tooltip"
       className={`floating-text-format-toolbar ${isToolbarActive ? "active" : ""}`}
     >
       {editable ? (
@@ -295,20 +293,12 @@ function FloatingTextToolbar({
         />
       ) : null}
       {children ? (
-        <HStack gap="0.5" role="group" aria-label="Selection actions">
-          {editable && (
-            <Separator
-              orientation="vertical"
-              height="4"
-              mx="xs"
-              borderColor="border.subtle"
-              css={{ "&:only-child": { display: "none" } }}
-            />
-          )}
+        <fieldset className="pstdio-markdown-tools" aria-label="Selection actions">
+          {editable && <span className="pstdio-markdown-tool-divider" aria-hidden />}
           {children}
-        </HStack>
+        </fieldset>
       ) : null}
-    </Box>
+    </div>
   );
 }
 

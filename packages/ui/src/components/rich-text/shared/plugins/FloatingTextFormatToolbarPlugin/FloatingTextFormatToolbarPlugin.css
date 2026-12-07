@@ -1,13 +1,14 @@
 .floating-text-format-toolbar {
   display: flex;
   position: fixed;
+  z-index: 1800;
   top: 0;
   left: 0;
   opacity: 0;
   pointer-events: none;
-  background-color: var(--chakra-colors-bg);
+  background-color: var(--ui-background);
   border-radius: 8px;
-  border: 1px solid var(--chakra-colors-border-subtle);
+  border: 1px solid var(--pstdio-border-subtle);
   transition: opacity 0.2s;
   will-change: transform;
   padding: 4px;
@@ -24,7 +25,51 @@
 }
 
 /* Style for active buttons in the floating toolbar */
-.floating-text-format-toolbar button[data-active] {
-  background-color: var(--chakra-colors-bg-accent-primary-medium);
-  color: var(--chakra-colors-text-selectable-primary);
+.floating-text-format-toolbar button:is([aria-pressed="true"], [data-active="true"]) {
+  background-color: var(--pstdio-surface-selected);
+  color: var(--ui-foreground);
+}
+
+.pstdio-markdown-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-2xs);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pstdio-markdown-tools > button[data-slot="button"] {
+  inline-size: var(--pstdio-control-height-xs);
+  padding: 0;
+}
+
+.pstdio-markdown-tool-divider {
+  block-size: 1rem;
+  margin-inline: var(--pstdio-space-2xs);
+  border-inline-start: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+}
+
+.pstdio-markdown-tool-divider:only-child {
+  display: none;
+}
+
+.pstdio-markdown-tool-bold,
+.pstdio-markdown-tool-italic,
+.pstdio-markdown-tool-underline {
+  font-size: 0.75rem;
+}
+
+.pstdio-markdown-tool-bold {
+  font-weight: bold;
+}
+.pstdio-markdown-tool-italic {
+  font-style: italic;
+}
+.pstdio-markdown-tool-underline {
+  text-decoration: underline;
+}
+.pstdio-markdown-tool-heading {
+  font-size: 0.8rem;
 }

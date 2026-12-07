@@ -5,7 +5,6 @@ export const durations = {
   "panel-close": { value: "140ms" },
   "surface-enter": { value: "100ms" },
   "surface-exit": { value: "75ms" },
-  "text-chunk": { value: "240ms" },
 };
 
 export const easings = {

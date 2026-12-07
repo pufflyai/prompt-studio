@@ -1,0 +1,60 @@
+.pstdio-document-participants {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pstdio-space-2xs);
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.pstdio-document-participants > li {
+  display: flex;
+  flex: none;
+}
+
+.pstdio-document-participant-avatar[data-slot="avatar"] {
+  inline-size: var(--pstdio-control-height-xs);
+  block-size: var(--pstdio-control-height-xs);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pstdio-document-person-color, var(--pstdio-tag-gray)) 25%, var(--ui-background));
+  color: var(--ui-foreground);
+  font-size: 0.6875rem;
+}
+
+.pstdio-markdown-presence {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pstdio-markdown-remote-selection {
+  position: absolute;
+  background: color-mix(in srgb, var(--pstdio-document-person-color) 20%, transparent);
+}
+
+.pstdio-markdown-remote-caret {
+  position: absolute;
+  inline-size: 2px;
+  background: var(--pstdio-document-person-color);
+}
+
+.pstdio-markdown-remote-flag {
+  position: absolute;
+  padding: 2px 6px;
+  overflow: hidden;
+  border-radius: var(--ui-radius);
+  border-end-start-radius: 0;
+  background: color-mix(in srgb, var(--pstdio-document-person-color) 30%, var(--ui-background));
+  color: var(--ui-foreground);
+  font-family: var(--ui-font-sans);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

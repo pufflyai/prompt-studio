@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { MarkNode } from "@lexical/mark";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
@@ -20,6 +19,8 @@ import { KeyboardShortcutPlugin } from "./plugins/KeyboardShortcutPlugin";
 import { PreserveSelectionPlugin, type PromptSelectionSnapshot } from "./plugins/preserve-selection-plugin";
 import theme from "./theme/prompt-input-theme";
 import { $getTextContent, getTextFromSerializedEditorState } from "./utils";
+
+import "../theme/markdown-editor-presentation.css";
 
 export interface PromptEditorProps {
   defaultState: string;
@@ -61,9 +62,7 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
 
   const previousTextRef = useRef<string>(getTextFromSerializedEditorState(defaultState));
   const placeholderNode: ReactElement | ((isEditable: boolean) => ReactElement | null) = placeholder ?? (
-    <Text textStyle="label/M/regular" color="fg.subtle" pointerEvents="none" position="absolute" top="0">
-      Type your message here.
-    </Text>
+    <span className="pstdio-prompt-placeholder">Type your message here.</span>
   );
 
   return (

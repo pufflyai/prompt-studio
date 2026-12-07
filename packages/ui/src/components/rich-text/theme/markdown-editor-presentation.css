@@ -229,3 +229,196 @@
   color: var(--pstdio-fg-info);
   text-decoration: underline;
 }
+
+.pstdio-rich-message {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pstdio-rich-message .streaming-text-chunk {
+    animation: pstdio-rich-message-text-in 240ms var(--pstdio-motion-enter);
+  }
+}
+
+@keyframes pstdio-rich-message-text-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.pstdio-markdown-image {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.pstdio-markdown-image-fallback {
+  display: inline-block;
+  padding: var(--pstdio-space-2xs) var(--pstdio-space-xs);
+  border-radius: var(--ui-radius);
+  background: var(--ui-muted);
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-label);
+}
+
+.pstdio-markdown-table-node {
+  border-radius: var(--ui-radius);
+  outline: none;
+}
+
+.pstdio-markdown-table-node[data-selected="true"] {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: 2px;
+}
+
+.pstdio-markdown-debug-tree {
+  padding: var(--pstdio-space-md);
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-label);
+}
+
+.pstdio-markdown-mermaid-edit {
+  inline-size: 100%;
+  overflow: hidden;
+  border: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  border-radius: var(--ui-radius);
+}
+
+.pstdio-markdown-mermaid-source[data-slot="textarea"] {
+  min-block-size: 180px;
+  resize: vertical;
+  font-family: var(--ui-font-mono);
+  font-size: 0.875rem;
+}
+
+.pstdio-prompt-placeholder {
+  position: absolute;
+  inset-block-start: 0;
+  pointer-events: none;
+  color: var(--pstdio-fg-disabled);
+  font-size: var(--pstdio-font-label);
+}
+
+.pstdio-markdown-slash-menu,
+.pstdio-prompt-command-menu {
+  position: absolute;
+  z-index: 1500;
+  min-inline-size: 13rem;
+  padding: var(--pstdio-space-2xs);
+  overflow: hidden;
+  border: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  border-radius: var(--ui-radius);
+  background: var(--pstdio-menu-background);
+  color: var(--pstdio-menu-foreground);
+}
+
+.pstdio-prompt-command-menu {
+  inset-block-end: 100%;
+  margin-block-end: var(--pstdio-space-2xs);
+  inline-size: min(20rem, 90vw);
+}
+
+.pstdio-prompt-command-scroll[data-slot="scroll-area"] {
+  border: 0;
+  background: transparent;
+}
+
+.pstdio-prompt-command-scroll > [data-slot="scroll-area-viewport"] {
+  max-block-size: 16rem;
+}
+
+.pstdio-prompt-command-scroll > [data-slot="scroll-area-viewport"] > [data-slot="scroll-area-content"] {
+  padding: 0;
+}
+
+.pstdio-markdown-menu-label {
+  padding: var(--pstdio-space-2xs) var(--pstdio-space-sm);
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-label);
+}
+
+.pstdio-markdown-menu-option {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+  inline-size: 100%;
+  min-block-size: var(--pstdio-row-height);
+  min-inline-size: 0;
+  padding-inline: var(--pstdio-space-sm);
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pstdio-markdown-menu-option[aria-selected="true"],
+.pstdio-markdown-menu-option:hover {
+  background: var(--pstdio-menu-highlight);
+  color: var(--pstdio-menu-highlight-foreground);
+}
+
+.pstdio-markdown-menu-option > svg {
+  flex: none;
+}
+
+.pstdio-markdown-menu-option > span {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstdio-markdown-menu-option > [data-command-description] {
+  flex: 1;
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-label);
+}
+
+.pstdio-markdown-menu-option:is([aria-selected="true"], :hover) > [data-command-description] {
+  color: inherit;
+}
+
+.pstdio-markdown-menu-option[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.pstdio-markdown-image-dialog form {
+  display: grid;
+  gap: var(--pstdio-space-xs);
+}
+
+.pstdio-markdown-image-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pstdio-space-xs);
+  margin-block-start: var(--pstdio-space-md);
+}
+
+.rich-text ::highlight(markdown-find) {
+  background-color: var(--pstdio-bg-warning);
+  color: var(--ui-foreground);
+}
+
+.rich-text ::highlight(markdown-annotation) {
+  background-color: var(--pstdio-surface-selected);
+  color: var(--ui-foreground);
+}
+
+.rich-text ::highlight(markdown-find-active) {
+  background-color: var(--ui-primary);
+  color: var(--ui-primary-foreground);
+}

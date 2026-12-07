@@ -1,6 +1,7 @@
-import { Box, Button, Textarea } from "@chakra-ui/react";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { useLexicalEditable } from "@lexical/react/useLexicalEditable";
+import { Button } from "@ui-sdk/react/button";
+import { Textarea } from "@ui-sdk/react/textarea";
 import { $getNodeByKey } from "lexical";
 import { useEffect, useState } from "react";
 import { MermaidRenderer } from "@/components/mermaid-renderer";
@@ -53,7 +54,7 @@ export default function MermaidComponent(props: MermaidComponentProps) {
   }
 
   return (
-    <Box borderWidth="1px" borderColor="border.subtle" borderRadius="md" overflow="hidden" width="100%">
+    <div className="pstdio-markdown-mermaid-edit">
       <div
         className="pstdio-flex"
         style={{
@@ -65,10 +66,10 @@ export default function MermaidComponent(props: MermaidComponentProps) {
           backgroundColor: "var(--ui-muted)",
         }}
       >
-        <Button size="xs" variant="subtle" onClick={cancelEditing}>
+        <Button data-size="xs" data-variant="subtle" onClick={cancelEditing}>
           Cancel
         </Button>
-        <Button size="xs" onClick={commitCodeChanges}>
+        <Button data-size="xs" data-variant="primary" onClick={commitCodeChanges}>
           Preview
         </Button>
       </div>
@@ -76,13 +77,10 @@ export default function MermaidComponent(props: MermaidComponentProps) {
         <Textarea
           value={draftCode}
           onChange={(event) => setDraftCode(event.target.value)}
-          minHeight="180px"
-          resize="vertical"
-          fontFamily="mono"
-          fontSize="sm"
+          className="pstdio-markdown-mermaid-source"
           spellCheck={false}
         />
       </div>
-    </Box>
+    </div>
   );
 }

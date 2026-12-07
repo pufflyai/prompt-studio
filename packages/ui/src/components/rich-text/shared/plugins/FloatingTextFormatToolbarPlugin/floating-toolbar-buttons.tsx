@@ -1,5 +1,5 @@
-import { IconButton, Text } from "@chakra-ui/react";
 import type { HeadingTagType } from "@lexical/rich-text";
+import { Button } from "@ui-sdk/react/button";
 import { FORMAT_TEXT_COMMAND, type LexicalEditor } from "lexical";
 import { Code, Link as LinkIcon, List, ListOrdered, ListTodo, TextQuote } from "lucide-react";
 import { Tooltip } from "@/components/primitives/tooltip";
@@ -20,16 +20,7 @@ interface FloatingToolbarButtonsProps {
 }
 
 function ToolbarSeparator() {
-  return (
-    <span
-      style={{
-        display: "inline-flex",
-        height: "1rem",
-        margin: "0 0.25rem",
-        borderLeft: "1px solid var(--chakra-colors-border-subtle)",
-      }}
-    />
-  );
+  return <span className="pstdio-markdown-tool-divider" aria-hidden />;
 }
 
 export function FloatingToolbarButtons(props: FloatingToolbarButtonsProps) {
@@ -48,160 +39,145 @@ export function FloatingToolbarButtons(props: FloatingToolbarButtonsProps) {
   } = props;
 
   return (
-    <div
-      className="pstdio-stack"
-      style={{ flexDirection: "row", gap: "calc(var(--ui-spacing) * 0.5)", alignItems: "center" }}
-    >
+    <div className="pstdio-markdown-tools">
       <Tooltip content="Bold">
-        <IconButton
-          data-active={isBold || undefined}
+        <Button
+          aria-pressed={isBold}
           onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "bold")}
-          variant="ghost"
+          data-variant="ghost"
           aria-label="Bold"
-          size="xs"
+          data-size="xs"
         >
-          <Text fontWeight="bold" fontSize=".75rem">
-            B
-          </Text>
-        </IconButton>
+          <span className="pstdio-markdown-tool-bold">B</span>
+        </Button>
       </Tooltip>
       <Tooltip content="Italic">
-        <IconButton
-          data-active={isItalic || undefined}
+        <Button
+          aria-pressed={isItalic}
           onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "italic")}
-          variant="ghost"
+          data-variant="ghost"
           aria-label="Italic"
-          size="xs"
+          data-size="xs"
         >
-          <Text fontStyle="italic" fontSize=".75rem">
-            I
-          </Text>
-        </IconButton>
+          <span className="pstdio-markdown-tool-italic">I</span>
+        </Button>
       </Tooltip>
       <Tooltip content="Underline">
-        <IconButton
-          data-active={isUnderline || undefined}
+        <Button
+          aria-pressed={isUnderline}
           onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "underline")}
-          variant="ghost"
+          data-variant="ghost"
           aria-label="Underline"
-          size="xs"
+          data-size="xs"
         >
-          <Text textDecoration="underline" fontSize=".75rem">
-            U
-          </Text>
-        </IconButton>
+          <span className="pstdio-markdown-tool-underline">U</span>
+        </Button>
       </Tooltip>
       <ToolbarSeparator />
 
       <Tooltip content="Heading 1">
-        <IconButton
-          data-active={blockType === "h1" || undefined}
-          variant="ghost"
+        <Button
+          aria-pressed={blockType === "h1"}
+          data-variant="ghost"
           aria-label="Heading 1"
-          size="xs"
+          data-size="xs"
           onClick={() => formatHeading("h1")}
         >
-          <Text fontWeight="thin" fontSize=".8rem">
-            H1
-          </Text>
-        </IconButton>
+          <span className="pstdio-markdown-tool-heading">H1</span>
+        </Button>
       </Tooltip>
       <Tooltip content="Heading 2">
-        <IconButton
-          data-active={blockType === "h2" || undefined}
-          variant="ghost"
+        <Button
+          aria-pressed={blockType === "h2"}
+          data-variant="ghost"
           aria-label="Heading 2"
-          size="xs"
+          data-size="xs"
           onClick={() => formatHeading("h2")}
         >
-          <Text fontWeight="thin" fontSize=".8rem">
-            H2
-          </Text>
-        </IconButton>
+          <span className="pstdio-markdown-tool-heading">H2</span>
+        </Button>
       </Tooltip>
       <Tooltip content="Heading 3">
-        <IconButton
-          data-active={blockType === "h3" || undefined}
-          variant="ghost"
+        <Button
+          aria-pressed={blockType === "h3"}
+          data-variant="ghost"
           aria-label="Heading 3"
-          size="xs"
+          data-size="xs"
           onClick={() => formatHeading("h3")}
         >
-          <Text fontWeight="thin" fontSize=".8rem">
-            H3
-          </Text>
-        </IconButton>
+          <span className="pstdio-markdown-tool-heading">H3</span>
+        </Button>
       </Tooltip>
       <ToolbarSeparator />
 
       <Tooltip content="Inline Code">
-        <IconButton
-          data-active={isCode || undefined}
+        <Button
+          aria-pressed={isCode}
           onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "code")}
-          variant="ghost"
+          data-variant="ghost"
           aria-label="Inline Code"
-          size="xs"
+          data-size="xs"
         >
           <Code size={14} />
-        </IconButton>
+        </Button>
       </Tooltip>
       <Tooltip content={isLink ? "Remove Link" : "Insert Link"}>
-        <IconButton
+        <Button
           data-active={isLink || undefined}
-          variant="ghost"
+          data-variant="ghost"
           aria-label={isLink ? "Remove Link" : "Insert Link"}
-          size="xs"
+          data-size="xs"
           onClick={insertLink}
         >
           <LinkIcon size={14} />
-        </IconButton>
+        </Button>
       </Tooltip>
       <Tooltip content="Quote">
-        <IconButton
-          data-active={blockType === "quote" || undefined}
-          variant="ghost"
+        <Button
+          aria-pressed={blockType === "quote"}
+          data-variant="ghost"
           aria-label="Quote"
-          size="xs"
+          data-size="xs"
           onClick={formatQuote}
         >
           <TextQuote size={14} />
-        </IconButton>
+        </Button>
       </Tooltip>
 
       <ToolbarSeparator />
 
       <Tooltip content="Bulleted List">
-        <IconButton
-          data-active={blockType === "bullet" || undefined}
-          variant="ghost"
+        <Button
+          aria-pressed={blockType === "bullet"}
+          data-variant="ghost"
           aria-label="Bulleted List"
-          size="xs"
+          data-size="xs"
           onClick={() => formatList("bullet")}
         >
           <List size={14} />
-        </IconButton>
+        </Button>
       </Tooltip>
       <Tooltip content="Numbered List">
-        <IconButton
-          data-active={blockType === "number" || undefined}
-          variant="ghost"
+        <Button
+          aria-pressed={blockType === "number"}
+          data-variant="ghost"
           aria-label="Numbered List"
-          size="xs"
+          data-size="xs"
           onClick={() => formatList("number")}
         >
           <ListOrdered size={14} />
-        </IconButton>
+        </Button>
       </Tooltip>
       <Tooltip content="Check List">
-        <IconButton
-          data-active={blockType === "check" || undefined}
-          variant="ghost"
+        <Button
+          aria-pressed={blockType === "check"}
+          data-variant="ghost"
           aria-label="Check List"
-          size="xs"
+          data-size="xs"
           onClick={() => formatList("check")}
         >
           <ListTodo size={14} />
-        </IconButton>
+        </Button>
       </Tooltip>
     </div>
   );

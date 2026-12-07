@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { $createLinkNode, $isAutoLinkNode, TOGGLE_LINK_COMMAND } from "@lexical/link";
 import { mergeRegister } from "@lexical/utils";
 import {
@@ -218,7 +217,7 @@ export function LinkEditor({
   };
 
   return (
-    <Box hidden={!surfaceActive} ref={editorRef} zIndex="tooltip" className={`link-editor ${isActive ? "active" : ""}`}>
+    <div hidden={!surfaceActive} ref={editorRef} className={`link-editor ${isActive ? "active" : ""}`}>
       <LinkEditorContent
         isActive={isActive}
         isLinkEditMode={isLinkEditMode}
@@ -239,6 +238,6 @@ export function LinkEditor({
           editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
         }}
       />
-    </Box>
+    </div>
   );
 }

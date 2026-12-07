@@ -1,4 +1,3 @@
-import { Box, Image, Text } from "@chakra-ui/react";
 import {
   $applyNodeReplacement,
   $getNodeByKey,
@@ -57,17 +56,12 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
   }, [direct, source, handler]);
 
   if (!resolved) {
-    return (
-      <Box as="span" display="inline-block" paddingX="xs" paddingY="2xs" background="bg.muted" borderRadius="sm">
-        <Text as="span" textStyle="label/S/regular" color="fg.muted">
-          {alt || "Image"}
-        </Text>
-      </Box>
-    );
+    return <span className="pstdio-markdown-image-fallback">{alt || "Image"}</span>;
   }
 
   return (
-    <Image
+    <img
+      className="pstdio-markdown-image"
       src={resolved}
       alt={alt}
       title={title ?? undefined}

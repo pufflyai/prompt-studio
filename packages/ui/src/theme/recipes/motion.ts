@@ -76,12 +76,3 @@ export const bubbleLauncherRecipe = defineRecipe({
     _motionReduce: { transform: "none", "&[data-open=true]": { transform: "none" } },
   },
 });
-
-export const streamingTextRecipe = defineRecipe({
-  base: {
-    "& .streaming-text-chunk": {
-      animation: "text-chunk {durations.text-chunk} {easings.enter}",
-      _motionReduce: { animation: "none" },
-    },
-  },
-});
