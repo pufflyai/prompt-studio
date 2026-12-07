@@ -75,6 +75,7 @@ candidate UI package before updating an extension's published dependency pin.
 | `PopoverHeader` | Use native element attributes, `className`, and `style`. Give the containing SDK popover its name with `PopoverTitle`. |
 | `Breadcrumb` | Pass native navigation attributes and `style`. Use a CSS length or custom property for `separatorGap`. |
 | `HorizontalMenuStack` and `DialogFormFooter` | Use native element attributes, `style` and `className` for layout. |
+| `AttachedMenu` and `AttachedPanel` | Use native element attributes, `style` and `className`. `AttachedPanel` still accepts `width`, `minWidth` and `resizable`. |
 | `SegmentedControl` | Options are radios and support arrow-key selection. Use `size`, `style` and `className` to customize the control. |
 | `toaster` and `useToaster` | Prefer contextual feedback or the Workbench status bar. Existing clients can call the SDK toaster directly or use the deprecated `create` alias. The SDK toaster handles update, dismissal and Promise results. |
 

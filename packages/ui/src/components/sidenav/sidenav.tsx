@@ -1,4 +1,3 @@
-import { Flex, Text } from "@chakra-ui/react";
 import { useEffect, useRef } from "react";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import { ScrollArea } from "@/components/primitives/scroll-area";
@@ -7,6 +6,7 @@ import { useSidenavStore } from "./sidenav.store";
 import type { SidenavProps } from "./sidenav.types";
 import { SidenavFooter } from "./sidenav-footer";
 import { SidenavHeader } from "./sidenav-header";
+import "./sidenav.css";
 
 const DEFAULT_WIDTH = 240;
 const DEFAULT_MIN_WIDTH = 200;
@@ -72,19 +72,10 @@ export const Sidenav = (props: SidenavProps) => {
   const widthCss = resizable ? `${effectiveWidth}px` : (width ?? `${initialWidth}px`);
 
   const content = (
-    <Flex
-      as="aside"
+    <aside
+      className="pstdio-sidenav"
       data-testid="sidenav"
-      direction="column"
-      position="relative"
-      h="100%"
-      w={widthCss}
-      minW={widthCss}
-      maxW={widthCss}
-      flexShrink={0}
-      borderRightWidth="1px"
-      borderRightColor="border.subtle"
-      bg="bg"
+      style={{ width: widthCss, minWidth: widthCss, maxWidth: widthCss }}
     >
       <SidenavHeader>{header}</SidenavHeader>
 
@@ -98,9 +89,7 @@ export const Sidenav = (props: SidenavProps) => {
       >
         <div style={{ width: "100%", minWidth: 0, flex: "1 0 auto", display: "flex", flexDirection: "column" }}>
           {sections.length === 0 ? (
-            <Text textStyle="paragraph/S/regular" color="fg.muted" p="3">
-              {emptyLabel}
-            </Text>
+            <p className="pstdio-sidenav-empty">{emptyLabel}</p>
           ) : (
             <TreeList
               sections={sections}
@@ -122,7 +111,7 @@ export const Sidenav = (props: SidenavProps) => {
       </ScrollArea>
 
       <SidenavFooter>{footer}</SidenavFooter>
-    </Flex>
+    </aside>
   );
 
   return (

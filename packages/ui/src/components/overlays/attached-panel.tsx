@@ -1,35 +1,23 @@
-import { Flex, type FlexProps } from "@chakra-ui/react";
-import type { ReactNode } from "react";
+import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
+import "./attached-panels.css";
 
-const DEFAULT_RESIZABLE_MIN_WIDTH = "20rem";
-
-interface AttachedPanelProps extends Omit<FlexProps, "children"> {
-  children?: ReactNode;
+interface AttachedPanelProps extends ComponentPropsWithRef<"div"> {
   header?: ReactNode;
   resizable?: boolean;
+  width?: CSSProperties["width"];
+  minWidth?: CSSProperties["minWidth"];
 }
 
 export const AttachedPanel = (props: AttachedPanelProps) => {
-  const { children, header, width = "28rem", minWidth, resizable = false, ...rest } = props;
-  const resolvedMinWidth = minWidth ?? (resizable ? DEFAULT_RESIZABLE_MIN_WIDTH : width);
-  const resolvedWidth = resizable ? "full" : width;
-
+  const { children, header, width = "28rem", minWidth, resizable = false, style, className, ...rest } = props;
   return (
-    <Flex
-      direction="column"
-      position="relative"
-      flexShrink={0}
-      w={resolvedWidth}
-      minW={resolvedMinWidth}
-      h="100%"
-      bg="bg"
-      overflow="hidden"
+    <div
       {...rest}
+      className={className ? `pstdio-attached-panel ${className}` : "pstdio-attached-panel"}
+      style={{ width: resizable ? "100%" : width, minWidth: minWidth ?? (resizable ? "20rem" : width), ...style }}
     >
       {header}
-      <div className="pstdio-flex" style={{ flex: "1", minHeight: 0, flexDirection: "column" }}>
-        {children}
-      </div>
-    </Flex>
+      <div className="pstdio-attached-panel-body">{children}</div>
+    </div>
   );
 };

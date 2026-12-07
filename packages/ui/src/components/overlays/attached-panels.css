@@ -1,0 +1,26 @@
+.pstdio-attached-menu,
+.pstdio-attached-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ui-background);
+}
+
+.pstdio-attached-menu {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pstdio-attached-panel {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.pstdio-attached-panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
