@@ -1,8 +1,9 @@
-import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogContent } from "@ui-sdk/react/dialog";
 import { useState } from "react";
 import { ListRow } from "@/components/list-row/list-row";
-import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
+
 import { SearchModalContent } from "./search-modal-content";
 
 const ProjectListDialog = (props: { showSearch: boolean }) => {
@@ -10,35 +11,33 @@ const ProjectListDialog = (props: { showSearch: boolean }) => {
   const [search, setSearch] = useState("");
   const projects = ["Prompt Studio", "Design tools", "Team notes"];
   return (
-    <Dialog.Root open placement="center">
-      <Dialog.Backdrop />
-      <Dialog.Positioner>
-        <Dialog.Content>
-          <SearchModalContent
-            title="Projects"
-            showSearch={showSearch}
-            searchValue={search}
-            searchPlaceholder="Search projects"
-            searchAutoFocus
-            showCloseButton
-            footerEnd={
-              <Button variant="outline" size="xs">
-                Create project
-              </Button>
-            }
-            onSearchChange={setSearch}
-          >
-            <Stack gap="0">
-              {projects
-                .filter((name) => !showSearch || name.toLowerCase().includes(search.toLowerCase()))
-                .map((name) => (
-                  <ListRow key={name} id={name} label={name} variant="full-width" />
-                ))}
-            </Stack>
-          </SearchModalContent>
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+    <Dialog defaultOpen>
+      <DialogBackdrop />
+      <DialogContent aria-label="Projects" className="pstdio-search-dialog">
+        <SearchModalContent
+          title="Projects"
+          showSearch={showSearch}
+          searchValue={search}
+          searchPlaceholder="Search projects"
+          searchAutoFocus
+          showCloseButton
+          footerEnd={
+            <Button data-variant="outline" data-size="xs">
+              Create project
+            </Button>
+          }
+          onSearchChange={setSearch}
+        >
+          <div>
+            {projects
+              .filter((name) => !showSearch || name.toLowerCase().includes(search.toLowerCase()))
+              .map((name) => (
+                <ListRow key={name} id={name} label={name} variant="full-width" />
+              ))}
+          </div>
+        </SearchModalContent>
+      </DialogContent>
+    </Dialog>
   );
 };
 const meta = {

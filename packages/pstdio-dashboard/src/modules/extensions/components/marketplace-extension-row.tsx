@@ -22,13 +22,6 @@ export const MarketplaceExtensionRow = (props: MarketplaceExtensionRowProps) => 
 
   return (
     <div className="extension-list-row" data-testid="marketplace-extension-entry">
-      <button
-        type="button"
-        className="extension-row-open"
-        ref={props.rowRef}
-        aria-label={extension.displayName}
-        onClick={onOpen}
-      />
       <div
         className="dashboard-row"
         style={{
@@ -47,12 +40,15 @@ export const MarketplaceExtensionRow = (props: MarketplaceExtensionRowProps) => 
         <ExtensionIcon name={extension.icon} />
       </div>
       <div className="extension-list-copy">
-        <p
-          className="dashboard-label-small"
+        <button
+          type="button"
+          ref={props.rowRef}
+          onClick={onOpen}
+          className="extension-row-open dashboard-label-small"
           style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
         >
           {extension.displayName}
-        </p>
+        </button>
         <p
           className="dashboard-label-caption"
           style={{

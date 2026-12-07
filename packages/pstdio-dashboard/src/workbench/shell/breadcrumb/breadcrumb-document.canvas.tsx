@@ -1,12 +1,22 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Button as SdkButton } from "@ui-sdk/react/button";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createWorkbench } from "../../model";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { WorkbenchBreadcrumbView } from "./breadcrumb-view";
 
 const DocumentBreadcrumb = () => {
   const [width, setWidth] = useState("100%");
+  const trail = useRef<HTMLDivElement>(null);
+  const clip = (part: "document" | "parent" | "icon") => {
+    const nav = trail.current?.querySelector("nav");
+    const labels = nav?.querySelectorAll<HTMLElement>(".workbench-breadcrumb-label");
+    if (!nav || !labels) return;
+    const label = labels[labels.length - (part === "document" ? 1 : 2)];
+    if (!label) return;
+    const offset = label.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    setWidth(`${offset + (part === "icon" ? -2 : label.scrollWidth / 2)}px`);
+  };
   const [workbench] = useState(() => {
     const w = createWorkbench();
     const ref = (id: string) => ({ kind: "page" as const, extensionId: "story", id });
@@ -72,20 +82,20 @@ const DocumentBreadcrumb = () => {
     <WorkbenchThemeProvider>
       <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", alignItems: "start" }}>
         <div style={{ display: "flex", flexDirection: "row", gap: "var(--ui-spacing)", flexWrap: "wrap" }}>
-          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("15rem")}>
+          <SdkButton data-size="xs" data-variant="outline" onClick={() => clip("document")}>
             Narrow breadcrumb
           </SdkButton>
-          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("6rem")}>
+          <SdkButton data-size="xs" data-variant="outline" onClick={() => clip("parent")}>
             Narrow to parent
           </SdkButton>
-          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("4rem")}>
+          <SdkButton data-size="xs" data-variant="outline" onClick={() => clip("icon")}>
             Narrow to parent icon
           </SdkButton>
           <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("100%")}>
             Restore breadcrumb width
           </SdkButton>
         </div>
-        <div style={{ width, maxWidth: "100%" }}>
+        <div ref={trail} style={{ width, maxWidth: "100%" }}>
           <WorkbenchBreadcrumbView workbench={workbench} />
         </div>
       </div>

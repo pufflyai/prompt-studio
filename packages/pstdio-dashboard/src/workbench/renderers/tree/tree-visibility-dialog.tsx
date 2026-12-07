@@ -1,5 +1,6 @@
-import { ScopedDialog as Dialog, Portal, SearchModalContent, type TreeVisibilityItem } from "@pstdio/ui";
+import { SearchModalContent, type TreeVisibilityItem, useUiPortalContainer, useUiScope } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogContent } from "@ui-sdk/react/dialog";
 import { useRef, useState } from "react";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
@@ -52,6 +53,8 @@ const VisibilityRow = ({ item, group = false }: { item: TreeVisibilityItem; grou
 
 export const TreeVisibilityDialog = (props: TreeVisibilityDialogProps) => {
   const { items, onReset, onClose, returnFocus } = props;
+  const container = useUiPortalContainer();
+  const active = useUiScope()?.active ?? true;
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const filter = query.trim().toLocaleLowerCase();
@@ -70,11 +73,10 @@ export const TreeVisibilityDialog = (props: TreeVisibilityDialogProps) => {
     .filter(({ item, children }) => matches(item) || children.length > 0);
 
   return (
-    <Dialog.Root
-      open
-      initialFocusEl={() => input.current}
-      finalFocusEl={returnFocus}
-      onOpenChange={({ open }) => {
+    <Dialog
+      open={active}
+      container={container}
+      onOpenChange={(open) => {
         if (!open) {
           const focus = returnFocus();
           onClose();
@@ -82,56 +84,57 @@ export const TreeVisibilityDialog = (props: TreeVisibilityDialogProps) => {
         }
       }}
     >
-      <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <SearchModalContent
-              title="Hide/show items"
-              searchPlaceholder="Search navigation items"
-              searchInputRef={input}
-              searchIcon={<WorkbenchIcon name="search" />}
-              searchValue={query}
-              onSearchChange={setQuery}
-              footerEnd={
-                <SdkButton data-size="sm" data-variant="ghost" onClick={onReset}>
-                  Reset to default
-                </SdkButton>
-              }
+      <DialogBackdrop />
+      <DialogContent
+        className="pstdio-search-dialog"
+        aria-label="Hide/show items"
+        initialFocus={() => input.current}
+        finalFocus={returnFocus}
+      >
+        <SearchModalContent
+          title="Hide/show items"
+          searchPlaceholder="Search navigation items"
+          searchInputRef={input}
+          searchIcon={<WorkbenchIcon name="search" />}
+          searchValue={query}
+          onSearchChange={setQuery}
+          footerEnd={
+            <SdkButton data-size="sm" data-variant="ghost" onClick={onReset}>
+              Reset to default
+            </SdkButton>
+          }
+        >
+          {rows.length > 0 ? (
+            <ul
+              className="dashboard-stack"
+              style={{ gap: "var(--pstdio-space-md)", listStyle: "none", padding: "var(--pstdio-space-lg)" }}
             >
-              {rows.length > 0 ? (
-                <ul
-                  className="dashboard-stack"
-                  style={{ gap: "var(--pstdio-space-md)", listStyle: "none", padding: "var(--pstdio-space-lg)" }}
-                >
-                  {rows.map(({ item, children: visibleChildren }) => (
-                    <li key={item.key} className="dashboard-stack" style={{ gap: 0 }}>
-                      <VisibilityRow item={item} group={children.has(item.key)} />
-                      {visibleChildren.length > 0 ? (
-                        <ul
-                          aria-label={item.label}
-                          className="dashboard-stack"
-                          style={{ gap: 0, listStyle: "none", paddingInlineStart: "var(--pstdio-space-2xl)" }}
-                        >
-                          {visibleChildren.map((child) => (
-                            <li key={child.key}>
-                              <VisibilityRow item={child} />
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p role="status" style={{ color: "var(--ui-muted-foreground)", padding: "var(--pstdio-space-lg)" }}>
-                  No matching navigation items
-                </p>
-              )}
-            </SearchModalContent>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+              {rows.map(({ item, children: visibleChildren }) => (
+                <li key={item.key} className="dashboard-stack" style={{ gap: 0 }}>
+                  <VisibilityRow item={item} group={children.has(item.key)} />
+                  {visibleChildren.length > 0 ? (
+                    <ul
+                      aria-label={item.label}
+                      className="dashboard-stack"
+                      style={{ gap: 0, listStyle: "none", paddingInlineStart: "var(--pstdio-space-2xl)" }}
+                    >
+                      {visibleChildren.map((child) => (
+                        <li key={child.key}>
+                          <VisibilityRow item={child} />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p role="status" style={{ color: "var(--ui-muted-foreground)", padding: "var(--pstdio-space-lg)" }}>
+              No matching navigation items
+            </p>
+          )}
+        </SearchModalContent>
+      </DialogContent>
+    </Dialog>
   );
 };

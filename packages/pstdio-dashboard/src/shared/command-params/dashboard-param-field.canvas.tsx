@@ -1,7 +1,8 @@
-import { Dialog } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { ScopedDialogContent } from "@pstdio/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogTitle } from "@ui-sdk/react/dialog";
 import { useState } from "react";
 import {
   type ProjectTemplateAsset,
@@ -87,42 +88,40 @@ const DashboardParamFieldsPreview = () => {
   const [workspace, setWorkspace] = useState<CommandParamValue>("");
   return (
     <QueryClientProvider client={queryClient}>
-      <Dialog.Root open size="lg">
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <Dialog.Header>
-              <Dialog.Title>Refine ticket</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body p="0">
-              <div className="dashboard-stack" style={{ gap: 0 }}>
-                <TemplateParamField
-                  workbench={workbench}
-                  entry={templateEntry}
-                  value={template}
-                  disabled={false}
-                  onChange={setTemplate}
-                />
-                <ResourceParamField
-                  workbench={workbench}
-                  entry={workspaceEntry}
-                  value={workspace}
-                  disabled={false}
-                  onChange={setWorkspace}
-                />
-              </div>
-            </Dialog.Body>
-            <Dialog.Footer>
-              <SdkButton data-size="sm" data-variant="ghost">
-                Cancel
-              </SdkButton>
-              <SdkButton data-size="sm" data-variant="solid">
-                Run
-              </SdkButton>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+      <Dialog open>
+        <DialogBackdrop />
+        <ScopedDialogContent style={{ width: "min(32rem, 100%)" }}>
+          <header>
+            <DialogTitle>Refine ticket</DialogTitle>
+          </header>
+          <div>
+            <div className="dashboard-stack" style={{ gap: 0 }}>
+              <TemplateParamField
+                workbench={workbench}
+                entry={templateEntry}
+                value={template}
+                disabled={false}
+                onChange={setTemplate}
+              />
+              <ResourceParamField
+                workbench={workbench}
+                entry={workspaceEntry}
+                value={workspace}
+                disabled={false}
+                onChange={setWorkspace}
+              />
+            </div>
+          </div>
+          <footer>
+            <SdkButton data-size="sm" data-variant="ghost">
+              Cancel
+            </SdkButton>
+            <SdkButton data-size="sm" data-variant="solid">
+              Run
+            </SdkButton>
+          </footer>
+        </ScopedDialogContent>
+      </Dialog>
     </QueryClientProvider>
   );
 };

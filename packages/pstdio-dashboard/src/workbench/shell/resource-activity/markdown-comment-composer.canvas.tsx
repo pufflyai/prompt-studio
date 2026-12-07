@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { MessageSquare } from "lucide-react";
@@ -31,9 +30,7 @@ const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) =
         Running e2e benchmarks
       </p>
       <p>
-        <Text as="mark" bg="bg.accent-primary.medium" color="text.selectable.primary">
-          {quote}
-        </Text>
+        <mark style={{ background: "var(--ui-primary)", color: "var(--ui-primary-foreground)" }}>{quote}</mark>
       </p>
       <div
         className="workbench-floating-label"

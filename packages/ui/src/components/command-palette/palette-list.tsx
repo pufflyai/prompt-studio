@@ -1,4 +1,3 @@
-import { Box, HStack, Icon, Text } from "@chakra-ui/react";
 import { Check } from "lucide-react";
 import { type RefObject, useEffect } from "react";
 import type { PaletteEntry } from "@/components/command-palette/palette";
@@ -22,10 +21,10 @@ const buildEntryItem = (entry: PaletteEntry): ListRowItem => ({
   endContent:
     entry.endContent ??
     (entry.shortcut || entry.isSelected ? (
-      <HStack gap="2">
+      <span className="palette-row-accessories">
         {entry.shortcut}
-        {entry.isSelected ? <Icon as={Check} boxSize="14px" color="fg.muted" /> : null}
-      </HStack>
+        {entry.isSelected ? <Check aria-hidden size={14} /> : null}
+      </span>
     ) : undefined),
   onActivate: entry.onActivate,
 });
@@ -76,33 +75,25 @@ export const PaletteList = <T extends PaletteEntry>(props: PaletteListProps<T>) 
   }, [activeRowIndex, virtualizer]);
 
   if (entries.length === 0) {
-    return (
-      <Text textStyle="paragraph/S/regular" color="fg.muted" px="sm" py="md">
-        {emptyLabel}
-      </Text>
-    );
+    return <p className="palette-empty">{emptyLabel}</p>;
   }
 
   return (
-    <Box role="listbox" position="relative" width="100%" style={{ height: totalSize }}>
+    <div role="listbox" className="palette-list" style={{ height: totalSize }}>
       {virtualItems.map((virtualRow) => {
         const row = rows[virtualRow.index];
         if (!row) return null;
 
         return (
-          <Box
+          <div
             key={virtualRow.key}
             data-index={virtualRow.index}
             ref={virtualizer.measureElement}
-            position="absolute"
-            left="0"
-            width="100%"
+            className="palette-list-row"
             style={{ top: virtualRow.start }}
           >
             {row.type === "group" ? (
-              <Text textStyle="label/XS/medium" color="fg.muted" px="sm" pt="xs" pb="2xs">
-                {row.label}
-              </Text>
+              <p className="palette-row-group">{row.label}</p>
             ) : (
               <ListRow
                 variant="full-width"
@@ -112,9 +103,9 @@ export const PaletteList = <T extends PaletteEntry>(props: PaletteListProps<T>) 
                 onPointerMove={() => onHover(row.entryIndex)}
               />
             )}
-          </Box>
+          </div>
         );
       })}
-    </Box>
+    </div>
   );
 };

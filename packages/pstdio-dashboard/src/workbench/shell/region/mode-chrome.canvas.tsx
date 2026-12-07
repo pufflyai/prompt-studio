@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
@@ -49,9 +48,9 @@ const RetainedModeViews = () => {
             Remove first view
           </SdkButton>
         </div>
-        <Box h="xs" layerStyle="panel">
+        <div style={{ height: "20rem", background: "var(--pstdio-widget-background)", color: "var(--ui-foreground)" }}>
           <ModeChromeView workbench={example.workbench} viewId={viewId} region="nav" />
-        </Box>
+        </div>
       </div>
     </WorkbenchThemeProvider>
   );

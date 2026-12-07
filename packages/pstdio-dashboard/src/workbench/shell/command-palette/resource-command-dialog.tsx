@@ -6,7 +6,6 @@ import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import type { CommandParamEntry } from "./command-palette-params";
 import type { CommandParamsRequest } from "./command-params-dialog";
-import { WorkbenchPaletteSurface } from "./palette-surface";
 import { createResourceParamCommand, queryCommandResources } from "./resource-command-params";
 import { createWorkbenchResourcePaletteEntries } from "./resource-palette";
 
@@ -81,32 +80,30 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
       },
     });
   return (
-    <WorkbenchPaletteSurface>
-      <Palette
-        open
-        resetKey={request}
-        label={request.label}
-        entries={entries}
-        placeholder="Search resources"
-        inputIcon={<WorkbenchIcon name="Search" />}
-        footerStart={
-          <div style={{ position: "relative", width: "100%", minWidth: "16rem" }}>
-            {error ? (
-              <ActionErrorSlot edge="above">
-                <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
-              </ActionErrorSlot>
-            ) : (
-              <WorkbenchActionErrors workbench={workbench} target="command-palette" edge="above" />
-            )}
-          </div>
-        }
-        footerEnd={submitting ? <span role="status">Running…</span> : undefined}
-        emptyLabel={loading ? "Loading resources…" : "No resources found."}
-        onQueryChange={(query) => setSearch({ query, limit: RESOURCE_PAGE_SIZE })}
-        onClose={() => {
-          if (!execution.pending) onClose();
-        }}
-      />
-    </WorkbenchPaletteSurface>
+    <Palette
+      open
+      resetKey={request}
+      label={request.label}
+      entries={entries}
+      placeholder="Search resources"
+      inputIcon={<WorkbenchIcon name="Search" />}
+      footerStart={
+        <div style={{ position: "relative", width: "100%", minWidth: "16rem" }}>
+          {error ? (
+            <ActionErrorSlot edge="above">
+              <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
+            </ActionErrorSlot>
+          ) : (
+            <WorkbenchActionErrors workbench={workbench} target="command-palette" edge="above" />
+          )}
+        </div>
+      }
+      footerEnd={submitting ? <span role="status">Running…</span> : undefined}
+      emptyLabel={loading ? "Loading resources…" : "No resources found."}
+      onQueryChange={(query) => setSearch({ query, limit: RESOURCE_PAGE_SIZE })}
+      onClose={() => {
+        if (!execution.pending) onClose();
+      }}
+    />
   );
 };

@@ -1,11 +1,9 @@
-import { ChakraProvider } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import {
   ScopedDialog as Dialog,
   ScopedMenu as Menu,
   ScopedPopover as Popover,
   Portal,
-  psTheme,
   UiScopeActivity,
   useFileIconThemePreference,
   useThemePreference,
@@ -190,35 +188,33 @@ const MultipleWorkbenches = (props: { richText?: boolean; height?: "full" | "100
     selected.activation.setActive(true);
   };
   return (
-    <ChakraProvider value={psTheme}>
-      <div className="dashboard-stack" style={{ gap: 0, height: props.height ?? "100dvh" }}>
-        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-lg)" }}>
-          {workbenches.map((workbench, index) => (
-            <SdkButton key={index} data-size="sm" onClick={() => select(workbench)}>
-              Select {index ? "B" : "A"}
-            </SdkButton>
-          ))}
-          <SdkButton
-            data-size="sm"
-            onClick={() =>
-              workbenches[0]?.notifications.show({
-                id: "same-error",
-                level: "error",
-                title: "A background failure",
-                message: "This error belongs to A.",
-              })
-            }
-          >
-            Report A error
+    <div className="dashboard-stack" style={{ gap: 0, height: props.height ?? "100dvh" }}>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-lg)" }}>
+        {workbenches.map((workbench, index) => (
+          <SdkButton key={index} data-size="sm" onClick={() => select(workbench)}>
+            Select {index ? "B" : "A"}
           </SdkButton>
-        </div>
-        <div style={{ flex: "1", minHeight: 0 }}>
-          {workbenches.map((workbench, index) => (
-            <Workbench key={index} workbench={workbench} />
-          ))}
-        </div>
+        ))}
+        <SdkButton
+          data-size="sm"
+          onClick={() =>
+            workbenches[0]?.notifications.show({
+              id: "same-error",
+              level: "error",
+              title: "A background failure",
+              message: "This error belongs to A.",
+            })
+          }
+        >
+          Report A error
+        </SdkButton>
       </div>
-    </ChakraProvider>
+      <div style={{ flex: "1", minHeight: 0 }}>
+        {workbenches.map((workbench, index) => (
+          <Workbench key={index} workbench={workbench} />
+        ))}
+      </div>
+    </div>
   );
 };
 

@@ -1,5 +1,6 @@
-import { Dialog } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { ScopedDialogContent } from "@pstdio/ui";
+import { Dialog } from "@ui-sdk/react/dialog";
 import { createWorkbench } from "../../../workbench/model";
 import { WorkbenchKeyboardShortcutsPanel } from "../../../workbench/shell/keybindings/keyboard-shortcuts-panel";
 
@@ -26,13 +27,11 @@ const meta = {
   args: { workbench },
   decorators: [
     (Story) => (
-      <Dialog.Root open>
-        <Dialog.Positioner>
-          <Dialog.Content maxW="palette-width" w="full">
-            <Story />
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+      <Dialog open>
+        <ScopedDialogContent aria-label="Keyboard shortcuts" style={{ width: "min(44rem, 100%)", padding: 0, gap: 0 }}>
+          <Story />
+        </ScopedDialogContent>
+      </Dialog>
     ),
   ],
 } satisfies CanvasMeta<typeof WorkbenchKeyboardShortcutsPanel>;

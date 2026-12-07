@@ -1,5 +1,5 @@
-import { Box, HStack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button } from "@ui-sdk/react/button";
 import {
   KanbanSquare,
   MessageCircle,
@@ -152,7 +152,8 @@ const PaletteStory = (props: PaletteStoryProps) => {
   } = props;
   const [open, setOpen] = useState(true);
   return (
-    <Box bg="bg" minH="32rem" p="lg">
+    <div style={{ background: "var(--ui-background)", minHeight: "32rem", padding: "var(--pstdio-space-2xl)" }}>
+      {!open && <Button onClick={() => setOpen(true)}>Open palette</Button>}
       <Palette
         open={open}
         fullScreen={fullScreen}
@@ -166,19 +167,15 @@ const PaletteStory = (props: PaletteStoryProps) => {
         placeholder={({ mode }) => (mode === "command" ? "Run command" : placeholder)}
         emptyLabel="No results."
         footerStart={
-          <HStack gap="2" color="fg.muted">
-            <Text textStyle="label/XS">Open palette</Text>
+          <span className="palette-row-accessories">
+            <span>Open palette</span>
             <PaletteShortcut binding="Mod+P" />
-          </HStack>
+          </span>
         }
-        footerEnd={
-          <Text textStyle="label/XS" color="fg.muted">
-            {footerEnd ?? "Type to filter results"}
-          </Text>
-        }
+        footerEnd={<span style={{ color: "var(--ui-muted-foreground)" }}>{footerEnd ?? "Type to filter results"}</span>}
         onClose={() => setOpen(false)}
       />
-    </Box>
+    </div>
   );
 };
 const meta: CanvasMeta<typeof PaletteStory> = {
@@ -240,7 +237,8 @@ const AsyncResultsPaletteStory = () => {
   const [open, setOpen] = useState(true);
   const [entries, setEntries] = useState<PaletteEntry[]>(() => buildSlideEntries(""));
   return (
-    <Box bg="bg" minH="32rem" p="lg">
+    <div style={{ background: "var(--ui-background)", minHeight: "32rem", padding: "var(--pstdio-space-2xl)" }}>
+      {!open && <Button onClick={() => setOpen(true)}>Open palette</Button>}
       <Palette
         open={open}
         entries={entries}
@@ -248,15 +246,11 @@ const AsyncResultsPaletteStory = () => {
         inputIcon={() => <Search size={16} />}
         placeholder="Search slides (results fetched per query)"
         emptyLabel="No slides match."
-        footerEnd={
-          <Text textStyle="label/XS" color="fg.muted">
-            Results update as you type
-          </Text>
-        }
+        footerEnd={<span style={{ color: "var(--ui-muted-foreground)" }}>Results update as you type</span>}
         onQueryChange={(query) => setEntries(buildSlideEntries(query))}
         onClose={() => setOpen(false)}
       />
-    </Box>
+    </div>
   );
 };
 export const AsyncResults: Story = {

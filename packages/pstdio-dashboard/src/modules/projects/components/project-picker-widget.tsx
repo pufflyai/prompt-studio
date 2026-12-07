@@ -143,6 +143,7 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
   return (
     <SearchModalContent
       showCloseButton={input.instance.closable}
+      onClose={() => input.workbench.overlays.closeOverlay(input.instance.instanceId)}
       closeButtonLabel="Close Projects"
       showSearch={showSearch}
       searchValue={searchTerm}

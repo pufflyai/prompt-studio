@@ -1,9 +1,6 @@
-import { chakra, Icon, Kbd } from "@chakra-ui/react";
+import "./palette.css";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Command, type LucideIcon, Option, Redo } from "lucide-react";
 import { Fragment } from "react";
-import { shortcutKeysRecipe } from "../../theme/recipes/shortcut-keys";
-
-const ShortcutKeys = chakra("span", shortcutKeysRecipe);
 
 export type PaletteShortcutBinding = string | string[];
 type ShortcutPlatform = "linux" | "mac" | "win";
@@ -74,16 +71,14 @@ export const PaletteShortcut = (props: { binding: PaletteShortcutBinding }) => {
     <>
       {steps.map((step, stepIndex) => (
         <Fragment key={`${step.map((part) => part.label).join("+")}-${stepIndex}`}>
-          <ShortcutKeys>
+          <span className="palette-shortcut">
             {step.map((part, partIndex) => (
-              <Kbd key={`${part.label}-${partIndex}`} aria-label={part.label}>
+              <kbd key={`${part.label}-${partIndex}`} aria-label={part.label}>
                 {part.Icon ? <part.Icon size={12} aria-hidden="true" /> : part.label}
-              </Kbd>
+              </kbd>
             ))}
-          </ShortcutKeys>
-          {stepIndex < steps.length - 1 ? (
-            <Icon as={Redo} size="xs" color="fg.muted" aria-hidden={false} aria-label="Then" />
-          ) : null}
+          </span>
+          {stepIndex < steps.length - 1 ? <Redo size={12} role="img" aria-label="Then" /> : null}
         </Fragment>
       ))}
     </>

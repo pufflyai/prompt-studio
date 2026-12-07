@@ -2,7 +2,6 @@ import { Palette } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { WorkbenchCore, WorkbenchResourceSearchRequest } from "../../model";
 import { WorkbenchIcon } from "../shared/icon";
-import { WorkbenchPaletteSurface } from "./palette-surface";
 import { createWorkbenchResourcePaletteEntries } from "./resource-palette";
 
 interface WorkbenchResourceSearchProps {
@@ -33,18 +32,16 @@ export const WorkbenchResourceSearch = (props: WorkbenchResourceSearchProps) => 
     onClose,
   });
   return (
-    <WorkbenchPaletteSurface>
-      <Palette
-        open
-        resetKey={request}
-        label={request.label}
-        entries={entries}
-        placeholder={request.placeholder}
-        inputIcon={<WorkbenchIcon name="Search" />}
-        emptyLabel="No resources found."
-        onQueryChange={(query) => setSearch({ request, query, resources: request.list(query) })}
-        onClose={onClose}
-      />
-    </WorkbenchPaletteSurface>
+    <Palette
+      open
+      resetKey={request}
+      label={request.label}
+      entries={entries}
+      placeholder={request.placeholder}
+      inputIcon={<WorkbenchIcon name="Search" />}
+      emptyLabel="No resources found."
+      onQueryChange={(query) => setSearch({ request, query, resources: request.list(query) })}
+      onClose={onClose}
+    />
   );
 };

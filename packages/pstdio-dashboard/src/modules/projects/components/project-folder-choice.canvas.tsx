@@ -1,5 +1,6 @@
-import { Dialog } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { ScopedDialogContent } from "@pstdio/ui";
+import { Dialog } from "@ui-sdk/react/dialog";
 import { ProjectFolderChoice } from "./project-folder-choice";
 
 const meta = {
@@ -7,13 +8,11 @@ const meta = {
   component: ProjectFolderChoice,
   decorators: [
     (Story) => (
-      <Dialog.Root open size="md">
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <Story />
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+      <Dialog open>
+        <ScopedDialogContent aria-label="Choose a project folder" style={{ padding: 0, gap: 0 }}>
+          <Story />
+        </ScopedDialogContent>
+      </Dialog>
     ),
   ],
   args: {

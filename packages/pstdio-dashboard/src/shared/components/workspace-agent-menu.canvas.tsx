@@ -1,6 +1,7 @@
-import { Dialog } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { ScopedDialogContent } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogTitle } from "@ui-sdk/react/dialog";
 import { Cpu, TerminalIcon } from "lucide-react";
 import { useState } from "react";
 import { WorkspaceAgentMenu, type WorkspacePanelMenuOption } from "./workspace-agent-menu";
@@ -275,42 +276,40 @@ export const CommandDialogPlacement: Story = {
       setSelectedModel(defaultModelByAgent[agent] ?? "");
     };
     return (
-      <Dialog.Root open size="lg" scrollBehavior="inside">
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content display="flex" flexDirection="column" maxH="calc(100% - 48px)">
-            <Dialog.Header>
-              <Dialog.Title>Run review</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body flex="1" minH="0">
-              <div style={{ height: "3.5rem", overflow: "hidden" }}>
-                <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
-                  <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
-                    Harness
-                  </p>
-                  <WorkspaceAgentMenu
-                    agentOptions={agentOptions}
-                    selectedAgent={selectedAgent}
-                    onSelectAgent={handleSelectAgent}
-                    modelOptions={modelsByAgent[selectedAgent] ?? []}
-                    selectedModel={selectedModel}
-                    onSelectModel={setSelectedModel}
-                    shouldDisableSingleAgentSwitch={false}
-                  />
-                </div>
+      <Dialog open>
+        <DialogBackdrop />
+        <ScopedDialogContent style={{ width: "min(32rem, 100%)", maxHeight: "calc(100% - 48px)" }}>
+          <header>
+            <DialogTitle>Run review</DialogTitle>
+          </header>
+          <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+            <div style={{ height: "3.5rem", overflow: "hidden" }}>
+              <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+                <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+                  Harness
+                </p>
+                <WorkspaceAgentMenu
+                  agentOptions={agentOptions}
+                  selectedAgent={selectedAgent}
+                  onSelectAgent={handleSelectAgent}
+                  modelOptions={modelsByAgent[selectedAgent] ?? []}
+                  selectedModel={selectedModel}
+                  onSelectModel={setSelectedModel}
+                  shouldDisableSingleAgentSwitch={false}
+                />
               </div>
-            </Dialog.Body>
-            <Dialog.Footer>
-              <SdkButton data-variant="ghost" data-size="sm">
-                Cancel
-              </SdkButton>
-              <SdkButton data-variant="solid" data-size="sm">
-                Run
-              </SdkButton>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+            </div>
+          </div>
+          <footer>
+            <SdkButton data-variant="ghost" data-size="sm">
+              Cancel
+            </SdkButton>
+            <SdkButton data-variant="solid" data-size="sm">
+              Run
+            </SdkButton>
+          </footer>
+        </ScopedDialogContent>
+      </Dialog>
     );
   },
 };

@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { ListRow } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
@@ -29,7 +28,10 @@ export const SharedActivity = () => {
     if (id === active) setSeen((current) => ({ ...current, [id]: versions[id] + 1 }));
   };
   return (
-    <Stack p="md" gap="md" w="3xl">
+    <div
+      className="dashboard-stack"
+      style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-xl)", width: "48rem" }}
+    >
       <p className="dashboard-label-title" style={{ fontWeight: 600 }}>
         Shared resource activity
       </p>
@@ -92,6 +94,6 @@ export const SharedActivity = () => {
           ))}
         </Tabs>
       </div>
-    </Stack>
+    </div>
   );
 };

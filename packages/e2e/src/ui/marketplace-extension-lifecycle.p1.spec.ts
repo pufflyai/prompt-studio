@@ -127,6 +127,7 @@ test("disables and enables an extension automation", async ({ page, request }) =
       .getByRole("navigation", { name: "breadcrumb" })
       .getByRole("button", { name: "Extensions", exact: true })
       .click();
+    await expect(installedRow.getByRole("button", { name: "Automation fixture", exact: true })).toBeFocused();
     await expect(installedRow.getByTestId("extension-automation-status")).toContainText("0/1");
   } finally {
     await heldPatch.continue();

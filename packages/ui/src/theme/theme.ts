@@ -38,7 +38,6 @@ import {
   treeRevealRecipe,
 } from "./recipes/motion";
 import { numberInputSlotRecipe } from "./recipes/number-input";
-import { paletteSlotRecipe } from "./recipes/palette";
 import { popoverRecipe } from "./recipes/popover";
 import { popoverHeaderRecipe } from "./recipes/popover-header";
 import { progressButtonSlotRecipe } from "./recipes/progress-button";
@@ -138,7 +137,6 @@ const config = defineConfig({
       popoverHeader: popoverHeaderRecipe,
       menu: menuSlotRecipe,
       numberInput: numberInputSlotRecipe,
-      palette: paletteSlotRecipe,
       keyboardBubble: keyboardBubbleSlotRecipe,
       editable: editableSlotRecipe,
       form: fieldsetSlotRecipe,

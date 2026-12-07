@@ -15,6 +15,7 @@ export { PopoverHeader, type PopoverHeaderProps } from "./popover-header";
 export type { ResourceActionMenuProps, ResourceContextAction } from "./resource-context-menu";
 export { ResourceActionMenu, ResourceContextMenu } from "./resource-context-menu";
 export { ResourceMenuItems } from "./resource-menu-items";
+export { ScopedDialogContent } from "./scoped-dialog-content";
 export type { SearchModalContentProps } from "./search-modal-content";
 export { SearchModalContent } from "./search-modal-content";
 export type { SearchableMenuItem, SearchableMenuParentList } from "./searchable-menu";

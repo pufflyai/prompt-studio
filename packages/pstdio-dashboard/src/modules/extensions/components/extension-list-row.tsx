@@ -58,13 +58,6 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
 
   return (
     <div className="extension-list-row" data-testid="extension-entry" data-extension-id={extension.id}>
-      <button
-        type="button"
-        className="extension-row-open"
-        ref={props.rowRef}
-        aria-label={extension.displayName}
-        onClick={onOpen}
-      />
       <div
         className="dashboard-row"
         style={{
@@ -85,8 +78,11 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
 
       <div className="extension-list-copy">
         <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
-          <p
-            className="dashboard-label-small"
+          <button
+            type="button"
+            ref={props.rowRef}
+            onClick={onOpen}
+            className="extension-row-open dashboard-label-small"
             style={{
               fontWeight: 500,
               color: extension.enabled ? "var(--ui-foreground)" : "var(--ui-muted-foreground)",
@@ -96,7 +92,7 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
             }}
           >
             {extension.displayName}
-          </p>
+          </button>
           {extension.version && <ExtensionIdentity value={`v${extension.version}`} />}
           <div data-row-action="" style={{ flexShrink: "0", display: "flex", justifyContent: "flex-end" }}>
             <ExtensionHealthPopover

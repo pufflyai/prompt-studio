@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Activity, useState } from "react";
@@ -19,11 +18,11 @@ export const HeaderlessMain: Story = {
   args: { workbench: createArrangementWorkbench() },
 };
 const headerlessWebview = (
-  <Box asChild h="full" minH="full" w="full">
-    <iframe
-      title="Headerless webview"
-      sandbox="allow-scripts"
-      srcDoc={`<!doctype html><html
+  <iframe
+    style={{ height: "100%", width: "100%", minHeight: "100%" }}
+    title="Headerless webview"
+    sandbox="allow-scripts"
+    srcDoc={`<!doctype html><html
             ondragover="event.preventDefault()"
             ondrop="event.preventDefault(); document.querySelector('output').textContent = event.dataTransfer.files[0]?.name">
           <body><h1>Headerless webview</h1>
@@ -31,8 +30,7 @@ const headerlessWebview = (
             <p>Drop a file anywhere in this webview.</p>
             <output aria-label="Dropped file"></output>
           </body></html>`}
-    />
-  </Box>
+  />
 );
 export const HeaderlessWebview: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--headerless-webview",
@@ -212,9 +210,11 @@ export const SessionSwitchKeepsMainView: Story = {
   args: {
     workbench: createArrangementWorkbench(
       false,
-      <Box asChild h="full" w="full">
-        <iframe title="Retained Timeline" srcDoc='<input aria-label="Unsaved Timeline draft">' />
-      </Box>,
+      <iframe
+        style={{ height: "100%", width: "100%" }}
+        title="Retained Timeline"
+        srcDoc='<input aria-label="Unsaved Timeline draft">'
+      />,
     ),
   },
   render: (args) => <SessionSwitchWorkbench workbench={args.workbench} />,

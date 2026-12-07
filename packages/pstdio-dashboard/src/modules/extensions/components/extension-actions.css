@@ -122,14 +122,23 @@
 }
 
 .extension-row-open {
-  position: absolute;
-  inset: 0;
+  align-self: flex-start;
+  max-width: 100%;
+  min-width: 0;
+  text-align: start;
+  color: inherit;
+  font: inherit;
   border: 0;
   padding: 0;
   background: transparent;
   cursor: pointer;
 }
-.extension-row-open:focus-visible {
+.extension-row-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.extension-row-open:focus-visible::after {
   outline: 2px solid var(--ui-ring);
   outline-offset: -2px;
 }

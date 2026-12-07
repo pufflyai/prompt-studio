@@ -113,7 +113,11 @@ export const PanelDragHeader = (props: PanelDragHeaderProps) => {
         drag.ref(element);
         if (typeof ref === "function") {
           const release = ref(element);
-          if (release) return () => {drag.ref(null); release();};
+          if (release)
+            return () => {
+              drag.ref(null);
+              release();
+            };
         } else if (ref) ref.current = element;
       }}
     >

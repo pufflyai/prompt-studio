@@ -1,7 +1,10 @@
-import { Box, CloseButton, Input, InputGroup } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { DialogClose } from "@ui-sdk/react/dialog";
+import { Input, InputGroup } from "@ui-sdk/react/input";
+import { X } from "lucide-react";
+import "./search-modal-content.css";
 import type { KeyboardEventHandler, ReactNode, Ref } from "react";
 import { ScrollArea, type ScrollAreaProps } from "@/components/primitives/scroll-area";
-import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
 
 export interface SearchModalContentProps {
   children: ReactNode;
@@ -15,6 +18,7 @@ export interface SearchModalContentProps {
   title?: string;
   showCloseButton?: boolean;
   closeButtonLabel?: string;
+  onClose?: () => void;
   bodyBefore?: ReactNode;
   footerStart?: ReactNode;
   footerEnd?: ReactNode;
@@ -44,6 +48,7 @@ export const SearchModalContent = (props: SearchModalContentProps) => {
     title,
     showCloseButton = false,
     closeButtonLabel = "Close",
+    onClose,
     bodyBefore,
     footerStart,
     footerEnd,
@@ -55,17 +60,20 @@ export const SearchModalContent = (props: SearchModalContentProps) => {
   const hasFooterEnd = hasContent(footerEnd);
   const { maxH = "24rem", showHorizontalScrollbar = false, ...restScrollAreaProps } = scrollAreaProps ?? {};
 
+  const closeButton = (
+    <Button aria-label={closeButtonLabel} data-variant="ghost" data-size="sm" onClick={onClose}>
+      <X aria-hidden size={14} />
+    </Button>
+  );
+
   return (
     <>
       {(title || showSearch || showCloseButton) && (
-        <Dialog.Header px="0" py="0" minH="3rem" borderBottomWidth="1px" borderBottomColor="border.subtle">
-          {title && (
-            <Dialog.Title srOnly={showSearch} px="sm" py="sm">
-              {title}
-            </Dialog.Title>
-          )}
+        <header className="search-modal-header">
+          {title && <h2 className={showSearch ? "search-modal-title-hidden" : undefined}>{title}</h2>}
           {showSearch && (
-            <InputGroup startElement={searchIcon} width="full">
+            <InputGroup className="search-modal-input">
+              {searchIcon}
               <Input
                 ref={searchInputRef}
                 value={searchValue}
@@ -73,38 +81,30 @@ export const SearchModalContent = (props: SearchModalContentProps) => {
                 aria-label={searchAriaLabel}
                 autoComplete="off"
                 autoFocus={searchAutoFocus}
-                mx="xs"
-                h="3rem"
-                variant="borderless"
+                data-variant="ghost"
                 onChange={(event) => onSearchChange(event.target.value)}
                 onKeyDown={onSearchKeyDown}
               />
             </InputGroup>
           )}
-          {showCloseButton ? (
-            <Dialog.CloseTrigger asChild>
-              <CloseButton aria-label={closeButtonLabel} size="sm" mr="2" />
-            </Dialog.CloseTrigger>
-          ) : null}
-        </Dialog.Header>
+          {showCloseButton &&
+            (onClose ? closeButton : <DialogClose aria-label={closeButtonLabel} render={closeButton} />)}
+        </header>
       )}
-      <Dialog.Body p="0">
+      <div className="search-modal-body">
         {bodyBefore}
         <ScrollArea maxH={maxH} showHorizontalScrollbar={showHorizontalScrollbar} {...restScrollAreaProps}>
           {children}
         </ScrollArea>
-      </Dialog.Body>
+      </div>
       {hasFooterStart || hasFooterEnd ? (
-        <Dialog.Footer
-          justifyContent={footerJustifyContent(hasFooterStart, hasFooterEnd)}
-          px="sm"
-          py="xs"
-          borderTopWidth="1px"
-          borderTopColor="border.subtle"
+        <footer
+          className="search-modal-footer"
+          style={{ justifyContent: footerJustifyContent(hasFooterStart, hasFooterEnd) }}
         >
-          {hasFooterStart ? <Box minW="0">{footerStart}</Box> : null}
-          {hasFooterEnd ? <Box flexShrink={0}>{footerEnd}</Box> : null}
-        </Dialog.Footer>
+          {hasFooterStart ? <div style={{ minWidth: 0 }}>{footerStart}</div> : null}
+          {hasFooterEnd ? <div style={{ flexShrink: 0 }}>{footerEnd}</div> : null}
+        </footer>
       ) : null}
     </>
   );

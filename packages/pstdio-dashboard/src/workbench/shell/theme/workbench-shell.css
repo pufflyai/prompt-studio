@@ -224,22 +224,6 @@
   pointer-events: none;
 }
 
-.workbench-palette-surface {
-  display: contents;
-}
-.workbench-palette-surface
-  :is([data-scope="dialog"][data-part="backdrop"], [data-scope="dialog"][data-part="positioner"]) {
+[data-ui-scope] :is(.pstdio-command-palette, .pstdio-command-palette-backdrop) {
   position: absolute;
-  inset: 0;
-}
-.workbench-palette-surface [data-scope="dialog"][data-part="positioner"] {
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  min-height: 0;
-  padding: var(--pstdio-space-xl);
-  width: 100%;
-}
-.workbench-palette-surface [data-scope="dialog"][data-part="content"] {
-  background: var(--pstdio-widget-background);
 }

@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { type ComponentProps, useEffect, useState } from "react";
@@ -84,13 +83,12 @@ reorderWorkbench.views.registerView({
   body: {
     kind: "react",
     render: () => (
-      <Box asChild w="32" h="full">
-        <iframe
-          title="Status widget editor"
-          sandbox="allow-scripts"
-          srcDoc='<button onclick="this.textContent = Number(this.textContent) + 1">0</button>'
-        />
-      </Box>
+      <iframe
+        style={{ height: "100%", width: "8rem" }}
+        title="Status widget editor"
+        sandbox="allow-scripts"
+        srcDoc='<button onclick="this.textContent = Number(this.textContent) + 1">0</button>'
+      />
     ),
   },
 });

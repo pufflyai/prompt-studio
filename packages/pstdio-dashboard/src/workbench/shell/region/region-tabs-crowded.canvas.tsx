@@ -1,7 +1,5 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { PageRef } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbench } from "../../model";
 
@@ -54,35 +52,29 @@ export const SharedWidth: Story = {
   id: "pstdio-workbench-reference-core-api-crowded-panel-tabs--shared-width",
   args: { workbench: createCrowdedWorkbench() },
   render: (args) => (
-    <ChakraProvider value={psTheme}>
-      <Box width="3xl">
-        <WorkbenchStory {...args} />
-      </Box>
-    </ChakraProvider>
+    <div style={{ width: "48rem" }}>
+      <WorkbenchStory {...args} />
+    </div>
   ),
 };
 export const MinimumWidth: Story = {
   id: "pstdio-workbench-reference-core-api-crowded-panel-tabs--minimum-width",
   args: { workbench: createCrowdedWorkbench() },
   render: (args) => (
-    <ChakraProvider value={psTheme}>
-      <div style={{ width: "24rem" }}>
-        <WorkbenchStory {...args} />
-      </div>
-    </ChakraProvider>
+    <div style={{ width: "24rem" }}>
+      <WorkbenchStory {...args} />
+    </div>
   ),
 };
 export const ScrollingStaysInPanel: Story = {
   id: "pstdio-workbench-reference-core-api-crowded-panel-tabs--scrolling-stays-in-panel",
   args: { workbench: createCrowdedWorkbench() },
   render: (args) => (
-    <ChakraProvider value={psTheme}>
-      <div data-testid="outer-viewport" style={{ width: "20rem", overflow: "hidden" }}>
-        <div style={{ width: "24rem" }}>
-          <WorkbenchStory {...args} />
-        </div>
+    <div data-testid="outer-viewport" style={{ width: "20rem", overflow: "hidden" }}>
+      <div style={{ width: "24rem" }}>
+        <WorkbenchStory {...args} />
       </div>
-    </ChakraProvider>
+    </div>
   ),
 };
 export const FullTitle: Story = {

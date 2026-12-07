@@ -1,4 +1,4 @@
 {
   "extends": "./motion/tsconfig.json",
-  "include": ["motion", "shaders", "ui-core"]
+  "include": ["base-themes", "base-themes/.canvas", "motion", "shaders", "ui-core"]
 }

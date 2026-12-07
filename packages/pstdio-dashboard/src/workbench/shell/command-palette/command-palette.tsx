@@ -23,7 +23,6 @@ import { useWorkbenchCommandPaletteResourceEntries } from "./command-palette-res
 import type { CommandParamFieldRenderer, CommandParamsRequest } from "./command-params-dialog";
 import { PaletteParamsDialog } from "./palette-params-dialog";
 import { createPaletteShortcutHints } from "./palette-shortcuts";
-import { WorkbenchPaletteSurface } from "./palette-surface";
 import {
   COMMAND_MODE_ID,
   getPaletteInitialActiveIndex,
@@ -289,49 +288,47 @@ const WorkbenchMainCommandPalette = (props: WorkbenchCommandPaletteProps) => {
   }, [isThemeView, open, previewThemePreference]);
 
   return (
-    <WorkbenchPaletteSurface>
-      <Palette
-        open={open}
-        entries={entries}
-        initialQuery={initialQuery}
-        initialActiveIndex={initialActiveIndex}
-        mode={activeViewMode}
-        modes={activeViewModes}
-        resetKey={`${requestId}:${view}:${initialQuery}`}
-        inputIcon={({ mode }) => getPaletteInputIcon({ view, mode })}
-        placeholder={({ mode }) => getPalettePlaceholder({ view, mode })}
-        emptyLabel="No results found."
-        footerStart={
-          <div style={{ position: "relative", width: "100%", minWidth: "16rem" }}>
-            <WorkbenchActionErrors workbench={workbench} target="command-palette" edge="above" />
-          </div>
-        }
-        onActiveEntryChange={(entry) => {
-          if (!open || !isThemeView) return;
-          const themeEntry = entry as WorkbenchThemePaletteEntry | null;
-          if (!themeEntry?.themePreference) return;
-          previewThemePreference(
-            themeEntry.themePreference === chosenThemePreference ? null : themeEntry.themePreference,
-          );
-        }}
-        onQueryChange={setLiveQuery}
-        onClose={closePalette}
-        onEscape={(ctx) => {
-          if (isThemePaletteView(view)) {
-            exitPickerView();
-            return true;
-          }
-
-          if (ctx.query.length > 0) {
-            ctx.setQuery("");
-            ctx.setActiveIndex(0);
-            return true;
-          }
-
-          closePalette();
+    <Palette
+      open={open}
+      entries={entries}
+      initialQuery={initialQuery}
+      initialActiveIndex={initialActiveIndex}
+      mode={activeViewMode}
+      modes={activeViewModes}
+      resetKey={`${requestId}:${view}:${initialQuery}`}
+      inputIcon={({ mode }) => getPaletteInputIcon({ view, mode })}
+      placeholder={({ mode }) => getPalettePlaceholder({ view, mode })}
+      emptyLabel="No results found."
+      footerStart={
+        <div style={{ position: "relative", width: "100%", minWidth: "16rem" }}>
+          <WorkbenchActionErrors workbench={workbench} target="command-palette" edge="above" />
+        </div>
+      }
+      onActiveEntryChange={(entry) => {
+        if (!open || !isThemeView) return;
+        const themeEntry = entry as WorkbenchThemePaletteEntry | null;
+        if (!themeEntry?.themePreference) return;
+        previewThemePreference(
+          themeEntry.themePreference === chosenThemePreference ? null : themeEntry.themePreference,
+        );
+      }}
+      onQueryChange={setLiveQuery}
+      onClose={closePalette}
+      onEscape={(ctx) => {
+        if (isThemePaletteView(view)) {
+          exitPickerView();
           return true;
-        }}
-      />
-    </WorkbenchPaletteSurface>
+        }
+
+        if (ctx.query.length > 0) {
+          ctx.setQuery("");
+          ctx.setActiveIndex(0);
+          return true;
+        }
+
+        closePalette();
+        return true;
+      }}
+    />
   );
 };

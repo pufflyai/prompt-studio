@@ -1,4 +1,5 @@
-import { useSlotRecipe } from "@chakra-ui/react";
+import { Dialog, DialogBackdrop, DialogContent } from "@ui-sdk/react/dialog";
+import "./palette.css";
 import type { KeyboardEvent, ReactNode, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -12,7 +13,8 @@ import {
 } from "@/components/command-palette/palette-filter";
 import { PaletteList } from "@/components/command-palette/palette-list";
 import { SearchModalContent } from "@/components/overlays/search-modal-content";
-import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
+import { useUiPortalContainer } from "@/utils/ui-scope";
+import { useScopedOpen } from "@/utils/use-scoped-open";
 
 export type { FilterPaletteEntriesOptions, PaletteMode, PaletteSearchEntry };
 export { DEFAULT_PALETTE_ASSET_LIMIT, filterPaletteEntries };
@@ -105,7 +107,13 @@ export const Palette = <T extends PaletteEntry>(props: PaletteProps<T>) => {
     onClose,
     onEscape,
   } = props;
-  const styles = useSlotRecipe({ key: "palette" })({ fullScreen });
+  const container = useUiPortalContainer();
+  const scoped = useScopedOpen({
+    open,
+    onOpenChange: ({ open }: { open: boolean }) => {
+      if (!open) onClose();
+    },
+  });
   const getFilteredEntries = (value: string) => {
     const entryMode = mode ?? resolvePaletteMode(value, modes);
     return filterEntries
@@ -240,50 +248,55 @@ export const Palette = <T extends PaletteEntry>(props: PaletteProps<T>) => {
   };
 
   return (
-    <Dialog.Root
-      open={open}
-      initialFocusEl={() => (searchAutoFocus ? inputRef.current : contentRef.current)}
-      onEscapeKeyDown={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        handleEscape();
+    <Dialog
+      open={scoped.open}
+      container={container}
+      onOpenChange={(nextOpen, details) => {
+        if (nextOpen) return;
+        if (details.reason === "escape-key") {
+          details.cancel();
+          handleEscape();
+        } else scoped.onOpenChange?.({ open: false });
       }}
-      onOpenChange={(details) => !details.open && closePalette()}
     >
-      <Dialog.Backdrop />
-      <Dialog.Positioner css={styles.positioner}>
-        <Dialog.Content ref={contentRef} tabIndex={-1} css={styles.content} aria-label={label}>
-          <SearchModalContent
-            searchValue={query}
-            searchPlaceholder={resolvedPlaceholder}
-            searchIcon={resolvedInputIcon}
-            searchInputRef={inputRef}
-            showCloseButton
-            footerStart={footerStart}
-            footerEnd={footerEnd}
-            scrollAreaProps={{
-              maxH: "var(--palette-results-height)",
-              css: styles.results,
-              showHorizontalScrollbar: false,
-              viewportRef: scrollRef,
-              viewportProps: { style: { overflowAnchor: "none" } },
-            }}
-            onSearchChange={(nextQuery) => {
-              setQuery(nextQuery);
-              setActiveIndex(0);
-            }}
-            onSearchKeyDown={handleKeyDown}
-          >
-            <PaletteList
-              entries={filteredEntries}
-              activeIndex={activeIndex}
-              emptyLabel={emptyLabel}
-              onHover={setActiveIndex}
-              scrollRef={scrollRef}
-            />
-          </SearchModalContent>
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+      <DialogBackdrop className="pstdio-command-palette-backdrop" />
+      <DialogContent
+        ref={contentRef}
+        aria-label={label}
+        initialFocus={() => (searchAutoFocus ? inputRef.current : contentRef.current)}
+        className="pstdio-command-palette"
+        data-fullscreen={fullScreen || undefined}
+      >
+        <SearchModalContent
+          searchValue={query}
+          searchPlaceholder={resolvedPlaceholder}
+          searchIcon={resolvedInputIcon}
+          searchInputRef={inputRef}
+          showCloseButton
+          footerStart={footerStart}
+          footerEnd={footerEnd}
+          scrollAreaProps={{
+            maxH: "var(--palette-results-height)",
+            className: "palette-results",
+            showHorizontalScrollbar: false,
+            viewportRef: scrollRef,
+            viewportProps: { style: { overflowAnchor: "none" } },
+          }}
+          onSearchChange={(nextQuery) => {
+            setQuery(nextQuery);
+            setActiveIndex(0);
+          }}
+          onSearchKeyDown={handleKeyDown}
+        >
+          <PaletteList
+            entries={filteredEntries}
+            activeIndex={activeIndex}
+            emptyLabel={emptyLabel}
+            onHover={setActiveIndex}
+            scrollRef={scrollRef}
+          />
+        </SearchModalContent>
+      </DialogContent>
+    </Dialog>
   );
 };

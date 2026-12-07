@@ -1,6 +1,6 @@
-import { Dialog } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { WorkspaceProviderDescriptor } from "@pstdio/sdk/api";
+import { ScopedDialogContent } from "@pstdio/ui";
 import {
   ChatDeviceMenu,
   ChatInput,
@@ -11,6 +11,7 @@ import {
 import { HarnessModelMenu } from "@pstdio/ui/param-editor";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogTitle } from "@ui-sdk/react/dialog";
 import { useState } from "react";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { ExtensionIcon } from "@/shared/components/extension-icon";
@@ -70,35 +71,33 @@ const WorkspaceParamPreview = (props: WorkspaceParamPreviewProps) => {
   } satisfies CommandParamEntry;
   return (
     <QueryClientProvider client={queryClient}>
-      <Dialog.Root open size="lg">
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <Dialog.Header>
-              <Dialog.Title>Run attempt</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body>
-              <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
-                <WorkspaceParamField
-                  workbench={workbench}
-                  entry={entry}
-                  value={value}
-                  disabled={false}
-                  onChange={setValue}
-                  onUpdateValue={setValue}
-                />
-                <p
-                  data-testid="workspace-param-value"
-                  className="dashboard-text-caption"
-                  style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}
-                >
-                  {String(value)}
-                </p>
-              </div>
-            </Dialog.Body>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+      <Dialog open>
+        <DialogBackdrop />
+        <ScopedDialogContent style={{ width: "min(32rem, 100%)" }}>
+          <header>
+            <DialogTitle>Run attempt</DialogTitle>
+          </header>
+          <div>
+            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+              <WorkspaceParamField
+                workbench={workbench}
+                entry={entry}
+                value={value}
+                disabled={false}
+                onChange={setValue}
+                onUpdateValue={setValue}
+              />
+              <p
+                data-testid="workspace-param-value"
+                className="dashboard-text-caption"
+                style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}
+              >
+                {String(value)}
+              </p>
+            </div>
+          </div>
+        </ScopedDialogContent>
+      </Dialog>
     </QueryClientProvider>
   );
 };

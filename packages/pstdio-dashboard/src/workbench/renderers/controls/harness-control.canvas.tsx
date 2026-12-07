@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useState } from "react";
@@ -47,7 +46,7 @@ const ResearchAgent = (props: { readOnly?: boolean }) => {
   const initial = { harnessId: "codex", model: "research", params: { effort: "high" } };
   const [value, setValue] = useState<Parameters<typeof HarnessControl>[0]["value"]>(initial);
   return (
-    <Box maxW="3xl">
+    <div style={{ maxWidth: "48rem" }}>
       <HarnessControl
         param={{ id: "agent", name: "Model", type: "harness", defaultValue: initial }}
         value={value}
@@ -55,7 +54,7 @@ const ResearchAgent = (props: { readOnly?: boolean }) => {
         readOnly={readOnly}
         renderParamField={(field) => <SampleHarnessField {...field} />}
       />
-    </Box>
+    </div>
   );
 };
 const meta = {

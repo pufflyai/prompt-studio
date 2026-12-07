@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { EmptyState, WindowTabs, WindowTitleBar } from "@pstdio/ui";
 import { useState } from "react";
@@ -50,7 +49,11 @@ const WindowControlsOverlayStory = () => {
   const [controller] = useState(() => new DesktopProjectTabsController(["project"], async () => {}));
   return (
     <WorkbenchThemeProvider>
-      <Box h="100dvh" css={{ "--pstdio-title-bar-area-width": "calc(100% - 140px)" }}>
+      <div
+        style={
+          { height: "100dvh", "--pstdio-title-bar-area-width": "calc(100% - 140px)" } as import("react").CSSProperties
+        }
+      >
         <DashboardWorkbenchView
           workbench={workbench}
           panelControlsPlacement="host"
@@ -64,7 +67,7 @@ const WindowControlsOverlayStory = () => {
             />
           }
         />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

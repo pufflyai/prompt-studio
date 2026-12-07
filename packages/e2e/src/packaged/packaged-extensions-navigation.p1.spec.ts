@@ -132,7 +132,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     expect(
       rowIdentity.x + rowIdentity.width <= actionBounds.x || rowIdentity.y + rowIdentity.height <= actionBounds.y,
     ).toBe(true);
-    await longRow.click();
+    await longRow.getByRole("button", { name: longName, exact: true }).click();
     const longDetail = availableDetail;
     await expect(longDetail.getByText(longId, { exact: true })).toBeVisible();
     const detailIdentity = (await longDetail.getByText(longId, { exact: true }).boundingBox())!;
@@ -150,7 +150,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
       .getByTestId("marketplace-extension-entry")
       .filter({ has: page.getByText("Example tool 0", { exact: true }) });
     await expect(row).toBeVisible();
-    await row.click();
+    await row.getByRole("button", { name: "Example tool 0", exact: true }).click();
     await expect(page).toHaveURL(/extensions\/detail\?resource=/);
     const detailUrl = page.url();
     await expect(availableDetail).toBeVisible();
@@ -186,7 +186,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     await expect(parent).toBeVisible();
     await parent.click();
     await expect(page).toHaveURL(listUrl);
-    await row.click();
+    await row.getByRole("button", { name: "Example tool 0", exact: true }).click();
     await availableDetail.getByTestId("available-extension-install").click();
     const installedDetail = page.getByTestId("extension-detail").filter({ visible: true });
     await expect(installedDetail).toBeVisible();
@@ -197,7 +197,8 @@ test("extension pages keep headers reachable and restore nested navigation", asy
       .filter({ visible: true })
       .filter({ has: page.getByText("Example tool 0", { exact: true }) });
     await expect(installed).toBeVisible();
-    await installed.getByText("Example tool 0", { exact: true }).click();
+    const openInstalled = installed.getByRole("button", { name: "Example tool 0", exact: true });
+    await openInstalled.click();
     await expect(installedDetail).toBeVisible();
     const installedUrl = page.url();
     await expect(page).toHaveURL(/extensions\/detail\?resource=/);
@@ -229,7 +230,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     await page.keyboard.press("Space");
     await expect(page).toHaveURL(listUrl);
     await expect(toggle).not.toBeChecked();
-    await installed.focus();
+    await openInstalled.focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(installedUrl);
   } finally {

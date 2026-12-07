@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { LazyMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import { Button as SdkButton } from "@ui-sdk/react/button";
@@ -14,7 +13,7 @@ const MarkdownFocus = () => {
     return () => clearTimeout(handle);
   }, [state]);
   return (
-    <Stack w="full" maxW="3xl">
+    <div className="dashboard-stack" style={{ width: "100%", maxWidth: "48rem" }}>
       <div style={{ display: "flex", flexDirection: "row", gap: "var(--ui-spacing)" }}>
         <SdkButton
           onClick={() => {
@@ -36,7 +35,7 @@ const MarkdownFocus = () => {
           />
         )}
       </div>
-    </Stack>
+    </div>
   );
 };
 
