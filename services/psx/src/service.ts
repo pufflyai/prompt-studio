@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import { contributionPreviewRequest } from "./contribution-previews";
 import type { PsxDatabase } from "./database";
 import type { createPackageObjects } from "./objects";
 import { publishPackage } from "./publishing";
@@ -30,6 +31,7 @@ const listVersions = async (database: PsxDatabase, id: string) => {
       sha256: row.sha256,
       withdrawn: row.withdrawn,
       publishedAt: row.publishedAt.toISOString(),
+      ...(row.previewSha256 ? { preview: { schemaVersion: 1, sha256: row.previewSha256 } } : {}),
       bundles: bundles
         .filter((bundle) => bundle.version === row.version)
         .map(({ host, sha256, sizeBytes }) => ({
@@ -42,15 +44,17 @@ const listVersions = async (database: PsxDatabase, id: string) => {
   });
 };
 const releaseRequest = async (options: PsxOptions, request: Request, match: RegExpExecArray) => {
-  const [, publisher, name, version, action, bundleHash] = match;
-  if (bundleHash && action !== "bundles") return Response.json({ error: "Not found" }, { status: 404 });
+  const [, publisher, name, version, action, hash] = match;
+  if (hash && action !== "bundles" && action !== "preview")
+    return Response.json({ error: "Not found" }, { status: 404 });
   const id = `${publisher}.${name}`;
   if (request.method === "GET" && version === "versions" && !action) return listVersions(options.database, id);
   const release = await getRelease(options.database, id, version);
   if (!release) return Response.json({ error: "Release not found" }, { status: 404 });
+  if (action === "preview") return contributionPreviewRequest(options, release, request, hash);
   if (action === "bundles") {
-    if (request.method === "GET" && bundleHash) return downloadRuntimeBundle(options, release, bundleHash);
-    if (request.method === "POST" && !bundleHash) return publishRuntimeBundle(options, release, request);
+    if (request.method === "GET" && hash) return downloadRuntimeBundle(options, release, hash);
+    if (request.method === "POST" && !hash) return publishRuntimeBundle(options, release, request);
   }
   if (request.method === "GET" && action === "file") {
     return new Response(new Uint8Array(await options.objects.get(objectKey(release))), {
@@ -85,7 +89,7 @@ export const createPsx = (options: PsxOptions) => {
       }
       if (request.method === "POST" && path === "/api/-/publish") return await publishPackage(options, request);
       const match =
-        /^\/api\/([a-z][a-z0-9-]*)\/([a-z][a-z0-9-]*)\/(versions|\d+\.\d+\.\d+)(?:\/(file|withdraw|bundles)(?:\/([a-f0-9]{64}))?)?$/.exec(
+        /^\/api\/([a-z][a-z0-9-]*)\/([a-z][a-z0-9-]*)\/(versions|\d+\.\d+\.\d+)(?:\/(file|withdraw|bundles|preview)(?:\/([a-f0-9]{64}))?)?$/.exec(
           path,
         );
       if (!match) return Response.json({ error: "Not found" }, { status: 404 });

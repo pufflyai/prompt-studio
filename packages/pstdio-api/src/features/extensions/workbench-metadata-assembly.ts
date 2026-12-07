@@ -62,7 +62,7 @@ const supplementalMetadata = (runtime: ExtensionRuntime) => ({
 });
 
 export const assembleAvailableExtensionMetadata = (
-  deps: ExtensionWebviewMetadataDeps,
+  deps: Partial<ExtensionWebviewMetadataDeps>,
   runtime: ExtensionRuntime,
   source: { extensionId: string; installName: string; installedExtensionId?: string },
 ) => {

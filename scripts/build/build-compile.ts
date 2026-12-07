@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { $ } from "bun";
 import { nativeMacBytecodeFlags } from "./build-targets";
 import { loadEmbedConfig, resolveEmbedFiles } from "./embed-manifest";
+import { bakedExtensionReleaseRef } from "./baked-extension-release";
 import { bundleExtensionSources } from "./bundle-extension-sources";
 import { assertCoreBinarySize } from "./core-binary-size";
 
@@ -62,7 +63,7 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 const target = `bun-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`;
 const outfile = process.platform === "win32" ? "./dist/pstdio.exe" : "./dist/pstdio";
 const defines = [
-  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(extensionSources.ref)}`,
+  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(bakedExtensionReleaseRef(extensionSources.ref))}`,
   "--define", `PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT=${JSON.stringify(extensionSources.commit)}`,
 ];
 

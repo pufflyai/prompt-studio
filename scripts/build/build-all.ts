@@ -4,6 +4,7 @@ import { $ } from "bun";
 import { nativeMacBytecodeFlags, resolveBuildTargets } from "./build-targets";
 import { loadEmbedConfig, resolveEmbedFiles } from "./embed-manifest";
 import { buildPackageArtifacts } from "./package-artifacts";
+import { bakedExtensionReleaseRef } from "./baked-extension-release";
 import { bundleExtensionSources } from "./bundle-extension-sources";
 import { assertCoreBinarySize } from "./core-binary-size";
 
@@ -62,10 +63,9 @@ writeFileSync(
 );
 console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 
-// 4. Compile for each target. The release workflows set PSTDIO_EXTENSION_RELEASE_REF to the
-// ref the binaries install core extensions from; other builds use their version tag.
+// 4. The bundled Git revision stays pinned even when the binary defaults to the registry.
 const defines = [
-  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(extensionSources.ref)}`,
+  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(bakedExtensionReleaseRef(extensionSources.ref))}`,
   "--define", `PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT=${JSON.stringify(extensionSources.commit)}`,
 ];
 const buildTargets = resolveBuildTargets(config.buildTargets);

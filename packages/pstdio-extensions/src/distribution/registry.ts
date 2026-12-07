@@ -1,5 +1,10 @@
 import { supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
 import { z } from "zod";
+import {
+  contributionPreviewDescriptorSchema,
+  MAX_CONTRIBUTION_PREVIEW_BYTES,
+  readContributionPreview,
+} from "./contribution-preview";
 import { MAX_EXTENSION_PACKAGE_BYTES, packageSha256, unpackExtension } from "./package";
 import { type ExtensionReleaseBundle, extensionReleaseBundleSchema, releaseBundleHost } from "./release-bundle";
 
@@ -19,6 +24,7 @@ const releaseSchema = z.object({
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
   withdrawn: z.boolean(),
   bundles: z.array(extensionReleaseBundleSchema).max(12).optional(),
+  preview: contributionPreviewDescriptorSchema.optional(),
 });
 export type RegistryRelease = z.infer<typeof releaseSchema>;
 const sourceSchema = z.object({ registry: z.string().url(), id: identity, version: registryVersionSchema });
@@ -96,6 +102,14 @@ export const createRegistryClient = (registry: string) => {
   return {
     versions,
     latest,
+    preview: async (release: RegistryRelease, signal?: AbortSignal) => {
+      if (release.preview?.schemaVersion !== 1) return;
+      const response = await request(`${releasePath(release)}/preview/${release.preview.sha256}`, signal);
+      const bytes = await download(response, MAX_CONTRIBUTION_PREVIEW_BYTES);
+      if (packageSha256(bytes) !== release.preview.sha256)
+        throw new ExtensionRegistryError("Contribution preview checksum mismatch.");
+      return readContributionPreview(bytes, release).contributions;
+    },
     downloadBundle: async (release: RegistryRelease, descriptor: ExtensionReleaseBundle, signal?: AbortSignal) => {
       const bundle = extensionReleaseBundleSchema.parse(descriptor);
       if (bundle.host !== releaseBundleHost() || bundle.sourceSha256 !== release.sha256)

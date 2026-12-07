@@ -144,6 +144,7 @@ jobs:
       source_sha: ${{ steps.verify.outputs.source_sha || (inputs.channel == 'patch' && inputs.source_sha || (steps.channel.outputs.channel == 'nightly' && github.sha || steps.stable.outputs.commit)) }}
       # Nightly tags are pruned, so nightly builds install core extensions from the main commit.
       extension_ref: ${{ steps.verify.outputs.commit || (steps.channel.outputs.channel == 'nightly' && github.sha || needs.prepare_patch.outputs.tag || steps.stable.outputs.tag) }}
+      runtime_extension_ref: ${{ steps.channel.outputs.channel == 'stable' && inputs.channel != 'patch' && vars.PSTDIO_ENABLE_STABLE_PSX == 'true' && 'psx:https://base.prompt.studio/psx' || '' }}
       targets: ${{ steps.channel.outputs.channel == 'nightly' && '["darwin-arm64","linux-x64"]' || '["darwin-arm64","darwin-x64","linux-x64","win32-x64"]' }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -299,6 +300,7 @@ jobs:
       artifact_id: ${{ steps.archive.outputs.artifact-id }}
     env:
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_DEFAULT_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.runtime_extension_ref }}
       PSTDIO_PREBUILD_UPGRADE_TOOLS: "1"
     steps:
       - uses: actions/checkout@v5
@@ -330,6 +332,7 @@ jobs:
       build_artifact_id: ${{ steps.archive.outputs.artifact-id }}
     env:
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_DEFAULT_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.runtime_extension_ref }}
       PSTDIO_PREBUILD_UPGRADE_TOOLS: "1"
     steps:
       - uses: actions/checkout@v5
@@ -401,6 +404,7 @@ jobs:
       ref: ${{ needs.plan.outputs.commit }}
       targets: ${{ needs.plan.outputs.targets }}
       extension_ref: ${{ needs.plan.outputs.extension_ref }}
+      runtime_extension_ref: ${{ needs.plan.outputs.runtime_extension_ref }}
       harness_smoke: ${{ needs.plan.outputs.harness_smoke == 'true' }}
       harness_smoke_baseline: ${{ needs.plan.outputs.harness_smoke_baseline }}
     secrets:
@@ -467,6 +471,7 @@ jobs:
     env:
       NPM_CONFIG_PROVENANCE: true
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_DEFAULT_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.runtime_extension_ref }}
       DIST_TAG: ${{ needs.plan.outputs.channel == 'nightly' && 'nightly' || 'latest' }}
       PRERELEASE: ${{ needs.plan.outputs.channel == 'nightly' }}
       TAG: ${{ needs.plan.outputs.tag }}
@@ -529,6 +534,7 @@ jobs:
     env:
       NPM_CONFIG_PROVENANCE: true
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_DEFAULT_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.runtime_extension_ref }}
       DIST_TAG: ${{ needs.plan.outputs.channel == 'nightly' && 'nightly' || 'latest' }}
       PRERELEASE: ${{ needs.plan.outputs.channel == 'nightly' }}
       TAG: ${{ needs.plan.outputs.tag }}
