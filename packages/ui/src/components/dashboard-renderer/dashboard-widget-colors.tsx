@@ -1,4 +1,3 @@
-import { Text, VisuallyHidden } from "@chakra-ui/react";
 import { useState } from "react";
 import { DisplayMenuSelect } from "@/components/kanban-renderer/display-menu";
 import { SelectionMenu, selectionOptionIcon } from "@/components/param-editor/inputs/selection-menu";
@@ -32,13 +31,13 @@ export function WidgetColors(props: WidgetColorsProps) {
         />
       )}
       <div className="pstdio-row" style={{ justifyContent: "space-between", gap: "var(--pstdio-space-md)" }}>
-        <Text textStyle="label/S/regular">{label}</Text>
+        <span>{label}</span>
         <SelectionMenu
           size="xs"
           triggerAriaLabel={label}
           triggerLabel={
             <>
-              <VisuallyHidden>{label}: </VisuallyHidden>
+              <span data-slot="visually-hidden">{label}: </span>
               {selectionOptionIcon(option, "3")}
               {option.name}
             </>

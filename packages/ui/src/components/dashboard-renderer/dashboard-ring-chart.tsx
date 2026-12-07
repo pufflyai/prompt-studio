@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { colorLegend, defineChart } from "@tanstack/charts";
 import { pie, polar, radialArc } from "@tanstack/charts/polar";
 import { tooltip } from "@tanstack/charts/tooltip";
@@ -19,12 +18,7 @@ export function DashboardRingChart(props: { widget: DashboardWidget; series?: Da
     }
   }
   const values = Array.from(totals, ([label, value]) => ({ label, value }));
-  if (!values.length)
-    return (
-      <Text color="fg.muted" textStyle="label/S/regular">
-        No ring chart data
-      </Text>
-    );
+  if (!values.length) return <p className="pstdio-widget-empty">No ring chart data</p>;
   const slices = pie(values, { value: "value" });
   const domain = [...totals.keys()].sort();
   const arcs = radialArc(slices, { innerRadius: ({ radius }) => radius * 0.6, color: "label", key: "label" });

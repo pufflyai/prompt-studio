@@ -1,15 +1,12 @@
-import { Box, Text, useSlotRecipe } from "@chakra-ui/react";
 import { useState } from "react";
 import { SelectionMenu } from "@/components/param-editor/inputs/selection-menu";
 import { SegmentedControl } from "@/components/primitives/segmented-control";
-import { dashboardRecipe } from "@/theme/recipes/dashboard";
 import { exampleSources, initialWidgets } from "./dashboard-fixtures";
 import { compactWidgets } from "./dashboard-layout";
 import { DashboardRenderer } from "./dashboard-renderer";
 import type { DashboardDefinition } from "./dashboard-types";
 
 export function DashboardExample() {
-  const styles = useSlotRecipe({ recipe: dashboardRecipe })();
   const [size, setSize] = useState("desktop");
   const [behavior, setBehavior] = useState("editable");
   const behaviors = [
@@ -43,7 +40,7 @@ export function DashboardExample() {
           multiSelect={false}
           onToggle={setBehavior}
         />
-        <Text textStyle="label/S/medium">Preview size</Text>
+        <span>Preview size</span>
         <SegmentedControl
           aria-label="Preview size"
           value={size}
@@ -55,7 +52,7 @@ export function DashboardExample() {
           ]}
         />
       </div>
-      <Box css={styles.preview} data-size={size} borderWidth="1px" borderColor="border.subtle">
+      <div className="pstdio-widget-dashboard-preview" data-size={size}>
         <DashboardRenderer
           value={value}
           onChange={
@@ -78,7 +75,7 @@ export function DashboardExample() {
             />
           }
         />
-      </Box>
+      </div>
     </div>
   );
 }

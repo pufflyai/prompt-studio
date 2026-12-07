@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { colorLegend, colorLegendItems, defineChart, dot } from "@tanstack/charts";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
@@ -20,12 +19,7 @@ export function DashboardScatterChart(props: { widget: DashboardWidget; scatter?
   const label = widgetLabel(widget);
   const { points = [], xLabel = "X", yLabel = "Y" } = scatter ?? {};
   const values = points.filter(hasCoordinates);
-  if (!values.length)
-    return (
-      <Text color="fg.muted" textStyle="label/S/regular">
-        No scatterplot data
-      </Text>
-    );
+  if (!values.length) return <p className="pstdio-widget-empty">No scatterplot data</p>;
   const { keys: groups, names, ungroupedLabel } = scatterColorGroups(values);
   const color = resolveWidgetColor(widget.color) ?? chartColor("vis.categorical.1");
   return (

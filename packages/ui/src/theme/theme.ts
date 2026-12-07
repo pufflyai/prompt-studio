@@ -13,7 +13,6 @@ import { chatOutlineRecipe } from "./recipes/chat-outline";
 import { chatQuestionBubbleRecipe } from "./recipes/chat-question-bubble";
 import { checkboxSlotRecipe } from "./recipes/checkbox";
 import { colorPickerSlotRecipe } from "./recipes/color-picker";
-import { dashboardRecipe } from "./recipes/dashboard";
 import { dataTableRecipe } from "./recipes/data-table";
 import { dialogSlotRecipe } from "./recipes/dialog";
 import { dividerRecipe } from "./recipes/divider";
@@ -107,7 +106,6 @@ const config = defineConfig({
     },
     slotRecipes: {
       statusBar: statusBarSlotRecipe,
-      dashboard: dashboardRecipe,
       chart: chartRecipe,
       dataTable: dataTableRecipe,
       stickyUserMessage: stickyUserMessageRecipe,
