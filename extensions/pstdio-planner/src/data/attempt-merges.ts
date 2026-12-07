@@ -1,4 +1,4 @@
-import type { ExtensionContextBase, MergePayload } from "@pstdio/sdk/extensions";
+import type { ExtensionContextBase, JsonObject, MergePayload } from "@pstdio/sdk/extensions";
 import { actorFromSource } from "./attempt-actors";
 import { appendAttemptEvent, readAttempt } from "./attempt-storage";
 import type { AttemptRecord } from "./attempt-types";
@@ -18,7 +18,12 @@ export const recordAttemptMerge = async (ctx: ExtensionContextBase, payload: Mer
   await recordSubmittedMerge(ctx, attempt, commitSha);
 };
 
-export const recordSubmittedMerge = async (ctx: ExtensionContextBase, attempt: AttemptRecord, commitSha: string) => {
+export const recordSubmittedMerge = async (
+  ctx: ExtensionContextBase,
+  attempt: AttemptRecord,
+  commitSha: string,
+  delivery: JsonObject = {},
+) => {
   const revision = attempt.revisions.at(-1);
   if (!revision) return;
   await appendAttemptEvent(ctx.storage, {
@@ -33,6 +38,6 @@ export const recordSubmittedMerge = async (ctx: ExtensionContextBase, attempt: A
     reviewId: null,
     threadId: null,
     commitSha,
-    metadata: { headSha: revision.headSha },
+    metadata: { ...delivery, headSha: revision.headSha },
   });
 };

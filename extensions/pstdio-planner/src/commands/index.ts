@@ -43,6 +43,7 @@ import { queryTicketsCommand } from "./query-tickets";
 import { readTicketAttachmentCommand } from "./read-ticket-attachment";
 import { readTicketsCommand } from "./read-tickets";
 import { listAttemptsCommand, listVariantsCommand, reconcileAttemptCommand } from "./reconcile-attempt";
+import { recordDeliveryCommand } from "./record-delivery";
 import { refinementPolicyCommand } from "./refinement-policy";
 import { reorderTicketCommand } from "./reorder-ticket";
 import { repairAttemptCommand } from "./repair-attempt";
@@ -161,6 +162,7 @@ export const plannerCommands = [
   implementationTargetsCommand,
   setImplementationTargetCommand,
   attemptReadinessCommand,
+  recordDeliveryCommand,
   submitChangeRequestCommand,
   submitReviewCommand,
   addReviewCommentCommand,
