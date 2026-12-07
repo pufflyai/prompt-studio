@@ -1,8 +1,7 @@
-import { Badge, Box, Icon, Spinner, Text } from "@chakra-ui/react";
-import { ChevronDown, CloudIcon, FolderIcon, GitBranchIcon } from "lucide-react";
-import type { MouseEvent } from "react";
+import { ChevronDown, CloudIcon, FolderIcon, GitBranchIcon, LoaderCircle } from "lucide-react";
 import { type SessionCompletionStatus, SessionIndicator } from "@/components/primitives/session-indicator";
 import { Tooltip } from "@/components/primitives/tooltip";
+import "./workspace-badge.css";
 
 interface WorkspaceAttemptStatus {
   name: string;
@@ -14,24 +13,7 @@ const ATTEMPT_STATUS_COLOR_ALIASES: Record<string, string> = {
   amber: "yellow",
 };
 
-const CHAKRA_COLOR_PALETTES = new Set([
-  "gray",
-  "red",
-  "orange",
-  "yellow",
-  "green",
-  "teal",
-  "blue",
-  "cyan",
-  "purple",
-  "pink",
-]);
-
-const workspaceBadgeSurfaceProps = {
-  bg: "bg.tag",
-  color: "fg.muted",
-  _hover: { bg: { _light: "bg.subtle", _dark: "bg.hover" } },
-} as const;
+const TAG_PALETTES = new Set(["gray", "red", "orange", "yellow", "green", "teal", "blue", "cyan", "purple", "pink"]);
 
 export interface WorkspaceBadgeProps {
   workspaceType: "worktree" | "folder" | "remote";
@@ -61,8 +43,8 @@ const resolveAttemptStatusColor = (color: string) => {
   }
 
   const resolvedColor = ATTEMPT_STATUS_COLOR_ALIASES[color] ?? color;
-  if (CHAKRA_COLOR_PALETTES.has(resolvedColor)) {
-    return `var(--chakra-colors-${resolvedColor}-500)`;
+  if (TAG_PALETTES.has(resolvedColor)) {
+    return `var(--pstdio-tag-${resolvedColor})`;
   }
 
   return resolvedColor;
@@ -78,16 +60,6 @@ const buildAttemptStatusTooltip = (attemptStatus: WorkspaceAttemptStatus | undef
   return attemptStatus.name;
 };
 
-const handleIconClick = (event: MouseEvent<SVGSVGElement>, onClick: (() => void) | undefined) => {
-  event.stopPropagation();
-  onClick?.();
-};
-
-const handleBadgeClick = (event: MouseEvent<HTMLSpanElement>, onClick: (() => void) | undefined) => {
-  event.stopPropagation();
-  onClick?.();
-};
-
 const LeadingSessionIndicator = (props: {
   sessionStatus?: SessionCompletionStatus;
   onSessionIndicatorClick?: () => void;
@@ -100,15 +72,24 @@ const LeadingSessionIndicator = (props: {
 
   const sessionTooltip = onSessionIndicatorClick ? "Open latest session" : "Latest session status";
 
+  const indicator = <SessionIndicator status={sessionStatus} boxSize="12px" ariaLabel={sessionTooltip} />;
   return (
     <Tooltip content={sessionTooltip}>
-      <SessionIndicator
-        status={sessionStatus}
-        boxSize="12px"
-        ariaLabel={sessionTooltip}
-        cursor="pointer"
-        onClick={onSessionIndicatorClick ? (event) => handleIconClick(event, onSessionIndicatorClick) : undefined}
-      />
+      {onSessionIndicatorClick ? (
+        <button
+          type="button"
+          className="pstdio-workspace-badge-action"
+          aria-label={sessionTooltip}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSessionIndicatorClick();
+          }}
+        >
+          {indicator}
+        </button>
+      ) : (
+        <span className="pstdio-workspace-badge-action">{indicator}</span>
+      )}
     </Tooltip>
   );
 };
@@ -124,17 +105,17 @@ const WorkspaceTypeIndicator = (props: {
   const displayLabel = label ?? shorthand;
 
   return (
-    <span
-      className="pstdio-row"
-      style={{ gap: "var(--pstdio-space-xs)", alignItems: "center", color: "var(--ui-muted-foreground)", minWidth: 0 }}
-    >
-      <Icon as={WorkspaceTypeIcon} boxSize="3.5" flexShrink={0} aria-label={workspaceTypeLabel} />
-      {initializing ? <Spinner size="xs" color="fg.muted" /> : null}
-      {displayLabel ? (
-        <Text as="span" textStyle="label/XS/medium" color="fg.muted" minW="0" maxW="10rem" truncate>
-          {displayLabel}
-        </Text>
+    <span className="pstdio-workspace-badge-type">
+      <WorkspaceTypeIcon size={14} role="img" aria-label={workspaceTypeLabel} />
+      {initializing ? (
+        <LoaderCircle
+          size={12}
+          role="img"
+          aria-label="Initializing workspace"
+          className="pstdio-workspace-badge-spinner"
+        />
       ) : null}
+      {displayLabel ? <span className="pstdio-workspace-badge-name">{displayLabel}</span> : null}
     </span>
   );
 };
@@ -148,14 +129,12 @@ const WorkspaceAttemptStatusIndicator = (props: { attemptStatus?: WorkspaceAttem
 
   return (
     <Tooltip content={buildAttemptStatusTooltip(attemptStatus)}>
-      <Box
-        as="span"
-        boxSize="8px"
-        borderRadius="full"
-        backgroundColor={resolveAttemptStatusColor(attemptStatus.color)}
-        flexShrink={0}
+      <span
+        className="pstdio-workspace-badge-status"
+        role="img"
         aria-label={`Attempt status ${attemptStatus.name}`}
         data-testid="workspace-attempt-status"
+        style={{ backgroundColor: resolveAttemptStatusColor(attemptStatus.color) }}
       />
     </Tooltip>
   );
@@ -169,13 +148,9 @@ const WorkspaceDiffTotals = (props: { diffAdditions?: number; diffDeletions?: nu
   }
 
   return (
-    <span className="pstdio-row" style={{ gap: "var(--pstdio-space-2xs)", flexShrink: "0" }}>
-      <Text as="span" textStyle="label/XS/medium" color="fg.success">
-        +{diffAdditions}
-      </Text>
-      <Text as="span" textStyle="label/XS/medium" color="fg.error">
-        -{diffDeletions}
-      </Text>
+    <span className="pstdio-workspace-badge-totals">
+      <span>+{diffAdditions}</span>
+      <span>-{diffDeletions}</span>
     </span>
   );
 };
@@ -187,15 +162,20 @@ const WorkspaceDropdownTrigger = (props: { hasMultipleWorkspaces: boolean; onDro
     return null;
   }
 
-  return (
-    <Icon
-      as={ChevronDown}
-      boxSize="12px"
-      color="fg.muted"
-      cursor={onDropdownClick ? "pointer" : "default"}
+  return onDropdownClick ? (
+    <button
+      type="button"
+      className="pstdio-workspace-badge-action"
       aria-label="Workspace selector"
-      onClick={onDropdownClick ? (event) => handleIconClick(event, onDropdownClick) : undefined}
-    />
+      onClick={(event) => {
+        event.stopPropagation();
+        onDropdownClick();
+      }}
+    >
+      <ChevronDown size={12} aria-hidden />
+    </button>
+  ) : (
+    <ChevronDown size={12} role="img" aria-label="Workspace selector" />
   );
 };
 
@@ -216,25 +196,8 @@ export const WorkspaceBadge = (props: WorkspaceBadgeProps) => {
     onSessionIndicatorClick,
   } = props;
 
-  return (
-    <Badge
-      as="span"
-      display="inline-flex"
-      gap="2xs"
-      alignItems="center"
-      minW="0"
-      maxW="100%"
-      variant="subtle"
-      {...workspaceBadgeSurfaceProps}
-      textStyle="label/XS/medium"
-      cursor={onClick || onDropdownClick || hasMultipleWorkspaces ? "pointer" : "default"}
-      transition="background-color 0.2s ease-in-out"
-      onClick={onClick ? (event) => handleBadgeClick(event, onClick) : undefined}
-      data-testid="workspace-badge"
-    >
-      {showLeadingSessionIndicator ? (
-        <LeadingSessionIndicator sessionStatus={sessionStatus} onSessionIndicatorClick={onSessionIndicatorClick} />
-      ) : null}
+  const details = (
+    <>
       <WorkspaceTypeIndicator
         workspaceType={workspaceType}
         initializing={initializing}
@@ -243,7 +206,29 @@ export const WorkspaceBadge = (props: WorkspaceBadgeProps) => {
       />
       <WorkspaceAttemptStatusIndicator attemptStatus={attemptStatus} />
       <WorkspaceDiffTotals diffAdditions={diffAdditions} diffDeletions={diffDeletions} />
+    </>
+  );
+  return (
+    <span className="pstdio-workspace-badge" data-testid="workspace-badge">
+      {showLeadingSessionIndicator ? (
+        <LeadingSessionIndicator sessionStatus={sessionStatus} onSessionIndicatorClick={onSessionIndicatorClick} />
+      ) : null}
+      {onClick ? (
+        <button
+          className="pstdio-workspace-badge-content pstdio-workspace-badge-action"
+          type="button"
+          aria-label={label ?? shorthand ?? "Open workspace"}
+          onClick={(event) => {
+            event.stopPropagation();
+            onClick();
+          }}
+        >
+          {details}
+        </button>
+      ) : (
+        <span className="pstdio-workspace-badge-content">{details}</span>
+      )}
       <WorkspaceDropdownTrigger hasMultipleWorkspaces={hasMultipleWorkspaces} onDropdownClick={onDropdownClick} />
-    </Badge>
+    </span>
   );
 };

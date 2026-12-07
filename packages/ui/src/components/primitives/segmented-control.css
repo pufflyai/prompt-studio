@@ -1,0 +1,23 @@
+.pstdio-segmented-control[data-slot="segmented-control"] {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  gap: var(--pstdio-space-2xs);
+  padding: var(--pstdio-space-2xs);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--pstdio-surface-subtle);
+  font-size: var(--pstdio-font-small);
+}
+
+.pstdio-segmented-control [data-slot="segmented-control-item"] {
+  min-height: var(--pstdio-control-height-xs);
+  padding-inline: var(--pstdio-space-md);
+  font-weight: var(--pstdio-font-medium);
+  white-space: nowrap;
+}
+
+.pstdio-segmented-control[data-size="xs"] [data-slot="segmented-control-item"] {
+  min-height: calc(var(--pstdio-control-height-xs) - var(--pstdio-space-xs));
+  padding-inline: var(--pstdio-space-sm);
+}

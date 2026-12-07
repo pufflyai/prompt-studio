@@ -1,0 +1,9 @@
+.pstdio-dialog-form-footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pstdio-space-lg);
+  padding-inline: var(--pstdio-space-2xl);
+  padding-block: var(--pstdio-space-md) var(--pstdio-space-xl);
+}

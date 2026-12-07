@@ -1,0 +1,68 @@
+.pstdio-breadcrumb {
+  display: flex;
+  min-width: 0;
+  color: var(--ui-foreground);
+  font-size: var(--pstdio-font-small);
+}
+
+.pstdio-breadcrumb-list {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: var(--pstdio-space-md);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.pstdio-breadcrumb-item {
+  display: inline-flex;
+  min-width: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.pstdio-breadcrumb-item[data-current] {
+  flex-shrink: 1;
+}
+
+.pstdio-breadcrumb-separator {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--ui-muted-foreground);
+}
+
+.pstdio-breadcrumb-trigger,
+.pstdio-breadcrumb-custom {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pstdio-breadcrumb-label,
+.pstdio-breadcrumb-custom > a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstdio-breadcrumb :is(a, button, [tabindex="0"]):focus-visible {
+  outline: var(--pstdio-focus-width) solid var(--ui-ring);
+  outline-offset: var(--pstdio-focus-inset);
+}
+
+.pstdio-breadcrumb :is(a, button):hover {
+  text-decoration: underline;
+}

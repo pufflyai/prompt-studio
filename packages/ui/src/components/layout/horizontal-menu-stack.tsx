@@ -1,24 +1,11 @@
-import { HStack, type StackProps } from "@chakra-ui/react";
+import type { ComponentPropsWithRef } from "react";
+import "./horizontal-menu-stack.css";
 
-interface HorizontalMenuStackProps extends StackProps {
-  children?: StackProps["children"];
-}
-
-export function HorizontalMenuStack(props: HorizontalMenuStackProps) {
-  const { children, h = "41px", px = "xs", py = "xs", borderBottomWidth = "1px", ...rest } = props;
-
+export function HorizontalMenuStack({ className, ...props }: ComponentPropsWithRef<"div">) {
   return (
-    <HStack
-      {...rest}
-      h={h}
-      justify="space-between"
-      align="center"
-      borderBottomWidth={borderBottomWidth}
-      borderColor={"border.subtle"}
-      px={px}
-      py={py}
-    >
-      {children}
-    </HStack>
+    <div
+      {...props}
+      className={className ? `pstdio-horizontal-menu-stack ${className}` : "pstdio-horizontal-menu-stack"}
+    />
   );
 }

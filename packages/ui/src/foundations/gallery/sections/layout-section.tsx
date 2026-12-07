@@ -54,7 +54,7 @@ export const LayoutSection = () => {
             },
           ]}
           separator="/"
-          separatorGap="xs"
+          separatorGap="var(--pstdio-space-md)"
         />
       </GalleryCard>
 

@@ -1,49 +1,43 @@
-import { createSlotRecipeContext, type HTMLChakraProps, type RecipeVariantProps } from "@chakra-ui/react";
-import { segmentedControlSlotRecipe as recipe } from "@/theme/recipes/segmented-control";
-
-const { withProvider, withContext } = createSlotRecipeContext({ recipe });
-
-type VariantProps = RecipeVariantProps<typeof recipe>;
-
-export interface SegmentedControlRootProps extends HTMLChakraProps<"div">, VariantProps {}
-const SegmentedControlRoot = withProvider<HTMLDivElement, SegmentedControlRootProps>("div", "root");
-
-export interface SegmentedControlItemProps extends HTMLChakraProps<"button"> {}
-const SegmentedControlItem = withContext<HTMLButtonElement, SegmentedControlItemProps>("button", "item");
+import {
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+  SegmentedControl as Selection,
+} from "@ui-sdk/react/segmented-control";
+import type { ComponentPropsWithRef } from "react";
+import "./segmented-control.css";
 
 export interface SegmentedControlOption {
   value: string;
   label: string;
 }
 
-export interface SegmentedControlProps extends Omit<SegmentedControlRootProps, "onChange"> {
+export interface SegmentedControlProps extends Omit<ComponentPropsWithRef<"div">, "onChange" | "defaultValue"> {
   options: SegmentedControlOption[];
   value: string;
   onValueChange: (value: string) => void;
+  size?: "xs" | "sm";
   disabled?: boolean;
-  "aria-label"?: string;
 }
 
 export const SegmentedControl = (props: SegmentedControlProps) => {
-  const { options, value, onValueChange, disabled, "aria-label": ariaLabel, ...rootProps } = props;
-
+  const { options, value, onValueChange, disabled, size = "sm", className, ...rest } = props;
   return (
-    <SegmentedControlRoot role="group" aria-label={ariaLabel} {...rootProps}>
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <SegmentedControlItem
-            key={option.value}
-            type="button"
-            aria-pressed={selected}
-            data-selected={selected ? "" : undefined}
-            disabled={disabled}
-            onClick={() => onValueChange(option.value)}
-          >
-            {option.label}
-          </SegmentedControlItem>
-        );
-      })}
-    </SegmentedControlRoot>
+    <Selection
+      {...rest}
+      className={className ? `pstdio-segmented-control ${className}` : "pstdio-segmented-control"}
+      data-size={size}
+      value={value}
+      disabled={disabled}
+      onValueChange={(next) => {
+        if (next !== null) onValueChange(next);
+      }}
+    >
+      <SegmentedControlIndicator />
+      {options.map((option) => (
+        <SegmentedControlItem key={option.value} value={option.value}>
+          {option.label}
+        </SegmentedControlItem>
+      ))}
+    </Selection>
   );
 };

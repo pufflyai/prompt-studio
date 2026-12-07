@@ -1,7 +1,7 @@
-import { Box, type HTMLChakraProps, useSlotRecipe } from "@chakra-ui/react";
+import type { ComponentPropsWithRef } from "react";
+import "./dialog-form-footer.css";
 
 /** The shared dialog footer for a form hosted in its own document, such as a webview. */
-export const DialogFormFooter = (props: HTMLChakraProps<"div">) => {
-  const recipe = useSlotRecipe({ key: "dialog" });
-  return <Box css={recipe().footer} {...props} />;
-};
+export const DialogFormFooter = ({ className, ...props }: ComponentPropsWithRef<"div">) => (
+  <div {...props} className={className ? `pstdio-dialog-form-footer ${className}` : "pstdio-dialog-form-footer"} />
+);

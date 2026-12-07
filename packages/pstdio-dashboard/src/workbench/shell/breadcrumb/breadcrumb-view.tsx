@@ -159,9 +159,8 @@ export const WorkbenchBreadcrumbView = (props: WorkbenchBreadcrumbViewProps) => 
         Boolean(content),
       )}
       separator="/"
-      separatorGap="xs"
-      display="flex"
-      h="full"
+      separatorGap="var(--pstdio-space-md)"
+      style={{ height: "100%" }}
     />
   );
 };

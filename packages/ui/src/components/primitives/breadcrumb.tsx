@@ -1,9 +1,10 @@
-import { Breadcrumb as ChakraBreadcrumb, chakra, type SystemStyleObject } from "@chakra-ui/react";
-import * as React from "react";
+import { ChevronRight } from "lucide-react";
+import { type ComponentPropsWithRef, type ComponentType, type CSSProperties, Fragment, type ReactNode } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
+import "./breadcrumb.css";
 
 export interface BreadcrumbItem {
-  title: React.ReactNode;
+  title: ReactNode;
   url?: string;
   onClick?: () => void;
   contextMenuActions?: ResourceContextAction[];
@@ -11,137 +12,95 @@ export interface BreadcrumbItem {
 
 export interface BreadcrumbLinkProps {
   to: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
-export interface BreadcrumbProps extends ChakraBreadcrumb.RootProps {
-  separator?: React.ReactNode;
-  separatorGap?: SystemStyleObject["gap"];
+export interface BreadcrumbProps extends ComponentPropsWithRef<"nav"> {
+  separator?: ReactNode;
+  separatorGap?: CSSProperties["gap"];
   items: BreadcrumbItem[];
-  linkComponent?: React.ComponentType<BreadcrumbLinkProps>;
+  linkComponent?: ComponentType<BreadcrumbLinkProps>;
 }
-
-const linkProps = {
-  alignItems: "center",
-  display: "inline-flex",
-  gap: "2xs",
-  minW: "0",
-  maxW: "100%",
-  overflow: "hidden",
-  outline: "none",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-  _active: { outline: "none" },
-  _focus: { outline: "none" },
-  _focusVisible: { outline: "none" },
-} as const;
-
-const staticProps = {
-  ...linkProps,
-  color: "fg",
-  cursor: "default",
-  textDecoration: "none",
-  _hover: { textDecoration: "none" },
-} as const;
 
 interface BreadcrumbItemContentProps {
   item: BreadcrumbItem;
   isCurrent: boolean;
-  linkComponent?: React.ComponentType<BreadcrumbLinkProps>;
+  linkComponent?: ComponentType<BreadcrumbLinkProps>;
 }
-
-interface BreadcrumbSeparatorProps {
-  separator?: React.ReactNode;
-}
-
-const isInteractiveItem = (item: BreadcrumbItem) => Boolean(item.url || item.onClick);
 
 const BreadcrumbItemLink = (props: BreadcrumbItemContentProps) => {
   const { item, isCurrent, linkComponent: LinkComponent } = props;
-
-  if (isCurrent && !isInteractiveItem(item)) {
-    return (
-      <ChakraBreadcrumb.CurrentLink {...staticProps} tabIndex={item.contextMenuActions?.length ? 0 : undefined}>
-        {item.title}
-      </ChakraBreadcrumb.CurrentLink>
-    );
-  }
-
+  const current = isCurrent ? "page" : undefined;
   if (item.url && LinkComponent) {
     return (
-      <ChakraBreadcrumb.Link asChild {...linkProps}>
+      <span className="pstdio-breadcrumb-custom">
         <LinkComponent to={item.url}>{item.title}</LinkComponent>
-      </ChakraBreadcrumb.Link>
+      </span>
     );
   }
-
   if (item.url) {
     return (
-      <ChakraBreadcrumb.Link href={item.url} {...linkProps}>
+      <a href={item.url} aria-current={current} className="pstdio-breadcrumb-label">
         {item.title}
-      </ChakraBreadcrumb.Link>
+      </a>
     );
   }
-
   if (item.onClick) {
     return (
-      <ChakraBreadcrumb.Link as="button" type="button" onClick={item.onClick} {...linkProps}>
+      <button type="button" onClick={item.onClick} aria-current={current} className="pstdio-breadcrumb-label">
         {item.title}
-      </ChakraBreadcrumb.Link>
+      </button>
     );
   }
-
   return (
-    <ChakraBreadcrumb.Link as="span" {...staticProps} tabIndex={item.contextMenuActions?.length ? 0 : undefined}>
+    <span
+      aria-current={current}
+      className="pstdio-breadcrumb-label"
+      tabIndex={item.contextMenuActions?.length ? 0 : undefined}
+    >
       {item.title}
-    </ChakraBreadcrumb.Link>
+    </span>
   );
 };
 
 const BreadcrumbItemContent = (props: BreadcrumbItemContentProps) => {
   const { item } = props;
   const content = <BreadcrumbItemLink {...props} />;
-
   if (!item.contextMenuActions?.length) return content;
-
   return (
     <ResourceContextMenu actions={item.contextMenuActions} positioning={{ placement: "bottom-start" }}>
-      <chakra.span display="inline-flex" minW="0" tabIndex={-1}>
+      <span className="pstdio-breadcrumb-trigger" tabIndex={-1}>
         {content}
-      </chakra.span>
+      </span>
     </ResourceContextMenu>
   );
 };
 
-const BreadcrumbSeparator = (props: BreadcrumbSeparatorProps) => {
-  const { separator } = props;
-
-  if (separator === undefined) {
-    return <ChakraBreadcrumb.Separator flexShrink={0} />;
-  }
-
-  return <ChakraBreadcrumb.Separator flexShrink={0}>{separator}</ChakraBreadcrumb.Separator>;
-};
-
-export const Breadcrumb = React.forwardRef<HTMLDivElement, BreadcrumbProps>(function BreadcrumbRoot(props, ref) {
-  const { separator, separatorGap, items, linkComponent: LinkComponent, ...rest } = props;
-
+export const Breadcrumb = (props: BreadcrumbProps) => {
+  const { separator = <ChevronRight size={14} />, separatorGap, items, linkComponent, className, ...rest } = props;
   return (
-    <ChakraBreadcrumb.Root ref={ref} {...rest}>
-      <ChakraBreadcrumb.List gap={separatorGap} flexWrap="nowrap" minW="0" maxW="100%" overflow="hidden">
+    <nav
+      aria-label="breadcrumb"
+      {...rest}
+      className={className ? `pstdio-breadcrumb ${className}` : "pstdio-breadcrumb"}
+    >
+      <ol className="pstdio-breadcrumb-list" style={{ gap: separatorGap }}>
         {items.map((item, index) => {
           const isCurrent = index === items.length - 1;
-
           return (
-            <React.Fragment key={index}>
-              <ChakraBreadcrumb.Item minW="0" flexShrink={isCurrent ? 1 : 0} overflow="hidden">
-                <BreadcrumbItemContent item={item} isCurrent={isCurrent} linkComponent={LinkComponent} />
-              </ChakraBreadcrumb.Item>
-              {isCurrent ? null : <BreadcrumbSeparator separator={separator} />}
-            </React.Fragment>
+            <Fragment key={index}>
+              <li className="pstdio-breadcrumb-item" data-current={isCurrent || undefined}>
+                <BreadcrumbItemContent item={item} isCurrent={isCurrent} linkComponent={linkComponent} />
+              </li>
+              {isCurrent ? null : (
+                <li className="pstdio-breadcrumb-separator" aria-hidden>
+                  {separator}
+                </li>
+              )}
+            </Fragment>
           );
         })}
-      </ChakraBreadcrumb.List>
-    </ChakraBreadcrumb.Root>
+      </ol>
+    </nav>
   );
-});
+};

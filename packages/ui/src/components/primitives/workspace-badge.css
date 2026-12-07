@@ -1,0 +1,73 @@
+.pstdio-workspace-badge,
+.pstdio-workspace-badge-content,
+.pstdio-workspace-badge-type,
+.pstdio-workspace-badge-totals,
+.pstdio-workspace-badge-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+  min-width: 0;
+}
+
+.pstdio-workspace-badge {
+  max-width: 100%;
+  padding: var(--pstdio-space-2xs) var(--pstdio-space-xs);
+  border-radius: var(--ui-radius);
+  background: var(--pstdio-surface-subtle);
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-caption);
+  font-weight: var(--pstdio-font-medium);
+}
+
+.pstdio-workspace-badge:has(button):is(:hover, :focus-within) {
+  background: var(--pstdio-surface-hover);
+}
+
+button.pstdio-workspace-badge-action {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.pstdio-workspace-badge-name {
+  min-width: 0;
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstdio-workspace-badge svg,
+.pstdio-workspace-badge-status,
+.pstdio-workspace-badge-totals {
+  flex-shrink: 0;
+}
+
+.pstdio-workspace-badge-status {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--pstdio-radius-pill);
+}
+
+.pstdio-workspace-badge-totals > span:first-child {
+  color: var(--pstdio-fg-success);
+}
+
+.pstdio-workspace-badge-totals > span:last-child {
+  color: var(--pstdio-fg-error);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pstdio-workspace-badge-spinner {
+    animation: pstdio-workspace-badge-spin 850ms linear infinite;
+  }
+}
+
+@keyframes pstdio-workspace-badge-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

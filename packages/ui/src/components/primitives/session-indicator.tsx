@@ -1,4 +1,3 @@
-import { Icon } from "@chakra-ui/react";
 import {
   CircleAlert,
   CircleCheck,
@@ -9,7 +8,8 @@ import {
   ClockAlert,
   LoaderCircle,
 } from "lucide-react";
-import type { ComponentProps } from "react";
+import type { CSSProperties, MouseEventHandler } from "react";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 
 export const sessionCompletionStatuses = [
   "pending",
@@ -47,24 +47,29 @@ export const resolveSessionIndicatorColor = (status: SessionCompletionStatus | u
 };
 
 interface SessionIndicatorProps {
-  color?: ComponentProps<typeof Icon>["color"];
+  color?: string;
   status?: SessionCompletionStatus;
-  boxSize?: ComponentProps<typeof Icon>["boxSize"];
+  boxSize?: CSSProperties["width"];
   ariaLabel?: string;
-  cursor?: ComponentProps<typeof Icon>["cursor"];
-  onClick?: ComponentProps<typeof Icon>["onClick"];
+  cursor?: CSSProperties["cursor"];
+  onClick?: MouseEventHandler<SVGSVGElement>;
 }
 
 export const SessionIndicator = (props: SessionIndicatorProps) => {
   const { status, boxSize = "14px", ariaLabel = "Session status", cursor, onClick, color } = props;
 
+  const Indicator = resolveSessionIndicatorIcon(status);
+  const size = boxSize === "icon-xs" ? "0.875rem" : boxSize;
   return (
-    <Icon
-      as={resolveSessionIndicatorIcon(status)}
-      boxSize={boxSize}
-      color={color ?? resolveSessionIndicatorColor(status)}
+    <Indicator
+      role="img"
       aria-label={ariaLabel}
-      cursor={cursor}
+      style={{
+        width: size,
+        height: size,
+        color: semanticUiColor(color ?? resolveSessionIndicatorColor(status)),
+        cursor,
+      }}
       onClick={onClick}
     />
   );

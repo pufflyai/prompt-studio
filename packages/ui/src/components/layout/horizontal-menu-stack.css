@@ -1,0 +1,9 @@
+.pstdio-horizontal-menu-stack {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pstdio-space-md);
+  height: 41px;
+  padding: var(--pstdio-space-md);
+  border-block-end: 1px solid var(--pstdio-border-subtle);
+}
