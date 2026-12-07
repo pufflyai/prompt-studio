@@ -208,29 +208,13 @@ test("resource discussion sends file-only comments and retains the original atta
   // while the controlled editor clears without losing a subsequent draft.
   const input = activity.locator('[contenteditable="true"]');
   await input.fill("Important");
-  await input.press("ControlOrMeta+a");
+  await input.press("Shift+Enter");
+  await page.keyboard.type("Next paragraph");
+  await expect(input.locator("p")).toHaveText(["Important", "Next paragraph"]);
+  await input.locator("p").first().selectText();
   await input.press("ControlOrMeta+b");
   await expect(input.locator("strong, b")).toHaveText("Important");
-  // Read-only messages have selection actions too; follow the composer's formatting toolbar.
-  const toolbar = page
-    .locator(".floating-text-format-toolbar")
-    .filter({ has: page.getByRole("button", { name: "Bold", exact: true, includeHidden: true }) });
   await input.press("ArrowRight");
-  // Wait for Lexical to move past the selection before inserting the paragraph.
-  await expect(toolbar).not.toHaveClass(/\bactive\b/);
-  await expect(input).toBeFocused();
-  await input.press("Shift+Enter");
-  await expect(input.locator("strong, b")).toHaveText("Important");
-  await page.keyboard.type("Next paragraph");
-  const nextParagraph = input.getByText("Next paragraph", { exact: true });
-  // The format toolbar is closed at the caret. Read the actual formatting of
-  // the new line and use the keyboard to clear inherited emphasis if needed.
-  if (await nextParagraph.evaluate((element) => Boolean(element.closest("strong, b")))) {
-    await input.press("Shift+Home");
-    await input.press("ControlOrMeta+b");
-    await input.press("ArrowRight");
-  }
-  await expect(input.locator("strong, b")).toHaveText("Important");
   await send.click();
   const comments = activity.locator("article");
   await expect(comments.last().locator("strong, b")).toHaveText("Important");
