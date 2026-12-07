@@ -1,5 +1,5 @@
-import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbench } from "../../model";
@@ -31,9 +31,9 @@ const StructureLoading = () => {
       body: {
         kind: "react",
         render: () => (
-          <Stack p="md">
-            <Button onClick={() => pending.resolve()}>Complete fetch</Button>
-          </Stack>
+          <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-xl)" }}>
+            <SdkButton onClick={() => pending.resolve()}>Complete fetch</SdkButton>
+          </div>
         ),
       },
     });

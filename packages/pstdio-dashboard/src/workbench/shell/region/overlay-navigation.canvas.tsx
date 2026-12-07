@@ -1,7 +1,8 @@
-import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ScopedPopover as Popover, Portal, Tooltip, UiScopeActivity } from "@pstdio/ui";
 import { KanbanRenderer } from "@pstdio/ui/kanban-renderer";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { Activity, useState } from "react";
 import { createWorkbench, type WorkbenchCore } from "../../model";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
@@ -14,23 +15,26 @@ const OverlayControls = (props: { workbench: WorkbenchCore; label: string; desti
   const [open, setOpen] = useState(false);
   const navigate = () => void workbench.navigation.openTarget({ kind: "page", page: pageRef(destination) });
   return (
-    <Stack p="md" align="start">
-      <Input aria-label={`${label} draft`} />
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-xl)", alignItems: "start" }}
+    >
+      <SdkInput aria-label={`${label} draft`} />
       {[false, true].map((controlled) => (
         <Popover.Root
           key={String(controlled)}
           {...(controlled ? { open, onOpenChange: (details: { open: boolean }) => setOpen(details.open) } : {})}
         >
           <Popover.Trigger asChild>
-            <Button>
+            <SdkButton>
               {label} {controlled ? "controlled" : "uncontrolled"} options
-            </Button>
+            </SdkButton>
           </Popover.Trigger>
           <Portal>
             <Popover.Positioner>
               <Popover.Content aria-label={`${label} ${controlled ? "controlled" : "uncontrolled"} options`}>
                 <Popover.Body>
-                  <Button onClick={navigate}>Navigate from options</Button>
+                  <SdkButton onClick={navigate}>Navigate from options</SdkButton>
                 </Popover.Body>
               </Popover.Content>
             </Popover.Positioner>
@@ -38,15 +42,15 @@ const OverlayControls = (props: { workbench: WorkbenchCore; label: string; desti
         </Popover.Root>
       ))}
       <Tooltip content={`${label} help`}>
-        <Button
+        <SdkButton
           onKeyDown={(event) => {
             if (event.key === "n") navigate();
           }}
         >
           {label} help
-        </Button>
+        </SdkButton>
       </Tooltip>
-    </Stack>
+    </div>
   );
 };
 
@@ -61,14 +65,14 @@ const createOverlayWorkbench = () => {
       kind: "react",
       render: () => (
         <Tooltip content="Status help">
-          <Button
-            size="xs"
+          <SdkButton
+            data-size="xs"
             onKeyDown={(event) => {
               if (event.key === "n") void workbench.navigation.openTarget({ kind: "page", page: pageRef("other") });
             }}
           >
             Status help
-          </Button>
+          </SdkButton>
         </Tooltip>
       ),
     },
@@ -92,7 +96,7 @@ const createOverlayWorkbench = () => {
   workbench.views.registerView({
     id: "destination",
     title: "Destination",
-    body: { kind: "react", render: () => <Text>Destination page</Text> },
+    body: { kind: "react", render: () => <p>Destination page</p> },
   });
   workbench.views.registerView({
     id: "suspended",
@@ -129,16 +133,19 @@ const OverlayNavigation = () => {
   const [workbench] = useState(createOverlayWorkbench);
   return (
     <WorkbenchThemeProvider>
-      <Stack h="100dvh" gap="0">
-        <HStack p="sm">
+      <div className="dashboard-stack" style={{ gap: 0, height: "100dvh" }}>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-lg)" }}>
           {["one", "two", "other", "suspended"].map((id) => (
-            <Button key={id} onClick={() => void workbench.navigation.openTarget({ kind: "page", page: pageRef(id) })}>
+            <SdkButton
+              key={id}
+              onClick={() => void workbench.navigation.openTarget({ kind: "page", page: pageRef(id) })}
+            >
               Page {id}
-            </Button>
+            </SdkButton>
           ))}
-        </HStack>
+        </div>
         <Workbench workbench={workbench} />
-      </Stack>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

@@ -1,4 +1,3 @@
-import { Code, Stack, Text } from "@chakra-ui/react";
 import { createWorkbench } from "../../../model";
 export const createViewsWorkbench = () => {
   const workbench = createWorkbench();
@@ -12,14 +11,24 @@ export const createViewsWorkbench = () => {
         body: {
           kind: "react",
           render: ({ instance }) => (
-            <Stack h="full" gap="sm" p="lg" bg="bg">
-              <Text textStyle="heading/M/semibold">{instance.title}</Text>
-              <Text color="fg.muted">A View owns this trusted React content.</Text>
-              <Text color="fg.muted">
+            <div
+              className="dashboard-stack"
+              style={{
+                gap: "var(--pstdio-space-lg)",
+                height: "100%",
+                padding: "var(--pstdio-space-2xl)",
+                backgroundColor: "var(--ui-background)",
+              }}
+            >
+              <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+                {instance.title}
+              </p>
+              <p style={{ color: "var(--ui-muted-foreground)" }}>A View owns this trusted React content.</p>
+              <p style={{ color: "var(--ui-muted-foreground)" }}>
                 The Instance details View to the right is registered once and placed twice. Close it in the Side Panel,
                 then reopen it from that region's add menu. The Secondary Panel copy starts closed.
-              </Text>
-            </Stack>
+              </p>
+            </div>
           ),
         },
       });
@@ -31,15 +40,25 @@ export const createViewsWorkbench = () => {
         body: {
           kind: "react",
           render: ({ instance }) => (
-            <Stack h="full" gap="sm" p="lg" bg="bg">
-              <Text textStyle="heading/S/semibold">{instance.title}</Text>
-              <Text color="fg.muted">
-                Placement owner: <Code>{instance.placementIdentity?.kind ?? "none"}</Code>
-              </Text>
-              <Text color="fg.muted">
-                Instance key: <Code>{instance.placementIdentity?.instanceKey ?? "default"}</Code>
-              </Text>
-            </Stack>
+            <div
+              className="dashboard-stack"
+              style={{
+                gap: "var(--pstdio-space-lg)",
+                height: "100%",
+                padding: "var(--pstdio-space-2xl)",
+                backgroundColor: "var(--ui-background)",
+              }}
+            >
+              <p className="dashboard-label-subtitle" style={{ fontWeight: 600 }}>
+                {instance.title}
+              </p>
+              <p style={{ color: "var(--ui-muted-foreground)" }}>
+                Placement owner: <code>{instance.placementIdentity?.kind ?? "none"}</code>
+              </p>
+              <p style={{ color: "var(--ui-muted-foreground)" }}>
+                Instance key: <code>{instance.placementIdentity?.instanceKey ?? "default"}</code>
+              </p>
+            </div>
           ),
         },
       });

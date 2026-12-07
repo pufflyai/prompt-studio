@@ -1,7 +1,7 @@
-import { IconButton, Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { type RendererContext, resourceKey } from "@pstdio/sdk/extensions";
 import { ScrollArea, Tooltip } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { type KeyboardEvent, useState, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { NativeActionBarSnapshot } from "../../extension-host/contributions/action-bar-snapshot";
@@ -166,17 +166,10 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
         showVerticalScrollbar={!horizontal}
         contentProps={horizontal ? { h: "full" } : undefined}
       >
-        <Stack
+        <div
           role="toolbar"
           aria-label={title}
           aria-orientation={horizontal ? "horizontal" : "vertical"}
-          direction={horizontal ? "row" : "column"}
-          justify={horizontal && inHeader ? "safe flex-end" : undefined}
-          align="center"
-          gap="xs"
-          h={horizontal ? "full" : undefined}
-          px={horizontal ? "sm" : "0"}
-          py={horizontal ? "0" : "sm"}
           onKeyDownCapture={(event) => {
             const { currentTarget, target } = event;
             if (
@@ -199,6 +192,15 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
             if (event.key === "Home") next = 0;
             if (event.key === "End") next = buttons.length - 1;
             buttons[next]?.focus();
+          }}
+          className="dashboard-row"
+          style={{
+            flexDirection: horizontal ? "row" : "column",
+            gap: "var(--pstdio-space-md)",
+            justifyContent: horizontal && inHeader ? "safe flex-end" : undefined,
+            height: horizontal ? "100%" : undefined,
+            paddingInline: horizontal ? "var(--pstdio-space-lg)" : 0,
+            paddingBlock: horizontal ? 0 : "var(--pstdio-space-lg)",
           }}
         >
           {items.map((item) => (
@@ -230,25 +232,26 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
                     </WorkbenchShortcutHint>
                   }
                 >
-                  <IconButton
+                  <SdkButton
                     aria-label={item.label}
                     aria-keyshortcuts={reorderShortcuts}
                     aria-pressed={item.selected}
-                    variant={item.selected ? "subtle" : "ghost"}
-                    size="xs"
+                    data-variant={item.selected ? "subtle" : "ghost"}
+                    data-size="xs"
                     disabled={!available(item)}
                     tabIndex={item.id === tabStop ? 0 : -1}
                     onFocus={() => setFocused(item.id)}
                     onClick={() => run(item)}
+                    data-dashboard-icon-button=""
                   >
                     <WorkbenchIcon name={item.icon ?? "Circle"} />
-                  </IconButton>
+                  </SdkButton>
                 </Tooltip>
               )}
             </SortableActionBarItem>
           ))}
           {read.error ? <RendererReadNotice error={read.error} retry={() => void read.retry()} /> : null}
-        </Stack>
+        </div>
       </ScrollArea>
       <ActionBarDragPreview label={items.find((item) => item.id === drag.activeId)?.label} />
     </DndContext>

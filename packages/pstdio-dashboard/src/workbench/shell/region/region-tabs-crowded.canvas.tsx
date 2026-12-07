@@ -1,4 +1,4 @@
-import { Box, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { PageRef } from "@pstdio/sdk/extensions";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
@@ -24,7 +24,7 @@ const createCrowdedWorkbench = () => {
       id: `tab-${index}`,
       title,
       icon: "file",
-      body: { kind: "react", render: () => <Text p="md">{title}</Text> },
+      body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>{title}</p> },
     });
   }
   workbench.pages.registerPage({
@@ -66,9 +66,9 @@ export const MinimumWidth: Story = {
   args: { workbench: createCrowdedWorkbench() },
   render: (args) => (
     <ChakraProvider value={psTheme}>
-      <Box width="sm">
+      <div style={{ width: "var(--pstdio-space-lg)" }}>
         <WorkbenchStory {...args} />
-      </Box>
+      </div>
     </ChakraProvider>
   ),
 };
@@ -77,11 +77,11 @@ export const ScrollingStaysInPanel: Story = {
   args: { workbench: createCrowdedWorkbench() },
   render: (args) => (
     <ChakraProvider value={psTheme}>
-      <Box data-testid="outer-viewport" width="xs" overflow="hidden">
-        <Box width="sm">
+      <div data-testid="outer-viewport" style={{ width: "var(--pstdio-space-md)", overflow: "hidden" }}>
+        <div style={{ width: "var(--pstdio-space-lg)" }}>
           <WorkbenchStory {...args} />
-        </Box>
-      </Box>
+        </div>
+      </div>
     </ChakraProvider>
   ),
 };

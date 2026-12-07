@@ -91,18 +91,13 @@ export const SortableActionBarItem = (props: SortableActionBarItemProps) => {
   const target = useDroppable({ id, disabled: !reorderable });
   const edges = horizontal ? { before: "left", after: "right" } : { before: "top", after: "bottom" };
   return (
-    <Box
+    <div
       ref={(node: HTMLDivElement | null) => {
         drag.setNodeRef(node);
         target.setNodeRef(node);
       }}
-      flex={flexible ? "0 1 420px" : undefined}
-      minW={flexible ? "0" : undefined}
-      maxW={flexible ? "420px" : undefined}
       data-action-bar-item={id}
       data-dragging={drag.isDragging || undefined}
-      opacity={drag.isDragging ? 0.5 : undefined}
-      position="relative"
       onPointerDownCapture={(event) => {
         // Menu triggers can prevent the mouse event that follows pointerdown.
         if (
@@ -119,12 +114,19 @@ export const SortableActionBarItem = (props: SortableActionBarItemProps) => {
           return;
         if (event.currentTarget.contains(event.target as Node)) drag.listeners?.onTouchStart?.(event);
       }}
+      style={{
+        flex: flexible ? "0 1 420px" : undefined,
+        minWidth: flexible ? 0 : undefined,
+        maxWidth: flexible ? "420px" : undefined,
+        opacity: drag.isDragging ? "0.5" : undefined,
+        position: "relative",
+      }}
     >
       {children}
       {dropEdge ? (
         <DropIndicator orientation={horizontal ? "vertical" : "horizontal"} {...{ [edges[dropEdge]]: 0 }} />
       ) : null}
-    </Box>
+    </div>
   );
 };
 

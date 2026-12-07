@@ -1,4 +1,3 @@
-import { Box, Flex, IconButton, Text } from "@chakra-ui/react";
 import {
   BubblePanel,
   floatingPanelGeometry,
@@ -8,6 +7,7 @@ import {
   Tooltip,
 } from "@pstdio/ui";
 import { Panel } from "@pstdio/ui-core/workbench";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Minimize2, Minus, SquareArrowOutUpRight } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import type { WorkbenchCore } from "../../model";
@@ -39,11 +39,20 @@ const floatingPanelBottom = (bottomOffset: string | undefined) =>
 const launcherBottom = (bottomOffset: string | undefined) => (bottomOffset ? `calc(${bottomOffset} + 1.5rem)` : "6");
 
 const WorkbenchSidePanelTitle = () => (
-  <Box flex="1" minW="0">
-    <Text textStyle="label/S/medium" color="fg" truncate>
+  <div style={{ flex: "1", minWidth: 0 }}>
+    <p
+      className="dashboard-label-small"
+      style={{
+        fontWeight: 500,
+        color: "var(--ui-foreground)",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        whiteSpace: "nowrap",
+      }}
+    >
       Side Panel
-    </Text>
-  </Box>
+    </p>
+  </div>
 );
 
 interface WorkbenchSidePanelHeaderProps {
@@ -64,7 +73,11 @@ export const WorkbenchAttachedSidePanel = (props: WorkbenchSidePanelProps) => {
   const attached = mode === "attached" && !fullscreen;
 
   return (
-    <WorkbenchFocusRegion workbench={workbench} region="side" h="full" minH="0" minW="0" w="full">
+    <WorkbenchFocusRegion
+      workbench={workbench}
+      region="side"
+      style={{ height: "100%", minHeight: 0, minWidth: 0, width: "100%" }}
+    >
       <Panel
         tabRegion="side"
         data-testid="workbench-side-panel-attached"
@@ -84,23 +97,24 @@ export const WorkbenchAttachedSidePanel = (props: WorkbenchSidePanelProps) => {
               <WorkbenchSidePanelHeader header={header} />
               {canFloat ? (
                 <Tooltip content="Float Side Panel">
-                  <IconButton
-                    size={PANEL_HEADER_CONTROL_SIZE}
-                    variant="ghost"
+                  <SdkButton
+                    data-size={PANEL_HEADER_CONTROL_SIZE}
+                    data-variant="ghost"
                     aria-label="Float Side Panel"
                     onClick={() => workbench.shell.setSidePanelPresentation("floating")}
+                    data-dashboard-icon-button=""
                   >
                     <Minimize2 size={16} />
-                  </IconButton>
+                  </SdkButton>
                 </Tooltip>
               ) : null}
             </PanelHeader>
           ) : undefined
         }
       >
-        <Flex position="relative" flex="1" minH={0} direction="column">
-          <Flex ref={contentSlotRef} flex="1" minH={0} direction="column" />
-        </Flex>
+        <div className="dashboard-stack" style={{ position: "relative", flex: "1", minHeight: 0 }}>
+          <div ref={contentSlotRef} className="dashboard-stack" style={{ flex: "1", minHeight: 0 }} />
+        </div>
         <WorkbenchTabDropTarget region="side" visible={attached} />
       </Panel>
     </WorkbenchFocusRegion>
@@ -209,30 +223,32 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
                 <WorkbenchSidePanelHeader header={header} />
                 {!fullscreen.active ? (
                   <Tooltip content="Reattach Side Panel">
-                    <IconButton
-                      size={PANEL_HEADER_CONTROL_SIZE}
-                      variant="ghost"
+                    <SdkButton
+                      data-size={PANEL_HEADER_CONTROL_SIZE}
+                      data-variant="ghost"
                       aria-label="Reattach Side Panel"
                       onClick={() => workbench.shell.setSidePanelPresentation("attached")}
+                      data-dashboard-icon-button=""
                     >
                       <SquareArrowOutUpRight size={16} />
-                    </IconButton>
+                    </SdkButton>
                   </Tooltip>
                 ) : null}
                 {policy.canClose ? (
                   <Tooltip content="Close Side Panel">
-                    <IconButton
-                      size={PANEL_HEADER_CONTROL_SIZE}
-                      variant="ghost"
+                    <SdkButton
+                      data-size={PANEL_HEADER_CONTROL_SIZE}
+                      data-variant="ghost"
                       aria-label="Close Side Panel"
                       onClick={() =>
                         fullscreen.active
                           ? workbench.fullscreen.hideSide()
                           : workbench.shell.setRegionOpen("side", false)
                       }
+                      data-dashboard-icon-button=""
                     >
                       <Minus size={16} />
-                    </IconButton>
+                    </SdkButton>
                   </Tooltip>
                 ) : null}
               </Header>
@@ -250,8 +266,8 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
           </>
         }
       >
-        <WorkbenchFocusRegion workbench={workbench} region="side" display="flex" flex="1" minH="0">
-          <Flex ref={contentSlotRef} flex="1" minH={0} direction="column" />
+        <WorkbenchFocusRegion workbench={workbench} region="side" style={{ display: "flex", flex: "1", minHeight: 0 }}>
+          <div ref={contentSlotRef} className="dashboard-stack" style={{ flex: "1", minHeight: 0 }} />
         </WorkbenchFocusRegion>
       </BubblePanel>
     </>

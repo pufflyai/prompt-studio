@@ -1,6 +1,8 @@
-import { Box, Button, HStack, IconButton, Separator, Stack, Text } from "@chakra-ui/react";
+import { Box, HStack, Text } from "@chakra-ui/react";
 import type { ResourceActivityEntry, ResourceRef } from "@pstdio/sdk/extensions";
 import { Activity, AlertMessage, EmptyState, LazyRichMessage } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Separator as SdkSeparator } from "@ui-sdk/react/separator";
 import { X } from "lucide-react";
 import { useState } from "react";
 import type { WorkbenchCore } from "../../model";
@@ -21,31 +23,28 @@ const EntryBody = (props: {
   const [passageMissing, setPassageMissing] = useState(false);
   const passage = entry.passage;
   return (
-    <Stack gap="xs">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
       {entry.quote &&
         (passage ? (
-          <Stack gap="2xs">
-            <Button
-              variant="ghost"
-              alignSelf="start"
-              whiteSpace="normal"
-              h="auto"
-              textAlign="start"
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+            <SdkButton
+              data-variant="ghost"
               onClick={() => setPassageMissing(!revealActivityPassage(workbench, ownerInstanceId, passage))}
+              style={{ alignSelf: "start", whiteSpace: "normal", height: "auto", textAlign: "start" }}
             >
               “{entry.quote}”
-            </Button>
+            </SdkButton>
             {passageMissing ? (
-              <Text role="status" color="fg.muted">
+              <p role="status" style={{ color: "var(--ui-muted-foreground)" }}>
                 Passage unavailable
-              </Text>
+              </p>
             ) : null}
-          </Stack>
+          </div>
         ) : (
-          <Text color="fg.muted">“{entry.quote}”</Text>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>“{entry.quote}”</p>
         ))}
       {entry.kind !== "comment" && (
-        <Text textStyle="label/S/medium">
+        <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
           {
             {
               review: entry.verdict === "passed" ? "Review · Approved" : "Review · Changes requested",
@@ -54,35 +53,32 @@ const EntryBody = (props: {
               comment: "Comment",
             }[entry.kind]
           }
-        </Text>
+        </p>
       )}
       {entry.body && <LazyRichMessage defaultState={entry.body} fullWidth />}
       {entry.revision && (
-        <Text color="fg.muted">
+        <p style={{ color: "var(--ui-muted-foreground)" }}>
           Revision {entry.revision.revision} · {entry.revision.headSha.slice(0, 8)}
-        </Text>
+        </p>
       )}
       {entry.validation?.map((validation, index) => (
-        <Text key={index}>
+        <p key={index}>
           {validation.command} — {validation.result}
-        </Text>
+        </p>
       ))}
       {entry.findings?.map((finding, index) => (
-        <Text key={index}>
+        <p key={index}>
           {finding.severity}
           {finding.path ? ` · ${finding.path}:${finding.startLine}` : ""}: {finding.body}
-        </Text>
+        </p>
       ))}
       {[entry.unfinished, entry.shortcuts, entry.blockers].filter(Boolean).map((detail, index) => (
-        <Text key={index}>{detail}</Text>
+        <p key={index}>{detail}</p>
       ))}
       {entry.attachments.map((file) => (
-        <Button
+        <SdkButton
           key={file.id}
-          variant="ghost"
-          alignSelf="start"
-          maxW="full"
-          minW="0"
+          data-variant="ghost"
           title={file.name}
           onClick={() =>
             void controller.action(async () => {
@@ -95,14 +91,14 @@ const EntryBody = (props: {
               setTimeout(() => URL.revokeObjectURL(url), 0);
             })
           }
+          style={{ alignSelf: "start", maxWidth: "100%", minWidth: 0 }}
         >
-          <Text truncate>{file.name}</Text>
-        </Button>
+          <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{file.name}</p>
+        </SdkButton>
       ))}
       {entry.sessionId && (
-        <Button
-          variant="ghost"
-          alignSelf="start"
+        <SdkButton
+          data-variant="ghost"
           onClick={() =>
             void workbench.navigation.openTarget({
               kind: "page",
@@ -115,16 +111,17 @@ const EntryBody = (props: {
               },
             })
           }
+          style={{ alignSelf: "start" }}
         >
           Open session
-        </Button>
+        </SdkButton>
       )}
       {entry.handoffError && (
         <AlertMessage
           status="error"
           title="Session could not start"
           endElement={
-            <Button
+            <SdkButton
               disabled={controller.busy}
               onClick={() =>
                 void controller.action(async () => {
@@ -134,13 +131,13 @@ const EntryBody = (props: {
               }
             >
               Retry handoff
-            </Button>
+            </SdkButton>
           }
         >
           {entry.handoffError}
         </AlertMessage>
       )}
-    </Stack>
+    </div>
   );
 };
 const ActivityEntries = (props: {
@@ -234,7 +231,7 @@ export const WorkbenchResourceActivity = (props: {
       >
         {!props.menu ? (
           <>
-            <Separator />
+            <SdkSeparator />
             <Activity.Header />
           </>
         ) : null}
@@ -244,17 +241,17 @@ export const WorkbenchResourceActivity = (props: {
               {error}
             </Text>
             {!controller.actionError && (
-              <Button
-                variant="ghost"
-                size="xs"
+              <SdkButton
+                data-variant="ghost"
+                data-size="xs"
                 onClick={() => void (history.failed ? history.retry() : controller.refresh())}
               >
                 Retry
-              </Button>
+              </SdkButton>
             )}
-            <IconButton
-              variant="ghost"
-              size="xs"
+            <SdkButton
+              data-variant="ghost"
+              data-size="xs"
               aria-label="Dismiss Activity error"
               onClick={() => {
                 history.clearError();
@@ -262,7 +259,7 @@ export const WorkbenchResourceActivity = (props: {
               }}
             >
               <X />
-            </IconButton>
+            </SdkButton>
           </HStack>
         )}
         {controller.cursor && (

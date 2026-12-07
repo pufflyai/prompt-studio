@@ -1,9 +1,10 @@
-import { Button, HStack, Icon, Popover, Portal, Stack, Text } from "@chakra-ui/react";
+import { Button, Popover, Portal } from "@chakra-ui/react";
 import type { ExtensionDiagnostic, ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { CopyButton } from "@pstdio/ui";
 import { ArrowUpCircle, CircleAlert, TriangleAlert } from "lucide-react";
 import type { AgentInfo } from "pstdio-api-contracts";
 import { useTranslation } from "react-i18next";
+import { BusyButton } from "../../../shared/components/busy-button";
 import { loadErrorClipboardText, loadErrorField } from "./extension-load-error";
 
 export interface ExtensionHealthPopoverProps {
@@ -44,81 +45,129 @@ export const ExtensionHealthPopover = (props: ExtensionHealthPopoverProps) => {
           data-testid="extension-health-trigger"
           aria-label={t("projectSettings.extensionsPanel.health.triggerAriaLabel", { name: extension.displayName })}
         >
-          <Icon boxSize="3.5">{failed ? <CircleAlert /> : <TriangleAlert />}</Icon>
-          <Text textStyle="label/XS" fontFamily="mono">
-            {count}
-          </Text>
+          <span aria-hidden="true" className="dashboard-icon" style={{ width: 14, height: 14, flexShrink: 0 }}>
+            {failed ? <CircleAlert /> : <TriangleAlert />}
+          </span>
+          <p className="dashboard-mono-caption">{count}</p>
         </Button>
       </Popover.Trigger>
       <Portal>
         <Popover.Positioner>
           <Popover.Content width="320px" data-testid="extension-health-popover">
             <Popover.Body padding="0">
-              <Stack gap="0">
-                <HStack paddingX="md" paddingY="sm" borderBottomWidth="1px" borderColor="border.subtle" gap="xs">
-                  <Icon boxSize="3.5" color={palette}>
+              <div className="dashboard-stack" style={{ gap: 0 }}>
+                <div
+                  className="dashboard-row"
+                  style={{
+                    gap: "var(--pstdio-space-md)",
+                    paddingInline: "var(--pstdio-space-xl)",
+                    paddingBlock: "var(--pstdio-space-lg)",
+                    borderBottomWidth: "1px",
+                    borderBottomStyle: "solid",
+                    borderColor: "var(--pstdio-border-subtle)",
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="dashboard-icon"
+                    style={{ width: 14, height: 14, flexShrink: 0, color: palette }}
+                  >
                     {failed ? <CircleAlert /> : <TriangleAlert />}
-                  </Icon>
-                  <Text textStyle="label/S/medium">
+                  </span>
+                  <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
                     {failed
                       ? t("projectSettings.extensionsPanel.health.failedToLoad")
                       : t("projectSettings.extensionsPanel.health.issues", { count })}
-                  </Text>
+                  </p>
                   {extension.lastLoadedAt && (
-                    <Text textStyle="label/XS" color="fg.subtle" marginLeft="auto">
+                    <p
+                      className="dashboard-label-caption"
+                      style={{ color: "var(--pstdio-fg-disabled)", marginLeft: "auto" }}
+                    >
                       {t("projectSettings.extensionsPanel.health.lastLoaded", {
                         time: new Date(extension.lastLoadedAt).toLocaleTimeString(),
                       })}
-                    </Text>
+                    </p>
                   )}
-                </HStack>
+                </div>
 
-                <Stack paddingX="md" paddingY="sm" gap="2xs">
+                <div
+                  className="dashboard-stack"
+                  style={{
+                    gap: "var(--pstdio-space-xs)",
+                    paddingInline: "var(--pstdio-space-xl)",
+                    paddingBlock: "var(--pstdio-space-lg)",
+                  }}
+                >
                   {failed && (
                     <>
                       {errorTitle && (
-                        <Text textStyle="label/XS" fontFamily="mono" color="fg.error">
+                        <p className="dashboard-mono-caption" style={{ color: "var(--pstdio-fg-error)" }}>
                           {errorTitle}
-                        </Text>
+                        </p>
                       )}
-                      <Text textStyle="label/XS" color="fg.muted">
+                      <p className="dashboard-label-caption" style={{ color: "var(--ui-muted-foreground)" }}>
                         {loadErrorField(extension.lastError, "message") ??
                           t("projectSettings.extensionsPanel.health.unknownError")}
-                      </Text>
+                      </p>
                     </>
                   )}
                   {issues.slice(0, 4).map((diagnostic, index) => (
-                    <Text key={`${diagnostic.code}-${index}`} textStyle="label/XS" color="fg.muted">
+                    <p
+                      key={`${diagnostic.code}-${index}`}
+                      className="dashboard-label-caption"
+                      style={{ color: "var(--ui-muted-foreground)" }}
+                    >
                       {diagnostic.code}: {diagnostic.message}
-                    </Text>
+                    </p>
                   ))}
                   {unavailableHarnesses.map((harness) => (
-                    <Stack key={harness.id} gap="0" minW="0">
-                      <Text textStyle="label/XS" color="fg.muted" wordBreak="break-word">
+                    <div key={harness.id} className="dashboard-stack" style={{ gap: 0, minWidth: 0 }}>
+                      <p
+                        className="dashboard-label-caption"
+                        style={{ color: "var(--ui-muted-foreground)", wordBreak: "break-word" }}
+                      >
                         {harness.name} is unavailable
-                      </Text>
+                      </p>
                       {harness.availability.reason && (
-                        <Text textStyle="label/XS" color="fg.muted" whiteSpace="pre-wrap" wordBreak="break-word">
+                        <p
+                          className="dashboard-label-caption"
+                          style={{
+                            color: "var(--ui-muted-foreground)",
+                            whiteSpace: "pre-wrap",
+                            wordBreak: "break-word",
+                          }}
+                        >
                           {harness.availability.reason}
-                        </Text>
+                        </p>
                       )}
-                    </Stack>
+                    </div>
                   ))}
-                </Stack>
+                </div>
 
                 {failed && (
-                  <HStack paddingX="md" paddingY="sm" borderTopWidth="1px" borderColor="border.subtle" gap="xs">
+                  <div
+                    className="dashboard-row"
+                    style={{
+                      gap: "var(--pstdio-space-md)",
+                      paddingInline: "var(--pstdio-space-xl)",
+                      paddingBlock: "var(--pstdio-space-lg)",
+                      borderTopWidth: "1px",
+                      borderTopStyle: "solid",
+                      borderColor: "var(--pstdio-border-subtle)",
+                    }}
+                  >
                     {extension.canUpgrade && onUpgrade && (
-                      <Button
-                        variant="primary"
-                        size="2xs"
+                      <BusyButton
                         onClick={onUpgrade}
-                        loading={upgrading}
                         data-testid="extension-health-upgrade"
+                        data-size="xs"
+                        data-variant="solid"
+                        busy={upgrading}
                       >
                         <ArrowUpCircle size={12} />
                         {t("projectSettings.extensionsPanel.upgrade.action")}
-                      </Button>
+                      </BusyButton>
                     )}
                     <CopyButton
                       size="2xs"
@@ -126,9 +175,9 @@ export const ExtensionHealthPopover = (props: ExtensionHealthPopoverProps) => {
                       label={t("projectSettings.extensionsPanel.health.copyError")}
                       data-testid="extension-copy-error"
                     />
-                  </HStack>
+                  </div>
                 )}
-              </Stack>
+              </div>
             </Popover.Body>
           </Popover.Content>
         </Popover.Positioner>

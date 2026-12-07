@@ -1,5 +1,6 @@
-import { Box, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Box, HStack, Stack, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { createWorkbench, type WorkbenchCore, type WorkbenchPanelRenderInput } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { type BoomboxTrack, boomboxTracks } from "./boombox-data";
@@ -33,7 +34,10 @@ const Playlist = (props: { input: WorkbenchPanelRenderInput }) => {
     input.workbench.pageLocations.updateParams({ selection: track.id });
   };
   return (
-    <Stack h="full" overflow="hidden" bg="bg" gap="0">
+    <div
+      className="dashboard-stack"
+      style={{ gap: 0, height: "100%", overflow: "hidden", backgroundColor: "var(--ui-background)" }}
+    >
       <HStack p={{ base: "lg", md: "xl" }} align="end" bgGradient="to-b" gradientFrom="bg.muted" gradientTo="bg">
         <Box
           boxSize={{ base: "28", md: "40" }}
@@ -47,22 +51,33 @@ const Playlist = (props: { input: WorkbenchPanelRenderInput }) => {
         >
           <WorkbenchIcon name="SunMedium" color="white" size={44} />
         </Box>
-        <Stack gap="xs">
-          <Text textStyle="label/XS">PLAYLIST</Text>
-          <Text textStyle="display/XL/semibold">Lazy Sunday</Text>
-          <Text color="fg.muted">Warm electronics for a slow start.</Text>
-          <Text textStyle="paragraph/S/semibold">Ari Park · 5 songs · 19 min</Text>
-        </Stack>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+          <p className="dashboard-label-caption">PLAYLIST</p>
+          <p className="dashboard-label-title" style={{ fontWeight: 600 }}>
+            Lazy Sunday
+          </p>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>Warm electronics for a slow start.</p>
+          <p className="dashboard-text-small" style={{ fontWeight: 600 }}>
+            Ari Park · 5 songs · 19 min
+          </p>
+        </div>
       </HStack>
       <Stack flex="1" minH="0" overflowY="auto" gap="xs" px={{ base: "md", md: "xl" }} py="lg">
-        <HStack px="sm" color="fg.muted" textStyle="label/XS">
-          <Text w="8">#</Text>
-          <Text flex="1">TITLE</Text>
+        <div
+          className="dashboard-row dashboard-label-caption"
+          style={{
+            gap: "var(--ui-spacing)",
+            paddingInline: "var(--pstdio-space-lg)",
+            color: "var(--ui-muted-foreground)",
+          }}
+        >
+          <p style={{ width: "calc(var(--ui-spacing) * 8)" }}>#</p>
+          <p style={{ flex: "1" }}>TITLE</p>
           <Text display={{ base: "none", lg: "block" }} flex="1">
             ALBUM
           </Text>
           <WorkbenchIcon name="Clock3" />
-        </HStack>
+        </div>
         {boomboxTracks.map((track) => {
           const active = activeId === track.id;
           return (
@@ -75,36 +90,54 @@ const Playlist = (props: { input: WorkbenchPanelRenderInput }) => {
               cursor="pointer"
               onClick={() => play(track)}
             >
-              <IconButton
+              <SdkButton
                 aria-label={`Play ${track.title} by ${track.artist}`}
-                size="xs"
-                variant="ghost"
-                color={active ? "fg.success" : "fg.muted"}
+                data-size="xs"
+                data-variant="ghost"
                 onClick={(event) => {
                   event.stopPropagation();
                   play(track);
                 }}
+                style={{ color: active ? "var(--pstdio-fg-success)" : "var(--ui-muted-foreground)" }}
               >
                 <WorkbenchIcon name={active && state.playing ? "AudioLines" : "Play"} />
-              </IconButton>
-              <HStack flex="1" minW="0">
+              </SdkButton>
+              <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", flex: "1", minWidth: 0 }}>
                 <Artwork track={track} />
-                <Stack gap="0" minW="0">
-                  <Text truncate color={active ? "fg.success" : "fg"} textStyle="paragraph/S/semibold">
+                <div className="dashboard-stack" style={{ gap: 0, minWidth: 0 }}>
+                  <p
+                    className="dashboard-text-small"
+                    style={{
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                      color: active ? "var(--pstdio-fg-success)" : "var(--ui-foreground)",
+                      fontWeight: 600,
+                    }}
+                  >
                     {track.title}
-                  </Text>
-                  <Text truncate color="fg.muted" textStyle="paragraph/XS/regular">
+                  </p>
+                  <p
+                    className="dashboard-text-caption"
+                    style={{
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                      color: "var(--ui-muted-foreground)",
+                      fontWeight: 400,
+                    }}
+                  >
                     {track.artist}
-                  </Text>
-                </Stack>
-              </HStack>
+                  </p>
+                </div>
+              </div>
               <Text display={{ base: "none", lg: "block" }} flex="1" color="fg.muted" textStyle="paragraph/S/regular">
                 {track.album}
               </Text>
-              <IconButton
+              <SdkButton
                 aria-label={state.likedIds.includes(track.id) ? `Unlike ${track.title}` : `Like ${track.title}`}
-                size="xs"
-                variant="ghost"
+                data-size="xs"
+                data-variant="ghost"
                 onClick={(event) => {
                   event.stopPropagation();
                   store.setState((current) => ({
@@ -116,15 +149,18 @@ const Playlist = (props: { input: WorkbenchPanelRenderInput }) => {
                 }}
               >
                 <WorkbenchIcon name="Heart" color={state.likedIds.includes(track.id) ? "fg.success" : "fg.muted"} />
-              </IconButton>
-              <Text w="10" color="fg.muted" textStyle="paragraph/S/regular">
+              </SdkButton>
+              <p
+                className="dashboard-text-small"
+                style={{ width: "calc(var(--ui-spacing) * 10)", color: "var(--ui-muted-foreground)", fontWeight: 400 }}
+              >
                 {track.duration}
-              </Text>
+              </p>
             </HStack>
           );
         })}
       </Stack>
-    </Stack>
+    </div>
   );
 };
 const SongDetails = (props: { workbench: WorkbenchCore }) => {
@@ -133,43 +169,51 @@ const SongDetails = (props: { workbench: WorkbenchCore }) => {
   const track = boomboxTracks.find((item) => item.id === activeId) ?? boomboxTracks[0];
   const queued = state.queueIds.flatMap((id) => boomboxTracks.filter((item) => item.id === id));
   return (
-    <Stack as="section" aria-label="Song details" h="full" overflowY="auto" p="lg" gap="lg">
-      <Stack gap="sm">
-        <Text textStyle="label/XS">NOW PLAYING</Text>
+    <section
+      aria-label="Song details"
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-2xl)", height: "100%", overflowY: "auto", padding: "var(--pstdio-space-2xl)" }}
+    >
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+        <p className="dashboard-label-caption">NOW PLAYING</p>
         <Artwork track={track} size="min(100%, 12rem)" />
-        <Text as="h2" textStyle="heading/L/semibold">
+        <h2 className="dashboard-label-title" style={{ fontWeight: 600 }}>
           {track.title}
-        </Text>
-        <Text textStyle="paragraph/S/semibold">{track.artist}</Text>
-        <Text color="fg.muted" textStyle="paragraph/S/regular">
+        </h2>
+        <p className="dashboard-text-small" style={{ fontWeight: 600 }}>
+          {track.artist}
+        </p>
+        <p className="dashboard-text-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
           {track.album} · {track.duration}
-        </Text>
-      </Stack>
-      <Stack gap="sm">
-        <Text color="fg.muted" textStyle="paragraph/S/regular">
+        </p>
+      </div>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+        <p className="dashboard-text-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
           Next up
-        </Text>
+        </p>
         {queued.map((track) => (
-          <HStack key={track.id}>
+          <div key={track.id} className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
             <Artwork track={track} />
-            <Stack gap="0" flex="1">
-              <Text textStyle="paragraph/S/semibold">{track.title}</Text>
-              <Text color="fg.muted" textStyle="paragraph/XS/regular">
+            <div className="dashboard-stack" style={{ gap: 0, flex: "1" }}>
+              <p className="dashboard-text-small" style={{ fontWeight: 600 }}>
+                {track.title}
+              </p>
+              <p className="dashboard-text-caption" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
                 {track.artist}
-              </Text>
-            </Stack>
-            <IconButton
+              </p>
+            </div>
+            <SdkButton
               aria-label={`Remove ${track.title} from queue`}
-              size="xs"
-              variant="ghost"
+              data-size="xs"
+              data-variant="ghost"
               onClick={() => store.setState({ queueIds: state.queueIds.filter((id) => id !== track.id) })}
             >
               <WorkbenchIcon name="X" />
-            </IconButton>
-          </HStack>
+            </SdkButton>
+          </div>
         ))}
-      </Stack>
-    </Stack>
+      </div>
+    </section>
   );
 };
 const Player = (props: { workbench: WorkbenchCore }) => {
@@ -182,21 +226,41 @@ const Player = (props: { workbench: WorkbenchCore }) => {
   };
   const liked = state.likedIds.includes(track.id);
   return (
-    <HStack h="full" px="md" justify="space-between">
-      <HStack flex="1" minW="0">
+    <div
+      className="dashboard-row"
+      style={{
+        gap: "var(--ui-spacing)",
+        height: "100%",
+        paddingInline: "var(--pstdio-space-xl)",
+        justifyContent: "space-between",
+      }}
+    >
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", flex: "1", minWidth: 0 }}>
         <Artwork track={track} />
-        <Stack gap="0" minW="0">
-          <Text truncate textStyle="paragraph/S/semibold">
+        <div className="dashboard-stack" style={{ gap: 0, minWidth: 0 }}>
+          <p
+            className="dashboard-text-small"
+            style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}
+          >
             {track.title}
-          </Text>
-          <Text truncate color="fg.muted" textStyle="paragraph/XS/regular">
+          </p>
+          <p
+            className="dashboard-text-caption"
+            style={{
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              color: "var(--ui-muted-foreground)",
+              fontWeight: 400,
+            }}
+          >
             {track.artist}
-          </Text>
-        </Stack>
-        <IconButton
+          </p>
+        </div>
+        <SdkButton
           aria-label={liked ? "Unlike current track" : "Like current track"}
-          size="xs"
-          variant="ghost"
+          data-size="xs"
+          data-variant="ghost"
           onClick={() =>
             store.setState({
               likedIds: liked ? state.likedIds.filter((id) => id !== track.id) : [...state.likedIds, track.id],
@@ -204,29 +268,27 @@ const Player = (props: { workbench: WorkbenchCore }) => {
           }
         >
           <WorkbenchIcon name="Heart" color={liked ? "fg.success" : "fg.muted"} />
-        </IconButton>
-      </HStack>
-      <HStack flex="1" justify="center">
-        <IconButton aria-label="Previous track" variant="ghost" onClick={() => skip(-1)}>
+        </SdkButton>
+      </div>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", flex: "1", justifyContent: "center" }}>
+        <SdkButton aria-label="Previous track" data-variant="ghost" onClick={() => skip(-1)}>
           <WorkbenchIcon name="SkipBack" />
-        </IconButton>
-        <IconButton
+        </SdkButton>
+        <SdkButton
           aria-label={state.playing ? "Pause" : "Play"}
-          borderRadius="full"
-          bg="fg"
-          color="bg"
           onClick={() => store.setState({ playing: !state.playing })}
+          style={{ borderRadius: "9999px", backgroundColor: "var(--ui-foreground)", color: "var(--ui-background)" }}
         >
           <WorkbenchIcon name={state.playing ? "Pause" : "Play"} />
-        </IconButton>
-        <IconButton aria-label="Next track" variant="ghost" onClick={() => skip(1)}>
+        </SdkButton>
+        <SdkButton aria-label="Next track" data-variant="ghost" onClick={() => skip(1)}>
           <WorkbenchIcon name="SkipForward" />
-        </IconButton>
-      </HStack>
-      <HStack flex="1" justify="end">
-        <IconButton
+        </SdkButton>
+      </div>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", flex: "1", justifyContent: "end" }}>
+        <SdkButton
           aria-label="Add current track to queue"
-          variant="ghost"
+          data-variant="ghost"
           onClick={() =>
             store.setState({
               queueIds: state.queueIds.includes(track.id) ? state.queueIds : [...state.queueIds, track.id],
@@ -234,10 +296,10 @@ const Player = (props: { workbench: WorkbenchCore }) => {
           }
         >
           <WorkbenchIcon name="ListMusic" />
-        </IconButton>
+        </SdkButton>
         <WorkbenchIcon name="Volume2" color="fg.muted" />
-      </HStack>
-    </HStack>
+      </div>
+    </div>
   );
 };
 export const createBoomboxWorkbench = () => {

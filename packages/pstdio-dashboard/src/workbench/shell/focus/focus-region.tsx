@@ -1,11 +1,11 @@
-import { Box, type BoxProps } from "@chakra-ui/react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
 import type { WorkbenchCore, WorkbenchFocusRegionId } from "../../model";
 import { notifyWorkbenchEffect } from "../../model/shared/store/workbench-batch";
 import { WorkbenchActionErrors } from "../notifications/action-errors";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 
-interface WorkbenchFocusRegionProps extends BoxProps {
+interface WorkbenchFocusRegionProps extends HTMLAttributes<HTMLElement> {
+  as?: "aside" | "div" | "section" | "footer" | "nav";
   workbench: WorkbenchCore;
   region: WorkbenchFocusRegionId;
   children: ReactNode;
@@ -24,7 +24,7 @@ const focusRegion = (
 };
 
 export const WorkbenchFocusRegion = (props: WorkbenchFocusRegionProps) => {
-  const { workbench, region, children, ...boxProps } = props;
+  const { workbench, region, children, as: Region = "div", style, ...attributes } = props;
   const keyboardActive = useWorkbenchStore(workbench.keyboard.store, (state) => state.active);
   const activeRegion = useWorkbenchStore(workbench.focus.store, (state) => state.activeRegion);
   const ref = useRef<HTMLDivElement | null>(null);
@@ -51,19 +51,18 @@ export const WorkbenchFocusRegion = (props: WorkbenchFocusRegionProps) => {
   }, [activeRegion, region, keyboardActive]);
 
   return (
-    <Box
+    <Region
       ref={ref}
       tabIndex={-1}
       data-workbench-focus-region={region}
-      outline="none"
-      position="relative"
+      style={{ outline: "none", position: "relative", ...style }}
       onFocusCapture={(event) => {
         if (event.currentTarget.contains(event.target)) workbench.focus.setActiveRegion(region);
       }}
-      {...boxProps}
+      {...attributes}
     >
       <WorkbenchActionErrors workbench={workbench} target={`region:${region}`} />
       {children}
-    </Box>
+    </Region>
   );
 };

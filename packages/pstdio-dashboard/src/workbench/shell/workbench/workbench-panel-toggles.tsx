@@ -75,7 +75,7 @@ export const WorkbenchPanelToggles = (props: {
             <WorkbenchIcon
               name={icon}
               size={14}
-              layerStyle={region === "sidenav" && position === "right" ? "mirroredIcon" : undefined}
+              style={{ transform: region === "sidenav" && position === "right" ? "scaleX(-1)" : undefined }}
             />
           </IconButton>
         );

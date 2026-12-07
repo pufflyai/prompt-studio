@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbench } from "../../model";
@@ -17,9 +16,9 @@ const createDropFeedbackWorkbench = (pinned = false, floating = false) => {
     body: {
       kind: "react",
       render: (input) => (
-        <Box p="md">
-          <Text>{input.instance.resource?.label ?? "Open related resources"}</Text>
-        </Box>
+        <div style={{ padding: "var(--pstdio-space-xl)" }}>
+          <p>{input.instance.resource?.label ?? "Open related resources"}</p>
+        </div>
       ),
     },
   });

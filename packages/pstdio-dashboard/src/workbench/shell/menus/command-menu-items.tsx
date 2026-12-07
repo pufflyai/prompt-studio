@@ -1,4 +1,3 @@
-import { Box, Image } from "@chakra-ui/react";
 import { PaletteShortcut, Tooltip, type TreeListActionMenuItem } from "@pstdio/ui";
 import type { KeybindingSequence, WorkbenchCoreContributionContext } from "../../model";
 import { reportUserActionError } from "../../model/shared/run-user-action";
@@ -13,19 +12,26 @@ const createMenuIcon = (input: { icon?: string; iconSrc?: string }) => {
   const { icon, iconSrc } = input;
   if (iconSrc) {
     return (
-      <Box boxSize="16px" bg="white" borderRadius="4px" p="1px" display="grid" placeItems="center">
-        <Image
+      <div
+        style={{
+          width: "16px",
+          height: "16px",
+          backgroundColor: "white",
+          borderRadius: "4px",
+          padding: "1px",
+          display: "grid",
+          placeItems: "center",
+        }}
+      >
+        <img
           src={iconSrc}
           alt=""
           aria-hidden="true"
-          htmlWidth={14}
-          htmlHeight={14}
-          display="block"
-          w="full"
-          h="full"
-          fit="contain"
+          width={14}
+          height={14}
+          style={{ display: "block", width: "100%", height: "100%", objectFit: "contain" }}
         />
-      </Box>
+      </div>
     );
   }
 
@@ -41,9 +47,10 @@ export const createMenuEndContent = (input: {
   if (disabledReason)
     return (
       <Tooltip content={disabledReason}>
-        <Box as="span" tabIndex={0} aria-label={disabledReason}>
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Focus reveals the disabled reason. */}
+        <span role="img" tabIndex={0} aria-label={disabledReason}>
           <WorkbenchIcon name="Info" />
-        </Box>
+        </span>
       </Tooltip>
     );
   if (external) return <WorkbenchIcon name="ArrowUpRight" size={14} color="fg.muted" />;

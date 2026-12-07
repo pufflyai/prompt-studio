@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { Box } from "@chakra-ui/react";
+
 import { TreeRowTags } from "@pstdio/ui";
 import { DiffBubble } from "@pstdio/ui/diff";
 import { createWorkbench, type ResourceRef, resourceContextMenuPath } from "../../model";
@@ -435,7 +435,7 @@ describe("toTreeListSection end content", () => {
   });
   test("preserves explicit and diff end content on menu-backed tree rows", () => {
     const workbench = createWorkbench();
-    const explicitEndContent = <Box data-testid="custom-end-content" />;
+    const explicitEndContent = <div data-testid="custom-end-content" />;
     const workspace = {
       type: "workspace",
       id: "ws-1",
@@ -473,7 +473,7 @@ describe("toTreeListSection end content", () => {
   });
   test("preserves explicit end content", () => {
     const workbench = createWorkbench();
-    const explicitEndContent = <Box data-testid="custom-end-content" />;
+    const explicitEndContent = <div data-testid="custom-end-content" />;
     workbench.commands.registerCommand({ id: "project.search", label: "Search project" }, { execute: () => undefined });
     const section = toTreeListSection(
       {

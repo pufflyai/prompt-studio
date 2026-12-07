@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { PageRef } from "@pstdio/sdk/extensions";
 import { WorkbenchStory } from "../../examples/workbench-story";
@@ -42,9 +41,9 @@ const createPanelWorkbench = (
         body: {
           kind: "react",
           render: () => (
-            <Box p="md">
-              <Text>{id} content</Text>
-            </Box>
+            <div style={{ padding: "var(--pstdio-space-xl)" }}>
+              <p>{id} content</p>
+            </div>
           ),
         },
       });

@@ -1,5 +1,5 @@
-import { Button } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useTranslation } from "react-i18next";
 
 export interface ExtensionActionState {
@@ -41,9 +41,9 @@ export const ExtensionActionFeedback = (props: ExtensionActionFeedbackProps) => 
         endElement={
           action.retryable !== false &&
           onRetry && (
-            <Button onClick={onRetry} disabled={retryDisabled}>
+            <SdkButton onClick={onRetry} disabled={retryDisabled}>
               {retryLabel()}
-            </Button>
+            </SdkButton>
           )
         }
       >

@@ -1,10 +1,11 @@
-import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { ExtensionConnectionRecord, SavedExtensionSignIn } from "@pstdio/sdk/api";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { useActionError } from "@/shared/components/use-action-error";
 import { resolveLocalizableString } from "@/shared/extensions/extension-localization";
+import { BusyButton } from "../../../shared/components/busy-button";
 import {
   type ConnectionDefinition,
   findSavedExtensionSignIn,
@@ -45,10 +46,21 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
   };
 
   return (
-    <Stack position="relative" gap="sm" borderWidth="1px" borderColor="border.subtle" borderRadius="md" padding="md">
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: "var(--pstdio-space-lg)",
+        position: "relative",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+        borderRadius: "var(--ui-radius)",
+        padding: "var(--pstdio-space-xl)",
+      }}
+    >
       {errorNotice}
-      <Stack gap="0">
-        <Text textStyle="label/S/medium">
+      <div className="dashboard-stack" style={{ gap: 0 }}>
+        <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
           {resolveLocalizableString(
             definition.label,
             definition.extensionId,
@@ -56,14 +68,17 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
             getRuntimeCollections(),
             projectId,
           )}
-        </Text>
+        </p>
         {definition.scope === "global" && (
-          <Text textStyle="label/XS" color="fg.muted">
+          <p className="dashboard-label-caption" style={{ color: "var(--ui-muted-foreground)" }}>
             {t("projectSettings.extensionsPanel.connections.globalScope")}
-          </Text>
+          </p>
         )}
 
-        <Text textStyle="label/XS" color={configured?.configured ? "fg.success" : "fg.muted"}>
+        <p
+          className="dashboard-label-caption"
+          style={{ color: configured?.configured ? "var(--pstdio-fg-success)" : "var(--ui-muted-foreground)" }}
+        >
           {configured?.configured
             ? t("projectSettings.extensionsPanel.connections.connected")
             : t("projectSettings.extensionsPanel.connections.notConnected")}
@@ -75,16 +90,20 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
                 { status: configured.lastCheck.status ?? "—" },
               )}`
             : ""}
-        </Text>
-      </Stack>
+        </p>
+      </div>
 
-      <Stack gap="2xs">
-        <Text textStyle="label/XS/medium">{t("projectSettings.extensionsPanel.connections.endpoint")}</Text>
-        <Input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://" />
-      </Stack>
-      <Stack gap="2xs">
-        <Text textStyle="label/XS/medium">{t("projectSettings.extensionsPanel.connections.credential")}</Text>
-        <Input
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+        <p className="dashboard-label-caption" style={{ fontWeight: 500 }}>
+          {t("projectSettings.extensionsPanel.connections.endpoint")}
+        </p>
+        <SdkInput value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://" />
+      </div>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+        <p className="dashboard-label-caption" style={{ fontWeight: 500 }}>
+          {t("projectSettings.extensionsPanel.connections.credential")}
+        </p>
+        <SdkInput
           value={secret}
           type="password"
           onChange={(event) => setSecret(event.target.value)}
@@ -94,65 +113,65 @@ const ExtensionConnectionRow = (props: ExtensionConnectionRowProps) => {
               : t("projectSettings.extensionsPanel.connections.credentialRequired")
           }
         />
-      </Stack>
+      </div>
 
-      <HStack gap="xs" flexWrap="wrap">
-        <Button
-          size="2xs"
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
+        <BusyButton
           onClick={handleConfigure}
           disabled={connection.busy || !baseUrl || (!configured?.configured && !secret)}
-          loading={connection.phase === "configure"}
+          data-size="xs"
+          busy={connection.phase === "configure"}
         >
           {configured?.configured
             ? t("projectSettings.extensionsPanel.connections.reconnect")
             : t("projectSettings.extensionsPanel.connections.connect")}
-        </Button>
+        </BusyButton>
         {definition.supportsCheck && (
-          <Button
-            size="2xs"
-            variant="outline"
+          <BusyButton
             disabled={connection.busy || !configured?.configured}
-            loading={connection.phase === "check"}
             onClick={() => {
               clearError();
               void connection.run({ action: "check" }).catch(notifyError);
             }}
+            data-size="xs"
+            data-variant="outline"
+            busy={connection.phase === "check"}
           >
             {t("projectSettings.extensionsPanel.connections.check")}
-          </Button>
+          </BusyButton>
         )}
         {configured?.configured && definition.scope !== "global" && (
-          <Button
-            size="2xs"
-            variant="outline"
-            loading={connection.phase === "disconnect"}
+          <BusyButton
             disabled={connection.busy}
             onClick={() => {
               clearError();
               void connection.run({ action: "disconnect" }).catch(notifyError);
             }}
+            data-size="xs"
+            data-variant="outline"
+            busy={connection.phase === "disconnect"}
           >
             {t("projectSettings.extensionsPanel.connections.disconnectProject")}
-          </Button>
+          </BusyButton>
         )}
         {savedSignIn && (
-          <Button
-            size="2xs"
-            variant="destructive"
-            loading={connection.phase === "revoke"}
+          <BusyButton
             disabled={connection.busy}
             onClick={() => {
               clearError();
               void connection.run({ action: "revoke", baseUrl: savedSignIn.origin }).catch(notifyError);
             }}
+            data-size="xs"
+            data-variant="destructive"
+            busy={connection.phase === "revoke"}
           >
             {definition.scope === "global"
               ? t("projectSettings.extensionsPanel.connections.revokeSignIn")
               : t("projectSettings.extensionsPanel.connections.revokeSharedSignIn")}
-          </Button>
+          </BusyButton>
         )}
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 
@@ -162,13 +181,15 @@ export const ExtensionConnectionsCard = (props: { projectId: string; definitions
   const connections = useExtensionConnections(projectId);
 
   return (
-    <Stack gap="sm">
-      <Stack gap="0">
-        <Text textStyle="label/S/medium">{t("projectSettings.extensionsPanel.connections.title")}</Text>
-        <Text textStyle="paragraph/XS/regular" color="fg.muted">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+      <div className="dashboard-stack" style={{ gap: 0 }}>
+        <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+          {t("projectSettings.extensionsPanel.connections.title")}
+        </p>
+        <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
           {t("projectSettings.extensionsPanel.connections.description")}
-        </Text>
-      </Stack>
+        </p>
+      </div>
       {definitions.map((definition) => {
         const key = JSON.stringify([connections.authority, projectId, definition.id]);
         if (definition.authType === "oauth")
@@ -193,6 +214,6 @@ export const ExtensionConnectionsCard = (props: { projectId: string; definitions
           />
         );
       })}
-    </Stack>
+    </div>
   );
 };

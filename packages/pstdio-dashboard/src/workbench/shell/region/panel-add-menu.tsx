@@ -1,5 +1,5 @@
-import { IconButton } from "@chakra-ui/react";
 import { ListRow, ScopedMenu as Menu, PANEL_HEADER_CONTROL_SIZE, Portal, Tooltip } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useRef } from "react";
 import type { ResourceRef, WorkbenchCompositionAddablePanel, WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { WorkbenchIcon } from "../shared/icon";
@@ -53,16 +53,17 @@ export const WorkbenchPanelAddMenu = (props: WorkbenchPanelAddMenuProps) => {
     });
 
   const trigger = (
-    <IconButton
+    <SdkButton
       ref={panels.length > 1 ? triggerRef : undefined}
-      size={PANEL_HEADER_CONTROL_SIZE}
-      variant="ghost"
+      data-size={PANEL_HEADER_CONTROL_SIZE}
+      data-variant="ghost"
       aria-label={label}
-      flexShrink={0}
       onClick={panels.length === 1 ? () => openPanel(panels[0]) : undefined}
+      data-dashboard-icon-button=""
+      style={{ flexShrink: "0" }}
     >
       <WorkbenchIcon name="plus" size={13} />
-    </IconButton>
+    </SdkButton>
   );
 
   if (panels.length === 1) return <Tooltip content={label}>{trigger}</Tooltip>;

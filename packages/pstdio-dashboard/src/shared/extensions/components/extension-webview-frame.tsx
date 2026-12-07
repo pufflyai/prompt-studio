@@ -1,4 +1,3 @@
-import { Center, Text } from "@chakra-ui/react";
 import type { ResourceRef, StatusBarContext } from "@pstdio/sdk/extensions";
 import { getThemePreferenceMode, useThemePreference } from "@pstdio/ui";
 import type { NativeDocumentTarget } from "pstdio-api-contracts";
@@ -219,9 +218,18 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps & { viewe
   if (!webview.runtimeUrl || !webview.moduleUrl) {
     if (!webview.assetUrl) {
       return (
-        <Center px="md" color="fg.muted">
-          <Text textStyle="paragraph/S/regular">Extension view is still building...</Text>
-        </Center>
+        <div
+          className="dashboard-row"
+          style={{
+            justifyContent: "center",
+            paddingInline: "var(--pstdio-space-xl)",
+            color: "var(--ui-muted-foreground)",
+          }}
+        >
+          <p className="dashboard-text-small" style={{ fontWeight: 400 }}>
+            Extension view is still building...
+          </p>
+        </div>
       );
     }
 

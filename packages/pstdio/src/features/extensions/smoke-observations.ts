@@ -32,7 +32,11 @@ export const recordSmokeHostDiagnostic = (result: SmokeResult, event: ExtensionH
 export const observeSmokePage = (page: Page, result: SmokeResult, logPath: string) => {
   const events: ExtensionHostDiagnostic[] = [];
   const pending = new Set<Request>();
-  page.on("request", (request) => pending.add(request));
+  page.on("request", (request) => {
+    // The document FontFaceSet tracks the fonts actually used by this page.
+    // Chromium can leave an unused fallback font request without a terminal event.
+    if (request.resourceType() !== "font") pending.add(request);
+  });
   page.on("requestfinished", (request) => pending.delete(request));
   const identity = (text: string) => {
     const id = result.extension?.id;

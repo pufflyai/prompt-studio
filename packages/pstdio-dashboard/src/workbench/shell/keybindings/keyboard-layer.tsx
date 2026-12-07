@@ -1,5 +1,6 @@
-import { Box, Input, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, Text, useSlotRecipe } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal, ScrollArea, useUiScope } from "@pstdio/ui";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WorkbenchCore } from "../../model";
 import { shortcutMenuEntries, shortcutPathLabels } from "../../model/controllers/keyboard/shortcut-menu";
@@ -80,13 +81,13 @@ export const WorkbenchKeyboardLayer = (props: { workbench: WorkbenchCore }) => {
   const title = shortcutPathLabels(catalog, state.path).at(-1);
   const input =
     selection || search ? (
-      <Input
+      <SdkInput
         ref={queryInput}
         value={query}
         aria-label="Search keyboard choices"
         placeholder="Search by action, resource, or panel"
-        variant="borderless"
-        size="sm"
+        data-variant="ghost"
+        data-size="sm"
         onChange={(event) => setQuery(event.target.value)}
       />
     ) : null;

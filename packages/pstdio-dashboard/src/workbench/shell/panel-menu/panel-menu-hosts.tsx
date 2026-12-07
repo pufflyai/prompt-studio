@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { UiScopeActivity } from "@pstdio/ui";
 import {
   createContext,
@@ -98,7 +97,7 @@ export const WorkbenchPanelMenuSlot = (props: {
     registry?.activate(region, presentation, active);
     return () => registry?.activate(region, presentation, false);
   }, [registry, region, presentation, active]);
-  return <Box ref={ref} display="flex" flexDirection="column" flex="1" minH="0" minW="0" w="full" />;
+  return <div ref={ref} className="dashboard-stack" style={{ flex: "1", minHeight: 0, minWidth: 0, width: "100%" }} />;
 };
 
 const MenuViewPortal = (props: {

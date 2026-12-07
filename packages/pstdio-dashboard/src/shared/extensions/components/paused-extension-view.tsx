@@ -1,5 +1,5 @@
-import { Box, Button, Center, HStack, Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { CirclePause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -33,32 +33,43 @@ export const PausedExtensionView = (props: PausedExtensionViewProps) => {
   const resume = () => pausedExtensions.resume(installedExtensionId);
 
   return (
-    <Box ref={container} h="full" w="full" data-testid="paused-extension-view">
+    <div ref={container} data-testid="paused-extension-view" style={{ height: "100%", width: "100%" }}>
       {compact ? (
-        <HStack h="full" paddingX="sm" gap="xs" color="fg.muted">
+        <div
+          className="dashboard-row"
+          style={{
+            gap: "var(--pstdio-space-md)",
+            height: "100%",
+            paddingInline: "var(--pstdio-space-lg)",
+            color: "var(--ui-muted-foreground)",
+          }}
+        >
           <CirclePause size={14} />
-          <Text textStyle="label/S/regular" truncate>
+          <p
+            className="dashboard-label-small"
+            style={{ fontWeight: 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+          >
             {t("performance.paused.title", { name })}
-          </Text>
-          <Button size="2xs" variant="ghost" onClick={resume}>
+          </p>
+          <SdkButton data-size="xs" data-variant="ghost" onClick={resume}>
             <Play />
             {t("performance.paused.resume")}
-          </Button>
-        </HStack>
+          </SdkButton>
+        </div>
       ) : (
-        <Center h="full">
+        <div className="dashboard-row" style={{ justifyContent: "center", height: "100%" }}>
           <EmptyState
             icon={<CirclePause />}
             title={t("performance.paused.title", { name })}
             description={t("performance.paused.body")}
           >
-            <Button size="sm" variant="outline" onClick={resume}>
+            <SdkButton data-size="sm" data-variant="outline" onClick={resume}>
               <Play />
               {t("performance.paused.resume")}
-            </Button>
+            </SdkButton>
           </EmptyState>
-        </Center>
+        </div>
       )}
-    </Box>
+    </div>
   );
 };

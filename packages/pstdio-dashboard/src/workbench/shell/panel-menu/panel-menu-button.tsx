@@ -1,4 +1,4 @@
-import { Box, IconButton } from "@chakra-ui/react";
+import { IconButton } from "@chakra-ui/react";
 import { PANEL_HEADER_CONTROL_SIZE, ScopedPopover as Popover, Portal, ResourceContextMenu, Tooltip } from "@pstdio/ui";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { openOwnedViewMenu, selectViewMenuPlacement } from "../../model/controllers/panel-menus/open-view-menu";
@@ -89,7 +89,7 @@ export const WorkbenchPanelMenuButton = (props: {
   );
   return (
     <ResourceContextMenu actions={actions}>
-      <Box display="flex">
+      <div style={{ display: "flex" }}>
         {view.canAttach ? (
           button
         ) : (
@@ -153,7 +153,7 @@ export const WorkbenchPanelMenuButton = (props: {
             </Portal>
           </Popover.Root>
         )}
-      </Box>
+      </div>
     </ResourceContextMenu>
   );
 };

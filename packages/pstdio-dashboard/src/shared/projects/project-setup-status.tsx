@@ -1,5 +1,5 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage } from "@pstdio/ui";
+import { BusyButton } from "../components/busy-button";
 
 interface ProjectSetupStatusProps {
   error: string;
@@ -22,20 +22,20 @@ export const ProjectSetupStatus = (props: ProjectSetupStatusProps) => {
         role="alert"
         title="Project setup did not finish"
         endElement={
-          <Button loading={retrying} onClick={onRetry}>
+          <BusyButton onClick={onRetry} busy={retrying}>
             Retry setup
-          </Button>
+          </BusyButton>
         }
       >
-        <Stack gap="xs" minW="0">
-          <Text>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", minWidth: 0 }}>
+          <p>
             Agents and extension commands cannot run in this folder until setup finishes. Fix the problem below, then
             retry. If it mentions Git or GitHub, check that Git is installed and that this computer is online.
-          </Text>
-          <Text textStyle="mono/XS" whiteSpace="pre-wrap" wordBreak="break-word">
+          </p>
+          <p className="dashboard-mono-caption" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
             {error}
-          </Text>
-        </Stack>
+          </p>
+        </div>
       </AlertMessage>
     </ActionErrorSlot>
   );

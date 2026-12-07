@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { Header, resolveFileIconElement, useFileIconThemePreference } from "@pstdio/ui";
 
 export const FileRendererPathHeader = (props: { fileName: string; filePath: string; dirty?: boolean }) => {
@@ -8,19 +7,29 @@ export const FileRendererPathHeader = (props: { fileName: string; filePath: stri
   return (
     <Header variant="narrow" flexShrink={0} gap="2xs" bg="bg" borderBottomWidth="1px" borderColor="border.subtle">
       {resolveFileIconElement(fileName, { theme: activeFileIconTheme })}
-      <Text aria-label={`File path ${filePath}`} textStyle="label/S/regular" color="fg.muted" truncate>
+      <output
+        aria-label={`File path ${filePath}`}
+        className="dashboard-label-small"
+        style={{
+          fontWeight: 400,
+          color: "var(--ui-muted-foreground)",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
         {filePath}
-      </Text>
+      </output>
       {dirty && (
-        <Text
+        <p
           role="status"
           aria-label="Unsaved changes"
           title="Unsaved changes (⌘S / Ctrl+S)"
-          textStyle="label/S/regular"
-          color="fg.muted"
+          className="dashboard-label-small"
+          style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}
         >
           ●
-        </Text>
+        </p>
       )}
     </Header>
   );

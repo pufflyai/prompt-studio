@@ -1,5 +1,5 @@
-import { Box, Button, Code, HStack, Stack, Text } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, type ResourceRef, type WorkbenchCore, type WorkbenchPanelRegion } from "../../model";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
@@ -62,56 +62,86 @@ const inspectBranch = (workbench: WorkbenchCore, resource: ResourceRef) => {
 const DocumentLauncher = (props: { showCardinalityComparison: boolean; workbench: WorkbenchCore }) => {
   const { showCardinalityComparison, workbench } = props;
   return (
-    <Stack gap="md" p="lg">
-      <Stack gap="xs">
-        <Text textStyle="heading/M">Resource cardinality</Text>
-        <Text color="fg.muted">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-2xl)" }}>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+        <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+          Resource cardinality
+        </p>
+        <p style={{ color: "var(--ui-muted-foreground)" }}>
           One placement replaces its resource. The other keeps a tab for every open document.
-        </Text>
-      </Stack>
+        </p>
+      </div>
       {showCardinalityComparison ? (
-        <Stack gap="sm" borderWidth="1px" borderColor="border.subtle" p="md">
-          <HStack gap="sm" flexWrap="wrap">
-            <Code>cardinality: "one"</Code>
-            <Text color="fg.muted">One inspector tab follows the latest branch.</Text>
-          </HStack>
-          <HStack gap="sm" flexWrap="wrap">
-            <Button size="sm" variant="outline" onClick={() => inspectBranch(workbench, branches.main)}>
+        <div
+          className="dashboard-stack"
+          style={{
+            gap: "var(--pstdio-space-lg)",
+            borderWidth: "1px",
+            borderStyle: "solid",
+            borderColor: "var(--pstdio-border-subtle)",
+            padding: "var(--pstdio-space-xl)",
+          }}
+        >
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
+            <code>cardinality: "one"</code>
+            <p style={{ color: "var(--ui-muted-foreground)" }}>One inspector tab follows the latest branch.</p>
+          </div>
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
+            <SdkButton data-size="sm" data-variant="outline" onClick={() => inspectBranch(workbench, branches.main)}>
               Inspect main
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => inspectBranch(workbench, branches.release)}>
+            </SdkButton>
+            <SdkButton data-size="sm" data-variant="outline" onClick={() => inspectBranch(workbench, branches.release)}>
               Inspect release/v0.31
-            </Button>
-          </HStack>
-        </Stack>
+            </SdkButton>
+          </div>
+        </div>
       ) : null}
-      <Stack gap="sm" borderWidth="1px" borderColor="border.subtle" p="md">
-        <HStack gap="sm" flexWrap="wrap">
-          <Code>cardinality: "many"</Code>
-          <Text color="fg.muted">Pinned documents stay open. The unpinned preview is reused.</Text>
-        </HStack>
-        <HStack gap="sm" flexWrap="wrap">
-          <Button size="sm" onClick={() => void workbench.commands.executeCommand(newDocumentCommandId)}>
+      <div
+        className="dashboard-stack"
+        style={{
+          gap: "var(--pstdio-space-lg)",
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          padding: "var(--pstdio-space-xl)",
+        }}
+      >
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
+          <code>cardinality: "many"</code>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>
+            Pinned documents stay open. The unpinned preview is reused.
+          </p>
+        </div>
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
+          <SdkButton data-size="sm" onClick={() => void workbench.commands.executeCommand(newDocumentCommandId)}>
             New document
-          </Button>
-          <Button size="sm" onClick={() => openDocument(workbench, documents.alpha, "preview")}>
+          </SdkButton>
+          <SdkButton data-size="sm" onClick={() => openDocument(workbench, documents.alpha, "preview")}>
             Preview Alpha
-          </Button>
-          <Button size="sm" onClick={() => openDocument(workbench, documents.beta, "preview")}>
+          </SdkButton>
+          <SdkButton data-size="sm" onClick={() => openDocument(workbench, documents.beta, "preview")}>
             Preview Beta
-          </Button>
-          <Button size="sm" onClick={() => openDocument(workbench, documents.gamma, "preview")}>
+          </SdkButton>
+          <SdkButton data-size="sm" onClick={() => openDocument(workbench, documents.gamma, "preview")}>
             Preview Gamma
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => openDocument(workbench, documents.alpha, "pin")}>
+          </SdkButton>
+          <SdkButton
+            data-size="sm"
+            data-variant="outline"
+            onClick={() => openDocument(workbench, documents.alpha, "pin")}
+          >
             Pin Alpha
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => openDocument(workbench, documents.beta, "pin")}>
+          </SdkButton>
+          <SdkButton
+            data-size="sm"
+            data-variant="outline"
+            onClick={() => openDocument(workbench, documents.beta, "pin")}
+          >
             Pin Beta
-          </Button>
-        </HStack>
-      </Stack>
-    </Stack>
+          </SdkButton>
+        </div>
+      </div>
+    </div>
   );
 };
 export const createResourceTabsWorkbench = (showCardinalityComparison = false) => {
@@ -159,10 +189,12 @@ export const createResourceTabsWorkbench = (showCardinalityComparison = false) =
     body: {
       kind: "react",
       render: ({ instance }) => (
-        <Stack gap="sm" p="lg">
-          <Text textStyle="heading/M">{instance.resource?.label}</Text>
-          <Text color="fg.muted">{resourceKey(instance.resource)}</Text>
-        </Stack>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-2xl)" }}>
+          <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+            {instance.resource?.label}
+          </p>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>{resourceKey(instance.resource)}</p>
+        </div>
       ),
     },
   });
@@ -194,11 +226,18 @@ export const createResourceTabsWorkbench = (showCardinalityComparison = false) =
       body: {
         kind: "react",
         render: ({ instance }) => (
-          <Stack gap="sm" p="lg">
-            <Text textStyle="heading/M">{instance.resource?.label}</Text>
-            <Text color="fg.muted">This same tab rebinds when you inspect another branch.</Text>
-            <Code alignSelf="flex-start">{resourceKey(instance.resource)}</Code>
-          </Stack>
+          <div
+            className="dashboard-stack"
+            style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-2xl)" }}
+          >
+            <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+              {instance.resource?.label}
+            </p>
+            <p style={{ color: "var(--ui-muted-foreground)" }}>
+              This same tab rebinds when you inspect another branch.
+            </p>
+            <code style={{ alignSelf: "flex-start" }}>{resourceKey(instance.resource)}</code>
+          </div>
         ),
       },
     });
@@ -233,9 +272,18 @@ export const ResourceTabsExample = (props: { showCardinalityComparison?: boolean
   const [workbench] = useState(() => createResourceTabsWorkbench(showCardinalityComparison));
   return (
     <WorkbenchThemeProvider>
-      <Box h="480px" minH="360px" borderWidth="1px" borderColor="border.subtle" overflow="hidden">
+      <div
+        style={{
+          height: "480px",
+          minHeight: "360px",
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          overflow: "hidden",
+        }}
+      >
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

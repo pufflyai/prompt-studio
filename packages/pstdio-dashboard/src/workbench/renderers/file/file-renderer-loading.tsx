@@ -1,8 +1,9 @@
-import { Box } from "@chakra-ui/react";
 import { MarkdownEditorSkeleton } from "@pstdio/ui/lazy-markdown-editor";
 
 export const FileRendererLoading = () => (
-  <Box w="full" h="full" minH="0" overflow="hidden" bg="bg">
+  <div
+    style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden", backgroundColor: "var(--ui-background)" }}
+  >
     <MarkdownEditorSkeleton />
-  </Box>
+  </div>
 );

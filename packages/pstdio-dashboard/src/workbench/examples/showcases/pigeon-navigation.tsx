@@ -1,4 +1,5 @@
-import { Box, Button, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
+import { Box, Input } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { pigeonThreads } from "./pigeon-data";
@@ -8,17 +9,38 @@ import { useShowcaseStore } from "./showcase-store";
 export const PigeonNav = () => {
   const state = useShowcaseStore(pigeonStore);
   return (
-    <HStack h="full" px="md" gap="lg">
-      <HStack flexShrink={0}>
-        <Box boxSize="7" borderRadius="md" bg="bg.accent-primary.default" display="grid" placeItems="center">
+    <div
+      className="dashboard-row"
+      style={{ gap: "var(--pstdio-space-2xl)", height: "100%", paddingInline: "var(--pstdio-space-xl)" }}
+    >
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", flexShrink: "0" }}>
+        <div
+          style={{
+            width: "calc(var(--ui-spacing) * 7)",
+            height: "calc(var(--ui-spacing) * 7)",
+            borderRadius: "var(--ui-radius)",
+            backgroundColor: "var(--ui-primary)",
+            display: "grid",
+            placeItems: "center",
+          }}
+        >
           <WorkbenchIcon name="Send" color="fg.button.primary.default" />
-        </Box>
-        <Text textStyle="heading/S/semibold">Pigeon</Text>
-      </HStack>
+        </div>
+        <p className="dashboard-label-subtitle" style={{ fontWeight: 600 }}>
+          Pigeon
+        </p>
+      </div>
       <Box position="relative" flex="1" maxW="2xl">
-        <Box position="absolute" insetStart="md" top="50%" transform="translateY(-50%)">
+        <div
+          style={{
+            position: "absolute",
+            insetInlineStart: "var(--pstdio-space-xl)",
+            top: "50%",
+            transform: "translateY(-50%)",
+          }}
+        >
           <WorkbenchIcon name="Search" color="fg.muted" />
-        </Box>
+        </div>
         <Input
           aria-label="Search mail"
           value={state.query}
@@ -27,15 +49,15 @@ export const PigeonNav = () => {
           placeholder="Search mail"
         />
       </Box>
-      <HStack ms="auto">
-        <IconButton aria-label="Help" size="xs" variant="ghost">
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", marginInlineStart: "auto" }}>
+        <SdkButton aria-label="Help" data-size="xs" data-variant="ghost">
           <WorkbenchIcon name="CircleHelp" />
-        </IconButton>
-        <IconButton aria-label="Settings" size="xs" variant="ghost">
+        </SdkButton>
+        <SdkButton aria-label="Settings" data-size="xs" data-variant="ghost">
           <WorkbenchIcon name="Settings" />
-        </IconButton>
-      </HStack>
-    </HStack>
+        </SdkButton>
+      </div>
+    </div>
   );
 };
 
@@ -51,40 +73,63 @@ export const Folders = (props: { workbench: WorkbenchCore }) => {
     { icon: "Archive", label: "Archive", count: state.archivedIds.length || undefined },
   ];
   return (
-    <Stack h="full" p="sm" gap="lg">
-      <Button
-        size="md"
-        alignSelf="flex-start"
-        borderRadius="xl"
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-2xl)", height: "100%", padding: "var(--pstdio-space-lg)" }}
+    >
+      <SdkButton
+        data-size="md"
         onClick={() => props.workbench.overlays.openOverlay("pigeon.compose")}
+        style={{ alignSelf: "flex-start", borderRadius: "var(--ui-radius)" }}
       >
         <WorkbenchIcon name="Pencil" />
         Compose
-      </Button>
-      <Stack gap="2xs">
+      </SdkButton>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
         {folders.map((folder, index) => (
-          <Button key={folder.label} variant={index === 0 ? "subtle" : "ghost"} size="sm" justifyContent="flex-start">
+          <SdkButton
+            key={folder.label}
+            data-variant={index === 0 ? "subtle" : "ghost"}
+            data-size="sm"
+            style={{ justifyContent: "flex-start" }}
+          >
             <WorkbenchIcon name={folder.icon} />
             {folder.label}
             {folder.count ? (
-              <Text ms="auto" textStyle="paragraph/XS/semibold">
+              <p className="dashboard-text-caption" style={{ marginInlineStart: "auto", fontWeight: 600 }}>
                 {folder.count}
-              </Text>
+              </p>
             ) : null}
-          </Button>
+          </SdkButton>
         ))}
-      </Stack>
-      <HStack mt="auto" p="sm">
-        <Box boxSize="8" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
-          <Text textStyle="paragraph/XS/semibold">AS</Text>
-        </Box>
-        <Stack gap="0">
-          <Text textStyle="paragraph/S/semibold">Alex Stone</Text>
-          <Text color="fg.muted" textStyle="paragraph/XS/regular">
+      </div>
+      <div
+        className="dashboard-row"
+        style={{ gap: "var(--ui-spacing)", marginTop: "auto", padding: "var(--pstdio-space-lg)" }}
+      >
+        <div
+          style={{
+            width: "calc(var(--ui-spacing) * 8)",
+            height: "calc(var(--ui-spacing) * 8)",
+            borderRadius: "9999px",
+            backgroundColor: "var(--ui-muted)",
+            display: "grid",
+            placeItems: "center",
+          }}
+        >
+          <p className="dashboard-text-caption" style={{ fontWeight: 600 }}>
+            AS
+          </p>
+        </div>
+        <div className="dashboard-stack" style={{ gap: 0 }}>
+          <p className="dashboard-text-small" style={{ fontWeight: 600 }}>
+            Alex Stone
+          </p>
+          <p className="dashboard-text-caption" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
             alex@pigeon.test
-          </Text>
-        </Stack>
-      </HStack>
-    </Stack>
+          </p>
+        </div>
+      </div>
+    </div>
   );
 };

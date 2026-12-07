@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { useWorkbenchArrangement } from "../../shell/workbench/use-workbench-arrangement";
@@ -20,63 +20,133 @@ export const ZiplineRail = ({ workbench }: { workbench: WorkbenchCore }) => {
   const { activity } = useWorkbenchArrangement(workbench);
   const direction = activity === "top" || activity === "bottom" ? "row" : "column";
   return (
-    <Stack h="full" w="full" p="sm" direction={direction} align="center" justify="space-between">
-      <Stack align="center" gap="sm" direction={direction}>
-        <Box boxSize="9" borderRadius="md" bg="bg.accent-primary.default" display="grid" placeItems="center">
+    <div
+      className="dashboard-row"
+      style={{
+        flexDirection: direction,
+        gap: "var(--ui-spacing)",
+        height: "100%",
+        width: "100%",
+        padding: "var(--pstdio-space-lg)",
+        justifyContent: "space-between",
+      }}
+    >
+      <div className="dashboard-row" style={{ flexDirection: direction, gap: "var(--pstdio-space-lg)" }}>
+        <div
+          style={{
+            width: "calc(var(--ui-spacing) * 9)",
+            height: "calc(var(--ui-spacing) * 9)",
+            borderRadius: "var(--ui-radius)",
+            backgroundColor: "var(--ui-primary)",
+            display: "grid",
+            placeItems: "center",
+          }}
+        >
           <WorkbenchIcon name="Zap" color="fg.button.primary.default" />
-        </Box>
+        </div>
         {railItems.map((item, index) => (
-          <IconButton key={item.label} aria-label={item.label} size="sm" variant={index === 0 ? "subtle" : "ghost"}>
+          <SdkButton
+            key={item.label}
+            aria-label={item.label}
+            data-size="sm"
+            data-variant={index === 0 ? "subtle" : "ghost"}
+            data-dashboard-icon-button=""
+          >
             <WorkbenchIcon name={item.icon} />
-          </IconButton>
+          </SdkButton>
         ))}
-      </Stack>
-      <Box boxSize="8" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
-        <Text textStyle="paragraph/XS/semibold">MC</Text>
-      </Box>
-    </Stack>
+      </div>
+      <div
+        style={{
+          width: "calc(var(--ui-spacing) * 8)",
+          height: "calc(var(--ui-spacing) * 8)",
+          borderRadius: "9999px",
+          backgroundColor: "var(--ui-muted)",
+          display: "grid",
+          placeItems: "center",
+        }}
+      >
+        <p className="dashboard-text-caption" style={{ fontWeight: 600 }}>
+          MC
+        </p>
+      </div>
+    </div>
   );
 };
 
 export const WorkspaceNav = () => (
-  <Stack h="full" p="sm" gap="lg">
-    <HStack px="sm" py="xs" justify="space-between">
-      <Stack gap="0">
-        <Text textStyle="paragraph/S/semibold">Northstar</Text>
-        <Text color="fg.muted" textStyle="paragraph/XS/regular">
+  <div
+    className="dashboard-stack"
+    style={{ gap: "var(--pstdio-space-2xl)", height: "100%", padding: "var(--pstdio-space-lg)" }}
+  >
+    <div
+      className="dashboard-row"
+      style={{
+        gap: "var(--ui-spacing)",
+        paddingInline: "var(--pstdio-space-lg)",
+        paddingBlock: "var(--pstdio-space-md)",
+        justifyContent: "space-between",
+      }}
+    >
+      <div className="dashboard-stack" style={{ gap: 0 }}>
+        <p className="dashboard-text-small" style={{ fontWeight: 600 }}>
+          Northstar
+        </p>
+        <p className="dashboard-text-caption" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
           Product workspace
-        </Text>
-      </Stack>
+        </p>
+      </div>
       <WorkbenchIcon name="ChevronsUpDown" color="fg.muted" size={13} />
-    </HStack>
-    <Stack gap="2xs">
-      <Text px="sm" textStyle="label/XS" color="fg.muted">
+    </div>
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+      <p
+        className="dashboard-label-caption"
+        style={{ paddingInline: "var(--pstdio-space-lg)", color: "var(--ui-muted-foreground)" }}
+      >
         WORKSPACE
-      </Text>
+      </p>
       {workspaceItems.map((item, index) => (
-        <Button key={item.label} variant={index === 1 ? "subtle" : "ghost"} size="sm" justifyContent="flex-start">
+        <SdkButton
+          key={item.label}
+          data-variant={index === 1 ? "subtle" : "ghost"}
+          data-size="sm"
+          style={{ justifyContent: "flex-start" }}
+        >
           <WorkbenchIcon name={item.icon} />
           {item.label}
-          <Text ms="auto" color="fg.muted" textStyle="paragraph/XS/regular">
+          <p
+            className="dashboard-text-caption"
+            style={{ marginInlineStart: "auto", color: "var(--ui-muted-foreground)", fontWeight: 400 }}
+          >
             {item.count}
-          </Text>
-        </Button>
+          </p>
+        </SdkButton>
       ))}
-    </Stack>
-    <Stack gap="2xs">
-      <Text px="sm" textStyle="label/XS" color="fg.muted">
+    </div>
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+      <p
+        className="dashboard-label-caption"
+        style={{ paddingInline: "var(--pstdio-space-lg)", color: "var(--ui-muted-foreground)" }}
+      >
         TEAMS
-      </Text>
+      </p>
       {["Product", "Platform", "Design", "Growth"].map((team) => (
-        <Button key={team} variant="ghost" size="sm" justifyContent="flex-start">
-          <Box boxSize="3" borderRadius="sm" bg="bg.accent-primary.default" />
+        <SdkButton key={team} data-variant="ghost" data-size="sm" style={{ justifyContent: "flex-start" }}>
+          <div
+            style={{
+              width: "calc(var(--ui-spacing) * 3)",
+              height: "calc(var(--ui-spacing) * 3)",
+              borderRadius: "var(--ui-radius)",
+              backgroundColor: "var(--ui-primary)",
+            }}
+          />
           {team}
-        </Button>
+        </SdkButton>
       ))}
-    </Stack>
-    <Button mt="auto" variant="ghost" size="sm" justifyContent="flex-start">
+    </div>
+    <SdkButton data-variant="ghost" data-size="sm" style={{ marginTop: "auto", justifyContent: "flex-start" }}>
       <WorkbenchIcon name="Settings" />
       Workspace settings
-    </Button>
-  </Stack>
+    </SdkButton>
+  </div>
 );

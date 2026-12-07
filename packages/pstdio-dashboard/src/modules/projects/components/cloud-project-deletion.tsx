@@ -1,4 +1,3 @@
-import { Button, HStack, Spinner, Stack, Text } from "@chakra-ui/react";
 import {
   type CloudProjectDeletion,
   type DeviceLogin,
@@ -7,7 +6,10 @@ import {
 } from "@pstdio/sdk/client";
 import { AlertMessage, DeleteConfirmationModal } from "@pstdio/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useRef, useState } from "react";
+import { BusyButton } from "../../../shared/components/busy-button";
+import { Spinner } from "../../../shared/components/spinner";
 import { cloudProjectDeletionKey, useCloudProjectDeletions } from "../data/cloud-project-deletion-operations";
 import { cloudProjectCatalogKey } from "../data/project-catalog";
 import { sameProjectCopyDevice } from "../data/project-copy-scope";
@@ -43,22 +45,28 @@ const DeletionProgress = ({
   retrying: boolean;
   onRetry: () => void;
 }) => (
-  <Stack gap="sm">
-    <HStack role="status" gap="sm">
-      {state !== "completed" && state !== "needs-attention" && <Spinner size="sm" />}
-      <Text>{state ? deletionLabels[state] : "Checking whether Cloud deletion started"}</Text>
-    </HStack>
+  <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+    <div role="status" className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)" }}>
+      {state !== "completed" && state !== "needs-attention" && <Spinner style={{ fontSize: 16 }} />}
+      <p>{state ? deletionLabels[state] : "Checking whether Cloud deletion started"}</p>
+    </div>
     {error && (
       <AlertMessage status="error" compact role="alert">
         {error}
       </AlertMessage>
     )}
     {canRetry && (
-      <Button size="sm" variant="outline" alignSelf="start" loading={retrying} onClick={onRetry}>
+      <BusyButton
+        onClick={onRetry}
+        data-size="sm"
+        data-variant="outline"
+        busy={retrying}
+        style={{ alignSelf: "start" }}
+      >
         Retry
-      </Button>
+      </BusyButton>
     )}
-  </Stack>
+  </div>
 );
 
 const useObservedDeletion = (account?: ProjectCopyAccount, receipt?: CloudProjectDeletion) => {
@@ -213,14 +221,14 @@ export const CloudProjectDeletionAction = ({
 
   return (
     <>
-      <Button
-        size="sm"
-        variant="destructive"
+      <SdkButton
+        data-size="sm"
+        data-variant="destructive"
         disabled={!canConfirm}
         onClick={() => account && login && setConfirmation({ account, login })}
       >
         Delete cloud project
-      </Button>
+      </SdkButton>
       <DeleteConfirmationModal
         open={Boolean(confirmation)}
         onClose={() => setConfirmation(undefined)}
@@ -230,7 +238,7 @@ export const CloudProjectDeletionAction = ({
         notificationText="Cloud data, files, history, recovery data, and project encryption keys will be permanently deleted. Downloaded copies stay as local projects, including unsynced work. Offline devices stop syncing when they reconnect. User-selected source folders stay on disk."
         buttonText="Delete cloud project"
       >
-        {cloudOnly && <Text>This Cloud only entry will disappear after cleanup completes.</Text>}
+        {cloudOnly && <p>This Cloud only entry will disappear after cleanup completes.</p>}
       </DeleteConfirmationModal>
     </>
   );

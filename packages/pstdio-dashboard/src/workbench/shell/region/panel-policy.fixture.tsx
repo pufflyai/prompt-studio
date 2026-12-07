@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import { createWorkbench } from "../../model";
 import type { WorkbenchRegionSettings } from "../../model/registries/layout/layout-types";
 
@@ -24,9 +23,9 @@ export const createPolicyWorkbench = (settings: WorkbenchRegionSettings = {}, le
       body: {
         kind: "react",
         render: () => (
-          <Box p="md">
-            <Text>{title} content</Text>
-          </Box>
+          <div style={{ padding: "var(--pstdio-space-xl)" }}>
+            <p>{title} content</p>
+          </div>
         ),
       },
     });

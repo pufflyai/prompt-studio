@@ -1,4 +1,3 @@
-import { Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ProjectExtensionInstance, WorkbenchExtensionAutomationRecord } from "@pstdio/sdk/api";
 import { SelectionInput } from "@pstdio/ui/param-editor";
@@ -172,8 +171,10 @@ export const CustomWorkflowSettings: Story = {
   id: "projectsettings-extensiondetail--custom-workflow-settings",
   args: {
     settingsViews: (
-      <Stack gap="md" padding="lg">
-        <Text textStyle="heading/S/semibold">Planner workflow</Text>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-2xl)" }}>
+        <p className="dashboard-label-subtitle" style={{ fontWeight: 600 }}>
+          Planner workflow
+        </p>
         <SelectionInput
           id="completed"
           name="Completed statuses"
@@ -188,7 +189,7 @@ export const CustomWorkflowSettings: Story = {
             { id: "done", name: "Delivered", icon: "status-done", color: "green" },
           ]}
         />
-      </Stack>
+      </div>
     ),
   },
 };

@@ -1,6 +1,9 @@
-import { Box, Flex, HStack, IconButton, Input, Stack, Tabs, Text, Textarea } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { Breadcrumb, Header, ScopedPopover as Popover, Portal, Tooltip, TreeList } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
+import { Textarea as SdkTextarea } from "@ui-sdk/react/textarea";
 import { useRef, useState } from "react";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
@@ -52,32 +55,39 @@ export const WorkspacePage = ({ narrow = false }: { narrow?: boolean }) => {
   );
   const properties = right === "properties";
   const details = (
-    <Stack p="sm" gap="sm">
-      <Input
-        size="xs"
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-lg)" }}>
+      <SdkInput
+        data-size="xs"
         aria-label={properties ? "Branch" : "Activity comment"}
         value={properties ? branch : comment}
         placeholder={properties ? undefined : "Leave a comment…"}
         onChange={(event) => (properties ? setBranch(event.target.value) : setComment(event.target.value))}
       />
-      <Text textStyle="label/XS" color="fg.muted">
+      <p className="dashboard-label-caption" style={{ color: "var(--ui-muted-foreground)" }}>
         {properties ? "Base: main" : "You updated src/index.ts · 2 minutes ago"}
-      </Text>
-    </Stack>
+      </p>
+    </div>
   );
   return (
-    <Stack h="full" maxW={narrow ? "lg" : undefined} mx="auto" w="full" gap="0" bg="bg" minH="0">
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: 0,
+        height: "100%",
+        maxWidth: narrow ? "var(--pstdio-space-2xl)" : undefined,
+        marginInline: "auto",
+        width: "100%",
+        backgroundColor: "var(--ui-background)",
+        minHeight: 0,
+      }}
+    >
       <Header borderBottomWidth="1px" borderColor="border.subtle">
         <Breadcrumb items={[{ title: "Workspaces" }, { title: "WS-310 · Menu header" }]} />
       </Header>
-      <Tabs.Root
+      <Tabs
         value={tab}
-        onValueChange={({ value }) => setTab(value)}
-        size="sm"
-        flex="1"
-        minH="0"
-        display="flex"
-        flexDirection="column"
+        onValueChange={(value) => value !== null && setTab(value)}
+        style={{ flex: "1", minHeight: 0, display: "flex", flexDirection: "column" }}
       >
         <Header
           variant="narrow"
@@ -86,35 +96,37 @@ export const WorkspacePage = ({ narrow = false }: { narrow?: boolean }) => {
           borderColor="border.subtle"
           flexShrink="0"
         >
-          <Tabs.List aria-label="Workspace views">
-            <Tabs.Trigger value="files">
+          <TabsList aria-label="Workspace views">
+            <TabsTab value="files">
               <WorkbenchIcon name="Files" />
               Files
-            </Tabs.Trigger>
-            <Tabs.Trigger value="changes">
+            </TabsTab>
+            <TabsTab value="changes">
               <WorkbenchIcon name="FileDiff" />
               Changes
-            </Tabs.Trigger>
-          </Tabs.List>
-          <Box flex="1" />
-          <Input
-            size="xs"
-            w={narrow ? "24" : "40"}
-            minW="16"
+            </TabsTab>
+          </TabsList>
+          <div style={{ flex: "1" }} />
+          <SdkInput
+            data-size="xs"
             placeholder="Search files…"
             aria-label="Search files"
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
+            style={{
+              width: narrow ? "calc(var(--ui-spacing) * 24)" : "calc(var(--ui-spacing) * 40)",
+              minWidth: "calc(var(--ui-spacing) * 16)",
+            }}
           />
-          <HStack gap="2xs">
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)" }}>
             {(["files", "properties", "activity"] as const).map((kind) => {
               const label = { files: "Files", properties: "Properties", activity: "Activity" }[kind];
               const open = kind === "files" ? filesOpen : right === kind;
               return (
                 <Tooltip key={kind} content={label}>
-                  <IconButton
-                    size="2xs"
-                    variant="ghost"
+                  <SdkButton
+                    data-size="xs"
+                    data-variant="ghost"
                     aria-label={label}
                     aria-expanded={open}
                     onClick={() => (kind === "files" ? setFilesOpen(!filesOpen) : setRight(open ? undefined : kind))}
@@ -122,55 +134,99 @@ export const WorkspacePage = ({ narrow = false }: { narrow?: boolean }) => {
                     <WorkbenchIcon
                       name={{ files: "Files", properties: "SlidersHorizontal", activity: "TextPen" }[kind]}
                     />
-                  </IconButton>
+                  </SdkButton>
                 </Tooltip>
               );
             })}
-          </HStack>
+          </div>
         </Header>
-        <Flex ref={bounds} flex="1" minH="0" minW="0" position="relative">
+        <div ref={bounds} style={{ display: "flex", flex: "1", minHeight: 0, minWidth: 0, position: "relative" }}>
           {!narrow && filesOpen ? (
-            <Box w="2xs" flexShrink="0" borderRightWidth="1px" borderColor="border.subtle" overflow="auto">
+            <div
+              style={{
+                width: "var(--pstdio-space-xs)",
+                flexShrink: "0",
+                borderRightWidth: "1px",
+                borderRightStyle: "solid",
+                borderColor: "var(--pstdio-border-subtle)",
+                overflow: "auto",
+              }}
+            >
               {tree}
-            </Box>
+            </div>
           ) : null}
-          <Box flex="1" minW="0" minH="0" overflow="hidden">
-            <Tabs.Content value="files" h="full" p="0">
-              <Stack h="full" gap="0" minH="0">
-                <Text textStyle="label/XS" color="fg.muted" px="md" py="xs">
+          <div style={{ flex: "1", minWidth: 0, minHeight: 0, overflow: "hidden" }}>
+            <TabsPanel value="files" keepMounted style={{ height: "100%", padding: 0 }}>
+              <div className="dashboard-stack" style={{ gap: 0, height: "100%", minHeight: 0 }}>
+                <p
+                  className="dashboard-label-caption"
+                  style={{
+                    color: "var(--ui-muted-foreground)",
+                    paddingInline: "var(--pstdio-space-xl)",
+                    paddingBlock: "var(--pstdio-space-md)",
+                  }}
+                >
                   {selected}
-                </Text>
-                <Box flex="1" minH="0">
-                  <Textarea
+                </p>
+                <div style={{ flex: "1", minHeight: 0 }}>
+                  <SdkTextarea
                     aria-label="File draft"
                     value={draft}
                     onChange={(event) => setDrafts({ ...drafts, [selected]: event.target.value })}
-                    h="full"
-                    resize="none"
-                    borderWidth="0"
-                    borderRadius="0"
-                    fontFamily="mono"
-                    textStyle="label/S"
-                    p="md"
+                    style={{
+                      height: "100%",
+                      resize: "none",
+                      borderWidth: "0",
+                      borderStyle: "solid",
+                      borderRadius: "0",
+                      fontFamily: "var(--pstdio-font-interface)",
+                      fontSize: "var(--pstdio-font-small)",
+                      padding: "var(--pstdio-space-xl)",
+                    }}
                   />
-                </Box>
-              </Stack>
-            </Tabs.Content>
-            <Tabs.Content value="changes" h="full" p="0">
-              <Stack p="md" gap="sm">
-                <Text as="pre" fontFamily="mono" textStyle="label/S" color="fg.error">
+                </div>
+              </div>
+            </TabsPanel>
+            <TabsPanel value="changes" keepMounted style={{ height: "100%", padding: 0 }}>
+              <div
+                className="dashboard-stack"
+                style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-xl)" }}
+              >
+                <pre
+                  style={{
+                    fontFamily: "var(--pstdio-font-interface)",
+                    fontSize: "var(--pstdio-font-small)",
+                    color: "var(--pstdio-fg-error)",
+                  }}
+                >
                   - export const ready = false;
-                </Text>
-                <Text as="pre" fontFamily="mono" textStyle="label/S" color="fg.success" whiteSpace="pre-wrap">
+                </pre>
+                <pre
+                  style={{
+                    fontFamily: "var(--pstdio-font-interface)",
+                    fontSize: "var(--pstdio-font-small)",
+                    color: "var(--pstdio-fg-success)",
+                    whiteSpace: "pre-wrap",
+                  }}
+                >
                   + {drafts["src/index.ts"] ?? initialCode}
-                </Text>
-              </Stack>
-            </Tabs.Content>
-          </Box>
+                </pre>
+              </div>
+            </TabsPanel>
+          </div>
           {!narrow && right ? (
-            <Box w="2xs" flexShrink="0" borderLeftWidth="1px" borderColor="border.subtle" overflow="auto">
+            <div
+              style={{
+                width: "var(--pstdio-space-xs)",
+                flexShrink: "0",
+                borderLeftWidth: "1px",
+                borderLeftStyle: "solid",
+                borderColor: "var(--pstdio-border-subtle)",
+                overflow: "auto",
+              }}
+            >
               {details}
-            </Box>
+            </div>
           ) : null}
           {narrow
             ? (["left", "right"] as const).map((side) => (
@@ -207,8 +263,8 @@ export const WorkspacePage = ({ narrow = false }: { narrow?: boolean }) => {
                 </Popover.Root>
               ))
             : null}
-        </Flex>
-      </Tabs.Root>
-    </Stack>
+        </div>
+      </Tabs>
+    </div>
   );
 };

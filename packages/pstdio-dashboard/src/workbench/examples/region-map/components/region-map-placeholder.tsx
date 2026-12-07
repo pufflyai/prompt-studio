@@ -1,4 +1,4 @@
-import { Flex, HStack, Stack, Text } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import type { WorkbenchRegion } from "../../../model";
 
 interface RegionMapPlaceholderProps {
@@ -13,15 +13,30 @@ const RegionMapPlaceholderContent = (props: { name: string; role: string; uri: s
 
   return (
     <>
-      <Text textStyle="label/M/medium" color="fg" truncate>
+      <p
+        className="dashboard-label-body"
+        style={{
+          fontWeight: 500,
+          color: "var(--ui-foreground)",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
         {name}
-      </Text>
-      <Text textStyle="label/XS/medium" color="fg.muted" overflowWrap="anywhere">
+      </p>
+      <p
+        className="dashboard-label-caption"
+        style={{ fontWeight: 500, color: "var(--ui-muted-foreground)", overflowWrap: "anywhere" }}
+      >
         {role}
-      </Text>
-      <Text as="code" textStyle="label/XS/regular" color="fg.subtle" overflowWrap="anywhere">
+      </p>
+      <code
+        className="dashboard-label-caption"
+        style={{ fontWeight: 400, color: "var(--pstdio-fg-disabled)", overflowWrap: "anywhere" }}
+      >
         {uri}
-      </Text>
+      </code>
     </>
   );
 };
@@ -32,14 +47,32 @@ const RegionMapPlaceholderStrip = (props: { name: string; role: string }) => {
   const { name, role } = props;
 
   return (
-    <HStack h="full" minW="0" overflow="hidden" gap="xs" px="xs">
-      <Text textStyle="label/S/medium" color="fg" flexShrink={0}>
+    <div
+      className="dashboard-row"
+      style={{
+        gap: "var(--pstdio-space-md)",
+        height: "100%",
+        minWidth: 0,
+        overflow: "hidden",
+        paddingInline: "var(--pstdio-space-md)",
+      }}
+    >
+      <p className="dashboard-label-small" style={{ fontWeight: 500, color: "var(--ui-foreground)", flexShrink: "0" }}>
         {name}
-      </Text>
-      <Text textStyle="label/XS/regular" color="fg.muted" truncate>
+      </p>
+      <p
+        className="dashboard-label-caption"
+        style={{
+          fontWeight: 400,
+          color: "var(--ui-muted-foreground)",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
         {role}
-      </Text>
-    </HStack>
+      </p>
+    </div>
   );
 };
 
@@ -48,11 +81,20 @@ export const RegionMapPlaceholder = (props: RegionMapPlaceholderProps) => {
 
   if (region === "overlay") {
     return (
-      <Flex h="full" w="full" p="xs" alignItems="center" justifyContent="center" pointerEvents="none">
-        <Stack pointerEvents="auto" w="full">
+      <div
+        className="dashboard-row"
+        style={{
+          height: "100%",
+          width: "100%",
+          padding: "var(--pstdio-space-md)",
+          justifyContent: "center",
+          pointerEvents: "none",
+        }}
+      >
+        <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", pointerEvents: "auto", width: "100%" }}>
           <RegionMapPlaceholderContent name={name} role={role} uri={uri} />
-        </Stack>
-      </Flex>
+        </div>
+      </div>
     );
   }
 
@@ -69,22 +111,60 @@ export const RegionMapPlaceholder = (props: RegionMapPlaceholderProps) => {
 
   if (region === "activity") {
     return (
-      <Flex h="full" w="full" alignItems="center" justifyContent="center" overflow="hidden" p="xs">
+      <div
+        className="dashboard-row"
+        style={{
+          height: "100%",
+          width: "100%",
+          justifyContent: "center",
+          overflow: "hidden",
+          padding: "var(--pstdio-space-md)",
+        }}
+      >
         <Stack alignItems="center" gap="xs" maxH="full" minW="0" overflow="hidden" css={{ writingMode: "vertical-rl" }}>
-          <Text textStyle="label/XS/medium" color="fg" truncate>
+          <p
+            className="dashboard-label-caption"
+            style={{
+              fontWeight: 500,
+              color: "var(--ui-foreground)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
             {name}
-          </Text>
-          <Text textStyle="label/XS/regular" color="fg.muted" truncate>
+          </p>
+          <p
+            className="dashboard-label-caption"
+            style={{
+              fontWeight: 400,
+              color: "var(--ui-muted-foreground)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
             {role}
-          </Text>
+          </p>
         </Stack>
-      </Flex>
+      </div>
     );
   }
 
   return (
-    <Stack h="full" minH="0" minW="0" justifyContent="center" gap="2xs" overflow="hidden" p="md">
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: "var(--pstdio-space-xs)",
+        height: "100%",
+        minHeight: 0,
+        minWidth: 0,
+        justifyContent: "center",
+        overflow: "hidden",
+        padding: "var(--pstdio-space-xl)",
+      }}
+    >
       <RegionMapPlaceholderContent name={name} role={role} uri={uri} />
-    </Stack>
+    </div>
   );
 };

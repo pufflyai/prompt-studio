@@ -1,4 +1,4 @@
-import { Box, Stack } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { Header, ResourceContextMenu } from "@pstdio/ui";
 import { useLayoutEffect, useState } from "react";
@@ -111,7 +111,7 @@ export const WorkbenchContentHeader = (props: {
             );
           }}
         >
-          {horizontal ? <Box flex="1" touchAction="none" /> : null}
+          {horizontal ? <div style={{ flex: "1", touchAction: "none" }} /> : null}
           {controls.map((control) => {
             const menu = menus.find((entry) => entry.id === control.id);
             return (
@@ -123,11 +123,12 @@ export const WorkbenchContentHeader = (props: {
                 flexible={horizontal && control.id === "contribution"}
                 dropEdge={drag.drop?.id === control.id ? drag.drop.edge : undefined}
               >
-                <Box
-                  h={horizontal ? "8" : undefined}
-                  display="flex"
-                  alignItems="center"
-                  w={control.id === "contribution" && horizontal ? "full" : undefined}
+                <div
+                  className="dashboard-row"
+                  style={{
+                    height: horizontal ? "calc(var(--ui-spacing) * 8)" : undefined,
+                    width: control.id === "contribution" && horizontal ? "100%" : undefined,
+                  }}
                 >
                   <WorkbenchMenuHeaderControl
                     workbench={workbench}
@@ -144,11 +145,11 @@ export const WorkbenchContentHeader = (props: {
                     orderKey={settings.order.join("|")}
                     overflowIds={groups.overflowItems.map((item) => item.id)}
                   />
-                </Box>
+                </div>
               </SortableActionBarItem>
             );
           })}
-          {!horizontal ? <Box flex="1" w="full" touchAction="none" /> : null}
+          {!horizontal ? <div style={{ flex: "1", width: "100%", touchAction: "none" }} /> : null}
         </Stack>
       </ResourceContextMenu>
       <ActionBarDragPreview label={controls.find((item) => item.id === drag.activeId)?.label} />

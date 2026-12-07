@@ -1,8 +1,9 @@
-import { HStack, Icon, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import { FolderPlus } from "lucide-react";
 import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useActionError } from "@/shared/components/use-action-error";
+import { Spinner } from "../../../shared/components/spinner";
 
 export interface ExtensionFolderDropZoneProps {
   /** Status text for the folder copy while it is running. */
@@ -64,19 +65,19 @@ export const ExtensionFolderDropZone = (props: ExtensionFolderDropZoneProps) => 
       data-testid="extension-folder-drop-zone"
     >
       {errorNotice}
-      <HStack gap="xs">
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
         {adding ? (
-          <Spinner size="xs" />
+          <Spinner style={{ fontSize: 12 }} />
         ) : (
-          <Icon boxSize="4">
-            <FolderPlus />
-          </Icon>
+          <FolderPlus aria-hidden="true" style={{ width: 16, height: 16, flexShrink: 0 }} />
         )}
-        <Text textStyle="label/S/medium">{addingLabel ?? t("projectSettings.extensionsPanel.dropZone.title")}</Text>
-      </HStack>
-      <Text textStyle="label/XS" color="fg.subtle">
+        <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+          {addingLabel ?? t("projectSettings.extensionsPanel.dropZone.title")}
+        </p>
+      </div>
+      <p className="dashboard-label-caption" style={{ color: "var(--pstdio-fg-disabled)" }}>
         {t("projectSettings.extensionsPanel.dropZone.hint")}
-      </Text>
+      </p>
     </Stack>
   );
 };

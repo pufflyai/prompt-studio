@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
 import { useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
@@ -101,12 +100,12 @@ export const createTreeResourceActionsWorkbench = (region: "sidenav" | "main") =
     body: {
       kind: "react",
       render: () => (
-        <Box p="md">
-          <Text>
+        <div style={{ padding: "var(--pstdio-space-xl)" }}>
+          <p>
             Right-click a ticket, file, or workspace to see its actions. In the Sidenav, use Copy link on the ticket row
             to share its destination. Right-click the Sidenav background to customize the tree.
-          </Text>
-        </Box>
+          </p>
+        </div>
       ),
     },
   });

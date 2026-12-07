@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { Palette, type PaletteEntry, PaletteShortcut, useThemePreference } from "@pstdio/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import {
@@ -303,9 +302,9 @@ const WorkbenchMainCommandPalette = (props: WorkbenchCommandPaletteProps) => {
         placeholder={({ mode }) => getPalettePlaceholder({ view, mode })}
         emptyLabel="No results found."
         footerStart={
-          <Box position="relative" width="full" minW="2xs">
+          <div style={{ position: "relative", width: "100%", minWidth: "var(--pstdio-space-xs)" }}>
             <WorkbenchActionErrors workbench={workbench} target="command-palette" edge="above" />
-          </Box>
+          </div>
         }
         onActiveEntryChange={(entry) => {
           if (!open || !isThemeView) return;

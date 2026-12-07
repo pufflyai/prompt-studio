@@ -1,4 +1,7 @@
-import { Badge, Box, Button, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
+import { Badge } from "@pstdio/ui-core/components";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import type { WorkbenchPanelRenderInput } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { type KilnObject, type KilnVector, kilnObjects } from "./kiln-data";
@@ -15,27 +18,29 @@ const VectorEditor = (props: {
 }) => {
   const { label, object, property, value } = props;
   return (
-    <Stack gap="xs">
-      <Text textStyle="paragraph/XS/semibold">{label}</Text>
-      <HStack gap="xs">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+      <p className="dashboard-text-caption" style={{ fontWeight: 600 }}>
+        {label}
+      </p>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
         {(["X", "Y", "Z"] as const).map((axis, index) => (
-          <HStack key={axis} flex="1" minW="0" gap="2xs">
+          <div key={axis} className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)", flex: "1", minWidth: 0 }}>
             <Text color={axisColors[axis]} textStyle="paragraph/XS/semibold">
               {axis}
             </Text>
-            <Input
+            <SdkInput
               aria-label={`${object.name} ${label.toLowerCase()} ${axis}`}
               type="number"
-              size="xs"
-              minW="0"
-              value={value[index]}
+              data-size="xs"
+              value={String(value[index])}
               step={property === "rotation" ? 1 : 0.1}
               onChange={(event) => updateKilnVector(object.id, property, index, Number(event.target.value))}
+              style={{ minWidth: 0 }}
             />
-          </HStack>
+          </div>
         ))}
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 
@@ -43,50 +48,75 @@ const SceneOutliner = (props: { input: WorkbenchPanelRenderInput; selectedId: st
   const { input, selectedId } = props;
   const state = useShowcaseStore(kilnStore);
   return (
-    <Stack minH="0" gap="0">
-      <HStack px="sm" py="xs" justify="space-between" borderBottomWidth="1px" borderColor="border.subtle">
-        <HStack gap="xs">
+    <div className="dashboard-stack" style={{ gap: 0, minHeight: 0 }}>
+      <div
+        className="dashboard-row"
+        style={{
+          gap: "var(--ui-spacing)",
+          paddingInline: "var(--pstdio-space-lg)",
+          paddingBlock: "var(--pstdio-space-md)",
+          justifyContent: "space-between",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
           <WorkbenchIcon name="ListTree" />
-          <Text textStyle="label/XS">SCENE COLLECTION</Text>
-        </HStack>
-      </HStack>
-      <Stack p="xs" gap="2xs" overflowY="auto">
-        <HStack ps="xs" color="fg.muted">
+          <p className="dashboard-label-caption">SCENE COLLECTION</p>
+        </div>
+      </div>
+      <div
+        className="dashboard-stack"
+        style={{ gap: "var(--pstdio-space-xs)", padding: "var(--pstdio-space-md)", overflowY: "auto" }}
+      >
+        <div
+          className="dashboard-row"
+          style={{
+            gap: "var(--ui-spacing)",
+            paddingInlineStart: "var(--pstdio-space-md)",
+            color: "var(--ui-muted-foreground)",
+          }}
+        >
           <WorkbenchIcon name="ChevronDown" size={12} />
           <WorkbenchIcon name="Boxes" size={13} />
-          <Text textStyle="paragraph/XS/semibold">Collection</Text>
-        </HStack>
+          <p className="dashboard-text-caption" style={{ fontWeight: 600 }}>
+            Collection
+          </p>
+        </div>
         {kilnObjects.map((object) => {
           const visible = state.objectStates[object.id]?.visible ?? false;
           return (
-            <HStack key={object.id} gap="2xs">
-              <Button
-                flex="1"
-                minW="0"
-                size="xs"
-                ps="lg"
-                variant={selectedId === object.id ? "subtle" : "ghost"}
-                justifyContent="flex-start"
+            <div key={object.id} className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)" }}>
+              <SdkButton
+                data-size="xs"
+                data-variant={selectedId === object.id ? "subtle" : "ghost"}
                 aria-current={selectedId === object.id ? "true" : undefined}
                 onClick={() => input.workbench.pageLocations.updateParams({ selection: object.id })}
+                style={{
+                  flex: "1",
+                  minWidth: 0,
+                  paddingInlineStart: "var(--pstdio-space-2xl)",
+                  justifyContent: "flex-start",
+                }}
               >
                 <WorkbenchIcon name={object.icon} />
-                <Text truncate>{object.name}</Text>
-              </Button>
-              <IconButton
+                <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{object.name}</p>
+              </SdkButton>
+              <SdkButton
                 aria-label={`${visible ? "Hide" : "Show"} ${object.name}`}
                 aria-pressed={!visible}
-                size="2xs"
-                variant="ghost"
+                data-size="xs"
+                data-variant="ghost"
                 onClick={() => toggleKilnVisibility(object.id)}
               >
                 <WorkbenchIcon name={visible ? "Eye" : "EyeOff"} />
-              </IconButton>
-            </HStack>
+              </SdkButton>
+            </div>
           );
         })}
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 
@@ -98,46 +128,71 @@ export const KilnInspector = (props: { input: WorkbenchPanelRenderInput }) => {
   const objectState = state.objectStates[object.id];
 
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg.panel">
-      <Box flexShrink={0} maxH="50%" overflowY="auto" borderBottomWidth="1px" borderColor="border">
+    <div
+      className="dashboard-stack"
+      style={{ gap: 0, height: "100%", minHeight: 0, backgroundColor: "var(--pstdio-editor-background)" }}
+    >
+      <div
+        style={{
+          flexShrink: "0",
+          maxHeight: "50%",
+          overflowY: "auto",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--ui-border)",
+        }}
+      >
         <SceneOutliner input={input} selectedId={selectedId} />
-      </Box>
-      <Stack flex="1" minH="0" overflowY="auto" gap="lg" p="md">
-        <HStack justify="space-between">
-          <HStack minW="0">
-            <Box
-              boxSize="8"
-              borderRadius="md"
-              bg={`${object.tint}.500`}
-              display="grid"
-              placeItems="center"
-              flexShrink={0}
+      </div>
+      <div
+        className="dashboard-stack"
+        style={{
+          gap: "var(--pstdio-space-2xl)",
+          flex: "1",
+          minHeight: 0,
+          overflowY: "auto",
+          padding: "var(--pstdio-space-xl)",
+        }}
+      >
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
+          <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", minWidth: 0 }}>
+            <div
+              style={{
+                width: "calc(var(--ui-spacing) * 8)",
+                height: "calc(var(--ui-spacing) * 8)",
+                borderRadius: "var(--ui-radius)",
+                backgroundColor: `var(--pstdio-swatch-${object.tint})`,
+                display: "grid",
+                placeItems: "center",
+                flexShrink: "0",
+              }}
             >
               <WorkbenchIcon name={object.icon} color="white" />
-            </Box>
-            <Stack minW="0" gap="0">
-              <Text truncate textStyle="paragraph/S/semibold">
+            </div>
+            <div className="dashboard-stack" style={{ gap: 0, minWidth: 0 }}>
+              <p
+                className="dashboard-text-small"
+                style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}
+              >
                 {object.name}
-              </Text>
-              <Text color="fg.muted" textStyle="paragraph/XS/regular">
+              </p>
+              <p className="dashboard-text-caption" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
                 {object.kind}
-              </Text>
-            </Stack>
-          </HStack>
-          <Badge colorPalette={objectState.visible ? "green" : "gray"} variant="subtle">
-            {objectState.visible ? "Visible" : "Hidden"}
-          </Badge>
-        </HStack>
-        <Stack gap="md">
-          <HStack justify="space-between">
-            <HStack gap="xs">
+              </p>
+            </div>
+          </div>
+          <Badge tone={objectState.visible ? "primary" : "neutral"}>{objectState.visible ? "Visible" : "Hidden"}</Badge>
+        </div>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+          <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
+            <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
               <WorkbenchIcon name="Move3d" />
-              <Text textStyle="label/XS">BASE TRANSFORM</Text>
-            </HStack>
-            <IconButton
+              <p className="dashboard-label-caption">BASE TRANSFORM</p>
+            </div>
+            <SdkButton
               aria-label="Reset transform"
-              size="2xs"
-              variant="ghost"
+              data-size="xs"
+              data-variant="ghost"
               onClick={() => {
                 updateKilnVector(object.id, "position", 0, object.position[0]);
                 updateKilnVector(object.id, "position", 1, object.position[1]);
@@ -151,34 +206,54 @@ export const KilnInspector = (props: { input: WorkbenchPanelRenderInput }) => {
               }}
             >
               <WorkbenchIcon name="RotateCcw" />
-            </IconButton>
-          </HStack>
+            </SdkButton>
+          </div>
           <VectorEditor label="Position" object={object} property="position" value={objectState.position} />
           <VectorEditor label="Rotation" object={object} property="rotation" value={objectState.rotation} />
           <VectorEditor label="Scale" object={object} property="scale" value={objectState.scale} />
-        </Stack>
-        <Stack gap="sm" pt="md" borderTopWidth="1px" borderColor="border.subtle">
-          <HStack gap="xs">
+        </div>
+        <div
+          className="dashboard-stack"
+          style={{
+            gap: "var(--pstdio-space-lg)",
+            paddingTop: "var(--pstdio-space-xl)",
+            borderTopWidth: "1px",
+            borderTopStyle: "solid",
+            borderColor: "var(--pstdio-border-subtle)",
+          }}
+        >
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
             <WorkbenchIcon name="Gem" />
-            <Text textStyle="label/XS">MATERIAL</Text>
-          </HStack>
-          <HStack justify="space-between">
-            <Text color="fg.muted" textStyle="paragraph/S/regular">
+            <p className="dashboard-label-caption">MATERIAL</p>
+          </div>
+          <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
+            <p className="dashboard-text-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
               Surface
-            </Text>
-            <HStack gap="xs">
-              <Box boxSize="4" borderRadius="full" bg={`${object.tint}.500`} />
-              <Text textStyle="paragraph/S/semibold">Kiln Clay</Text>
-            </HStack>
-          </HStack>
-          <HStack justify="space-between">
-            <Text color="fg.muted" textStyle="paragraph/S/regular">
+            </p>
+            <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
+              <div
+                style={{
+                  width: "calc(var(--ui-spacing) * 4)",
+                  height: "calc(var(--ui-spacing) * 4)",
+                  borderRadius: "9999px",
+                  backgroundColor: `var(--pstdio-swatch-${object.tint})`,
+                }}
+              />
+              <p className="dashboard-text-small" style={{ fontWeight: 600 }}>
+                Kiln Clay
+              </p>
+            </div>
+          </div>
+          <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
+            <p className="dashboard-text-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
               Roughness
-            </Text>
-            <Text textStyle="paragraph/S/semibold">0.42</Text>
-          </HStack>
-        </Stack>
-      </Stack>
-    </Stack>
+            </p>
+            <p className="dashboard-text-small" style={{ fontWeight: 600 }}>
+              0.42
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };

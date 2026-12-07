@@ -1,4 +1,3 @@
-import { Box, Stack } from "@chakra-ui/react";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
 import { WorkbenchWidgetHost } from "../../../workbench/shell/region/widget-host";
@@ -11,9 +10,9 @@ interface ExtensionSettingsViewsProps {
 export function ExtensionSettingsViews(props: ExtensionSettingsViewsProps) {
   const { input, panels } = props;
   return (
-    <Stack gap="lg">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-2xl)" }}>
       {panels.map((panel) => (
-        <Box key={panel.id} minH="0" display="flex">
+        <div key={panel.id} style={{ minHeight: 0, display: "flex" }}>
           <WorkbenchWidgetHost
             workbench={input.workbench}
             placement={{
@@ -23,8 +22,8 @@ export function ExtensionSettingsViews(props: ExtensionSettingsViewsProps) {
               ownerId: panel.extensionId,
             }}
           />
-        </Box>
+        </div>
       ))}
-    </Stack>
+    </div>
   );
 }

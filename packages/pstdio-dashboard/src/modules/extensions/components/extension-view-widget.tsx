@@ -1,4 +1,3 @@
-import { Box, Center, Text } from "@chakra-ui/react";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
@@ -54,11 +53,14 @@ export const ExtensionViewWidget = (props: { input: WorkbenchPanelRenderInput })
 
   if (!derived) {
     return (
-      <Center h="full" minH="0" p="lg">
-        <Text textStyle="paragraph/S/regular" color="fg.muted">
+      <div
+        className="dashboard-row"
+        style={{ justifyContent: "center", height: "100%", minHeight: 0, padding: "var(--pstdio-space-2xl)" }}
+      >
+        <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
           Extension view is unavailable.
-        </Text>
-      </Center>
+        </p>
+      </div>
     );
   }
 
@@ -70,11 +72,20 @@ export const ExtensionViewWidget = (props: { input: WorkbenchPanelRenderInput })
   const contentHeight = sizesToContentHeight(sizing);
 
   return (
-    <Box position="relative" w={status ? "max-content" : "full"} h={contentHeight ? "auto" : "full"} minH="0">
-      <Box
-        position={status || contentHeight ? "relative" : "absolute"}
-        inset={status || contentHeight ? undefined : "0"}
-        h={contentHeight ? "auto" : "full"}
+    <div
+      style={{
+        position: "relative",
+        width: status ? "max-content" : "100%",
+        height: contentHeight ? "auto" : "100%",
+        minHeight: 0,
+      }}
+    >
+      <div
+        style={{
+          position: status || contentHeight ? "relative" : "absolute",
+          inset: status || contentHeight ? undefined : 0,
+          height: contentHeight ? "auto" : "100%",
+        }}
       >
         <ExtensionWebviewFrame
           key={JSON.stringify([projectId, view.id])}
@@ -96,7 +107,7 @@ export const ExtensionViewWidget = (props: { input: WorkbenchPanelRenderInput })
           slotKind={slotKind}
           workbench={input.workbench}
         />
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 };

@@ -12,6 +12,8 @@ import {
 } from "@pstdio/ui";
 import { createContext, type ReactNode, useContext } from "react";
 
+import { WorkbenchThemeScope } from "./workbench-theme-scope";
+
 interface WorkbenchThemeProviderProps {
   children: ReactNode;
   initialThemePreference?: ThemePreference;
@@ -32,7 +34,9 @@ export const WorkbenchThemeProvider = (props: WorkbenchThemeProviderProps) => {
   if (hasWorkbenchThemeProvider)
     return (
       <ThemePreferenceSurface>
-        <FileIconThemePreferenceSurface>{children}</FileIconThemePreferenceSurface>
+        <FileIconThemePreferenceSurface>
+          <WorkbenchThemeScope>{children}</WorkbenchThemeScope>
+        </FileIconThemePreferenceSurface>
       </ThemePreferenceSurface>
     );
 
@@ -46,7 +50,9 @@ export const WorkbenchThemeProvider = (props: WorkbenchThemeProviderProps) => {
         themePreferences={themePreferences}
       >
         <FileIconThemePreferenceProvider themePreferences={fileIconThemePreferences}>
-          <ChakraProvider value={psTheme}>{children}</ChakraProvider>
+          <ChakraProvider value={psTheme}>
+            <WorkbenchThemeScope>{children}</WorkbenchThemeScope>
+          </ChakraProvider>
         </FileIconThemePreferenceProvider>
       </ThemePreferenceProvider>
     </WorkbenchThemeProviderContext>

@@ -1,4 +1,3 @@
-import { Stack, Text } from "@chakra-ui/react";
 import { createWorkbench } from "../../../model";
 
 export const createPlaceholderWorkbench = () => {
@@ -12,10 +11,21 @@ export const createPlaceholderWorkbench = () => {
         body: {
           kind: "react",
           render: () => (
-            <Stack h="full" align="center" justify="center" gap="xs" bg="bg">
-              <Text textStyle="heading/M/semibold">Nothing is open</Text>
-              <Text color="fg.muted">Open a tool to replace this placeholder.</Text>
-            </Stack>
+            <div
+              className="dashboard-stack"
+              style={{
+                gap: "var(--pstdio-space-md)",
+                height: "100%",
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: "var(--ui-background)",
+              }}
+            >
+              <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+                Nothing is open
+              </p>
+              <p style={{ color: "var(--ui-muted-foreground)" }}>Open a tool to replace this placeholder.</p>
+            </div>
           ),
         },
       });

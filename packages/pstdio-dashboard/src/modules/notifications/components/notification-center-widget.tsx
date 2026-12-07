@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
 import { NotificationCenter, type NotificationCenterAction, type NotificationCenterItem } from "@pstdio/ui";
 import type { Notification, NotificationAction } from "pstdio-api-contracts";
@@ -178,11 +177,11 @@ export const NotificationCenterWidget = (props: NotificationCenterWidgetProps) =
       onDismiss={(item) => void dismissNotification(item)}
       onEscape={close}
       onRunAction={handleRunAction}
-      bodyBefore={<Box position="relative">{errorNotice}</Box>}
+      bodyBefore={<div style={{ position: "relative" }}>{errorNotice}</div>}
       footerStart={
-        <Text textStyle="label/XS" color="fg.muted">
+        <p className="dashboard-label-caption" style={{ color: "var(--ui-muted-foreground)" }}>
           {items.length === 1 ? "1 pending notification" : `${items.length} pending notifications`}
-        </Text>
+        </p>
       }
       emptyLabel="No pending notifications."
       key={dashboardWidgetIds.notificationsModal}

@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { useTranslation } from "react-i18next";
 
@@ -15,8 +14,12 @@ export const ExtensionManagementNotice = (props: ExtensionManagementNoticeProps)
   if (restriction === "policy-unavailable") message = t("projectSettings.extensionsPanel.management.unavailable");
   else if (extension.choiceRestriction) message = t("projectSettings.extensionsPanel.management.required");
   return (
-    <Text textStyle="label/XS" color="fg.muted" data-testid="extension-management-notice">
+    <p
+      data-testid="extension-management-notice"
+      className="dashboard-label-caption"
+      style={{ color: "var(--ui-muted-foreground)" }}
+    >
       {message}
-    </Text>
+    </p>
   );
 };

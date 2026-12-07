@@ -1,5 +1,7 @@
-import { Button, HStack, Stack, Tabs, Text } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import { ListRow } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { FileText, LoaderCircle, MessageCircle, Ticket } from "lucide-react";
 import { useState } from "react";
 import { ResourceActivityDot as ActivityDot } from "./activity-dot";
@@ -28,14 +30,28 @@ export const SharedActivity = () => {
   };
   return (
     <Stack p="md" gap="md" w="3xl">
-      <Text textStyle="heading.sm">Shared resource activity</Text>
-      <HStack gap="sm" flexWrap="wrap">
-        <Button onClick={() => change(active === "note" ? "session" : "note")}>Change inactive resource</Button>
-        <Button onClick={() => change(active)}>Change visible resource</Button>
-        <Button onClick={() => setRunning((value) => !value)}>Toggle execution status</Button>
-      </HStack>
-      <HStack align="stretch" gap="md">
-        <Stack w="xs" flexShrink="0" borderWidth="1px" borderColor="border" borderRadius="md" p="sm">
+      <p className="dashboard-label-title" style={{ fontWeight: 600 }}>
+        Shared resource activity
+      </p>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
+        <SdkButton onClick={() => change(active === "note" ? "session" : "note")}>Change inactive resource</SdkButton>
+        <SdkButton onClick={() => change(active)}>Change visible resource</SdkButton>
+        <SdkButton onClick={() => setRunning((value) => !value)}>Toggle execution status</SdkButton>
+      </div>
+      <div style={{ display: "flex", alignItems: "stretch", gap: "var(--pstdio-space-xl)" }}>
+        <div
+          className="dashboard-stack"
+          style={{
+            gap: "var(--ui-spacing)",
+            width: "var(--pstdio-space-md)",
+            flexShrink: "0",
+            borderWidth: "1px",
+            borderStyle: "solid",
+            borderColor: "var(--ui-border)",
+            borderRadius: "var(--ui-radius)",
+            padding: "var(--pstdio-space-lg)",
+          }}
+        >
           {resources.map(({ id, label, icon: Icon }) => (
             <ListRow
               key={id}
@@ -47,31 +63,35 @@ export const SharedActivity = () => {
               onClick={() => open(id)}
             />
           ))}
-        </Stack>
-        <Tabs.Root value={active} onValueChange={({ value }) => open(value)} flex="1" minW="0">
-          <Tabs.List>
+        </div>
+        <Tabs
+          value={active}
+          onValueChange={(value) => value !== null && open(value)}
+          style={{ flex: "1", minWidth: 0 }}
+        >
+          <TabsList>
             {resources.map(({ id, label }) => (
-              <Tabs.Trigger key={id} value={id}>
+              <TabsTab key={id} value={id}>
                 {id === "session" && running ? <LoaderCircle aria-label="Running" /> : null}
-                <Text>{label}</Text>
+                <p>{label}</p>
                 {unread(id) ? <ActivityDot /> : null}
-              </Tabs.Trigger>
+              </TabsTab>
             ))}
-          </Tabs.List>
+          </TabsList>
           {resources.map(({ id, label, tracked }) => (
-            <Tabs.Content key={id} value={id}>
-              <Stack p="md">
-                <Text>{label}</Text>
-                <Text color="fg.muted">
+            <TabsPanel key={id} value={id} keepMounted>
+              <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-xl)" }}>
+                <p>{label}</p>
+                <p style={{ color: "var(--ui-muted-foreground)" }}>
                   {tracked
                     ? "Viewing acknowledges activity in every presentation."
                     : "This extension has not enabled activity tracking."}
-                </Text>
-              </Stack>
-            </Tabs.Content>
+                </p>
+              </div>
+            </TabsPanel>
           ))}
-        </Tabs.Root>
-      </HStack>
+        </Tabs>
+      </div>
     </Stack>
   );
 };

@@ -1,4 +1,4 @@
-import { type UseMenuReturn, VisuallyHidden } from "@chakra-ui/react";
+import type { UseMenuReturn } from "@chakra-ui/react";
 import { ScopedMenu as Menu, Portal, type ResourceContextAction, ResourceMenuItems, useUiScope } from "@pstdio/ui";
 import { useId, useRef } from "react";
 import type { WorkbenchCore, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../model";
@@ -108,7 +108,9 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
       <Portal>
         <Menu.Positioner>
           <Menu.Content aria-labelledby={labelId}>
-            <VisuallyHidden id={labelId}>{label} context menu</VisuallyHidden>
+            <span id={labelId} className="dashboard-visually-hidden">
+              {label} context menu
+            </span>
             {menu.api.open ? (
               <ResourceMenuItems
                 actions={actions}

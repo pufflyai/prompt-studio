@@ -1,5 +1,5 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage, DeleteConfirmationModal, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useState } from "react";
 import { useActionError } from "@/shared/components/use-action-error";
 import { WorkbenchIcon } from "../../../workbench/shell/shared/icon";
@@ -55,20 +55,28 @@ const LocalProjectDangerZone = (props: ProjectDangerZoneProps) => {
     <>
       <SimpleCard variant="destructive" data-testid="project-danger-zone-card">
         <SimpleCardBody>
-          <HStack gap="md" align="center" justify="space-between" flexWrap="wrap">
-            <Stack gap="xs" flex="1">
-              <Text textStyle="label/M/medium" color="fg.error">
+          <div
+            className="dashboard-row"
+            style={{ gap: "var(--pstdio-space-xl)", justifyContent: "space-between", flexWrap: "wrap" }}
+          >
+            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", flex: "1" }}>
+              <p className="dashboard-label-body" style={{ fontWeight: 500, color: "var(--pstdio-fg-error)" }}>
                 Delete project
-              </Text>
-              <Text textStyle="paragraph/S/regular" color="fg.muted">
+              </p>
+              <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
                 Delete this project and all related data. This action cannot be undone.
-              </Text>
-            </Stack>
-            <Button size="sm" variant="destructive" onClick={handleOpenDelete} disabled={!canDeleteProject}>
+              </p>
+            </div>
+            <SdkButton
+              data-size="sm"
+              data-variant="destructive"
+              onClick={handleOpenDelete}
+              disabled={!canDeleteProject}
+            >
               <WorkbenchIcon name="Trash2" size="1em" />
               Delete project
-            </Button>
-          </HStack>
+            </SdkButton>
+          </div>
         </SimpleCardBody>
       </SimpleCard>
 
@@ -116,26 +124,29 @@ export const ProjectDangerZone = (props: ProjectDangerZoneProps) => {
     );
   if (!id || !project || completedScope === scope)
     return (
-      <Stack gap="md">
-        {id && completedScope === scope && <Text role="status">Cloud project deleted</Text>}
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+        {id && completedScope === scope && <p role="status">Cloud project deleted</p>}
         <LocalProjectDangerZone {...props} />
-      </Stack>
+      </div>
     );
 
   return (
     <SimpleCard variant="destructive" data-testid="project-danger-zone-card">
       <SimpleCardBody>
-        <Stack gap="md">
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
           {entry?.actions.removeLocal && (
-            <HStack gap="md" align="center" justify="space-between" flexWrap="wrap">
-              <Stack gap="xs" flex="1">
-                <Text textStyle="label/M/medium" color="fg.error">
+            <div
+              className="dashboard-row"
+              style={{ gap: "var(--pstdio-space-xl)", justifyContent: "space-between", flexWrap: "wrap" }}
+            >
+              <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", flex: "1" }}>
+                <p className="dashboard-label-body" style={{ fontWeight: 500, color: "var(--pstdio-fg-error)" }}>
                   Delete local version
-                </Text>
-                <Text textStyle="paragraph/S/regular" color="fg.muted">
+                </p>
+                <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
                   Remove downloaded Prompt Studio data from this device. Cloud and other devices keep their copies.
-                </Text>
-              </Stack>
+                </p>
+              </div>
               <LocalProjectRemoval
                 key={scope}
                 id={id}
@@ -144,18 +155,23 @@ export const ProjectDangerZone = (props: ProjectDangerZoneProps) => {
                 login={cloud.login ?? undefined}
                 onRemoved={props.onDeleted}
               />
-            </HStack>
+            </div>
           )}
-          <HStack gap="md" align="center" justify="space-between" flexWrap="wrap">
-            <Stack gap="xs" flex="1">
-              <Text textStyle="label/M/medium" color="fg.error">
+          <div
+            className="dashboard-row"
+            style={{ gap: "var(--pstdio-space-xl)", justifyContent: "space-between", flexWrap: "wrap" }}
+          >
+            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", flex: "1" }}>
+              <p className="dashboard-label-body" style={{ fontWeight: 500, color: "var(--pstdio-fg-error)" }}>
                 Delete cloud project
-              </Text>
-              <Text textStyle="paragraph/S/regular" color="fg.muted">
+              </p>
+              <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
                 Permanently remove Cloud data and history. Downloaded copies stay as local projects.
-              </Text>
-              {entry && !entry.online && <Text color="fg.muted">Connect to Cloud to delete this project.</Text>}
-            </Stack>
+              </p>
+              {entry && !entry.online && (
+                <p style={{ color: "var(--ui-muted-foreground)" }}>Connect to Cloud to delete this project.</p>
+              )}
+            </div>
             <CloudProjectDeletionAction
               key={scope}
               id={id}
@@ -167,8 +183,8 @@ export const ProjectDangerZone = (props: ProjectDangerZoneProps) => {
               onSubmitted={() => account && setObserved({ scope, name: project.name })}
               onCompleted={() => setCompletedScope(scope)}
             />
-          </HStack>
-        </Stack>
+          </div>
+        </div>
       </SimpleCardBody>
     </SimpleCard>
   );

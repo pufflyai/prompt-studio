@@ -1,5 +1,6 @@
-import { Button, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useId, useState } from "react";
 import { createWorkbench, resourceContextMenuPath } from "../../model";
 import { PaletteParamsDialog } from "../command-palette/palette-params-dialog";
@@ -62,12 +63,12 @@ const NoteTabActions = () => {
     return instance;
   });
   return (
-    <Stack>
-      <Button id={triggerId} onClick={(event) => show(event.currentTarget)} onContextMenu={onContextMenu}>
+    <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)" }}>
+      <SdkButton id={triggerId} onClick={(event) => show(event.currentTarget)} onContextMenu={onContextMenu}>
         Note actions
-      </Button>
-      <Text>{result}</Text>
-      <Input aria-label="Draft outside the menu" placeholder="Keep focus here when dismissing the menu" />
+      </SdkButton>
+      <p>{result}</p>
+      <SdkInput aria-label="Draft outside the menu" placeholder="Keep focus here when dismissing the menu" />
       <RegionTabMenu
         menu={menu}
         label="Note"
@@ -80,7 +81,7 @@ const NoteTabActions = () => {
         groups={[]}
       />
       <PaletteParamsDialog workbench={workbench} />
-    </Stack>
+    </div>
   );
 };
 const meta = {

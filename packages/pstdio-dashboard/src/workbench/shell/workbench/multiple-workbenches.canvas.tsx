@@ -1,4 +1,4 @@
-import { Box, Button, ChakraProvider, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { ChakraProvider } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import {
   ScopedDialog as Dialog,
@@ -12,6 +12,8 @@ import {
 } from "@pstdio/ui";
 import { ColorInput } from "@pstdio/ui/param-editor";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useEffect, useState } from "react";
 import { createWorkbench, createWorkbenchStore, type WorkbenchCore } from "../../model";
 import { createLocalStorageWorkbenchPersistence } from "../../persistence/local-storage-persistence";
@@ -30,27 +32,27 @@ const Editor = (props: {
   const [dialogOpen, setDialogOpen] = useState(false);
   const count = useWorkbenchStore(calls, (state) => state.count);
   return (
-    <Stack p="md" gap="sm">
-      <Text>{name}</Text>
-      <Text>
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-xl)" }}>
+      <p>{name}</p>
+      <p>
         {name} icons: {fileIconThemePreference}
-      </Text>
-      <Button size="sm" onClick={() => setFileIconThemePreference("icons.two")}>
+      </p>
+      <SdkButton data-size="sm" onClick={() => setFileIconThemePreference("icons.two")}>
         {name} choose icons
-      </Button>
-      <Input aria-label={`${name} draft`} value={draft} onChange={(event) => setDraft(event.target.value)} />
+      </SdkButton>
+      <SdkInput aria-label={`${name} draft`} value={draft} onChange={(event) => setDraft(event.target.value)} />
       <ColorInput id="color" name={`${name} color`} defaultValue="#ff0000" description="" onChange={() => {}} />
       {richText ? (
-        <Box role="group" aria-label={`${name} rich text`} minH="xs">
+        <fieldset aria-label={`${name} rich text`} style={{ minHeight: "var(--pstdio-space-md)" }}>
           <MarkdownEditor defaultState="" isEditable fullWidth scrollable={false} />
-        </Box>
+        </fieldset>
       ) : null}
-      <Text role="status">
+      <p role="status">
         {name} shortcut calls: {count}
-      </Text>
+      </p>
       <Menu.Root closeOnSelect={false}>
         <Menu.Trigger asChild>
-          <Button size="sm">{name} menu</Button>
+          <SdkButton data-size="sm">{name} menu</SdkButton>
         </Menu.Trigger>
         <Portal>
           <Menu.Positioner>
@@ -63,22 +65,22 @@ const Editor = (props: {
       <UiScopeActivity active>
         <Popover.Root>
           <Popover.Trigger asChild>
-            <Button size="sm">{name} popover</Button>
+            <SdkButton data-size="sm">{name} popover</SdkButton>
           </Popover.Trigger>
           <Portal>
             <Popover.Positioner>
               <Popover.Content aria-label={`${name} popover`}>
                 <Popover.Body>
-                  <Input aria-label={`${name} popover draft`} />
+                  <SdkInput aria-label={`${name} popover draft`} />
                 </Popover.Body>
               </Popover.Content>
             </Popover.Positioner>
           </Portal>
         </Popover.Root>
       </UiScopeActivity>
-      <Button size="sm" onClick={() => setDialogOpen(true)}>
+      <SdkButton data-size="sm" onClick={() => setDialogOpen(true)}>
         {name} dialog
-      </Button>
+      </SdkButton>
       <Dialog.Root open={dialogOpen} onOpenChange={(details) => setDialogOpen(details.open)}>
         <Portal>
           <Dialog.Backdrop />
@@ -88,18 +90,18 @@ const Editor = (props: {
                 <Dialog.Title>{name} dialog</Dialog.Title>
               </Dialog.Header>
               <Dialog.Body>
-                <Input aria-label={`${name} dialog draft`} />
+                <SdkInput aria-label={`${name} dialog draft`} />
               </Dialog.Body>
               <Dialog.Footer>
-                <Button size="sm" onClick={() => setDialogOpen(false)}>
+                <SdkButton data-size="sm" onClick={() => setDialogOpen(false)}>
                   Close dialog
-                </Button>
+                </SdkButton>
               </Dialog.Footer>
             </Dialog.Content>
           </Dialog.Positioner>
         </Portal>
       </Dialog.Root>
-    </Stack>
+    </div>
   );
 };
 
@@ -189,15 +191,15 @@ const MultipleWorkbenches = (props: { richText?: boolean; height?: "full" | "100
   };
   return (
     <ChakraProvider value={psTheme}>
-      <Stack h={props.height ?? "100dvh"} gap="0">
-        <HStack p="sm">
+      <div className="dashboard-stack" style={{ gap: 0, height: props.height ?? "100dvh" }}>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-lg)" }}>
           {workbenches.map((workbench, index) => (
-            <Button key={index} size="sm" onClick={() => select(workbench)}>
+            <SdkButton key={index} data-size="sm" onClick={() => select(workbench)}>
               Select {index ? "B" : "A"}
-            </Button>
+            </SdkButton>
           ))}
-          <Button
-            size="sm"
+          <SdkButton
+            data-size="sm"
             onClick={() =>
               workbenches[0]?.notifications.show({
                 id: "same-error",
@@ -208,14 +210,14 @@ const MultipleWorkbenches = (props: { richText?: boolean; height?: "full" | "100
             }
           >
             Report A error
-          </Button>
-        </HStack>
-        <Box flex="1" minH="0">
+          </SdkButton>
+        </div>
+        <div style={{ flex: "1", minHeight: 0 }}>
           {workbenches.map((workbench, index) => (
             <Workbench key={index} workbench={workbench} />
           ))}
-        </Box>
-      </Stack>
+        </div>
+      </div>
     </ChakraProvider>
   );
 };
@@ -257,7 +259,7 @@ export const RichTextEditors: Story = {
 
 const ThemeControls = () => {
   const { themePreference, toggleThemePreference } = useThemePreference();
-  return <Button onClick={toggleThemePreference}>Outer theme: {themePreference}</Button>;
+  return <SdkButton onClick={toggleThemePreference}>Outer theme: {themePreference}</SdkButton>;
 };
 
 const InheritedThemeExample = () => {
@@ -265,15 +267,15 @@ const InheritedThemeExample = () => {
   const [storage] = useState(createExampleStorage);
   return (
     <WorkbenchThemeProvider themeStorage={storage}>
-      <Stack h="100dvh" gap="0">
-        <HStack flexShrink="0">
+      <div className="dashboard-stack" style={{ gap: 0, height: "100dvh" }}>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", flexShrink: "0" }}>
           <ThemeControls />
-          <Button onClick={() => setGeneration(generation + 1)}>Remount workbenches</Button>
-        </HStack>
-        <Box flex="1" minH="0">
+          <SdkButton onClick={() => setGeneration(generation + 1)}>Remount workbenches</SdkButton>
+        </div>
+        <div style={{ flex: "1", minHeight: 0 }}>
           <MultipleWorkbenches key={generation} height="full" />
-        </Box>
-      </Stack>
+        </div>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

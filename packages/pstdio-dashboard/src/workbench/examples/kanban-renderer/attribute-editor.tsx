@@ -1,4 +1,3 @@
-import { Badge, Box, Button, HStack, Icon, IconButton, Input, Stack, Text } from "@chakra-ui/react";
 import { ScopedMenu as Menu, Portal, ScrollArea, Switch } from "@pstdio/ui";
 import type {
   AttributeDescriptor,
@@ -8,6 +7,9 @@ import type {
   EnumOptions,
 } from "@pstdio/ui/kanban-renderer";
 import { isEnumOptionsSource } from "@pstdio/ui/kanban-renderer";
+import { Badge } from "@pstdio/ui-core/components";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { Circle, Plus, Trash2 } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { storySchemaStore } from "./mock-data";
@@ -70,19 +72,39 @@ const ColorPicker = (props: ColorPickerProps) => {
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <IconButton aria-label="Pick color" variant="ghost" size="2xs">
-          <Icon as={Circle} boxSize="14px" fill={`${color}.500`} color={`${color}.500`} />
-        </IconButton>
+        <SdkButton aria-label="Pick color" data-variant="ghost" data-size="xs">
+          <Circle
+            aria-hidden="true"
+            style={{
+              width: "14px",
+              height: "14px",
+              flexShrink: 0,
+              color: `var(--pstdio-swatch-${color})`,
+              fill: `var(--pstdio-swatch-${color})`,
+            }}
+          />
+        </SdkButton>
       </Menu.Trigger>
       <Portal>
         <Menu.Positioner>
           <Menu.Content minW="140px" bg="bg">
             {COLOR_PALETTE.map((entry) => (
               <Menu.Item key={entry} value={entry} onClick={() => props.onChange(entry)}>
-                <HStack gap="xs">
-                  <Icon as={Circle} boxSize="14px" fill={`${entry}.500`} color={`${entry}.500`} />
-                  <Text textStyle="label/S/regular">{entry}</Text>
-                </HStack>
+                <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
+                  <Circle
+                    aria-hidden="true"
+                    style={{
+                      width: "14px",
+                      height: "14px",
+                      flexShrink: 0,
+                      color: `var(--pstdio-swatch-${entry})`,
+                      fill: `var(--pstdio-swatch-${entry})`,
+                    }}
+                  />
+                  <p className="dashboard-label-small" style={{ fontWeight: 400 }}>
+                    {entry}
+                  </p>
+                </div>
               </Menu.Item>
             ))}
           </Menu.Content>
@@ -103,16 +125,18 @@ const KindMenu = (props: KindMenuProps) => {
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <Button size="xs" variant="outline">
+        <SdkButton data-size="xs" data-variant="outline">
           {current?.label ?? props.value}
-        </Button>
+        </SdkButton>
       </Menu.Trigger>
       <Portal>
         <Menu.Positioner>
           <Menu.Content minW="180px" bg="bg">
             {KIND_OPTIONS.map((option) => (
               <Menu.Item key={option.value} value={option.value} onClick={() => props.onChange(option.value)}>
-                <Text textStyle="label/S/regular">{option.label}</Text>
+                <p className="dashboard-label-small" style={{ fontWeight: 400 }}>
+                  {option.label}
+                </p>
               </Menu.Item>
             ))}
           </Menu.Content>
@@ -145,42 +169,48 @@ const EnumOptionsEditor = (props: EnumOptionsEditorProps) => {
   };
 
   return (
-    <Stack gap="2xs">
-      <HStack justifyContent="space-between">
-        <Text textStyle="label/XS/medium" color="fg.muted">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
+        <p className="dashboard-label-caption" style={{ fontWeight: 500, color: "var(--ui-muted-foreground)" }}>
           Options
-        </Text>
-        <Button size="2xs" variant="ghost" onClick={add}>
-          <Icon as={Plus} boxSize="12px" />
+        </p>
+        <SdkButton data-size="xs" data-variant="ghost" onClick={add}>
+          <Plus aria-hidden="true" style={{ width: "12px", height: "12px", flexShrink: 0 }} />
           Add option
-        </Button>
-      </HStack>
+        </SdkButton>
+      </div>
       {options.length === 0 ? (
-        <Text textStyle="label/XS/regular" color="fg.muted">
+        <p className="dashboard-label-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
           No options. Add one above.
-        </Text>
+        </p>
       ) : null}
       {options.map((option, index) => (
-        <HStack key={index} gap="2xs">
+        <div key={index} className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)" }}>
           <ColorPicker value={option.color} onChange={(color) => update(index, { color })} />
-          <Input
-            size="xs"
+          <SdkInput
+            data-size="xs"
             placeholder="Label"
             value={option.label}
             onChange={(event) => update(index, { label: event.currentTarget.value })}
           />
-          <Input
-            size="xs"
+          <SdkInput
+            data-size="xs"
             placeholder="value"
             value={option.value}
             onChange={(event) => update(index, { value: event.currentTarget.value })}
           />
-          <IconButton aria-label="Remove option" variant="destructive-ghost" size="xs" onClick={() => remove(index)}>
-            <Icon as={Trash2} boxSize="14px" />
-          </IconButton>
-        </HStack>
+          <SdkButton
+            aria-label="Remove option"
+            data-variant="ghost"
+            data-size="xs"
+            onClick={() => remove(index)}
+            style={{ color: "var(--ui-destructive)" }}
+          >
+            <Trash2 aria-hidden="true" style={{ width: "14px", height: "14px", flexShrink: 0 }} />
+          </SdkButton>
+        </div>
       ))}
-    </Stack>
+    </div>
   );
 };
 
@@ -210,43 +240,59 @@ const AttributeRow = (props: AttributeRowProps) => {
     isEnum && isEnumOptionsSource((attribute.type as Extract<AttributeType, { kind: "enum" | "enum-multi" }>).options);
 
   return (
-    <Stack gap="xs" p="sm" borderWidth="1px" borderRadius="sm" bg="bg.subtle">
-      <HStack gap="xs" align="center">
-        <Input
-          size="sm"
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: "var(--pstdio-space-md)",
+        padding: "var(--pstdio-space-lg)",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderRadius: "var(--ui-radius)",
+        backgroundColor: "var(--pstdio-surface-subtle)",
+      }}
+    >
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
+        <SdkInput
+          data-size="sm"
           placeholder="Label"
           value={attribute.label}
           onChange={(event) => onChange({ ...attribute, label: event.currentTarget.value })}
         />
-        <Input
-          size="sm"
+        <SdkInput
+          data-size="sm"
           placeholder="id"
           value={attribute.id}
           onChange={(event) => onChange({ ...attribute, id: event.currentTarget.value })}
         />
         <KindMenu value={attribute.type.kind} onChange={setKind} />
-        <IconButton aria-label="Remove attribute" variant="destructive-ghost" size="sm" onClick={onRemove}>
-          <Icon as={Trash2} boxSize="14px" />
-        </IconButton>
-      </HStack>
+        <SdkButton
+          aria-label="Remove attribute"
+          data-variant="ghost"
+          data-size="sm"
+          onClick={onRemove}
+          style={{ color: "var(--ui-destructive)" }}
+        >
+          <Trash2 aria-hidden="true" style={{ width: "14px", height: "14px", flexShrink: 0 }} />
+        </SdkButton>
+      </div>
 
-      <HStack gap="md" flexWrap="wrap">
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xl)", flexWrap: "wrap" }}>
         {TOGGLE_FIELDS.map((field) => (
-          <HStack key={field.id} gap="2xs">
+          <div key={field.id} className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)" }}>
             <Switch
               size="sm"
               checked={Boolean(attribute[field.id])}
               onCheckedChange={(details) => onChange({ ...attribute, [field.id]: details.checked })}
             />
-            <Text textStyle="label/XS/regular" color="fg.muted">
+            <p className="dashboard-label-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
               {field.label}
-            </Text>
-          </HStack>
+            </p>
+          </div>
         ))}
-      </HStack>
+      </div>
 
       {isEnum && sourceBacked ? (
-        <Badge variant="subtle" colorPalette="purple" alignSelf="flex-start">
+        <Badge tone="primary" style={{ alignSelf: "flex-start" }}>
           Options come from a live source
         </Badge>
       ) : null}
@@ -256,7 +302,7 @@ const AttributeRow = (props: AttributeRowProps) => {
           onChange={setOptions}
         />
       ) : null}
-    </Stack>
+    </div>
   );
 };
 
@@ -293,31 +339,41 @@ export const AttributeEditor = () => {
 
   return (
     <ScrollArea maxH="80vh" contentProps={{ p: "md", display: "flex", flexDirection: "column", gap: "sm" }}>
-      <HStack justifyContent="space-between">
-        <Stack gap="0">
-          <Text textStyle="heading/S/medium">Configure attributes</Text>
-          <Text textStyle="label/XS/regular" color="fg.muted">
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
+        <div className="dashboard-stack" style={{ gap: 0 }}>
+          <p className="dashboard-label-subtitle" style={{ fontWeight: 500 }}>
+            Configure attributes
+          </p>
+          <p className="dashboard-label-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
             Add, rename, change kinds, edit enum options. Everything is editable — including removing every attribute.
-          </Text>
-        </Stack>
-        <HStack gap="2xs">
-          <Button size="sm" variant="ghost" onClick={reset}>
+          </p>
+        </div>
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)" }}>
+          <SdkButton data-size="sm" data-variant="ghost" onClick={reset}>
             Clear all
-          </Button>
-          <Button size="sm" variant="outline" onClick={addAttribute}>
-            <Icon as={Plus} boxSize="14px" />
+          </SdkButton>
+          <SdkButton data-size="sm" data-variant="outline" onClick={addAttribute}>
+            <Plus aria-hidden="true" style={{ width: "14px", height: "14px", flexShrink: 0 }} />
             Add attribute
-          </Button>
-        </HStack>
-      </HStack>
+          </SdkButton>
+        </div>
+      </div>
       {attributes.length === 0 ? (
-        <Box borderWidth="1px" borderRadius="sm" p="md" textAlign="center">
-          <Text textStyle="label/S/regular" color="fg.muted">
+        <div
+          style={{
+            borderWidth: "1px",
+            borderStyle: "solid",
+            borderRadius: "var(--ui-radius)",
+            padding: "var(--pstdio-space-xl)",
+            textAlign: "center",
+          }}
+        >
+          <p className="dashboard-label-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
             No attributes defined. The renderer will fall back to title-only cards.
-          </Text>
-        </Box>
+          </p>
+        </div>
       ) : null}
-      <Stack gap="sm">
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
         {attributes.map((attribute, index) => {
           const slug = slugify(attribute.label);
           const handleChange = (next: AttributeDescriptor) => {
@@ -336,7 +392,7 @@ export const AttributeEditor = () => {
             />
           );
         })}
-      </Stack>
+      </div>
     </ScrollArea>
   );
 };

@@ -1,4 +1,4 @@
-import { Button, Dialog, HStack, Stack, Text } from "@chakra-ui/react";
+import { Dialog } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { WorkspaceProviderDescriptor } from "@pstdio/sdk/api";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@pstdio/ui/chat-ui";
 import { HarnessModelMenu } from "@pstdio/ui/param-editor";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { ExtensionIcon } from "@/shared/components/extension-icon";
@@ -77,7 +78,7 @@ const WorkspaceParamPreview = (props: WorkspaceParamPreviewProps) => {
               <Dialog.Title>Run attempt</Dialog.Title>
             </Dialog.Header>
             <Dialog.Body>
-              <Stack gap="sm">
+              <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
                 <WorkspaceParamField
                   workbench={workbench}
                   entry={entry}
@@ -86,10 +87,14 @@ const WorkspaceParamPreview = (props: WorkspaceParamPreviewProps) => {
                   onChange={setValue}
                   onUpdateValue={setValue}
                 />
-                <Text data-testid="workspace-param-value" textStyle="paragraph/XS/regular" color="fg.muted">
+                <p
+                  data-testid="workspace-param-value"
+                  className="dashboard-text-caption"
+                  style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}
+                >
                   {String(value)}
-                </Text>
-              </Stack>
+                </p>
+              </div>
             </Dialog.Body>
           </Dialog.Content>
         </Dialog.Positioner>
@@ -126,12 +131,12 @@ export const ComposerWorkspace = () => {
   const [saved, setSaved] = useState(false);
   return (
     <QueryClientProvider client={queryClient}>
-      <Stack gap="0">
+      <div className="dashboard-stack" style={{ gap: 0 }}>
         <ChatWorkspaceHub
           additions={0}
           deletions={0}
           workspaceControl={
-            <HStack gap="2xs">
+            <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)" }}>
               <ChatDeviceMenu devices={[{ id: "", name: "This device", current: true }]} selectedDeviceId="" />
               <ChatWorkspaceMenu
                 workspaces={[
@@ -144,12 +149,12 @@ export const ComposerWorkspace = () => {
                 isDisabled={saved}
                 onOpenWorkspace={saved ? () => {} : undefined}
               />
-            </HStack>
+            </div>
           }
         />
-        <Button size="xs" onClick={() => setSaved(true)}>
+        <SdkButton data-size="xs" onClick={() => setSaved(true)}>
           View saved session
-        </Button>
+        </SdkButton>
         <ChatInput
           defaultState={createSerializedPromptState("Keep this draft")}
           actions={
@@ -164,7 +169,7 @@ export const ComposerWorkspace = () => {
             />
           }
         />
-      </Stack>
+      </div>
     </QueryClientProvider>
   );
 };

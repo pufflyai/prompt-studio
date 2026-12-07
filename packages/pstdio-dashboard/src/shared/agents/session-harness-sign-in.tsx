@@ -1,5 +1,5 @@
-import { Button, Icon } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { LogIn } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -15,11 +15,11 @@ export const SessionHarnessSignIn = (props: SessionHarnessSignInProps) => {
     <EmptyState
       title={t("harnessAccount.loginTitle", { name })}
       description={t("harnessAccount.requiredDescription")}
-      icon={<Icon as={LogIn} boxSize="12" />}
+      icon={<LogIn aria-hidden="true" style={{ width: 48, height: 48, flexShrink: 0 }} />}
     >
-      <Button size="sm" variant="outline" onClick={onLogin}>
+      <SdkButton data-size="sm" data-variant="outline" onClick={onLogin}>
         {t("harnessAccount.login")}
-      </Button>
+      </SdkButton>
     </EmptyState>
   );
 };

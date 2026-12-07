@@ -1,6 +1,7 @@
-import { Button, HStack, Spinner, Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useSyncExternalStore } from "react";
+import { Spinner } from "../../../shared/components/spinner";
 import { extensionCommandOperation } from "../../extension-host/host/workbench-command-operation";
 import type { WorkbenchCore } from "../../model";
 import type {
@@ -54,10 +55,12 @@ export const useOperationActivity = (workbench: WorkbenchCore) => {
 };
 
 export const OperationProgressIndicator = ({ title }: { title: string }) => (
-  <HStack gap="xs" role="status">
-    <Spinner size="xs" />
-    <Text textStyle="label/XS/medium">{title}</Text>
-  </HStack>
+  <div role="status" className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
+    <Spinner style={{ fontSize: 12 }} />
+    <p className="dashboard-label-caption" style={{ fontWeight: 500 }}>
+      {title}
+    </p>
+  </div>
 );
 
 const RecoverySourceButton = (props: {
@@ -66,15 +69,15 @@ const RecoverySourceButton = (props: {
   isCurrent: () => boolean;
   onError: (error: unknown) => void;
 }) => (
-  <Button
-    size="2xs"
+  <SdkButton
+    data-size="xs"
     onClick={() => {
       if (props.isCurrent())
         void props.workbench.commands.executeCommand(props.command.id, props.command.args).catch(props.onError);
     }}
   >
     {props.command.label ?? "Return to source"}
-  </Button>
+  </SdkButton>
 );
 
 export const OperationRecoveryItem = (props: { workbench: WorkbenchCore; entry: OperationRecovery }) => {
@@ -122,8 +125,8 @@ export const OperationRecoveryItem = (props: { workbench: WorkbenchCore; entry: 
       onClose={entry.dismissed ? undefined : () => dismissVisibleRecovery(workbench, id)}
       closeLabel={`Dismiss alert for ${entry.title}`}
     >
-      <Text>{recoveryMessage(entry)}</Text>
-      <HStack gap="xs" wrap="wrap">
+      <p>{recoveryMessage(entry)}</p>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
         {sourceCommand && sourceIsCurrent ? (
           <RecoverySourceButton
             workbench={workbench}
@@ -133,8 +136,8 @@ export const OperationRecoveryItem = (props: { workbench: WorkbenchCore; entry: 
           />
         ) : null}
         {canInspect && (
-          <Button
-            size="2xs"
+          <SdkButton
+            data-size="xs"
             onClick={() => {
               if (!sourceIsStillCurrent()) return;
               workbench.commandPalette.open({
@@ -144,22 +147,22 @@ export const OperationRecoveryItem = (props: { workbench: WorkbenchCore; entry: 
             }}
           >
             Inspect resources
-          </Button>
+          </SdkButton>
         )}
         {entry.canCheck && sourceIsCurrent ? (
-          <Button
-            size="2xs"
+          <SdkButton
+            data-size="xs"
             onClick={() => {
               if (sourceIsStillCurrent()) void operations.check(id);
             }}
           >
             Check again
-          </Button>
+          </SdkButton>
         ) : null}
         {draft !== undefined ? (
           <>
-            <Button
-              size="2xs"
+            <SdkButton
+              data-size="xs"
               onClick={() => {
                 void Promise.resolve()
                   .then(() => {
@@ -171,23 +174,23 @@ export const OperationRecoveryItem = (props: { workbench: WorkbenchCore; entry: 
               }}
             >
               {entry.domain === extensionCommandOperation ? "Copy action details" : "Copy draft"}
-            </Button>
-            <Button size="2xs" variant="destructive" onClick={discard}>
+            </SdkButton>
+            <SdkButton data-size="xs" data-variant="destructive" onClick={discard}>
               Discard draft
-            </Button>
+            </SdkButton>
           </>
         ) : null}
         {entry.files?.map((file, index) => (
-          <Button key={`${file.name}.${index}`} size="2xs" onClick={() => download(file)}>
+          <SdkButton key={`${file.name}.${index}`} data-size="xs" onClick={() => download(file)}>
             Download {file.name}
-          </Button>
+          </SdkButton>
         ))}
         {draft === undefined && (entry.retired || status === "rejected") ? (
-          <Button size="2xs" onClick={discard}>
+          <SdkButton data-size="xs" onClick={discard}>
             Clear
-          </Button>
+          </SdkButton>
         ) : null}
-      </HStack>
+      </div>
       <WorkbenchActionErrors workbench={workbench} target={target} anchored={false} />
     </AlertMessage>
   );

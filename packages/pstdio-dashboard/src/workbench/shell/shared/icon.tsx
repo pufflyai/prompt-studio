@@ -1,19 +1,35 @@
-import { Icon, type IconProps } from "@chakra-ui/react";
 import { resolveIconComponent } from "@pstdio/ui";
+import type { AriaAttributes, CSSProperties } from "react";
 
-export interface WorkbenchIconProps extends Omit<IconProps, "as" | "size"> {
+export interface WorkbenchIconProps extends AriaAttributes {
   name?: string;
   size?: number | string;
+  color?: string;
+  className?: string;
+  style?: CSSProperties;
+  role?: string;
 }
 
-export const WorkbenchIcon = (props: WorkbenchIconProps) => {
-  const { name, size = 14, ...rest } = props;
-  if (!name) return null;
+const colors: Record<string, string> = {
+  fg: "var(--ui-foreground)",
+  "fg.muted": "var(--ui-muted-foreground)",
+  "fg.subtle": "var(--pstdio-fg-disabled)",
+  "fg.button.primary.default": "var(--ui-primary-foreground)",
+  "fg.success": "var(--pstdio-fg-success)",
+  "fg.warning": "var(--pstdio-fg-warning)",
+  "fg.error": "var(--pstdio-fg-error)",
+  "fg.info": "var(--pstdio-fg-info)",
+};
 
-  const IconComponent = resolveIconComponent(name);
-  if (!IconComponent) return null;
-
+export const WorkbenchIcon = ({ name, size = 14, color, style, ...props }: WorkbenchIconProps) => {
+  const Glyph = name && resolveIconComponent(name);
+  if (!Glyph) return null;
   return (
-    <Icon as={IconComponent} boxSize={typeof size === "number" ? `${size}px` : size} aria-hidden="true" {...rest} />
+    <Glyph
+      aria-hidden="true"
+      data-workbench-icon=""
+      {...props}
+      style={{ width: size, height: size, flexShrink: 0, color: color && (colors[color] ?? color), ...style }}
+    />
   );
 };

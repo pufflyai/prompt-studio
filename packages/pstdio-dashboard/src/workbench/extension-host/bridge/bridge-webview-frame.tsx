@@ -1,4 +1,3 @@
-import { Box, Center, Stack, Text } from "@chakra-ui/react";
 import type { WebviewHostProps } from "@pstdio/sdk/extensions";
 import { useUiScope } from "@pstdio/ui";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
@@ -35,25 +34,39 @@ export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
   const diagnostics = createWebviewDiagnostics(view);
 
   return (
-    <Box
-      position="relative"
-      width={props.sizing === "content-width" ? "max-content" : "full"}
-      height={sizesToContentHeight(props.sizing) ? "auto" : "full"}
-      minH="0"
-      display="flex"
-      flexDirection="column"
+    <div
+      className="dashboard-stack"
+      style={{
+        position: "relative",
+        width: props.sizing === "content-width" ? "max-content" : "100%",
+        height: sizesToContentHeight(props.sizing) ? "auto" : "100%",
+        minHeight: 0,
+      }}
     >
       {error ? (
-        <Center position="absolute" inset="0" px="md" zIndex={1} bg="bg">
-          <Stack gap="xs" maxW="md" textAlign="center">
-            <Text textStyle="paragraph/S/medium" color="fg.error">
+        <div
+          className="dashboard-row"
+          style={{
+            justifyContent: "center",
+            position: "absolute",
+            inset: 0,
+            paddingInline: "var(--pstdio-space-xl)",
+            zIndex: "1",
+            backgroundColor: "var(--ui-background)",
+          }}
+        >
+          <div
+            className="dashboard-stack"
+            style={{ gap: "var(--pstdio-space-md)", maxWidth: "var(--pstdio-space-xl)", textAlign: "center" }}
+          >
+            <p className="dashboard-text-small" style={{ fontWeight: 500, color: "var(--pstdio-fg-error)" }}>
               Extension view failed to load.
-            </Text>
-            <Text textStyle="paragraph/XS/regular" color="fg.muted">
+            </p>
+            <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
               {error}
-            </Text>
-          </Stack>
-        </Center>
+            </p>
+          </div>
+        </div>
       ) : null}
       <ExtensionFrame
         view={view}
@@ -77,6 +90,6 @@ export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
           setError(nextError.message);
         }}
       />
-    </Box>
+    </div>
   );
 };

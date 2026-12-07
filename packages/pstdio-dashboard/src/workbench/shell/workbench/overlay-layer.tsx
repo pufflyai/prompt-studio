@@ -1,5 +1,6 @@
-import { Center, CloseButton } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal, ScrollArea } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getWorkbenchRenderers, type WorkbenchCore, type WorkbenchWidgetPlacement } from "../../model";
@@ -128,9 +129,19 @@ export const resolvePageDialogLayout = (pageDialog: boolean, bodyKind?: string) 
 };
 
 const WorkbenchOverlayFallback = (props: { label: string }) => (
-  <Center h="full" w="full" color="fg.muted" p="md" aria-label={props.label}>
+  <section
+    aria-label={props.label}
+    className="dashboard-row"
+    style={{
+      justifyContent: "center",
+      height: "100%",
+      width: "100%",
+      color: "var(--ui-muted-foreground)",
+      padding: "var(--pstdio-space-xl)",
+    }}
+  >
     <WorkbenchIcon name="circle-alert" size={20} />
-  </Center>
+  </section>
 );
 
 interface PageDialogBodyProps {
@@ -154,7 +165,9 @@ const PageDialogHeader = ({ title, closable }: { title: string; closable: boolea
     <Dialog.Title>{title}</Dialog.Title>
     {closable ? (
       <Dialog.CloseTrigger asChild>
-        <CloseButton size="sm" aria-label={`Close ${title}`} />
+        <SdkButton aria-label={`Close ${title}`} data-variant="ghost" data-size="xs">
+          <X aria-hidden="true" size={14} />
+        </SdkButton>
       </Dialog.CloseTrigger>
     ) : null}
   </Dialog.Header>
@@ -286,7 +299,14 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
             )}
             {canCloseOverlay && !pageHeader && showHeader !== false ? (
               <Dialog.CloseTrigger asChild>
-                <CloseButton position="absolute" top="2" right="2" size="sm" aria-label={`Close ${closeLabel}`} />
+                <SdkButton
+                  aria-label={`Close ${closeLabel}`}
+                  data-variant="ghost"
+                  data-size="xs"
+                  style={{ position: "absolute", top: "var(--pstdio-space-md)", right: "var(--pstdio-space-md)" }}
+                >
+                  <X aria-hidden="true" size={14} />
+                </SdkButton>
               </Dialog.CloseTrigger>
             ) : null}
           </Dialog.Content>

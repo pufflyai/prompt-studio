@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { WorkspaceProviderDescriptor } from "@pstdio/sdk/api";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
@@ -46,15 +45,19 @@ export const WorkspaceParamField = (props: WorkspaceParamFieldProps) => {
   // A refetch failure keeps the last known providers on screen.
   if (query.error && !query.data) {
     return (
-      <Text role="alert" color="fg.error">
+      <p role="alert" style={{ color: "var(--pstdio-fg-error)" }}>
         {query.error.message}
-      </Text>
+      </p>
     );
   }
-  if (query.isPending) return <Text color="fg.muted">Loading workspace types...</Text>;
+  if (query.isPending) return <p style={{ color: "var(--ui-muted-foreground)" }}>Loading workspace types...</p>;
   const selected = provider ?? fallback;
   if (!selected) {
-    return <Text color="fg.muted">This project has no workspace type that can run this command.</Text>;
+    return (
+      <p style={{ color: "var(--ui-muted-foreground)" }}>
+        This project has no workspace type that can run this command.
+      </p>
+    );
   }
 
   const values = provider ? storedWorkspaceValues(provider, stored.params) : defaultWorkspaceValues(selected);

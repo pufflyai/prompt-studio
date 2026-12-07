@@ -1,7 +1,9 @@
-import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import { type ResourceRole, resourceKey } from "@pstdio/sdk/extensions";
 import { AlertMessage, ListRow, ScopedMenu as Menu, ScrollArea } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useEffect, useState } from "react";
+import { BusyButton } from "../../../shared/components/busy-button";
 import { WorkbenchIcon } from "../shared/icon";
 import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
 
@@ -61,9 +63,9 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
     };
   }, [service, query, excludeKey, revision]);
   return (
-    <Stack gap="3" textAlign="start">
-      <Input
-        size="sm"
+    <div className="dashboard-stack" style={{ gap: "calc(var(--ui-spacing) * 3)", textAlign: "start" }}>
+      <SdkInput
+        data-size="sm"
         aria-label="Search resources"
         placeholder="Search resources…"
         value={query}
@@ -77,14 +79,14 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
       {error ? <AlertMessage status="error" title={error} /> : null}
       <ScrollArea maxH="64">
         {loading ? (
-          <Text color="fg.muted" textStyle="sm">
+          <p className="dashboard-label-small" style={{ color: "var(--ui-muted-foreground)" }}>
             Searching…
-          </Text>
+          </p>
         ) : null}
         {!loading && !results.length ? (
-          <Text color="fg.muted" textStyle="sm">
+          <p className="dashboard-label-small" style={{ color: "var(--ui-muted-foreground)" }}>
             No resources found.
-          </Text>
+          </p>
         ) : null}
         {results.map((item) => (
           <ListRow
@@ -101,10 +103,10 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
       </ScrollArea>
       <Menu.Root>
         <Menu.Trigger asChild>
-          <Button variant="outline" size="sm" alignSelf="start">
+          <SdkButton data-variant="outline" data-size="sm" style={{ alignSelf: "start" }}>
             Purpose: {role}
             <WorkbenchIcon name="chevron-down" />
-          </Button>
+          </SdkButton>
         </Menu.Trigger>
         <Menu.Positioner>
           <Menu.Content>
@@ -116,18 +118,18 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
           </Menu.Content>
         </Menu.Positioner>
       </Menu.Root>
-      <HStack justify="flex-start">
-        <Button variant="ghost" onClick={onCancel} disabled={busy}>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "flex-start" }}>
+        <SdkButton data-variant="ghost" onClick={onCancel} disabled={busy}>
           Cancel
-        </Button>
-        <Button
+        </SdkButton>
+        <BusyButton
           disabled={!selected || busy || loading}
-          loading={busy}
           onClick={() => selected && void onSelect(selected, role)}
+          busy={busy}
         >
           Link
-        </Button>
-      </HStack>
-    </Stack>
+        </BusyButton>
+      </div>
+    </div>
   );
 };

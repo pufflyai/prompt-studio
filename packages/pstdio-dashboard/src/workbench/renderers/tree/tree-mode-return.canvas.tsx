@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
@@ -10,7 +9,11 @@ const createFixture = (modeLabel: string, showHeader: boolean) => {
   const pageRef = (id: string) => ({ kind: "page" as const, extensionId: "story", id });
   workbench.modes.registerMode({ id: "project", label: modeLabel, activate() {} });
   for (const id of ["home", "details"]) {
-    workbench.views.registerView({ id, title: id, body: { kind: "react", render: () => <Text p="md">{id}</Text> } });
+    workbench.views.registerView({
+      id,
+      title: id,
+      body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>{id}</p> },
+    });
     workbench.pages.registerPage({
       id,
       ref: pageRef(id),

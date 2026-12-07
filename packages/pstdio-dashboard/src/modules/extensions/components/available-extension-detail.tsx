@@ -1,9 +1,10 @@
-import { Flex, HStack, Spinner, Stack, Tabs, Text } from "@chakra-ui/react";
 import type { MarketplaceExtension } from "@pstdio/sdk/api";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { Blocks, Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PageContentLayout } from "@/shared/components/page-content-layout";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
+import { Spinner } from "../../../shared/components/spinner";
 import { ExtensionActionButton } from "./extension-action-button";
 import type { ExtensionActionState } from "./extension-action-feedback";
 import { ExtensionContributions } from "./extension-contributions";
@@ -41,34 +42,55 @@ export const AvailableExtensionDetail = (props: AvailableExtensionDetailProps) =
     : `${extension.origin.url}@${extension.origin.ref}#${extension.origin.path}`;
 
   return (
-    <Tabs.Root defaultValue="contributions" size="sm" tray h="full" minH="0">
+    <Tabs defaultValue="contributions" style={{ height: "100%", minHeight: 0 }}>
       <PageContentLayout
         testId="available-extension-detail"
         header={
-          <Stack gap="md">
-            <Stack gap="md" paddingX="lg" paddingTop="lg">
-              <HStack gap="md" alignItems="center">
-                <Flex
-                  alignItems="center"
-                  justifyContent="center"
-                  boxSize="11"
-                  flexShrink="0"
-                  borderWidth="1px"
-                  borderColor="border.subtle"
-                  borderRadius="sm"
-                  bg="bg.subtle"
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+            <div
+              className="dashboard-stack"
+              style={{
+                gap: "var(--pstdio-space-xl)",
+                paddingInline: "var(--pstdio-space-2xl)",
+                paddingTop: "var(--pstdio-space-2xl)",
+              }}
+            >
+              <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xl)" }}>
+                <div
+                  className="dashboard-row"
+                  style={{
+                    justifyContent: "center",
+                    width: "calc(var(--ui-spacing) * 11)",
+                    height: "calc(var(--ui-spacing) * 11)",
+                    flexShrink: "0",
+                    borderWidth: "1px",
+                    borderStyle: "solid",
+                    borderColor: "var(--pstdio-border-subtle)",
+                    borderRadius: "var(--ui-radius)",
+                    backgroundColor: "var(--pstdio-surface-subtle)",
+                  }}
                 >
                   <ExtensionIcon name={extension.icon} size="md" />
-                </Flex>
-                <Stack gap="0" flex="1" minW="0">
-                  <Text textStyle="heading/M">{extension.displayName}</Text>
+                </div>
+                <div className="dashboard-stack" style={{ gap: 0, flex: "1", minWidth: 0 }}>
+                  <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+                    {extension.displayName}
+                  </p>
                   <ExtensionAuthorBadge author={extension.author} />
                   <ExtensionIdentity value={extensionId} />
-                  <Text textStyle="label/XS" fontFamily="mono" color="fg.subtle" truncate>
+                  <p
+                    className="dashboard-mono-caption"
+                    style={{
+                      color: "var(--pstdio-fg-disabled)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
                     {extension.publisher ? `${extension.publisher} · ` : ""}
                     {origin}
-                  </Text>
-                </Stack>
+                  </p>
+                </div>
                 <ExtensionActionButton
                   variant="outline"
                   size="2xs"
@@ -81,28 +103,31 @@ export const AvailableExtensionDetail = (props: AvailableExtensionDetailProps) =
                 >
                   {t("projectSettings.extensionsPanel.marketplace.install")}
                 </ExtensionActionButton>
-              </HStack>
+              </div>
 
-              <Text textStyle="paragraph/S/regular" color="fg.muted">
+              <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
                 {extension.description}
-              </Text>
-            </Stack>
-            <Tabs.List>
-              <Tabs.Trigger value="contributions">
+              </p>
+            </div>
+            <TabsList>
+              <TabsTab value="contributions">
                 <Blocks size={14} />
                 {t("projectSettings.extensionsPanel.detail.tabs.contributions")}
-              </Tabs.Trigger>
-            </Tabs.List>
-          </Stack>
+              </TabsTab>
+            </TabsList>
+          </div>
         }
       >
-        <Tabs.Content value="contributions">
-          <Stack paddingX="lg">
-            {loadingContributions && <Spinner size="sm" />}
+        <TabsPanel value="contributions" keepMounted>
+          <div
+            className="dashboard-stack"
+            style={{ gap: "var(--ui-spacing)", paddingInline: "var(--pstdio-space-2xl)" }}
+          >
+            {loadingContributions && <Spinner style={{ fontSize: 16 }} />}
             {!loadingContributions && contributionsError && (
-              <Text textStyle="label/XS" color="fg.muted">
+              <p className="dashboard-label-caption" style={{ color: "var(--ui-muted-foreground)" }}>
                 {contributionsError}
-              </Text>
+              </p>
             )}
             {!loadingContributions && !contributionsError && (
               <ExtensionContributions
@@ -111,9 +136,9 @@ export const AvailableExtensionDetail = (props: AvailableExtensionDetailProps) =
                 automations={[]}
               />
             )}
-          </Stack>
-        </Tabs.Content>
+          </div>
+        </TabsPanel>
       </PageContentLayout>
-    </Tabs.Root>
+    </Tabs>
   );
 };

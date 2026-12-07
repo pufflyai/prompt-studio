@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { CloudProjectFolderField } from "./cloud-project-choice";
 
@@ -7,9 +6,9 @@ const meta = {
   component: CloudProjectFolderField,
   decorators: [
     (Story) => (
-      <Box w="md" p="md">
+      <div style={{ width: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {

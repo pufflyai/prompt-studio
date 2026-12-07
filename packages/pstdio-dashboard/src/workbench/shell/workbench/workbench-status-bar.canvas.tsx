@@ -1,5 +1,6 @@
-import { Box, Button, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { type ComponentProps, useEffect, useState } from "react";
 import { createWorkbench } from "../../model";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -14,9 +15,9 @@ const registerItem = (input: { id: string; label: string; order: number; slot: "
     body: {
       kind: "react",
       render: () => (
-        <Text textStyle="xs" px="sm">
+        <p className="dashboard-label-body" style={{ paddingInline: "var(--pstdio-space-lg)" }}>
           {input.label}
-        </Text>
+        </p>
       ),
     },
   });
@@ -45,9 +46,9 @@ export const SeveralOwnersInOrder: Story = {
   decorators: [
     (Story) => (
       <WorkbenchThemeProvider>
-        <Box h="2rem" w="full">
+        <div style={{ height: "2rem", width: "100%" }}>
           <Story />
-        </Box>
+        </div>
       </WorkbenchThemeProvider>
     ),
   ],
@@ -60,9 +61,9 @@ for (const title of ["Connection", "Performance"]) {
     body: {
       kind: "react",
       render: () => (
-        <Text textStyle="label/XS" px="xs">
+        <p className="dashboard-label-caption" style={{ paddingInline: "var(--pstdio-space-md)" }}>
           {title}
-        </Text>
+        </p>
       ),
     },
   });
@@ -71,7 +72,10 @@ for (const title of ["Connection", "Performance"]) {
 reorderWorkbench.views.registerView({
   id: "workspace",
   title: "Workspace",
-  body: { kind: "react", render: () => <Text textStyle="label/XS">Workspace</Text> },
+  body: {
+    kind: "react",
+    render: () => <p className="dashboard-label-caption">Workspace</p>,
+  },
 });
 reorderWorkbench.statusBar.registerItem({ id: "workspace", viewId: "workspace", slot: "center" });
 reorderWorkbench.views.registerView({
@@ -109,13 +113,13 @@ for (const slot of ["leading", "trailing"] as const) {
         kind: "react",
         render: () =>
           kind === "label" ? (
-            <Text textStyle="xs" px="sm">
+            <p className="dashboard-label-body" style={{ paddingInline: "var(--pstdio-space-lg)" }}>
               {slot} status
-            </Text>
+            </p>
           ) : (
-            <Button size="xs" variant="ghost">
+            <SdkButton data-size="xs" data-variant="ghost">
               {slot} action
-            </Button>
+            </SdkButton>
           ),
       },
     });
@@ -136,9 +140,9 @@ lateWorkbench.views.registerView({
   body: {
     kind: "react",
     render: () => (
-      <Text textStyle="xs" px="sm">
+      <p className="dashboard-label-body" style={{ paddingInline: "var(--pstdio-space-lg)" }}>
         Registered after mount
-      </Text>
+      </p>
     ),
   },
 });
@@ -148,9 +152,9 @@ lateWorkbench.views.registerView({
   body: {
     kind: "react",
     render: () => (
-      <Text textStyle="xs" px="sm">
+      <p className="dashboard-label-body" style={{ paddingInline: "var(--pstdio-space-lg)" }}>
         First item
-      </Text>
+      </p>
     ),
   },
 });
@@ -169,11 +173,11 @@ const ActivityDetails = () => {
     return () => clearInterval(timer);
   }, []);
   return (
-    <Box data-activity-ticks={ticks}>
-      <Button size="sm" onClick={() => setCount((value) => value + 1)}>
+    <div data-activity-ticks={ticks}>
+      <SdkButton data-size="sm" onClick={() => setCount((value) => value + 1)}>
         Activity checked {count} times
-      </Button>
-    </Box>
+      </SdkButton>
+    </div>
   );
 };
 detailWorkbench.modes.registerMode({ id: "active", activate: () => undefined });
@@ -185,9 +189,9 @@ detailWorkbench.views.registerView({
   body: {
     kind: "react",
     render: () => (
-      <Text textStyle="label/XS" px="xs">
+      <p className="dashboard-label-caption" style={{ paddingInline: "var(--pstdio-space-md)" }}>
         Activity
-      </Text>
+      </p>
     ),
   },
 });
@@ -218,9 +222,9 @@ export const DetailPopover: Story = {
   decorators: [
     (Story) => (
       <WorkbenchThemeProvider>
-        <Box h="20rem" display="flex" alignItems="end">
+        <div style={{ height: "20rem", display: "flex", alignItems: "end" }}>
           <Story />
-        </Box>
+        </div>
       </WorkbenchThemeProvider>
     ),
   ],

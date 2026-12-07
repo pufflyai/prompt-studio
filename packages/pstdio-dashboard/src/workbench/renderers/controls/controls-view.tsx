@@ -1,4 +1,3 @@
-import { Box, Button, Flex, Stack, Text } from "@chakra-ui/react";
 import type { ControlsQueryResult, ControlValueMap } from "@pstdio/sdk/extensions";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage, ScrollArea, SettingsContentSkeleton } from "@pstdio/ui";
@@ -9,6 +8,7 @@ import {
   type ParamValue,
   resolveParamEditorValues,
 } from "@pstdio/ui/param-editor";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { controlValueSchema, controlValuesSchema } from "pstdio-api-contracts";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import {
@@ -216,7 +216,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   ) : null;
   if (settingsPage)
     return (
-      <Stack gap="md" position="relative">
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", position: "relative" }}>
         {read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null}
         <SettingsControlsReset contribution={contribution} pending={pending} submit={submit} error={actionError} />
         <ControlsContent
@@ -226,10 +226,20 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
           onChange={handleChange}
           renderParamField={renderParamField}
         />
-      </Stack>
+      </div>
     );
   return (
-    <Stack position="relative" h={layout.height} minH="0" gap="0" bg="bg" overflow="hidden">
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: 0,
+        position: "relative",
+        height: layout.height,
+        minHeight: 0,
+        backgroundColor: "var(--ui-background)",
+        overflow: "hidden",
+      }}
+    >
       {read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null}
       {actionError && <ActionErrorSlot>{actionError}</ActionErrorSlot>}
       <ScrollArea flex="1" minH="0" minW="0" w="full" size="xs" contentProps={layout.contentProps}>
@@ -251,26 +261,26 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
         dialog={dialog}
         onClose={placement.closable ? close : undefined}
       />
-    </Stack>
+    </div>
   );
 };
 
 const SettingsControlsReset = (props: Omit<ControlsFooterProps, "visible"> & { error: ReactNode }) => {
   if (!props.contribution.reset || props.contribution.apply) return null;
   return (
-    <Flex gap="xs">
-      <Box position="relative" flex="1" minW="0">
+    <div style={{ display: "flex", gap: "var(--pstdio-space-md)" }}>
+      <div style={{ position: "relative", flex: "1", minWidth: 0 }}>
         {props.error && <ActionErrorSlot edge="top">{props.error}</ActionErrorSlot>}
-      </Box>
-      <Button
-        size="sm"
-        variant="ghost"
+      </div>
+      <SdkButton
+        data-size="sm"
+        data-variant="ghost"
         disabled={props.pending}
         onClick={() => void props.submit(true).catch(() => undefined)}
       >
         Reset to defaults
-      </Button>
-    </Flex>
+      </SdkButton>
+    </div>
   );
 };
 
@@ -316,15 +326,18 @@ const ControlsContent = (props: ControlsContentProps) => {
       />
     );
   return (
-    <Box p="md">
-      <Text textStyle="label/M/medium" color="fg">
+    <div style={{ padding: "var(--pstdio-space-xl)" }}>
+      <p className="dashboard-label-body" style={{ fontWeight: 500, color: "var(--ui-foreground)" }}>
         {contribution.emptyTitle || "No controls"}
-      </Text>
+      </p>
       {contribution.emptyDescription ? (
-        <Text textStyle="label/S/regular" color="fg.muted" mt="2xs">
+        <p
+          className="dashboard-label-small"
+          style={{ fontWeight: 400, color: "var(--ui-muted-foreground)", marginTop: "var(--pstdio-space-xs)" }}
+        >
           {contribution.emptyDescription}
-        </Text>
+        </p>
       ) : null}
-    </Box>
+    </div>
   );
 };

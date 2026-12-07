@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { Panel } from "@pstdio/ui-core/workbench";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
@@ -27,16 +26,18 @@ export const WorkbenchSecondaryPanel = (props: WorkbenchSecondaryPanelProps) => 
         data-workbench-panel="secondary"
         data-workbench-region="secondary"
         as="section"
-        bg={workbenchBackgrounds.main}
-        flex="1"
-        h="full"
-        minH="0"
-        minW="0"
-        overflow="hidden"
-        display="flex"
-        flexDirection="column"
-        w="full"
-        position="relative"
+        style={{
+          backgroundColor: workbenchBackgrounds.main,
+          flex: "1",
+          height: "100%",
+          minHeight: 0,
+          minWidth: 0,
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+          width: "100%",
+          position: "relative",
+        }}
       >
         <PanelHeader
           workbench={workbench}
@@ -53,16 +54,24 @@ export const WorkbenchSecondaryPanel = (props: WorkbenchSecondaryPanelProps) => 
           overflowY="hidden"
         >
           <WorkbenchRegionTabs workbench={workbench} region="secondary" />
-          <Box display={hasSecondaryHeader ? "block" : "none"} flex="1" h="full" minW="0" overflow="hidden">
+          <div
+            style={{
+              display: hasSecondaryHeader ? "block" : "none",
+              flex: "1",
+              height: "100%",
+              minWidth: 0,
+              overflow: "hidden",
+            }}
+          >
             <WorkbenchRegion workbench={workbench} region="secondary-header" title="Secondary Panel header" />
-          </Box>
+          </div>
         </PanelHeader>
         <WorkbenchTabDropTarget region="secondary" visible={policy.open} />
-        <Box flex="1" minH="0" minW="0" overflow="hidden">
+        <div style={{ flex: "1", minHeight: 0, minWidth: 0, overflow: "hidden" }}>
           <WorkbenchPanelMenuLayout workbench={workbench} panel="secondary">
             <WorkbenchRegion workbench={workbench} region="secondary" title="Secondary Panel" />
           </WorkbenchPanelMenuLayout>
-        </Box>
+        </div>
       </WorkbenchFocusRegion>
     </Panel>
   );

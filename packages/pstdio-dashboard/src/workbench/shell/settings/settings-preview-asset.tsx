@@ -1,5 +1,6 @@
-import { Box, HStack, IconButton, Stack, Tabs, Text } from "@chakra-ui/react";
 import { DeleteConfirmationModal, ScrollArea } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { useState } from "react";
 import { WorkbenchIcon } from "../shared/icon";
 import { SettingsHeaderContent, useSettingsChanges } from "./settings-page-context";
@@ -19,71 +20,82 @@ export const PreviewAsset = (props: { kind: "skill" | "template" }) => {
       : undefined,
   );
   return (
-    <Stack flex="1" minH="0" gap="0">
+    <div className="dashboard-stack" style={{ gap: 0, flex: "1", minHeight: 0 }}>
       <SettingsHeaderContent description={editable ? "A template for reporting and fixing bugs." : undefined}>
         {editable ? (
-          <IconButton
-            size="sm"
-            variant="destructive-ghost"
+          <SdkButton
+            data-size="sm"
+            data-variant="ghost"
             aria-label="Delete template"
             onClick={() => setDeleting(true)}
+            style={{ color: "var(--ui-destructive)" }}
           >
             <WorkbenchIcon name="Trash2" size="1em" />
-          </IconButton>
+          </SdkButton>
         ) : null}
       </SettingsHeaderContent>
       {editable ? (
         // Canvas's blob module loader cannot load Monaco worker URLs yet; the real template view uses CodeEditor.
         <ScrollArea flex="1" minH="0" contentProps={{ p: "md", bg: "codeEditor.background" }}>
-          <Box as="pre" fontFamily="mono" m="0">
-            {initialContent}
-          </Box>
+          <pre style={{ fontFamily: "var(--ui-font-mono)", margin: 0 }}>{initialContent}</pre>
         </ScrollArea>
       ) : (
-        <HStack flex="1" minH="0" gap="0" align="stretch" borderTopWidth="1px">
-          <Tabs.Root
+        <div
+          style={{
+            display: "flex",
+            alignItems: "stretch",
+            gap: 0,
+            flex: "1",
+            minHeight: 0,
+            borderTopWidth: "1px",
+            borderTopStyle: "solid",
+          }}
+        >
+          <Tabs
             defaultValue="info"
-            size="sm"
-            tray
-            w="64"
-            minH="0"
-            flexShrink="0"
-            borderRightWidth="1px"
-            display="flex"
-            flexDirection="column"
+            style={{
+              width: "16rem",
+              minHeight: 0,
+              flexShrink: 0,
+              borderRight: "1px solid var(--ui-border)",
+              display: "flex",
+              flexDirection: "column",
+            }}
           >
-            <Tabs.List flexShrink="0" py="sm">
-              <Tabs.Trigger value="info">Info</Tabs.Trigger>
-              <Tabs.Trigger value="files">Files</Tabs.Trigger>
-            </Tabs.List>
-            <Tabs.Content value="info" flex="1" minH="0" p="0">
+            <TabsList style={{ flexShrink: 0, paddingBlock: "var(--pstdio-space-lg)" }}>
+              <TabsTab value="info">Info</TabsTab>
+              <TabsTab value="files">Files</TabsTab>
+            </TabsList>
+            <TabsPanel value="info" keepMounted style={{ flex: "1", minHeight: 0, padding: 0 }}>
               <ScrollArea h="full" minH="0" contentProps={{ p: "md" }}>
-                <Stack gap="sm">
-                  <Text>Name: create-ticket</Text>
-                  <Text>Version: 1.2.0</Text>
-                  <Stack gap="xs">
-                    <Text>Description:</Text>
-                    <Text color="fg.muted">
+                <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+                  <p>Name: create-ticket</p>
+                  <p>Version: 1.2.0</p>
+                  <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+                    <p>Description:</p>
+                    <p style={{ color: "var(--ui-muted-foreground)" }}>
                       Create planner tickets from a short request, with a clear problem, expected behavior and
                       validation steps.
-                    </Text>
-                  </Stack>
-                </Stack>
+                    </p>
+                  </div>
+                </div>
               </ScrollArea>
-            </Tabs.Content>
-            <Tabs.Content value="files" flex="1" minH="0" p="0">
+            </TabsPanel>
+            <TabsPanel value="files" keepMounted style={{ flex: "1", minHeight: 0, padding: 0 }}>
               <ScrollArea h="full" minH="0" contentProps={{ p: "sm" }}>
-                <Text>SKILL.md</Text>
+                <p>SKILL.md</p>
               </ScrollArea>
-            </Tabs.Content>
-          </Tabs.Root>
+            </TabsPanel>
+          </Tabs>
           <ScrollArea flex="1" minW="0" contentProps={{ p: "lg" }}>
-            <Stack gap="md">
-              <Text textStyle="heading/S">Create ticket</Text>
-              <Text>Create a ticket with a clear problem, expected behavior and validation steps.</Text>
-            </Stack>
+            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+              <p className="dashboard-label-subtitle" style={{ fontWeight: 600 }}>
+                Create ticket
+              </p>
+              <p>Create a ticket with a clear problem, expected behavior and validation steps.</p>
+            </div>
           </ScrollArea>
-        </HStack>
+        </div>
       )}
       <DeleteConfirmationModal
         open={deleting}
@@ -93,6 +105,6 @@ export const PreviewAsset = (props: { kind: "skill" | "template" }) => {
         notificationText="Deletion is permanent. Reset changes cannot restore a deleted template. This preview uses synthetic data."
         buttonText="Delete template"
       />
-    </Stack>
+    </div>
   );
 };

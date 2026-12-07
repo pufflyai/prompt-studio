@@ -1,5 +1,5 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { createWorkbench, type WorkbenchCore, type WorkbenchPanelRenderInput } from "../../../model";
 
 const pageRef = (id: string): PageRef => ({ extensionId: "host", kind: "page", id });
@@ -64,29 +64,39 @@ const guidePages: readonly GuidePage[] = [
 const ModePageContent = (props: { input: WorkbenchPanelRenderInput; page: GuidePage }) => {
   const { input, page } = props;
   return (
-    <Stack h="full" gap="md" p="lg" bg="bg">
-      <Stack gap="xs">
-        <Text textStyle="heading/M/semibold">{page.title}</Text>
-        <Text color="fg.muted">{page.description}</Text>
-      </Stack>
-      <Text>
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: "var(--pstdio-space-xl)",
+        height: "100%",
+        padding: "var(--pstdio-space-2xl)",
+        backgroundColor: "var(--ui-background)",
+      }}
+    >
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+        <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+          {page.title}
+        </p>
+        <p style={{ color: "var(--ui-muted-foreground)" }}>{page.description}</p>
+      </div>
+      <p>
         Mode-owned Sidenav: <strong>{page.modeId === "project" ? "Northstar navigation" : "Session S-104"}</strong>
-      </Text>
-      <Text>
+      </p>
+      <p>
         Page-owned content: <strong>{page.pageContribution}</strong> in Secondary and this panel in Main
-      </Text>
-      <HStack gap="sm" flexWrap="wrap">
+      </p>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
         {page.links.map((link) => (
-          <Button
+          <SdkButton
             key={link.label}
-            size="sm"
+            data-size="sm"
             onClick={() => input.workbench.pageLocations.navigate({ kind: "page", page: link.page })}
           >
             {link.label}
-          </Button>
+          </SdkButton>
         ))}
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 const registerModeSidenav = (workbench: WorkbenchCore, modeId: GuidePage["modeId"], label: string) => {
@@ -142,11 +152,22 @@ const registerPage = (workbench: WorkbenchCore, page: GuidePage) => {
     body: {
       kind: "react",
       render: () => (
-        <Stack gap="xs" p="md" bg="bg">
-          <Text textStyle="heading/S/semibold">{page.pageContribution}</Text>
-          <Text>{page.pageContributionDetail}</Text>
-          <Text color="fg.muted">This section belongs to {page.title}. It changes when the page changes.</Text>
-        </Stack>
+        <div
+          className="dashboard-stack"
+          style={{
+            gap: "var(--pstdio-space-md)",
+            padding: "var(--pstdio-space-xl)",
+            backgroundColor: "var(--ui-background)",
+          }}
+        >
+          <p className="dashboard-label-subtitle" style={{ fontWeight: 600 }}>
+            {page.pageContribution}
+          </p>
+          <p>{page.pageContributionDetail}</p>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>
+            This section belongs to {page.title}. It changes when the page changes.
+          </p>
+        </div>
       ),
     },
   });

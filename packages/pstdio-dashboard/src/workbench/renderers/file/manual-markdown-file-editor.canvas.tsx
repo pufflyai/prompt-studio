@@ -1,5 +1,5 @@
-import { Box, Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
@@ -34,12 +34,12 @@ const ManualMarkdownFile = () => {
   });
   return (
     <WorkbenchThemeProvider>
-      <Box h="lg">
-        <Button onClick={() => setOpen(false)}>Close file</Button>
-        <Text aria-label="Save count">{saved.count}</Text>
-        <Text aria-label="Saved content">{saved.content}</Text>
+      <div style={{ height: "var(--pstdio-space-2xl)" }}>
+        <SdkButton onClick={() => setOpen(false)}>Close file</SdkButton>
+        <output aria-label="Save count">{saved.count}</output>
+        <output aria-label="Saved content">{saved.content}</output>
         {open && <WorkbenchFileRendererView workbench={fixture.workbench} contribution={fixture.contribution} />}
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

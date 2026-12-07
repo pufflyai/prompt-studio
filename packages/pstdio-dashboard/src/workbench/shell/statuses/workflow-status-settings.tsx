@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { type SaveTagSettingsInput, TagSettingsPanel } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { RegisteredWorkbenchStatusSet, WorkbenchStatusRegistry, WorkflowStatus } from "../../model";
@@ -84,12 +83,17 @@ export const WorkflowStatusSettings = (props: WorkflowStatusSettingsProps) => {
   const statusSets = workbench.statuses.listStatusSets();
 
   return (
-    <Stack gap="none" minH="full" bg="bg">
+    <div className="dashboard-stack" style={{ gap: "0", minHeight: "100%", backgroundColor: "var(--ui-background)" }}>
       {statusSets.map((statusSet) => (
-        <Stack key={statusSet.id} data-testid={`workflow-status-set-${statusSet.id}`} gap="none">
+        <div
+          key={statusSet.id}
+          data-testid={`workflow-status-set-${statusSet.id}`}
+          className="dashboard-stack"
+          style={{ gap: "0" }}
+        >
           <WorkflowStatusSection workbench={workbench} statusSet={statusSet} />
-        </Stack>
+        </div>
       ))}
-    </Stack>
+    </div>
   );
 };

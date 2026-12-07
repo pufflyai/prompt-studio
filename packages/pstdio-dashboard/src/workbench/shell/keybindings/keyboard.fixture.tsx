@@ -1,4 +1,4 @@
-import { Input, Stack, Text } from "@chakra-ui/react";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { createWorkbench } from "../../model";
 
 export const createKeyboardWorkbench = (count = 4) => {
@@ -24,10 +24,10 @@ export const createKeyboardWorkbench = (count = 4) => {
     body: {
       kind: "react",
       render: ({ instance }) => (
-        <Stack p="sm">
-          <Text>{instance.resource?.label}</Text>
-          <Input aria-label={`Draft ${instance.resource?.id}`} defaultValue={`Draft ${instance.resource?.id}`} />
-        </Stack>
+        <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-lg)" }}>
+          <p>{instance.resource?.label}</p>
+          <SdkInput aria-label={`Draft ${instance.resource?.id}`} defaultValue={`Draft ${instance.resource?.id}`} />
+        </div>
       ),
     },
   });

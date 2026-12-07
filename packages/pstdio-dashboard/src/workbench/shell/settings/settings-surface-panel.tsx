@@ -1,4 +1,4 @@
-import { Box, Flex, HStack, Stack } from "@chakra-ui/react";
+import { Box, HStack } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { EmptyState, SettingsContentSkeleton, SettingsPage } from "@pstdio/ui";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
@@ -21,9 +21,12 @@ export interface SettingsSurfacePanelProps {
   resolveScopeId?: (scope: PreferenceScope) => string | undefined;
 }
 const Centered = (props: { children: ReactNode }) => (
-  <Flex h="full" minH="0" align="center" justify="center" p="lg">
+  <div
+    className="dashboard-row"
+    style={{ height: "100%", minHeight: 0, justifyContent: "center", padding: "var(--pstdio-space-2xl)" }}
+  >
     {props.children}
-  </Flex>
+  </div>
 );
 const SettingsViewContent = (props: {
   input: WorkbenchPanelRenderInput;
@@ -109,14 +112,14 @@ const SettingsSurfaceContent = (props: SettingsSurfacePanelProps) => {
     );
     if (children.length === 0) return <SettingsViewContent input={input} panelId={panel.id} viewId={panel.viewId} />;
     return (
-      <Stack gap="md">
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
         <SettingsViewContent embedded input={input} panelId={panel.id} viewId={panel.viewId} />
         {children.map((child) =>
           child.kind === "view" ? (
             <SettingsViewContent embedded key={child.id} input={input} panelId={child.id} viewId={child.viewId} />
           ) : null,
         )}
-      </Stack>
+      </div>
     );
   }
   if (panel.kind === "collection") {

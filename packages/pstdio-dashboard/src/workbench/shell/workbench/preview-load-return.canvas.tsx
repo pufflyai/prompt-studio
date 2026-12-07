@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import runtimeScript from "pstdio-extensions/bridge/webview-runtime.bundle.js?raw";
 import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
 import { useEffect, useState } from "react";
@@ -33,7 +33,7 @@ export const LoadingPreviewReturn = () => {
     w.views.registerView({
       id: "home",
       title: "Home",
-      body: { kind: "react", render: () => <Text>Home content</Text> },
+      body: { kind: "react", render: () => <p>Home content</p> },
     });
     w.views.registerView({
       id: "preview",
@@ -122,10 +122,10 @@ export const LoadingPreviewReturn = () => {
     [state],
   );
   return (
-    <Stack h="100dvh" gap="sm" overflow="hidden">
-      <Stack direction="row">
-        <Button onClick={() => state.w.navigation.openTarget({ kind: "page", page: page("home") })}>Home</Button>
-        <Button
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", height: "100dvh", overflow: "hidden" }}>
+      <div style={{ display: "flex", flexDirection: "row", gap: "var(--ui-spacing)" }}>
+        <SdkButton onClick={() => state.w.navigation.openTarget({ kind: "page", page: page("home") })}>Home</SdkButton>
+        <SdkButton
           onClick={() =>
             state.w.navigation.openTarget({
               kind: "page",
@@ -136,30 +136,30 @@ export const LoadingPreviewReturn = () => {
           }
         >
           Canvas
-        </Button>
-        <Button
+        </SdkButton>
+        <SdkButton
           onClick={() => {
             const placement = state.w.layout.getActivePanel("main");
             if (placement?.placementIdentity) state.w.pinPlacement(placement.placementIdentity);
           }}
         >
           Pin canvas
-        </Button>
-        <Button
+        </SdkButton>
+        <SdkButton
           onClick={() => {
             for (const finish of state.requests) finish();
           }}
         >
           Finish loading
-        </Button>
-        <Text aria-label="Pending loads">{pending}</Text>
-      </Stack>
-      <Box flex="1" minH="0">
+        </SdkButton>
+        <output aria-label="Pending loads">{pending}</output>
+      </div>
+      <div style={{ flex: "1", minHeight: 0 }}>
         <WorkbenchThemeProvider>
           <Workbench workbench={state.w} />
         </WorkbenchThemeProvider>
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 export default { title: "UI V1/Product/Workbench/Preview load return", fullscreen: true };

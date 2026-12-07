@@ -1,5 +1,5 @@
-import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal, SearchModalContent, type TreeVisibilityItem } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useRef, useState } from "react";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
@@ -13,19 +13,40 @@ interface TreeVisibilityDialogProps {
 const VisibilityRow = ({ item, group = false }: { item: TreeVisibilityItem; group?: boolean }) => {
   const action = `${item.visible ? "Hide" : "Show"} ${item.label}`;
   return (
-    <HStack justify="space-between" gap="sm">
-      <HStack minW="0" gap="sm">
-        <Box display="inline-flex" alignItems="center" justifyContent="center" boxSize="4" flexShrink={0} aria-hidden>
+    <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", justifyContent: "space-between" }}>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
+        <div
+          aria-hidden
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: "calc(var(--ui-spacing) * 4)",
+            height: "calc(var(--ui-spacing) * 4)",
+            flexShrink: "0",
+          }}
+        >
           {item.icon ?? (group ? <WorkbenchIcon name="folder" size={14} /> : null)}
-        </Box>
-        <Text textStyle="label/M/regular" truncate title={item.label}>
+        </div>
+        <p
+          title={item.label}
+          className="dashboard-label-body"
+          style={{ fontWeight: 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        >
           {item.label}
-        </Text>
-      </HStack>
-      <IconButton size="sm" variant="ghost" aria-label={action} title={action} onClick={item.toggle} flexShrink={0}>
+        </p>
+      </div>
+      <SdkButton
+        data-size="sm"
+        data-variant="ghost"
+        aria-label={action}
+        title={action}
+        onClick={item.toggle}
+        style={{ flexShrink: "0" }}
+      >
         <WorkbenchIcon name={item.visible ? "eye" : "eye-off"} size={14} />
-      </IconButton>
-    </HStack>
+      </SdkButton>
+    </div>
   );
 };
 
@@ -73,32 +94,39 @@ export const TreeVisibilityDialog = (props: TreeVisibilityDialogProps) => {
               searchValue={query}
               onSearchChange={setQuery}
               footerEnd={
-                <Button size="sm" variant="ghost" onClick={onReset}>
+                <SdkButton data-size="sm" data-variant="ghost" onClick={onReset}>
                   Reset to default
-                </Button>
+                </SdkButton>
               }
             >
               {rows.length > 0 ? (
-                <Stack as="ul" listStyle="none" gap="xs" p="sm">
+                <ul
+                  className="dashboard-stack"
+                  style={{ gap: "var(--pstdio-space-md)", listStyle: "none", padding: "var(--pstdio-space-lg)" }}
+                >
                   {rows.map(({ item, children: visibleChildren }) => (
-                    <Stack as="li" key={item.key} gap="0">
+                    <li key={item.key} className="dashboard-stack" style={{ gap: 0 }}>
                       <VisibilityRow item={item} group={children.has(item.key)} />
                       {visibleChildren.length > 0 ? (
-                        <Stack as="ul" aria-label={item.label} listStyle="none" gap="0" ps="lg">
+                        <ul
+                          aria-label={item.label}
+                          className="dashboard-stack"
+                          style={{ gap: 0, listStyle: "none", paddingInlineStart: "var(--pstdio-space-2xl)" }}
+                        >
                           {visibleChildren.map((child) => (
-                            <Box as="li" key={child.key}>
+                            <li key={child.key}>
                               <VisibilityRow item={child} />
-                            </Box>
+                            </li>
                           ))}
-                        </Stack>
+                        </ul>
                       ) : null}
-                    </Stack>
+                    </li>
                   ))}
-                </Stack>
+                </ul>
               ) : (
-                <Text color="fg.muted" role="status" p="sm">
+                <p role="status" style={{ color: "var(--ui-muted-foreground)", padding: "var(--pstdio-space-lg)" }}>
                   No matching navigation items
-                </Text>
+                </p>
               )}
             </SearchModalContent>
           </Dialog.Content>

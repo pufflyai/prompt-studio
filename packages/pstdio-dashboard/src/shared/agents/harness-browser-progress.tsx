@@ -1,6 +1,8 @@
-import { Button, Code, HStack, Input, Stack } from "@chakra-ui/react";
+import { Button, Stack } from "@chakra-ui/react";
 import { CopyButton, EmptyState, LogoLoader } from "@pstdio/ui";
 import { SelectionInput } from "@pstdio/ui/param-editor";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import type { HarnessAuthenticationPrompt, HarnessAuthenticationQuestion } from "pstdio-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -47,7 +49,7 @@ const AccountQuestion = (props: { question: HarnessAuthenticationQuestion; onRep
             fullWidth
           />
         ) : (
-          <Input
+          <SdkInput
             aria-label={question.title}
             placeholder={question.placeholder}
             value={value}
@@ -55,12 +57,12 @@ const AccountQuestion = (props: { question: HarnessAuthenticationQuestion; onRep
             type={question.secret ? "password" : "text"}
             autoComplete="off"
             autoFocus
-            size="sm"
+            data-size="sm"
           />
         )}
-        <Button type="submit" size="sm" variant="outline" disabled={!value}>
+        <SdkButton type="submit" data-size="sm" data-variant="outline" disabled={!value}>
           {t("harnessAccount.continue")}
-        </Button>
+        </SdkButton>
       </form>
     </Stack>
   );
@@ -78,12 +80,20 @@ export const HarnessBrowserProgress = (props: HarnessBrowserProgressProps) => {
       description={question ? undefined : (message ?? prompt?.message ?? instructions)}
       icon={question ? undefined : <LogoLoader />}
     >
-      <Stack gap="sm" align="center" w="full" maxW="sm">
+      <div
+        className="dashboard-stack"
+        style={{
+          gap: "var(--pstdio-space-lg)",
+          alignItems: "center",
+          width: "100%",
+          maxWidth: "var(--pstdio-space-lg)",
+        }}
+      >
         {prompt?.code ? (
-          <HStack gap="xs">
-            <Code>{prompt.code}</Code>
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
+            <code>{prompt.code}</code>
             <CopyButton text={prompt.code} />
-          </HStack>
+          </div>
         ) : null}
         {prompt ? (
           <Button asChild size="sm" variant="outline">
@@ -95,10 +105,10 @@ export const HarnessBrowserProgress = (props: HarnessBrowserProgressProps) => {
         {question && onReply ? (
           <AccountQuestion key={JSON.stringify(question)} question={question} onReply={onReply} />
         ) : null}
-        <Button size="sm" variant="ghost" onClick={onCancel}>
+        <SdkButton data-size="sm" data-variant="ghost" onClick={onCancel}>
           {t("harnessAccount.cancel")}
-        </Button>
-      </Stack>
+        </SdkButton>
+      </div>
     </EmptyState>
   );
 };

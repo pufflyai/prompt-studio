@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { getWriter } from "@/lib/sync/collections";
@@ -26,7 +25,7 @@ export const AppAndPageHeaders = () => {
     workbench.views.registerView({
       id: "overview",
       title: "Overview",
-      body: { kind: "react", render: () => <Text p="md">Project overview</Text> },
+      body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Project overview</p> },
     });
     workbench.pages.registerPage({
       id: "project",
@@ -48,14 +47,14 @@ export const AppAndPageHeaders = () => {
   return (
     <ProjectStoryFixture>
       <WorkbenchThemeProvider>
-        <Box h="100dvh">
+        <div style={{ height: "100dvh" }}>
           <Workbench
             workbench={workbench}
             panelControlsPlacement="host"
             keepTitleBarInFullscreen
             titleBar={<BrowserAppHeader workbench={workbench} />}
           />
-        </Box>
+        </div>
       </WorkbenchThemeProvider>
     </ProjectStoryFixture>
   );

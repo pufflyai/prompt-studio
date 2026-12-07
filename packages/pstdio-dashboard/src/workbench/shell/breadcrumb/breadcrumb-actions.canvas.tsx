@@ -1,5 +1,5 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useRef, useState } from "react";
 import { runResourceMutation } from "../../extension-host/host/workbench-resource-mutation";
 import { createWorkbench } from "../../model";
@@ -181,31 +181,31 @@ const NoteBreadcrumb = (props: { optimistic?: boolean }) => {
     return instance;
   });
   return (
-    <Stack>
+    <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)" }}>
       <WorkbenchBreadcrumbView workbench={workbench} />
-      <Text>{result}</Text>
+      <p>{result}</p>
       {optimistic ? (
-        <Stack direction="row">
-          <Button
+        <div style={{ display: "flex", flexDirection: "row", gap: "var(--ui-spacing)" }}>
+          <SdkButton
             onClick={() => {
               save.current?.resolve();
               save.current = undefined;
             }}
           >
             Finish save
-          </Button>
-          <Button
+          </SdkButton>
+          <SdkButton
             onClick={() => {
               save.current?.reject(new Error("Save failed"));
               save.current = undefined;
             }}
           >
             Fail save
-          </Button>
-        </Stack>
+          </SdkButton>
+        </div>
       ) : null}
       <PaletteParamsDialog workbench={workbench} />
-    </Stack>
+    </div>
   );
 };
 const meta = {

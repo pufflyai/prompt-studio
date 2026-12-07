@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbench } from "../../model";
@@ -38,7 +37,7 @@ const createTreeWorkbench = (menu: boolean) => {
   workbench.views.registerView({
     id: "editor",
     title: "Editor",
-    body: { kind: "react", render: () => <Text>Select a file</Text> },
+    body: { kind: "react", render: () => <p>Select a file</p> },
   });
   if (menu)
     workbench.viewMenus.registerViewMenu({ id: "file-menu", ownerViewId: "editor", viewId: "files", side: "left" });

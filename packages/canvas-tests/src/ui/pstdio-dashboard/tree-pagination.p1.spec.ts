@@ -19,7 +19,7 @@ test("scrolling appends sibling sessions, retains keyboard focus, and retries in
   await expect(requests).toHaveText("1");
   await frame.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(requests).toHaveText("2");
-  const viewport = frame.locator("[data-scope=scroll-area][data-part=viewport]");
+  const viewport = frame.locator("[data-slot=scroll-area-viewport]");
   await viewport.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
@@ -67,7 +67,7 @@ test("collapsed workspace groups do not fetch and search cancels held history pa
   await expect(frame.getByRole("option", { name: "New Session 1", exact: true })).toBeVisible();
   await frame.getByRole("option", { name: "New Session 1", exact: true }).press("End");
   await expect(frame.getByLabel("Page requests")).toHaveText("2");
-  const viewport = frame.locator("[data-scope=scroll-area][data-part=viewport]");
+  const viewport = frame.locator("[data-slot=scroll-area-viewport]");
   await viewport.evaluate((element) => {
     element.scrollTop = 0;
   });

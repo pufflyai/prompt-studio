@@ -1,4 +1,3 @@
-import { Stack, Text } from "@chakra-ui/react";
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { LoadingState } from "@pstdio/ui";
 import { useEffect, useRef, useState } from "react";
@@ -202,13 +201,13 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
 
   if (extensionsQuery.error) {
     return (
-      <Stack padding="lg" gap="lg">
-        <Text textStyle="paragraph/S/regular" color="fg.muted">
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-2xl)", padding: "var(--pstdio-space-2xl)" }}>
+        <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
           {extensionsQuery.error instanceof Error
             ? extensionsQuery.error.message
             : t("projectSettings.extensionsPanel.loadError")}
-        </Text>
-      </Stack>
+        </p>
+      </div>
     );
   }
 

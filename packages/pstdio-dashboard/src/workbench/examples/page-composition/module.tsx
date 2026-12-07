@@ -1,5 +1,6 @@
-import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
+import { Badge } from "@pstdio/ui-core/components";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, type WorkbenchCore, type WorkbenchPanelRenderInput } from "../../model";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
@@ -69,45 +70,57 @@ const pages: readonly PageExample[] = [
 const PageContent = (props: { input: WorkbenchPanelRenderInput; page: PageExample; showNavigation: boolean }) => {
   const { input, page, showNavigation } = props;
   return (
-    <Box h="full" p="lg" bg="bg">
-      <Stack gap="md" maxW="560px">
-        <Stack gap="xs">
-          <HStack gap="sm" flexWrap="wrap">
-            <Text textStyle="heading/L/semibold">{page.title}</Text>
-            <Badge colorPalette="blue">{page.modeId} mode</Badge>
-            <Badge colorPalette="gray">{page.layout}</Badge>
-          </HStack>
-          <Text color="fg.muted" textStyle="paragraph/M/regular">
+    <div style={{ height: "100%", padding: "var(--pstdio-space-2xl)", backgroundColor: "var(--ui-background)" }}>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", maxWidth: "560px" }}>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
+            <p className="dashboard-label-title" style={{ fontWeight: 600 }}>
+              {page.title}
+            </p>
+            <Badge tone="primary">{page.modeId} mode</Badge>
+            <Badge tone="neutral">{page.layout}</Badge>
+          </div>
+          <p className="dashboard-text-body" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
             {page.description}
-          </Text>
-        </Stack>
-        <Stack gap="xs">
+          </p>
+        </div>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
           {page.details.map((detail) => (
-            <Text key={detail}>{detail}</Text>
+            <p key={detail}>{detail}</p>
           ))}
-        </Stack>
+        </div>
         {showNavigation ? (
-          <Button
-            alignSelf="flex-start"
+          <SdkButton
             onClick={() => input.workbench.pageLocations.navigate({ kind: "page", page: page.target })}
+            style={{ alignSelf: "flex-start" }}
           >
             {page.targetLabel}
-          </Button>
+          </SdkButton>
         ) : null}
-      </Stack>
-    </Box>
+      </div>
+    </div>
   );
 };
 const AuxiliaryContent = (props: { detail: string; owner: string; title: string }) => {
   const { detail, owner, title } = props;
   return (
-    <Stack h="full" gap="xs" p="md" bg="bg">
-      <Text textStyle="heading/S/semibold">{title}</Text>
-      <Text>{detail}</Text>
-      <Text color="fg.muted" textStyle="paragraph/XS/regular">
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: "var(--pstdio-space-md)",
+        height: "100%",
+        padding: "var(--pstdio-space-xl)",
+        backgroundColor: "var(--ui-background)",
+      }}
+    >
+      <p className="dashboard-label-subtitle" style={{ fontWeight: 600 }}>
+        {title}
+      </p>
+      <p>{detail}</p>
+      <p className="dashboard-text-caption" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
         Owned by {owner}. It leaves with this page.
-      </Text>
-    </Stack>
+      </p>
+    </div>
   );
 };
 const registerPage = (workbench: WorkbenchCore, page: PageExample, showNavigation: boolean) => {
@@ -197,9 +210,18 @@ export const createPageCompositionWorkbench = (options: PageCompositionWorkbench
 const WorkbenchExampleFrame = (props: { workbench: WorkbenchCore }) => {
   const { workbench } = props;
   return (
-    <Box h="420px" minH="360px" borderWidth="1px" borderColor="border.subtle" overflow="hidden">
+    <div
+      style={{
+        height: "420px",
+        minHeight: "360px",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+        overflow: "hidden",
+      }}
+    >
       <Workbench workbench={workbench} />
-    </Box>
+    </div>
   );
 };
 export const PageCompositionExample = () => {
@@ -219,16 +241,20 @@ export const PageCompositionExample = () => {
   );
   return (
     <WorkbenchThemeProvider>
-      <Stack gap="xl">
-        <Stack gap="sm">
-          <Text textStyle="heading/M/semibold">Session composition: full-height Side panel</Text>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-3xl)" }}>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+          <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+            Session composition: full-height Side panel
+          </p>
           <WorkbenchExampleFrame workbench={sessionWorkbench} />
-        </Stack>
-        <Stack gap="sm">
-          <Text textStyle="heading/M/semibold">Extension Lab composition: bottom Secondary panel</Text>
+        </div>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+          <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+            Extension Lab composition: bottom Secondary panel
+          </p>
           <WorkbenchExampleFrame workbench={labWorkbench} />
-        </Stack>
-      </Stack>
+        </div>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

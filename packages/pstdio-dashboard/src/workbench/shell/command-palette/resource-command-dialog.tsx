@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage, Palette, type PaletteEntry } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { WorkbenchCore } from "../../model";
@@ -91,7 +90,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
         placeholder="Search resources"
         inputIcon={<WorkbenchIcon name="Search" />}
         footerStart={
-          <Box position="relative" width="full" minW="2xs">
+          <div style={{ position: "relative", width: "100%", minWidth: "var(--pstdio-space-xs)" }}>
             {error ? (
               <ActionErrorSlot edge="above">
                 <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
@@ -99,7 +98,7 @@ const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCom
             ) : (
               <WorkbenchActionErrors workbench={workbench} target="command-palette" edge="above" />
             )}
-          </Box>
+          </div>
         }
         footerEnd={submitting ? <span role="status">Running…</span> : undefined}
         emptyLabel={loading ? "Loading resources…" : "No resources found."}

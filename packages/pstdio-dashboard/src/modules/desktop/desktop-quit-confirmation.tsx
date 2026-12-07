@@ -1,7 +1,9 @@
-import { Button, Dialog, HStack, Portal, Stack, Text } from "@chakra-ui/react";
+import { Dialog, Portal } from "@chakra-ui/react";
 import { AlertMessage, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useRef, useSyncExternalStore } from "react";
 import type { DesktopActivity, DesktopActivityItem, DesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
+import { BusyButton } from "../../shared/components/busy-button";
 import { WorkbenchIcon } from "../../workbench/shell/shared/icon";
 import { type DesktopQuitChoice, getDesktopQuitDecision } from "./desktop-quit-decision";
 
@@ -26,17 +28,31 @@ const ActiveWorkCard = (props: { item: DesktopActivityItem; kind: string; icon: 
   return (
     <SimpleCard as="li">
       <SimpleCardBody>
-        <HStack gap="sm">
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)" }}>
           <WorkbenchIcon name={icon} size={16} color="fg.muted" />
-          <Stack gap="none" minW="0" flex="1">
-            <Text textStyle="paragraph/S/medium" truncate title={item.label}>
+          <div className="dashboard-stack" style={{ gap: "0", minWidth: 0, flex: "1" }}>
+            <p
+              title={item.label}
+              className="dashboard-text-small"
+              style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+            >
               {item.label}
-            </Text>
-            <Text textStyle="label/S/regular" color="fg.muted" truncate title={item.description}>
+            </p>
+            <p
+              title={item.description}
+              className="dashboard-label-small"
+              style={{
+                fontWeight: 400,
+                color: "var(--ui-muted-foreground)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
               {item.description ? `${kind} · ${item.description}` : kind}
-            </Text>
-          </Stack>
-        </HStack>
+            </p>
+          </div>
+        </div>
       </SimpleCardBody>
     </SimpleCard>
   );
@@ -66,7 +82,7 @@ export const DesktopQuitConfirmationDialog = (props: DesktopQuitConfirmationDial
               <Dialog.Title>Active work is still running</Dialog.Title>
             </Dialog.Header>
             <Dialog.Body>
-              <Stack gap="sm">
+              <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
                 {error && (
                   <AlertMessage
                     compact
@@ -74,9 +90,9 @@ export const DesktopQuitConfirmationDialog = (props: DesktopQuitConfirmationDial
                     title="Desktop quit"
                     endElement={
                       onCheck && (
-                        <Button size="sm" onClick={onCheck}>
+                        <SdkButton data-size="sm" onClick={onCheck}>
                           Check status
-                        </Button>
+                        </SdkButton>
                       )
                     }
                   >
@@ -87,7 +103,10 @@ export const DesktopQuitConfirmationDialog = (props: DesktopQuitConfirmationDial
                   Quitting will stop these activities.
                 </Dialog.Description>
                 {activity && (
-                  <Stack as="ul" gap="xs" listStyle="none" padding="0" margin="0">
+                  <ul
+                    className="dashboard-stack"
+                    style={{ gap: "var(--pstdio-space-md)", listStyle: "none", padding: 0, margin: 0 }}
+                  >
                     {activityGroups(activity).flatMap((group) =>
                       group.items.map((item) => (
                         <ActiveWorkCard
@@ -98,31 +117,31 @@ export const DesktopQuitConfirmationDialog = (props: DesktopQuitConfirmationDial
                         />
                       )),
                     )}
-                  </Stack>
+                  </ul>
                 )}
-              </Stack>
+              </div>
             </Dialog.Body>
             <Dialog.Footer flexWrap="wrap">
-              <Button
+              <BusyButton
                 ref={keepOpenRef}
-                size="sm"
                 disabled={pending === "quit"}
-                loading={pending === "keep-open"}
-                loadingText="Keeping Prompt Studio open…"
                 onClick={onKeepOpen}
+                data-size="sm"
+                busy={pending === "keep-open"}
+                busyLabel="Keeping Prompt Studio open…"
               >
                 Keep Prompt Studio open
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
+              </BusyButton>
+              <BusyButton
                 disabled={pending === "keep-open"}
-                loading={pending === "quit"}
-                loadingText="Quitting…"
                 onClick={onQuit}
+                data-size="sm"
+                data-variant="destructive"
+                busy={pending === "quit"}
+                busyLabel="Quitting…"
               >
                 Cancel work and quit
-              </Button>
+              </BusyButton>
             </Dialog.Footer>
           </Dialog.Content>
         </Dialog.Positioner>

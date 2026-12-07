@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -87,7 +86,10 @@ const createTicketsNavigationModule = () => ({
       id: ticketsView.id,
       title: ticketsView.label,
       icon: ticketsView.icon,
-      body: { kind: "react", render: (input) => <Box p="lg">{input.instance.resource?.label}</Box> },
+      body: {
+        kind: "react",
+        render: (input) => <div style={{ padding: "var(--pstdio-space-2xl)" }}>{input.instance.resource?.label}</div>,
+      },
     });
     ctx.resources.registerHierarchyProvider({
       id: "story.ticket-hierarchy",
@@ -272,13 +274,13 @@ const SidenavStory = (props: { open: (workbench: WorkbenchCore) => void }) => {
     return next;
   });
   return (
-    <Box h="100dvh" w="full">
+    <div style={{ height: "100dvh", width: "100%" }}>
       <Workbench
         workbench={workbench}
         panelControlsPlacement="host"
         titleBar={<BrowserAppHeader workbench={workbench} />}
       />
-    </Box>
+    </div>
   );
 };
 // F15: global collections stay fixed while the resource region is empty.

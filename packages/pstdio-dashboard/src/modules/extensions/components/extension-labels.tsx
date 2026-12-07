@@ -1,6 +1,7 @@
-import { Badge, Icon, Text } from "@chakra-ui/react";
 import type { ExtensionAuthor } from "@pstdio/sdk/api";
+import { Badge } from "@pstdio/ui-core/components";
 import { Blocks, Building2, Folder, Folders, UserRound } from "lucide-react";
+import { createElement } from "react";
 import { useTranslation } from "react-i18next";
 
 export const ExtensionAuthorBadge = ({ author }: { author?: ExtensionAuthor }) => {
@@ -15,22 +16,14 @@ export const ExtensionAuthorBadge = ({ author }: { author?: ExtensionAuthor }) =
   }
   const middle = Math.max(0, label.length - 12);
   return (
-    <Badge
-      variant="chip"
-      size="sm"
-      maxW="full"
-      minW="0"
-      data-extension-author={author.kind === "self" ? "me" : `publisher:${author.publisher}`}
-    >
-      <Icon as={icon} boxSize="3" flexShrink="0" />
-      <Text as="span" display="flex" minW="0" title={label}>
-        <Text as="span" truncate>
+    <Badge data-extension-author={author.kind === "self" ? "me" : `publisher:${author.publisher}`} shape="pill">
+      {createElement(icon, { "aria-hidden": true, style: { width: 12, height: 12, flexShrink: 0 } })}
+      <span title={label} style={{ display: "flex", minWidth: 0 }}>
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {label.slice(0, middle)}
-        </Text>
-        <Text as="span" flexShrink="0">
-          {label.slice(middle)}
-        </Text>
-      </Text>
+        </span>
+        <span style={{ flexShrink: "0" }}>{label.slice(middle)}</span>
+      </span>
     </Badge>
   );
 };
@@ -38,8 +31,11 @@ export const ExtensionAuthorBadge = ({ author }: { author?: ExtensionAuthor }) =
 export const ExtensionScopeBadge = ({ scope }: { scope: "repo" | "global" }) => {
   const { t } = useTranslation("projects");
   return (
-    <Badge variant="chip" size="sm" data-extension-scope={scope}>
-      <Icon as={scope === "repo" ? Folder : Folders} boxSize="3" />
+    <Badge data-extension-scope={scope} shape="pill">
+      {createElement(scope === "repo" ? Folder : Folders, {
+        "aria-hidden": true,
+        style: { width: 12, height: 12, flexShrink: 0 },
+      })}
       {t(`projectSettings.extensionsPanel.scope.${scope}`)}
     </Badge>
   );

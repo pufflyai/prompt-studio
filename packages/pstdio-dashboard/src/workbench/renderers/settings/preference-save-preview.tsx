@@ -1,6 +1,6 @@
-import { Button, Stack } from "@chakra-ui/react";
 import { SettingsActions } from "@pstdio/ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 
 /** Exercise the existing settings action pattern with synthetic, local values. */
@@ -9,13 +9,13 @@ export const PreferenceSavePreview = () => {
   const [draft, setDraft] = useState<number>();
   const [fail, setFail] = useState(true);
   return (
-    <Stack gap="md">
-      <Button variant="outline" onClick={() => setFail((value) => !value)}>
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+      <SdkButton data-variant="outline" onClick={() => setFail((value) => !value)}>
         {fail ? "Next save fails" : "Next save succeeds"}
-      </Button>
-      <Button variant="outline" onClick={() => setAccepted((value) => value + 1)}>
+      </SdkButton>
+      <SdkButton data-variant="outline" onClick={() => setAccepted((value) => value + 1)}>
         Change accepted value elsewhere
-      </Button>
+      </SdkButton>
       <ParamEditor
         params={[{ id: "size", name: "Size", type: "number", defaultValue: accepted }]}
         defaultValues={draft === undefined ? {} : { size: draft }}
@@ -31,6 +31,6 @@ export const PreferenceSavePreview = () => {
           setDraft(undefined);
         }}
       />
-    </Stack>
+    </div>
   );
 };

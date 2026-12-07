@@ -1,9 +1,12 @@
-import { Box, Button, Flex, Spinner, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { DocumentParticipants } from "@pstdio/ui";
 import { LazyMarkdownEditor } from "@pstdio/ui/rich-text";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Textarea as SdkTextarea } from "@ui-sdk/react/textarea";
 import { useEffect, useState } from "react";
 import * as Y from "yjs";
+import { Spinner } from "../../../shared/components/spinner";
 
 const initial = "# Build together\n\n- [ ] Review the next step\n- [x] Write the plan";
 const modes = [
@@ -74,16 +77,23 @@ export const SharedTextEditors = () => {
     setMode("Editing");
   };
   return (
-    <Stack gap="md" p="md">
-      <Flex gap="xs" wrap="wrap">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}>
+      <div style={{ display: "flex", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
         {modes.map((value) => (
-          <Button key={value} size="xs" variant={mode === value ? "subtle" : "ghost"} onClick={() => select(value)}>
+          <SdkButton
+            key={value}
+            onClick={() => select(value)}
+            data-size="xs"
+            data-variant={mode === value ? "subtle" : "ghost"}
+          >
             {value}
-          </Button>
+          </SdkButton>
         ))}
-      </Flex>
-      <Flex justify="space-between" align="center" gap="md">
-        <Text textStyle="label/M/medium">Notes / Build together</Text>
+      </div>
+      <div className="dashboard-row" style={{ justifyContent: "space-between", gap: "var(--pstdio-space-xl)" }}>
+        <p className="dashboard-label-body" style={{ fontWeight: 500 }}>
+          Notes / Build together
+        </p>
         <DocumentParticipants
           label="Other editors"
           participants={
@@ -95,9 +105,9 @@ export const SharedTextEditors = () => {
                 ]
           }
         />
-        <Button
-          size="xs"
-          variant="ghost"
+        <SdkButton
+          data-size="xs"
+          data-variant="ghost"
           onClick={() => {
             if (
               !(
@@ -115,21 +125,21 @@ export const SharedTextEditors = () => {
           }}
         >
           {closed ? "Closed" : "Close tab"}
-        </Button>
-      </Flex>
+        </SdkButton>
+      </div>
       {closed ? (
-        <Button size="xs" alignSelf="start" onClick={() => setClosed(false)}>
+        <SdkButton data-size="xs" onClick={() => setClosed(false)} style={{ alignSelf: "start" }}>
           Reopen document
-        </Button>
+        </SdkButton>
       ) : (
-        <Flex gap="md" align="stretch">
-          <Stack flex="1" minW="0" gap="xs">
-            <Text textStyle="label/S/regular" color="fg.muted">
+        <div style={{ display: "flex", gap: "var(--pstdio-space-xl)", alignItems: "stretch" }}>
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", flex: "1", minWidth: 0 }}>
+            <p className="dashboard-label-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
               Markdown
-            </Text>
-            <Box h="lg" bg="bg">
+            </p>
+            <div style={{ height: "var(--pstdio-space-2xl)", backgroundColor: "var(--ui-background)" }}>
               <LazyMarkdownEditor defaultState="" collaboration={{ document: preview }} isEditable={editable} />
-            </Box>
+            </div>
             {message && (
               <EditorNotice
                 key={mode}
@@ -139,12 +149,12 @@ export const SharedTextEditors = () => {
                 discard={() => setMode("Read only")}
               />
             )}
-          </Stack>
-          <Stack flex="1" minW="0" gap="xs">
-            <Text textStyle="label/S/regular" color="fg.muted">
+          </div>
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", flex: "1", minWidth: 0 }}>
+            <p className="dashboard-label-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
               Installed text editor
-            </Text>
-            <Textarea
+            </p>
+            <SdkTextarea
               aria-label="Installed editor source"
               value={recovering ? draft.getText("content").toString() : content}
               readOnly={!editable}
@@ -155,8 +165,11 @@ export const SharedTextEditors = () => {
                   text.insert(0, event.target.value);
                 })
               }
-              textStyle="mono/M"
-              h="lg"
+              style={{
+                fontFamily: "var(--ui-font-mono)",
+                fontSize: "var(--ui-font-size)",
+                height: "var(--pstdio-space-2xl)",
+              }}
             />
             {message && (
               <EditorNotice
@@ -167,10 +180,10 @@ export const SharedTextEditors = () => {
                 discard={() => setMode("Read only")}
               />
             )}
-          </Stack>
-        </Flex>
+          </div>
+        </div>
       )}
-    </Stack>
+    </div>
   );
 };
 const EditorNotice = (props: { mode: Mode; message: string; retry: () => void; discard: () => void }) => {
@@ -179,42 +192,44 @@ const EditorNotice = (props: { mode: Mode; message: string; retry: () => void; d
   const recovering = mode === "Draft recovery" || mode === "Draft waiting";
   return (
     <Stack gap="xs" layerStyle="documentNotice">
-      <Flex gap="sm" align="center" justify="space-between">
-        <Flex align="center" gap="xs">
-          {mode === "Restoring editing" && <Spinner size="xs" color="fg.muted" aria-label={mode} />}
-          <Text color="fg.muted" textStyle="label/S/regular">
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", justifyContent: "space-between" }}>
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
+          {mode === "Restoring editing" && (
+            <Spinner aria-label={mode} style={{ fontSize: 12, color: "var(--ui-muted-foreground)" }} />
+          )}
+          <p className="dashboard-label-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
             {message}
-          </Text>
-        </Flex>
+          </p>
+        </div>
         {(mode === "Reconnecting" || mode === "Projection failed" || recovering) && (
-          <Flex gap="xs">
+          <div style={{ display: "flex", gap: "var(--pstdio-space-md)" }}>
             {recovering && (
-              <Button
-                size="2xs"
-                variant="ghost"
+              <SdkButton
+                data-size="xs"
+                data-variant="ghost"
                 onClick={() => {
                   if (mode === "Draft waiting") setDiscardError(true);
                   else discard();
                 }}
               >
                 Discard draft
-              </Button>
+              </SdkButton>
             )}
-            <Button size="2xs" variant="subtle" onClick={retry}>
+            <SdkButton data-size="xs" data-variant="subtle" onClick={retry}>
               Retry
-            </Button>
-          </Flex>
+            </SdkButton>
+          </div>
         )}
         {mode === "Close blocked" && (
-          <Button size="2xs" variant="subtle" onClick={retry}>
+          <SdkButton data-size="xs" data-variant="subtle" onClick={retry}>
             Keep editing
-          </Button>
+          </SdkButton>
         )}
-      </Flex>
+      </div>
       {discardError && (
-        <Text textStyle="label/S/regular" color="fg.error">
+        <p className="dashboard-label-small" style={{ fontWeight: 400, color: "var(--pstdio-fg-error)" }}>
           Wait for this save before discarding the draft.
-        </Text>
+        </p>
       )}
     </Stack>
   );

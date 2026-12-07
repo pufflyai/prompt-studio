@@ -1,5 +1,5 @@
-import { Box, IconButton } from "@chakra-ui/react";
 import { Tooltip, WindowTabs, WindowTitleBar } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { AppWindow, Folder, Plus } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
@@ -101,7 +101,7 @@ export const DesktopProjectTabs = (props: DesktopProjectTabsProps) => {
         </>
       }
     >
-      <Box display={fullscreen ? "none" : "contents"}>
+      <div style={{ display: fullscreen ? "none" : "contents" }}>
         <WindowTabs
           tabs={tabs}
           selectedId={selected}
@@ -111,16 +111,16 @@ export const DesktopProjectTabs = (props: DesktopProjectTabsProps) => {
           onReorder={(id, targetId) => controller.reorder(id, targetId)}
         />
         <Tooltip content="Open / create project" positioning={{ placement: "bottom" }}>
-          <IconButton
+          <SdkButton
             aria-label="Open / create project"
-            variant="ghost"
-            size="xs"
+            data-variant="ghost"
+            data-size="xs"
             onClick={() => void workbench.commands.executeCommand(dashboardCommandIds.openProjects)}
           >
             <Plus />
-          </IconButton>
+          </SdkButton>
         </Tooltip>
-      </Box>
+      </div>
     </WindowTitleBar>
   );
 };

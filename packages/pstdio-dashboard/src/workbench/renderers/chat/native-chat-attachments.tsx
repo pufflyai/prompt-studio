@@ -1,17 +1,18 @@
-import { Dialog, IconButton, Image } from "@chakra-ui/react";
+import { Dialog } from "@chakra-ui/react";
 import type { ChatAttachment } from "@pstdio/sdk/extensions";
 import { ResourceBadge, Tooltip } from "@pstdio/ui";
 import { AttachmentList } from "@pstdio/ui/chat-ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Paperclip, X } from "lucide-react";
 import { useState } from "react";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 
 export const NativeChatAttachmentActions = (props: { disabled: boolean; upload(files: File[]): void }) => (
   <Tooltip content="Attach files">
-    <IconButton
+    <SdkButton
       aria-label="Attach files"
-      size="xs"
-      variant="ghost"
+      data-size="xs"
+      data-variant="ghost"
       disabled={props.disabled}
       onClick={() => {
         const picker = document.createElement("input");
@@ -22,7 +23,7 @@ export const NativeChatAttachmentActions = (props: { disabled: boolean; upload(f
       }}
     >
       <Paperclip size={14} />
-    </IconButton>
+    </SdkButton>
   </Tooltip>
 );
 
@@ -55,12 +56,10 @@ export const NativeChatAttachmentList = (props: {
               tone={tone}
               icon={
                 isImage(attachment) ? (
-                  <Image
+                  <img
                     src={attachment.url}
                     alt={`${attachment.name} preview thumbnail`}
-                    boxSize="18px"
-                    borderRadius="xs"
-                    objectFit="cover"
+                    style={{ width: "18px", height: "18px", borderRadius: "var(--ui-radius)", objectFit: "cover" }}
                   />
                 ) : undefined
               }
@@ -82,20 +81,17 @@ export const NativeChatAttachmentList = (props: {
             <Dialog.Header>
               <Dialog.Title>{preview?.name}</Dialog.Title>
               <Dialog.CloseTrigger asChild>
-                <IconButton aria-label="Close preview" size="sm" variant="ghost">
+                <SdkButton aria-label="Close preview" data-size="sm" data-variant="ghost">
                   <X size={16} />
-                </IconButton>
+                </SdkButton>
               </Dialog.CloseTrigger>
             </Dialog.Header>
             <Dialog.Body p="md">
               {preview && (
-                <Image
+                <img
                   src={preview.url}
                   alt={`${preview.name} preview`}
-                  maxH="70vh"
-                  maxW="100%"
-                  mx="auto"
-                  objectFit="contain"
+                  style={{ maxHeight: "70vh", maxWidth: "100%", marginInline: "auto", objectFit: "contain" }}
                 />
               )}
             </Dialog.Body>

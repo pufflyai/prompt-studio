@@ -1,5 +1,5 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { ListRow, PaletteShortcut } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import { getKeybindingSteps, type WorkbenchCore } from "../../../workbench/model";
@@ -14,7 +14,7 @@ const EffectiveShortcuts = (props: { workbench: WorkbenchCore; extensionId: stri
   ).join(" ");
   const shortcuts = catalog.filter((shortcut) => shortcut.binding.sourceExtensionId === extensionId);
   return (
-    <Stack gap="0">
+    <div className="dashboard-stack" style={{ gap: 0 }}>
       {shortcuts.map((shortcut) => (
         <ListRow
           key={shortcut.id}
@@ -24,15 +24,15 @@ const EffectiveShortcuts = (props: { workbench: WorkbenchCore; extensionId: stri
           endContent={<WorkbenchShortcutKeys shortcut={shortcut} openingChord={openingChord} catalog={catalog} />}
         />
       ))}
-      <Button
-        alignSelf="start"
-        size="sm"
-        variant="ghost"
+      <SdkButton
+        data-size="sm"
+        data-variant="ghost"
         onClick={() => void workbench.commands.executeCommand(dashboardCommandIds.openShortcuts, { extensionId })}
+        style={{ alignSelf: "start" }}
       >
         View all shortcuts
-      </Button>
-    </Stack>
+      </SdkButton>
+    </div>
   );
 };
 
@@ -45,10 +45,10 @@ export const ExtensionShortcutContributions = (props: {
   const declared = metadata?.keybindings?.filter((record) => record.extensionId === extensionId) ?? [];
   if (!declared.length && !workbench) return null;
   return (
-    <Stack gap="xs" pt="md">
-      <Text textStyle="label/XS/medium" color="fg.muted">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", paddingTop: "var(--pstdio-space-xl)" }}>
+      <p className="dashboard-label-caption" style={{ fontWeight: 500, color: "var(--ui-muted-foreground)" }}>
         Keyboard shortcuts
-      </Text>
+      </p>
       {!workbench
         ? declared.map((record) => (
             <ListRow
@@ -57,19 +57,19 @@ export const ExtensionShortcutContributions = (props: {
               label={record.id}
               description={`${record.layer ?? "Direct"} · ${record.targetScope ?? "project"}${record.sticky ? " · Sticky" : ""}`}
               endContent={
-                <HStack gap="xs">
+                <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
                   <PaletteShortcut binding={record.key} />
                   {Object.entries(record.platformOverrides ?? {}).map(([platform, key]) => (
-                    <Text key={platform} textStyle="label/XS/regular">
+                    <p key={platform} className="dashboard-label-caption" style={{ fontWeight: 400 }}>
                       {platform}: {key}
-                    </Text>
+                    </p>
                   ))}
-                </HStack>
+                </div>
               }
             />
           ))
         : null}
       {workbench ? <EffectiveShortcuts workbench={workbench} extensionId={extensionId} /> : null}
-    </Stack>
+    </div>
   );
 };

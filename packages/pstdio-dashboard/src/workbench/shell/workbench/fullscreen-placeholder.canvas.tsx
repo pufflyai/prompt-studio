@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
@@ -12,7 +11,7 @@ const PageWorkbench = () => {
     workbench.views.registerView({
       id: "content",
       title: "Page content",
-      body: { kind: "react", render: () => <Text>Readable page content</Text> },
+      body: { kind: "react", render: () => <p>Readable page content</p> },
     });
     workbench.pages.registerPage({
       id: "content",

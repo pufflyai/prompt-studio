@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbench } from "../../model";
@@ -18,7 +17,7 @@ const createEmptyWorkbench = (pageEntries = false) => {
       id,
       title,
       icon: id === "terminal" ? "Terminal" : undefined,
-      body: { kind: "react", render: () => <Text p="md">{title} content</Text> },
+      body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>{title} content</p> },
     });
     workbench.modePlacements.registerPlacement({
       id,
@@ -39,7 +38,7 @@ const createEmptyWorkbench = (pageEntries = false) => {
         id,
         title,
         icon: "FilePlus",
-        body: { kind: "react", render: () => <Text p="md">{title} content</Text> },
+        body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>{title} content</p> },
       });
     }
   workbench.pages.registerPage({
@@ -123,7 +122,10 @@ export const CustomPlaceholders: Story = {
       workbench.views.registerView({
         id: "custom-placeholder",
         title: "Custom placeholder",
-        body: { kind: "react", render: () => <Text p="md">Custom panel content</Text> },
+        body: {
+          kind: "react",
+          render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Custom panel content</p>,
+        },
       });
       for (const region of ["main", "side"] as const)
         workbench.placeholders.registerPlaceholder({ id: `custom-${region}`, viewId: "custom-placeholder", region });

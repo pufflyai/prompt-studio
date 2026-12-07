@@ -1,5 +1,5 @@
-import { IconButton, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { getWorkbenchRenderers } from "../../model";
@@ -14,13 +14,13 @@ const createPlacementWorkbench = (embeddedNavigation = false) => {
       render: () => {
         if (region === "activity")
           return (
-            <IconButton aria-label="Action" size="sm" variant="ghost">
-              <Text>A</Text>
-            </IconButton>
+            <SdkButton aria-label="Action" data-size="sm" data-variant="ghost">
+              <p>A</p>
+            </SdkButton>
           );
         if (embeddedNavigation)
           return <iframe title="Navigation view" srcDoc="<h1>Navigation</h1>" width="100%" height="100%" />;
-        return <Text p="md">Navigation content</Text>;
+        return <p style={{ padding: "var(--pstdio-space-xl)" }}>Navigation content</p>;
       },
     });
     w.layout.registerPanel({ id: region, title: region, rendererId: region, region });

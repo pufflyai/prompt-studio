@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
@@ -12,7 +11,7 @@ const createNotesWorkbench = () => {
     id: "note",
     title: "Note",
     icon: "FileText",
-    body: { kind: "react", render: () => <Text p="md">Note content</Text> },
+    body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Note content</p> },
   });
   workbench.views.registerView({ id: "terminal", title: "Terminal", body: { kind: "react", render: () => null } });
   workbench.shellPlacements.registerPlacement({

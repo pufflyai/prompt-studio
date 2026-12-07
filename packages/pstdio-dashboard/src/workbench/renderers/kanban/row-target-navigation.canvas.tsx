@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { renderBadgeListDisplay } from "@pstdio/ui/kanban-renderer";
 import { useState } from "react";
@@ -80,12 +79,12 @@ const RowTargetNavigation = (props: { panel?: boolean }) => {
     w.views.registerView({
       id: "editor",
       title: "Editor",
-      body: { kind: "react", render: () => <Text>Ticket opened</Text> },
+      body: { kind: "react", render: () => <p>Ticket opened</p> },
     });
     w.views.registerView({
       id: "attention",
       title: "Needs attention",
-      body: { kind: "react", render: () => <Text>Ticket attention</Text> },
+      body: { kind: "react", render: () => <p>Ticket attention</p> },
     });
     w.modes.registerMode({ id: "project", activate() {} });
     for (const id of ["tickets", "ticket"])

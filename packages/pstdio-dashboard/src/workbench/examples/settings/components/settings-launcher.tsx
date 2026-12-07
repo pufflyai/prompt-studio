@@ -1,4 +1,4 @@
-import { Button, Center, Stack, Text } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { WorkbenchPanelRenderInput } from "../../../model";
 import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "../../../shell/settings/settings-module";
 import { WorkbenchIcon } from "../../../shell/shared/icon";
@@ -10,18 +10,26 @@ export const SettingsLauncher = (props: { input: WorkbenchPanelRenderInput }) =>
   const { input } = props;
 
   return (
-    <Center h="full" minH="0" p="lg">
-      <Stack gap="md" align="center" maxW="420px" textAlign="center">
+    <div
+      className="dashboard-row"
+      style={{ justifyContent: "center", height: "100%", minHeight: 0, padding: "var(--pstdio-space-2xl)" }}
+    >
+      <div
+        className="dashboard-stack"
+        style={{ gap: "var(--pstdio-space-xl)", alignItems: "center", maxWidth: "420px", textAlign: "center" }}
+      >
         <WorkbenchIcon name="Settings" size={28} />
-        <Text textStyle="heading/M/semibold">Settings</Text>
-        <Text textStyle="paragraph/S/regular" color="fg.muted">
+        <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+          Settings
+        </p>
+        <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
           The settings surface opens as a modal overlay. Close it any time — reopen it from here.
-        </Text>
-        <Button onClick={() => void input.workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID)}>
+        </p>
+        <SdkButton onClick={() => void input.workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID)}>
           <WorkbenchIcon name="Settings" />
           Open settings
-        </Button>
-      </Stack>
-    </Center>
+        </SdkButton>
+      </div>
+    </div>
   );
 };

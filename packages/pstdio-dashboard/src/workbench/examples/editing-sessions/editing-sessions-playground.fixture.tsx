@@ -1,6 +1,7 @@
-import { Box, Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { WebviewEditingSession } from "@pstdio/sdk/extensions";
 import { ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
 import {
@@ -26,24 +27,29 @@ const EditingView = (props: EditingViewProps) => {
   return (
     <SimpleCard as="section" aria-label={label} flex="1" minW="0">
       <SimpleCardBody>
-        <Stack gap="md">
-          <Text textStyle="label/M/medium">{label}</Text>
-          <Stack as="label" gap="xs">
-            <Text textStyle="label/S/medium">Title</Text>
-            <Input
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+          <p className="dashboard-label-body" style={{ fontWeight: 500 }}>
+            {label}
+          </p>
+          <label htmlFor={`${label}-title`} className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+            <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+              Title
+            </p>
+            <SdkInput
+              id={`${label}-title`}
               aria-label={`${label} title`}
-              size="sm"
+              data-size="sm"
               value={value.title}
               onChange={(event) => run(session.commit([{ path: ["title"], value: event.target.value }]))}
             />
-          </Stack>
-          <Text as="output" aria-label={`${label} position`}>
+          </label>
+          <output aria-label={`${label} position`}>
             Position: {value.position.x}, {value.position.y}
-          </Text>
-          <HStack gap="xs" flexWrap="wrap">
-            <Button
-              size="sm"
-              variant="outline"
+          </output>
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
+            <SdkButton
+              data-size="sm"
+              data-variant="outline"
               onClick={() =>
                 run(
                   session.preview([
@@ -54,34 +60,32 @@ const EditingView = (props: EditingViewProps) => {
               }
             >
               Preview move
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => run(session.commit())}>
+            </SdkButton>
+            <SdkButton data-size="sm" data-variant="outline" onClick={() => run(session.commit())}>
               Commit move
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => run(session.cancel())}>
+            </SdkButton>
+            <SdkButton data-size="sm" data-variant="ghost" onClick={() => run(session.cancel())}>
               Cancel move
-            </Button>
-          </HStack>
-          <HStack gap="xs" flexWrap="wrap">
-            <Button size="sm" variant="ghost" onClick={() => setSelected(!selected)}>
+            </SdkButton>
+          </div>
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
+            <SdkButton data-size="sm" data-variant="ghost" onClick={() => setSelected(!selected)}>
               Select locally
-            </Button>
-            <Text as="output" aria-label={`${label} selection`}>
-              {selected ? "Selected" : "Unselected"}
-            </Text>
-          </HStack>
-          <Text color="fg.muted" textStyle="paragraph/S/regular">
+            </SdkButton>
+            <output aria-label={`${label} selection`}>{selected ? "Selected" : "Unselected"}</output>
+          </div>
+          <p className="dashboard-text-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
             Revision {revision}; saved revision {savedRevision}
-          </Text>
+          </p>
           {error ? (
-            <Text role="alert" color="fg.error">
+            <p role="alert" style={{ color: "var(--pstdio-fg-error)" }}>
               {error}
-            </Text>
+            </p>
           ) : null}
-          <Button size="sm" variant="outline" onClick={() => run(session.save())}>
+          <SdkButton data-size="sm" data-variant="outline" onClick={() => run(session.save())}>
             Retry save
-          </Button>
-        </Stack>
+          </SdkButton>
+        </div>
       </SimpleCardBody>
     </SimpleCard>
   );
@@ -93,27 +97,27 @@ const SaveControls = (props: { fixture: EditingSessionsFixture }) => {
   return (
     <SimpleCard as="section" aria-label="Persistence">
       <SimpleCardBody>
-        <Stack gap="sm">
-          <Text textStyle="label/M/medium">Persistence</Text>
-          <Text>Saves are {state.held ? "held" : "released"}. Edit either shared view while saving is held.</Text>
-          <HStack gap="sm" flexWrap="wrap">
-            <Button size="sm" onClick={state.held ? fixture.release : fixture.hold}>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+          <p className="dashboard-label-body" style={{ fontWeight: 500 }}>
+            Persistence
+          </p>
+          <p>Saves are {state.held ? "held" : "released"}. Edit either shared view while saving is held.</p>
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
+            <SdkButton data-size="sm" onClick={state.held ? fixture.release : fixture.hold}>
               {state.held ? "Release saves" : "Hold saves"}
-            </Button>
-            <Button size="sm" variant="outline" disabled={!state.waiting} onClick={fixture.fail}>
+            </SdkButton>
+            <SdkButton data-size="sm" data-variant="outline" disabled={!state.waiting} onClick={fixture.fail}>
               Fail held saves
-            </Button>
-          </HStack>
-          <Text as="output" aria-label="Save counts">
+            </SdkButton>
+          </div>
+          <output aria-label="Save counts">
             Started: {state.started}; completed: {state.completed}; held: {state.waiting}
-          </Text>
-          <Text as="output" aria-label="Saved title">
-            Saved title: {state.saved.main.title}
-          </Text>
-          <Text as="output" aria-label="Saved position">
+          </output>
+          <output aria-label="Saved title">Saved title: {state.saved.main.title}</output>
+          <output aria-label="Saved position">
             Saved position: {state.saved.main.position.x}, {state.saved.main.position.y}
-          </Text>
-        </Stack>
+          </output>
+        </div>
       </SimpleCardBody>
     </SimpleCard>
   );
@@ -150,15 +154,15 @@ const EditingSessionsDemo = () => {
     };
   }, []);
   return (
-    <Stack gap="md">
-      {scene ? <SaveControls fixture={scene.fixture} /> : <Text>Opening shared views…</Text>}
-      {error ? <Text role="alert">{error}</Text> : null}
-      <HStack align="stretch" gap="md" flexWrap="wrap">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+      {scene ? <SaveControls fixture={scene.fixture} /> : <p>Opening shared views…</p>}
+      {error ? <p role="alert">{error}</p> : null}
+      <div style={{ display: "flex", alignItems: "stretch", gap: "var(--pstdio-space-xl)", flexWrap: "wrap" }}>
         {scene?.sessions.map((session, index) => (
           <EditingView key={session.id} session={session} label={["View A", "View B", "Other document"][index]} />
         ))}
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 
@@ -167,23 +171,30 @@ export const EditingSessionsPlayground = () => {
   return (
     <WorkbenchThemeProvider>
       <ScrollArea h="100dvh">
-        <Box p="lg" bg="bg" color="fg" minH="full">
-          <Stack gap="md">
-            <HStack justify="space-between" gap="md">
-              <Text as="h1" textStyle="heading/M">
+        <div
+          style={{
+            padding: "var(--pstdio-space-2xl)",
+            backgroundColor: "var(--ui-background)",
+            color: "var(--ui-foreground)",
+            minHeight: "100%",
+          }}
+        >
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+            <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xl)", justifyContent: "space-between" }}>
+              <h1 className="dashboard-label-heading" style={{ fontWeight: 600 }}>
                 Shared editing sessions
-              </Text>
-              <Button size="sm" variant="outline" onClick={() => setReset(reset + 1)}>
+              </h1>
+              <SdkButton data-size="sm" data-variant="outline" onClick={() => setReset(reset + 1)}>
                 Reset demo
-              </Button>
-            </HStack>
-            <Text>
+              </SdkButton>
+            </div>
+            <p>
               View A and View B share a document. The third view edits a different document. Commit or cancel a move
               from the view that previewed it. Selection stays local.
-            </Text>
+            </p>
             <EditingSessionsDemo key={reset} />
-          </Stack>
-        </Box>
+          </div>
+        </div>
       </ScrollArea>
     </WorkbenchThemeProvider>
   );

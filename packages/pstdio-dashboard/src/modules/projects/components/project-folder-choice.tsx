@@ -1,6 +1,9 @@
-import { Button, Dialog, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Dialog, Stack } from "@chakra-ui/react";
 import { Radio, RadioGroup } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useTranslation } from "react-i18next";
+import { BusyButton } from "../../../shared/components/busy-button";
 
 export type ProjectFolderMethod = "clone" | "existing";
 
@@ -47,51 +50,58 @@ export const ProjectFolderChoice = (props: ProjectFolderChoiceProps) => {
       </Dialog.Header>
       <Dialog.Body>
         <RadioGroup value={method} onValueChange={(details) => onMethodChange(details.value as ProjectFolderMethod)}>
-          <Stack gap="sm">
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
             {gitRemote ? (
               <Stack layerStyle="optionCard" gap="xs">
                 <Radio value="clone">{t("folder.clone", { remote: gitRemote })}</Radio>
-                <HStack gap="xs" ps="lg">
-                  <Input
-                    size="xs"
+                <div
+                  className="dashboard-row"
+                  style={{ gap: "var(--pstdio-space-md)", paddingInlineStart: "var(--pstdio-space-2xl)" }}
+                >
+                  <SdkInput
+                    data-size="xs"
                     aria-label={t("folder.clonePath")}
                     value={clonePath}
                     disabled={!cloning}
                     onChange={(event) => onClonePathChange(event.target.value)}
                   />
-                  <Button variant="outline" size="xs" disabled={!cloning} onClick={onBrowse}>
+                  <SdkButton data-variant="outline" data-size="xs" disabled={!cloning} onClick={onBrowse}>
                     {t("folder.browse")}
-                  </Button>
-                </HStack>
+                  </SdkButton>
+                </div>
               </Stack>
             ) : null}
             <Stack layerStyle="optionCard" gap="2xs">
               <Radio value="existing">{t("folder.existing")}</Radio>
-              <Text textStyle="label/S/regular" color="fg.subtle">
+              <p className="dashboard-label-small" style={{ fontWeight: 400, color: "var(--pstdio-fg-disabled)" }}>
                 {gitRemote ? t("folder.existingHint") : t("folder.existingHintNoRemote")}
-              </Text>
+              </p>
             </Stack>
-          </Stack>
+          </div>
         </RadioGroup>
         {error ? (
-          <Text role="alert" mt="sm" textStyle="paragraph/S/regular" color="fg.error">
+          <p
+            role="alert"
+            className="dashboard-text-small"
+            style={{ marginTop: "var(--pstdio-space-lg)", fontWeight: 400, color: "var(--pstdio-fg-error)" }}
+          >
             {error}
-          </Text>
+          </p>
         ) : null}
       </Dialog.Body>
       <Dialog.Footer gap="xs">
-        <Button variant="outline" size="sm" onClick={onNotNow}>
+        <SdkButton data-variant="outline" data-size="sm" onClick={onNotNow}>
           {t("folder.notNow")}
-        </Button>
-        <Button
-          variant="primary"
-          size="sm"
-          loading={pending}
+        </SdkButton>
+        <BusyButton
           disabled={blocked || (cloning && !clonePath.trim())}
           onClick={onContinue}
+          data-size="sm"
+          data-variant="solid"
+          busy={pending}
         >
           {cloning ? t("folder.cloneAndContinue") : t("folder.chooseFolder")}
-        </Button>
+        </BusyButton>
       </Dialog.Footer>
     </>
   );

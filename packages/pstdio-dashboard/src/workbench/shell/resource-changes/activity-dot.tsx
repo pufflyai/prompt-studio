@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { Tooltip } from "@pstdio/ui";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
@@ -46,15 +45,17 @@ export const ActivityDot = ({
 
 export const ResourceActivityDot = ({ id }: { id?: string }) => (
   <Tooltip content="New activity">
-    <Box
-      as="span"
+    <span
       id={id}
       role="img"
       aria-label="New activity"
-      boxSize="1.5"
-      bg="fg.info"
-      borderRadius="full"
-      flexShrink="0"
+      style={{
+        width: "calc(var(--ui-spacing) * 1.5)",
+        height: "calc(var(--ui-spacing) * 1.5)",
+        backgroundColor: "var(--pstdio-fg-info)",
+        borderRadius: "9999px",
+        flexShrink: "0",
+      }}
     />
   </Tooltip>
 );

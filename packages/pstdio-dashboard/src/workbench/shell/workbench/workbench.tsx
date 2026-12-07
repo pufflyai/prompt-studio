@@ -22,7 +22,6 @@ import { WorkbenchAttachedSidePanel, WorkbenchFloatingSidePanel } from "../side-
 import { useWorkbenchFileIconThemePreferences } from "../theme/use-workbench-file-icon-theme-preferences";
 import { useWorkbenchThemePreferences } from "../theme/use-workbench-theme-preferences";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { WorkbenchThemeScope } from "../theme/workbench-theme-scope";
 import { FullscreenKeyboard } from "./fullscreen-controls";
 import { WorkbenchOverlayLayer } from "./overlay-layer";
 import { ProjectDocks } from "./project-docks";
@@ -216,19 +215,17 @@ export const Workbench = (props: WorkbenchProps) => {
             preferenceScope={mode?.defaultTheme ? mode.id : undefined}
             themeStorage={props.themeStorage}
           >
-            <WorkbenchThemeScope>
-              {props.singleTab ? (
-                <WorkbenchSingleTab workbench={props.workbench} titleBar={props.titleBar} {...props.singleTab} />
-              ) : (
-                <WorkbenchTabDragProvider workbench={props.workbench}>
-                  <WorkbenchPanelViewHosts workbench={props.workbench}>
-                    <WorkbenchPanelMenuHosts workbench={props.workbench}>
-                      <WorkbenchContent {...props} />
-                    </WorkbenchPanelMenuHosts>
-                  </WorkbenchPanelViewHosts>
-                </WorkbenchTabDragProvider>
-              )}
-            </WorkbenchThemeScope>
+            {props.singleTab ? (
+              <WorkbenchSingleTab workbench={props.workbench} titleBar={props.titleBar} {...props.singleTab} />
+            ) : (
+              <WorkbenchTabDragProvider workbench={props.workbench}>
+                <WorkbenchPanelViewHosts workbench={props.workbench}>
+                  <WorkbenchPanelMenuHosts workbench={props.workbench}>
+                    <WorkbenchContent {...props} />
+                  </WorkbenchPanelMenuHosts>
+                </WorkbenchPanelViewHosts>
+              </WorkbenchTabDragProvider>
+            )}
           </WorkbenchThemeProvider>
         </HostStorageScope>
       </UiScopeProvider>

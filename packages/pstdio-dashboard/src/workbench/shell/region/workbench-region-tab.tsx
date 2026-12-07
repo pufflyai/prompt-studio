@@ -1,6 +1,8 @@
-import { Box, CloseButton, Text } from "@chakra-ui/react";
+import { Box, Text } from "@chakra-ui/react";
 import { DropIndicator, PaletteShortcut, Tooltip } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { TabsTab } from "@ui-sdk/react/tabs";
+import { X } from "lucide-react";
 import { type ReactElement, type RefObject, useId, useRef } from "react";
 import { closeWorkbenchTab } from "../../model/controllers/composition/reopen-tab";
 import { runUserAction } from "../../model/shared/run-user-action";
@@ -17,14 +19,13 @@ const TabIcon = (props: { indicator?: import("../../model").WorkbenchTabSnapshot
       <WorkbenchIcon
         name={indicator.icon}
         size={12}
-        flexShrink={0}
         color={indicator.color ?? "fg.muted"}
         role={indicator.label ? "img" : undefined}
         aria-label={indicator.label}
         aria-hidden={indicator.label ? undefined : true}
       />
     );
-  return icon ? <WorkbenchIcon name={icon} size={12} flexShrink={0} color="fg.muted" /> : null;
+  return icon ? <WorkbenchIcon name={icon} size={12} color="fg.muted" /> : null;
 };
 
 const RegionTabTooltip = (props: {
@@ -36,8 +37,8 @@ const RegionTabTooltip = (props: {
   const { label, detail, labelRef, children } = props;
   const content = detail ? (
     <>
-      <Text>{label}</Text>
-      <Text>{detail}</Text>
+      <p>{label}</p>
+      <p>{detail}</p>
     </>
   ) : (
     label
@@ -140,24 +141,12 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
               <ActivityDot id={`${labelId}-activity`} workbench={workbench} resource={placement.resource} />
             ) : null}
             {placement.closable ? (
-              <CloseButton
-                as="span"
-                role="button"
+              <SdkButton
+                render={<span />}
                 aria-label={`Close ${label}`}
-                aria-disabled={disabled}
+                disabled={disabled}
                 data-tab-close
-                size="2xs"
-                boxSize="4"
-                minW="4"
-                p="0"
-                borderRadius="2xs"
-                flexShrink={0}
-                me="-1"
-                opacity={active ? 1 : 0}
-                pointerEvents={active ? "auto" : "none"}
-                color="fg.muted"
-                _groupHover={{ opacity: 1, pointerEvents: "auto" }}
-                _groupFocusWithin={{ opacity: 1, pointerEvents: "auto" }}
+                data-active={active || undefined}
                 onPointerDown={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
                 onTouchStart={(event) => event.stopPropagation()}
@@ -168,7 +157,11 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
                     closeWorkbenchTab(workbench, placement.widgetId, placement.placementIdentity),
                   );
                 }}
-              />
+                data-variant="ghost"
+                data-size="xs"
+              >
+                <X aria-hidden="true" size={14} />
+              </SdkButton>
             ) : null}
           </TabsTab>
         </RegionTabTooltip>

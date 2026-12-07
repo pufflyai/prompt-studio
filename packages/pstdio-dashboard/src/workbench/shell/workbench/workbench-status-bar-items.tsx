@@ -1,4 +1,3 @@
-import { Box, useSlotRecipe } from "@chakra-ui/react";
 import {
   type CollisionDetection,
   DndContext,
@@ -45,16 +44,18 @@ const StatusBarDropSlot = (props: { slot: WorkbenchStatusBarSlot }) => {
   const { slot } = props;
   const target = useDroppable({ id: `status-slot:${slot}`, data: { slot } });
   return (
-    <Box
+    <section
       ref={target.setNodeRef}
       data-status-bar-drop-slot={slot}
       aria-label={`Status widgets aligned ${statusBarSlotLabels[slot]}`}
-      position="absolute"
-      top="0"
-      bottom="0"
-      left={`${(statusBarSlots.indexOf(slot) * 100) / 3}%`}
-      width={`${100 / 3}%`}
-      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: 0,
+        bottom: 0,
+        left: `${(statusBarSlots.indexOf(slot) * 100) / 3}%`,
+        width: `${100 / 3}%`,
+        pointerEvents: "none",
+      }}
     />
   );
 };
@@ -65,7 +66,6 @@ export const WorkbenchStatusBarItems = (props: {
   chrome?: string | false;
 }) => {
   const { workbench, visible = true, chrome } = props;
-  const styles = useSlotRecipe({ key: "statusBar" })();
   useWorkbenchStore(workbench.statusBar.store, (state) => state);
   const activeModeId = useWorkbenchActiveModeId(workbench);
   const chromeItem = useStatusBarChrome(workbench, activeModeId, chrome);
@@ -136,17 +136,19 @@ export const WorkbenchStatusBarItems = (props: {
         showHorizontalScrollbar
         contentProps={{ h: "full" }}
       >
-        <Box ref={layout.root} data-status-bar-items position="relative" w={`${layout.width}px`} h="full" gap="2xs">
+        <div
+          ref={layout.root}
+          data-status-bar-items
+          style={{ position: "relative", width: `${layout.width}px`, height: "100%", gap: "var(--pstdio-space-xs)" }}
+        >
           {statusBarSlots.map((slot) => (
             <StatusBarDropSlot key={slot} slot={slot} />
           ))}
           {layout.placeholder ? (
-            <Box
+            <div
               aria-hidden
               data-status-bar-drop-placeholder={drop?.slot}
-              css={styles.placeholder}
-              left={`${layout.placeholder.left}px`}
-              width={`${layout.placeholder.width}px`}
+              style={{ left: layout.placeholder.left, width: layout.placeholder.width }}
             />
           ) : null}
           {placements.map((placement) => (
@@ -162,32 +164,31 @@ export const WorkbenchStatusBarItems = (props: {
               />
             </UiScopeActivity>
           ))}
-        </Box>
+        </div>
       </ScrollArea>
       {activeId ? (
         <Portal>
-          <Box position="fixed" inset="0" zIndex="overlay" layerStyle="panelDragging" />
+          <div className="workbench-drag-shield" />
         </Portal>
       ) : null}
-      <Box asChild pointerEvents="none">
-        <DragOverlay
-          dropAnimation={null}
-          modifiers={[
-            ({ activeNodeRect, transform }) => {
-              const barTop = layout.root.current?.getBoundingClientRect().top;
-              if (!activeNodeRect || barTop === undefined) return transform;
-              // Keep the floating label clear of the destination preview.
-              return { ...transform, y: Math.min(transform.y, barTop - activeNodeRect.top) };
-            },
-          ]}
-        >
-          {activeId ? (
-            <Box layerStyle="floatingBar" textStyle="label/XS/medium" css={styles.dragPreview}>
-              {placements.find((placement) => placement.widgetId === activeId)?.title ?? activeId}
-            </Box>
-          ) : null}
-        </DragOverlay>
-      </Box>
+      <DragOverlay
+        style={{ pointerEvents: "none" }}
+        dropAnimation={null}
+        modifiers={[
+          ({ activeNodeRect, transform }) => {
+            const barTop = layout.root.current?.getBoundingClientRect().top;
+            if (!activeNodeRect || barTop === undefined) return transform;
+            // Keep the floating label clear of the destination preview.
+            return { ...transform, y: Math.min(transform.y, barTop - activeNodeRect.top) };
+          },
+        ]}
+      >
+        {activeId ? (
+          <div className="workbench-status-drag-preview">
+            {placements.find((placement) => placement.widgetId === activeId)?.title ?? activeId}
+          </div>
+        ) : null}
+      </DragOverlay>
     </DndContext>
   );
 };

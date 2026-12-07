@@ -1,4 +1,3 @@
-import { Box, Center } from "@chakra-ui/react";
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import type { ReactNode } from "react";
@@ -39,9 +38,19 @@ const WorkbenchWidgetFallback = (props: { label: string }) => {
   const { label } = props;
 
   return (
-    <Center h="full" w="full" color="fg.muted" p="md" aria-label={label}>
+    <section
+      aria-label={label}
+      className="dashboard-row"
+      style={{
+        justifyContent: "center",
+        height: "100%",
+        width: "100%",
+        color: "var(--ui-muted-foreground)",
+        padding: "var(--pstdio-space-xl)",
+      }}
+    >
       <WorkbenchIcon name="circle-alert" size={20} />
-    </Center>
+    </section>
   );
 };
 
@@ -49,18 +58,20 @@ const WorkbenchRenderedWidgetFrame = (props: { children: ReactNode; centered: bo
   const { children } = props;
 
   return (
-    <Box
-      flex="1"
-      minW="0"
-      minH="0"
-      w="full"
-      h={props.contentHeight ? "auto" : "full"}
-      overflow="hidden"
-      display={props.centered ? "flex" : undefined}
-      alignItems={props.centered ? "center" : undefined}
+    <div
+      style={{
+        flex: "1",
+        minWidth: 0,
+        minHeight: 0,
+        width: "100%",
+        height: props.contentHeight ? "auto" : "100%",
+        overflow: "hidden",
+        display: props.centered ? "flex" : undefined,
+        alignItems: props.centered ? "center" : undefined,
+      }}
     >
       {children}
-    </Box>
+    </div>
   );
 };
 
@@ -126,21 +137,20 @@ export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
   return (
     // `flex: 1 0 auto` lets the host fill its region when the widget is short and
     // grow past it when the widget is tall, so the region's ScrollArea can scroll.
-    <Box
+    <div
       data-workbench-presentation={placement.widgetId}
       data-workbench-view={view?.id ?? placement.contributionId}
       data-workbench-renderer={renderer ? "mounted" : "missing"}
-      display="flex"
-      flexDirection="column"
-      flex="1 0 auto"
-      minW="0"
-      minH="0"
-      w="full"
-      position="relative"
-      overflow="hidden"
-      // A tree owns its scrollbar. Its virtual spacer must not size the region
-      // to the full file list and turn every row into a visible row.
-      contain={view?.body.kind === "tree" && !sizesToContentHeight(props.sizing) ? "size" : undefined}
+      className="dashboard-stack"
+      style={{
+        flex: "1 0 auto",
+        minWidth: 0,
+        minHeight: 0,
+        width: "100%",
+        position: "relative",
+        overflow: "hidden",
+        contain: view?.body.kind === "tree" && !sizesToContentHeight(props.sizing) ? "size" : undefined,
+      }}
     >
       <WorkbenchActionErrors workbench={workbench} target={placement.widgetId} />
       {renderer ? (
@@ -186,6 +196,6 @@ export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
             visible={props.visible ?? true}
           />
         )}
-    </Box>
+    </div>
   );
 };

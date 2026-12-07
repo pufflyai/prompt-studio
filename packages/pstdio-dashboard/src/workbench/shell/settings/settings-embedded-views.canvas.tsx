@@ -1,5 +1,5 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
 import { useEffect, useState } from "react";
 import { getBridgeWebviewHostEventPublisher } from "../../extension-host/bridge/bridge-webview-renderer";
@@ -20,12 +20,12 @@ const EventControl = (props: EventControlProps) => {
     return () => events.unbind();
   }, [events]);
   return (
-    <Stack gap="xs">
-      <Text>{`${title} received ${received}`}</Text>
-      <Button size="sm" onClick={() => events.emit({ scope: "performance.read", payload: null })}>
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+      <p>{`${title} received ${received}`}</p>
+      <SdkButton data-size="sm" onClick={() => events.emit({ scope: "performance.read", payload: null })}>
         Send to {title}
-      </Button>
-    </Stack>
+      </SdkButton>
+    </div>
   );
 };
 const EmbeddedSettingsStory = () => {
@@ -64,9 +64,9 @@ const EmbeddedSettingsStory = () => {
           body: {
             kind: "react",
             render: () => (
-              <Button size="sm" onClick={() => children[0]!.dispose()}>
+              <SdkButton data-size="sm" onClick={() => children[0]!.dispose()}>
                 Remove First
-              </Button>
+              </SdkButton>
             ),
           },
         });
@@ -93,9 +93,9 @@ const meta = {
   decorators: [
     (Story) => (
       <WorkbenchThemeProvider>
-        <Box height="100vh">
+        <div style={{ height: "100vh" }}>
           <Story />
-        </Box>
+        </div>
       </WorkbenchThemeProvider>
     ),
   ],

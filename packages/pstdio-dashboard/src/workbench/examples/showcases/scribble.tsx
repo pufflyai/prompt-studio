@@ -1,7 +1,8 @@
-import { HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import type { PageRef, ResourceRef } from "@pstdio/sdk/extensions";
 import { ScrollArea } from "@pstdio/ui";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { createWorkbench, type WorkbenchPanelRenderInput } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { type ScribbleDocument, scribbleDocuments } from "./scribble-data";
@@ -43,24 +44,26 @@ const DocumentCanvas = (props: DocumentCanvasProps) => {
   return (
     <ScrollArea h="full" bg="bg">
       <Stack maxW="3xl" mx="auto" px={{ base: "lg", md: "3xl" }} py="2xl" gap="xl">
-        <HStack justify="space-between" align="start">
-          <Stack gap="xs">
+        <div
+          style={{ display: "flex", alignItems: "start", gap: "var(--ui-spacing)", justifyContent: "space-between" }}
+        >
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
             {doc.eyebrow ? (
-              <Text textStyle="label/XS" color="fg.muted">
+              <p className="dashboard-label-caption" style={{ color: "var(--ui-muted-foreground)" }}>
                 {doc.eyebrow}
-              </Text>
+              </p>
             ) : null}
-            <HStack align="center" gap="md">
+            <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xl)" }}>
               <WorkbenchIcon name={doc.icon} size={32} color="fg.muted" />
-              <Text as="h1" textStyle="display/XL/semibold">
+              <h1 className="dashboard-label-title" style={{ fontWeight: 600 }}>
                 {doc.title}
-              </Text>
-            </HStack>
-          </Stack>
-          <IconButton
+              </h1>
+            </div>
+          </div>
+          <SdkButton
             aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
-            variant="ghost"
-            size="sm"
+            data-variant="ghost"
+            data-size="sm"
             onClick={() =>
               store.setState({
                 favoriteIds: favorite
@@ -70,8 +73,8 @@ const DocumentCanvas = (props: DocumentCanvasProps) => {
             }
           >
             <WorkbenchIcon name="Star" color={favorite ? "fg.warning" : "fg.muted"} />
-          </IconButton>
-        </HStack>
+          </SdkButton>
+        </div>
         <MarkdownEditor
           key={doc.id}
           defaultState={state.contentById[doc.id] ?? documentMarkdown(doc)}
@@ -195,10 +198,15 @@ export const createScribbleWorkbench = () => {
     body: {
       kind: "react",
       render: () => (
-        <HStack h="full" px="sm" gap="xs">
+        <div
+          className="dashboard-row"
+          style={{ gap: "var(--pstdio-space-md)", height: "100%", paddingInline: "var(--pstdio-space-lg)" }}
+        >
           <WorkbenchIcon name="CloudCheck" size={12} />
-          <Text textStyle="paragraph/XS/regular">Saved just now</Text>
-        </HStack>
+          <p className="dashboard-text-caption" style={{ fontWeight: 400 }}>
+            Saved just now
+          </p>
+        </div>
       ),
     },
   });

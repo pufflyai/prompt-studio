@@ -1,5 +1,5 @@
-import { Box, Button, Flex, HStack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, type WorkbenchCore } from "../../model";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -14,17 +14,17 @@ const ProjectName = (props: { workbench: WorkbenchCore }) => {
   const { workbench } = props;
   const projectId = useWorkbenchStore(workbench.pages.store, (state) => state.projectId);
   const project = projects.find((entry) => entry.id === projectId);
-  return <Text p="md">{project?.name} content</Text>;
+  return <p style={{ padding: "var(--pstdio-space-xl)" }}>{project?.name} content</p>;
 };
 // The Side view keeps the same ID in every project, so only the project switch can reset its state.
 const ProjectNotes = () => {
   const [count, setCount] = useState(0);
   return (
-    <Box p="md">
-      <Button size="sm" onClick={() => setCount((value) => value + 1)}>
+    <div style={{ padding: "var(--pstdio-space-xl)" }}>
+      <SdkButton data-size="sm" onClick={() => setCount((value) => value + 1)}>
         Notes edited {count} times
-      </Button>
-    </Box>
+      </SdkButton>
+    </div>
   );
 };
 const createProjectSwitchWorkbench = () => {
@@ -44,7 +44,10 @@ const createProjectSwitchWorkbench = () => {
   workbench.views.registerView({
     id: "branch",
     title: "Branch",
-    body: { kind: "react", render: () => <Text textStyle="xs">main</Text> },
+    body: {
+      kind: "react",
+      render: () => <p className="dashboard-label-body">main</p>,
+    },
   });
   workbench.statusBar.registerItem({ id: "branch.status-bar-item", viewId: "branch", slot: "leading" });
   workbench.modePlacements.registerPlacement({
@@ -70,18 +73,22 @@ const ProjectSwitchStory = (props: { workbench: WorkbenchCore }) => {
   const { workbench } = props;
   return (
     <WorkbenchThemeProvider>
-      <Flex direction="column" h="100dvh" minH="0" w="full">
-        <HStack gap="sm" p="sm">
+      <div className="dashboard-stack" style={{ height: "100dvh", minHeight: 0, width: "100%" }}>
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-lg)" }}>
           {projects.map((project) => (
-            <Button key={project.id} size="sm" onClick={() => workbench.pageLocations.switchProject(project.id)}>
+            <SdkButton
+              key={project.id}
+              data-size="sm"
+              onClick={() => workbench.pageLocations.switchProject(project.id)}
+            >
               Open {project.name}
-            </Button>
+            </SdkButton>
           ))}
-        </HStack>
-        <Box flex="1" minH="0" minW="0">
+        </div>
+        <div style={{ flex: "1", minHeight: 0, minWidth: 0 }}>
           <Workbench workbench={workbench} />
-        </Box>
-      </Flex>
+        </div>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

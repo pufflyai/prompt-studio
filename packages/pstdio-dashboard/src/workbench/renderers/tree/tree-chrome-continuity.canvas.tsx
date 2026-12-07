@@ -1,5 +1,5 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createLevelNavigation, createWorkbench } from "../../model";
@@ -20,17 +20,17 @@ const createFixture = () => {
         kind: "react",
         render: () =>
           id === "home" ? (
-            <Stack>
-              <Button onClick={() => workbench.pageLocations.navigate({ kind: "page", page: page("ticket") })}>
+            <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)" }}>
+              <SdkButton onClick={() => workbench.pageLocations.navigate({ kind: "page", page: page("ticket") })}>
                 Open ticket
-              </Button>
-              <Button onClick={() => rootRead.resolve()}>Finish project read</Button>
-            </Stack>
+              </SdkButton>
+              <SdkButton onClick={() => rootRead.resolve()}>Finish project read</SdkButton>
+            </div>
           ) : (
-            <Stack>
-              <Text>Ticket contents</Text>
-              <Button onClick={() => pending.resolve()}>Finish navigation read</Button>
-            </Stack>
+            <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)" }}>
+              <p>Ticket contents</p>
+              <SdkButton onClick={() => pending.resolve()}>Finish navigation read</SdkButton>
+            </div>
           ),
       },
     });

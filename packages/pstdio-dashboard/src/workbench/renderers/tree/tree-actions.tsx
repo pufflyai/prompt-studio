@@ -1,4 +1,3 @@
-import { HStack, Text } from "@chakra-ui/react";
 import { PaletteShortcut, type TreeListAction, type TreeListActionMenuItem } from "@pstdio/ui";
 import type {
   ContextKeyValue,
@@ -263,10 +262,10 @@ export const createTreeActionItems = (input: CreateTreeActionItemsInput) => {
       label,
       icon: icon ? <WorkbenchIcon name={icon} /> : undefined,
       tooltip: binding ? (
-        <HStack gap="2">
-          <Text>{label}</Text>
+        <div className="dashboard-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
+          <p>{label}</p>
           <PaletteShortcut binding={binding} />
-        </HStack>
+        </div>
       ) : undefined,
       onAction: () => {
         if (requestParams) {

@@ -1,4 +1,3 @@
-import { Center, Code } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import { SquareTerminal } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -8,14 +7,17 @@ export const BrowserSignInRequired = () => {
   const { t } = useTranslation();
 
   return (
-    <Center minH="100dvh" w="full" bg="bg">
+    <div
+      className="dashboard-row"
+      style={{ justifyContent: "center", minHeight: "100dvh", width: "100%", backgroundColor: "var(--ui-background)" }}
+    >
       <EmptyState
         icon={<SquareTerminal />}
         title={t("browserSignIn.title")}
         description={t("browserSignIn.description")}
       >
-        <Code>pst</Code>
+        <code>pst</code>
       </EmptyState>
-    </Center>
+    </div>
   );
 };

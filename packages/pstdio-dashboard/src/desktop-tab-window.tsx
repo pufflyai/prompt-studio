@@ -1,8 +1,8 @@
-import { Center, Spinner, Text } from "@chakra-ui/react";
 import { EmptyState, WindowTitleBar } from "@pstdio/ui";
 import type { DesktopWindowTab } from "@/lib/desktop-windows-bridge";
 import { createDashboardParamFieldRenderer } from "@/shared/command-params/dashboard-param-field";
 import { DashboardHostPreferences } from "@/workbench/integration/dashboard-host-preferences";
+import { Spinner } from "./shared/components/spinner";
 import type { WorkbenchCore } from "./workbench/model";
 import type { WorkbenchStorageLike } from "./workbench/persistence/local-storage-persistence";
 import { useWorkbenchStore } from "./workbench/shell/shared/use-workbench-store";
@@ -21,9 +21,9 @@ export const DesktopTabWindow = (props: DesktopTabWindowProps) => {
   return (
     <WorkbenchThemeProvider>
       <WindowTitleBar platform={props.platform} />
-      <Center flex="1">
+      <div className="dashboard-row" style={{ justifyContent: "center", flex: "1" }}>
         <EmptyState title="Could not open tab" description="The project is unavailable." />
-      </Center>
+      </div>
     </WorkbenchThemeProvider>
   );
 };
@@ -41,20 +41,24 @@ const OpenedTabWindow = (props: DesktopTabWindowProps & { workbench: WorkbenchCo
       titleBar={
         <>
           <DashboardHostPreferences workbench={workbench} />
-          <WindowTitleBar platform={platform}>{title ? <Text truncate>{title}</Text> : null}</WindowTitleBar>
+          <WindowTitleBar platform={platform}>
+            {title ? (
+              <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</p>
+            ) : null}
+          </WindowTitleBar>
         </>
       }
       singleTab={{
         region,
         widgetId,
         fallback: (
-          <Center flex="1">
+          <div className="dashboard-row" style={{ justifyContent: "center", flex: "1" }}>
             {error || widgetId ? (
               <EmptyState title="Could not open tab" description={error ?? "The tab is no longer available."} />
             ) : (
               <Spinner aria-label="Opening tab" />
             )}
-          </Center>
+          </div>
         ),
       }}
     />

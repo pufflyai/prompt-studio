@@ -1,5 +1,5 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import { ResourceActionMenu } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 
 export default {
@@ -11,7 +11,7 @@ export const CopySessionId = () => {
   const [copied, setCopied] = useState("");
   const sessionId = "019a6810-f835-7000-8000-000000000001";
   return (
-    <Stack p="md" gap="md">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}>
       <ResourceActionMenu
         actions={[
           { key: "copy", label: "Copy session ID", onClick: () => setCopied(sessionId) },
@@ -20,9 +20,9 @@ export const CopySessionId = () => {
           { key: "delete", label: "Delete session", onClick: () => {}, separatorBefore: true },
         ]}
       >
-        <Button variant="ghost">Failed session</Button>
+        <SdkButton data-variant="ghost">Failed session</SdkButton>
       </ResourceActionMenu>
-      {copied && <Text>Session ID copied: {copied}</Text>}
-    </Stack>
+      {copied && <p>Session ID copied: {copied}</p>}
+    </div>
   );
 };

@@ -1,18 +1,9 @@
 import type { WorkbenchRegion } from "../../model";
 
-const chakraBackgrounds = {
-  sidenav: "var(--chakra-colors-bg-subtle)",
-  main: "var(--chakra-colors-bg)",
-  panel: "var(--chakra-colors-bg-panel)",
-} as const;
-
-const vscodeColor = (token: string, fallback: string) =>
-  `var(--chakra-colors-vscode-${token.replaceAll(".", "-")}, ${fallback})`;
-
 export const workbenchBackgrounds = {
-  sidenav: `var(--pstdio-sidebar-background, ${chakraBackgrounds.sidenav})`,
-  main: `var(--pstdio-editor-background, ${chakraBackgrounds.main})`,
-  widget: vscodeColor("editorWidget.background", vscodeColor("panel.background", chakraBackgrounds.panel)),
+  sidenav: "var(--pstdio-sidebar-background)",
+  main: "var(--pstdio-editor-background)",
+  widget: "var(--pstdio-widget-background)",
 } as const;
 
 const workbenchRegionBackgrounds = {

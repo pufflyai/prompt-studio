@@ -1,7 +1,9 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@chakra-ui/react";
 import type { ExtensionOAuthStatus } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { BusyButton } from "../../../shared/components/busy-button";
 
 const key = "projectSettings.extensionsPanel.connections";
 const statuses = {
@@ -41,27 +43,44 @@ export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsP
   const connected = status === "connected";
   const authorizing = status === "authorizing";
   return (
-    <Stack position="relative" gap="sm" borderWidth="1px" borderColor="border.subtle" borderRadius="md" padding="md">
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: "var(--pstdio-space-lg)",
+        position: "relative",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "var(--pstdio-border-subtle)",
+        borderRadius: "var(--ui-radius)",
+        padding: "var(--pstdio-space-xl)",
+      }}
+    >
       {error}
-      <Stack gap="0">
-        <Text textStyle="label/S/medium">{label}</Text>
+      <div className="dashboard-stack" style={{ gap: 0 }}>
+        <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+          {label}
+        </p>
         {status && (
-          <Text role="status" textStyle="label/XS" color={connected ? "fg.success" : "fg.muted"}>
+          <p
+            role="status"
+            className="dashboard-label-caption"
+            style={{ color: connected ? "var(--pstdio-fg-success)" : "var(--ui-muted-foreground)" }}
+          >
             {t(`${key}.${authorizationFailed ? "oauthAuthorizationFailed" : statuses[status]}`)}
-          </Text>
+          </p>
         )}
-        {failed && <Text textStyle="label/XS">{t(`${key}.oauthStatusFailed`)}</Text>}
-      </Stack>
-      <HStack gap="xs" flexWrap="wrap">
+        {failed && <p className="dashboard-label-caption">{t(`${key}.oauthStatusFailed`)}</p>}
+      </div>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
         {failed && (
-          <Button size="2xs" variant="outline" onClick={onRetry}>
+          <SdkButton data-size="xs" data-variant="outline" onClick={onRetry}>
             {t("opening.retry")}
-          </Button>
+          </SdkButton>
         )}
         {!failed && !connected && !(authorizing && authorizationUrl) && (
-          <Button size="2xs" disabled={!status || Boolean(busy)} loading={busy === "connect"} onClick={onConnect}>
+          <BusyButton disabled={!status || Boolean(busy)} onClick={onConnect} data-size="xs" busy={busy === "connect"}>
             {t(`${key}.${status === "reconnect_required" ? "reconnect" : "connect"}`)}
-          </Button>
+          </BusyButton>
         )}
         {authorizing && authorizationUrl && (
           <Button size="2xs" asChild>
@@ -71,17 +90,17 @@ export const ExtensionOAuthConnectionControls = (props: OAuthConnectionControlsP
           </Button>
         )}
         {(connected || authorizing || status === "reconnect_required") && (
-          <Button
-            size="2xs"
-            variant="outline"
+          <BusyButton
             disabled={Boolean(busy)}
-            loading={busy === "disconnect"}
             onClick={onDisconnect}
+            data-size="xs"
+            data-variant="outline"
+            busy={busy === "disconnect"}
           >
             {t(`${key}.${authorizing ? "oauthCancel" : "oauthDisconnect"}`)}
-          </Button>
+          </BusyButton>
         )}
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 };

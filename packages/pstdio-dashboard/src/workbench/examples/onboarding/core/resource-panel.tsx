@@ -1,5 +1,5 @@
-import { Button, Code, HStack, Stack, Text } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { createWorkbench, type ResourceRef, type WorkbenchPanelRegion } from "../../../model";
 
 const guidePlacementId = "host.resource-guide";
@@ -53,24 +53,42 @@ export const createResourceWorkbench = () => {
         body: {
           kind: "react",
           render: ({ instance }) => (
-            <Stack h="full" gap="sm" p="lg" bg="bg">
-              <Text textStyle="heading/M/semibold">{instance.resource?.label}</Text>
-              <Text color="fg.muted">
+            <div
+              className="dashboard-stack"
+              style={{
+                gap: "var(--pstdio-space-lg)",
+                height: "100%",
+                padding: "var(--pstdio-space-2xl)",
+                backgroundColor: "var(--ui-background)",
+              }}
+            >
+              <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+                {instance.resource?.label}
+              </p>
+              <p style={{ color: "var(--ui-muted-foreground)" }}>
                 Each button sends a different resource to the same placement. Reopening a guide selects its existing
                 tab.
-              </Text>
-              <Code alignSelf="flex-start">{resourceKey(instance.resource)}</Code>
-              <HStack gap="sm" flexWrap="wrap" pt="sm">
+              </p>
+              <code style={{ alignSelf: "flex-start" }}>{resourceKey(instance.resource)}</code>
+              <div
+                className="dashboard-row"
+                style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap", paddingTop: "var(--pstdio-space-lg)" }}
+              >
                 {guides.map((guide) => (
-                  <Button key={resourceKey(guide)} size="sm" variant="outline" onClick={() => openGuide(guide)}>
+                  <SdkButton
+                    key={resourceKey(guide)}
+                    data-size="sm"
+                    data-variant="outline"
+                    onClick={() => openGuide(guide)}
+                  >
                     Open {guide.label}
-                  </Button>
+                  </SdkButton>
                 ))}
-              </HStack>
-              <Text color="fg.muted" textStyle="paragraph/XS/regular">
+              </div>
+              <p className="dashboard-text-caption" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
                 The + button opens the next closed guide. It disappears when all three guides are open.
-              </Text>
-            </Stack>
+              </p>
+            </div>
           ),
         },
       });

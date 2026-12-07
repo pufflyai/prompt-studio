@@ -1,5 +1,5 @@
-import { Box, Button, HStack, Stack } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { WorkbenchModuleContribution, WorkbenchPanelRenderInput, WorkbenchRegion } from "../../model";
 import type { WorkbenchOverlayWidgetConfig } from "../../shell/workbench/overlay-layer";
 import { RegionMapPlaceholder } from "./components/region-map-placeholder";
@@ -41,27 +41,24 @@ const RegionMapView = (props: { input: WorkbenchPanelRenderInput; region: Workbe
     />
   );
   if (region === "overlay")
-    return (
-      <Box position="relative" h="full" w="full">
-        {placeholder}
-      </Box>
-    );
+    return <div style={{ position: "relative", height: "100%", width: "100%" }}>{placeholder}</div>;
   if (region !== "main") return placeholder;
   return (
-    <Stack h="full" w="full" minH="0" minW="0" gap="0">
-      <Box flex="1" minH="0">
-        {placeholder}
-      </Box>
-      <HStack justifyContent="center" p="md">
-        <Button
-          size="sm"
-          variant="subtle"
+    <div className="dashboard-stack" style={{ gap: 0, height: "100%", width: "100%", minHeight: 0, minWidth: 0 }}>
+      <div style={{ flex: "1", minHeight: 0 }}>{placeholder}</div>
+      <div
+        className="dashboard-row"
+        style={{ gap: "var(--ui-spacing)", justifyContent: "center", padding: "var(--pstdio-space-xl)" }}
+      >
+        <SdkButton
+          data-size="sm"
+          data-variant="subtle"
           onClick={() => input.workbench.overlays.openOverlay(regionWidgetId("overlay"))}
         >
           Show overlay
-        </Button>
-      </HStack>
-    </Stack>
+        </SdkButton>
+      </div>
+    </div>
   );
 };
 const panelMenuRegion = (panel: (typeof panelRegions)[number], side: "left" | "right") =>

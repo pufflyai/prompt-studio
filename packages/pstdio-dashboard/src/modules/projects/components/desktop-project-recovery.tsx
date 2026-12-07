@@ -1,5 +1,5 @@
-import { Button, Center, Flex } from "@chakra-ui/react";
 import { EmptyState, WindowTabs, WindowTitleBar } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Folder } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import type { WorkbenchStorageLike } from "../../../workbench/persistence/local-storage-persistence";
@@ -21,17 +21,17 @@ export const ProjectRecoveryMessage = (props: { canSwitch: boolean; retry: () =>
   const retryButton = useRef<HTMLButtonElement>(null);
   useEffect(() => retryButton.current?.focus(), []);
   return (
-    <Center as="main" flex="1" p="md">
+    <main className="dashboard-row" style={{ justifyContent: "center", flex: "1", padding: "var(--pstdio-space-xl)" }}>
       <EmptyState
         role="alert"
         title="This project couldn’t open"
         description={canSwitch ? "Try opening it again or switch to another project." : undefined}
       >
-        <Button ref={retryButton} onClick={retry}>
+        <SdkButton ref={retryButton} onClick={retry}>
           Retry project
-        </Button>
+        </SdkButton>
       </EmptyState>
-    </Center>
+    </main>
   );
 };
 
@@ -50,7 +50,15 @@ export const DesktopProjectRecovery = (props: DesktopProjectRecoveryProps) => {
   });
   return (
     <WorkbenchThemeProvider themeStorage={storage}>
-      <Flex direction="column" h="100dvh" minW="0" bg="bg" color="fg">
+      <div
+        className="dashboard-stack"
+        style={{
+          height: "100dvh",
+          minWidth: 0,
+          backgroundColor: "var(--ui-background)",
+          color: "var(--ui-foreground)",
+        }}
+      >
         <WindowTitleBar platform={platform}>
           <WindowTabs
             aria-label="Project tabs"
@@ -62,7 +70,7 @@ export const DesktopProjectRecovery = (props: DesktopProjectRecoveryProps) => {
         </WindowTitleBar>
         <ProjectRecoveryMessage canSwitch={tabs.length > 1} retry={() => controller.retry(entry)} />
         {children}
-      </Flex>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

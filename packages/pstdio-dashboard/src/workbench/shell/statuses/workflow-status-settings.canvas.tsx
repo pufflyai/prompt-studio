@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useState } from "react";
 import { createWorkbench, type WorkflowStatus } from "../../model";
@@ -84,9 +83,9 @@ const StatusesFrame = (props: { workbench: ReturnType<typeof createWorkbench> })
   const { workbench } = props;
   return (
     <WorkbenchThemeProvider>
-      <Box minH="100dvh" bg="bg">
+      <div style={{ minHeight: "100dvh", backgroundColor: "var(--ui-background)" }}>
         <WorkflowStatusSettings workbench={workbench} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

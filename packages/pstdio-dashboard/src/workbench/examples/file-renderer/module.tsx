@@ -1,4 +1,4 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { WorkbenchModuleContribution } from "../../model";
 
 const PANEL_PLACEHOLDER_ID = "file-renderer.story.placeholder";
@@ -55,14 +55,17 @@ const renderers = [
 const ExternalWriteControl = (props: { onWrite: () => void }) => {
   const { onWrite } = props;
   return (
-    <Stack p="md" gap="sm" align="start">
-      <Text textStyle="paragraph/XS/regular" color="fg.muted">
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-xl)", alignItems: "start" }}
+    >
+      <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
         Replace notes.md from outside the editor.
-      </Text>
-      <Button size="xs" variant="subtle" onClick={onWrite}>
+      </p>
+      <SdkButton data-size="xs" data-variant="subtle" onClick={onWrite}>
         Write notes.md externally
-      </Button>
-    </Stack>
+      </SdkButton>
+    </div>
   );
 };
 export const createFileRendererStoryModule = (): WorkbenchModuleContribution => ({

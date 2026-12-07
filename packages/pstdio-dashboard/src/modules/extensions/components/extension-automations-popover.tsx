@@ -1,6 +1,6 @@
-import { Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import type { WorkbenchExtensionAutomationRecord } from "@pstdio/sdk/api";
 import { ScopedPopover as Popover, PopoverHeader, Portal, ScrollArea, Switch } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Timer } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -36,24 +36,21 @@ export const ExtensionAutomationsPopover = (props: ExtensionAutomationsPopoverPr
   return (
     <Popover.Root variant="widget" positioning={{ placement: "bottom-end" }}>
       <Popover.Trigger asChild>
-        <Button
-          variant="ghost"
-          size="2xs"
-          color="fg.subtle"
-          gap="2xs"
+        <SdkButton
+          data-variant="ghost"
+          data-size="xs"
           data-testid="extension-automations-trigger"
           aria-label={t("projectSettings.extensionsPanel.automations.listStatus", {
             enabled: enabledCount,
             count: automations.length,
           })}
+          style={{ color: "var(--pstdio-fg-disabled)", gap: "var(--pstdio-space-xs)" }}
         >
-          <Icon boxSize="3.5">
-            <Timer />
-          </Icon>
-          <Text textStyle="label/XS" fontFamily="mono">
+          <Timer aria-hidden="true" style={{ width: 14, height: 14, flexShrink: 0 }} />
+          <p className="dashboard-mono-caption">
             {enabledCount}/{automations.length}
-          </Text>
-        </Button>
+          </p>
+        </SdkButton>
       </Popover.Trigger>
       <Portal>
         <Popover.Positioner>
@@ -71,17 +68,44 @@ export const ExtensionAutomationsPopover = (props: ExtensionAutomationsPopoverPr
             />
             <Popover.Body position="relative" display="flex" flexDirection="column" minH="0" flex="1" p="0">
               <ScrollArea flex="1" minH="0" h="0" viewportProps={{ minH: "0", flex: "1" }}>
-                <Stack padding="sm" gap="sm">
+                <div
+                  className="dashboard-stack"
+                  style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-lg)" }}
+                >
                   {automations.map((automation) => (
-                    <HStack key={automation.id} gap="md" paddingX="sm" paddingY="xs">
-                      <Stack gap="0" flex="1" minW="0">
-                        <Text textStyle="label/S/regular" truncate>
+                    <div
+                      key={automation.id}
+                      className="dashboard-row"
+                      style={{
+                        gap: "var(--pstdio-space-xl)",
+                        paddingInline: "var(--pstdio-space-lg)",
+                        paddingBlock: "var(--pstdio-space-md)",
+                      }}
+                    >
+                      <div className="dashboard-stack" style={{ gap: 0, flex: "1", minWidth: 0 }}>
+                        <p
+                          className="dashboard-label-small"
+                          style={{
+                            fontWeight: 400,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
                           {resolveString(automation.title, automation.extensionId)}
-                        </Text>
-                        <Text textStyle="label/XS" fontFamily="mono" color="fg.subtle" truncate>
+                        </p>
+                        <p
+                          className="dashboard-mono-caption"
+                          style={{
+                            color: "var(--pstdio-fg-disabled)",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
                           {t("projectSettings.extensionsPanel.automations.cron", { cron: automation.cron })}
-                        </Text>
-                      </Stack>
+                        </p>
+                      </div>
                       <Switch
                         size="sm"
                         checked={automation.enabled}
@@ -91,9 +115,9 @@ export const ExtensionAutomationsPopover = (props: ExtensionAutomationsPopoverPr
                           name: resolveString(automation.title, automation.extensionId),
                         })}
                       />
-                    </HStack>
+                    </div>
                   ))}
-                </Stack>
+                </div>
               </ScrollArea>
               {errorNotice}
             </Popover.Body>

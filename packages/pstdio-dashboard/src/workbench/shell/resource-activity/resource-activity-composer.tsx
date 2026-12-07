@@ -1,6 +1,7 @@
-import { HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
+import { IconButton } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { Activity, AlertMessage, ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Reply, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { WorkbenchCore } from "../../model";
@@ -17,7 +18,7 @@ export const ResourceActivityComposer = (props: {
   const { draft, busy } = controller;
   const upload = useRef<HTMLInputElement>(null);
   return (
-    <Stack gap="xs">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
       <Activity.Composer
         autoFocus={autoFocus}
         variant="compact"
@@ -36,22 +37,38 @@ export const ResourceActivityComposer = (props: {
         onAttach={() => upload.current?.click()}
         attachmentList={
           (controller.uploading || draft.attachments.length > 0) && (
-            <Stack gap="xs">
+            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
               {controller.uploading && (
-                <Text role="status" color="fg.muted" textStyle="label/S/regular">
+                <p
+                  role="status"
+                  className="dashboard-label-small"
+                  style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}
+                >
                   Uploading {controller.uploading}…
-                </Text>
+                </p>
               )}
               {draft.attachments.length > 0 && (
-                <HStack gap="xs" flexWrap="wrap" aria-label={reply ? "Reply attachments" : "Comment attachments"}>
+                <section
+                  aria-label={reply ? "Reply attachments" : "Comment attachments"}
+                  className="dashboard-row"
+                  style={{ gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}
+                >
                   {draft.attachments.map((file) => (
-                    <HStack key={file.id} gap="2xs" minW="0" maxW="full">
-                      <Text textStyle="label/S/regular" truncate title={file.name}>
+                    <div
+                      key={file.id}
+                      className="dashboard-row"
+                      style={{ gap: "var(--pstdio-space-xs)", minWidth: 0, maxWidth: "100%" }}
+                    >
+                      <p
+                        title={file.name}
+                        className="dashboard-label-small"
+                        style={{ fontWeight: 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                      >
                         {file.name}
-                      </Text>
-                      <IconButton
-                        size="2xs"
-                        variant="ghost"
+                      </p>
+                      <SdkButton
+                        data-size="xs"
+                        data-variant="ghost"
                         aria-label={`Remove ${file.name}`}
                         disabled={busy}
                         onClick={() =>
@@ -63,12 +80,12 @@ export const ResourceActivityComposer = (props: {
                         }
                       >
                         <X />
-                      </IconButton>
-                    </HStack>
+                      </SdkButton>
+                    </div>
                   ))}
-                </HStack>
+                </section>
               )}
-            </Stack>
+            </div>
           )
         }
       />
@@ -89,7 +106,7 @@ export const ResourceActivityComposer = (props: {
           void controller.attach(files);
         }}
       />
-    </Stack>
+    </div>
   );
 };
 
@@ -142,7 +159,7 @@ export const ResourceActivityReplyButton = (props: {
             data-pending={pending || undefined}
             css={revealWithComment}
           >
-            <Icon as={Reply} />
+            <Reply aria-hidden="true" style={{ width: "1em", height: "1em", flexShrink: 0 }} />
           </IconButton>
         </Popover.Trigger>
       </Tooltip>

@@ -11,3 +11,26 @@
   font-style: normal;
   font-display: block;
 }
+
+[data-pstdio-glyph] {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  container-type: size;
+}
+
+/* Center the font's normalized ink box against a 24-unit Lucide viewBox. */
+[data-pstdio-glyph]::before {
+  content: var(--glyph-content);
+  font:
+    normal var(--glyph-size) / 100cqmin "prompt-studio-icons",
+    sans-serif;
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  transform: translateY(0.209em);
+}

@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createWorkbench, type TreeNode } from "../../model";
@@ -61,13 +60,13 @@ export const PinSessions = () => {
   const [workbench] = useState(createFixture);
   return (
     <WorkbenchThemeProvider>
-      <Box w="80" h="80">
+      <div style={{ width: "calc(var(--ui-spacing) * 80)", height: "calc(var(--ui-spacing) * 80)" }}>
         <WorkbenchTreeView
           workbench={workbench}
           treeViewId="sessions"
           onSidenavContextActionsChange={onSidenavContextActionsChange}
         />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

@@ -1,5 +1,5 @@
-import { Box, Button, HStack, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useRef, useState } from "react";
 import { createWorkbench } from "../../model";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
@@ -59,10 +59,10 @@ const ErrorFeedback = (props: {
     return workbench;
   });
   const controls = (
-    <Box flex="1" position="relative">
-      <HStack flexWrap="wrap">
-        <Button
-          size="sm"
+    <div style={{ flex: "1", position: "relative" }}>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", flexWrap: "wrap" }}>
+        <SdkButton
+          data-size="sm"
           onClick={() =>
             workbench.notifications.captureActionError(
               "Save",
@@ -71,9 +71,9 @@ const ErrorFeedback = (props: {
           }
         >
           Save file
-        </Button>
-        <Button
-          size="sm"
+        </SdkButton>
+        <SdkButton
+          data-size="sm"
           onClick={() =>
             workbench.notifications.show({
               id: "extension-crash",
@@ -84,15 +84,15 @@ const ErrorFeedback = (props: {
           }
         >
           Report system error
-        </Button>
-        <Button
-          size="sm"
+        </SdkButton>
+        <SdkButton
+          data-size="sm"
           onClick={() => workbench.notifications.show({ id: "update", level: "info", title: "Update ready" })}
         >
           Report system information
-        </Button>
-        <Button
-          size="sm"
+        </SdkButton>
+        <SdkButton
+          data-size="sm"
           onClick={() => {
             const operations = getWorkbenchOperations(getWorkbenchQueries(workbench));
             const attempt = operations.submit({
@@ -109,9 +109,9 @@ const ErrorFeedback = (props: {
           }}
         >
           Report failed upgrade
-        </Button>
-        <Button
-          size="sm"
+        </SdkButton>
+        <SdkButton
+          data-size="sm"
           onClick={() => {
             if (finishOperation.current) return;
             const result = Promise.withResolvers<void>();
@@ -130,32 +130,40 @@ const ErrorFeedback = (props: {
           }}
         >
           Start operation
-        </Button>
-        <Button size="sm" onClick={() => finishOperation.current?.()}>
+        </SdkButton>
+        <SdkButton data-size="sm" onClick={() => finishOperation.current?.()}>
           Finish operation
-        </Button>
-        <Button size="sm" onClick={() => workbench.notifications.dismiss("extension-crash")}>
+        </SdkButton>
+        <SdkButton data-size="sm" onClick={() => workbench.notifications.dismiss("extension-crash")}>
           Recover system
-        </Button>
-      </HStack>
+        </SdkButton>
+      </div>
       <WorkbenchActionErrors workbench={workbench} target="example-view" />
-    </Box>
+    </div>
   );
   if (statusHidden) {
     return (
       <WorkbenchThemeProvider>
-        <Box h="100dvh">
+        <div style={{ height: "100dvh" }}>
           <Workbench workbench={workbench} titleBar={controls} />
-        </Box>
+        </div>
       </WorkbenchThemeProvider>
     );
   }
   return (
     <WorkbenchThemeProvider>
-      <Stack h={errorCount ? "100dvh" : "320px"} minW="0" gap="md" p="md">
+      <div
+        className="dashboard-stack"
+        style={{
+          gap: "var(--pstdio-space-xl)",
+          height: errorCount ? "100dvh" : "320px",
+          minWidth: 0,
+          padding: "var(--pstdio-space-xl)",
+        }}
+      >
         {controls}
         <WorkbenchStatusBar workbench={workbench} />
-      </Stack>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

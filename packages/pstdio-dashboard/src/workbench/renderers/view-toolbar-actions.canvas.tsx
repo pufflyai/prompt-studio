@@ -1,5 +1,5 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench } from "../model";
 import type { ViewToolbarAction } from "../model/registries/renderers/view-toolbar-action";
@@ -15,21 +15,21 @@ const Toolbar = (props: { actions: ViewToolbarAction[] }) => {
   const [workbench] = useState(() => createWorkbench());
   const [lastAction, setLastAction] = useState("None");
   return (
-    <Stack p="sm">
-      <HStack gap="2xs">
-        <Button size="2xs" variant="ghost">
+    <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-lg)" }}>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)" }}>
+        <SdkButton data-size="xs" data-variant="ghost">
           Filter
-        </Button>
-        <Button size="2xs" variant="ghost">
+        </SdkButton>
+        <SdkButton data-size="xs" data-variant="ghost">
           Display
-        </Button>
+        </SdkButton>
         <ViewToolbarActions
           workbench={workbench}
           actions={actions.map((action) => ({ ...action, run: () => setLastAction(action.label ?? action.id) }))}
         />
-      </HStack>
-      <Text>Last action: {lastAction}</Text>
-    </Stack>
+      </div>
+      <p>Last action: {lastAction}</p>
+    </div>
   );
 };
 const meta = {

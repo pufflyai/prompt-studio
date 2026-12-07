@@ -1,6 +1,6 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
 import { normalizeHotkey, parseHotkey } from "@tanstack/hotkeys";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { isShortcutInputKey, withNamedKeyCase } from "pstdio-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -73,7 +73,7 @@ export const KeyboardShortcutsSettingsPanel = ({ workbench }: { workbench: Workb
   });
 
   return (
-    <Stack gap="xs">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
       <ParamEditorRow
         fullWidth
         param={{
@@ -108,18 +108,18 @@ export const KeyboardShortcutsSettingsPanel = ({ workbench }: { workbench: Workb
             }}
             onChange={(_, keys) => setDraft(String(keys))}
           />
-          <Button
-            alignSelf="start"
-            size="sm"
-            variant="ghost"
+          <SdkButton
+            data-size="sm"
+            data-variant="ghost"
             disabled={saving || draft === null || (!assignment && !dirty)}
             onClick={() => setDraft(assignment ? null : undefined)}
+            style={{ alignSelf: "start" }}
           >
             {t("keyboardShortcuts.restore")}
-          </Button>
+          </SdkButton>
         </>
       )}
-      {!selected && dirty && <Text role="status">{t("keyboardShortcuts.unavailable")}</Text>}
-    </Stack>
+      {!selected && dirty && <p role="status">{t("keyboardShortcuts.unavailable")}</p>}
+    </div>
   );
 };

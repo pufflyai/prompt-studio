@@ -1,6 +1,6 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { receiveSettings } from "@/shared/settings/synced-settings";
 import { createWorkbench } from "../../../workbench/model";
@@ -48,9 +48,9 @@ const BetaFeaturesNavigation = () => {
   });
   return (
     <QueryClientProvider client={client}>
-      <Box h="100dvh" w="full">
+      <div style={{ height: "100dvh", width: "100%" }}>
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </QueryClientProvider>
   );
 };
@@ -68,8 +68,11 @@ export const SharedPendingAndRecovery = () => {
   const [open, setOpen] = useState(true);
   const settings = { ...confirmed, ...pending };
   return (
-    <Stack p="md" gap="md" width="lg">
-      <Text>{settings.notifications_enabled ? "Home · Notifications" : "Home"}</Text>
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)", width: "var(--pstdio-space-2xl)" }}
+    >
+      <p>{settings.notifications_enabled ? "Home · Notifications" : "Home"}</p>
       {open ? (
         <BetaFeaturesContent
           settings={settings}
@@ -80,21 +83,21 @@ export const SharedPendingAndRecovery = () => {
           onRetry={() => undefined}
         />
       ) : null}
-      <HStack>
-        <Button size="sm" onClick={() => setOpen(!open)}>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+        <SdkButton data-size="sm" onClick={() => setOpen(!open)}>
           {open ? "Close settings" : "Open settings"}
-        </Button>
-        <Button
-          size="sm"
+        </SdkButton>
+        <SdkButton
+          data-size="sm"
           onClick={() => {
             setConfirmed(settings);
             setPending({});
           }}
         >
           Confirm change
-        </Button>
-        <Button
-          size="sm"
+        </SdkButton>
+        <SdkButton
+          data-size="sm"
           disabled={pending.notifications_enabled === undefined}
           onClick={() => {
             setRejected(pending.notifications_enabled);
@@ -103,19 +106,19 @@ export const SharedPendingAndRecovery = () => {
           }}
         >
           Reject Notifications
-        </Button>
-      </HStack>
+        </SdkButton>
+      </div>
       {rejected !== undefined ? (
-        <HStack aria-label="System activity">
-          <Text>Could not change Notifications</Text>
-          <Button size="sm" onClick={() => setOpen(true)}>
+        <section aria-label="System activity" className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+          <p>Could not change Notifications</p>
+          <SdkButton data-size="sm" onClick={() => setOpen(true)}>
             Return to source
-          </Button>
-          <Button size="sm" variant="destructive" onClick={() => setRejected(undefined)}>
+          </SdkButton>
+          <SdkButton data-size="sm" data-variant="destructive" onClick={() => setRejected(undefined)}>
             Discard draft
-          </Button>
-        </HStack>
+          </SdkButton>
+        </section>
       ) : null}
-    </Stack>
+    </div>
   );
 };

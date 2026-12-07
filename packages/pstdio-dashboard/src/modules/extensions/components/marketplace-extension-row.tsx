@@ -1,4 +1,4 @@
-import { Box, Flex, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, HStack, Stack } from "@chakra-ui/react";
 import type { MarketplaceExtension } from "@pstdio/sdk/api";
 import { Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -37,7 +37,9 @@ export const MarketplaceExtensionRow = (props: MarketplaceExtensionRowProps) => 
       role="button"
       tabIndex={0}
       _hover={{ bg: "bg.subtle" }}
-      onClick={onOpen}
+      onClick={(event) => {
+        if (event.target instanceof Element && !event.target.closest("[data-row-action]")) onOpen();
+      }}
       onKeyDown={(event) => {
         if (event.currentTarget !== event.target) return;
         if (event.key === "Enter" || event.key === " ") {
@@ -46,36 +48,59 @@ export const MarketplaceExtensionRow = (props: MarketplaceExtensionRowProps) => 
         }
       }}
     >
-      <Flex
-        alignItems="center"
-        justifyContent="center"
-        boxSize="9"
-        flexShrink="0"
-        borderWidth="1px"
-        borderColor="border.subtle"
-        borderRadius="sm"
-        bg="bg.subtle"
-        color="fg.subtle"
+      <div
+        className="dashboard-row"
+        style={{
+          justifyContent: "center",
+          width: "calc(var(--ui-spacing) * 9)",
+          height: "calc(var(--ui-spacing) * 9)",
+          flexShrink: "0",
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          borderRadius: "var(--ui-radius)",
+          backgroundColor: "var(--pstdio-surface-subtle)",
+          color: "var(--pstdio-fg-disabled)",
+        }}
       >
         <ExtensionIcon name={extension.icon} />
-      </Flex>
+      </div>
       <Stack gap="0" flex="1" minW="0" flexBasis="60%" css={{ [wideExtensionPanel]: { flexBasis: "0" } }}>
-        <Text textStyle="label/S/medium" truncate>
+        <p
+          className="dashboard-label-small"
+          style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        >
           {extension.displayName}
-        </Text>
-        <Text textStyle="label/XS" color="fg.muted" truncate>
+        </p>
+        <p
+          className="dashboard-label-caption"
+          style={{
+            color: "var(--ui-muted-foreground)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
           {extension.description}
-        </Text>
-        <Text textStyle="label/XS" color="fg.subtle" fontFamily="mono" truncate>
+        </p>
+        <p
+          className="dashboard-mono-caption"
+          style={{
+            color: "var(--pstdio-fg-disabled)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
           {extension.publisher ? `${extension.publisher} · ` : ""}
           {extension.origin.url}@{extension.origin.ref}#{extension.origin.path}
-        </Text>
+        </p>
       </Stack>
       <Box css={{ [wideExtensionPanel]: { width: "28" } }} maxW="full" minW="0">
         <ExtensionAuthorBadge author={extension.author} />
       </Box>
       <Box display="none" css={{ [wideExtensionPanel]: { display: "block", width: "28" } }} />
-      <Box onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+      <div data-row-action="">
         <ExtensionActionButton
           variant="outline"
           size="2xs"
@@ -88,7 +113,7 @@ export const MarketplaceExtensionRow = (props: MarketplaceExtensionRowProps) => 
         >
           {t("projectSettings.extensionsPanel.marketplace.install")}
         </ExtensionActionButton>
-      </Box>
+      </div>
     </HStack>
   );
 };

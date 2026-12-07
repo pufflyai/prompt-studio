@@ -1,5 +1,6 @@
-import { Badge, Box, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
+import { Badge } from "@pstdio/ui-core/components";
 import {
   buildWorkbenchExtensionMenuRegistrations,
   emptyWorkbenchExtensionMetadata,
@@ -47,44 +48,79 @@ const ResourceCard = (props: { id: string; label: string; slotId: string }) => {
   const { id, label, slotId } = props;
   const registration = result.registrations.find((item) => item.contribution.slotId === slotId);
   return (
-    <Stack gap="sm" borderWidth="1px" borderColor="border" borderRadius="md" p="md" flex="1">
-      <HStack justify="space-between">
-        <Text textStyle="heading/S/semibold">{label}</Text>
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: "var(--pstdio-space-lg)",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "var(--ui-border)",
+        borderRadius: "var(--ui-radius)",
+        padding: "var(--pstdio-space-xl)",
+        flex: "1",
+      }}
+    >
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
+        <p className="dashboard-label-subtitle" style={{ fontWeight: 600 }}>
+          {label}
+        </p>
         <Badge>{id}</Badge>
-      </HStack>
-      <Text textStyle="paragraph/XS/regular" color="fg.muted">
+      </div>
+      <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
         {slotId}
-      </Text>
-      <Box borderWidth="1px" borderColor="border" borderRadius="sm" p="sm">
-        <Text textStyle="paragraph/S/medium">{registration?.menuItem.label}</Text>
-        <Text textStyle="paragraph/XS/regular" color="fg.muted">
+      </p>
+      <div
+        style={{
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--ui-border)",
+          borderRadius: "var(--ui-radius)",
+          padding: "var(--pstdio-space-lg)",
+        }}
+      >
+        <p className="dashboard-text-small" style={{ fontWeight: 500 }}>
+          {registration?.menuItem.label}
+        </p>
+        <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
           {registration?.menuPath.join(" / ")}
-        </Text>
-      </Box>
-    </Stack>
+        </p>
+      </div>
+    </div>
   );
 };
 
 export const ResourceMenuSlotsExample = () => (
-  <Stack gap="md" p="lg" bg="bg" minH="100vh">
-    <Stack gap="2xs">
-      <Text textStyle="heading/M/semibold">Resource menu slots</Text>
-      <Text textStyle="paragraph/S/regular" color="fg.muted">
+  <div
+    className="dashboard-stack"
+    style={{
+      gap: "var(--pstdio-space-xl)",
+      padding: "var(--pstdio-space-2xl)",
+      backgroundColor: "var(--ui-background)",
+      minHeight: "100vh",
+    }}
+  >
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+      <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+        Resource menu slots
+      </p>
+      <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
         Each resource kind owns its action placement. Missing targets stay visible as warnings.
-      </Text>
-    </Stack>
-    <HStack align="stretch" gap="md">
+      </p>
+    </div>
+    <div style={{ display: "flex", alignItems: "stretch", gap: "var(--pstdio-space-xl)" }}>
       {resourceKinds.map((kind) => (
         <ResourceCard key={kind.id} {...kind} />
       ))}
-    </HStack>
+    </div>
     {result.unresolved.map((item) => (
       <Box key={item.contribution.id} borderWidth="1px" borderColor="border.warning" borderRadius="md" p="sm">
-        <Text textStyle="paragraph/S/semibold">Unresolved target</Text>
-        <Text textStyle="paragraph/XS/regular" color="fg.muted">
+        <p className="dashboard-text-small" style={{ fontWeight: 600 }}>
+          Unresolved target
+        </p>
+        <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
           {item.targetId}
-        </Text>
+        </p>
       </Box>
     ))}
-  </Stack>
+  </div>
 );

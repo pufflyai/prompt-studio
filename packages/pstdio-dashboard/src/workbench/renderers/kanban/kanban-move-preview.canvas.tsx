@@ -1,5 +1,5 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
@@ -56,20 +56,20 @@ const DeferredMove = (props: { viewMode?: "board" | "list" }) => {
   };
   return (
     <WorkbenchThemeProvider>
-      <Stack height="xl">
-        <HStack>
-          <Button onClick={() => finish(true)}>Finish save</Button>
-          <Button onClick={() => finish(false)}>Reject save</Button>
-          <Text>{pending.length} saves pending</Text>
-        </HStack>
-        <Box flex="1" minH="0">
+      <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", height: "var(--pstdio-space-3xl)" }}>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+          <SdkButton onClick={() => finish(true)}>Finish save</SdkButton>
+          <SdkButton onClick={() => finish(false)}>Reject save</SdkButton>
+          <p>{pending.length} saves pending</p>
+        </div>
+        <div style={{ flex: "1", minHeight: 0 }}>
           <WorkbenchKanbanView
             workbench={fixture.workbench}
             contribution={fixture.contribution}
             placement={{ instanceId: "deferred-move", panelId: "deferred-move", closable: false }}
           />
-        </Box>
-      </Stack>
+        </div>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

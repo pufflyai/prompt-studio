@@ -1,5 +1,5 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useState } from "react";
 import { createWorkbench } from "../../model";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
@@ -17,11 +17,14 @@ const registerFixture = (workbench: ReturnType<typeof createWorkbench>) => {
         body: {
           kind: "react",
           render: () => (
-            <Stack p="md" gap="md">
-              <Text>General settings</Text>
-              <Button onClick={() => collections.templates.resolve(["Ticket template"])}>Load templates</Button>
-              <Button onClick={() => collections.skills.resolve(["Review skill"])}>Load skills</Button>
-              <Button
+            <div
+              className="dashboard-stack"
+              style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}
+            >
+              <p>General settings</p>
+              <SdkButton onClick={() => collections.templates.resolve(["Ticket template"])}>Load templates</SdkButton>
+              <SdkButton onClick={() => collections.skills.resolve(["Review skill"])}>Load skills</SdkButton>
+              <SdkButton
                 onClick={() => {
                   collections.skills = Promise.withResolvers<string[]>();
                   collections.templates = Promise.withResolvers<string[]>();
@@ -29,8 +32,8 @@ const registerFixture = (workbench: ReturnType<typeof createWorkbench>) => {
                 }}
               >
                 Refresh collections
-              </Button>
-            </Stack>
+              </SdkButton>
+            </div>
           ),
         },
       });
@@ -82,9 +85,9 @@ const meta = {
   decorators: [
     (Story) => (
       <WorkbenchThemeProvider>
-        <Box height="100vh">
+        <div style={{ height: "100vh" }}>
           <Story />
-        </Box>
+        </div>
       </WorkbenchThemeProvider>
     ),
   ],

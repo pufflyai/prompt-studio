@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import type { WorkbenchCore } from "../../../workbench/model";
 import { useWorkbenchStore } from "../../../workbench/shell/shared/use-workbench-store";
@@ -14,17 +13,18 @@ export const BrowserAppHeader = ({ workbench }: { workbench: WorkbenchCore }) =>
     (state) => state.values[dashboardSelectedProjectIdContextKey],
   );
   return (
-    <Box as="header" role="banner" aria-label="App header" className="workbench-app-header">
-      <Box flex="1" minW="0" display={fullscreen ? "none" : undefined}>
+    // biome-ignore lint/a11y/noInteractiveElementToNoninteractiveRole: This header is the app banner even when mounted inside the workbench section.
+    <header role="banner" aria-label="App header" className="workbench-app-header">
+      <div style={{ flex: "1", minWidth: 0, display: fullscreen ? "none" : undefined }}>
         {typeof selected === "string" ? <ProjectHeader workbench={workbench} /> : null}
-      </Box>
-      {fullscreen ? <Box flex="1" /> : null}
+      </div>
+      {fullscreen ? <div style={{ flex: "1" }} /> : null}
       {typeof selected === "string" ? (
         <>
           {!fullscreen && <WorkbenchPanelToggles workbench={workbench} />}
           <WorkbenchFullscreenToggle workbench={workbench} />
         </>
       ) : null}
-    </Box>
+    </header>
   );
 };

@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench } from "../../model";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
@@ -19,12 +19,14 @@ const createTabPresentationWorkbench = () => {
     body: {
       kind: "react",
       render: () => (
-        <Stack gap="sm" p="lg">
-          <Text textStyle="heading/M">Session tab</Text>
-          <Text color="fg.muted">
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-2xl)" }}>
+          <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+            Session tab
+          </p>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>
             The status indicator replaces the ordinary view icon, so the tab has one leading glyph.
-          </Text>
-        </Stack>
+          </p>
+        </div>
       ),
     },
   });
@@ -59,10 +61,19 @@ export const TabPresentationExample = () => {
   const [{ workbench, toggle }] = useState(createTabPresentationWorkbench);
   return (
     <WorkbenchThemeProvider>
-      <Button onClick={toggle}>Change session status</Button>
-      <Box h="320px" minH="240px" borderWidth="1px" borderColor="border.subtle" overflow="hidden">
+      <SdkButton onClick={toggle}>Change session status</SdkButton>
+      <div
+        style={{
+          height: "320px",
+          minHeight: "240px",
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          overflow: "hidden",
+        }}
+      >
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

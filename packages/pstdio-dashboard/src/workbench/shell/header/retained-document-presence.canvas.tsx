@@ -1,5 +1,5 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 
 import * as Y from "yjs";
@@ -116,18 +116,18 @@ const RetainedDocumentPresence = () => {
     return { workbench, open, close, remove: () => workbench.resources.removed(resource("first")) };
   });
   return (
-    <Stack>
-      <HStack>
-        <Button onClick={() => fixture.open("second")}>Open other note</Button>
-        <Button onClick={() => fixture.close("first")}>Close retained note</Button>
-        <Button onClick={() => fixture.open("first")}>Reopen retained note</Button>
-        <Button onClick={fixture.remove}>Delete retained note</Button>
-        <Button onClick={() => fixture.close("second")}>Close other note</Button>
-      </HStack>
-      <Text aria-label="Opened sessions">{opened}</Text>
-      <Text aria-label="Closed sessions">{closed}</Text>
+    <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)" }}>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+        <SdkButton onClick={() => fixture.open("second")}>Open other note</SdkButton>
+        <SdkButton onClick={() => fixture.close("first")}>Close retained note</SdkButton>
+        <SdkButton onClick={() => fixture.open("first")}>Reopen retained note</SdkButton>
+        <SdkButton onClick={fixture.remove}>Delete retained note</SdkButton>
+        <SdkButton onClick={() => fixture.close("second")}>Close other note</SdkButton>
+      </div>
+      <output aria-label="Opened sessions">{opened}</output>
+      <output aria-label="Closed sessions">{closed}</output>
       <WorkbenchStory workbench={fixture.workbench} />
-    </Stack>
+    </div>
   );
 };
 

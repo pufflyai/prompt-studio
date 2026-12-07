@@ -1,4 +1,3 @@
-import { Box, Flex } from "@chakra-ui/react";
 import { LazyMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { ReactNode } from "react";
 import type { FileRendererContent } from "../../model";
@@ -31,7 +30,11 @@ export const MarkdownFileContent = (props: MarkdownFileContentProps) => {
   } = props;
   if (connectText && (content.textDocument || content.documentSource)) {
     return (
-      <Flex ref={rendererRef} direction="column" h="full" minH="0" bg="bg">
+      <div
+        ref={rendererRef}
+        className="dashboard-stack"
+        style={{ height: "100%", minHeight: 0, backgroundColor: "var(--ui-background)" }}
+      >
         {positionNotice}
         <PublicMarkdownFileEditor
           key={editorKey}
@@ -45,12 +48,16 @@ export const MarkdownFileContent = (props: MarkdownFileContentProps) => {
           onActiveSectionChange={onActiveSectionChange}
           errorNotice={errorNotice}
         />
-      </Flex>
+      </div>
     );
   }
   if (editable && connectDocument && content.documentSource) {
     return (
-      <Flex ref={rendererRef} direction="column" h="full" minH="0" bg="bg">
+      <div
+        ref={rendererRef}
+        className="dashboard-stack"
+        style={{ height: "100%", minHeight: 0, backgroundColor: "var(--ui-background)" }}
+      >
         {positionNotice}
         <NativeMarkdownFileEditor
           key={editorKey}
@@ -65,13 +72,17 @@ export const MarkdownFileContent = (props: MarkdownFileContentProps) => {
           onActiveSectionChange={onActiveSectionChange}
           errorNotice={errorNotice}
         />
-      </Flex>
+      </div>
     );
   }
   return (
-    <Flex ref={rendererRef} direction="column" h="full" minH="0" overflow="hidden" bg="bg">
+    <div
+      ref={rendererRef}
+      className="dashboard-stack"
+      style={{ height: "100%", minHeight: 0, overflow: "hidden", backgroundColor: "var(--ui-background)" }}
+    >
       {positionNotice}
-      <Box flex="1" minH="0" overflowY="auto">
+      <div style={{ flex: "1", minHeight: 0, overflowY: "auto" }}>
         <LazyMarkdownEditor
           key={editorKey}
           selectionToolbar={props.selectionToolbar}
@@ -84,8 +95,8 @@ export const MarkdownFileContent = (props: MarkdownFileContentProps) => {
           onChange={editable ? onChange : undefined}
           onSourceSelection={props.onSourceSelection}
         />
-      </Box>
+      </div>
       {errorNotice}
-    </Flex>
+    </div>
   );
 };

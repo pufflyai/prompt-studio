@@ -1,4 +1,3 @@
-import { Button, HStack, Spinner, Text } from "@chakra-ui/react";
 import {
   type DeviceLogin,
   LocalRemovalConflictError,
@@ -7,7 +6,9 @@ import {
 } from "@pstdio/sdk/client";
 import { AlertMessage, Checkbox, DeleteConfirmationModal } from "@pstdio/ui";
 import { useQueryClient } from "@tanstack/react-query";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useRef, useState } from "react";
+import { Spinner } from "../../../shared/components/spinner";
 import { useCloudLocalRemoval } from "../data/cloud-local-removal";
 import { cloudProjectCatalogKey } from "../data/project-catalog";
 import { sameProjectCopyDevice } from "../data/project-copy-scope";
@@ -92,9 +93,14 @@ export const LocalProjectRemoval = ({ id, name, account, login, disabled, pendin
 
   return (
     <>
-      <Button size="sm" variant="destructive" disabled={disabled || busy || !account || !login} onClick={begin}>
+      <SdkButton
+        data-size="sm"
+        data-variant="destructive"
+        disabled={disabled || busy || !account || !login}
+        onClick={begin}
+      >
         {pending ? "Retry local removal" : "Delete local version"}
-      </Button>
+      </SdkButton>
       <DeleteConfirmationModal
         open={Boolean(confirmedAccount)}
         onClose={close}
@@ -112,29 +118,29 @@ export const LocalProjectRemoval = ({ id, name, account, login, disabled, pendin
         buttonText="Delete local version"
       >
         {reading && (
-          <HStack role="status">
-            <Spinner size="sm" />
-            <Text>Checking upload completion</Text>
-          </HStack>
+          <div role="status" className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+            <Spinner style={{ fontSize: 16 }} />
+            <p>Checking upload completion</p>
+          </div>
         )}
-        {preflight?.removesManagedFolder && <Text>The app-created project folder will also be removed.</Text>}
+        {preflight?.removesManagedFolder && <p>The app-created project folder will also be removed.</p>}
         {preflight?.retainsUnverifiedFolder && (
-          <Text>This project folder will stay on disk because its ownership could not be verified.</Text>
+          <p>This project folder will stay on disk because its ownership could not be verified.</p>
         )}
         {Boolean(preflight?.providerWorkspaceCount) && (
-          <Text>
+          <p>
             {preflight?.providerWorkspaceNames?.length
               ? `The workspace providers will remove ${preflight.providerWorkspaceNames.join(", ")}.`
               : `The workspace providers will remove ${preflight?.providerWorkspaceCount} workspaces they created.`}
-          </Text>
+          </p>
         )}
         {preflight?.requiresDiscard && (
           <>
-            <Text color="fg.error">
+            <p style={{ color: "var(--pstdio-fg-error)" }}>
               {preflight.uploadState === "pending"
                 ? "Pending changes have not uploaded and will be lost."
                 : "Upload completion is unknown. Unsynced changes may be lost."}
-            </Text>
+            </p>
             <Checkbox checked={discard} onCheckedChange={({ checked }) => setDiscard(checked === true)}>
               Discard unsynced changes
             </Checkbox>
@@ -146,9 +152,9 @@ export const LocalProjectRemoval = ({ id, name, account, login, disabled, pendin
           </AlertMessage>
         )}
         {error && !preflight && confirmed && accountMatches && (
-          <Button size="sm" onClick={() => void inspect(confirmed.account, confirmed.login)}>
+          <SdkButton data-size="sm" onClick={() => void inspect(confirmed.account, confirmed.login)}>
             Retry
-          </Button>
+          </SdkButton>
         )}
       </DeleteConfirmationModal>
     </>

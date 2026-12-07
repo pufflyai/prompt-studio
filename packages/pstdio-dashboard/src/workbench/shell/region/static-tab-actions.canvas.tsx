@@ -1,6 +1,6 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ResourceActionMenu, WindowTitleBar } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useId, useState } from "react";
 import { createWorkbench } from "../../model";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -21,7 +21,7 @@ const StaticTabActions = ({ desktop = false, standalone = false }: { desktop?: b
     instance.views.registerView({
       id: "tool",
       title: "Tool",
-      body: { kind: "react", render: () => <Text p="md">Tool content</Text> },
+      body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Tool content</p> },
     });
     const page = { kind: "page", extensionId: "example", id: "tools" } as const;
     instance.pages.registerPage({
@@ -41,29 +41,29 @@ const StaticTabActions = ({ desktop = false, standalone = false }: { desktop?: b
   const placement = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.main.widgets[0]!);
   if (standalone) {
     return (
-      <Box h="320px" w="560px">
+      <div style={{ height: "320px", width: "560px" }}>
         <Workbench
           workbench={workbench}
           titleBar={<WindowTitleBar platform="darwin">Tool</WindowTitleBar>}
           singleTab={{ region: "main", widgetId: placement.widgetId }}
         />
-      </Box>
+      </div>
     );
   }
   return (
-    <Stack>
-      <Button id={triggerId} onClick={(event) => show(event.currentTarget)} onContextMenu={onContextMenu}>
+    <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)" }}>
+      <SdkButton id={triggerId} onClick={(event) => show(event.currentTarget)} onContextMenu={onContextMenu}>
         Tool actions
-      </Button>
-      <Text role="status">{openedWindow ? "Tool opened in a new window" : placement.tabRetention}</Text>
+      </SdkButton>
+      <p role="status">{openedWindow ? "Tool opened in a new window" : placement.tabRetention}</p>
       <ResourceActionMenu actions={[{ key: "new", label: "New tool", onClick: () => setCreated(true) }]}>
-        <Button>Add tool</Button>
+        <SdkButton>Add tool</SdkButton>
       </ResourceActionMenu>
-      {created ? <Text>Tool created</Text> : null}
+      {created ? <p>Tool created</p> : null}
       <WorkbenchTabWindowContext.Provider value={desktop ? async () => setOpenedWindow(true) : undefined}>
         <RegionTabMenu menu={menu} label="Tool" groups={[]} placement={placement} workbench={workbench} />
       </WorkbenchTabWindowContext.Provider>
-    </Stack>
+    </div>
   );
 };
 const meta = {

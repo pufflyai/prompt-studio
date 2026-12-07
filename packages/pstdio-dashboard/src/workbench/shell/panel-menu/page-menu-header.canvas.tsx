@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createWorkbench } from "../../model";
@@ -12,13 +11,13 @@ const createTablessWorkbench = (withMenu: boolean) => {
   workbench.views.registerView({
     id: "board",
     title: "Board",
-    body: { kind: "react", render: () => <Text p="md">Board content</Text> },
+    body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Board content</p> },
   });
   if (withMenu) {
     workbench.views.registerView({
       id: "properties",
       title: "Properties",
-      body: { kind: "react", render: () => <Text p="sm">Board properties</Text> },
+      body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-lg)" }}>Board properties</p> },
     });
     workbench.viewMenus.registerViewMenu({
       id: "properties",
@@ -56,9 +55,9 @@ const PageMenuHeaderStory = (props: PageMenuHeaderStoryProps) => {
   const [workbench] = useState(() => createTablessWorkbench(withMenu));
   return (
     <WorkbenchThemeProvider>
-      <Box w="full" h="100dvh">
+      <div style={{ width: "100%", height: "100dvh" }}>
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

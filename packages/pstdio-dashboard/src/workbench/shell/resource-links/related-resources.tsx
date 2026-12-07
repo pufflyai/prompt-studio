@@ -1,6 +1,6 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { type ResourceRef, type ResourceRole, resourceKey } from "@pstdio/sdk/extensions";
 import { AlertMessage, ScopedDialog as Dialog, ListRow, ScrollArea } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useRef, useState } from "react";
 import { WorkbenchIcon } from "../shared/icon";
 import { ResourceLinkPicker } from "./resource-link-picker";
@@ -97,18 +97,18 @@ const ResourceLinkPagination = (props: {
   const { cursor, nextCursor, loading, onChange } = props;
   if (!cursor && !nextCursor) return null;
   return (
-    <HStack>
+    <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
       {cursor ? (
-        <Button variant="ghost" onClick={() => onChange()} disabled={loading}>
+        <SdkButton data-variant="ghost" onClick={() => onChange()} disabled={loading}>
           First page
-        </Button>
+        </SdkButton>
       ) : null}
       {nextCursor ? (
-        <Button variant="ghost" onClick={() => onChange(nextCursor)} disabled={loading}>
+        <SdkButton data-variant="ghost" onClick={() => onChange(nextCursor)} disabled={loading}>
           More resources
-        </Button>
+        </SdkButton>
       ) : null}
-    </HStack>
+    </div>
   );
 };
 
@@ -176,7 +176,7 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
         <Dialog.Title>{picker ? "Link resource" : "Related resources"}</Dialog.Title>
       </Dialog.Header>
       <Dialog.Body textAlign="start">
-        <Stack gap="3">
+        <div className="dashboard-stack" style={{ gap: "calc(var(--ui-spacing) * 3)" }}>
           <ListRow
             label={resource.label ?? resource.shorthand ?? resource.id}
             icon={<WorkbenchIcon name={resource.icon ?? "link"} />}
@@ -229,14 +229,14 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
           ) : (
             <>
               {loading ? (
-                <Text color="fg.muted" textStyle="sm">
+                <p className="dashboard-label-small" style={{ color: "var(--ui-muted-foreground)" }}>
                   Loading resources…
-                </Text>
+                </p>
               ) : null}
               {empty ? (
-                <Text color="fg.muted" textStyle="sm">
+                <p className="dashboard-label-small" style={{ color: "var(--ui-muted-foreground)" }}>
                   {cursor ? "No related resources on this page." : "No related resources yet."}
-                </Text>
+                </p>
               ) : null}
               <ScrollArea maxH="80">
                 {rows
@@ -253,7 +253,7 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
               <ResourceLinkPagination cursor={cursor} nextCursor={nextCursor} loading={loading} onChange={setCursor} />
             </>
           )}
-        </Stack>
+        </div>
       </Dialog.Body>
     </>
   );

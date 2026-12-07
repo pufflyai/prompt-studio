@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { ThemePreference } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import type { WorkbenchCore } from "../model";
@@ -20,9 +19,9 @@ export const WorkbenchStory = (props: WorkbenchStoryProps) => {
 
   return (
     <WorkbenchThemeProvider initialThemePreference={initialThemePreference} themePreferences={themePreferences}>
-      <Box h="100dvh" minH="0" minW="0" overflow="hidden" w="full">
+      <div style={{ height: "100dvh", minHeight: 0, minWidth: 0, overflow: "hidden", width: "100%" }}>
         <Workbench workbench={workbench} sidePanelBubbleIcon={sidePanelBubbleIcon} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

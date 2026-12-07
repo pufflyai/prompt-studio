@@ -1,8 +1,8 @@
-import { Button, HStack } from "@chakra-ui/react";
 import type { ProjectExtensionInstance } from "@pstdio/sdk/api";
 import { AlertMessage, CopyButton } from "@pstdio/ui";
 import { ArrowUpCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { BusyButton } from "../../../shared/components/busy-button";
 import { loadErrorClipboardText, loadErrorField } from "./extension-load-error";
 
 export interface ExtensionDetailHealthProps {
@@ -27,12 +27,15 @@ export const ExtensionDetailHealth = (props: ExtensionDetailHealthProps) => {
       }
       data-testid="extension-detail-health"
       endElement={
-        <HStack gap="2xs" justifyContent="flex-end" flexWrap="wrap" minW="0">
+        <div
+          className="dashboard-row"
+          style={{ gap: "var(--pstdio-space-xs)", justifyContent: "flex-end", flexWrap: "wrap", minWidth: 0 }}
+        >
           {extension.canUpgrade && (
-            <Button onClick={onUpgrade} loading={upgrading} data-testid="extension-health-upgrade">
+            <BusyButton onClick={onUpgrade} data-testid="extension-health-upgrade" busy={upgrading}>
               <ArrowUpCircle size={12} />
               {t("projectSettings.extensionsPanel.upgrade.action")}
-            </Button>
+            </BusyButton>
           )}
           <CopyButton
             size="2xs"
@@ -40,7 +43,7 @@ export const ExtensionDetailHealth = (props: ExtensionDetailHealthProps) => {
             label={t("projectSettings.extensionsPanel.health.copyError")}
             data-testid="extension-copy-error"
           />
-        </HStack>
+        </div>
       }
     >
       {loadErrorField(extension.lastError, "message") ?? t("projectSettings.extensionsPanel.health.unknownError")}

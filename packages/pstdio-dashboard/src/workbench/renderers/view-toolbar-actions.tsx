@@ -1,5 +1,6 @@
-import { Button, HStack, Separator } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Separator as SdkSeparator } from "@ui-sdk/react/separator";
 import { type ReactNode, useState } from "react";
 import type { WorkbenchCommandExecutionContext, WorkbenchCore } from "../model";
 import type { ViewToolbarAction } from "../model/registries/renderers/view-toolbar-action";
@@ -30,31 +31,33 @@ export const ViewToolbarActions = (props: ViewToolbarActionsProps) => {
   });
   return (
     <>
-      <HStack gap="xs" position="relative">
-        {items.length > 0 ? <Separator orientation="vertical" height="{spacing.lg}" /> : null}
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)", position: "relative" }}>
+        {items.length > 0 ? (
+          <SdkSeparator orientation="vertical" style={{ height: "var(--pstdio-space-2xl)" }} />
+        ) : null}
         {items.map((item) => (
-          <Button
+          <SdkButton
             key={item.id}
-            size="xs"
-            variant={
-              actions?.find((action) => action.id === item.id)?.presentation === "primary" ? "primary" : "outline"
-            }
             disabled={item.disabled}
             onClick={() => {
               setError(undefined);
               item.onAction?.();
             }}
+            data-size="xs"
+            data-variant={
+              actions?.find((action) => action.id === item.id)?.presentation === "primary" ? "solid" : "outline"
+            }
           >
             {item.icon as ReactNode}
             {item.label}
-          </Button>
+          </SdkButton>
         ))}
         {error ? (
           <ActionErrorSlot edge="below">
             <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
           </ActionErrorSlot>
         ) : null}
-      </HStack>
+      </div>
       <TreeParamsDialog
         workbench={workbench}
         request={request}

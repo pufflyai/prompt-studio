@@ -1,6 +1,6 @@
-import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench } from "../../model";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
@@ -47,28 +47,28 @@ const NavigationConnection = (props: NavigationConnectionProps) => {
   );
   const [connected, setConnected] = useState(initiallyConnected);
   return (
-    <Stack h="md" gap="md">
-      <Button onClick={() => fixture.refresh(new PstdioConnectionError(new TypeError("Failed to fetch")))}>
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", height: "var(--pstdio-space-xl)" }}>
+      <SdkButton onClick={() => fixture.refresh(new PstdioConnectionError(new TypeError("Failed to fetch")))}>
         Drop response
-      </Button>
-      <Button onClick={() => setConnected(false)}>Disconnect</Button>
-      <Button onClick={() => fixture.refresh(new PstdioConnectionError(new TypeError("Failed to fetch")), true)}>
+      </SdkButton>
+      <SdkButton onClick={() => setConnected(false)}>Disconnect</SdkButton>
+      <SdkButton onClick={() => fixture.refresh(new PstdioConnectionError(new TypeError("Failed to fetch")), true)}>
         Drop partial response
-      </Button>
-      <Button onClick={() => fixture.restore()}>Restore response</Button>
-      <Button
+      </SdkButton>
+      <SdkButton onClick={() => fixture.restore()}>Restore response</SdkButton>
+      <SdkButton
         onClick={() => {
           fixture.refresh();
           setConnected(true);
         }}
       >
         Reconnect
-      </Button>
-      <Button onClick={() => fixture.refresh(new Error("This view has an invalid query."))}>Fail view</Button>
+      </SdkButton>
+      <SdkButton onClick={() => fixture.refresh(new Error("This view has an invalid query."))}>Fail view</SdkButton>
       <WorkbenchConnectionProvider connected={connected}>
         <WorkbenchTreeView workbench={fixture.workbench} treeViewId="connection-navigation" />
       </WorkbenchConnectionProvider>
-    </Stack>
+    </div>
   );
 };
 const meta = {

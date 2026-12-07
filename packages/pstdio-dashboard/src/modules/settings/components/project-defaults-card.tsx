@@ -1,4 +1,3 @@
-import { Box, Stack } from "@chakra-ui/react";
 import {
   filterHarnessParamValues,
   HarnessParamEditor,
@@ -114,7 +113,11 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
   };
 
   return (
-    <Stack position="relative" gap="sm" data-testid="project-defaults-card">
+    <div
+      data-testid="project-defaults-card"
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-lg)", position: "relative" }}
+    >
       {errorNotice}
       <ParamEditorRow
         param={{
@@ -147,14 +150,14 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
           ),
         }}
       />
-      <Box opacity={paramDefaults.isLoading ? 0.5 : 1} data-testid="project-run-defaults">
+      <div data-testid="project-run-defaults" style={{ opacity: paramDefaults.isLoading ? "0.5" : "1" }}>
         <HarnessParamEditor
           schema={Object.fromEntries(Object.entries(paramSchema ?? {}).filter(([key]) => key !== "collaboration_mode"))}
           overrides={paramValues}
           onOverridesChange={handleParamsChange}
           disabled={paramDefaults.isLoading || updateParamDefaults.isPending}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };

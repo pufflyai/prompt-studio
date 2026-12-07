@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
@@ -76,9 +75,9 @@ const UpdateChannelNavigation = () => {
   });
   return (
     <QueryClientProvider client={client}>
-      <Box h="100dvh" w="full">
+      <div style={{ height: "100dvh", width: "100%" }}>
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </QueryClientProvider>
   );
 };

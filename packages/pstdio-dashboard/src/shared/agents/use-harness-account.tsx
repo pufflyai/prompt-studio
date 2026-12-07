@@ -1,5 +1,5 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { AgentInfo } from "pstdio-api-contracts";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
@@ -65,14 +65,14 @@ export const useHarnessAccount = (
     commands,
     ...localCommands,
     notice: browser.error ? (
-      <Stack gap="xs">
-        <Text color="fg.error" textStyle="paragraph/S/regular">
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+        <p className="dashboard-text-small" style={{ color: "var(--pstdio-fg-error)", fontWeight: 400 }}>
           {browser.error}
-        </Text>
-        <Button size="sm" variant="ghost" onClick={browser.dismissError}>
+        </p>
+        <SdkButton data-size="sm" data-variant="ghost" onClick={browser.dismissError}>
           {t("harnessAccount.close")}
-        </Button>
-      </Stack>
+        </SdkButton>
+      </div>
     ) : null,
   };
 };

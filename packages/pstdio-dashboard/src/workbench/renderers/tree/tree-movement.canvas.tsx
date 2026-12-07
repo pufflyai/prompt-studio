@@ -1,5 +1,5 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, type TreeViewSection } from "../../model";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
@@ -58,22 +58,22 @@ const InstantMoves = () => {
   const [fixture] = useState(() => createFixture(() => setRevision((current) => current + 1)));
   const [error, setError] = useState("");
   return (
-    <Stack maxW="24rem">
-      <Text>Rows move immediately. Finish or reject the deferred save to see reconciliation.</Text>
+    <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", maxWidth: "24rem" }}>
+      <p>Rows move immediately. Finish or reject the deferred save to see reconciliation.</p>
       <WorkbenchTreeView
         workbench={fixture.workbench}
         treeViewId="notes"
         onOpenResourceError={(reason) => setError(String(reason))}
       />
-      <Text data-testid="saved-order">{fixture.savedOrder()}</Text>
-      <Text>{error}</Text>
-      <Button disabled={!fixture.pending.length} onClick={() => fixture.pending.shift()?.(true)}>
+      <p data-testid="saved-order">{fixture.savedOrder()}</p>
+      <p>{error}</p>
+      <SdkButton disabled={!fixture.pending.length} onClick={() => fixture.pending.shift()?.(true)}>
         Finish save
-      </Button>
-      <Button disabled={!fixture.pending.length} onClick={() => fixture.pending.shift()?.(false)}>
+      </SdkButton>
+      <SdkButton disabled={!fixture.pending.length} onClick={() => fixture.pending.shift()?.(false)}>
         Reject save
-      </Button>
-    </Stack>
+      </SdkButton>
+    </div>
   );
 };
 const meta = {

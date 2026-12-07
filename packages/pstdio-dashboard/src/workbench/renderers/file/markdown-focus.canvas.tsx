@@ -1,6 +1,8 @@
-import { Box, Button, Input, Stack } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { LazyMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useEffect, useRef, useState } from "react";
 
 const MarkdownFocus = () => {
@@ -13,18 +15,18 @@ const MarkdownFocus = () => {
   }, [state]);
   return (
     <Stack w="full" maxW="3xl">
-      <Stack direction="row">
-        <Button
+      <div style={{ display: "flex", flexDirection: "row", gap: "var(--ui-spacing)" }}>
+        <SdkButton
           onClick={() => {
             panel.current?.focus();
             setState("loading");
           }}
         >
           Open note
-        </Button>
-        <Input aria-label="Another field" placeholder="Another field" />
-      </Stack>
-      <Box ref={panel} tabIndex={-1} h="64">
+        </SdkButton>
+        <SdkInput aria-label="Another field" placeholder="Another field" />
+      </div>
+      <div ref={panel} tabIndex={-1} style={{ height: "calc(var(--ui-spacing) * 64)" }}>
         {state === "loading" && "Opening note…"}
         {state === "ready" && (
           <LazyMarkdownEditor
@@ -33,7 +35,7 @@ const MarkdownFocus = () => {
             isEditable
           />
         )}
-      </Box>
+      </div>
     </Stack>
   );
 };

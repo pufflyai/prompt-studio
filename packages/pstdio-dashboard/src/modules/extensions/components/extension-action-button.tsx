@@ -1,8 +1,10 @@
-import { ButtonGroup, IconButton, Spinner, Text } from "@chakra-ui/react";
+import { ButtonGroup, Text } from "@chakra-ui/react";
 import { ProgressButton, type ProgressButtonProps } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { ArrowUpCircle, CircleAlert, Clock, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Spinner } from "../../../shared/components/spinner";
 import type { ExtensionActionState } from "./extension-action-feedback";
 import { ExtensionConflictPopover } from "./extension-conflict-popover";
 
@@ -64,32 +66,26 @@ export const ExtensionActionButton = (props: ExtensionActionButtonProps) => {
         <ActionIcon status={action?.status} icon={icon} />
         <Text as="span" truncate={compact} title={compact ? name : undefined}>
           {label ?? children}
-          {error && (
-            <Text as="span" role="alert">
-              {" "}
-              · {error}
-            </Text>
-          )}
+          {error && <span role="alert"> · {error}</span>}
           {failed && retryAction && ` · ${retry}`}
         </Text>
       </ProgressButton>
       {failed && onDismiss && (
-        <IconButton
-          height="auto"
-          flexShrink={compact ? 0 : undefined}
+        <SdkButton
           aria-label={`${t("projectSettings.extensionsPanel.feedback.dismiss", "Dismiss")} ${action.label}`}
           onClick={() => onDismiss(action)}
           data-testid="extension-action-dismiss"
+          style={{ height: "auto", flexShrink: compact ? "0" : undefined }}
         >
           <X />
-        </IconButton>
+        </SdkButton>
       )}
     </ButtonGroup>
   );
 };
 
 const ActionIcon = ({ status, icon }: { status?: ExtensionActionState["status"]; icon: ReactNode }) => {
-  if (status === "running") return <Spinner size="xs" />;
+  if (status === "running") return <Spinner style={{ fontSize: 12 }} />;
   if (status === "queued") return <Clock />;
   if (status === "error") return <CircleAlert />;
   return icon;

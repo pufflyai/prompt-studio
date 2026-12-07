@@ -87,13 +87,13 @@ const verifyNearbyTabTargets = async (page: Page) => {
   await nav.press("Shift+F10");
   await page.getByRole("menuitem", { name: "Move panel to right", exact: true }).click();
   const navToggle = page.getByRole("button", { name: /^(Show|Hide) Sidenav$/ });
-  await expect(navToggle.locator(".chakra-icon")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
+  await expect(navToggle.locator("[data-workbench-icon]")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
   await navToggle.click();
   await expect(navToggle).toHaveAccessibleName("Show Sidenav");
   await page.reload();
   await expect(page.locator('[data-workbench-panel="main"]').getByRole("tab", { selected: true })).toBeVisible();
   await expect(navToggle).toHaveAccessibleName("Show Sidenav");
-  await expect(navToggle.locator(".chakra-icon")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
+  await expect(navToggle.locator("[data-workbench-icon]")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
   await page.getByRole("button", { name: "Hide Side Panel", exact: true }).click();
   await page.getByRole("button", { name: "Hide Bottom Panel", exact: true }).click();
   await expect(page.locator('[data-workbench-panel="side"]:visible')).toHaveCount(0);
@@ -105,12 +105,16 @@ const verifyNearbyTabTargets = async (page: Page) => {
   await main.hover();
   const closedBounds = (await main.boundingBox())!;
   await beginTabDrag(page, tab);
-  await page.mouse.move(closedBounds.x + 3, closedBounds.y + closedBounds.height / 2, { steps: 6 });
-  await expect(page.locator("[data-workbench-edge-hit]")).toHaveCount(0);
-  await expect(page.locator("[data-workbench-edge-drop]")).toHaveCount(0);
-  await expect.poll(() => main.boundingBox()).toEqual(closedBounds);
+  // A Main tab can preview insertion into a closed dock. Canceling keeps the tab and layout intact.
+  await page.locator('[data-workbench-edge-hit="side"][data-workbench-edge-position="left"]').hover();
+  await expect(page.locator('[data-workbench-edge-drop="side"][data-workbench-edge-position="left"]')).toHaveAttribute(
+    "data-drop-active",
+    "true",
+  );
   await page.keyboard.press("Escape");
   await page.mouse.up();
+  await expect.poll(() => main.boundingBox()).toEqual(closedBounds);
+  await expect(tab).toBeVisible();
   // Explicit moves can reveal a closed panel. Auxiliary tabs still exercise closed-edge insertion.
   await tab.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to Secondary", exact: true }).click();

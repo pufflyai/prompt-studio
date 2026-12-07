@@ -1,5 +1,5 @@
-import { Box, IconButton } from "@chakra-ui/react";
 import { PANEL_HEADER_CONTROL_SIZE, ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import type { WorkbenchPanelRegion } from "../../model";
 import type { MenuHeaderPosition } from "../../model/controllers/panel-menus/menu-header-settings";
@@ -11,15 +11,11 @@ import { menuHeaderPopoverPlacement } from "./menu-header-popover-placement";
 const HeaderSlot = (props: { panel: WorkbenchPanelRegion; popup?: boolean }) => {
   const slot = usePanelViewSlot(props.panel, props.popup ? "page-header" : "header");
   return (
-    <Box
+    <div
       data-workbench-header-panel={props.panel}
       ref={slot.ref}
-      display="flex"
-      alignItems="center"
-      h="full"
-      w="full"
-      minW="0"
-      minH="0"
+      className="dashboard-row"
+      style={{ height: "100%", width: "100%", minWidth: 0, minHeight: 0 }}
     />
   );
 };
@@ -32,12 +28,14 @@ export const WorkbenchHeaderContribution = (props: { panel: WorkbenchPanelRegion
   const icon = <WorkbenchIcon name="SlidersHorizontal" size={14} />;
   return (
     <>
-      <Box display={popup ? "none" : "flex"} alignItems="center" h="full" w="full" minW="0">
+      <div
+        style={{ display: popup ? "none" : "flex", alignItems: "center", height: "100%", width: "100%", minWidth: 0 }}
+      >
         <ViewActivityContext value={!popup}>
           <HeaderSlot panel={panel} />
         </ViewActivityContext>
-      </Box>
-      <Box display={popup ? "flex" : "none"}>
+      </div>
+      <div style={{ display: popup ? "flex" : "none" }}>
         <Popover.Root
           open={popup && open}
           onOpenChange={({ open }) => setOpen(open)}
@@ -47,9 +45,14 @@ export const WorkbenchHeaderContribution = (props: { panel: WorkbenchPanelRegion
         >
           <Popover.Trigger asChild>
             <Tooltip content="View controls">
-              <IconButton aria-label="View controls" size={PANEL_HEADER_CONTROL_SIZE} variant="ghost">
+              <SdkButton
+                aria-label="View controls"
+                data-size={PANEL_HEADER_CONTROL_SIZE}
+                data-variant="ghost"
+                data-dashboard-icon-button=""
+              >
                 {icon}
-              </IconButton>
+              </SdkButton>
             </Tooltip>
           </Popover.Trigger>
           <Portal>
@@ -62,7 +65,7 @@ export const WorkbenchHeaderContribution = (props: { panel: WorkbenchPanelRegion
             </Popover.Positioner>
           </Portal>
         </Popover.Root>
-      </Box>
+      </div>
     </>
   );
 };

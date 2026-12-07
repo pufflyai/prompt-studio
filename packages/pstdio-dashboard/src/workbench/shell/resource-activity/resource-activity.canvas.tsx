@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { createMemoryActivity } from "@pstdio/sdk/testing";
 import { useState } from "react";
@@ -57,9 +56,9 @@ const createActivity = () => {
 const ActivityPanel = () => {
   const [{ workbench, binding }] = useState(createActivity);
   return (
-    <Box w="full" maxW="40rem">
+    <div style={{ width: "100%", maxWidth: "40rem" }}>
       <WorkbenchResourceActivity workbench={workbench} binding={binding} resource={resource} visible />
-    </Box>
+    </div>
   );
 };
 

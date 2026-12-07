@@ -1,5 +1,6 @@
-import { Box, Button, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Activity, useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbenchTerminalModule } from "../terminal/terminal-module";
@@ -194,14 +195,14 @@ const SessionSwitchWorkbench = (props: { workbench: ReturnType<typeof createArra
   const [visible, setVisible] = useState(true);
   return (
     <WorkbenchThemeProvider>
-      <Button onClick={() => setOpen(false)}>Close example workbench</Button>
-      <Button onClick={() => setVisible(!visible)}>{visible ? "Hide workbench" : "Show workbench"}</Button>
+      <SdkButton onClick={() => setOpen(false)}>Close example workbench</SdkButton>
+      <SdkButton onClick={() => setVisible(!visible)}>{visible ? "Hide workbench" : "Show workbench"}</SdkButton>
       {open ? (
         <Activity mode={visible ? "visible" : "hidden"}>
           <WorkbenchStory workbench={workbench} />
         </Activity>
       ) : (
-        <Text>Workbench closed</Text>
+        <p>Workbench closed</p>
       )}
     </WorkbenchThemeProvider>
   );

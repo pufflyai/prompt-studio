@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbench, resourceContextMenuPath, workbenchBreadcrumbLocationMenuPath } from "../../model";
@@ -18,7 +17,7 @@ const createBreadcrumbWorkbench = (target: {
   workbench.views.registerView({
     id: "body",
     title: "Body",
-    body: { kind: "react", render: () => <Text p="md">Page body</Text> },
+    body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Page body</p> },
   });
   workbench.pages.registerPage({
     id: "board",

@@ -1,6 +1,7 @@
-import { Button, Dialog, Stack } from "@chakra-ui/react";
+import { Dialog } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import {
   type ProjectTemplateAsset,
@@ -94,7 +95,7 @@ const DashboardParamFieldsPreview = () => {
               <Dialog.Title>Refine ticket</Dialog.Title>
             </Dialog.Header>
             <Dialog.Body p="0">
-              <Stack gap="0">
+              <div className="dashboard-stack" style={{ gap: 0 }}>
                 <TemplateParamField
                   workbench={workbench}
                   entry={templateEntry}
@@ -109,15 +110,15 @@ const DashboardParamFieldsPreview = () => {
                   disabled={false}
                   onChange={setWorkspace}
                 />
-              </Stack>
+              </div>
             </Dialog.Body>
             <Dialog.Footer>
-              <Button size="sm" variant="ghost">
+              <SdkButton data-size="sm" data-variant="ghost">
                 Cancel
-              </Button>
-              <Button size="sm" variant="primary">
+              </SdkButton>
+              <SdkButton data-size="sm" data-variant="solid">
                 Run
-              </Button>
+              </SdkButton>
             </Dialog.Footer>
           </Dialog.Content>
         </Dialog.Positioner>

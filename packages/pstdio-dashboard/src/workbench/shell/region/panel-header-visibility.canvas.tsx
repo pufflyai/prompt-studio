@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbench, headerTrailingMenuPath } from "../../model";
@@ -30,9 +29,9 @@ const createPanelWorkbench = (
       body: {
         kind: "react",
         render: () => (
-          <Box p="md">
-            <Text>{title} content</Text>
-          </Box>
+          <div style={{ padding: "var(--pstdio-space-xl)" }}>
+            <p>{title} content</p>
+          </div>
         ),
       },
     });
@@ -121,7 +120,7 @@ export const SinglePageHeader: Story = {
         title: "Start",
         body: {
           kind: "react",
-          render: () => <Text p="md">Start page content</Text>,
+          render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Start page content</p>,
         },
       });
       core.pages.registerPage({

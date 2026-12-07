@@ -1,5 +1,5 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbench } from "../../model";
@@ -31,11 +31,11 @@ const createFixture = (pageOwned: boolean, resourceDependent: boolean) => {
     body: {
       kind: "react",
       render: () => (
-        <Stack gap="md" p="md">
-          <Text>Shared navigation stays mounted while the next session loads.</Text>
-          <Button onClick={() => open("second")}>Open second session</Button>
-          <Button onClick={() => pending.resolve()}>Finish loading</Button>
-        </Stack>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}>
+          <p>Shared navigation stays mounted while the next session loads.</p>
+          <SdkButton onClick={() => open("second")}>Open second session</SdkButton>
+          <SdkButton onClick={() => pending.resolve()}>Finish loading</SdkButton>
+        </div>
       ),
     },
   });

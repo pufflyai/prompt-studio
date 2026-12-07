@@ -1,4 +1,4 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import {
   createWorkbench,
   type WorkbenchPanelRenderInput,
@@ -14,13 +14,26 @@ const panelOpenContextKey = "host.commandGuideOpen";
 const CommandPlaceholder = (props: { input: WorkbenchPanelRenderInput }) => {
   const { input } = props;
   return (
-    <Stack h="full" align="center" justify="center" gap="sm" bg="bg">
-      <Stack gap="xs" textAlign="center">
-        <Text textStyle="heading/M/semibold">Nothing is open</Text>
-        <Text color="fg.muted">Run the command to open a panel in Main.</Text>
-      </Stack>
-      <Button onClick={() => void input.workbench.commands.executeCommand(openCommandId)}>Open command panel</Button>
-    </Stack>
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: "var(--pstdio-space-lg)",
+        height: "100%",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "var(--ui-background)",
+      }}
+    >
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", textAlign: "center" }}>
+        <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+          Nothing is open
+        </p>
+        <p style={{ color: "var(--ui-muted-foreground)" }}>Run the command to open a panel in Main.</p>
+      </div>
+      <SdkButton onClick={() => void input.workbench.commands.executeCommand(openCommandId)}>
+        Open command panel
+      </SdkButton>
+    </div>
   );
 };
 export const createCommandWorkbench = () => {
@@ -34,10 +47,22 @@ export const createCommandWorkbench = () => {
         body: {
           kind: "react",
           render: ({ instance }) => (
-            <Stack h="full" gap="sm" p="lg" bg="bg">
-              <Text textStyle="heading/M/semibold">{instance.title}</Text>
-              <Text color="fg.muted">The placeholder ran a command that opened this panel.</Text>
-            </Stack>
+            <div
+              className="dashboard-stack"
+              style={{
+                gap: "var(--pstdio-space-lg)",
+                height: "100%",
+                padding: "var(--pstdio-space-2xl)",
+                backgroundColor: "var(--ui-background)",
+              }}
+            >
+              <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+                {instance.title}
+              </p>
+              <p style={{ color: "var(--ui-muted-foreground)" }}>
+                The placeholder ran a command that opened this panel.
+              </p>
+            </div>
           ),
         },
       });

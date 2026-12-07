@@ -1,4 +1,3 @@
-import { Box, Flex } from "@chakra-ui/react";
 import { UiScopeActivity } from "@pstdio/ui";
 import { useLayoutEffect, useRef } from "react";
 import type {
@@ -121,22 +120,24 @@ const WorkbenchRegionPlacement = (props: WorkbenchRegionPlacementProps) => {
   };
 
   return (
-    <Box
-      display={visible ? renderState.display : "none"}
+    <div
       inert={!visible || (!renderState.active && !additive)}
-      order={order}
-      flex={flex}
-      h={overlaysActivePlacement ? "full" : undefined}
-      inset={overlaysActivePlacement ? "0" : undefined}
-      minH="0"
-      minW="0"
       onPointerDown={additive ? activatePlacement : undefined}
       onFocusCapture={additive ? activatePlacement : undefined}
-      overflow="hidden"
-      pointerEvents={renderState.pointerEvents}
-      position={renderState.position}
-      visibility={renderState.visibility}
-      w="full"
+      style={{
+        display: visible ? renderState.display : "none",
+        order: order,
+        flex: flex,
+        height: overlaysActivePlacement ? "100%" : undefined,
+        inset: overlaysActivePlacement ? 0 : undefined,
+        minHeight: 0,
+        minWidth: 0,
+        overflow: "hidden",
+        pointerEvents: renderState.pointerEvents,
+        position: renderState.position,
+        visibility: renderState.visibility,
+        width: "100%",
+      }}
     >
       <UiScopeActivity active={visible && (renderState.active || additive)}>
         <WorkbenchWidgetHost
@@ -145,7 +146,7 @@ const WorkbenchRegionPlacement = (props: WorkbenchRegionPlacementProps) => {
           visible={visible && (renderState.active || additive)}
         />
       </UiScopeActivity>
-    </Box>
+    </div>
   );
 };
 
@@ -263,21 +264,22 @@ export const WorkbenchRegion = (props: WorkbenchRegionProps) => {
     );
 
   return (
-    <Flex
+    <section
       ref={regionRef}
-      as="section"
-      display={chrome === false ? "none" : "flex"}
-      direction="column"
-      h="full"
-      minH="0"
-      minW="0"
-      w="full"
-      bg={transparent ? "transparent" : getWorkbenchRegionBackground(region)}
-      overflow="hidden"
-      pointerEvents={pointerEvents}
       aria-label={title ?? region}
       onPointerDown={additive ? undefined : () => activatePlacement(activePlacement)}
       onFocusCapture={additive ? undefined : () => activatePlacement(activePlacement)}
+      style={{
+        display: chrome === false ? "none" : "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: 0,
+        minWidth: 0,
+        width: "100%",
+        backgroundColor: transparent ? "transparent" : getWorkbenchRegionBackground(region),
+        overflow: "hidden",
+        pointerEvents: pointerEvents,
+      }}
     >
       <ModeChromeView workbench={workbench} region={region} viewId={chrome || undefined} />
       {sharedViews ? (
@@ -300,6 +302,6 @@ export const WorkbenchRegion = (props: WorkbenchRegionProps) => {
           ))}
         </RegionScrollArea>
       )}
-    </Flex>
+    </section>
   );
 };

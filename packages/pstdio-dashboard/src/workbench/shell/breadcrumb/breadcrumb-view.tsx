@@ -21,7 +21,6 @@ const WorkbenchBreadcrumbIcon = (props: { item: WorkbenchBreadcrumbItem }) => {
     <WorkbenchIcon
       name={item.icon}
       size={14}
-      flexShrink={0}
       color={resource?.iconColor ?? "fg.muted"}
       role={resource?.iconLabel ? "img" : undefined}
       aria-label={resource?.iconLabel}

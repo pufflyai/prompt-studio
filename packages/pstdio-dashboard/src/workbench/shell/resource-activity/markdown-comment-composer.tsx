@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { Activity, AlertMessage } from "@pstdio/ui";
 import type { MarkdownEditorSelection } from "@pstdio/ui/rich-text";
 import { useRef, useState } from "react";
@@ -36,7 +35,7 @@ export const MarkdownCommentComposer = (props: {
     }
   };
   return (
-    <Stack gap="xs">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
       <Activity.Composer
         autoFocus
         variant="compact"
@@ -51,6 +50,6 @@ export const MarkdownCommentComposer = (props: {
           {error}
         </AlertMessage>
       )}
-    </Stack>
+    </div>
   );
 };

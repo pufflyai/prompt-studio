@@ -1,4 +1,4 @@
-import { Box, Input, Stack, Text } from "@chakra-ui/react";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbench } from "../../model";
@@ -23,11 +23,11 @@ const createSurface = (kind: "performance" | "shape-art") => {
       body: {
         kind: "react",
         render: () => (
-          <Stack p="md">
-            <Text>{title}</Text>
-            {title === "Art settings" ? <Input aria-label="Seed" defaultValue="prompt-studio" /> : null}
-            {title === "New run" ? <Input aria-label="Commit" defaultValue="main" /> : null}
-          </Stack>
+          <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-xl)" }}>
+            <p>{title}</p>
+            {title === "Art settings" ? <SdkInput aria-label="Seed" defaultValue="prompt-studio" /> : null}
+            {title === "New run" ? <SdkInput aria-label="Commit" defaultValue="main" /> : null}
+          </div>
         ),
       },
     });
@@ -94,9 +94,9 @@ const createSurface = (kind: "performance" | "shape-art") => {
 const Surface = (props: { kind: "performance" | "shape-art" }) => {
   const [workbench] = useState(() => createSurface(props.kind));
   return (
-    <Box h="100dvh">
+    <div style={{ height: "100dvh" }}>
       <WorkbenchStory workbench={workbench} />
-    </Box>
+    </div>
   );
 };
 

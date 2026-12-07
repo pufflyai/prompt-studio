@@ -1,7 +1,7 @@
-import { Box, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { EmptyState, ListRow, SearchModalContent } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Cloud, Folder, Plus, Search, Settings } from "lucide-react";
-import { useState } from "react";
+import { createElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
@@ -40,24 +40,24 @@ export const ProjectPickerRows = (props: ProjectPickerRowsProps) => {
 
   if (projects.length === 0 && searchTerm.trim().length > 0) {
     return (
-      <Box px="sm" py="sm">
-        <Text textStyle="paragraph/S/regular" color="fg.muted">
+      <div style={{ paddingInline: "var(--pstdio-space-lg)", paddingBlock: "var(--pstdio-space-lg)" }}>
+        <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
           {t("list.noSearchResults")}
-        </Text>
-      </Box>
+        </p>
+      </div>
     );
   }
 
   if (projects.length === 0) {
     return (
-      <Box px="sm" py="md">
+      <div style={{ paddingInline: "var(--pstdio-space-lg)", paddingBlock: "var(--pstdio-space-xl)" }}>
         <EmptyState title={t("list.noProjectsYet")} description={t("list.noProjectsDescription")} />
-      </Box>
+      </div>
     );
   }
 
   return (
-    <Stack gap="0">
+    <div className="dashboard-stack" style={{ gap: 0 }}>
       {projects.map((project) => {
         const state = cloudState(project.id);
         const location = projectLocationKey(project.folderPath, state);
@@ -68,13 +68,16 @@ export const ProjectPickerRows = (props: ProjectPickerRowsProps) => {
             id={project.id}
             label={project.name}
             description={location.key === "path" ? location.path : t(location.key, { path: location.path })}
-            icon={<Icon as={state.cloud ? Cloud : Folder} boxSize="16px" />}
+            icon={createElement(state.cloud ? Cloud : Folder, {
+              "aria-hidden": true,
+              style: { width: "16px", height: "16px", flexShrink: 0 },
+            })}
             isSelected={project.id === selectedProjectId}
             onActivate={() => onSelectProject(project)}
           />
         );
       })}
-    </Stack>
+    </div>
   );
 };
 
@@ -148,47 +151,70 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
       searchAutoFocus
       footerStart={
         !selectedProjectId ? (
-          <Button
-            variant="ghost"
-            size="sm"
+          <SdkButton
+            data-variant="ghost"
+            data-size="sm"
             onClick={() => void input.workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID)}
           >
-            <Icon as={Settings} />
+            <Settings aria-hidden="true" style={{ width: "1em", height: "1em", flexShrink: 0 }} />
             {t("list.settings")}
-          </Button>
+          </SdkButton>
         ) : undefined
       }
       footerEnd={
-        <Button variant="outline" size="sm" onClick={handleCreateProject} disabled={!canCreateProject}>
-          <Icon as={Plus} />
+        <SdkButton data-variant="outline" data-size="sm" onClick={handleCreateProject} disabled={!canCreateProject}>
+          <Plus aria-hidden="true" style={{ width: "1em", height: "1em", flexShrink: 0 }} />
           {t("list.createProject")}
-        </Button>
+        </SdkButton>
       }
       scrollAreaProps={{ maxH: "24rem", viewportProps: { overscrollBehavior: "contain" }, p: "0", gap: "0" }}
       onSearchChange={setSearchTerm}
     >
       {(catalog.teamAccounts.length > 0 || selectedTeamId !== undefined) && (
-        <HStack gap="xs" px="sm" py="xs" aria-label="Cloud account" role="group" flexWrap="wrap">
-          <Button size="xs" variant="ghost" aria-pressed={!selectedTeamId} onClick={() => setSelectedTeamId(undefined)}>
+        <fieldset
+          aria-label="Cloud account"
+          className="dashboard-row"
+          style={{
+            gap: "var(--pstdio-space-md)",
+            paddingInline: "var(--pstdio-space-lg)",
+            paddingBlock: "var(--pstdio-space-md)",
+            flexWrap: "wrap",
+          }}
+        >
+          <SdkButton
+            data-size="xs"
+            data-variant="ghost"
+            aria-pressed={!selectedTeamId}
+            onClick={() => setSelectedTeamId(undefined)}
+          >
             Personal
-          </Button>
+          </SdkButton>
           {catalog.teamAccounts.map(({ accountId, name }) => (
-            <Button
+            <SdkButton
               key={accountId}
-              size="xs"
-              variant="ghost"
+              data-size="xs"
+              data-variant="ghost"
               aria-pressed={selectedTeamId === accountId}
               onClick={() => setSelectedTeamId(accountId)}
             >
               {name}
-            </Button>
+            </SdkButton>
           ))}
-        </HStack>
+        </fieldset>
       )}
       {teamUnavailable ? (
-        <Text role="status" px="sm" py="md" textStyle="paragraph/S/regular" color="fg.muted">
+        <p
+          role="status"
+          className="dashboard-text-small"
+          style={{
+            paddingInline: "var(--pstdio-space-lg)",
+            paddingBlock: "var(--pstdio-space-xl)",
+            fontWeight: 400,
+            color: "var(--ui-muted-foreground)",
+          }}
+        >
           This team is unavailable.
-        </Text>
+        </p>
       ) : (
         <ProjectPickerRows
           projects={projects}

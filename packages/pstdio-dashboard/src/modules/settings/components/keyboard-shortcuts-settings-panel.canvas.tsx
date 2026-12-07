@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { useState } from "react";
 import { createWorkbench } from "../../../workbench/model";
 import {
@@ -31,9 +30,9 @@ export const EditShortcut = () => {
   });
   return (
     <WorkbenchThemeProvider>
-      <Box h="100dvh">
+      <div style={{ height: "100dvh" }}>
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

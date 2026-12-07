@@ -1,5 +1,7 @@
-import { Button, Dialog, Input, Stack, Text } from "@chakra-ui/react";
+import { Dialog } from "@chakra-ui/react";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useState, useSyncExternalStore } from "react";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -52,26 +54,26 @@ export const CreateProjectWidget = (props: CreateProjectWidgetProps) => {
           <Dialog.Title>Create team project</Dialog.Title>
         </Dialog.Header>
         <Dialog.Body>
-          <Stack gap="sm">
-            {team ? <Text>Account {team.name}</Text> : <Text>This team is unavailable.</Text>}
-            <Input
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+            {team ? <p>Account {team.name}</p> : <p>This team is unavailable.</p>}
+            <SdkInput
               aria-label="Project name"
               placeholder="Project name"
               value={teamName}
               onChange={(event) => setTeamName(event.target.value)}
             />
-          </Stack>
+          </div>
         </Dialog.Body>
         <Dialog.Footer>
-          <Button
-            variant="outline"
+          <SdkButton
+            data-variant="outline"
             onClick={() => input.workbench.layout.removeWidgetPlacement(input.instance.instanceId)}
           >
             Cancel
-          </Button>
-          <Button variant="primary" disabled={!canCreateTeamProject} onClick={() => setChoosingFolder(true)}>
+          </SdkButton>
+          <SdkButton data-variant="solid" disabled={!canCreateTeamProject} onClick={() => setChoosingFolder(true)}>
             Choose folder
-          </Button>
+          </SdkButton>
         </Dialog.Footer>
       </>
     );

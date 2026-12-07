@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useEffect, useState } from "react";
 import { createWorkbench } from "../../model";
@@ -16,7 +15,7 @@ const SettingsOverlayStory = () => {
         ctx.views.registerView({
           id: "preview.settings.general.view",
           title: "General",
-          body: { kind: "react", render: () => <Text p="md">General settings</Text> },
+          body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>General settings</p> },
         });
         ctx.settings.registerSection({ id: "workbench", title: "Workbench", order: 10 });
         ctx.settings.registerPanel({
@@ -31,7 +30,10 @@ const SettingsOverlayStory = () => {
         ctx.views.registerView({
           id: "preview.settings.appearance.view",
           title: "Appearance",
-          body: { kind: "react", render: () => <Text p="md">Appearance settings</Text> },
+          body: {
+            kind: "react",
+            render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Appearance settings</p>,
+          },
         });
         ctx.settings.registerPanel({
           id: "preview.appearance",
@@ -58,9 +60,9 @@ const meta = {
   decorators: [
     (Story) => (
       <WorkbenchThemeProvider>
-        <Box height="100vh">
+        <div style={{ height: "100vh" }}>
           <Story />
-        </Box>
+        </div>
       </WorkbenchThemeProvider>
     ),
   ],

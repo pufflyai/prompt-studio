@@ -1,8 +1,9 @@
-import { Button, HStack, Spinner } from "@chakra-ui/react";
 import { Tooltip } from "@pstdio/ui";
 import { DiffBubble } from "@pstdio/ui/diff";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { TriangleAlert } from "lucide-react";
 import type { DashboardWorkspaceDiffSummary } from "@/shared/workspaces/workspace-diff-summary-data";
+import { Spinner } from "../../shared/components/spinner";
 
 interface WorkspaceDiffStatusProps {
   workspaceId: string;
@@ -17,35 +18,35 @@ export const ExtensionTreeWorkspaceDiffStatus = (props: WorkspaceDiffStatusProps
   let state = error ? "error" : "ready";
   if (pending) state = "pending";
   return (
-    <HStack
-      as="span"
-      gap="xs"
+    <span
       data-workspace-diff-id={workspaceId}
       data-workspace-diff-state={state}
       aria-busy={pending}
+      className="dashboard-row"
+      style={{ gap: "var(--pstdio-space-md)" }}
     >
       {summary ? (
         <DiffBubble additions={summary.additions} deletions={summary.deletions} variant="ghost" size="small" />
       ) : null}
-      {pending ? <Spinner size="xs" aria-label="Loading workspace changes" /> : null}
+      {pending ? <Spinner aria-label="Loading workspace changes" style={{ fontSize: 12 }} /> : null}
       {error ? (
         <Tooltip content="Workspace changes unavailable">
-          <Button
-            size="xs"
-            variant="ghost"
-            colorPalette="red"
+          <SdkButton
+            data-size="xs"
+            data-variant="ghost"
             aria-label="Retry workspace changes"
             disabled={pending}
             onClick={(event) => {
               event.stopPropagation();
               onRetry();
             }}
+            style={{ color: "var(--ui-destructive)" }}
           >
             <TriangleAlert />
             Retry
-          </Button>
+          </SdkButton>
         </Tooltip>
       ) : null}
-    </HStack>
+    </span>
   );
 };

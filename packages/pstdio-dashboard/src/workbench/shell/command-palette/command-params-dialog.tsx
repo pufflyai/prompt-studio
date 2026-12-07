@@ -1,4 +1,3 @@
-import { Button, CloseButton, HStack, Stack, Text } from "@chakra-ui/react";
 import {
   ActionErrorSlot,
   AlertMessage,
@@ -8,7 +7,10 @@ import {
   UnresolvedSubmission,
   UnresolvedSubmissionError,
 } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { X } from "lucide-react";
 import { Fragment, useRef, useState } from "react";
+import { BusyButton } from "../../../shared/components/busy-button";
 import type { Command, RegisteredMenuItem, WorkbenchCommandExecutionContext } from "../../model";
 import type { ExecuteOptionCommand } from "./command-option-resolver";
 import { CommandOptionStatus } from "./command-option-status";
@@ -196,23 +198,34 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
           onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void run(), isValid && !submitting)}
         >
           <Dialog.Header>
-            <Stack gap="2xs" minW="0">
+            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
               <Dialog.Title>{request?.label ?? "Run command"}</Dialog.Title>
               {request?.record.command.description ? (
-                <Text textStyle="paragraph/XS/regular" color="fg.muted" truncate>
+                <p
+                  className="dashboard-text-caption"
+                  style={{
+                    fontWeight: 400,
+                    color: "var(--ui-muted-foreground)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
                   {request.record.command.description}
-                </Text>
+                </p>
               ) : null}
-            </Stack>
+            </div>
             <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" disabled={submitting} />
+              <SdkButton disabled={submitting} data-variant="ghost" data-size="xs" aria-label="Close">
+                <X aria-hidden="true" size={14} />
+              </SdkButton>
             </Dialog.CloseTrigger>
           </Dialog.Header>
           <Dialog.Body flex="1" minH="0" p="0">
             <ScrollArea h="full" contentProps={{ px: "sm", py: "md" }}>
               {/* Fields carry the param editor's own row padding, so the form is a
                   flush stack of rows rather than rows spaced twice over. */}
-              <Stack gap="0">
+              <div className="dashboard-stack" style={{ gap: 0 }}>
                 {entries.map((entry) => {
                   const state = options.states[entry.key];
                   const dynamic = entry.options && !Array.isArray(entry.options);
@@ -236,14 +249,22 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
                       {custom ?? <CommandParamField {...fieldProps} />}
                       {dynamic ? <CommandOptionStatus state={state} onRetry={() => options.retry(entry.key)} /> : null}
                       {fieldErrors[entry.key] ? (
-                        <Text role="alert" px="sm" textStyle="paragraph/XS/regular" color="fg.error">
+                        <p
+                          role="alert"
+                          className="dashboard-text-caption"
+                          style={{
+                            paddingInline: "var(--pstdio-space-lg)",
+                            fontWeight: 400,
+                            color: "var(--pstdio-fg-error)",
+                          }}
+                        >
                           {fieldErrors[entry.key]}
-                        </Text>
+                        </p>
                       ) : null}
                     </Fragment>
                   );
                 })}
-              </Stack>
+              </div>
             </ScrollArea>
           </Dialog.Body>
           <Dialog.Footer position="relative">
@@ -253,14 +274,20 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
                 <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
               </ActionErrorSlot>
             ) : null}
-            <HStack gap="2">
-              <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
+            <div className="dashboard-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
+              <SdkButton data-size="sm" data-variant="ghost" disabled={submitting} onClick={close}>
                 Cancel
-              </Button>
-              <Button size="sm" variant="primary" disabled={!isValid} loading={submitting} onClick={() => void run()}>
+              </SdkButton>
+              <BusyButton
+                disabled={!isValid}
+                onClick={() => void run()}
+                data-size="sm"
+                data-variant="solid"
+                busy={submitting}
+              >
                 {request?.submitLabel ?? (titleParam ? "Rename" : "Run")}
-              </Button>
-            </HStack>
+              </BusyButton>
+            </div>
           </Dialog.Footer>
         </Dialog.Content>
       </Dialog.Positioner>

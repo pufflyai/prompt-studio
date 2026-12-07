@@ -1,5 +1,5 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbench, resourceContextMenuPath, workbenchTopHeaderTrailingMenuPath } from "../../model";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
@@ -19,7 +19,10 @@ const createHeaderWorkbench = () => {
   workbench.views.registerView({
     id: "library",
     title: "Library",
-    body: { kind: "react", render: () => <Text p="md">Library and artifact tabs share the same view.</Text> },
+    body: {
+      kind: "react",
+      render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Library and artifact tabs share the same view.</p>,
+    },
   });
   workbench.pages.registerPage({
     id: "library",
@@ -77,10 +80,10 @@ export const FocusedResourceInLibrary: Story = {
   args: { workbench: createHeaderWorkbench() },
   render: (args) => (
     <WorkbenchThemeProvider>
-      <Stack gap="sm">
-        <Button onClick={() => void openArtifact(args.workbench)}>Open artifact tab</Button>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+        <SdkButton onClick={() => void openArtifact(args.workbench)}>Open artifact tab</SdkButton>
         <WorkbenchStory {...args} />
-      </Stack>
+      </div>
     </WorkbenchThemeProvider>
   ),
 };

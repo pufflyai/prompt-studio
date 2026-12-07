@@ -1,5 +1,5 @@
-import { Box, Input, Text } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useState } from "react";
 import { createWorkbench } from "../../model";
 
@@ -9,10 +9,10 @@ const ResourceEditor = (props: { resource?: ResourceRef }) => {
   const [mount] = useState(() => ++nextMount);
   const label = props.resource?.id ?? "composer";
   return (
-    <Box p="md" data-resource-editor={label} data-editor-mount={mount}>
-      <Text>{props.resource?.label ?? "New draft"}</Text>
-      <Input aria-label={`Draft for ${label}`} value={draft} onChange={(event) => setDraft(event.target.value)} />
-    </Box>
+    <div data-resource-editor={label} data-editor-mount={mount} style={{ padding: "var(--pstdio-space-xl)" }}>
+      <p>{props.resource?.label ?? "New draft"}</p>
+      <SdkInput aria-label={`Draft for ${label}`} value={draft} onChange={(event) => setDraft(event.target.value)} />
+    </div>
   );
 };
 
@@ -32,17 +32,22 @@ export const createResourcePagesWorkbench = () => {
   workbench.views.registerView({
     id: "companion",
     title: "Companion",
-    body: { kind: "react", render: () => <Text p="md">Companion content</Text> },
+    body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Companion content</p> },
   });
   workbench.views.registerView({
     id: "home",
     title: "Home",
-    body: { kind: "react", render: () => <Text p="md">Home content</Text> },
+    body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Home content</p> },
   });
   workbench.views.registerView({
     id: "properties",
     title: "Properties",
-    body: { kind: "react", render: ({ instance }) => <Text p="md">Properties for {instance.resource?.id}</Text> },
+    body: {
+      kind: "react",
+      render: ({ instance }) => (
+        <p style={{ padding: "var(--pstdio-space-xl)" }}>Properties for {instance.resource?.id}</p>
+      ),
+    },
   });
   workbench.views.registerView({
     id: "navigation",

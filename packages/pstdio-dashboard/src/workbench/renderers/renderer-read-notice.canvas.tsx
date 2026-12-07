@@ -1,4 +1,3 @@
-import { Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { RendererReadNotice } from "./renderer-read-notice";
 
@@ -16,9 +15,9 @@ export const InitialFailure: Story = {
 export const RetainedContent: Story = {
   id: "renderers-read-failure--retained-content",
   render: (args) => (
-    <Stack position="relative" gap="md">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", position: "relative" }}>
       <RendererReadNotice {...args} />
-      <Text>Previously loaded content remains visible.</Text>
-    </Stack>
+      <p>Previously loaded content remains visible.</p>
+    </div>
   ),
 };

@@ -1,5 +1,5 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
 import { createTreePaginationFixture } from "./tree-pagination.fixture";
@@ -10,24 +10,31 @@ const History = () => {
   const [fixture] = useState(() => createTreePaginationFixture(() => changed((value) => value + 1)));
   const refresh = () => fixture.workbench.views.refreshView("history");
   return (
-    <Stack h="96" w="80" gap="xs">
-      <HStack flexWrap="wrap" flexShrink="0">
-        <Button
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: "var(--pstdio-space-md)",
+        height: "calc(var(--ui-spacing) * 96)",
+        width: "calc(var(--ui-spacing) * 80)",
+      }}
+    >
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", flexWrap: "wrap", flexShrink: "0" }}>
+        <SdkButton
           onClick={() => {
             fixture.fail = true;
           }}
         >
           Fail next read
-        </Button>
-        <Button
+        </SdkButton>
+        <SdkButton
           onClick={() => {
             fixture.hold = !fixture.hold;
             changed((value) => value + 1);
           }}
         >
           {fixture.hold ? "Release reads" : "Hold reads"}
-        </Button>
-        <Button
+        </SdkButton>
+        <SdkButton
           onClick={() => {
             fixture.hold = false;
             for (const release of fixture.pending.splice(0)) release();
@@ -35,22 +42,22 @@ const History = () => {
           }}
         >
           Finish reads
-        </Button>
-        <Button
+        </SdkButton>
+        <SdkButton
           onClick={() => {
             fixture.nested = !fixture.nested;
             refresh();
           }}
         >
           Toggle workspace group
-        </Button>
-        <Button onClick={refresh}>Refresh</Button>
-      </HStack>
-      <Text as="output" aria-label="Page requests" flexShrink="0">
+        </SdkButton>
+        <SdkButton onClick={refresh}>Refresh</SdkButton>
+      </div>
+      <output aria-label="Page requests" style={{ flexShrink: "0" }}>
         {fixture.requests}
-      </Text>
+      </output>
       <WorkbenchTreeView workbench={fixture.workbench} treeViewId="history" />
-    </Stack>
+    </div>
   );
 };
 

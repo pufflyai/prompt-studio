@@ -1,6 +1,6 @@
-import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ControlValueMap } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { SettingsPageContext } from "../../shell/settings/settings-page-context";
@@ -27,14 +27,14 @@ function ApplyControlsPreview() {
     return { workbench, renderers, contribution: renderers.getControlsRenderer("settings")! };
   });
   return (
-    <Stack h="full" minH="0">
-      <Button onClick={() => fixture.renderers.refreshControlsRenderer("settings")}>Refresh saved values</Button>
+    <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", height: "100%", minHeight: 0 }}>
+      <SdkButton onClick={() => fixture.renderers.refreshControlsRenderer("settings")}>Refresh saved values</SdkButton>
       <WorkbenchControlsView
         workbench={fixture.workbench}
         contribution={fixture.contribution}
         placement={{ instanceId: "settings", panelId: "settings", title: "Settings", closable: false }}
       />
-    </Stack>
+    </div>
   );
 }
 const meta: CanvasMeta<typeof ApplyControlsPreview> = {

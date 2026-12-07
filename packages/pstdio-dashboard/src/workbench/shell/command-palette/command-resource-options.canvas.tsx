@@ -1,5 +1,5 @@
-import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { CommandParamsDialog } from "./command-params-dialog";
@@ -8,11 +8,11 @@ const ResourceOptionsExample = () => {
   const [resource, setResource] = useState<string | undefined>();
   return (
     <WorkbenchThemeProvider>
-      <Stack align="start">
+      <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", alignItems: "start" }}>
         {["first", "second"].map((id) => (
-          <Button key={id} size="sm" onClick={() => setResource(id)}>
+          <SdkButton key={id} data-size="sm" onClick={() => setResource(id)}>
             Open {id} instance
-          </Button>
+          </SdkButton>
         ))}
         <CommandParamsDialog
           request={
@@ -48,7 +48,7 @@ const ResourceOptionsExample = () => {
           onClose={() => setResource(undefined)}
           onRun={async () => setResource(undefined)}
         />
-      </Stack>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

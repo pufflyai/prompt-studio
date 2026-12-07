@@ -1,8 +1,8 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { AlertMessage } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useState } from "react";
 
 const CatalogConnectionRecovery = () => {
@@ -21,24 +21,24 @@ const CatalogConnectionRecovery = () => {
   const snapshot = useScopedQuery(query, active);
   useEffect(() => () => queries.dispose(), [queries]);
   return (
-    <Stack gap="md" p="md">
-      <Text>Read attempts {attempts}</Text>
-      <Button
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}>
+      <p>Read attempts {attempts}</p>
+      <SdkButton
         onClick={() => {
           backend.available = true;
         }}
       >
         Restore response
-      </Button>
-      <Button onClick={() => setActive(!active)}>{active ? "Hide page" : "Show page"}</Button>
+      </SdkButton>
+      <SdkButton onClick={() => setActive(!active)}>{active ? "Hide page" : "Show page"}</SdkButton>
       {active ? (
         <>
           {snapshot.error ? <AlertMessage status="error">{snapshot.error.message}</AlertMessage> : null}
-          {snapshot.loading ? <Text>Loading extensions</Text> : null}
-          {snapshot.data ? <Text>{snapshot.data}</Text> : null}
+          {snapshot.loading ? <p>Loading extensions</p> : null}
+          {snapshot.data ? <p>{snapshot.data}</p> : null}
         </>
       ) : null}
-    </Stack>
+    </div>
   );
 };
 

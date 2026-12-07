@@ -1,5 +1,6 @@
-import { Badge, Box, HStack, Stack, Text, Textarea } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
+import { Badge } from "@pstdio/ui-core/components";
+import { Textarea as SdkTextarea } from "@ui-sdk/react/textarea";
 import { useState } from "react";
 import type { DemoSnippet } from "../demo-settings";
 
@@ -11,18 +12,20 @@ export const SnippetEditor = (props: { snippet: DemoSnippet }) => {
 
   return (
     <ScrollArea h="full" minH="0" contentProps={{ p: "lg", display: "flex", flexDirection: "column", gap: "md" }}>
-      <Stack gap="xs">
-        <HStack gap="sm">
-          <Text textStyle="heading/M/semibold">{snippet.name}</Text>
-          <Badge colorPalette="purple">{snippet.category}</Badge>
-        </HStack>
-        <Text textStyle="paragraph/S/regular" color="fg.muted">
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)" }}>
+          <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+            {snippet.name}
+          </p>
+          <Badge tone="primary">{snippet.category}</Badge>
+        </div>
+        <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
           A contributor-owned editor for one collection item — the framework only routed the selection here.
-        </Text>
-      </Stack>
-      <Box maxW="640px">
-        <Textarea value={body} onChange={(event) => setBody(event.target.value)} rows={6} />
-      </Box>
+        </p>
+      </div>
+      <div style={{ maxWidth: "640px" }}>
+        <SdkTextarea value={body} onChange={(event) => setBody(event.target.value)} rows={6} />
+      </div>
     </ScrollArea>
   );
 };

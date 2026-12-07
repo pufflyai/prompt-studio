@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, ScrollArea } from "@pstdio/ui";
 import { useLayoutEffect } from "react";
 import type { WorkbenchCore } from "../../model";
@@ -17,13 +16,13 @@ const DismissedRecovery = ({ workbench }: { workbench: WorkbenchCore }) => {
         <Dialog.Title>{title}</Dialog.Title>
       </Dialog.Header>
       <ScrollArea maxH="65dvh" contentProps={{ paddingX: "md", paddingBottom: "md" }}>
-        <Stack gap="sm">
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
           {recovery
             .filter((entry) => entry.dismissed)
             .map((entry) => (
               <OperationRecoveryItem key={entry.id.description} workbench={workbench} entry={entry} />
             ))}
-        </Stack>
+        </div>
       </ScrollArea>
     </>
   );

@@ -1,6 +1,6 @@
-import { Box, Button, HStack, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { defaultThemePreferences, type ThemePreferenceOption, useThemePreference } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { WorkbenchThemeProvider } from "../shell/theme/workbench-theme-provider";
 import { Workbench } from "../shell/workbench/workbench";
 import { createHostTerminalWorkbench } from "./host-terminal-story";
@@ -27,20 +27,20 @@ const themes: ThemePreferenceOption[] = [
 const ThemeControls = () => {
   const { setThemePreference, previewThemePreference } = useThemePreference();
   return (
-    <HStack p="xs">
-      <Button size="xs" onClick={() => setThemePreference(themes[1].id)}>
+    <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-md)" }}>
+      <SdkButton data-size="xs" onClick={() => setThemePreference(themes[1].id)}>
         Paper
-      </Button>
-      <Button size="xs" onClick={() => previewThemePreference(themes[0].id)}>
+      </SdkButton>
+      <SdkButton data-size="xs" onClick={() => previewThemePreference(themes[0].id)}>
         Preview Kiln
-      </Button>
-      <Button size="xs" onClick={() => previewThemePreference(null)}>
+      </SdkButton>
+      <SdkButton data-size="xs" onClick={() => previewThemePreference(null)}>
         End preview
-      </Button>
-      <Button size="xs" onClick={() => setThemePreference("pstdio-dark")}>
+      </SdkButton>
+      <SdkButton data-size="xs" onClick={() => setThemePreference("pstdio-dark")}>
         Default dark
-      </Button>
-    </HStack>
+      </SdkButton>
+    </div>
   );
 };
 const meta = {
@@ -51,12 +51,12 @@ const meta = {
       initialThemePreference={themes[0].id}
       themePreferences={[...defaultThemePreferences, ...themes]}
     >
-      <Stack h="100dvh" minH="0" gap="0">
+      <div className="dashboard-stack" style={{ gap: 0, height: "100dvh", minHeight: 0 }}>
         <ThemeControls />
-        <Box flex="1" minH="0">
+        <div style={{ flex: "1", minHeight: 0 }}>
           <Workbench workbench={workbench} />
-        </Box>
-      </Stack>
+        </div>
+      </div>
     </WorkbenchThemeProvider>
   ),
 } satisfies CanvasMeta;

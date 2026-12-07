@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { WindowTitleBar } from "@pstdio/ui";
 import { createWorkbench } from "../../model";
@@ -17,9 +16,9 @@ const meta = {
   decorators: [
     (Story) => (
       <WorkbenchThemeProvider>
-        <Box height="100vh">
+        <div style={{ height: "100vh" }}>
           <Story />
-        </Box>
+        </div>
       </WorkbenchThemeProvider>
     ),
   ],
@@ -32,7 +31,9 @@ export const HostTitle: Story = {
     workbench: createWorkbench(),
     titleBar: (
       <WindowTitleBar platform="darwin">
-        <Text textStyle="label/S/medium">Prompt Studio</Text>
+        <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+          Prompt Studio
+        </p>
       </WindowTitleBar>
     ),
   },
@@ -54,7 +55,9 @@ export const HostPanelControls: Story = {
             </>
           }
         >
-          <Text textStyle="label/S/medium">Project tabs</Text>
+          <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+            Project tabs
+          </p>
         </WindowTitleBar>
       ),
     };

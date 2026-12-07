@@ -1,4 +1,3 @@
-import { Flex } from "@chakra-ui/react";
 import type { ChatDraft, ChatRendererSnapshot, ControlValueMap } from "@pstdio/sdk/extensions";
 import { type ChatInputQuestionPrompt, type ChatInputQuestionResponse, HarnessControls } from "@pstdio/ui/chat-ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
@@ -70,7 +69,7 @@ export const NativeChatControls = (props: NativeChatControlsProps) => {
     (param) => param.id !== conversation.workspace?.controlId && param.id !== conversation.workspace?.deviceControlId,
   );
   return (
-    <Flex align="center" gap="2xs" wrap="wrap">
+    <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)", flexWrap: "wrap" }}>
       {fields
         ?.filter((param) => param.type === "harness")
         .map((param) => (
@@ -101,7 +100,7 @@ export const NativeChatControls = (props: NativeChatControlsProps) => {
         initializing={props.initializing}
       />
       {conversation.operations?.length ? (
-        <Flex gap="xs" wrap="wrap">
+        <div style={{ display: "flex", gap: "var(--pstdio-space-md)", flexWrap: "wrap" }}>
           {conversation.operations.map((operation) => (
             <Button
               key={operation.id}
@@ -116,9 +115,9 @@ export const NativeChatControls = (props: NativeChatControlsProps) => {
               {operation.label}
             </Button>
           ))}
-        </Flex>
+        </div>
       ) : null}
-    </Flex>
+    </div>
   );
 };
 

@@ -1,6 +1,6 @@
-import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import type { ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage, UnresolvedSubmission } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { NativeChatHostServices } from "./native-chat-host";
 
@@ -16,7 +16,7 @@ export const NativeChatNotices = ({ host, state }: Omit<NativeChatNoticesProps, 
       {host.account?.notice}
       {(host.messages ?? state.messages).length > 0 ? (host.account?.setup ?? host.account?.progress) : null}
       {host.linkNotice}
-      {notice ? <Text>{notice}</Text> : null}
+      {notice ? <p>{notice}</p> : null}
     </>
   );
 };
@@ -27,7 +27,7 @@ export const NativeChatErrors = ({ state, session }: Omit<NativeChatNoticesProps
   );
   if (!state.error && !failures?.length) return null;
   return (
-    <Box position="relative" h="0">
+    <div style={{ position: "relative", height: 0 }}>
       <ActionErrorSlot edge="above">
         {failures?.map((item) =>
           item.unresolved ? (
@@ -56,13 +56,13 @@ export const NativeChatErrors = ({ state, session }: Omit<NativeChatNoticesProps
             status="error"
             title={state.canRefreshError ? "Could not refresh conversation" : "Conversation action failed"}
             onClose={session.dismissError}
-            endElement={state.canRefreshError ? <Button onClick={session.reconnect}>Retry</Button> : undefined}
+            endElement={state.canRefreshError ? <SdkButton onClick={session.reconnect}>Retry</SdkButton> : undefined}
           >
             {state.error}
           </AlertMessage>
         ) : null}
       </ActionErrorSlot>
-    </Box>
+    </div>
   );
 };
 export const NativeChatComposerHeader = (props: Omit<NativeChatNoticesProps, "host">) => (
@@ -75,18 +75,22 @@ interface NativeChatResourcesProps {
 }
 export const NativeChatResources = ({ resources, run }: NativeChatResourcesProps) =>
   resources?.length ? (
-    <Flex gap="xs">
+    <div style={{ display: "flex", gap: "var(--pstdio-space-md)" }}>
       {resources.map((resource) => (
-        <Button
+        <SdkButton
           key={resource.id}
-          variant="ghost"
-          size="xs"
+          data-variant="ghost"
+          data-size="xs"
           onClick={() => void run({ type: "openResource", id: resource.id }).catch(() => undefined)}
         >
           {resource.label}
-          {resource.additions === undefined ? null : <Text color="fg.success">+{resource.additions}</Text>}
-          {resource.deletions === undefined ? null : <Text color="fg.error">−{resource.deletions}</Text>}
-        </Button>
+          {resource.additions === undefined ? null : (
+            <p style={{ color: "var(--pstdio-fg-success)" }}>+{resource.additions}</p>
+          )}
+          {resource.deletions === undefined ? null : (
+            <p style={{ color: "var(--pstdio-fg-error)" }}>−{resource.deletions}</p>
+          )}
+        </SdkButton>
       ))}
-    </Flex>
+    </div>
   ) : null;

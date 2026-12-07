@@ -1,5 +1,6 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench } from "../../model";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
@@ -9,10 +10,10 @@ const Counter = (props: { title: string }) => {
   const { title } = props;
   const [count, setCount] = useState(0);
   return (
-    <Stack p="md" gap="sm">
-      <Text>{title}</Text>
-      <Button onClick={() => setCount(count + 1)}>Count: {count}</Button>
-    </Stack>
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-xl)" }}>
+      <p>{title}</p>
+      <SdkButton onClick={() => setCount(count + 1)}>Count: {count}</SdkButton>
+    </div>
   );
 };
 const RetainedModeViews = () => {
@@ -33,25 +34,25 @@ const RetainedModeViews = () => {
   const [viewId, setViewId] = useState<string | undefined>("first");
   return (
     <WorkbenchThemeProvider>
-      <Stack p="md" gap="md">
-        <Text>Increment a counter, switch views or hide them, then return. Each count stays unchanged.</Text>
-        <HStack gap="sm">
-          <Button onClick={() => setViewId("first")}>First view</Button>
-          <Button onClick={() => setViewId("second")}>Second view</Button>
-          <Button onClick={() => setViewId(undefined)}>Hide views</Button>
-          <Button
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}>
+        <p>Increment a counter, switch views or hide them, then return. Each count stays unchanged.</p>
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)" }}>
+          <SdkButton onClick={() => setViewId("first")}>First view</SdkButton>
+          <SdkButton onClick={() => setViewId("second")}>Second view</SdkButton>
+          <SdkButton onClick={() => setViewId(undefined)}>Hide views</SdkButton>
+          <SdkButton
             onClick={() => {
               setViewId(undefined);
               example.first.dispose();
             }}
           >
             Remove first view
-          </Button>
-        </HStack>
+          </SdkButton>
+        </div>
         <Box h="xs" layerStyle="panel">
           <ModeChromeView workbench={example.workbench} viewId={viewId} region="nav" />
         </Box>
-      </Stack>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

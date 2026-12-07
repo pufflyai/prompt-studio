@@ -1,4 +1,3 @@
-import { Stack, Text } from "@chakra-ui/react";
 import { AlertMessage, SettingsContentSkeleton } from "@pstdio/ui";
 import { ParamEditorRow, type ReadOnlyParam, type SelectionParam } from "@pstdio/ui/param-editor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,9 +46,9 @@ export const UpdateChannelContent = (props: UpdateChannelContentProps) => {
   };
 
   return (
-    <Stack gap="md">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       {error ? <AlertMessage status="error" title={error} onClose={onDismissError} /> : null}
-      <Stack gap="0">
+      <div className="dashboard-stack" style={{ gap: 0 }}>
         {channel === undefined && !error ? (
           <SettingsContentSkeleton />
         ) : (
@@ -61,25 +60,36 @@ export const UpdateChannelContent = (props: UpdateChannelContentProps) => {
           />
         )}
         {saving ? (
-          <Text role="status" px="sm" textStyle="label/S/regular" color="fg.muted">
+          <p
+            role="status"
+            className="dashboard-label-small"
+            style={{ paddingInline: "var(--pstdio-space-lg)", fontWeight: 400, color: "var(--ui-muted-foreground)" }}
+          >
             {t("updates.saving", { defaultValue: "Saving…" })}
-          </Text>
+          </p>
         ) : null}
         {channel && (
-          <Stack gap="2xs" px="sm" pb="xs">
-            <Text textStyle="label/S/regular" color="fg.muted">
+          <div
+            className="dashboard-stack"
+            style={{
+              gap: "var(--pstdio-space-xs)",
+              paddingInline: "var(--pstdio-space-lg)",
+              paddingBottom: "var(--pstdio-space-md)",
+            }}
+          >
+            <p className="dashboard-label-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
               {channel === "nightly" ? t("updates.nightlyHelper") : t("updates.stableHelper")}
-            </Text>
+            </p>
             {channel === "nightly" && (
-              <Text textStyle="label/S/regular" color="fg.muted">
+              <p className="dashboard-label-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
                 {t("updates.switchBackNote")}
-              </Text>
+              </p>
             )}
-          </Stack>
+          </div>
         )}
         {version ? <ParamEditorRow param={versionParam} /> : null}
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 

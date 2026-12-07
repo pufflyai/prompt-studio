@@ -1,4 +1,3 @@
-import { Box, useSlotRecipe, VisuallyHidden } from "@chakra-ui/react";
 import { type ResourceContextAction, ResourceContextMenu } from "@pstdio/ui";
 import { NavigationTrack, Panel } from "@pstdio/ui-core/workbench";
 import type { WorkbenchCore } from "../../model";
@@ -26,19 +25,21 @@ export const WorkbenchSidenav = (props: WorkbenchSidenavProps) => {
   return (
     <ResourceContextMenu actions={[...contextActions, ...positionActions]} closeOnSelect={false} keepMountedWhenEmpty>
       <Panel navigation>
-        <Box {...drag} className="workbench-navigation-host">
+        <div {...drag} className="workbench-navigation-host">
           <WorkbenchFocusRegion
             workbench={workbench}
             region="sidenav"
             data-workbench-region="sidenav"
             as="aside"
-            display="flex"
-            flexDirection="column"
-            h="full"
-            minH="0"
-            minW="0"
-            overflow="hidden"
-            w="full"
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              height: "100%",
+              minHeight: 0,
+              minWidth: 0,
+              overflow: "hidden",
+              width: "100%",
+            }}
           >
             <div className="workbench-navigation-viewport">
               <NavigationTrack depth={depth}>
@@ -48,7 +49,7 @@ export const WorkbenchSidenav = (props: WorkbenchSidenavProps) => {
               </NavigationTrack>
             </div>
           </WorkbenchFocusRegion>
-        </Box>
+        </div>
       </Panel>
     </ResourceContextMenu>
   );
@@ -70,28 +71,32 @@ export const WorkbenchActivityBar = (props: WorkbenchRegionPanelProps) => {
 
   return (
     <ResourceContextMenu actions={positionActions}>
-      <Box
+      <div
         {...drag}
-        display={props.visible === false ? "none" : "block"}
-        flexShrink={0}
-        h={horizontal ? "14" : "full"}
-        w={horizontal ? "full" : "14"}
+        style={{
+          display: props.visible === false ? "none" : "block",
+          flexShrink: 0,
+          height: horizontal ? "3.5rem" : "100%",
+          width: horizontal ? "100%" : "3.5rem",
+        }}
       >
         <WorkbenchFocusRegion
           workbench={workbench}
           region="activity"
           data-workbench-region="activity"
-          display={props.visible === false ? "none" : "block"}
           as="nav"
-          flexShrink={0}
-          h="full"
-          minH="0"
-          overflow="hidden"
-          w="full"
+          style={{
+            display: props.visible === false ? "none" : "block",
+            flexShrink: 0,
+            height: "100%",
+            minHeight: 0,
+            overflow: "hidden",
+            width: "100%",
+          }}
         >
           <WorkbenchRegion workbench={workbench} region="activity" title="Activity bar" />
         </WorkbenchFocusRegion>
-      </Box>
+      </div>
     </ResourceContextMenu>
   );
 };
@@ -107,31 +112,34 @@ export const WorkbenchStatusBar = (props: WorkbenchStatusBarProps) => {
   const visible = props.visible !== false && hasStatusContent;
   const chrome = useModeChrome(workbench, "status");
   const systemNoticeAnnouncement = useSystemActivityStatusItem(workbench, props.visible !== false);
-  const styles = useSlotRecipe({ key: "statusBar" })();
 
   return (
     <WorkbenchFocusRegion
       workbench={workbench}
       region="status"
       data-workbench-region="status"
-      display={visible ? "block" : "none"}
       as="footer"
-      bg={floating ? undefined : "bg"}
-      position={floating ? "absolute" : "relative"}
-      bottom={floating ? "0" : undefined}
-      insetInline={floating ? "0" : undefined}
-      zIndex={floating ? "docked" : undefined}
-      pointerEvents={floating ? "none" : undefined}
-      flexShrink={0}
-      h={WORKBENCH_STATUS_BAR_HEIGHT}
-      minH="0"
-      minW="0"
-      overflow="hidden"
+      style={{
+        display: visible ? "block" : "none",
+        backgroundColor: floating ? undefined : "var(--ui-background)",
+        position: floating ? "absolute" : "relative",
+        bottom: floating ? 0 : undefined,
+        insetInline: floating ? 0 : undefined,
+        zIndex: floating ? 10 : undefined,
+        pointerEvents: floating ? "none" : undefined,
+        flexShrink: 0,
+        height: WORKBENCH_STATUS_BAR_HEIGHT,
+        minHeight: 0,
+        minWidth: 0,
+        overflow: "hidden",
+      }}
     >
-      <VisuallyHidden role="status">{systemNoticeAnnouncement}</VisuallyHidden>
-      <Box css={styles.root} ml={leftInset}>
+      <span role="status" className="dashboard-visually-hidden">
+        {systemNoticeAnnouncement}
+      </span>
+      <div className="workbench-status-bar" style={{ marginLeft: leftInset === "0" ? 0 : "var(--pstdio-space-xs)" }}>
         <WorkbenchStatusBarItems workbench={workbench} chrome={chrome} visible={visible} />
-      </Box>
+      </div>
     </WorkbenchFocusRegion>
   );
 };

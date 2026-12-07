@@ -1,4 +1,3 @@
-import { Badge, Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import type { PageRef, ResourceRef } from "@pstdio/sdk/extensions";
 import {
   type AttributeDescriptor,
@@ -6,6 +5,8 @@ import {
   type KanbanRendererSettings,
   NO_GROUPING,
 } from "@pstdio/ui/kanban-renderer";
+import { Badge } from "@pstdio/ui-core/components";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { createWorkbench, type WorkbenchPanelRenderInput } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { createShowcaseStore, initials, useShowcaseStore } from "./showcase-store";
@@ -129,90 +130,112 @@ const IssueInspector = (props: { input: WorkbenchPanelRenderInput }) => {
   const status = state.statuses[issue.id];
   const nextStatus = nextStatuses[status];
   return (
-    <Stack h="full" overflowY="auto" p="lg" gap="xl">
-      <HStack justify="space-between">
-        <HStack>
-          <Text color="fg.muted" textStyle="paragraph/S/regular">
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-3xl)", height: "100%", overflowY: "auto", padding: "var(--pstdio-space-2xl)" }}
+    >
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+          <p className="dashboard-text-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
             {issue.id}
-          </Text>
-          <Badge variant="outline">{issue.team}</Badge>
-        </HStack>
-        <IconButton
+          </p>
+          <Badge tone="outline">{issue.team}</Badge>
+        </div>
+        <SdkButton
           aria-label="Close issue inspector"
-          size="xs"
-          variant="ghost"
+          data-size="xs"
+          data-variant="ghost"
           onClick={() => input.workbench.pageLocations.navigate({ kind: "page", page: homePage })}
         >
           <WorkbenchIcon name="X" />
-        </IconButton>
-      </HStack>
-      <Stack gap="sm">
-        <Text textStyle="heading/L/semibold">{issue.title}</Text>
-        <Text color="fg.muted" textStyle="paragraph/M/regular">
+        </SdkButton>
+      </div>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+        <p className="dashboard-label-title" style={{ fontWeight: 600 }}>
+          {issue.title}
+        </p>
+        <p className="dashboard-text-body" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
           {issue.summary}
-        </Text>
-      </Stack>
-      <Stack gap="sm">
-        <Text textStyle="label/XS" color="fg.muted">
+        </p>
+      </div>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+        <p className="dashboard-label-caption" style={{ color: "var(--ui-muted-foreground)" }}>
           STATUS
-        </Text>
-        <Button
+        </p>
+        <SdkButton
           aria-label={`Change status from ${status} to ${nextStatus}`}
-          variant="subtle"
-          justifyContent="flex-start"
+          data-variant="subtle"
           onClick={() => store.setState({ statuses: { ...state.statuses, [issue.id]: nextStatus } })}
+          style={{ justifyContent: "flex-start" }}
         >
           <WorkbenchIcon name={statusIcons[status]} />
-          <Text flex="1" textAlign="left">
-            {status}
-          </Text>
+          <p style={{ flex: "1", textAlign: "left" }}>{status}</p>
           <WorkbenchIcon name="ChevronRight" color="fg.muted" />
-        </Button>
-      </Stack>
-      <Stack gap="md">
-        <Text textStyle="label/XS" color="fg.muted">
+        </SdkButton>
+      </div>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+        <p className="dashboard-label-caption" style={{ color: "var(--ui-muted-foreground)" }}>
           DETAILS
-        </Text>
+        </p>
         {[
           ["Priority", issue.priority],
           ["Assignee", issue.assignee],
           ["Team", issue.team],
         ].map(([label, value]) => (
-          <HStack key={label} justify="space-between">
-            <Text color="fg.muted" textStyle="paragraph/S/regular">
+          <div
+            key={label}
+            className="dashboard-row"
+            style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}
+          >
+            <p className="dashboard-text-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
               {label}
-            </Text>
-            <Text textStyle="paragraph/S/semibold">{value}</Text>
-          </HStack>
+            </p>
+            <p className="dashboard-text-small" style={{ fontWeight: 600 }}>
+              {value}
+            </p>
+          </div>
         ))}
-      </Stack>
-      <Stack gap="sm">
-        <Text textStyle="label/XS" color="fg.muted">
+      </div>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+        <p className="dashboard-label-caption" style={{ color: "var(--ui-muted-foreground)" }}>
           ACTIVITY
-        </Text>
-        <HStack align="start">
-          <Box boxSize="7" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
-            <Text textStyle="paragraph/XS/semibold">{initials(issue.assignee)}</Text>
-          </Box>
-          <Text textStyle="paragraph/S/regular">
-            <Text as="span" fontWeight="semibold">
-              {issue.assignee}
-            </Text>{" "}
-            moved this issue to {status}.
-          </Text>
-        </HStack>
-      </Stack>
-    </Stack>
+        </p>
+        <div style={{ display: "flex", alignItems: "start", gap: "var(--ui-spacing)" }}>
+          <div
+            style={{
+              width: "calc(var(--ui-spacing) * 7)",
+              height: "calc(var(--ui-spacing) * 7)",
+              borderRadius: "9999px",
+              backgroundColor: "var(--ui-muted)",
+              display: "grid",
+              placeItems: "center",
+            }}
+          >
+            <p className="dashboard-text-caption" style={{ fontWeight: 600 }}>
+              {initials(issue.assignee)}
+            </p>
+          </div>
+          <p className="dashboard-text-small" style={{ fontWeight: 400 }}>
+            <span style={{ fontWeight: 600 }}>{issue.assignee}</span> moved this issue to {status}.
+          </p>
+        </div>
+      </div>
+    </div>
   );
 };
 const IssueCount = () => {
   const state = useShowcaseStore(store);
   const open = Object.values(state.statuses).filter((status) => status !== "Done").length;
   return (
-    <HStack h="full" px="sm">
+    <div
+      className="dashboard-row"
+      style={{ gap: "var(--ui-spacing)", height: "100%", paddingInline: "var(--pstdio-space-lg)" }}
+    >
       <WorkbenchIcon name="ListChecks" size={12} />
-      <Text textStyle="paragraph/XS/regular">{open} open issues</Text>
-    </HStack>
+      <p className="dashboard-text-caption" style={{ fontWeight: 400 }}>
+        {open} open issues
+      </p>
+    </div>
   );
 };
 export const createZiplineWorkbench = () => {

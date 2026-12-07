@@ -1,4 +1,3 @@
-import { HStack, IconButton } from "@chakra-ui/react";
 import {
   buildTabVisibilityMenuActions,
   Header,
@@ -9,6 +8,7 @@ import {
   ScrollArea,
   Tooltip,
 } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Tabs } from "@ui-sdk/react/tabs";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useEffect, useState } from "react";
@@ -137,25 +137,26 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
   };
   const leadingActions = leadingItems.map((item) => (
     <Tooltip key={item.id} content={item.label}>
-      <IconButton
-        size={PANEL_HEADER_CONTROL_SIZE}
-        variant="ghost"
+      <SdkButton
+        data-size={PANEL_HEADER_CONTROL_SIZE}
+        data-variant="ghost"
         aria-label={item.label}
         disabled={item.disabled}
-        flexShrink={0}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => {
           event.stopPropagation();
           onSelectLeadingItem(item);
         }}
+        data-dashboard-icon-button=""
+        style={{ flexShrink: "0" }}
       >
         <WorkbenchIcon name={item.icon ?? "plus"} size={14} />
-      </IconButton>
+      </SdkButton>
     </Tooltip>
   ));
   if (!showTabs) {
     return (
-      <HStack flex="1" h="full" minW="0" gap="2xs">
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)", flex: "1", height: "100%", minWidth: 0 }}>
         {panelRegion ? (
           <WorkbenchPanelAddMenu
             workbench={workbench}
@@ -165,11 +166,11 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
           />
         ) : null}
         {leadingActions}
-      </HStack>
+      </div>
     );
   }
   return (
-    <HStack flex="1" h="full" minW="0" gap="2xs">
+    <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)", flex: "1", height: "100%", minWidth: 0 }}>
       <Tabs
         value={activeWidgetId ?? null}
         onValueChange={(value) => {
@@ -246,7 +247,7 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
         />
       ) : null}
       {leadingActions}
-    </HStack>
+    </div>
   );
 };
 

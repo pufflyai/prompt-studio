@@ -1,4 +1,3 @@
-import { Flex, HStack, Icon, Stack, Tabs, Text } from "@chakra-ui/react";
 import type {
   ExtensionDiagnostic,
   ExtensionSettingValueRecord,
@@ -6,6 +5,7 @@ import type {
   WorkbenchExtensionAutomationRecord,
 } from "@pstdio/sdk/api";
 import { AlertMessage, Switch } from "@pstdio/ui";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { Blocks, SlidersHorizontal, Timer } from "lucide-react";
 import type { AgentInfo } from "pstdio-api-contracts";
 import { type ReactNode, useState } from "react";
@@ -63,6 +63,48 @@ export interface ExtensionDetailProps {
   onUninstall: () => void;
 }
 
+const ExtensionAvatar = ({ icon }: { icon?: string }) => (
+  <div
+    className="dashboard-row"
+    style={{
+      justifyContent: "center",
+      width: "calc(var(--ui-spacing) * 11)",
+      height: "calc(var(--ui-spacing) * 11)",
+      flexShrink: "0",
+      borderWidth: "1px",
+      borderStyle: "solid",
+      borderColor: "var(--pstdio-border-subtle)",
+      borderRadius: "var(--ui-radius)",
+      backgroundColor: "var(--pstdio-surface-subtle)",
+    }}
+  >
+    <ExtensionIcon name={icon} size="md" />
+  </div>
+);
+
+const ExtensionIdentity = ({ extension }: Pick<ExtensionDetailProps, "extension">) => (
+  <div className="dashboard-stack" style={{ gap: 0, flex: "1", minWidth: 0 }}>
+    <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+      {extension.displayName}
+    </p>
+    <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
+      <ExtensionAuthorBadge author={extension.author} />
+      <ExtensionScopeBadge scope={extension.scope} />
+    </div>
+    <p className="dashboard-mono-caption" style={{ color: "var(--pstdio-fg-disabled)" }}>
+      {extension.extensionId}
+      {extension.version ? ` · v${extension.version}` : ""}
+    </p>
+  </div>
+);
+
+const extensionHostAccess = ({ projectId, extension, metadata, hasStaleEnvironmentGrant }: ExtensionDetailProps) => ({
+  projectId,
+  extensionId: extension.extensionId,
+  connections: metadata?.connections ?? [],
+  showEnvironment: Boolean(extension.processEnvironment?.length || hasStaleEnvironmentGrant),
+});
+
 export const ExtensionDetail = (props: ExtensionDetailProps) => {
   const {
     extension,
@@ -102,54 +144,32 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
   const showReload = !extension.canUpgrade && extension.updateAvailable;
   const hasErrorDiagnostics = diagnostics.some((diagnostic) => diagnostic.severity === "error");
   const hasSettings = settingsToParams(settings, {}, resolveString).length > 0;
-  const hostAccess = {
-    projectId,
-    extensionId: extension.extensionId,
-    connections: metadata?.connections ?? [],
-    showEnvironment: Boolean(extension.processEnvironment?.length || props.hasStaleEnvironmentGrant),
-  };
+  const hostAccess = extensionHostAccess(props);
   const hasHostAccess = hasExtensionHostAccess(hostAccess);
   const hasSettingsContent = hasSettings || Boolean(settingsViews) || hasHostAccess || automations.length > 0;
   const [tab, setTab] = useState("settings");
 
   return (
-    <Tabs.Root
+    <Tabs
       value={hasSettingsContent ? tab : "contributions"}
-      onValueChange={({ value }) => setTab(value)}
-      size="sm"
-      tray
-      h="full"
-      minH="0"
+      onValueChange={(value) => value !== null && setTab(value)}
+      style={{ height: "100%", minHeight: 0 }}
     >
       <PageContentLayout
         testId="extension-detail"
         header={
-          <Stack gap="md">
-            <Stack gap="md" paddingX="lg" paddingTop="lg">
-              <HStack gap="md" alignItems="center" flexWrap="wrap">
-                <Flex
-                  alignItems="center"
-                  justifyContent="center"
-                  boxSize="11"
-                  flexShrink="0"
-                  borderWidth="1px"
-                  borderColor="border.subtle"
-                  borderRadius="sm"
-                  bg="bg.subtle"
-                >
-                  <ExtensionIcon name={extension.icon} size="md" />
-                </Flex>
-                <Stack gap="0" flex="1" minW="0">
-                  <Text textStyle="heading/M">{extension.displayName}</Text>
-                  <HStack gap="sm" flexWrap="wrap">
-                    <ExtensionAuthorBadge author={extension.author} />
-                    <ExtensionScopeBadge scope={extension.scope} />
-                  </HStack>
-                  <Text textStyle="label/XS" fontFamily="mono" color="fg.subtle">
-                    {extension.extensionId}
-                    {extension.version ? ` · v${extension.version}` : ""}
-                  </Text>
-                </Stack>
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+            <div
+              className="dashboard-stack"
+              style={{
+                gap: "var(--pstdio-space-xl)",
+                paddingInline: "var(--pstdio-space-2xl)",
+                paddingTop: "var(--pstdio-space-2xl)",
+              }}
+            >
+              <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xl)", flexWrap: "wrap" }}>
+                <ExtensionAvatar icon={extension.icon} />
+                <ExtensionIdentity extension={extension} />
                 {unavailableHarnesses.length > 0 && (
                   <ExtensionHealthPopover
                     extension={extension}
@@ -172,7 +192,7 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                   changing={changingSource}
                   showReload={showReload}
                 />
-              </HStack>
+              </div>
 
               <ExtensionActionFeedback
                 action={toggleAction}
@@ -183,31 +203,33 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
               {actionFeedback}
               <ExtensionManagementNotice extension={extension} />
               {extension.description && (
-                <Text textStyle="paragraph/S/regular" color="fg.muted">
+                <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
                   {extension.description}
-                </Text>
+                </p>
               )}
 
               {showReload && (
-                <Text textStyle="label/XS" color="fg.muted" data-testid="extension-reload-hint">
+                <p
+                  data-testid="extension-reload-hint"
+                  className="dashboard-label-caption"
+                  style={{ color: "var(--ui-muted-foreground)" }}
+                >
                   {t("projectSettings.extensionsPanel.reload.hint")}
-                </Text>
+                </p>
               )}
 
-              <Stack gap="3xs">
-                <Text textStyle="label/XS" color="fg.subtle">
+              <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-2xs)" }}>
+                <p className="dashboard-label-caption" style={{ color: "var(--pstdio-fg-disabled)" }}>
                   {t("projectSettings.extensionsPanel.detail.sourcePath")}
-                </Text>
-                <Text
-                  textStyle="label/XS"
-                  fontFamily="mono"
-                  color="fg.muted"
-                  wordBreak="break-all"
+                </p>
+                <p
                   data-testid="extension-detail-source-path"
+                  className="dashboard-mono-caption"
+                  style={{ color: "var(--ui-muted-foreground)", wordBreak: "break-all" }}
                 >
                   {extension.sourcePath}
-                </Text>
-              </Stack>
+                </p>
+              </div>
 
               {failed && (
                 <ExtensionDetailHealth extension={extension} upgrading={changingSource} onUpgrade={onUpgrade} />
@@ -220,32 +242,35 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                   data-testid="extension-detail-issues"
                 >
                   {diagnostics.slice(0, 4).map((diagnostic, index) => (
-                    <Text key={`${diagnostic.code}-${index}`} textStyle="label/XS">
+                    <p key={`${diagnostic.code}-${index}`} className="dashboard-label-caption">
                       {diagnostic.code}: {diagnostic.message}
-                    </Text>
+                    </p>
                   ))}
                 </AlertMessage>
               )}
-            </Stack>
-            <Tabs.List>
+            </div>
+            <TabsList>
               {hasSettingsContent && (
-                <Tabs.Trigger value="settings">
+                <TabsTab value="settings">
                   <SlidersHorizontal size={14} />
                   {t("projectSettings.extensionsPanel.detail.tabs.settings")}
-                </Tabs.Trigger>
+                </TabsTab>
               )}
-              <Tabs.Trigger value="contributions" onClick={() => setTab("contributions")}>
+              <TabsTab value="contributions" onClick={() => setTab("contributions")}>
                 <Blocks size={14} />
                 {t("projectSettings.extensionsPanel.detail.tabs.contributions")}
-              </Tabs.Trigger>
-            </Tabs.List>
-          </Stack>
+              </TabsTab>
+            </TabsList>
+          </div>
         }
       >
-        <Stack gap="lg">
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-2xl)" }}>
           {hasSettingsContent && (
-            <Tabs.Content value="settings">
-              <Stack gap="lg" paddingX="lg">
+            <TabsPanel value="settings" keepMounted>
+              <div
+                className="dashboard-stack"
+                style={{ gap: "var(--pstdio-space-2xl)", paddingInline: "var(--pstdio-space-2xl)" }}
+              >
                 {hasSettings ? (
                   <ExtensionSettingsForm
                     resolveString={resolveString}
@@ -259,31 +284,56 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                 {hasHostAccess ? <ExtensionHostAccess {...hostAccess} /> : null}
 
                 {automations.length > 0 && (
-                  <Stack gap="2xs">
-                    <HStack gap="2xs">
-                      <Icon boxSize="3" color="fg.subtle">
-                        <Timer />
-                      </Icon>
-                      <Text
-                        textStyle="label/XS/medium"
-                        color="fg.subtle"
-                        textTransform="uppercase"
-                        letterSpacing="0.06em"
+                  <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+                    <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)" }}>
+                      <Timer
+                        aria-hidden="true"
+                        style={{ width: 12, height: 12, flexShrink: 0, color: "var(--pstdio-fg-disabled)" }}
+                      />
+                      <p
+                        className="dashboard-label-caption"
+                        style={{
+                          fontWeight: 500,
+                          color: "var(--pstdio-fg-disabled)",
+                          textTransform: "uppercase",
+                          letterSpacing: "0.06em",
+                        }}
                       >
                         {t("projectSettings.extensionsPanel.automations.title")}
-                      </Text>
-                    </HStack>
+                      </p>
+                    </div>
                     {automations.map((automation) => (
-                      <HStack key={automation.id} gap="md" minH="7" data-testid="extension-automation-row">
-                        <Stack gap="0" flex="1" minW="0">
-                          <Text textStyle="label/S/regular" truncate>
+                      <div
+                        key={automation.id}
+                        data-testid="extension-automation-row"
+                        className="dashboard-row"
+                        style={{ gap: "var(--pstdio-space-xl)", minHeight: "calc(var(--ui-spacing) * 7)" }}
+                      >
+                        <div className="dashboard-stack" style={{ gap: 0, flex: "1", minWidth: 0 }}>
+                          <p
+                            className="dashboard-label-small"
+                            style={{
+                              fontWeight: 400,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
                             {resolveString(automation.title, automation.extensionId)}
-                          </Text>
-                          <Text textStyle="label/XS" fontFamily="mono" color="fg.subtle" truncate>
+                          </p>
+                          <p
+                            className="dashboard-mono-caption"
+                            style={{
+                              color: "var(--pstdio-fg-disabled)",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
                             {automation.commandId} ·{" "}
                             {t("projectSettings.extensionsPanel.automations.cron", { cron: automation.cron })}
-                          </Text>
-                        </Stack>
+                          </p>
+                        </div>
                         <Switch
                           size="sm"
                           checked={automation.enabled}
@@ -293,16 +343,19 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                             name: resolveString(automation.title, automation.extensionId),
                           })}
                         />
-                      </HStack>
+                      </div>
                     ))}
-                  </Stack>
+                  </div>
                 )}
-              </Stack>
-            </Tabs.Content>
+              </div>
+            </TabsPanel>
           )}
 
-          <Tabs.Content value="contributions">
-            <Stack paddingX="lg">
+          <TabsPanel value="contributions" keepMounted>
+            <div
+              className="dashboard-stack"
+              style={{ gap: "var(--ui-spacing)", paddingInline: "var(--pstdio-space-2xl)" }}
+            >
               <ExtensionContributions
                 resolveString={resolveString}
                 workbench={props.workbench}
@@ -310,16 +363,16 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
                 extensionId={extension.extensionId}
                 automations={automations}
               />
-            </Stack>
-          </Tabs.Content>
+            </div>
+          </TabsPanel>
           <ExtensionDeleteSection
             scope={extension.scope}
             uninstalling={uninstalling}
             disabled={changingSource || Boolean(extension.sourceRestriction)}
             onUninstall={onUninstall}
           />
-        </Stack>
+        </div>
       </PageContentLayout>
-    </Tabs.Root>
+    </Tabs>
   );
 };

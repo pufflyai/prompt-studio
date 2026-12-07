@@ -1,4 +1,3 @@
-import { Stack, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
 import { createWorkbench, type WorkbenchCore } from "../../../model";
 
@@ -18,10 +17,20 @@ const registerNavigationPage = (workbench: WorkbenchCore, page: (typeof navigati
     body: {
       kind: "react",
       render: () => (
-        <Stack h="full" gap="sm" p="lg" bg="bg">
-          <Text textStyle="heading/M/semibold">{page.title}</Text>
-          <Text color="fg.muted">This page was opened by the tree renderer.</Text>
-        </Stack>
+        <div
+          className="dashboard-stack"
+          style={{
+            gap: "var(--pstdio-space-lg)",
+            height: "100%",
+            padding: "var(--pstdio-space-2xl)",
+            backgroundColor: "var(--ui-background)",
+          }}
+        >
+          <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+            {page.title}
+          </p>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>This page was opened by the tree renderer.</p>
+        </div>
       ),
     },
   });

@@ -16,8 +16,6 @@ const frame = css({
 export const separator = css({
   '&[data-orientation="horizontal"]': {
     inlineSize: "var(--pstdio-space-xs)",
-    '&[data-closed][data-position="before"]': { marginInlineEnd: "calc(-1 * var(--pstdio-space-xs))" },
-    '&[data-closed][data-position="after"]': { marginInlineStart: "calc(-1 * var(--pstdio-space-xs))" },
   },
   '&[data-orientation="vertical"]': {
     blockSize: "var(--pstdio-space-xs)",
@@ -37,6 +35,7 @@ export const separator = css({
   },
   "&::before": { content: '""', position: "absolute", inset: "0 -4px" },
   "&[aria-orientation=horizontal]::before": { inset: "-4px 0" },
+  "&[data-closed]::before": { inset: 0 },
   "& [data-part=grip]": { display: "flex", gap: 2, pointerEvents: "none" },
   "&[aria-orientation=vertical] [data-part=grip]": { flexDirection: "column" },
   "& [data-part=grip] i": { width: 2, height: 2, borderRadius: "50%", background: "var(--ui-muted-foreground)" },
@@ -90,9 +89,9 @@ export const split = css({
   border: 0,
   borderRadius: 0,
   '& > [data-slot="resizable-panel"]': { padding: 0, overflow: "clip" },
-  '&[data-dock-open="false"] > [data-dock-content]': { visibility: "hidden" },
+  '&[data-dock-open="false"]:not(:has(> [data-dragging])) > [data-dock-content]': { visibility: "hidden" },
   "@media (prefers-reduced-motion: no-preference)": {
-    '&[data-dock-open="false"] > [data-slot="resizable-panel"]': {
+    '&[data-dock-open="false"]:not(:has(> [data-dragging])) > [data-slot="resizable-panel"]': {
       transition: "flex-basis 150ms ease-in, visibility 0s linear 150ms",
     },
   },

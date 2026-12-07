@@ -1,5 +1,5 @@
-import { Code, HStack, Icon, IconButton, Kbd, Stack, Text } from "@chakra-ui/react";
 import type { WorkbenchExtensionAutomationRecord } from "@pstdio/sdk/api";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { LucideIcon } from "lucide-react";
 import {
   Bot,
@@ -172,17 +172,33 @@ export const buildContributionGroups = (
 const GroupLabel = (props: { icon: LucideIcon; label: string; count: number }) => {
   const { icon: GroupIcon, label, count } = props;
   return (
-    <HStack gap="2xs" paddingTop="md" paddingBottom="2xs">
-      <Icon boxSize="3.5" color="fg.subtle">
-        <GroupIcon />
-      </Icon>
-      <Text textStyle="label/XS/medium" color="fg.subtle" textTransform="uppercase" letterSpacing="0.06em">
+    <div
+      className="dashboard-row"
+      style={{
+        gap: "var(--pstdio-space-xs)",
+        paddingTop: "var(--pstdio-space-xl)",
+        paddingBottom: "var(--pstdio-space-xs)",
+      }}
+    >
+      <GroupIcon
+        aria-hidden="true"
+        style={{ width: 14, height: 14, flexShrink: 0, color: "var(--pstdio-fg-disabled)" }}
+      />
+      <p
+        className="dashboard-label-caption"
+        style={{
+          fontWeight: 500,
+          color: "var(--pstdio-fg-disabled)",
+          textTransform: "uppercase",
+          letterSpacing: "0.06em",
+        }}
+      >
         {label}
-      </Text>
-      <Text textStyle="label/XS" color="fg.subtle">
+      </p>
+      <p className="dashboard-label-caption" style={{ color: "var(--pstdio-fg-disabled)" }}>
         {count}
-      </Text>
-    </HStack>
+      </p>
+    </div>
   );
 };
 
@@ -198,15 +214,15 @@ const CopyCliButton = (props: { command: string }) => {
   };
 
   return (
-    <IconButton
-      variant="ghost"
-      size="2xs"
+    <SdkButton
+      data-variant="ghost"
+      data-size="xs"
       aria-label={t("projectSettings.extensionsPanel.detail.copyCommand")}
       onClick={copy}
       data-testid="extension-cli-copy"
     >
       {copied ? <Check size={12} /> : <Copy size={12} />}
-    </IconButton>
+    </SdkButton>
   );
 };
 
@@ -215,37 +231,69 @@ const chordKeys = (chord: string) => chord.split("+").map((key) => key.trim());
 const RecordRow = (props: { record: ContributionRecordRow; endContent?: React.ReactNode }) => {
   const { record, endContent } = props;
   return (
-    <HStack gap="md" minH="7" data-testid="extension-contribution-row">
-      <Text textStyle="label/S/regular" w="240px" flexShrink="0" truncate>
+    <div
+      data-testid="extension-contribution-row"
+      className="dashboard-row"
+      style={{ gap: "var(--pstdio-space-xl)", minHeight: "calc(var(--ui-spacing) * 7)" }}
+    >
+      <p
+        className="dashboard-label-small"
+        style={{
+          fontWeight: 400,
+          width: "240px",
+          flexShrink: "0",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
         {record.title}
-      </Text>
-      <Text textStyle="label/XS" fontFamily="mono" color="fg.muted" w="280px" flexShrink="0" truncate>
+      </p>
+      <p
+        className="dashboard-mono-caption"
+        style={{
+          color: "var(--ui-muted-foreground)",
+          width: "280px",
+          flexShrink: "0",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
         {record.id}
-      </Text>
-      <HStack gap="2xs" flex="1" minW="0">
+      </p>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)", flex: "1", minWidth: 0 }}>
         {record.cli && (
           <>
-            <Code textStyle="label/XS">{record.cli}</Code>
+            <code className="dashboard-label-caption">{record.cli}</code>
             <CopyCliButton command={record.cli} />
           </>
         )}
         {!record.cli && (
-          <Text textStyle="label/XS" color="fg.subtle" truncate>
+          <p
+            className="dashboard-label-caption"
+            style={{
+              color: "var(--pstdio-fg-disabled)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
             {record.meta ?? ""}
-          </Text>
+          </p>
         )}
-      </HStack>
+      </div>
       {record.keys && (
-        <HStack gap="shortcut-key-gap" flexShrink="0">
+        <div className="dashboard-row" style={{ gap: "1px", flexShrink: "0" }}>
           {chordKeys(record.keys).map((key) => (
-            <Kbd key={key} size="sm">
+            <kbd key={key} style={{ fontSize: "var(--pstdio-font-small)" }}>
               {key}
-            </Kbd>
+            </kbd>
           ))}
-        </HStack>
+        </div>
       )}
       {endContent}
-    </HStack>
+    </div>
   );
 };
 
@@ -266,10 +314,10 @@ export const ExtensionContributions = (props: ExtensionContributionsProps) => {
   const groups = buildContributionGroups(metadata, extensionId, resolveString);
 
   return (
-    <Stack gap="0">
+    <div className="dashboard-stack" style={{ gap: 0 }}>
       <ExtensionShortcutContributions workbench={props.workbench} metadata={metadata} extensionId={extensionId} />
       {automations.length > 0 && (
-        <Stack gap="0">
+        <div className="dashboard-stack" style={{ gap: 0 }}>
           <GroupLabel
             icon={Timer}
             label={t("projectSettings.extensionsPanel.automations.title")}
@@ -285,11 +333,11 @@ export const ExtensionContributions = (props: ExtensionContributionsProps) => {
               }}
             />
           ))}
-        </Stack>
+        </div>
       )}
 
       {groups.map((group) => (
-        <Stack key={group.key} gap="0">
+        <div key={group.key} className="dashboard-stack" style={{ gap: 0 }}>
           <GroupLabel
             icon={group.icon}
             label={t(`projectSettings.extensionsPanel.detail.contributionKinds.${group.key}`)}
@@ -298,14 +346,17 @@ export const ExtensionContributions = (props: ExtensionContributionsProps) => {
           {group.rows.map((record, index) => (
             <RecordRow key={`${record.id}-${index}`} record={record} />
           ))}
-        </Stack>
+        </div>
       ))}
 
       {groups.length === 0 && automations.length === 0 && (
-        <Text textStyle="label/XS" color="fg.muted" paddingTop="xs">
+        <p
+          className="dashboard-label-caption"
+          style={{ color: "var(--ui-muted-foreground)", paddingTop: "var(--pstdio-space-md)" }}
+        >
           {t("projectSettings.extensionsPanel.detail.noContributions")}
-        </Text>
+        </p>
       )}
-    </Stack>
+    </div>
   );
 };

@@ -1,5 +1,6 @@
-import { HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { HStack, Text } from "@chakra-ui/react";
 import { ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { MessageSquare } from "lucide-react";
 import { useRef, useState } from "react";
 import { MarkdownCommentComposer, type PassageCommentDraft } from "./markdown-comment-composer";
@@ -22,13 +23,18 @@ const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) =
   }));
   const content = useRef<HTMLDivElement>(null);
   return (
-    <Stack p="lg" gap="md" maxW="document-content">
-      <Text textStyle="heading/S">Running e2e benchmarks</Text>
-      <Text>
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-2xl)", maxWidth: "45rem" }}
+    >
+      <p className="dashboard-label-subtitle" style={{ fontWeight: 600 }}>
+        Running e2e benchmarks
+      </p>
+      <p>
         <Text as="mark" bg="bg.accent-primary.medium" color="text.selectable.primary">
           {quote}
         </Text>
-      </Text>
+      </p>
       <HStack layerStyle="floatingBar" w="fit-content">
         <Popover.Root
           open={open}
@@ -40,9 +46,9 @@ const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) =
         >
           <Tooltip content="Comment">
             <Popover.Trigger asChild>
-              <IconButton size="xs" variant="ghost" aria-label="Comment">
+              <SdkButton data-size="xs" data-variant="ghost" aria-label="Comment">
                 <MessageSquare />
-              </IconButton>
+              </SdkButton>
             </Popover.Trigger>
           </Tooltip>
           <Portal>
@@ -64,8 +70,8 @@ const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) =
           </Portal>
         </Popover.Root>
       </HStack>
-      {posted && <Text>{posted}</Text>}
-    </Stack>
+      {posted && <p>{posted}</p>}
+    </div>
   );
 };
 export default {

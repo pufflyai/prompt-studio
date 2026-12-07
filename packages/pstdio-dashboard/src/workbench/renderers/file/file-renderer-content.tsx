@@ -1,4 +1,3 @@
-import { Box, Center, Flex, Image, Text } from "@chakra-ui/react";
 import type { FileSourcePosition } from "@pstdio/sdk/extensions";
 import { AlertMessage, EmptyState } from "@pstdio/ui";
 import { CodeEditor } from "@pstdio/ui/diff";
@@ -74,7 +73,10 @@ export const FileRendererContentView = (props: FileRendererContentViewProps) => 
 
   if (presentation.kind === "empty") {
     return (
-      <Flex direction="column" h="full" minH="0" bg="bg">
+      <div
+        className="dashboard-stack"
+        style={{ height: "100%", minHeight: 0, backgroundColor: "var(--ui-background)" }}
+      >
         {positionNotice}
         <EmptyState
           flex="1"
@@ -83,34 +85,63 @@ export const FileRendererContentView = (props: FileRendererContentViewProps) => 
           description={content.emptyState?.description}
         />
         {errorNotice}
-      </Flex>
+      </div>
     );
   }
 
   if (presentation.kind === "image") {
     if (!content.dataUrl) {
       return (
-        <Center h="full" minH="0" bg="bg" p="md">
-          <Text color="fg.muted">This image preview is unavailable.</Text>
-        </Center>
+        <div
+          className="dashboard-row"
+          style={{
+            justifyContent: "center",
+            height: "100%",
+            minHeight: 0,
+            backgroundColor: "var(--ui-background)",
+            padding: "var(--pstdio-space-xl)",
+          }}
+        >
+          <p style={{ color: "var(--ui-muted-foreground)" }}>This image preview is unavailable.</p>
+        </div>
       );
     }
     return (
-      <Flex direction="column" h="full" minH="0" bg="bg">
+      <div
+        className="dashboard-stack"
+        style={{ height: "100%", minHeight: 0, backgroundColor: "var(--ui-background)" }}
+      >
         {positionNotice}
-        <Center ref={rendererRef} flex="1" minH="0" p="md" overflow="auto">
-          <Image src={content.dataUrl} alt={content.fileName ?? title} maxW="100%" maxH="100%" objectFit="contain" />
-        </Center>
+        <div
+          ref={rendererRef}
+          className="dashboard-row"
+          style={{
+            justifyContent: "center",
+            flex: "1",
+            minHeight: 0,
+            padding: "var(--pstdio-space-xl)",
+            overflow: "auto",
+          }}
+        >
+          <img
+            src={content.dataUrl}
+            alt={content.fileName ?? title}
+            style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+          />
+        </div>
         {errorNotice}
-      </Flex>
+      </div>
     );
   }
 
   if (presentation.kind === "code") {
     return (
-      <Flex direction="column" h="full" minH="0" bg="bg">
+      <div
+        className="dashboard-stack"
+        style={{ height: "100%", minHeight: 0, backgroundColor: "var(--ui-background)" }}
+      >
         {positionNotice}
-        <Box flex="1" minH="0">
+        <div style={{ flex: "1", minHeight: 0 }}>
           <Suspense fallback={<FileRendererLoading />}>
             <CodeEditor
               key={editorKey}
@@ -123,9 +154,9 @@ export const FileRendererContentView = (props: FileRendererContentViewProps) => 
               onChange={presentation.isEditable ? onChange : undefined}
             />
           </Suspense>
-        </Box>
+        </div>
         {errorNotice}
-      </Flex>
+      </div>
     );
   }
 

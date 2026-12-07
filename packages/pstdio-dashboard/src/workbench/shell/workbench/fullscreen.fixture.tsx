@@ -1,4 +1,4 @@
-import { Box, Input, Text } from "@chakra-ui/react";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { type ReactNode, useEffect, useState } from "react";
 import { createWorkbench, type WorkbenchSidePanelMode } from "../../model";
 
@@ -10,10 +10,10 @@ const Editor = (props: { name: string; mounted(): void; unmounted(): void }) => 
     return unmounted;
   }, [mounted, unmounted]);
   return (
-    <Box p="md">
-      <Text>{name}</Text>
-      <Input aria-label={`${name} draft`} value={value} onChange={(e) => setValue(e.target.value)} />
-    </Box>
+    <div style={{ padding: "var(--pstdio-space-xl)" }}>
+      <p>{name}</p>
+      <SdkInput aria-label={`${name} draft`} value={value} onChange={(e) => setValue(e.target.value)} />
+    </div>
   );
 };
 

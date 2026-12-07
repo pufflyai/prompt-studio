@@ -1,4 +1,5 @@
-import { Box, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { HStack, Stack, Text } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { WorkbenchPanelRenderInput } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { pigeonThreads } from "./pigeon-data";
@@ -14,24 +15,40 @@ export const PigeonInbox = (props: { input: WorkbenchPanelRenderInput }) => {
       `${thread.sender} ${thread.subject} ${thread.preview}`.toLowerCase().includes(state.query.toLowerCase()),
   );
   return (
-    <Stack h="full" overflow="hidden" gap="0" bg="bg">
-      <HStack px="lg" py="md" justify="space-between" borderBottomWidth="1px" borderColor="border.subtle">
-        <Stack gap="0">
-          <Text textStyle="heading/M/semibold">Inbox</Text>
-          <Text color="fg.muted" textStyle="paragraph/S/regular">
+    <div
+      className="dashboard-stack"
+      style={{ gap: 0, height: "100%", overflow: "hidden", backgroundColor: "var(--ui-background)" }}
+    >
+      <div
+        className="dashboard-row"
+        style={{
+          gap: "var(--ui-spacing)",
+          paddingInline: "var(--pstdio-space-2xl)",
+          paddingBlock: "var(--pstdio-space-xl)",
+          justifyContent: "space-between",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
+        <div className="dashboard-stack" style={{ gap: 0 }}>
+          <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+            Inbox
+          </p>
+          <p className="dashboard-text-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
             {threads.length} conversations
-          </Text>
-        </Stack>
-        <HStack>
-          <IconButton aria-label="Refresh inbox" size="sm" variant="ghost">
+          </p>
+        </div>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+          <SdkButton aria-label="Refresh inbox" data-size="sm" data-variant="ghost">
             <WorkbenchIcon name="RefreshCw" />
-          </IconButton>
-          <IconButton aria-label="More inbox actions" size="sm" variant="ghost">
+          </SdkButton>
+          <SdkButton aria-label="More inbox actions" data-size="sm" data-variant="ghost">
             <WorkbenchIcon name="MoreVertical" />
-          </IconButton>
-        </HStack>
-      </HStack>
-      <Stack overflowY="auto" gap="0">
+          </SdkButton>
+        </div>
+      </div>
+      <div className="dashboard-stack" style={{ gap: 0, overflowY: "auto" }}>
         {threads.map((thread) => (
           <HStack
             key={thread.id}
@@ -44,53 +61,73 @@ export const PigeonInbox = (props: { input: WorkbenchPanelRenderInput }) => {
             cursor="pointer"
             onClick={() => selectPigeonThread(props.input.workbench, thread.id)}
           >
-            <IconButton
+            <SdkButton
               aria-label={thread.starred ? `Unstar ${thread.subject}` : `Star ${thread.subject}`}
-              size="xs"
-              variant="ghost"
+              data-size="xs"
+              data-variant="ghost"
               onClick={(event) => event.stopPropagation()}
             >
               <WorkbenchIcon name="Star" color={thread.starred ? "fg.warning" : "fg.subtle"} />
-            </IconButton>
-            <IconButton
+            </SdkButton>
+            <SdkButton
               aria-label={`Open message: ${thread.subject}`}
-              size="xs"
-              variant="ghost"
+              data-size="xs"
+              data-variant="ghost"
               onClick={(event) => {
                 event.stopPropagation();
                 selectPigeonThread(props.input.workbench, thread.id);
               }}
             >
               <WorkbenchIcon name="MailOpen" />
-            </IconButton>
-            <Box boxSize="9" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
-              <Text textStyle="paragraph/XS/semibold">{initials(thread.sender)}</Text>
-            </Box>
-            <Stack minW="0" flex="1" gap="xs">
-              <HStack>
+            </SdkButton>
+            <div
+              style={{
+                width: "calc(var(--ui-spacing) * 9)",
+                height: "calc(var(--ui-spacing) * 9)",
+                borderRadius: "9999px",
+                backgroundColor: "var(--ui-muted)",
+                display: "grid",
+                placeItems: "center",
+              }}
+            >
+              <p className="dashboard-text-caption" style={{ fontWeight: 600 }}>
+                {initials(thread.sender)}
+              </p>
+            </div>
+            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", minWidth: 0, flex: "1" }}>
+              <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
                 <Text truncate flex="1" textStyle={thread.unread ? "paragraph/S/semibold" : "paragraph/S/regular"}>
                   {thread.sender}
                 </Text>
-                <Text color="fg.muted" textStyle="paragraph/XS/regular">
+                <p className="dashboard-text-caption" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
                   {thread.time}
-                </Text>
-              </HStack>
+                </p>
+              </div>
               <Text truncate textStyle={thread.unread ? "paragraph/S/semibold" : "paragraph/S/regular"}>
                 {thread.subject}
               </Text>
-              <Text truncate color="fg.muted" textStyle="paragraph/S/regular">
+              <p
+                className="dashboard-text-small"
+                style={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  color: "var(--ui-muted-foreground)",
+                  fontWeight: 400,
+                }}
+              >
                 {thread.preview}
-              </Text>
-            </Stack>
+              </p>
+            </div>
           </HStack>
         ))}
         {threads.length === 0 ? (
           <Stack align="center" py="3xl">
             <WorkbenchIcon name="Inbox" size={30} color="fg.muted" />
-            <Text color="fg.muted">Your inbox is clear.</Text>
+            <p style={{ color: "var(--ui-muted-foreground)" }}>Your inbox is clear.</p>
           </Stack>
         ) : null}
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 };

@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { createDashboardResource } from "@/shared/app/resources";
 import { standardResourceIcons } from "../../../workbench/model";
@@ -25,9 +24,9 @@ const meta = {
   component: ProjectPickerRows,
   decorators: [
     (Story) => (
-      <Box w="md">
+      <div style={{ width: "var(--pstdio-space-xl)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {

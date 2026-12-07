@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { WorkbenchExtensionAutomationRecord } from "@pstdio/sdk/api";
 import { useState } from "react";
@@ -33,9 +32,12 @@ const meta: CanvasMeta<typeof ExtensionAutomationsPopover> = {
   args: { automations, onToggleAutomation: async () => {} },
   decorators: [
     (Frame) => (
-      <Stack padding="md" alignItems="start">
+      <div
+        className="dashboard-stack"
+        style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-xl)", alignItems: "start" }}
+      >
         <Frame />
-      </Stack>
+      </div>
     ),
   ],
 };

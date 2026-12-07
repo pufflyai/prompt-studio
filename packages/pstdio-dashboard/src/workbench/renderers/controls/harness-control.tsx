@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { ControlValue, HarnessControl as HarnessControlDeclaration } from "@pstdio/sdk/extensions";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
 
@@ -29,8 +28,8 @@ export const HarnessControl = (props: HarnessControlProps) => {
   });
   if (field) return field;
   return (
-    <Text textStyle="label/S/regular" color="fg.muted">
+    <p className="dashboard-label-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
       Harness selection is unavailable in this host.
-    </Text>
+    </p>
   );
 };

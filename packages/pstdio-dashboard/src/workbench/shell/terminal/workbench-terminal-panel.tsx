@@ -1,4 +1,3 @@
-import { Box, Center, Text } from "@chakra-ui/react";
 import type { TerminalViewBinding } from "@pstdio/sdk/api";
 import { useThemePreference } from "@pstdio/ui";
 import { createTerminalThemeFromPreference, Terminal, type TerminalBridge } from "@pstdio/ui/terminal";
@@ -131,16 +130,19 @@ export const WorkbenchTerminalPanel = (props: WorkbenchTerminalPanelProps) => {
 
   if (!workbench.terminal.isAvailable()) {
     return (
-      <Center h="full" px="md">
-        <Text textStyle="paragraph/S/regular" color="fg.muted">
+      <div
+        className="dashboard-row"
+        style={{ justifyContent: "center", height: "100%", paddingInline: "var(--pstdio-space-xl)" }}
+      >
+        <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
           Terminal sessions are not available in this workbench host.
-        </Text>
-      </Center>
+        </p>
+      </div>
     );
   }
 
   return (
-    <Box h="full" minH="0" minW="0" w="full">
+    <div style={{ height: "100%", minHeight: 0, minWidth: 0, width: "100%" }}>
       <Terminal
         bridge={bridge}
         theme={createTerminalThemeFromPreference(preference)}
@@ -148,6 +150,6 @@ export const WorkbenchTerminalPanel = (props: WorkbenchTerminalPanelProps) => {
         killOnUnmount={false}
         onSessionOpen={setSessionId}
       />
-    </Box>
+    </div>
   );
 };

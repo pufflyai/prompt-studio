@@ -1,7 +1,8 @@
-import { Button, Dialog, Stack } from "@chakra-ui/react";
+import { Dialog } from "@chakra-ui/react";
 import { workbenchCommands } from "@pstdio/sdk/extensions";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { getApiClient } from "@/lib/api";
 import { FolderPicker } from "@/shared/filesystem/folder-picker";
@@ -59,7 +60,7 @@ export const ProjectFolderPanel = (props: { projectId?: string; workbench: Workb
   const providerError = !settingUp ? home?.provider_error_json?.message : undefined;
   const setupError = retry.error?.message ?? home?.setup_error ?? providerError;
   return (
-    <Stack gap="md" position="relative">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", position: "relative" }}>
       <ParamEditor
         changeDelay={0}
         fullWidth
@@ -91,9 +92,9 @@ export const ProjectFolderPanel = (props: { projectId?: string; workbench: Workb
         !home?.provider_operation_id &&
         !query.isPending &&
         !settingUp && (
-          <Button variant="outline" disabled={folderAssignment.busy} onClick={() => setAttaching(true)}>
+          <SdkButton data-variant="outline" disabled={folderAssignment.busy} onClick={() => setAttaching(true)}>
             Attach project folder
-          </Button>
+          </SdkButton>
         )}
       <Dialog.Root
         open={attaching}
@@ -122,6 +123,6 @@ export const ProjectFolderPanel = (props: { projectId?: string; workbench: Workb
           </Dialog.Content>
         </Dialog.Positioner>
       </Dialog.Root>
-    </Stack>
+    </div>
   );
 };

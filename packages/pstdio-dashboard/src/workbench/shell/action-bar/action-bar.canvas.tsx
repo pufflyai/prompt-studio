@@ -1,6 +1,7 @@
-import { Box, Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { AlertMessage } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useState } from "react";
 import { toActionBarSnapshot } from "../../extension-host/contributions/action-bar-snapshot";
 import { createWorkbench } from "../../model";
@@ -83,26 +84,37 @@ export const ToolsAndDocumentMenu = () => {
   const horizontal = edge === "top" || edge === "bottom";
   return (
     <WorkbenchThemeProvider>
-      <Stack h="full" gap="sm">
-        <HStack>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", height: "100%" }}>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
           {(["left", "top", "right", "bottom"] as const).map((position) => (
-            <Button
+            <SdkButton
               key={position}
-              size="xs"
-              variant={edge === position ? "subtle" : "ghost"}
               onClick={() => fixture.workbench.shell.repositionPanel("activity", position)}
+              data-size="xs"
+              data-variant={edge === position ? "subtle" : "ghost"}
             >
               Dock {position}
-            </Button>
+            </SdkButton>
           ))}
-        </HStack>
-        <Stack direction={horizontal ? "column" : "row"} align="stretch" flex="1" minH="80" gap="sm">
-          <Box
-            order={edge === "right" || edge === "bottom" ? 1 : 0}
-            flexShrink="0"
-            w={horizontal ? "full" : "14"}
-            h={horizontal ? "14" : "full"}
-            bg="bg.muted"
+        </div>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: horizontal ? "column" : "row",
+            gap: "var(--pstdio-space-lg)",
+            alignItems: "stretch",
+            flex: "1",
+            minHeight: "calc(var(--ui-spacing) * 80)",
+          }}
+        >
+          <div
+            style={{
+              order: edge === "right" || edge === "bottom" ? "1" : "0",
+              flexShrink: "0",
+              width: horizontal ? "100%" : "calc(var(--ui-spacing) * 14)",
+              height: horizontal ? "calc(var(--ui-spacing) * 14)" : "100%",
+              backgroundColor: "var(--ui-muted)",
+            }}
           >
             <WorkbenchActionBar
               ownerId="preview-tools"
@@ -119,13 +131,18 @@ export const ToolsAndDocumentMenu = () => {
               extensionId="preview.editor"
               load={fixture.load}
             />
-          </Box>
-          <Stack p="md" flex="1">
-            <Text textStyle="label/M/medium">Document</Text>
-            <Input aria-label="Document title" defaultValue="The Great Wave" />
-          </Stack>
-        </Stack>
-      </Stack>
+          </div>
+          <div
+            className="dashboard-stack"
+            style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-xl)", flex: "1" }}
+          >
+            <p className="dashboard-label-body" style={{ fontWeight: 500 }}>
+              Document
+            </p>
+            <SdkInput aria-label="Document title" defaultValue="The Great Wave" />
+          </div>
+        </div>
+      </div>
     </WorkbenchThemeProvider>
   );
 };
@@ -137,20 +154,20 @@ export const DeviceExport = () => {
   const run = async () => setStatus(outcome);
   return (
     <WorkbenchThemeProvider>
-      <Stack gap="sm" p="md">
-        <HStack>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-xl)" }}>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
           {["saved", "cancelled", "failed", "initiated"].map((value) => (
-            <Button
+            <SdkButton
               key={value}
-              size="xs"
-              variant={outcome === value ? "subtle" : "ghost"}
               onClick={() => setOutcome(value)}
+              data-size="xs"
+              data-variant={outcome === value ? "subtle" : "ghost"}
             >
               {value}
-            </Button>
+            </SdkButton>
           ))}
-        </HStack>
-        <HStack align="start">
+        </div>
+        <div style={{ display: "flex", alignItems: "start", gap: "var(--ui-spacing)" }}>
           <ActionBarMenuButton
             item={{
               id: "document",
@@ -167,8 +184,10 @@ export const DeviceExport = () => {
             run={() => {}}
             resourceActions={[{ key: "export", label: "Export SVG", onClick: run }]}
           />
-          <Stack flex="1">
-            <Text textStyle="label/M/medium">Great Wave</Text>
+          <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", flex: "1" }}>
+            <p className="dashboard-label-body" style={{ fontWeight: 500 }}>
+              Great Wave
+            </p>
             {status === "failed" ? (
               <AlertMessage
                 compact
@@ -176,15 +195,15 @@ export const DeviceExport = () => {
                 title="Could not export SVG"
                 onClose={() => setStatus("")}
                 endElement={
-                  <Button size="xs" onClick={() => void run()}>
+                  <SdkButton data-size="xs" onClick={() => void run()}>
                     Retry
-                  </Button>
+                  </SdkButton>
                 }
               >
                 Check available space and folder permissions, then try again.
               </AlertMessage>
             ) : (
-              <Text role="status">
+              <p role="status">
                 {
                   (
                     { saved: "SVG saved", cancelled: "Export cancelled", initiated: "Download started" } as Record<
@@ -193,11 +212,11 @@ export const DeviceExport = () => {
                     >
                   )[status]
                 }
-              </Text>
+              </p>
             )}
-          </Stack>
-        </HStack>
-      </Stack>
+          </div>
+        </div>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

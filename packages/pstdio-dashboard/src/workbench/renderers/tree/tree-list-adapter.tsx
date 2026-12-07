@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import {
   resolveFileIconElement,
   Tooltip,
@@ -67,9 +66,7 @@ const wrapTreeNodeIcon = (icon: ReactNode, iconTooltip: string | undefined) => {
   if (!iconTooltip) return icon;
   return (
     <Tooltip content={iconTooltip}>
-      <Box as="span" display="inline-flex" alignItems="center" justifyContent="center">
-        {icon}
-      </Box>
+      <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{icon}</span>
     </Tooltip>
   );
 };

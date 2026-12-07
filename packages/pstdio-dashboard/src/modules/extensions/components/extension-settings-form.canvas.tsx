@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ExtensionSettingValueRecord } from "@pstdio/sdk/api";
 import type { ExecuteOptionCommand } from "../../../workbench/shell/command-palette/command-option-resolver";
@@ -55,9 +54,9 @@ const meta: CanvasMeta<typeof ExtensionSettingsForm> = {
   component: ExtensionSettingsForm,
   decorators: [
     (Story) => (
-      <Box maxW="xl" p="lg">
+      <div style={{ maxWidth: "var(--pstdio-space-3xl)", padding: "var(--pstdio-space-2xl)" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
   args: {

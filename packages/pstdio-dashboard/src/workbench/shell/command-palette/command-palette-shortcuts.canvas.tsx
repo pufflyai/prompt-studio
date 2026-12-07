@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { createWorkbench, workbenchCommandPaletteMenuPath } from "../../model";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
@@ -38,9 +37,9 @@ const meta = {
   args: { workbench: createPaletteWorkbench(), open: true, initialQuery: ">", onClose: () => undefined },
   render: (args) => (
     <WorkbenchThemeProvider>
-      <Box position="relative" h="600px">
+      <div style={{ position: "relative", height: "600px" }}>
         <WorkbenchCommandPalette {...args} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   ),
 } satisfies CanvasMeta<typeof WorkbenchCommandPalette>;

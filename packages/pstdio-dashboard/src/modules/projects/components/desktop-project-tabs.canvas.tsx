@@ -1,4 +1,4 @@
-import { Box, Center, Flex } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { EmptyState, WindowTabs, WindowTitleBar } from "@pstdio/ui";
 import { useState } from "react";
@@ -91,7 +91,7 @@ const ProjectRecoveryPreview = () => {
   const [project, setProject] = useState("lab");
   const [failed, setFailed] = useState(true);
   return (
-    <Flex direction="column" h="100dvh" minW="0" bg="bg">
+    <div className="dashboard-stack" style={{ height: "100dvh", minWidth: 0, backgroundColor: "var(--ui-background)" }}>
       <WindowTitleBar platform="darwin">
         <WindowTabs
           aria-label="Project tabs"
@@ -107,11 +107,14 @@ const ProjectRecoveryPreview = () => {
       {project === "lab" && failed ? (
         <ProjectRecoveryMessage canSwitch retry={() => setFailed(false)} />
       ) : (
-        <Center flex="1" p="md">
+        <div
+          className="dashboard-row"
+          style={{ justifyContent: "center", flex: "1", padding: "var(--pstdio-space-xl)" }}
+        >
           <EmptyState title={project === "lab" ? "Lab" : "Notes"} />
-        </Center>
+        </div>
       )}
-    </Flex>
+    </div>
   );
 };
 

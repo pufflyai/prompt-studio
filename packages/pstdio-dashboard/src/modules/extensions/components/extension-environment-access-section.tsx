@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useActionError } from "@/shared/components/use-action-error";
 import {
@@ -23,9 +22,9 @@ export const ExtensionEnvironmentAccessSection = (props: { projectId: string; ex
 
   if (permission.isError)
     return (
-      <Text textStyle="label/XS" color="fg.error">
+      <p className="dashboard-label-caption" style={{ color: "var(--pstdio-fg-error)" }}>
         {t("projectSettings.extensionsPanel.environmentAccess.loadError")}
-      </Text>
+      </p>
     );
   if (!permission.data) return null;
   const current = permission.data;

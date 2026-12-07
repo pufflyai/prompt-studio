@@ -1,4 +1,4 @@
-import { Box, Stack, Tabs, Text } from "@chakra-ui/react";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { PageContentLayout } from "./page-content-layout";
 export default {
   title: "UI V1/Product/Workbench/Page content layout",
@@ -6,48 +6,50 @@ export default {
 };
 const Content = () =>
   Array.from({ length: 30 }, (_, index) => (
-    <Text key={index} padding="lg">
+    <p key={index} style={{ padding: "var(--pstdio-space-2xl)" }}>
       Extension content {index + 1}
-    </Text>
+    </p>
   ));
 export const FixedHeader = () => (
-  <Box h="96">
+  <div style={{ height: "calc(var(--ui-spacing) * 96)" }}>
     <PageContentLayout
       header={
-        <Text padding="lg" textStyle="heading/M">
+        <p className="dashboard-label-heading" style={{ padding: "var(--pstdio-space-2xl)", fontWeight: 600 }}>
           Extensions
-        </Text>
+        </p>
       }
     >
       <Content />
     </PageContentLayout>
-  </Box>
+  </div>
 );
 export const NestedExtension = () => (
-  <Box h="96">
-    <Tabs.Root defaultValue="contributions" size="sm" tray h="full" minH="0">
+  <div style={{ height: "calc(var(--ui-spacing) * 96)" }}>
+    <Tabs defaultValue="contributions" style={{ height: "100%", minHeight: 0 }}>
       <PageContentLayout
         header={
-          <Stack gap="md">
-            <Stack padding="lg">
-              <Text textStyle="label/S">Extensions / Example extension</Text>
-              <Text textStyle="heading/M">Example extension</Text>
-              <Text textStyle="label/XS">acme.example</Text>
-            </Stack>
-            <Tabs.List>
-              <Tabs.Trigger value="settings">Settings</Tabs.Trigger>
-              <Tabs.Trigger value="contributions">Contributions</Tabs.Trigger>
-            </Tabs.List>
-          </Stack>
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+            <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-2xl)" }}>
+              <p className="dashboard-label-small">Extensions / Example extension</p>
+              <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+                Example extension
+              </p>
+              <p className="dashboard-label-caption">acme.example</p>
+            </div>
+            <TabsList>
+              <TabsTab value="settings">Settings</TabsTab>
+              <TabsTab value="contributions">Contributions</TabsTab>
+            </TabsList>
+          </div>
         }
       >
-        <Tabs.Content value="settings">
-          <Text padding="lg">Extension settings</Text>
-        </Tabs.Content>
-        <Tabs.Content value="contributions">
+        <TabsPanel value="settings" keepMounted>
+          <p style={{ padding: "var(--pstdio-space-2xl)" }}>Extension settings</p>
+        </TabsPanel>
+        <TabsPanel value="contributions" keepMounted>
           <Content />
-        </Tabs.Content>
+        </TabsPanel>
       </PageContentLayout>
-    </Tabs.Root>
-  </Box>
+    </Tabs>
+  </div>
 );

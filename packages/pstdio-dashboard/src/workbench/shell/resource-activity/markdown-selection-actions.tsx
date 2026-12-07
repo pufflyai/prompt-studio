@@ -1,7 +1,7 @@
-import { IconButton } from "@chakra-ui/react";
 import { editorSlots } from "@pstdio/sdk/extensions";
 import { AlertMessage, ScopedPopover as Popover, Portal, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { useMarkdownEditor } from "@pstdio/ui/rich-text";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { CircleHelp, MessageSquare } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
@@ -47,9 +47,9 @@ export const ResourceMarkdownSelectionActions = (props: {
     <>
       {actions.map((action) => (
         <Tooltip key={action.id} content={action.disabledReason ?? action.label}>
-          <IconButton
-            size="xs"
-            variant="ghost"
+          <SdkButton
+            data-size="xs"
+            data-variant="ghost"
             aria-label={action.label}
             disabled={action.disabled || !action.run}
             onMouseDown={(event) => event.preventDefault()}
@@ -81,7 +81,7 @@ export const ResourceMarkdownSelectionActions = (props: {
             }}
           >
             {action.icon && resolveIconComponent(action.icon) ? <WorkbenchIcon name={action.icon} /> : <CircleHelp />}
-          </IconButton>
+          </SdkButton>
         </Tooltip>
       ))}
       {activity && (
@@ -112,15 +112,15 @@ export const ResourceMarkdownSelectionActions = (props: {
         >
           <Tooltip content="Comment">
             <Popover.Trigger asChild>
-              <IconButton
-                size="xs"
-                variant="ghost"
+              <SdkButton
+                data-size="xs"
+                data-variant="ghost"
                 aria-label="Comment"
                 disabled={publishing}
                 onMouseDown={(event) => event.preventDefault()}
               >
                 <MessageSquare />
-              </IconButton>
+              </SdkButton>
             </Popover.Trigger>
           </Tooltip>
           <Portal>

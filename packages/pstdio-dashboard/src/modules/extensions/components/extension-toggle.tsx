@@ -1,7 +1,7 @@
-import { Spinner, VisuallyHidden } from "@chakra-ui/react";
 import { Switch } from "@pstdio/ui";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { Spinner } from "../../../shared/components/spinner";
 import type { ExtensionActionState } from "./extension-action-feedback";
 
 interface ExtensionToggleProps {
@@ -28,7 +28,9 @@ export const ExtensionToggle = (props: ExtensionToggleProps) => {
     const active = element.ownerDocument.activeElement;
     if (active === element.ownerDocument.body || active === element) element.focus();
   }, [disabled, loading, enabled]);
-  const spinner = loading && <Spinner size="xs" aria-hidden="true" data-testid="extension-toggle-spinner" />;
+  const spinner = loading && (
+    <Spinner aria-hidden="true" data-testid="extension-toggle-spinner" style={{ fontSize: 12 }} />
+  );
 
   return (
     <>
@@ -45,7 +47,9 @@ export const ExtensionToggle = (props: ExtensionToggleProps) => {
         inputProps={{ "aria-busy": loading || undefined }}
         thumbLabel={spinner ? { on: spinner, off: spinner } : undefined}
       />
-      <VisuallyHidden role="status">{loading ? action.label : undefined}</VisuallyHidden>
+      <span role="status" className="dashboard-visually-hidden">
+        {loading ? action.label : undefined}
+      </span>
     </>
   );
 };

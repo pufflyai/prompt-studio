@@ -1,4 +1,4 @@
-import { Box, Flex, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, HStack, Stack } from "@chakra-ui/react";
 import type {
   ExtensionDiagnostic,
   ProjectExtensionInstance,
@@ -34,8 +34,6 @@ export interface ExtensionListRowProps {
   onUpgrade: () => void;
   onOpen: () => void;
 }
-
-const stopRowClick = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
 export const ExtensionListRow = (props: ExtensionListRowProps) => {
   const {
@@ -77,7 +75,9 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
       role="button"
       tabIndex={0}
       _hover={{ bg: "bg.subtle" }}
-      onClick={onOpen}
+      onClick={(event) => {
+        if (event.target instanceof Element && !event.target.closest("[data-row-action]")) onOpen();
+      }}
       onKeyDown={(event) => {
         if (event.currentTarget !== event.target) return;
         if (event.key === "Enter" || event.key === " ") {
@@ -86,27 +86,40 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
         }
       }}
     >
-      <Flex
-        alignItems="center"
-        justifyContent="center"
-        boxSize="9"
-        flexShrink="0"
-        borderWidth="1px"
-        borderColor="border.subtle"
-        borderRadius="sm"
-        bg="bg.subtle"
-        color={extension.enabled ? "fg" : "fg.subtle"}
+      <div
+        className="dashboard-row"
+        style={{
+          justifyContent: "center",
+          width: "calc(var(--ui-spacing) * 9)",
+          height: "calc(var(--ui-spacing) * 9)",
+          flexShrink: "0",
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          borderRadius: "var(--ui-radius)",
+          backgroundColor: "var(--pstdio-surface-subtle)",
+          color: extension.enabled ? "var(--ui-foreground)" : "var(--pstdio-fg-disabled)",
+        }}
       >
         <ExtensionIcon name={extension.icon} />
-      </Flex>
+      </div>
 
       <Stack gap="0" flex="1" minW="0" flexBasis="60%" css={{ [wideExtensionPanel]: { flexBasis: "0" } }}>
-        <HStack gap="sm" minW="0">
-          <Text textStyle="label/S/medium" color={extension.enabled ? "fg" : "fg.muted"} truncate>
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
+          <p
+            className="dashboard-label-small"
+            style={{
+              fontWeight: 500,
+              color: extension.enabled ? "var(--ui-foreground)" : "var(--ui-muted-foreground)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
             {extension.displayName}
-          </Text>
+          </p>
           {extension.version && <ExtensionIdentity value={`v${extension.version}`} />}
-          <Box flexShrink="0" display="flex" justifyContent="flex-end" onClick={stopRowClick} onKeyDown={stopRowClick}>
+          <div data-row-action="" style={{ flexShrink: "0", display: "flex", justifyContent: "flex-end" }}>
             <ExtensionHealthPopover
               extension={extension}
               diagnostics={diagnostics}
@@ -114,20 +127,26 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
               upgrading={changing}
               onUpgrade={onUpgrade}
             />
-          </Box>
-        </HStack>
-        <Text textStyle="label/XS" color="fg.muted" truncate>
+          </div>
+        </div>
+        <p
+          className="dashboard-label-caption"
+          style={{
+            color: "var(--ui-muted-foreground)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
           {extension.description ?? t("projectSettings.extensionsPanel.noDescription")}
-        </Text>
+        </p>
         <ExtensionManagementNotice extension={extension} />
       </Stack>
 
-      <Box
-        display={automations.length ? "flex" : "none"}
-        flexShrink="0"
-        justifyContent="flex-end"
-        onClick={stopRowClick}
+      <div
+        data-row-action=""
         data-testid="extension-automation-status"
+        style={{ display: automations.length ? "flex" : "none", flexShrink: "0", justifyContent: "flex-end" }}
       >
         <ExtensionAutomationsPopover
           projectId={props.projectId}
@@ -135,9 +154,9 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
           togglingAutomation={togglingAutomation || changing}
           onToggleAutomation={onToggleAutomation}
         />
-      </Box>
+      </div>
 
-      <Box flexShrink="0" onClick={stopRowClick} onKeyDown={stopRowClick}>
+      <div data-row-action="" style={{ flexShrink: "0" }}>
         {(extension.canUpgrade || extension.hasPublishedAlternative || upgradeAction) && (
           <ExtensionActionButton
             variant="outline"
@@ -154,7 +173,7 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
               : t("projectSettings.extensionsPanel.upgrade.action")}
           </ExtensionActionButton>
         )}
-      </Box>
+      </div>
 
       <Box css={{ [wideExtensionPanel]: { width: "28" } }} maxW="full" minW="0" flexShrink="1">
         <ExtensionAuthorBadge author={extension.author} />
@@ -169,8 +188,7 @@ export const ExtensionListRow = (props: ExtensionListRowProps) => {
         display="flex"
         justifyContent="end"
         flexShrink="0"
-        onClick={stopRowClick}
-        onKeyDown={stopRowClick}
+        data-row-action=""
       >
         <ExtensionActionFeedback
           action={toggleAction}

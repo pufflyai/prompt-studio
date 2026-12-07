@@ -1,7 +1,11 @@
-import { Button, Dialog, Field, HStack, Input, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Dialog, Field } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useState } from "react";
 import { FolderPicker } from "@/shared/filesystem/folder-picker";
+import { BusyButton } from "../../../shared/components/busy-button";
+import { Spinner } from "../../../shared/components/spinner";
 import type { WorkbenchPanelRenderInput } from "../../../workbench/model";
 import { CloudProjectDeletionAction } from "./cloud-project-deletion";
 import { LocalProjectRemoval } from "./local-project-removal";
@@ -47,27 +51,37 @@ export const CloudProjectChoice = ({ input }: { input: WorkbenchPanelRenderInput
   if (invalidated) return null;
 
   return (
-    <Stack gap="md" p="md">
-      <Text as="h2" textStyle="heading/M">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}>
+      <h2 className="dashboard-label-heading" style={{ fontWeight: 600 }}>
         {name}
-      </Text>
+      </h2>
       {showProgress && (
-        <HStack role="status">
-          <Spinner size="sm" />
-          <Text>{preparingFolder || sync.data?.offlineReady ? "Preparing project folder" : "Downloading project"}</Text>
-        </HStack>
+        <div role="status" className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+          <Spinner style={{ fontSize: 16 }} />
+          <p>{preparingFolder || sync.data?.offlineReady ? "Preparing project folder" : "Downloading project"}</p>
+        </div>
       )}
       {showFolder && <CloudProjectFolderField folder={folder} name={name} onChange={setFolder} />}
-      {!downloading && entry?.presence === "cloud-only" && <Text>Cloud only</Text>}
-      {entry?.presence === "removing" && <Text>Local removal needs attention.</Text>}
-      {entry && !entry.online && <Text color="fg.muted">Connect to Cloud to download or delete this project.</Text>}
+      {!downloading && entry?.presence === "cloud-only" && <p>Cloud only</p>}
+      {entry?.presence === "removing" && <p>Local removal needs attention.</p>}
+      {entry && !entry.online && (
+        <p style={{ color: "var(--ui-muted-foreground)" }}>Connect to Cloud to download or delete this project.</p>
+      )}
       {failure && (
         <AlertMessage status="error" compact role="alert">
           {failure}
         </AlertMessage>
       )}
-      <HStack gap="sm" justify="space-between" align="start" flexWrap="wrap">
-        <Stack gap="sm">
+      <div
+        style={{
+          display: "flex",
+          alignItems: "start",
+          gap: "var(--pstdio-space-lg)",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+        }}
+      >
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
           {entry?.presence === "removing" && (
             <LocalProjectRemoval
               id={id}
@@ -92,34 +106,34 @@ export const CloudProjectChoice = ({ input }: { input: WorkbenchPanelRenderInput
               onCompleted={back}
             />
           )}
-        </Stack>
-        <HStack gap="sm">
-          <Button ref={backButton} variant="ghost" size="sm" onClick={back}>
+        </div>
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)" }}>
+          <SdkButton ref={backButton} data-variant="ghost" data-size="sm" onClick={back}>
             Back
-          </Button>
+          </SdkButton>
           {checkDownload ? (
-            <Button size="sm" variant="outline" onClick={() => void checkDownload()}>
+            <SdkButton data-size="sm" data-variant="outline" onClick={() => void checkDownload()}>
               Check download
-            </Button>
+            </SdkButton>
           ) : null}
           {discardDownload ? (
-            <Button size="sm" variant="destructive" onClick={discardDownload}>
+            <SdkButton data-size="sm" data-variant="destructive" onClick={discardDownload}>
               Discard attempt
-            </Button>
+            </SdkButton>
           ) : null}
           {showDownload && (
-            <Button size="sm" disabled={!canDownload} loading={downloadPending} onClick={requestDownload}>
+            <BusyButton disabled={!canDownload} onClick={requestDownload} data-size="sm" busy={downloadPending}>
               {failure ? "Retry" : "Download"}
-            </Button>
+            </BusyButton>
           )}
           {needsFolder && (
-            <Button size="sm" disabled={!canOpenInFolder} loading={openingInFolder} onClick={openInFolder}>
+            <BusyButton disabled={!canOpenInFolder} onClick={openInFolder} data-size="sm" busy={openingInFolder}>
               Open
-            </Button>
+            </BusyButton>
           )}
-        </HStack>
-      </HStack>
-    </Stack>
+        </div>
+      </div>
+    </div>
   );
 };
 
@@ -135,12 +149,17 @@ export const CloudProjectFolderField = (props: {
   return (
     <Field.Root>
       <Field.Label>Project folder</Field.Label>
-      <HStack gap="xs" w="full">
-        <Input size="sm" value={folder} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
-        <Button variant="outline" size="sm" disabled={disabled} onClick={() => setBrowsing(true)}>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)", width: "100%" }}>
+        <SdkInput
+          data-size="sm"
+          value={folder}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <SdkButton data-variant="outline" data-size="sm" disabled={disabled} onClick={() => setBrowsing(true)}>
           Browse
-        </Button>
-      </HStack>
+        </SdkButton>
+      </div>
       <Field.HelperText>
         A new folder for the project's files. A folder copy from another device is restored there.
       </Field.HelperText>

@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Stack } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useRef, useState } from "react";
 import { createWorkbenchPresence } from "../../model/presence/workbench-presence";
 import { FileRendererContentView } from "./file-renderer-content";
@@ -13,16 +13,19 @@ export const StickyFooter = () => {
   const [presence] = useState(createWorkbenchPresence);
   const rendererRef = useRef<HTMLDivElement>(null);
   return (
-    <Stack h="full" minH="0" gap="sm" p="md">
-      <Flex gap="xs">
-        <Button size="xs" onClick={() => setError(true)}>
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-lg)", height: "100%", minHeight: 0, padding: "var(--pstdio-space-xl)" }}
+    >
+      <div style={{ display: "flex", gap: "var(--pstdio-space-md)" }}>
+        <SdkButton data-size="xs" onClick={() => setError(true)}>
           Show save failure
-        </Button>
-        <Button size="xs" onClick={() => setUnavailable(true)}>
+        </SdkButton>
+        <SdkButton data-size="xs" onClick={() => setUnavailable(true)}>
           Open unavailable shared document
-        </Button>
-      </Flex>
-      <Box flex="1" minH="0" data-testid="document-pane">
+        </SdkButton>
+      </div>
+      <div data-testid="document-pane" style={{ flex: "1", minHeight: 0 }}>
         {unavailable ? (
           <PublicMarkdownFileEditor
             open
@@ -50,8 +53,8 @@ export const StickyFooter = () => {
             title="Project notes"
           />
         )}
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 

@@ -1,6 +1,6 @@
-import { Box, IconButton, Stack } from "@chakra-ui/react";
 import { AlertMessage, DeleteConfirmationModal, SettingsContentSkeleton } from "@pstdio/ui";
 import { CodeEditor } from "@pstdio/ui/diff";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SettingsHeaderContent, useSettingsChanges } from "../../../workbench/shell/settings/settings-page-context";
@@ -63,22 +63,23 @@ const TemplateEditorForm = (props: TemplateSettingsEditorProps & { query: Return
   };
 
   return (
-    <Stack gap="0" h="full" minH="0" position="relative">
+    <div className="dashboard-stack" style={{ gap: 0, height: "100%", minHeight: 0, position: "relative" }}>
       <SettingsHeaderContent>
-        <IconButton
-          size="sm"
-          variant="destructive-ghost"
+        <SdkButton
+          data-size="sm"
+          data-variant="ghost"
           aria-label="Delete template"
           disabled={isLoading || !data || pending !== undefined}
           onClick={() => setIsDeleteOpen(true)}
+          style={{ color: "var(--ui-destructive)" }}
         >
           <Trash2 />
-        </IconButton>
+        </SdkButton>
       </SettingsHeaderContent>
       {isLoading ? (
         <SettingsContentSkeleton />
       ) : (
-        <Box flex="1" minH="0" minW="0">
+        <div style={{ flex: "1", minHeight: 0, minWidth: 0 }}>
           <CodeEditor
             language="markdown"
             fileName={`${template.name}.md`}
@@ -87,7 +88,7 @@ const TemplateEditorForm = (props: TemplateSettingsEditorProps & { query: Return
             isEditable={Boolean(data) && !working}
             showLineNumbers
           />
-        </Box>
+        </div>
       )}
 
       <DeleteConfirmationModal
@@ -105,6 +106,6 @@ const TemplateEditorForm = (props: TemplateSettingsEditorProps & { query: Return
           deleteError && <AlertMessage status="error">{deleteError}</AlertMessage>
         )}
       </DeleteConfirmationModal>
-    </Stack>
+    </div>
   );
 };

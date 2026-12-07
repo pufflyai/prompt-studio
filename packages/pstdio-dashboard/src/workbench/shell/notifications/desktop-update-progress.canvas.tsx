@@ -1,4 +1,4 @@
-import { Button, HStack, Stack } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench } from "../../model";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
@@ -14,23 +14,23 @@ export const DesktopUpdateProgress = () => {
 
   return (
     <WorkbenchThemeProvider>
-      <Stack gap="md" minH="16rem">
-        <HStack>
-          <Button size="sm" onClick={() => showNotice("Checking for updates…")}>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", minHeight: "16rem" }}>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+          <SdkButton data-size="sm" onClick={() => showNotice("Checking for updates…")}>
             Check for updates
-          </Button>
-          <Button size="sm" onClick={() => showNotice("Downloading update…")}>
+          </SdkButton>
+          <SdkButton data-size="sm" onClick={() => showNotice("Downloading update…")}>
             Start download
-          </Button>
-          <Button size="sm" onClick={() => workbench.notifications.dismiss("desktop.update")}>
+          </SdkButton>
+          <SdkButton data-size="sm" onClick={() => workbench.notifications.dismiss("desktop.update")}>
             Finish download
-          </Button>
-          <Button size="sm" onClick={() => showNotice("Prompt Studio couldn't complete the update.", "error")}>
+          </SdkButton>
+          <SdkButton data-size="sm" onClick={() => showNotice("Prompt Studio couldn't complete the update.", "error")}>
             Fail update
-          </Button>
-        </HStack>
+          </SdkButton>
+        </div>
         <WorkbenchStatusBar workbench={workbench} />
-      </Stack>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

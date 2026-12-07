@@ -1,4 +1,3 @@
-import { Box, Stack } from "@chakra-ui/react";
 import { createPortal } from "react-dom";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchPanelMenuLayout } from "../panel-menu/panel-menu";
@@ -16,11 +15,11 @@ export const WorkbenchSidePanelRegionPortal = (props: WorkbenchSidePanelRegionPo
   if (!sidePanelHost) return null;
 
   return createPortal(
-    <Stack gap="0" flex="1" minH="0" h="full">
+    <div className="dashboard-stack" style={{ gap: 0, flex: "1", minHeight: 0, height: "100%" }}>
       <WorkbenchPanelMenuLayout workbench={workbench} panel="side">
         <WorkbenchRegion workbench={workbench} region="side" title="Side Panel" transparent />
       </WorkbenchPanelMenuLayout>
-    </Stack>,
+    </div>,
     sidePanelHost,
   );
 };
@@ -34,13 +33,16 @@ export const WorkbenchSidePanelRegionHeader = (props: WorkbenchSidePanelRegionHe
   const { workbench, hasSideHeader } = props;
 
   return (
-    <Box alignItems="center" display="flex" flex="1" h="full" minW="0" overflow="hidden" w="full">
+    <div
+      className="dashboard-row"
+      style={{ flex: "1", height: "100%", minWidth: 0, overflow: "hidden", width: "100%" }}
+    >
       <WorkbenchRegionTabs workbench={workbench} region="side" />
       {hasSideHeader ? (
-        <Box flex="1" h="full" minW="0" overflow="hidden">
+        <div style={{ flex: "1", height: "100%", minWidth: 0, overflow: "hidden" }}>
           <WorkbenchRegion workbench={workbench} region="side-header" title="Side Panel header" transparent />
-        </Box>
+        </div>
       ) : null}
-    </Box>
+    </div>
   );
 };

@@ -1,4 +1,3 @@
-import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type {
   ExtensionDiagnostic,
   MarketplaceExtension,
@@ -6,6 +5,8 @@ import type {
   WorkbenchExtensionAutomationRecord,
   WorkbenchExtensionHarnessRecord,
 } from "@pstdio/sdk/api";
+import { Badge } from "@pstdio/ui-core/components";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { AgentInfo } from "pstdio-api-contracts";
 import { selectExtensionUpgradeCandidates } from "pstdio-api-contracts/extension-host";
 import { type ReactNode, useState } from "react";
@@ -120,11 +121,11 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
   const folderAction = actionStates.$folder;
 
   return (
-    <Box w="full" h="full" flex="1" minH="0" minW="0" containerType="inline-size">
+    <div style={{ width: "100%", height: "100%", flex: "1", minHeight: 0, minWidth: 0, containerType: "inline-size" }}>
       <PageContentLayout
         testId="extensions-panel"
         header={
-          <Stack gap="0">
+          <div className="dashboard-stack" style={{ gap: 0 }}>
             {props.header === undefined ? (
               <ExtensionsPanelHeader
                 searchRef={props.searchRef}
@@ -145,44 +146,50 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
               props.header
             )}
             <ExtensionsColumnHeader />
-          </Stack>
+          </div>
         }
       >
         {visible.length === 0 && (
-          <Stack padding="lg" gap="md" align="start" data-testid="extensions-empty">
-            <Text textStyle="paragraph/S/regular" color="fg.muted">
+          <div
+            data-testid="extensions-empty"
+            className="dashboard-stack"
+            style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-2xl)", alignItems: "start" }}
+          >
+            <p className="dashboard-text-small" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
               {extensions.length === 0
                 ? t("projectSettings.extensionsPanel.empty")
                 : t("projectSettings.extensionsPanel.noMatches")}
-            </Text>
+            </p>
             {filters.search && (
-              <Button variant="outline" size="xs" onClick={clearSearch}>
+              <SdkButton data-variant="outline" data-size="xs" onClick={clearSearch}>
                 {t("projectSettings.extensionsPanel.clearSearch")}
-              </Button>
+              </SdkButton>
             )}
-          </Stack>
+          </div>
         )}
-        <Stack gap="0">
+        <div className="dashboard-stack" style={{ gap: 0 }}>
           {groups
             .filter((group) => group.extensions.length > 0)
             .flatMap((group) => [
-              <HStack
+              <div
                 key={group.key}
-                paddingX="lg"
-                paddingY="sm"
-                gap="sm"
-                bg="bg.subtle"
-                borderBottomWidth="1px"
-                borderColor="border.subtle"
                 data-testid={`extensions-group-${group.key}`}
+                className="dashboard-row"
+                style={{
+                  gap: "var(--pstdio-space-lg)",
+                  paddingInline: "var(--pstdio-space-2xl)",
+                  paddingBlock: "var(--pstdio-space-lg)",
+                  backgroundColor: "var(--pstdio-surface-subtle)",
+                  borderBottomWidth: "1px",
+                  borderBottomStyle: "solid",
+                  borderColor: "var(--pstdio-border-subtle)",
+                }}
               >
-                <Text as="h2" textStyle="label/XS/medium">
+                <h2 className="dashboard-label-caption" style={{ fontWeight: 500 }}>
                   {t(`projectSettings.extensionsPanel.${group.key}Group`)}
-                </Text>
-                <Badge variant="number" size="xs">
-                  {group.extensions.length}
-                </Badge>
-              </HStack>,
+                </h2>
+                <Badge shape="circle">{group.extensions.length}</Badge>
+              </div>,
               ...group.extensions.map((extension) => (
                 <ExtensionListRow
                   projectId={props.projectId}
@@ -208,20 +215,45 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
                 />
               )),
             ])}
-        </Stack>
+        </div>
 
-        <Text paddingX="lg" paddingTop="md" paddingBottom="2xs" textStyle="label/XS/medium" color="fg.subtle">
+        <p
+          className="dashboard-label-caption"
+          style={{
+            paddingInline: "var(--pstdio-space-2xl)",
+            paddingTop: "var(--pstdio-space-xl)",
+            paddingBottom: "var(--pstdio-space-xs)",
+            fontWeight: 500,
+            color: "var(--pstdio-fg-disabled)",
+          }}
+        >
           {t("projectSettings.extensionsPanel.marketplace.group", { count: availableMarketplace.length })}
-        </Text>
+        </p>
         {availableMarketplace.length === 0 && (
-          <Text paddingX="lg" paddingY="md" textStyle="paragraph/S/regular" color="fg.muted">
+          <p
+            className="dashboard-text-small"
+            style={{
+              paddingInline: "var(--pstdio-space-2xl)",
+              paddingBlock: "var(--pstdio-space-xl)",
+              fontWeight: 400,
+              color: "var(--ui-muted-foreground)",
+            }}
+          >
             {t("projectSettings.extensionsPanel.marketplace.allInstalled")}
-          </Text>
+          </p>
         )}
         {availableMarketplace.length > 0 && visibleMarketplace.length === 0 && (
-          <Text paddingX="lg" paddingY="md" textStyle="paragraph/S/regular" color="fg.muted">
+          <p
+            className="dashboard-text-small"
+            style={{
+              paddingInline: "var(--pstdio-space-2xl)",
+              paddingBlock: "var(--pstdio-space-xl)",
+              fontWeight: 400,
+              color: "var(--ui-muted-foreground)",
+            }}
+          >
             {t("projectSettings.extensionsPanel.noMatches")}
-          </Text>
+          </p>
         )}
         {visibleMarketplace.map((extension) => (
           <MarketplaceExtensionRow
@@ -236,7 +268,10 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
           />
         ))}
 
-        <Stack padding="lg" position="relative">
+        <div
+          className="dashboard-stack"
+          style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-2xl)", position: "relative" }}
+        >
           <ExtensionActionFeedback
             action={folderAction}
             onDismiss={() => onDismissAction?.("$folder", folderAction)}
@@ -246,8 +281,8 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
             addingLabel={folderAction?.status === "running" ? folderAction.label : undefined}
             onDropFolder={(folder) => onDropFolder?.(folder)}
           />
-        </Stack>
+        </div>
       </PageContentLayout>
-    </Box>
+    </div>
   );
 };

@@ -1,5 +1,6 @@
-import { Box, Flex, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useId, useRef, useState } from "react";
 import { createWorkbench, type ResourceRef, type WorkbenchCore, type WorkbenchRegion } from "../../model";
 import { useTabContextMenu } from "../../shell/region/use-tab-context-menu";
@@ -82,10 +83,14 @@ const createWindowWorkbench = (windowId: WindowId, windowState: ReturnType<typeo
     body: {
       kind: "react",
       render: ({ instance }) => (
-        <Stack gap="sm" p="lg">
-          <Text textStyle="heading/M">{instance.resource?.label}</Text>
-          <Text color="fg.muted">{notes.find((note) => note.resource.id === instance.resource?.id)?.body}</Text>
-        </Stack>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-2xl)" }}>
+          <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+            {instance.resource?.label}
+          </p>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>
+            {notes.find((note) => note.resource.id === instance.resource?.id)?.body}
+          </p>
+        </div>
       ),
     },
   });
@@ -128,38 +133,61 @@ const WindowChrome = (props: {
 }) => {
   const { title, active, onClose, onFocus, children } = props;
   return (
-    <Stack
-      flex="1"
-      minW="0"
-      gap="0"
-      borderWidth="1px"
-      borderColor={active ? "border.emphasized" : "border.subtle"}
-      borderRadius="md"
-      overflow="hidden"
-      boxShadow={active ? "lg" : "sm"}
+    <div
       onPointerDownCapture={onFocus}
+      className="dashboard-stack"
+      style={{
+        gap: 0,
+        flex: "1",
+        minWidth: 0,
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: active ? "var(--ui-border)" : "var(--pstdio-border-subtle)",
+        borderRadius: "var(--ui-radius)",
+        overflow: "hidden",
+        boxShadow: active ? "lg" : "sm",
+      }}
     >
-      <HStack h="8" px="sm" gap="sm" bg="bg.subtle" borderBottomWidth="1px" borderColor="border.subtle">
-        <HStack gap="1.5" aria-hidden="true">
+      <div
+        className="dashboard-row"
+        style={{
+          gap: "var(--pstdio-space-lg)",
+          height: "calc(var(--ui-spacing) * 8)",
+          paddingInline: "var(--pstdio-space-lg)",
+          backgroundColor: "var(--pstdio-surface-subtle)",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
+        <div aria-hidden="true" className="dashboard-row" style={{ gap: "calc(var(--ui-spacing) * 1.5)" }}>
           {["#ff5f57", "#febc2e", "#28c840"].map((color) => (
             <Box key={color} boxSize="2.5" borderRadius="full" bg={active ? color : "border.emphasized"} />
           ))}
-        </HStack>
-        <Text flex="1" textAlign="center" textStyle="body/S" color={active ? "fg" : "fg.muted"} truncate>
+        </div>
+        <p
+          className="dashboard-text-small"
+          style={{
+            flex: "1",
+            textAlign: "center",
+            color: active ? "var(--ui-foreground)" : "var(--ui-muted-foreground)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
           {title}
-        </Text>
+        </p>
         {onClose ? (
-          <IconButton aria-label={`Close ${title}`} size="2xs" variant="ghost" onClick={onClose}>
+          <SdkButton aria-label={`Close ${title}`} data-size="xs" data-variant="ghost" onClick={onClose}>
             <WorkbenchIcon name="X" size={12} />
-          </IconButton>
+          </SdkButton>
         ) : (
-          <Box w="5" />
+          <div style={{ width: "calc(var(--ui-spacing) * 5)" }} />
         )}
-      </HStack>
-      <Box flex="1" minH="0">
-        {children}
-      </Box>
-    </Stack>
+      </div>
+      <div style={{ flex: "1", minHeight: 0 }}>{children}</div>
+    </div>
   );
 };
 
@@ -238,11 +266,19 @@ export const SeparateWindows = () => {
 
   if (!windows) return null;
   return (
-    <Stack h="100dvh" gap="sm" p="md" bg="bg.muted">
-      <Text role="status" textStyle="body/S" color="fg.muted">
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: "var(--pstdio-space-lg)",
+        height: "100dvh",
+        padding: "var(--pstdio-space-xl)",
+        backgroundColor: "var(--ui-muted)",
+      }}
+    >
+      <p role="status" className="dashboard-text-small" style={{ color: "var(--ui-muted-foreground)" }}>
         {lastMove}
-      </Text>
-      <Flex flex="1" minH="0" gap="md">
+      </p>
+      <div style={{ display: "flex", flex: "1", minHeight: 0, gap: "var(--pstdio-space-xl)" }}>
         <WindowChrome
           title="Prompt Studio — Launch site"
           active={focused === "main"}
@@ -250,7 +286,7 @@ export const SeparateWindows = () => {
         >
           <Workbench workbench={windows.main} />
         </WindowChrome>
-        <Box display={secondOpen ? "contents" : "none"}>
+        <div style={{ display: secondOpen ? "contents" : "none" }}>
           <WindowChrome
             title="Launch site — Window 2"
             active={focused === "second"}
@@ -259,9 +295,9 @@ export const SeparateWindows = () => {
           >
             <Workbench workbench={windows.second} />
           </WindowChrome>
-        </Box>
-      </Flex>
-    </Stack>
+        </div>
+      </div>
+    </div>
   );
 };
 
@@ -282,28 +318,34 @@ export const TabMenu = (props: { tab: keyof typeof placementOptions; otherWindow
     label: index === 0 ? "Main window" : `Window ${index + 1}`,
   }));
   return (
-    <Stack p="lg" gap="md" align="flex-start">
-      <Text color="fg.muted" textStyle="body/S">
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-2xl)", alignItems: "flex-start" }}
+    >
+      <p className="dashboard-text-small" style={{ color: "var(--ui-muted-foreground)" }}>
         Right-click the tab. Window actions get their own group at the top of the menu.
-      </Text>
-      <HStack
+      </p>
+      <button
         id={triggerId}
-        as="button"
-        px="md"
-        h="8"
-        gap="sm"
-        borderWidth="1px"
-        borderColor="border.subtle"
-        borderRadius="sm"
         onClick={(event) => show(event.currentTarget)}
         onContextMenu={onContextMenu}
+        className="dashboard-row"
+        style={{
+          gap: "var(--pstdio-space-lg)",
+          paddingInline: "var(--pstdio-space-xl)",
+          height: "calc(var(--ui-spacing) * 8)",
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          borderRadius: "var(--ui-radius)",
+        }}
       >
         <WorkbenchIcon name="FileText" size={14} />
-        <Text textStyle="body/S">{option.label}</Text>
-      </HStack>
-      <Text role="status" textStyle="body/S">
+        <p className="dashboard-text-small">{option.label}</p>
+      </button>
+      <p role="status" className="dashboard-text-small">
         {result}
-      </Text>
+      </p>
       <RegionTabMenu
         menu={menu}
         label={option.label}
@@ -321,6 +363,6 @@ export const TabMenu = (props: { tab: keyof typeof placementOptions; otherWindow
           setResult(`${option.label} moved to ${windowTargets.find((target) => target.id === id)?.label}`)
         }
       />
-    </Stack>
+    </div>
   );
 };

@@ -1,10 +1,10 @@
-import { Box, Input, Text } from "@chakra-ui/react";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import type { ReactNode } from "react";
 import { createWorkbench, type WorkbenchPanelRegion } from "../../model";
 
 export const createArrangementWorkbench = (
   crowded = false,
-  pageContent: ReactNode = <Text p="md">Page without a header</Text>,
+  pageContent: ReactNode = <p style={{ padding: "var(--pstdio-space-xl)" }}>Page without a header</p>,
   mainAcceptsTabs = true,
   bottomInitiallyOpen = true,
   sourceRegion: WorkbenchPanelRegion = "side",
@@ -33,17 +33,17 @@ export const createArrangementWorkbench = (
     body: {
       kind: "react",
       render: (input) => (
-        <Box p="md">
-          <Text>{input.instance.resource?.label}</Text>
-          <Input aria-label="Retained draft" placeholder="Type here, then move this tab" />
-        </Box>
+        <div style={{ padding: "var(--pstdio-space-xl)" }}>
+          <p>{input.instance.resource?.label}</p>
+          <SdkInput aria-label="Retained draft" placeholder="Type here, then move this tab" />
+        </div>
       ),
     },
   });
   w.views.registerView({
     id: "menu",
     title: "Tools",
-    body: { kind: "react", render: () => <Text p="md">Panel menu</Text> },
+    body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Panel menu</p> },
   });
   w.viewMenus.registerViewMenu({ id: "tools", ownerViewId: "editor", viewId: "menu", side: "right" });
   w.pages.registerPage({

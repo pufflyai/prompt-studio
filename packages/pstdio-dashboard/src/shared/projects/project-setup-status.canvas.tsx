@@ -1,5 +1,5 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { ProjectSetupStatus } from "./project-setup-status";
 
@@ -35,8 +35,11 @@ const SetupRetryPreview = () => {
   const [error, setError] = useState("The folder could not be prepared.");
   const [retrying, setRetrying] = useState(false);
   return (
-    <Stack h="320px" p="md">
-      <Button
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--ui-spacing)", height: "320px", padding: "var(--pstdio-space-xl)" }}
+    >
+      <SdkButton
         disabled={!retrying}
         onClick={() => {
           setRetrying(false);
@@ -44,11 +47,11 @@ const SetupRetryPreview = () => {
         }}
       >
         Finish setup attempt
-      </Button>
-      <Box position="relative" flex="1">
+      </SdkButton>
+      <div style={{ position: "relative", flex: "1" }}>
         <ProjectSetupStatus error={error} retrying={retrying} onRetry={() => setRetrying(true)} />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 export const RetryFailure: Story = {

@@ -1,5 +1,5 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { createWorkbench } from "../../../model";
 
 const pageRef = (id: string): PageRef => ({ extensionId: "host.breadcrumb-example", kind: "page", id });
@@ -67,27 +67,37 @@ export const createBreadcrumbWorkbench = () => {
       body: {
         kind: "react",
         render: ({ workbench }) => (
-          <Stack h="full" gap="md" p="lg" bg="bg">
-            <Stack gap="xs">
-              <Text textStyle="heading/M/semibold">{page.title}</Text>
-              <Text color="fg.muted">
+          <div
+            className="dashboard-stack"
+            style={{
+              gap: "var(--pstdio-space-xl)",
+              height: "100%",
+              padding: "var(--pstdio-space-2xl)",
+              backgroundColor: "var(--ui-background)",
+            }}
+          >
+            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+              <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+                {page.title}
+              </p>
+              <p style={{ color: "var(--ui-muted-foreground)" }}>
                 This is a real page location. Use Back and Forward in the header to move through the five-page history.
-              </Text>
-            </Stack>
-            <HStack gap="sm" flexWrap="wrap">
+              </p>
+            </div>
+            <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
               {breadcrumbPages.map((target) => (
-                <Button
+                <SdkButton
                   key={target.id}
-                  size="sm"
-                  variant="outline"
+                  data-size="sm"
+                  data-variant="outline"
                   disabled={target.id === page.id}
                   onClick={() => workbench.pageLocations.navigate({ kind: "page", page: target.ref })}
                 >
                   Open {target.title}
-                </Button>
+                </SdkButton>
               ))}
-            </HStack>
-          </Stack>
+            </div>
+          </div>
         ),
       },
     });

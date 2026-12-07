@@ -1,4 +1,3 @@
-import { HStack } from "@chakra-ui/react";
 import type { ChatDraft, ChatRendererSnapshot, ControlValueMap, SelectionControl } from "@pstdio/sdk/extensions";
 import { ChatDeviceMenu, ChatWorkspaceHub, ChatWorkspaceMenu } from "@pstdio/ui/chat-ui";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
@@ -56,7 +55,7 @@ export const NativeChatWorkspace = (props: NativeChatWorkspaceProps) => {
     <>
       <ChatWorkspaceHub
         workspaceControl={
-          <HStack gap="2xs" minW="0">
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
             {device?.type === "selection" && (
               <ChatDeviceMenu
                 devices={device.options.map((option) => ({ ...option, current: option.id === "" }))}
@@ -82,7 +81,7 @@ export const NativeChatWorkspace = (props: NativeChatWorkspaceProps) => {
                 }
               />
             )}
-          </HStack>
+          </div>
         }
         additions={binding.additions ?? 0}
         deletions={binding.deletions ?? 0}

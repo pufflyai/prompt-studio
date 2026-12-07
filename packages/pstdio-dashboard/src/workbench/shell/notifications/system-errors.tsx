@@ -1,7 +1,8 @@
-import { Button, HStack, Icon, IconButton, Stack, Tag, Text } from "@chakra-ui/react";
+import { Tag } from "@chakra-ui/react";
 import { AlertMessage, PopoverHeader, ScrollArea } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Bell, TriangleAlert, X } from "lucide-react";
-import { useLayoutEffect } from "react";
+import { createElement, useLayoutEffect } from "react";
 import type { WorkbenchCore } from "../../model";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { WorkbenchActionErrors } from "./action-errors";
@@ -73,12 +74,27 @@ const SystemNoticeIndicator = ({ workbench }: { workbench: WorkbenchCore }) => {
   const { summary, error } = useSystemNotices(workbench);
   if (summary && "showPending" in summary) return <OperationProgressIndicator title={summary.title} />;
   return (
-    <HStack gap="xs" minW="0" color={error ? "fg.error" : undefined}>
-      <Icon as={error ? TriangleAlert : Bell} boxSize="3.5" />
-      <Text as="span" textStyle="label/XS/medium" maxW="2xs" truncate>
+    <div
+      className="dashboard-row"
+      style={{ gap: "var(--pstdio-space-md)", minWidth: 0, color: error ? "var(--pstdio-fg-error)" : undefined }}
+    >
+      {createElement(error ? TriangleAlert : Bell, {
+        "aria-hidden": true,
+        style: { width: 14, height: 14, flexShrink: 0 },
+      })}
+      <span
+        className="dashboard-label-caption"
+        style={{
+          fontWeight: 500,
+          maxWidth: "var(--pstdio-space-xs)",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
         {summary?.title}
-      </Text>
-    </HStack>
+      </span>
+    </div>
   );
 };
 
@@ -90,7 +106,10 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
   return (
     <>
       <PopoverHeader
-        icon={<Icon as={error ? TriangleAlert : Bell} />}
+        icon={createElement(error ? TriangleAlert : Bell, {
+          "aria-hidden": true,
+          style: { width: "1em", height: "1em", flexShrink: 0 },
+        })}
         title={label}
         actions={
           <>
@@ -102,9 +121,9 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
             >
               <Tag.Label>{count}</Tag.Label>
             </Tag.Root>
-            <Button
-              size="2xs"
-              variant="ghost"
+            <SdkButton
+              data-size="xs"
+              data-variant="ghost"
               onClick={() => {
                 for (const notice of notices) workbench.notifications.dismiss(notice.id);
                 for (const entry of pending) dismissProgress(entry.id);
@@ -112,7 +131,7 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
               }}
             >
               Clear all
-            </Button>
+            </SdkButton>
           </>
         }
       />
@@ -125,19 +144,23 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
           overscrollBehavior: "contain",
         }}
       >
-        <Stack gap="sm" minW="0">
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
           {pending.map((entry) => (
-            <HStack key={entry.id.description} justify="space-between">
+            <div
+              key={entry.id.description}
+              className="dashboard-row"
+              style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}
+            >
               <OperationProgressIndicator title={entry.title} />
-              <IconButton
-                size="2xs"
-                variant="ghost"
+              <SdkButton
+                data-size="xs"
+                data-variant="ghost"
                 aria-label={`Dismiss ${entry.title}`}
                 onClick={() => dismissProgress(entry.id)}
               >
                 <X />
-              </IconButton>
-            </HStack>
+              </SdkButton>
+            </div>
           ))}
           {recoveryAlerts.map((entry) => (
             <OperationRecoveryItem key={entry.id.description} workbench={workbench} entry={entry} />
@@ -150,7 +173,7 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
               closeLabel={`Dismiss ${notice.title}`}
               onClose={() => workbench.notifications.dismiss(notice.id)}
               endElement={notice.actions?.map((action) => (
-                <Button
+                <SdkButton
                   key={action.commandId}
                   onClick={() => {
                     const report = workbench.notifications.captureActionError(
@@ -161,16 +184,16 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
                   }}
                 >
                   {action.title}
-                </Button>
+                </SdkButton>
               ))}
             >
-              <Stack gap="xs" minW="0">
-                <Text>{notice.message}</Text>
+              <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", minWidth: 0 }}>
+                <p>{notice.message}</p>
                 <WorkbenchActionErrors workbench={workbench} target={`system-errors.${notice.id}`} anchored={false} />
-              </Stack>
+              </div>
             </AlertMessage>
           ))}
-        </Stack>
+        </div>
       </ScrollArea>
     </>
   );

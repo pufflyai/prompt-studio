@@ -1,5 +1,5 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench } from "../model";
 import { WorkbenchThemeProvider } from "../shell/theme/workbench-theme-provider";
@@ -23,19 +23,22 @@ const ConnectionRecovery = () => {
   });
   return (
     <WorkbenchThemeProvider>
-      <Stack position="relative" gap="md" p="md">
-        <Text>Read attempts {attempts}</Text>
-        <Button
+      <div
+        className="dashboard-stack"
+        style={{ gap: "var(--pstdio-space-xl)", position: "relative", padding: "var(--pstdio-space-xl)" }}
+      >
+        <p>Read attempts {attempts}</p>
+        <SdkButton
           onClick={() => {
             backend.available = true;
           }}
         >
           Restore response
-        </Button>
+        </SdkButton>
         {read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null}
-        {read.value ? <Text>{read.value}</Text> : null}
-        {read.loading ? <Text>Loading</Text> : null}
-      </Stack>
+        {read.value ? <p>{read.value}</p> : null}
+        {read.loading ? <p>Loading</p> : null}
+      </div>
     </WorkbenchThemeProvider>
   );
 };

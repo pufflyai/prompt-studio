@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { ChatAttachment, ChatQueuedRequest } from "@pstdio/sdk/extensions";
 import { type ChatLinkHandler, ChatPanel } from "@pstdio/ui/chat-ui";
 import { type ComponentProps, type ComponentType, useCallback, useState, useSyncExternalStore } from "react";
@@ -62,12 +61,12 @@ const nativeChatAttachmentHandlers = (readOnly: boolean | undefined, upload: (fi
 const PassthroughChatHost = ({ children }: NativeChatHostProps) => children({});
 
 export const NativeChatView = (props: NativeChatViewProps) => (
-  <Box position="relative" h="full" minH="0" minW="0" overflow="hidden">
+  <div style={{ position: "relative", height: "100%", minHeight: 0, minWidth: 0, overflow: "hidden" }}>
     {/* Chat owns its viewport; transcript height must not grow the outer region. */}
-    <Box position="absolute" inset="0" minH="0" minW="0" overflow="hidden">
+    <div style={{ position: "absolute", inset: 0, minHeight: 0, minWidth: 0, overflow: "hidden" }}>
       <NativeChatContent {...props} />
-    </Box>
-  </Box>
+    </div>
+  </div>
 );
 
 const NativeChatContent = (props: NativeChatViewProps) => {

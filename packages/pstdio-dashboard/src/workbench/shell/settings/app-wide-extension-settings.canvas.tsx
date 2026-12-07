@@ -1,4 +1,3 @@
-import { Box, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { workbenchSlots } from "@pstdio/sdk/extensions";
@@ -61,10 +60,14 @@ const AppWideSettings = (props: { projectId: string }) => {
       projectId,
       executeCommand: () => undefined,
       renderWebview: () => (
-        <Stack p="lg" gap="sm">
-          <Text textStyle="heading/M/semibold">Device Tools</Text>
-          <Text textStyle="paragraph/S/regular">These settings apply in every project on this device.</Text>
-        </Stack>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-2xl)" }}>
+          <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+            Device Tools
+          </p>
+          <p className="dashboard-text-small" style={{ fontWeight: 400 }}>
+            These settings apply in every project on this device.
+          </p>
+        </div>
       ),
     });
     void workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID);
@@ -82,9 +85,9 @@ const meta = {
   decorators: [
     (Story) => (
       <WorkbenchThemeProvider>
-        <Box h="100vh">
+        <div style={{ height: "100vh" }}>
           <Story />
-        </Box>
+        </div>
       </WorkbenchThemeProvider>
     ),
   ],

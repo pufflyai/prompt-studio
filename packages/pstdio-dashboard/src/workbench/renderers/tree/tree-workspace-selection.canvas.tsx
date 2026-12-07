@@ -1,6 +1,6 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { TreeList } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, type ResourceRef, type TreeViewSection } from "../../model";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
@@ -104,7 +104,7 @@ const FileNavigation = () => {
     resourceReferenceKey: (value) => workbench.pages.resourceReferenceKey(value),
   });
   return (
-    <Stack>
+    <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)" }}>
       <TreeList
         sections={navigation.map((section) => ({
           id: section.id,
@@ -112,10 +112,10 @@ const FileNavigation = () => {
         }))}
         activeNodeId={activeNodeId}
       />
-      <Button onClick={() => setPath("README.md")}>Open README.md</Button>
-      <Button onClick={() => setPath("src/index.ts")}>Open src/index.ts</Button>
-      <Text>{path ?? "Select a file"}</Text>
-    </Stack>
+      <SdkButton onClick={() => setPath("README.md")}>Open README.md</SdkButton>
+      <SdkButton onClick={() => setPath("src/index.ts")}>Open src/index.ts</SdkButton>
+      <p>{path ?? "Select a file"}</p>
+    </div>
   );
 };
 export const ProjectFiles: Story = {

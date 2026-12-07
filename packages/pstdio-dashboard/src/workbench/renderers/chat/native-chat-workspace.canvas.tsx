@@ -1,5 +1,5 @@
-import { Button, Stack } from "@chakra-ui/react";
 import type { ChatRendererSnapshot } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { NativeChatWorkspace } from "./native-chat-workspace";
 
@@ -37,14 +37,14 @@ export const WorkspaceAvailability = () => {
     ],
   };
   return (
-    <Stack>
-      <Button onClick={() => setEnabled(!enabled)}>{enabled ? "Remove Workspaces" : "Install Workspaces"}</Button>
+    <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)" }}>
+      <SdkButton onClick={() => setEnabled(!enabled)}>{enabled ? "Remove Workspaces" : "Install Workspaces"}</SdkButton>
       <NativeChatWorkspace
         conversation={conversation}
         draft={{ text: "", attachments: [], values: {} }}
         run={async () => ({})}
         changeValues={() => {}}
       />
-    </Stack>
+    </div>
   );
 };

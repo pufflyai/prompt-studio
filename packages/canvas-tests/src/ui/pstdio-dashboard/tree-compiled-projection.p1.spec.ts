@@ -15,7 +15,7 @@ test("compiled trees project accepted roots, pages and subsequent row changes", 
   await frame.getByRole("button", { name: "Finish page", exact: true }).click();
   await expect(frame.getByRole("option", { name: "Older session", exact: true })).toBeAttached();
   await frame.getByRole("button", { name: "Toggle account", exact: true }).click();
-  await frame.locator("[data-scope=scroll-area][data-part=viewport]").evaluate((element) => {
+  await frame.locator("[data-slot=scroll-area-viewport]").evaluate((element) => {
     element.scrollTop = 0;
   });
   await expect(frame.getByRole("option", { name: "Account paused", exact: true })).toBeVisible();

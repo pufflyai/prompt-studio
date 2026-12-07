@@ -1,4 +1,4 @@
-import { Box, Button, Code, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import {
   createWorkbench,
@@ -61,56 +61,69 @@ const SwitcherPanel = (props: SwitcherPanelProps) => {
     setActiveScope(scope);
   };
   return (
-    <Stack p="lg" gap="md">
-      <Text textStyle="title/S/semibold">Scoped layout persistence</Text>
-      <Text textStyle="paragraph/M/regular">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-2xl)" }}>
+      <p className="dashboard-label-subtitle" style={{ fontWeight: 600 }}>
+        Scoped layout persistence
+      </p>
+      <p className="dashboard-text-body" style={{ fontWeight: 400 }}>
         Ticket resources and the aggregate page keep independent Main/Secondary Panel state. The project-owned Sidenav
         is carried across every switch without remounting.
-      </Text>
-      <HStack gap="sm" wrap="wrap">
+      </p>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
         {SCOPES.map((scope) => (
-          <Button
+          <SdkButton
             key={scope.label}
-            size="sm"
-            variant={scope.id === activeScope ? "primary" : "outline"}
             onClick={() => switchTo(scope.id)}
+            data-size="sm"
+            data-variant={scope.id === activeScope ? "solid" : "outline"}
           >
             Switch to {scope.label}
-          </Button>
+          </SdkButton>
         ))}
-      </HStack>
-      <HStack gap="sm" wrap="wrap">
-        <Button size="sm" onClick={() => workbench.layout.setRegionSize("secondary", (secondarySize ?? 240) + 40)}>
+      </div>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
+        <SdkButton
+          data-size="sm"
+          onClick={() => workbench.layout.setRegionSize("secondary", (secondarySize ?? 240) + 40)}
+        >
           Secondary +40
-        </Button>
-        <Button
-          size="sm"
+        </SdkButton>
+        <SdkButton
+          data-size="sm"
           onClick={() => workbench.layout.setRegionSize("secondary", Math.max(160, (secondarySize ?? 240) - 40))}
         >
           Secondary -40
-        </Button>
-        <Button size="sm" onClick={() => setSecondaryOpen(workbench, !secondaryOpen)}>
+        </SdkButton>
+        <SdkButton data-size="sm" onClick={() => setSecondaryOpen(workbench, !secondaryOpen)}>
           Toggle secondary
-        </Button>
-      </HStack>
-      <Box>
-        <Text textStyle="label/S/semibold">Active scope</Text>
-        <Code colorPalette="gray">{activeScope ?? "global"}</Code>
-      </Box>
-      <Box>
-        <Text textStyle="label/S/semibold">Resource-owned state</Text>
-        <Text textStyle="paragraph/S/regular">
+        </SdkButton>
+      </div>
+      <div>
+        <p className="dashboard-label-small" style={{ fontWeight: 600 }}>
+          Active scope
+        </p>
+        <code>{activeScope ?? "global"}</code>
+      </div>
+      <div>
+        <p className="dashboard-label-small" style={{ fontWeight: 600 }}>
+          Resource-owned state
+        </p>
+        <p className="dashboard-text-small" style={{ fontWeight: 400 }}>
           secondary open = {String(secondaryOpen)} | size = {String(secondarySize ?? "default")}
-        </Text>
-      </Box>
-    </Stack>
+        </p>
+      </div>
+    </div>
   );
 };
 const SidenavPanel = () => (
-  <Stack p="md" gap="xs">
-    <Text textStyle="label/S/semibold">Project Sidenav</Text>
-    <Text textStyle="paragraph/S/regular">This project-owned chrome stays mounted while resource scopes rotate.</Text>
-  </Stack>
+  <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)", padding: "var(--pstdio-space-xl)" }}>
+    <p className="dashboard-label-small" style={{ fontWeight: 600 }}>
+      Project Sidenav
+    </p>
+    <p className="dashboard-text-small" style={{ fontWeight: 400 }}>
+      This project-owned chrome stays mounted while resource scopes rotate.
+    </p>
+  </div>
 );
 export const createLayoutScopeExampleModule = (): WorkbenchModuleContribution => ({
   id: "layout-scope.example",

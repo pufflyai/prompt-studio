@@ -1,4 +1,3 @@
-import { Box, Stack } from "@chakra-ui/react";
 import type { CollectionPageRequest } from "@pstdio/sdk/extensions";
 import { EmptyState } from "@pstdio/ui";
 import {
@@ -55,12 +54,23 @@ const initialResult: DataTableRendererQueryResult = { rows: [] };
 const noopSubscribe = () => () => {};
 
 const DataTableViewFrame = (props: { children: ReactNode }) => (
-  <Box position="relative" h="full" minH="0" minW="0" overflow="hidden">
+  <div style={{ position: "relative", height: "100%", minHeight: 0, minWidth: 0, overflow: "hidden" }}>
     {/* The table owns scrolling, so its rows must not grow the outer region. */}
-    <Stack position="absolute" inset="0" minH="0" minW="0" gap="0" bg="bg" overflow="hidden">
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: 0,
+        position: "absolute",
+        inset: 0,
+        minHeight: 0,
+        minWidth: 0,
+        backgroundColor: "var(--ui-background)",
+        overflow: "hidden",
+      }}
+    >
       {props.children}
-    </Stack>
-  </Box>
+    </div>
+  </div>
 );
 
 const requirePageStatistics = (

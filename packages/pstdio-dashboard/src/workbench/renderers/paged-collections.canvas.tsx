@@ -1,6 +1,6 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { CollectionPageRequest } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, type DataTableRendererQueryContext } from "../model";
 import { WorkbenchThemeProvider } from "../shell/theme/workbench-theme-provider";
@@ -128,19 +128,23 @@ const PagedCollections = (props: { initiallyHeld?: boolean; withOtherTable?: boo
   const [fixture] = useState(() => createFixture(Boolean(props.initiallyHeld), Boolean(props.withOtherTable)));
   return (
     <WorkbenchThemeProvider>
-      <Stack h="100dvh" gap="sm">
-        <Stack direction="row" p="sm">
-          <Button onClick={fixture.hold}>Hold next read</Button>
-          <Button onClick={fixture.release}>Finish read</Button>
-          <Button onClick={fixture.refresh}>Refresh rows</Button>
-          <Button onClick={fixture.move}>Move first row</Button>
-          <Button onClick={fixture.empty}>Toggle empty results</Button>
-        </Stack>
-        <Text px="sm">Only the requested 100 rows reach the table. Existing rows stay visible while refreshing.</Text>
-        <Box flex="1" minH="0">
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", height: "100dvh" }}>
+        <div
+          style={{ display: "flex", flexDirection: "row", gap: "var(--ui-spacing)", padding: "var(--pstdio-space-lg)" }}
+        >
+          <SdkButton onClick={fixture.hold}>Hold next read</SdkButton>
+          <SdkButton onClick={fixture.release}>Finish read</SdkButton>
+          <SdkButton onClick={fixture.refresh}>Refresh rows</SdkButton>
+          <SdkButton onClick={fixture.move}>Move first row</SdkButton>
+          <SdkButton onClick={fixture.empty}>Toggle empty results</SdkButton>
+        </div>
+        <p style={{ paddingInline: "var(--pstdio-space-lg)" }}>
+          Only the requested 100 rows reach the table. Existing rows stay visible while refreshing.
+        </p>
+        <div style={{ flex: "1", minHeight: 0 }}>
           <Workbench workbench={fixture.workbench} />
-        </Box>
-      </Stack>
+        </div>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

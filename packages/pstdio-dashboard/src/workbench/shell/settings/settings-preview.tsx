@@ -1,4 +1,3 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import {
   DeleteConfirmationModal,
   NumberInputField,
@@ -11,6 +10,7 @@ import {
   type TagEditorValue,
 } from "@pstdio/ui";
 import { ParamEditor, ParamEditorRow } from "@pstdio/ui/param-editor";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useState } from "react";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { WorkbenchIcon } from "../shared/icon";
@@ -71,16 +71,23 @@ const PreviewFields = (props: { id: string; loading?: boolean }) => {
       <>
         <SimpleCard variant="destructive">
           <SimpleCardBody>
-            <Stack gap="sm">
-              <Text textStyle="label/M/medium" color="fg.error">
+            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+              <p className="dashboard-label-body" style={{ fontWeight: 500, color: "var(--pstdio-fg-error)" }}>
                 Delete project
-              </Text>
-              <Text color="fg.muted">Delete this project and all related data. This action cannot be undone.</Text>
-              <Button size="sm" variant="destructive" alignSelf="start" onClick={() => setDeleting(true)}>
+              </p>
+              <p style={{ color: "var(--ui-muted-foreground)" }}>
+                Delete this project and all related data. This action cannot be undone.
+              </p>
+              <SdkButton
+                data-size="sm"
+                data-variant="destructive"
+                onClick={() => setDeleting(true)}
+                style={{ alignSelf: "start" }}
+              >
                 <WorkbenchIcon name="Trash2" size="1em" />
                 Delete project
-              </Button>
-            </Stack>
+              </SdkButton>
+            </div>
           </SimpleCardBody>
         </SimpleCard>
         <DeleteConfirmationModal
@@ -170,7 +177,7 @@ const PreviewFields = (props: { id: string; loading?: boolean }) => {
     );
   if (id === "beta")
     return (
-      <Stack gap="md">
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
         {[
           {
             id: "notifications",
@@ -183,14 +190,17 @@ const PreviewFields = (props: { id: string; loading?: boolean }) => {
             description: "Create project tokens that let another machine connect to this installation.",
           },
         ].map((feature) => (
-          <Stack key={feature.id} gap="0">
+          <div key={feature.id} className="dashboard-stack" style={{ gap: 0 }}>
             <ParamEditor params={[{ id: feature.id, name: feature.name, type: "boolean", defaultValue: false }]} />
-            <Text px="sm" color="fg.muted" textStyle="paragraph/S/regular">
+            <p
+              className="dashboard-text-small"
+              style={{ paddingInline: "var(--pstdio-space-lg)", color: "var(--ui-muted-foreground)", fontWeight: 400 }}
+            >
               {feature.description}
-            </Text>
-          </Stack>
+            </p>
+          </div>
         ))}
-      </Stack>
+      </div>
     );
   return <PreviewGeneralFields id={id} value={value} setValue={setValue} />;
 };
@@ -198,7 +208,7 @@ const PreviewGeneralFields = (props: { id: string; value: string; setValue: (val
   const { id, value, setValue } = props;
   if (id === "runtime")
     return (
-      <Stack gap="sm">
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
         <ParamEditorRow
           param={{
             id: "limited",
@@ -244,7 +254,7 @@ const PreviewGeneralFields = (props: { id: string; value: string; setValue: (val
             },
           ]}
         />
-      </Stack>
+      </div>
     );
   return (
     <ParamEditor

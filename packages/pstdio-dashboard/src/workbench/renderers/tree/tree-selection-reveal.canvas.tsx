@@ -1,6 +1,6 @@
-import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { TreeList } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
@@ -40,9 +40,9 @@ const RevealNewNote = () => {
     activeNodeId: created ? "new-note" : undefined,
   });
   return (
-    <Stack maxW="20rem" key={refresh}>
-      <Button onClick={() => setCreated(true)}>New note in Ideas</Button>
-      <Button onClick={() => setRefresh((value) => value + 1)}>Refresh</Button>
+    <div key={refresh} className="dashboard-stack" style={{ gap: "var(--ui-spacing)", maxWidth: "20rem" }}>
+      <SdkButton onClick={() => setCreated(true)}>New note in Ideas</SdkButton>
+      <SdkButton onClick={() => setRefresh((value) => value + 1)}>Refresh</SdkButton>
       <TreeList
         sections={sections}
         expandedNodeIds={state?.expandedNodeIds}
@@ -50,7 +50,7 @@ const RevealNewNote = () => {
         activeNodeId={activeNodeId}
         onToggleNode={(id) => trees.setNodeExpanded("notes", id, !state?.expandedNodeIds.includes(id))}
       />
-    </Stack>
+    </div>
   );
 };
 const RefreshSelectedNote = (props: { resourceFree?: boolean; aliases?: boolean }) => {
@@ -102,25 +102,25 @@ const RefreshSelectedNote = (props: { resourceFree?: boolean; aliases?: boolean 
     selectedNodeId,
   });
   return (
-    <Stack maxW="20rem">
-      <Button onClick={() => setLoaded(false)}>Start refresh</Button>
-      <Button onClick={() => setLoaded(true)}>Finish refresh</Button>
-      <Button
+    <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", maxWidth: "20rem" }}>
+      <SdkButton onClick={() => setLoaded(false)}>Start refresh</SdkButton>
+      <SdkButton onClick={() => setLoaded(true)}>Finish refresh</SdkButton>
+      <SdkButton
         onClick={() => {
           setSelected("first");
           setSelectedNodeId("first");
         }}
       >
         Select first
-      </Button>
-      <Button
+      </SdkButton>
+      <SdkButton
         onClick={() => {
           setSelected("second");
           setSelectedNodeId("second");
         }}
       >
         Select second
-      </Button>
+      </SdkButton>
       <TreeList
         sections={sections}
         activeNodeId={activeNodeId}
@@ -128,7 +128,7 @@ const RefreshSelectedNote = (props: { resourceFree?: boolean; aliases?: boolean 
         expandedSectionIds={state?.expandedSectionIds}
         onToggleNode={(id) => trees.setNodeExpanded("notes", id, !state?.expandedNodeIds.includes(id))}
       />
-    </Stack>
+    </div>
   );
 };
 const meta = {

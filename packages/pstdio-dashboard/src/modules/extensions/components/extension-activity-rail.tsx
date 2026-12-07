@@ -1,6 +1,6 @@
-import { IconButton, Stack } from "@chakra-ui/react";
 import { contributionRefId } from "@pstdio/sdk/extensions";
 import { Tooltip } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useState } from "react";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
@@ -35,14 +35,15 @@ export const ExtensionActivityRailWidget = (props: { input: WorkbenchPanelRender
     .sort((a, b) => placementRank[a.placement ?? "default"] - placementRank[b.placement ?? "default"]);
 
   return (
-    <Stack
-      as="nav"
-      direction={horizontal ? "row" : "column"}
-      align="center"
-      gap="2xs"
-      p="sm"
-      h="full"
+    <nav
       aria-label="Activity"
+      className="dashboard-row"
+      style={{
+        flexDirection: horizontal ? "row" : "column",
+        gap: "var(--pstdio-space-xs)",
+        padding: "var(--pstdio-space-lg)",
+        height: "100%",
+      }}
     >
       {items.map((item) => {
         const title = resolveLocalizableString(
@@ -54,10 +55,10 @@ export const ExtensionActivityRailWidget = (props: { input: WorkbenchPanelRender
         );
         return (
           <Tooltip key={item.id} content={title} positioning={{ placement: horizontal ? "bottom" : "right" }}>
-            <IconButton
+            <SdkButton
               aria-label={title}
-              variant="ghost"
-              size="sm"
+              data-variant="ghost"
+              data-size="sm"
               onClick={() =>
                 void runUserAction(workbench, title, () =>
                   workbench.commands.executeCommand(contributionRefId(item.command), item.params),
@@ -65,10 +66,10 @@ export const ExtensionActivityRailWidget = (props: { input: WorkbenchPanelRender
               }
             >
               <WorkbenchIcon name={item.icon} size={18} />
-            </IconButton>
+            </SdkButton>
           </Tooltip>
         );
       })}
-    </Stack>
+    </nav>
   );
 };

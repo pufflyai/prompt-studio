@@ -1,6 +1,6 @@
-import { Box, Button, Center, Flex, Text } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { createNativeDocumentKey } from "pstdio-api-contracts";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type {
@@ -168,12 +168,23 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
     return <SelectedTextEditor {...props} open={open} content={currentLoaded} pageParams={pageParams} />;
   if (loadError && !currentLoaded) {
     return (
-      <Center h="full" minH="0" bg="bg" p="md" flexDirection="column" gap="sm">
-        <Text color="fg.muted">{loadError}</Text>
-        <Button size="xs" variant="subtle" onClick={() => retryReadRef.current?.()}>
+      <div
+        className="dashboard-stack"
+        style={{
+          alignItems: "center",
+          justifyContent: "center",
+          height: "100%",
+          minHeight: 0,
+          backgroundColor: "var(--ui-background)",
+          padding: "var(--pstdio-space-xl)",
+          gap: "var(--pstdio-space-lg)",
+        }}
+      >
+        <p style={{ color: "var(--ui-muted-foreground)" }}>{loadError}</p>
+        <SdkButton data-size="xs" data-variant="subtle" onClick={() => retryReadRef.current?.()}>
           Retry
-        </Button>
-      </Center>
+        </SdkButton>
+      </div>
     );
   }
   // The key must carry the document identity, not just the contribution: two
@@ -192,11 +203,7 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
   );
   if (!open && editState.removed) return errorNotice;
   return (
-    <Flex
-      direction="column"
-      h="full"
-      minH="0"
-      bg="bg"
+    <div
       onKeyDownCapture={(event) => {
         if (manualSave && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
           event.preventDefault();
@@ -204,11 +211,13 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
           controllerRef.current?.flush();
         }
       }}
+      className="dashboard-stack"
+      style={{ height: "100%", minHeight: 0, backgroundColor: "var(--ui-background)" }}
     >
       {currentLoaded && !sharedEditor && (
         <FileRendererHeader file={currentLoaded} dirty={manualSave && editState.dirty} />
       )}
-      <Box flex="1" minH="0">
+      <div style={{ flex: "1", minHeight: 0 }}>
         <FileRendererContentView
           presence={workbench.presence}
           open={open}
@@ -255,7 +264,7 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
           connectDocument={connectDocument}
           connectText={connectText}
         />
-      </Box>
-    </Flex>
+      </div>
+    </div>
   );
 };

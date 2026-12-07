@@ -1,4 +1,5 @@
-import { Box, Button, chakra, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
+import { Box, chakra, Input } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect } from "react";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
@@ -25,41 +26,72 @@ const KilnPlayback = () => {
   }, [state.playing]);
 
   return (
-    <HStack gap="2xs">
-      <IconButton aria-label="First frame" size="2xs" variant="ghost" onClick={() => seek(1)}>
+    <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)" }}>
+      <SdkButton aria-label="First frame" data-size="xs" data-variant="ghost" onClick={() => seek(1)}>
         <WorkbenchIcon name="SkipBack" />
-      </IconButton>
-      <IconButton
+      </SdkButton>
+      <SdkButton
         aria-label="Previous frame"
-        size="2xs"
-        variant="ghost"
+        data-size="xs"
+        data-variant="ghost"
         onClick={() => seek(Math.max(1, state.frame - 1))}
       >
         <WorkbenchIcon name="StepBack" />
-      </IconButton>
-      <IconButton
+      </SdkButton>
+      <SdkButton
         aria-label={state.playing ? "Pause animation" : "Play animation"}
         aria-pressed={state.playing}
-        size="xs"
-        variant="primary"
+        data-size="xs"
+        data-variant="solid"
         onClick={() => kilnStore.setState({ playing: !state.playing })}
       >
         <WorkbenchIcon name={state.playing ? "Pause" : "Play"} />
-      </IconButton>
-      <IconButton
+      </SdkButton>
+      <SdkButton
         aria-label="Next frame"
-        size="2xs"
-        variant="ghost"
+        data-size="xs"
+        data-variant="ghost"
         onClick={() => seek(Math.min(kilnFrameCount, state.frame + 1))}
       >
         <WorkbenchIcon name="StepForward" />
-      </IconButton>
-      <IconButton aria-label="Last frame" size="2xs" variant="ghost" onClick={() => seek(kilnFrameCount)}>
+      </SdkButton>
+      <SdkButton aria-label="Last frame" data-size="xs" data-variant="ghost" onClick={() => seek(kilnFrameCount)}>
         <WorkbenchIcon name="SkipForward" />
-      </IconButton>
-    </HStack>
+      </SdkButton>
+    </div>
   );
 };
+
+const TimelineHeader = ({ timecode }: { timecode: string }) => (
+  <div
+    className="dashboard-row"
+    style={{
+      gap: "var(--ui-spacing)",
+      paddingInline: "var(--pstdio-space-xl)",
+      height: "calc(var(--ui-spacing) * 10)",
+      flexShrink: "0",
+      borderBottomWidth: "1px",
+      borderBottomStyle: "solid",
+      borderColor: "var(--pstdio-border-subtle)",
+      justifyContent: "space-between",
+    }}
+  >
+    <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)" }}>
+      <WorkbenchIcon name="Clapperboard" size={14} />
+      <p className="dashboard-text-caption" style={{ fontWeight: 600 }}>
+        Animation
+      </p>
+      <p className="dashboard-text-caption" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
+        5s loop
+      </p>
+    </div>
+    <KilnPlayback />
+    <div className="dashboard-row dashboard-text-caption" style={{ gap: "var(--pstdio-space-lg)", fontWeight: 400 }}>
+      <p style={{ color: "var(--ui-muted-foreground)" }}>{kilnFrameRate} fps</p>
+      <p style={{ fontVariantNumeric: "tabular-nums", minWidth: "calc(var(--ui-spacing) * 10)" }}>{timecode}</p>
+    </div>
+  </div>
+);
 
 export const KilnTimeline = (props: { workbench: WorkbenchCore }) => {
   const { workbench } = props;
@@ -68,82 +100,110 @@ export const KilnTimeline = (props: { workbench: WorkbenchCore }) => {
   const timecode = `${String(Math.floor((state.frame - 1) / kilnFrameRate)).padStart(2, "0")}:${String((state.frame - 1) % kilnFrameRate).padStart(2, "0")}`;
 
   return (
-    <Stack h="full" gap="0" bg="bg.panel" overflow="hidden">
-      <HStack px="md" h="10" flexShrink={0} borderBottomWidth="1px" borderColor="border.subtle" justify="space-between">
-        <HStack gap="sm">
-          <WorkbenchIcon name="Clapperboard" size={14} />
-          <Text textStyle="paragraph/XS/semibold">Animation</Text>
-          <Text color="fg.muted" textStyle="paragraph/XS/regular">
-            5s loop
-          </Text>
-        </HStack>
-        <KilnPlayback />
-        <HStack gap="sm" textStyle="paragraph/XS/regular">
-          <Text color="fg.muted">{kilnFrameRate} fps</Text>
-          <Text fontVariantNumeric="tabular-nums" minW="10">
-            {timecode}
-          </Text>
-        </HStack>
-      </HStack>
-      <HStack flex="1" minH="0" gap="0" align="stretch">
-        <Stack w="44" flexShrink={0} gap="0" borderRightWidth="1px" borderColor="border.subtle">
-          <HStack h="8" flexShrink={0} px="md" borderBottomWidth="1px" borderColor="border.subtle">
-            <Text color="fg.muted" textStyle="label/XS">
+    <div
+      className="dashboard-stack"
+      style={{ gap: 0, height: "100%", backgroundColor: "var(--pstdio-editor-background)", overflow: "hidden" }}
+    >
+      <TimelineHeader timecode={timecode} />
+      <div style={{ display: "flex", alignItems: "stretch", gap: 0, flex: "1", minHeight: 0 }}>
+        <div
+          className="dashboard-stack"
+          style={{
+            gap: 0,
+            width: "calc(var(--ui-spacing) * 44)",
+            flexShrink: "0",
+            borderRightWidth: "1px",
+            borderRightStyle: "solid",
+            borderColor: "var(--pstdio-border-subtle)",
+          }}
+        >
+          <div
+            className="dashboard-row"
+            style={{
+              gap: "var(--ui-spacing)",
+              height: "calc(var(--ui-spacing) * 8)",
+              flexShrink: "0",
+              paddingInline: "var(--pstdio-space-xl)",
+              borderBottomWidth: "1px",
+              borderBottomStyle: "solid",
+              borderColor: "var(--pstdio-border-subtle)",
+            }}
+          >
+            <p className="dashboard-label-caption" style={{ color: "var(--ui-muted-foreground)" }}>
               OBJECT / CHANNEL
-            </Text>
-          </HStack>
+            </p>
+          </div>
           {kilnTracks.map((track) => {
             const object = kilnObjects.find((item) => item.id === track.objectId)!;
             return (
-              <Button
+              <SdkButton
                 key={object.id}
-                h="9"
-                flexShrink={0}
-                borderRadius="0"
-                size="xs"
-                variant={selectedId === object.id ? "subtle" : "ghost"}
-                justifyContent="flex-start"
-                px="md"
+                data-size="xs"
+                data-variant={selectedId === object.id ? "subtle" : "ghost"}
                 aria-label={`Select ${object.name} animation`}
                 aria-pressed={selectedId === object.id}
                 onClick={() => workbench.pageLocations.updateParams({ selection: object.id })}
+                style={{
+                  height: "calc(var(--ui-spacing) * 9)",
+                  flexShrink: "0",
+                  borderRadius: "0",
+                  justifyContent: "flex-start",
+                  paddingInline: "var(--pstdio-space-xl)",
+                }}
               >
-                <WorkbenchIcon name={object.icon} color={`${object.tint}.300`} size={13} />
-                <Text>{object.name}</Text>
-                <Text ms="auto" color="fg.muted" textStyle="paragraph/XS/regular">
+                <WorkbenchIcon name={object.icon} color={`var(--pstdio-swatch-${object.tint})`} size={13} />
+                <p>{object.name}</p>
+                <p
+                  className="dashboard-text-caption"
+                  style={{ marginInlineStart: "auto", color: "var(--ui-muted-foreground)", fontWeight: 400 }}
+                >
                   {track.label}
-                </Text>
-              </Button>
+                </p>
+              </SdkButton>
             );
           })}
-        </Stack>
-        <Box flex="1" minW="0" px="md" overflow="hidden">
-          <Box position="relative" h="full">
+        </div>
+        <div style={{ flex: "1", minWidth: 0, paddingInline: "var(--pstdio-space-xl)", overflow: "hidden" }}>
+          <div style={{ position: "relative", height: "100%" }}>
             {ticks.map((tick) => (
-              <Box
+              <div
                 key={tick}
-                position="absolute"
-                top="0"
-                bottom="0"
-                left={framePosition(tick)}
-                borderLeftWidth="1px"
-                borderColor="border.subtle"
-                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  left: framePosition(tick),
+                  borderLeftWidth: "1px",
+                  borderLeftStyle: "solid",
+                  borderColor: "var(--pstdio-border-subtle)",
+                  pointerEvents: "none",
+                }}
               />
             ))}
-            <Box position="relative" h="8" borderBottomWidth="1px" borderColor="border.subtle">
+            <div
+              style={{
+                position: "relative",
+                height: "calc(var(--ui-spacing) * 8)",
+                borderBottomWidth: "1px",
+                borderBottomStyle: "solid",
+                borderColor: "var(--pstdio-border-subtle)",
+              }}
+            >
               {ticks.map((tick) => (
-                <Text
+                <p
                   key={tick}
-                  position="absolute"
-                  top="xs"
-                  left={framePosition(tick)}
-                  transform="translateX(-50%)"
-                  textStyle="paragraph/XS/regular"
-                  color="fg.muted"
+                  className="dashboard-text-caption"
+                  style={{
+                    position: "absolute",
+                    top: "var(--pstdio-space-md)",
+                    left: framePosition(tick),
+                    transform: "translateX(-50%)",
+                    fontWeight: 400,
+                    color: "var(--ui-muted-foreground)",
+                  }}
                 >
                   {tick}
-                </Text>
+                </p>
               ))}
               <Input
                 aria-label="Animation frame"
@@ -160,27 +220,32 @@ export const KilnTimeline = (props: { workbench: WorkbenchCore }) => {
                 cursor="ew-resize"
                 _focusVisible={{ opacity: "0.25" }}
               />
-            </Box>
+            </div>
             {kilnTracks.map((track) => {
               const object = kilnObjects.find((item) => item.id === track.objectId)!;
               const active = selectedId === object.id;
               return (
-                <Box
+                <div
                   key={object.id}
-                  position="relative"
-                  h="9"
-                  bg={active ? "bg.active" : undefined}
-                  borderBottomWidth="1px"
-                  borderColor="border.subtle"
+                  style={{
+                    position: "relative",
+                    height: "calc(var(--ui-spacing) * 9)",
+                    backgroundColor: active ? "var(--pstdio-surface-selected)" : undefined,
+                    borderBottomWidth: "1px",
+                    borderBottomStyle: "solid",
+                    borderColor: "var(--pstdio-border-subtle)",
+                  }}
                 >
-                  <Box
-                    position="absolute"
-                    top="50%"
-                    insetStart="0"
-                    insetEnd="0"
-                    h="1"
-                    bg={`${object.tint}.300`}
-                    opacity="0.18"
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: "50%",
+                      insetInlineStart: 0,
+                      insetInlineEnd: 0,
+                      height: "calc(var(--ui-spacing) * 1)",
+                      backgroundColor: `color-mix(in srgb, var(--pstdio-swatch-${object.tint}) 65%, white)`,
+                      opacity: "0.18",
+                    }}
                   />
                   {track.keys.map((key) => (
                     <chakra.button
@@ -204,17 +269,20 @@ export const KilnTimeline = (props: { workbench: WorkbenchCore }) => {
                       }}
                     />
                   ))}
-                </Box>
+                </div>
               );
             })}
-            <Box
-              position="absolute"
-              top="0"
-              bottom="0"
-              left={framePosition(state.frame)}
-              borderLeftWidth="1px"
-              borderColor="border.accent"
-              pointerEvents="none"
+            <div
+              style={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                left: framePosition(state.frame),
+                borderLeftWidth: "1px",
+                borderLeftStyle: "solid",
+                borderColor: "var(--ui-ring)",
+                pointerEvents: "none",
+              }}
             >
               <Box
                 transform="translateX(-50%)"
@@ -229,25 +297,30 @@ export const KilnTimeline = (props: { workbench: WorkbenchCore }) => {
               >
                 {state.frame}
               </Box>
-            </Box>
-          </Box>
-        </Box>
-      </HStack>
-      <HStack
-        h="6"
-        px="md"
-        justify="space-between"
-        borderTopWidth="1px"
-        borderColor="border.subtle"
-        textStyle="paragraph/XS/regular"
-        color="fg.muted"
-        flexShrink={0}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div
+        className="dashboard-row dashboard-text-caption"
+        style={{
+          gap: "var(--ui-spacing)",
+          height: "calc(var(--ui-spacing) * 6)",
+          paddingInline: "var(--pstdio-space-xl)",
+          justifyContent: "space-between",
+          borderTopWidth: "1px",
+          borderTopStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          fontWeight: 400,
+          color: "var(--ui-muted-foreground)",
+          flexShrink: "0",
+        }}
       >
-        <Text>2 animated objects · 10 keyframes</Text>
-        <Text>
+        <p>2 animated objects · 10 keyframes</p>
+        <p>
           Frame {state.frame} / {kilnFrameCount}
-        </Text>
-      </HStack>
-    </Stack>
+        </p>
+      </div>
+    </div>
   );
 };

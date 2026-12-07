@@ -1,5 +1,5 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { type ComponentProps, useRef, useState } from "react";
 import type { Command, RegisteredCommand } from "../../model";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
@@ -88,14 +88,21 @@ const CommandParameterExample = (props: ComponentProps<typeof CommandParamsDialo
   const { onClose, request } = props;
   const [open, setOpen] = useState(false);
   return (
-    <Stack align="flex-start" gap="sm" p="lg">
-      <Stack gap="xs">
-        <Text textStyle="heading/S/semibold">{request?.label}</Text>
-        <Text color="fg.muted">The workbench builds the form from the command's parameter schema.</Text>
-      </Stack>
-      <Button size="sm" onClick={() => setOpen(true)}>
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-lg)", alignItems: "flex-start", padding: "var(--pstdio-space-2xl)" }}
+    >
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+        <p className="dashboard-label-subtitle" style={{ fontWeight: 600 }}>
+          {request?.label}
+        </p>
+        <p style={{ color: "var(--ui-muted-foreground)" }}>
+          The workbench builds the form from the command's parameter schema.
+        </p>
+      </div>
+      <SdkButton data-size="sm" onClick={() => setOpen(true)}>
         Open parameter form
-      </Button>
+      </SdkButton>
       <CommandParamsDialog
         {...props}
         request={open ? request : null}
@@ -104,7 +111,7 @@ const CommandParameterExample = (props: ComponentProps<typeof CommandParamsDialo
           onClose();
         }}
       />
-    </Stack>
+    </div>
   );
 };
 const meta = {
@@ -119,9 +126,9 @@ const meta = {
   decorators: [
     (Story) => (
       <WorkbenchThemeProvider>
-        <Box minH="180px">
+        <div style={{ minHeight: "180px" }}>
           <Story />
-        </Box>
+        </div>
       </WorkbenchThemeProvider>
     ),
   ],
@@ -273,17 +280,17 @@ export const RenameNoteWithPendingSave: Story = {
     const [pending, setPending] = useState(false);
     const finish = useRef<(() => void) | undefined>(undefined);
     return (
-      <Stack gap="sm" p="md">
-        <Text>{title}</Text>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-xl)" }}>
+        <p>{title}</p>
         {pending ? (
-          <Button
+          <SdkButton
             onClick={() => {
               finish.current?.();
               setPending(false);
             }}
           >
             Confirm save
-          </Button>
+          </SdkButton>
         ) : null}
         <CommandParameterExample
           {...args}
@@ -303,7 +310,7 @@ export const RenameNoteWithPendingSave: Story = {
             });
           }}
         />
-      </Stack>
+      </div>
     );
   },
 };

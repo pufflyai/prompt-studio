@@ -1,5 +1,5 @@
-import { Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { createWorkbench } from "../../model";
@@ -22,7 +22,7 @@ const SidePanelStory = (props: SidePanelStoryProps) => {
       title: "Canvas",
       body: {
         kind: "react",
-        render: () => <Text p="md">Open the Side Panel to edit the object name.</Text>,
+        render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Open the Side Panel to edit the object name.</p>,
       },
     });
     instance.views.registerView({
@@ -31,10 +31,10 @@ const SidePanelStory = (props: SidePanelStoryProps) => {
       body: {
         kind: "react",
         render: () => (
-          <Stack p="md" gap="sm">
-            <Text>Object name</Text>
-            <Input aria-label="Object name" defaultValue="Clay Study" />
-          </Stack>
+          <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-xl)" }}>
+            <p>Object name</p>
+            <SdkInput aria-label="Object name" defaultValue="Clay Study" />
+          </div>
         ),
       },
     });

@@ -1,5 +1,5 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, getWorkbenchRenderers } from "../model";
 import { WorkbenchThemeProvider } from "../shell/theme/workbench-theme-provider";
@@ -28,10 +28,10 @@ const ControlsRebinding = () => {
   });
   const [id, setId] = useState("first");
   return (
-    <Stack gap="md">
-      <Button onClick={() => setId("second")}>Select second resource</Button>
-      <Button onClick={() => fixture.pending.resolve()}>Finish loading</Button>
-      <Box height="sm">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+      <SdkButton onClick={() => setId("second")}>Select second resource</SdkButton>
+      <SdkButton onClick={() => fixture.pending.resolve()}>Finish loading</SdkButton>
+      <div style={{ height: "var(--pstdio-space-lg)" }}>
         <WorkbenchControlsView
           workbench={fixture.workbench}
           contribution={fixture.contribution}
@@ -42,8 +42,8 @@ const ControlsRebinding = () => {
             resource: { type: "document", id },
           }}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 const FileContributionReplacement = () => {
@@ -68,13 +68,13 @@ const FileContributionReplacement = () => {
   });
   const [contribution, setContribution] = useState(fixture.contribution);
   return (
-    <Stack gap="md">
-      <Button onClick={() => setContribution(fixture.register("New contribution"))}>Replace contribution</Button>
-      <Button onClick={() => fixture.renderers.refreshFileRenderer("file")}>Refresh file</Button>
-      <Box height="sm">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+      <SdkButton onClick={() => setContribution(fixture.register("New contribution"))}>Replace contribution</SdkButton>
+      <SdkButton onClick={() => fixture.renderers.refreshFileRenderer("file")}>Refresh file</SdkButton>
+      <div style={{ height: "var(--pstdio-space-lg)" }}>
         <WorkbenchFileRendererView workbench={fixture.workbench} contribution={contribution} />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 const KanbanViewRefresh = () => {
@@ -98,16 +98,16 @@ const KanbanViewRefresh = () => {
     return { workbench, pending, contribution: renderers.getKanbanRenderer("refresh-board")! };
   });
   return (
-    <Stack gap="md">
-      <Button onClick={() => fixture.pending.resolve()}>Finish loading</Button>
-      <Box height="md">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+      <SdkButton onClick={() => fixture.pending.resolve()}>Finish loading</SdkButton>
+      <div style={{ height: "var(--pstdio-space-xl)" }}>
         <WorkbenchKanbanView
           workbench={fixture.workbench}
           contribution={fixture.contribution}
           placement={{ instanceId: "refresh-board", panelId: "refresh-board", closable: false }}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 const meta = {

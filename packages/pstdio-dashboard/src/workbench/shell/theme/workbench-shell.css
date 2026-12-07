@@ -1,4 +1,9 @@
+@import "@ui-sdk/core/web.css";
+@import "@pstdio/ui-core/fonts.css";
+@import "@pstdio/ui-core/base.css";
+@import "./dashboard-primitives.css";
 @import "../header/header.css";
+@import "../workbench/status-bar.css";
 
 .workbench-theme-scope {
   height: 100%;
@@ -192,4 +197,17 @@
   padding: var(--pstdio-space-xs) var(--pstdio-space-sm);
   border-bottom: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
   background: var(--ui-background);
+}
+
+.workbench-region-tabs [data-tab-close] {
+  flex: none;
+  width: var(--pstdio-icon-size);
+  min-width: 0;
+  padding: 0;
+  margin-inline-end: calc(-1 * var(--ui-spacing));
+  color: var(--ui-muted-foreground);
+}
+.workbench-region-tabs [data-slot="tabs-tab"]:not(:hover, :focus-within) [data-tab-close]:not([data-active]) {
+  opacity: 0;
+  pointer-events: none;
 }

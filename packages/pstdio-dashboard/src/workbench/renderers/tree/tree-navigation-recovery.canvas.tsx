@@ -1,5 +1,5 @@
-import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createWorkbench } from "../../model";
@@ -33,10 +33,10 @@ const createFixture = (initialFailure: boolean) => {
     body: {
       kind: "react",
       render: () => (
-        <Stack p="md" gap="md">
-          <Button onClick={() => refresh(true)}>Fail refresh</Button>
-          <Button onClick={() => refresh(false)}>Restore navigation</Button>
-        </Stack>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}>
+          <SdkButton onClick={() => refresh(true)}>Fail refresh</SdkButton>
+          <SdkButton onClick={() => refresh(false)}>Restore navigation</SdkButton>
+        </div>
       ),
     },
   });

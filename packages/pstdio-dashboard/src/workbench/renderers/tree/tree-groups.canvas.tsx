@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { HostStorageProvider } from "@pstdio/ui";
 import { useState } from "react";
@@ -63,10 +62,10 @@ const TreeGroups = (props: { counts?: boolean; chrome?: boolean }) => {
       body: {
         kind: "react",
         render: () => (
-          <Text p="md">
+          <p style={{ padding: "var(--pstdio-space-xl)" }}>
             Right-click the Sidenav to create a group for this navigation level. Drag rows into its header. Use the
             group menu to rename or remove it.
-          </Text>
+          </p>
         ),
       },
     });

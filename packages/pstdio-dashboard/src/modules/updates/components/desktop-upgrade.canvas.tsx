@@ -1,5 +1,6 @@
-import { Box, Button, Flex, Text } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useState } from "react";
+import { BusyButton } from "../../../shared/components/busy-button";
 import { createWorkbench } from "../../../workbench/model";
 import { Workbench } from "../../../workbench/shell/workbench/workbench";
 import { createDesktopUpgrade, DesktopUpgradeConfirmation } from "../desktop-upgrade";
@@ -23,30 +24,33 @@ export const UpgradeEntryPoints = () => {
   }, [state, upgrade]);
 
   return (
-    <Box h="full" minH="xs">
+    <div style={{ height: "100%", minHeight: "var(--pstdio-space-md)" }}>
       <DesktopUpgradeConfirmation workbench={workbench} upgrade={upgrade} />
       <Workbench
         workbench={workbench}
         titleBar={
-          <Flex as="header" p="sm" gap="sm" align="center">
-            <Button
-              size="sm"
-              variant="ghost"
-              loading={state === "downloading"}
-              loadingText="Downloading update…"
+          <header
+            className="dashboard-row"
+            style={{ padding: "var(--pstdio-space-lg)", gap: "var(--pstdio-space-lg)" }}
+          >
+            <BusyButton
               onClick={() => {
                 if (state === "current") setState("downloading");
               }}
+              data-size="sm"
+              data-variant="ghost"
+              busy={state === "downloading"}
+              busyLabel="Downloading update…"
             >
               Check for Updates…
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setState("downloading")}>
+            </BusyButton>
+            <SdkButton data-size="sm" data-variant="outline" onClick={() => setState("downloading")}>
               Simulate automatic check
-            </Button>
-            <Text>{state === "installed" ? "Prompt Studio 0.49.0 is running" : "Prompt Studio 0.48.0 is running"}</Text>
-          </Flex>
+            </SdkButton>
+            <p>{state === "installed" ? "Prompt Studio 0.49.0 is running" : "Prompt Studio 0.48.0 is running"}</p>
+          </header>
         }
       />
-    </Box>
+    </div>
   );
 };

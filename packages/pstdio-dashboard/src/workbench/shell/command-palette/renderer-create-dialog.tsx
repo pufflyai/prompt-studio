@@ -1,7 +1,8 @@
-import { CloseButton } from "@chakra-ui/react";
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { ScopedDialog as Dialog, LoadingState } from "@pstdio/ui";
 import { KanbanRendererCreateDialog } from "@pstdio/ui/kanban-renderer";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { RegisteredKanbanRendererContribution, ResourceRef, WorkbenchCore } from "../../model";
 import { workbenchPageLocationsEqual } from "../../model/controllers/page-location/page-location-normalization";
@@ -102,7 +103,9 @@ export const RendererCreateDialog = (props: RendererCreateDialogProps) => {
           <Dialog.Header>
             <Dialog.Title>{contribution.createRow!.title}</Dialog.Title>
             <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" />
+              <SdkButton data-variant="ghost" data-size="xs" aria-label="Close">
+                <X aria-hidden="true" size={14} />
+              </SdkButton>
             </Dialog.CloseTrigger>
           </Dialog.Header>
           <Dialog.Body>

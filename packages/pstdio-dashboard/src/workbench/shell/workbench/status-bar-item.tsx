@@ -1,4 +1,3 @@
-import { Box, useSlotRecipe } from "@chakra-ui/react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ScopedPopover as Popover, ResourceContextMenu } from "@pstdio/ui";
 import { useEffect, useState } from "react";
@@ -20,7 +19,6 @@ interface StatusBarItemProps {
 
 export const StatusBarItem = (props: StatusBarItemProps) => {
   const { workbench, placement, items, visible, left, previewLeft, activeId } = props;
-  const styles = useSlotRecipe({ key: "statusBar" })();
   const id = placement.widgetId;
   const item = items.find((entry) => entry.id === id);
   const sortable = Boolean(item);
@@ -41,8 +39,9 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
     surface.contains(target) &&
     (Boolean(popoverId) || !target.closest("button,input,select,textarea,a,[contenteditable=true],[role=button]"));
   const view = <WorkbenchWidgetHost workbench={workbench} region="status" placement={placement} visible={shown} />;
+  const StatusWidget = popoverId ? "div" : "section";
   const surface = (
-    <Box
+    <StatusWidget
       ref={(node: HTMLDivElement | null) => {
         drag.setNodeRef(node);
         target.setNodeRef(node);
@@ -73,14 +72,14 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
       data-status-bar-slot={item?.slot}
       data-sortable={sortable || undefined}
       data-dragging={isDragging || undefined}
-      css={styles.item}
-      display={item ? "flex" : "none"}
       inert={!item}
-      left={`${left}px`}
-      // dnd-kit measures the original hit areas while the neighbors make room visually.
-      transform={previewLeft !== undefined && previewLeft !== left ? `translateX(${previewLeft - left}px)` : undefined}
-      pointerEvents="auto"
-      touchAction={sortable ? "pan-y" : undefined}
+      style={{
+        display: item ? "flex" : "none",
+        left,
+        transform:
+          previewLeft !== undefined && previewLeft !== left ? `translateX(${previewLeft - left}px)` : undefined,
+        touchAction: sortable ? "pan-y" : undefined,
+      }}
       onKeyDown={(event) => {
         if (!sortable || !item || !event.altKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
         event.preventDefault();
@@ -98,14 +97,14 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
     >
       <ViewActivityContext value={shown}>
         {popoverId ? (
-          <Box display="flex" pointerEvents="none" inert>
+          <div inert style={{ display: "flex", pointerEvents: "none" }}>
             {view}
-          </Box>
+          </div>
         ) : (
           view
         )}
       </ViewActivityContext>
-    </Box>
+    </StatusWidget>
   );
   const trigger = (
     <ResourceContextMenu

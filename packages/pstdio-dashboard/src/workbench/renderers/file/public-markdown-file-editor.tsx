@@ -1,4 +1,4 @@
-import { Flex, Text } from "@chakra-ui/react";
+import { Flex } from "@chakra-ui/react";
 import { LazyMarkdownEditor, preloadMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
@@ -40,8 +40,8 @@ export const PublicMarkdownFileEditor = (props: PublicMarkdownFileEditorProps) =
         }))
       : [];
   return (
-    <Flex direction="column" h="full" minH="0" bg="bg">
-      <Flex flex="1" minH="0">
+    <div className="dashboard-stack" style={{ height: "100%", minHeight: 0, backgroundColor: "var(--ui-background)" }}>
+      <div style={{ display: "flex", flex: "1", minHeight: 0 }}>
         {session && state ? (
           <LazyMarkdownEditor
             collaboration={{
@@ -62,7 +62,7 @@ export const PublicMarkdownFileEditor = (props: PublicMarkdownFileEditorProps) =
         ) : (
           !error && <FileRendererLoading />
         )}
-      </Flex>
+      </div>
       {errorNotice}
       {error && (
         <FileRendererErrorNotice
@@ -74,11 +74,11 @@ export const PublicMarkdownFileEditor = (props: PublicMarkdownFileEditorProps) =
       )}
       {state && !state.editable && !error && (
         <Flex flex="none" layerStyle="documentNotice">
-          <Text color="fg.muted" textStyle="label/S/regular">
+          <p className="dashboard-label-small" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
             This document is read only.
-          </Text>
+          </p>
         </Flex>
       )}
-    </Flex>
+    </div>
   );
 };

@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { useThemePreference } from "@pstdio/ui";
 import { ParamEditorRow, type SelectionParam } from "@pstdio/ui/param-editor";
 import { useEffect, useState } from "react";
@@ -37,7 +36,7 @@ export const AppearanceSettingsPanel = (props: { workbench: WorkbenchCore }) => 
   };
 
   return (
-    <Stack gap="0">
+    <div className="dashboard-stack" style={{ gap: 0 }}>
       <DashboardLanguageSetting workbench={workbench} />
       <ParamEditorRow
         fullWidth
@@ -61,6 +60,6 @@ export const AppearanceSettingsPanel = (props: { workbench: WorkbenchCore }) => 
           workbench.preferences.setValue(openRelatedResourcesPreference, value, { scope: "user" });
         }}
       />
-    </Stack>
+    </div>
   );
 };

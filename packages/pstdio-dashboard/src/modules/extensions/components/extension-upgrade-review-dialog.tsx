@@ -1,6 +1,9 @@
-import { Button, CloseButton, Dialog, Field, Portal, Stack, Text, Textarea } from "@chakra-ui/react";
+import { Dialog, Field, Portal } from "@chakra-ui/react";
 import { PstdioApiError } from "@pstdio/sdk/client";
 import { AlertMessage } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Textarea as SdkTextarea } from "@ui-sdk/react/textarea";
+import { X } from "lucide-react";
 import {
   type ExtensionUpgradeReview,
   type ProjectExtensionInstance,
@@ -10,6 +13,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 import { useApplyExtensionUpgradeReview } from "@/shared/extensions/use-project-extensions";
+import { BusyButton } from "../../../shared/components/busy-button";
 import { useUpgradeAgentReply } from "./use-upgrade-agent-reply";
 
 export type ReviewTarget = {
@@ -37,18 +41,18 @@ const AgentReplyStatus = ({
 }) => {
   const { t } = useTranslation("projects", { keyPrefix: "projectSettings.extensionsPanel.upgradeReview" });
   if (reply.data?.state === "working")
-    return <Text role="status">{t("agentWorking", "The agent is working on this upgrade.")}</Text>;
+    return <p role="status">{t("agentWorking", "The agent is working on this upgrade.")}</p>;
   if (stale) return null;
   if (ready && reply.data?.state === "ready")
-    return <Text role="status">{t("agentReady", "The agent prepared a resolution.")}</Text>;
+    return <p role="status">{t("agentReady", "The agent prepared a resolution.")}</p>;
   if (reply.isError || (reply.data && reply.data.state !== "none"))
     return (
-      <Text role="status">
+      <p role="status">
         {t(
           "agentIncomplete",
           "There is no complete resolution for this comparison. Start another session to continue.",
         )}
-      </Text>
+      </p>
     );
   return null;
 };
@@ -57,19 +61,19 @@ const ReviewSummary = ({ review, stale }: { review: ExtensionUpgradeReview; stal
   const { t } = useTranslation("projects", { keyPrefix: "projectSettings.extensionsPanel.upgradeReview" });
   return (
     <>
-      <Text>
+      <p>
         {t("summary", "Incoming version {{version}}. Your extension stays active until you apply.", {
           version: review.incomingVersion,
         })}
-      </Text>
+      </p>
       {review.separateLocalProvider && (
-        <Text>
+        <p>
           {t("localProviderPath", "This project uses the local copy at {{path}}.", {
             path: review.localPath,
           })}
-        </Text>
+        </p>
       )}
-      {!review.hasOriginal && <Text>{t("unknownOriginal", "Original release unavailable")}</Text>}
+      {!review.hasOriginal && <p>{t("unknownOriginal", "Original release unavailable")}</p>}
       {stale && (
         <AlertMessage status="warning" title={t("sourceChanged", "The extension source changed during this review")}>
           {t("agentRefresh", "A new session will use the latest files.")}
@@ -225,28 +229,28 @@ export const ExtensionUpgradeReviewDialog = ({ projectId, target, onClose, onApp
                 {t("title", "Review {{name}} upgrade", { name: target.extension.displayName })}
               </Dialog.Title>
               <Dialog.CloseTrigger asChild>
-                <CloseButton size="sm" aria-label={t("close", "Close review")} disabled={busy} />
+                <SdkButton aria-label={t("close", "Close review")} disabled={busy} data-variant="ghost" data-size="xs">
+                  <X aria-hidden="true" size={14} />
+                </SdkButton>
               </Dialog.CloseTrigger>
             </Dialog.Header>
             <Dialog.Body>
-              <Stack gap="sm">
+              <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
                 {error && (
                   <AlertMessage status="error" title={t("error", "Upgrade review")}>
                     {error}
                   </AlertMessage>
                 )}
                 {!review && (
-                  <Text>{t("currentStaysActive", "Your extension stays active until you apply the upgrade.")}</Text>
+                  <p>{t("currentStaysActive", "Your extension stays active until you apply the upgrade.")}</p>
                 )}
                 {review && <ReviewSummary review={review} stale={stale} />}
                 {localEdits && <AgentReplyStatus ready={ready} stale={stale} reply={reply} />}
-                {noComposer && (
-                  <Text>{t("agentUnavailable", "The session composer is unavailable in this project.")}</Text>
-                )}
+                {noComposer && <p>{t("agentUnavailable", "The session composer is unavailable in this project.")}</p>}
                 {showAgentAction && !working && (
                   <Field.Root>
                     <Field.Label>{t("agentInstructions", "Additional instructions (optional)")}</Field.Label>
-                    <Textarea
+                    <SdkTextarea
                       rows={3}
                       value={instructions}
                       maxLength={4000}
@@ -255,33 +259,33 @@ export const ExtensionUpgradeReviewDialog = ({ projectId, target, onClose, onApp
                     />
                   </Field.Root>
                 )}
-              </Stack>
+              </div>
             </Dialog.Body>
             <Dialog.Footer flexWrap="wrap">
-              <Button variant="outline" loading={keeping} disabled={busy} onClick={() => void keepCurrent()}>
+              <BusyButton disabled={busy} onClick={() => void keepCurrent()} data-variant="outline" busy={keeping}>
                 {t("keepMyVersion", "Keep my version")}
-              </Button>
-              <Button
-                variant="outline"
+              </BusyButton>
+              <BusyButton
                 disabled={!review || busy}
-                loading={submitting}
                 onClick={() => void submit(true)}
+                data-variant="outline"
+                busy={submitting}
               >
                 {t("useTheirVersion", "Use their version")}
-              </Button>
+              </BusyButton>
               {canApplyMerge && (
-                <Button loading={submitting} disabled={busy || working} onClick={() => void submit()}>
+                <BusyButton disabled={busy || working} onClick={() => void submit()} busy={submitting}>
                   {t("apply", "Apply upgrade")}
-                </Button>
+                </BusyButton>
               )}
               {showAgentAction && (
-                <Button
-                  loading={starting}
+                <BusyButton
                   disabled={busy || working || (!review && Boolean(error))}
                   onClick={() => void startAgent()}
+                  busy={starting}
                 >
                   {t("askAgentAction", "Ask agent")}
-                </Button>
+                </BusyButton>
               )}
             </Dialog.Footer>
           </Dialog.Content>

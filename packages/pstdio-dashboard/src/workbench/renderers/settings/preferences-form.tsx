@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage, SettingsActions } from "@pstdio/ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useContext, useState } from "react";
@@ -66,7 +65,7 @@ const PreferenceFormBody = ({
   };
   useSettingsChanges(mode === "apply" || dirty || draft.saving ? changes : undefined);
   return (
-    <Stack gap="md" position="relative">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", position: "relative" }}>
       <ParamEditor
         changeDelay={0}
         key={formKey}
@@ -84,7 +83,7 @@ const PreferenceFormBody = ({
         </ActionErrorSlot>
       ) : null}
       {!settingsPage && (mode === "apply" || fieldErrors.length > 0) ? <SettingsActions {...changes} /> : null}
-    </Stack>
+    </div>
   );
 };
 

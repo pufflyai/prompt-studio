@@ -1,4 +1,3 @@
-import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { HostStorageProvider } from "@pstdio/ui";
 import { ChatPanel } from "@pstdio/ui/chat-ui";
@@ -14,9 +13,9 @@ const SessionComposer = () => {
   const [sent, setSent] = useState("");
   return (
     <>
-      <Text role="status" aria-label="Submitted follow-up">
+      <p role="status" aria-label="Submitted follow-up">
         {sent}
-      </Text>
+      </p>
       <ChatPanel
         messages={[]}
         emptyStateTitle="Review session"
@@ -80,9 +79,9 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
           composer ? (
             <SessionComposer />
           ) : (
-            <Text p="md" data-testid="session-content">
+            <p data-testid="session-content" style={{ padding: "var(--pstdio-space-xl)" }}>
               {input.instance.resource?.label ?? "Choose a session"}
-            </Text>
+            </p>
           ),
       },
     });
@@ -152,7 +151,7 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
     w.views.registerView({
       id: "tickets",
       title: "Tickets",
-      body: { kind: "react", render: () => <Text p="md">Ticket collection</Text> },
+      body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Ticket collection</p> },
     });
     const ticketsPanel = { kind: "placement" as const, extensionId: "preview", id: "tickets" };
     w.modePlacements.registerPlacement({
@@ -190,7 +189,7 @@ const SessionNavigation = ({ composer = false }: { composer?: boolean }) => {
     w.views.registerView({
       id: "files",
       title: "Files",
-      body: { kind: "react", render: () => <Text p="md">Workspace files</Text> },
+      body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Workspace files</p> },
     });
     w.pages.registerPage({
       id: "files",

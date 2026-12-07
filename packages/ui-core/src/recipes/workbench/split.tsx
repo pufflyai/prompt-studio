@@ -75,6 +75,23 @@ export const WorkbenchSplit = ({
   const index = ahead ? 0 : 1;
   const dockId = useId();
   const tracksSize = Boolean(onSizeChange);
+  const group = useRef<HTMLDivElement>(null);
+  const [startsAhead] = useState(ahead);
+  // React reordering a keyed panel reloads any iframe it contains. Keep the React
+  // slots fixed for pixel docks and move their DOM nodes without detaching them.
+  useLayoutEffect(() => {
+    const root = group.current;
+    if (!tracksSize || !root) return;
+    const dock = root.querySelector<HTMLElement>(":scope > [data-dock-content]");
+    const handle = root.querySelector<HTMLElement>(":scope > [role=separator]");
+    if (!dock || !handle || (root.firstElementChild === dock) === ahead) return;
+    const before = ahead ? root.firstElementChild : null;
+    for (const element of ahead ? [dock, handle] : [handle, dock]) {
+      if (root.moveBefore) root.moveBefore(element, before);
+      else root.insertBefore(element, before);
+    }
+  }, [tracksSize, ahead]);
+  const renderAhead = tracksSize ? startsAhead : ahead;
   const [initialLayout] = useState(() => {
     if (visible) return undefined;
     return ahead ? [0, 100] : [100, 0];
@@ -155,6 +172,7 @@ export const WorkbenchSplit = ({
   );
   return (
     <Resizable
+      ref={group}
       css={split}
       data-pixel-dock={tracksSize || undefined}
       data-dock-boundary={boundary}
@@ -172,13 +190,13 @@ export const WorkbenchSplit = ({
         if (open !== visible) onVisibleChange(open);
       }}
     >
-      {ahead && extra}
-      {ahead && divider}
+      {renderAhead && extra}
+      {renderAhead && divider}
       <ResizablePanel key="primary" minSize={orientation === "vertical" ? "240px" : "320px"}>
         {primary}
       </ResizablePanel>
-      {!ahead && divider}
-      {!ahead && extra}
+      {!renderAhead && divider}
+      {!renderAhead && extra}
     </Resizable>
   );
 };

@@ -52,6 +52,11 @@ export const resolveTheme = (theme: UiCoreTheme = {}, preferredMode?: ThemeMode)
       "--pstdio-tab-selected-foreground": tokens["colors.fg.tab.selected"] ?? tokens["colors.fg"],
       "--pstdio-tab-edge-light": tokens["colors.border.tab.light"] ?? tokens["colors.bg.elevated"],
       "--pstdio-tab-edge-dark": tokens["colors.border.tab.dark"] ?? tokens["colors.border"],
+      "--pstdio-widget-background":
+        tokens["colors.vscode.editorWidget.background"] ??
+        tokens["colors.vscode.panel.background"] ??
+        tokens["colors.bg.panel"] ??
+        tokens["colors.bg"],
       "--pstdio-editor-foreground": tokens["colors.vscode.editor.foreground"] ?? tokens["colors.fg"],
       "--pstdio-editor-background": tokens["colors.vscode.editor.background"] ?? tokens["colors.bg"],
       "--pstdio-sidebar-background": tokens["colors.vscode.sideBar.background"] ?? tokens["colors.bg.subtle"],

@@ -1,5 +1,5 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, type ResourceRef, type WorkbenchCore } from "../../model";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
@@ -28,21 +28,23 @@ const inspectBranch = (workbench: WorkbenchCore, resource: ResourceRef) => {
 const BranchLauncher = (props: { workbench: WorkbenchCore }) => {
   const { workbench } = props;
   return (
-    <Stack gap="md" p="lg">
-      <Text textStyle="heading/M">Branches</Text>
-      <Text color="fg.muted">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-2xl)" }}>
+      <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+        Branches
+      </p>
+      <p style={{ color: "var(--ui-muted-foreground)" }}>
         The inspector declares <code>cardinality: "one"</code>. Opening another branch rebinds the same instance instead
         of adding a tab.
-      </Text>
-      <HStack gap="sm" flexWrap="wrap">
-        <Button size="sm" onClick={() => inspectBranch(workbench, branches.main)}>
+      </p>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
+        <SdkButton data-size="sm" onClick={() => inspectBranch(workbench, branches.main)}>
           Inspect main
-        </Button>
-        <Button size="sm" onClick={() => inspectBranch(workbench, branches.release)}>
+        </SdkButton>
+        <SdkButton data-size="sm" onClick={() => inspectBranch(workbench, branches.release)}>
           Inspect release
-        </Button>
-      </HStack>
-    </Stack>
+        </SdkButton>
+      </div>
+    </div>
   );
 };
 const createResourceRebindWorkbench = () => {
@@ -73,10 +75,12 @@ const createResourceRebindWorkbench = () => {
     body: {
       kind: "react",
       render: ({ instance }) => (
-        <Stack gap="sm" p="lg">
-          <Text textStyle="heading/M">{instance.resource?.label}</Text>
-          <Text color="fg.muted">Bound resource: {resourceKey(instance.resource)}</Text>
-        </Stack>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-2xl)" }}>
+          <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+            {instance.resource?.label}
+          </p>
+          <p style={{ color: "var(--ui-muted-foreground)" }}>Bound resource: {resourceKey(instance.resource)}</p>
+        </div>
       ),
     },
   });
@@ -106,9 +110,18 @@ export const ResourceRebindExample = () => {
   const [workbench] = useState(createResourceRebindWorkbench);
   return (
     <WorkbenchThemeProvider>
-      <Box h="480px" minH="360px" borderWidth="1px" borderColor="border.subtle" overflow="hidden">
+      <div
+        style={{
+          height: "480px",
+          minHeight: "360px",
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          overflow: "hidden",
+        }}
+      >
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

@@ -1,5 +1,5 @@
-import { Box, HStack, Skeleton, Stack } from "@chakra-ui/react";
 import { LoadingState } from "@pstdio/ui";
+import { Skeleton } from "@pstdio/ui-core/components";
 
 // Pages and panels show the animated logo. Workbench chrome keeps its shape with a skeleton,
 // so the action bar, navigation and status bar don't flash a centered loader.
@@ -20,37 +20,74 @@ const Placeholder = (props: { kind: WebviewLoadingKind }) => {
   if (kind === "page") return <LoadingState />;
   if (kind === "icons") {
     return (
-      <Stack flex="1" align="center" gap="sm" paddingY="sm">
+      <div
+        className="dashboard-stack"
+        style={{
+          gap: "var(--pstdio-space-lg)",
+          flex: "1",
+          alignItems: "center",
+          paddingBlock: "var(--pstdio-space-lg)",
+        }}
+      >
         {rowWidths.slice(0, 5).map((width) => (
-          <Skeleton key={width} boxSize="6" borderRadius="xs" />
+          <Skeleton
+            key={width}
+            style={{
+              width: "calc(var(--ui-spacing) * 6)",
+              height: "calc(var(--ui-spacing) * 6)",
+              borderRadius: "var(--ui-radius)",
+            }}
+          />
         ))}
-      </Stack>
+      </div>
     );
   }
   if (kind === "rows") {
     return (
-      <Stack flex="1" gap="sm" padding="sm">
+      <div
+        className="dashboard-stack"
+        style={{ gap: "var(--pstdio-space-lg)", flex: "1", padding: "var(--pstdio-space-lg)" }}
+      >
         {rowWidths.map((width) => (
-          <HStack key={width} gap="xs">
-            <Skeleton boxSize="4" borderRadius="xs" flexShrink={0} />
-            <Skeleton height="3" width={width} borderRadius="xs" />
-          </HStack>
+          <div key={width} className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
+            <Skeleton
+              style={{
+                width: "calc(var(--ui-spacing) * 4)",
+                height: "calc(var(--ui-spacing) * 4)",
+                borderRadius: "var(--ui-radius)",
+                flexShrink: 0,
+              }}
+            />
+            <Skeleton
+              style={{ width: width, height: "calc(var(--ui-spacing) * 3)", borderRadius: "var(--ui-radius)" }}
+            />
+          </div>
         ))}
-      </Stack>
+      </div>
     );
   }
   return (
-    <HStack flex="1" paddingX="2xs">
-      <Skeleton height="3" width="full" minWidth="6" borderRadius="xs" />
-    </HStack>
+    <div
+      className="dashboard-row"
+      style={{ gap: "var(--ui-spacing)", flex: "1", paddingInline: "var(--pstdio-space-xs)" }}
+    >
+      <Skeleton
+        style={{
+          width: "100%",
+          height: "calc(var(--ui-spacing) * 3)",
+          minWidth: "calc(var(--ui-spacing) * 6)",
+          borderRadius: "var(--ui-radius)",
+        }}
+      />
+    </div>
   );
 };
 
 export const WebviewLoading = (props: { kind: WebviewLoadingKind; background: string }) => {
   const { kind, background } = props;
   return (
-    <Box position="absolute" inset="0" display="flex" bg={background} zIndex={1}>
+    <div style={{ position: "absolute", inset: 0, display: "flex", background, zIndex: 1 }}>
       <Placeholder kind={kind} />
-    </Box>
+    </div>
   );
 };

@@ -1,6 +1,6 @@
-import { Button } from "@chakra-ui/react";
 import type { ChatRendererSnapshot, ControlValue } from "@pstdio/sdk/extensions";
 import { AlertMessage } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { AgentInfo } from "pstdio-api-contracts";
 import type { ReactNode } from "react";
 import { openExtensionsPage } from "@/workbench/navigation/page-navigation";
@@ -32,7 +32,7 @@ const NativeHarnessSetup = (props: {
         role="alert"
         status="error"
         title="Could not check harness authentication."
-        endElement={<Button onClick={account.retryAuthentication}>Retry</Button>}
+        endElement={<SdkButton onClick={account.retryAuthentication}>Retry</SdkButton>}
       />
     );
   if (!agentsChecked) return null;

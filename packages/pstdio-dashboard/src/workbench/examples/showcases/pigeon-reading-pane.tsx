@@ -1,4 +1,6 @@
-import { Badge, Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Text } from "@chakra-ui/react";
+import { Badge } from "@pstdio/ui-core/components";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import type { WorkbenchPanelRenderInput } from "../../model";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { pigeonThreads } from "./pigeon-data";
@@ -16,69 +18,85 @@ export const PigeonReadingPane = (props: { input: WorkbenchPanelRenderInput }) =
     input.workbench.pageLocations.updateParams({ selection: null });
   };
   return (
-    <Stack h="full" overflowY="auto" gap="lg" p="lg">
-      <HStack justify="space-between">
-        <HStack>
-          <IconButton
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-2xl)", height: "100%", overflowY: "auto", padding: "var(--pstdio-space-2xl)" }}
+    >
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+          <SdkButton
             aria-label="Back to inbox"
-            size="sm"
-            variant="ghost"
+            data-size="sm"
+            data-variant="ghost"
             onClick={() => input.workbench.pageLocations.updateParams({ selection: null })}
           >
             <WorkbenchIcon name="ArrowLeft" />
-          </IconButton>
-          <IconButton aria-label="Archive thread" size="sm" variant="ghost" onClick={archive}>
+          </SdkButton>
+          <SdkButton aria-label="Archive thread" data-size="sm" data-variant="ghost" onClick={archive}>
             <WorkbenchIcon name="Archive" />
-          </IconButton>
-        </HStack>
-        <HStack>
-          <IconButton aria-label="Previous thread" size="sm" variant="ghost">
+          </SdkButton>
+        </div>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+          <SdkButton aria-label="Previous thread" data-size="sm" data-variant="ghost">
             <WorkbenchIcon name="ChevronLeft" />
-          </IconButton>
-          <IconButton aria-label="Next thread" size="sm" variant="ghost">
+          </SdkButton>
+          <SdkButton aria-label="Next thread" data-size="sm" data-variant="ghost">
             <WorkbenchIcon name="ChevronRight" />
-          </IconButton>
-        </HStack>
-      </HStack>
-      <Stack gap="sm">
-        <HStack align="start">
-          <Text flex="1" textStyle="heading/L/semibold">
+          </SdkButton>
+        </div>
+      </div>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+        <div style={{ display: "flex", alignItems: "start", gap: "var(--ui-spacing)" }}>
+          <p className="dashboard-label-title" style={{ flex: "1", fontWeight: 600 }}>
             {thread.subject}
-          </Text>
-          <Badge colorPalette="blue">Inbox</Badge>
-        </HStack>
-        <HStack>
-          <Box boxSize="10" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
-            <Text textStyle="paragraph/XS/semibold">{initials(thread.sender)}</Text>
-          </Box>
-          <Stack gap="0" flex="1">
-            <Text textStyle="paragraph/S/semibold">{thread.sender}</Text>
-            <Text color="fg.muted" textStyle="paragraph/XS/regular">
+          </p>
+          <Badge tone="primary">Inbox</Badge>
+        </div>
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+          <div
+            style={{
+              width: "calc(var(--ui-spacing) * 10)",
+              height: "calc(var(--ui-spacing) * 10)",
+              borderRadius: "9999px",
+              backgroundColor: "var(--ui-muted)",
+              display: "grid",
+              placeItems: "center",
+            }}
+          >
+            <p className="dashboard-text-caption" style={{ fontWeight: 600 }}>
+              {initials(thread.sender)}
+            </p>
+          </div>
+          <div className="dashboard-stack" style={{ gap: 0, flex: "1" }}>
+            <p className="dashboard-text-small" style={{ fontWeight: 600 }}>
+              {thread.sender}
+            </p>
+            <p className="dashboard-text-caption" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
               to me
-            </Text>
-          </Stack>
-          <Text color="fg.muted" textStyle="paragraph/XS/regular">
+            </p>
+          </div>
+          <p className="dashboard-text-caption" style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}>
             {thread.time}
-          </Text>
-        </HStack>
-      </Stack>
-      <Stack gap="md">
+          </p>
+        </div>
+      </div>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
         {thread.body.map((paragraph) => (
           <Text key={paragraph} textStyle="paragraph/M/regular" lineHeight="tall">
             {paragraph}
           </Text>
         ))}
-      </Stack>
-      <HStack>
-        <Button variant="outline">
+      </div>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+        <SdkButton data-variant="outline">
           <WorkbenchIcon name="Reply" />
           Reply
-        </Button>
-        <Button variant="outline">
+        </SdkButton>
+        <SdkButton data-variant="outline">
           <WorkbenchIcon name="Forward" />
           Forward
-        </Button>
-      </HStack>
-    </Stack>
+        </SdkButton>
+      </div>
+    </div>
   );
 };

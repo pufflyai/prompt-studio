@@ -1,4 +1,4 @@
-import { Box, Button, Code, Stack, Text } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench, type WorkbenchPanelRenderInput } from "../../model";
 import { WorkbenchThemeProvider } from "../../shell/theme/workbench-theme-provider";
@@ -12,26 +12,30 @@ const StaticPlacement = (props: { input: WorkbenchPanelRenderInput }) => {
   const currentKey = input.instance.placementIdentity?.instanceKey ?? "default";
   const [openCount, setOpenCount] = useState(1);
   return (
-    <Stack gap="md" p="lg">
-      <Text textStyle="heading/M">Static placement</Text>
-      <Text color="fg.muted">A static placement has one instance. Opening it again selects that instance.</Text>
-      <Button
-        alignSelf="flex-start"
-        size="sm"
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-2xl)" }}>
+      <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+        Static placement
+      </p>
+      <p style={{ color: "var(--ui-muted-foreground)" }}>
+        A static placement has one instance. Opening it again selects that instance.
+      </p>
+      <SdkButton
+        data-size="sm"
         onClick={() => {
           void openPlacement(input.workbench);
           setOpenCount((count) => count + 1);
         }}
+        style={{ alignSelf: "flex-start" }}
       >
         Open again
-      </Button>
-      <Text>
-        Instance key: <Code>{currentKey}</Code>
-      </Text>
-      <Text>
-        Open calls handled by this one instance: <Code>{openCount}</Code>
-      </Text>
-    </Stack>
+      </SdkButton>
+      <p>
+        Instance key: <code>{currentKey}</code>
+      </p>
+      <p>
+        Open calls handled by this one instance: <code>{openCount}</code>
+      </p>
+    </div>
   );
 };
 const createStaticPlacementWorkbench = () => {
@@ -63,9 +67,18 @@ export const StaticPlacementExample = () => {
   const [workbench] = useState(createStaticPlacementWorkbench);
   return (
     <WorkbenchThemeProvider>
-      <Box h="480px" minH="360px" borderWidth="1px" borderColor="border.subtle" overflow="hidden">
+      <div
+        style={{
+          height: "480px",
+          minHeight: "360px",
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          overflow: "hidden",
+        }}
+      >
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

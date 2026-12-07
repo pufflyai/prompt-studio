@@ -1,4 +1,4 @@
-import { Box, Flex } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import { useDroppable } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -109,24 +109,17 @@ export const WorkbenchPanelDropFrame = (props: WorkbenchPanelDropFrameProps) => 
     ]),
   );
   return (
-    <Flex
+    <div
       data-workbench-panel-drop-frame={region}
-      position="relative"
-      direction="column"
-      flex="1"
-      h="full"
-      minH="0"
-      minW="0"
-      w="full"
+      className="dashboard-stack"
+      style={{ position: "relative", flex: "1", height: "100%", minHeight: 0, minWidth: 0, width: "100%" }}
     >
       {targets.top}
-      <Flex flex="1" minH="0" minW="0">
+      <div style={{ display: "flex", flex: "1", minHeight: 0, minWidth: 0 }}>
         {targets.left}
-        <Flex flex="1" minH="0" minW="0" position="relative">
-          {children}
-        </Flex>
+        <div style={{ display: "flex", flex: "1", minHeight: 0, minWidth: 0, position: "relative" }}>{children}</div>
         {targets.right}
-      </Flex>
+      </div>
       {targets.bottom}
       {region === "activity" && activePanel ? (
         // Keep pointer movement and release in the host, including over Navigation and other iframe views.
@@ -139,6 +132,6 @@ export const WorkbenchPanelDropFrame = (props: WorkbenchPanelDropFrameProps) => 
           zIndex="overlay"
         />
       ) : null}
-    </Flex>
+    </div>
   );
 };

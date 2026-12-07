@@ -1,4 +1,4 @@
-import { Box, Center, Stack, Text } from "@chakra-ui/react";
+import { Center } from "@chakra-ui/react";
 import type { LocalizableString } from "@pstdio/sdk/api";
 import { useUiScope } from "@pstdio/ui";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
@@ -33,16 +33,19 @@ const WebviewLoadError = (props: { detail?: string }) => {
 
   return (
     <Center position="absolute" inset="0" px="md" zIndex={1} bg="bg/80">
-      <Stack gap="xs" maxW="md" textAlign="center">
-        <Text textStyle="paragraph/S/medium" color="fg.error">
+      <div
+        className="dashboard-stack"
+        style={{ gap: "var(--pstdio-space-md)", maxWidth: "var(--pstdio-space-xl)", textAlign: "center" }}
+      >
+        <p className="dashboard-text-small" style={{ fontWeight: 500, color: "var(--pstdio-fg-error)" }}>
           Extension view failed to load.
-        </Text>
+        </p>
         {detail ? (
-          <Text textStyle="paragraph/XS/regular" color="fg.muted">
+          <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
             {detail}
-          </Text>
+          </p>
         ) : null}
-      </Stack>
+      </div>
     </Center>
   );
 };
@@ -60,7 +63,15 @@ export const StaticWebviewSurface = (props: {
   const sandbox = webview.sandbox === "strict" ? "allow-scripts" : "allow-scripts allow-forms allow-popups";
 
   return (
-    <Box position="relative" width="100%" height="100%" minH="0" bg={webviewSurfaceBackground}>
+    <div
+      style={{
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        minHeight: 0,
+        backgroundColor: webviewSurfaceBackground,
+      }}
+    >
       {state === "loading" ? <WebviewLoading kind="page" background={webviewSurfaceBackground} /> : null}
       {state === "error" ? <WebviewLoadError /> : null}
       <iframe
@@ -74,7 +85,7 @@ export const StaticWebviewSurface = (props: {
         onLoad={() => setState("loaded")}
         onError={() => setState("error")}
       />
-    </Box>
+    </div>
   );
 };
 
@@ -103,14 +114,16 @@ export const BridgedWebviewSurface = (props: {
   const diagnostics = createWebviewDiagnostics(view);
 
   return (
-    <Box
-      position="relative"
-      width={props.sizing === "content-width" ? "max-content" : "full"}
-      height={sizesToContentHeight(props.sizing) ? "auto" : "full"}
-      minH="0"
-      bg={webviewSurfaceBackground}
-      display="flex"
-      flexDirection="column"
+    <div
+      style={{
+        position: "relative",
+        width: props.sizing === "content-width" ? "max-content" : "100%",
+        height: sizesToContentHeight(props.sizing) ? "auto" : "100%",
+        minHeight: 0,
+        backgroundColor: webviewSurfaceBackground,
+        display: "flex",
+        flexDirection: "column",
+      }}
     >
       {error ? <WebviewLoadError detail={error} /> : null}
       {!error && !ready ? <WebviewLoading kind={props.loading} background={webviewSurfaceBackground} /> : null}
@@ -140,6 +153,6 @@ export const BridgedWebviewSurface = (props: {
           setError(err.message);
         }}
       />
-    </Box>
+    </div>
   );
 };

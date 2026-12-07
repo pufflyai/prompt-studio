@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { UiScopeActivity } from "@pstdio/ui";
 import type { WorkbenchCore, WorkbenchRegion } from "../../model";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -19,14 +18,14 @@ export const ModeChromeView = (props: { workbench: WorkbenchCore; viewId?: strin
     viewId ? [{ widgetId: viewId, contributionId: viewId, viewId, closable: false }] : [],
   );
   return (
-    <Box h="full" w="full" minH="0" position="relative" display={viewId ? "block" : "none"}>
+    <div
+      style={{ height: "100%", width: "100%", minHeight: 0, position: "relative", display: viewId ? "block" : "none" }}
+    >
       {placements.map((placement) => (
-        <Box
+        <div
           key={placement.widgetId}
-          position="absolute"
-          inset="0"
-          display={placement.viewId === viewId ? "flex" : "none"}
           inert={placement.viewId !== viewId}
+          style={{ position: "absolute", inset: 0, display: placement.viewId === viewId ? "flex" : "none" }}
         >
           <UiScopeActivity active={placement.viewId === viewId}>
             <WorkbenchWidgetHost
@@ -36,8 +35,8 @@ export const ModeChromeView = (props: { workbench: WorkbenchCore; viewId?: strin
               visible={placement.viewId === viewId}
             />
           </UiScopeActivity>
-        </Box>
+        </div>
       ))}
-    </Box>
+    </div>
   );
 };

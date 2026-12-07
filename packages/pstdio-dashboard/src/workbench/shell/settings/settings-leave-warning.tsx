@@ -1,6 +1,7 @@
-import { Button, Text } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useSyncExternalStore } from "react";
+import { BusyButton } from "../../../shared/components/busy-button";
 import type { WorkbenchCore } from "../../model";
 import { settingsLeaveGuard } from "./settings-leave-guard";
 
@@ -34,23 +35,23 @@ export const SettingsLeaveWarning = (props: { workbench: WorkbenchCore }) => {
               <Dialog.Title>Unsaved changes</Dialog.Title>
             </Dialog.Header>
             <Dialog.Body>
-              <Text>You have unsaved changes to “{warning?.title}”. Save before leaving?</Text>
+              <p>You have unsaved changes to “{warning?.title}”. Save before leaving?</p>
               {warning?.error ? (
-                <Text role="alert" color="fg.error">
+                <p role="alert" style={{ color: "var(--pstdio-fg-error)" }}>
                   {warning.error}
-                </Text>
+                </p>
               ) : null}
             </Dialog.Body>
             <Dialog.Footer flexWrap="wrap">
-              <Button variant="ghost" disabled={warning?.saving} onClick={guard.stay}>
+              <SdkButton data-variant="ghost" disabled={warning?.saving} onClick={guard.stay}>
                 Stay
-              </Button>
-              <Button variant="destructive" disabled={warning?.saving} onClick={() => void guard.leave(false)}>
+              </SdkButton>
+              <SdkButton data-variant="destructive" disabled={warning?.saving} onClick={() => void guard.leave(false)}>
                 Discard changes
-              </Button>
-              <Button variant="primary" loading={warning?.saving} onClick={() => void guard.leave(true)}>
+              </SdkButton>
+              <BusyButton onClick={() => void guard.leave(true)} data-variant="solid" busy={warning?.saving}>
                 Save and leave
-              </Button>
+              </BusyButton>
             </Dialog.Footer>
           </Dialog.Content>
         </Dialog.Positioner>

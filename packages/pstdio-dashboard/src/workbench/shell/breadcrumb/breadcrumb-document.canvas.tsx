@@ -1,5 +1,5 @@
-import { Box, Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench } from "../../model";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
@@ -70,25 +70,25 @@ const DocumentBreadcrumb = () => {
   });
   return (
     <WorkbenchThemeProvider>
-      <Stack align="start">
-        <Stack direction="row" flexWrap="wrap">
-          <Button size="xs" variant="outline" onClick={() => setWidth("60")}>
+      <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", alignItems: "start" }}>
+        <div style={{ display: "flex", flexDirection: "row", gap: "var(--ui-spacing)", flexWrap: "wrap" }}>
+          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("60")}>
             Narrow breadcrumb
-          </Button>
-          <Button size="xs" variant="outline" onClick={() => setWidth("24")}>
+          </SdkButton>
+          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("24")}>
             Narrow to parent
-          </Button>
-          <Button size="xs" variant="outline" onClick={() => setWidth("16")}>
+          </SdkButton>
+          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("16")}>
             Narrow to parent icon
-          </Button>
-          <Button size="xs" variant="outline" onClick={() => setWidth("full")}>
+          </SdkButton>
+          <SdkButton data-size="xs" data-variant="outline" onClick={() => setWidth("full")}>
             Restore breadcrumb width
-          </Button>
-        </Stack>
-        <Box width={width} maxW="full">
+          </SdkButton>
+        </div>
+        <div style={{ width: width, maxWidth: "100%" }}>
           <WorkbenchBreadcrumbView workbench={workbench} />
-        </Box>
-      </Stack>
+        </div>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

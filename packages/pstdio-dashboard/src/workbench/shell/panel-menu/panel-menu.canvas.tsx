@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createWorkbench } from "../../model";
@@ -20,7 +19,7 @@ const createMenuWorkbench = (options: MenuWorkbenchOptions) => {
   workbench.views.registerView({
     id: "document",
     title: "Document",
-    body: { kind: "react", render: () => <Text p="md">Project notes</Text> },
+    body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Project notes</p> },
   });
   for (const side of options.both ? (["left", "right"] as const) : (["right"] as const)) {
     workbench.views.registerView({
@@ -30,15 +29,15 @@ const createMenuWorkbench = (options: MenuWorkbenchOptions) => {
         kind: "react",
         render: () =>
           options.embedded ? (
-            <Box h="full" display="flex" minH="0">
+            <div style={{ height: "100%", display: "flex", minHeight: 0 }}>
               <iframe title="Embedded controls" srcDoc="<button>Copy Link</button>" width="100%" height="100%" />
-            </Box>
+            </div>
           ) : (
-            <Box p="sm">
+            <div style={{ padding: "var(--pstdio-space-lg)" }}>
               {(options.tall ? Array.from({ length: 80 }, (_, line) => line) : [0]).map((line) => (
-                <Text key={line}>Inspector details</Text>
+                <p key={line}>Inspector details</p>
               ))}
-            </Box>
+            </div>
           ),
       },
     });
@@ -77,9 +76,9 @@ const PanelMenuStory = (props: PanelMenuStoryProps) => {
   const [workbench] = useState(() => createMenuWorkbench(menus));
   return (
     <WorkbenchThemeProvider>
-      <Box data-testid="panel-menu-story-frame" w={width} h="100dvh">
+      <div data-testid="panel-menu-story-frame" style={{ width: width, height: "100dvh" }}>
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

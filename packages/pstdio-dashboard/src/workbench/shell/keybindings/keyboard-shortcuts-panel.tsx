@@ -1,4 +1,3 @@
-import { HStack, Stack, Text } from "@chakra-ui/react";
 import { ListRow, SearchModalContent } from "@pstdio/ui";
 import { Fragment, useState } from "react";
 import type { WorkbenchCore } from "../../model";
@@ -16,13 +15,13 @@ const ShortcutRow = (props: {
 }) => {
   const { entry, openingChord, catalog } = props;
   return (
-    <Stack role="group" aria-label={entry.label} gap="0">
+    <fieldset aria-label={entry.label} className="dashboard-stack" style={{ gap: 0 }}>
       <ListRow
         variant="full-width"
         label={entry.label}
         disabled={entry.disabled}
         endContent={
-          <HStack gap="sm">
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)" }}>
             {entry.shortcuts.map((shortcut) => (
               <WorkbenchShortcutKeys
                 key={shortcut.id}
@@ -31,10 +30,10 @@ const ShortcutRow = (props: {
                 catalog={catalog}
               />
             ))}
-          </HStack>
+          </div>
         }
       />
-    </Stack>
+    </fieldset>
   );
 };
 
@@ -64,23 +63,40 @@ export const WorkbenchKeyboardShortcutsPanel = (props: KeyboardShortcutsPanelPro
       scrollAreaProps={{ maxH: "palette-results-height" }}
       onSearchChange={setQuery}
     >
-      <Stack gap="0">
+      <div className="dashboard-stack" style={{ gap: 0 }}>
         {filtered.map((entry, index) => (
           <Fragment key={entry.id}>
             {entry.group !== filtered[index - 1]?.group ? (
-              <Text as="h3" textStyle="label/XS/medium" color="fg.muted" px="sm" pt="xs" pb="2xs">
+              <h3
+                className="dashboard-label-caption"
+                style={{
+                  fontWeight: 500,
+                  color: "var(--ui-muted-foreground)",
+                  paddingInline: "var(--pstdio-space-lg)",
+                  paddingTop: "var(--pstdio-space-md)",
+                  paddingBottom: "var(--pstdio-space-xs)",
+                }}
+              >
                 {entry.group}
-              </Text>
+              </h3>
             ) : null}
             <ShortcutRow entry={entry} openingChord={openingChord} catalog={catalog} />
           </Fragment>
         ))}
         {!filtered.length ? (
-          <Text textStyle="paragraph/S/regular" color="fg.muted" px="sm" py="md">
+          <p
+            className="dashboard-text-small"
+            style={{
+              fontWeight: 400,
+              color: "var(--ui-muted-foreground)",
+              paddingInline: "var(--pstdio-space-lg)",
+              paddingBlock: "var(--pstdio-space-xl)",
+            }}
+          >
             No matching shortcuts.
-          </Text>
+          </p>
         ) : null}
-      </Stack>
+      </div>
     </SearchModalContent>
   );
 };

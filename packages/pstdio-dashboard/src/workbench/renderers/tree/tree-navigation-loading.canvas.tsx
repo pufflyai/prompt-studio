@@ -1,5 +1,5 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createLevelNavigation, createWorkbench, type Disposable } from "../../model";
@@ -37,20 +37,20 @@ const createFixture = (pageOwned: boolean, composed: boolean) => {
     body: {
       kind: "react",
       render: () => (
-        <Stack gap="md" p="md">
-          <Text>Switch pages while the next navigation query is held. The previous page's action must disappear.</Text>
-          <Button onClick={() => open("second")}>Switch page</Button>
-          <Button onClick={() => pending.resolve()}>Finish loading</Button>
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}>
+          <p>Switch pages while the next navigation query is held. The previous page's action must disappear.</p>
+          <SdkButton onClick={() => open("second")}>Switch page</SdkButton>
+          <SdkButton onClick={() => pending.resolve()}>Finish loading</SdkButton>
           {pageOwned && (
-            <Button
+            <SdkButton
               onClick={() => {
                 for (const owner of owners) owner.dispose();
               }}
             >
               Remove page navigation
-            </Button>
+            </SdkButton>
           )}
-        </Stack>
+        </div>
       ),
     },
   });

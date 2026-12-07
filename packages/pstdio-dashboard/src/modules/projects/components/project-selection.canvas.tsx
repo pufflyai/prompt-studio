@@ -1,4 +1,3 @@
-import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { createWorkbench } from "../../../workbench/model";
@@ -23,7 +22,7 @@ const ProjectSelectionStory = (props: { platform?: string }) => {
     workbench.views.registerView({
       id: "settings.general",
       title: "General",
-      body: { kind: "react", render: () => <Text p="md">General settings</Text> },
+      body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>General settings</p> },
     });
     workbench.settings.registerPanel({
       id: "general",
@@ -35,7 +34,7 @@ const ProjectSelectionStory = (props: { platform?: string }) => {
     workbench.views.registerView({
       id: "status.activity",
       title: "Background activity",
-      body: { kind: "react", render: () => <Text>Background activity</Text> },
+      body: { kind: "react", render: () => <p>Background activity</p> },
     });
     workbench.statusBar.registerItem({ id: "status.activity", viewId: "status.activity", slot: "trailing" });
     workbench.modes.setActiveMode("project-selection");
@@ -44,7 +43,7 @@ const ProjectSelectionStory = (props: { platform?: string }) => {
   return (
     <ProjectStoryFixture>
       <WorkbenchThemeProvider>
-        <Box h="100dvh">
+        <div style={{ height: "100dvh" }}>
           <Workbench
             workbench={workbench}
             panelControlsPlacement="host"
@@ -56,7 +55,7 @@ const ProjectSelectionStory = (props: { platform?: string }) => {
               )
             }
           />
-        </Box>
+        </div>
       </WorkbenchThemeProvider>
     </ProjectStoryFixture>
   );

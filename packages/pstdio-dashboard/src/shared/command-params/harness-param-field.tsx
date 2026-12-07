@@ -1,4 +1,3 @@
-import { HStack } from "@chakra-ui/react";
 import {
   filterHarnessParamValues,
   HarnessModelPicker,
@@ -204,7 +203,7 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
 
   if (props.harness?.presentation === "chat")
     return (
-      <HStack gap="2xs" minW="0">
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-xs)", minWidth: 0 }}>
         <WorkspaceAgentMenu
           agentOptions={agentOptions}
           selectedAgent={isResolvedAgent ? harnessId : ""}
@@ -227,7 +226,7 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
           disabled={disabled || !isResolvedAgent}
           size="xs"
         />
-      </HStack>
+      </div>
     );
 
   return (

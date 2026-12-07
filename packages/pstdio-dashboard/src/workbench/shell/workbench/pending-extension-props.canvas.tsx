@@ -1,5 +1,5 @@
-import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { createHostEventPublisher, ExtensionFrame } from "pstdio-extensions/bridge/host";
 import runtimeScript from "pstdio-extensions/bridge/webview-runtime.bundle.js?raw";
 import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
@@ -42,13 +42,16 @@ const PendingExtensionProps = () => {
   // pending until the test observes this host commit and explicitly releases it.
   useEffect(() => setCommittedRange(range), [range]);
   return (
-    <Stack height="full" gap="md" padding="md">
-      <Button onClick={() => setFrameProps({ pageParams: { range: "now-24h" } })}>Update host props</Button>
-      <Text aria-label="Committed host range">{committedRange}</Text>
-      <Button onClick={() => replaceUrl("runtimeUrl")}>Replace guest runtime</Button>
-      <Button onClick={() => replaceUrl("moduleUrl")}>Replace guest module</Button>
-      <Text data-testid="guest-disconnects">{disconnects}</Text>
-      <Box flex="1" minH="0">
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--pstdio-space-xl)", height: "100%", padding: "var(--pstdio-space-xl)" }}
+    >
+      <SdkButton onClick={() => setFrameProps({ pageParams: { range: "now-24h" } })}>Update host props</SdkButton>
+      <output aria-label="Committed host range">{committedRange}</output>
+      <SdkButton onClick={() => replaceUrl("runtimeUrl")}>Replace guest runtime</SdkButton>
+      <SdkButton onClick={() => replaceUrl("moduleUrl")}>Replace guest module</SdkButton>
+      <p data-testid="guest-disconnects">{disconnects}</p>
+      <div style={{ flex: "1", minHeight: 0 }}>
         <ExtensionFrame
           title="Pending props"
           theme="dark"
@@ -56,8 +59,8 @@ const PendingExtensionProps = () => {
           hostEvents={hostEvents}
           props={frameProps}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 

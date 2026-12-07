@@ -1,5 +1,6 @@
-import { Box, Button, Dialog, Stack, Text } from "@chakra-ui/react";
+import { Dialog } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Cpu, TerminalIcon } from "lucide-react";
 import { useState } from "react";
 import { WorkspaceAgentMenu, type WorkspacePanelMenuOption } from "./workspace-agent-menu";
@@ -9,9 +10,9 @@ const meta: CanvasMeta<typeof WorkspaceAgentMenu> = {
   component: WorkspaceAgentMenu,
   decorators: [
     (Story) => (
-      <Box maxWidth="400px">
+      <div style={{ maxWidth: "400px" }}>
         <Story />
-      </Box>
+      </div>
     ),
   ],
 };
@@ -282,9 +283,11 @@ export const CommandDialogPlacement: Story = {
               <Dialog.Title>Run review</Dialog.Title>
             </Dialog.Header>
             <Dialog.Body flex="1" minH="0">
-              <Box h="3.5rem" overflow="hidden">
-                <Stack gap="2xs">
-                  <Text textStyle="label/S/medium">Harness</Text>
+              <div style={{ height: "3.5rem", overflow: "hidden" }}>
+                <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+                  <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+                    Harness
+                  </p>
                   <WorkspaceAgentMenu
                     agentOptions={agentOptions}
                     selectedAgent={selectedAgent}
@@ -294,16 +297,16 @@ export const CommandDialogPlacement: Story = {
                     onSelectModel={setSelectedModel}
                     shouldDisableSingleAgentSwitch={false}
                   />
-                </Stack>
-              </Box>
+                </div>
+              </div>
             </Dialog.Body>
             <Dialog.Footer>
-              <Button variant="ghost" size="sm">
+              <SdkButton data-variant="ghost" data-size="sm">
                 Cancel
-              </Button>
-              <Button variant="primary" size="sm">
+              </SdkButton>
+              <SdkButton data-variant="solid" data-size="sm">
                 Run
-              </Button>
+              </SdkButton>
             </Dialog.Footer>
           </Dialog.Content>
         </Dialog.Positioner>

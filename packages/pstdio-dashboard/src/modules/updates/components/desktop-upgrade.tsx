@@ -1,4 +1,5 @@
-import { Button, Dialog, Portal } from "@chakra-ui/react";
+import { Dialog, Portal } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useRef } from "react";
 import { WorkbenchIcon } from "../../../workbench/shell/shared/icon";
 
@@ -10,10 +11,10 @@ interface UpgradeConfirmationProps {
 }
 
 export const DesktopUpgradeButton = ({ onClick }: { onClick: () => void }) => (
-  <Button size="2xs" variant="ghost" onClick={onClick}>
+  <SdkButton data-size="xs" data-variant="ghost" onClick={onClick}>
     <WorkbenchIcon name="arrow-down-to-line" size={14} />
     Update available
-  </Button>
+  </SdkButton>
 );
 
 export const DesktopUpgradeDialog = (props: UpgradeConfirmationProps) => {
@@ -47,12 +48,12 @@ export const DesktopUpgradeDialog = (props: UpgradeConfirmationProps) => {
               <Dialog.Description role="status">Prompt Studio {version} is ready to install.</Dialog.Description>
             </Dialog.Body>
             <Dialog.Footer>
-              <Button ref={laterRef} size="sm" onClick={() => onOpenChange(false)}>
+              <SdkButton ref={laterRef} data-size="sm" onClick={() => onOpenChange(false)}>
                 Later
-              </Button>
-              <Button size="sm" variant="primary" aria-keyshortcuts="Y" onClick={onRestart}>
+              </SdkButton>
+              <SdkButton data-size="sm" data-variant="solid" aria-keyshortcuts="Y" onClick={onRestart}>
                 Restart
-              </Button>
+              </SdkButton>
             </Dialog.Footer>
           </Dialog.Content>
         </Dialog.Positioner>

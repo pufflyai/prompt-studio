@@ -44,20 +44,20 @@ export const useSessionLinks = (
       <AlertMessage status="error" title="Could not open link" onClose={() => setError(null)}>
         {error.message}
         {error.fallback && (
-          <Button
-            size="xs"
-            variant="outline"
+          <SdkButton
+            data-size="xs"
+            data-variant="outline"
             onClick={() => {
               setError(null);
               void error.fallback?.open();
             }}
           >
             {error.fallback.label}
-          </Button>
+          </SdkButton>
         )}
       </AlertMessage>
     ) : null,
   };
 };
 
-import { Button } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";

@@ -1,4 +1,3 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import {
   ActionErrorSlot,
   AlertMessage,
@@ -9,6 +8,7 @@ import {
   Switch,
 } from "@pstdio/ui";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSettingsChanges } from "../../../workbench/shell/settings/settings-page-context";
@@ -45,7 +45,7 @@ export const RuntimeSettingsPanel = (props: { projectId?: string }) => {
   });
   if (isLoading) return <SettingsContentSkeleton />;
   return (
-    <Stack gap="lg" position="relative">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-2xl)", position: "relative" }}>
       {error && !settings ? (
         <ReadErrorRecovery title={error.message} retry={() => void refetch()} retryLabel={t("runtimeSettings.retry")} />
       ) : null}
@@ -55,7 +55,7 @@ export const RuntimeSettingsPanel = (props: { projectId?: string }) => {
             compact
             status="error"
             title={error.message}
-            endElement={<Button onClick={() => void refetch()}>{t("runtimeSettings.retry")}</Button>}
+            endElement={<SdkButton onClick={() => void refetch()}>{t("runtimeSettings.retry")}</SdkButton>}
           />
         </ActionErrorSlot>
       ) : null}
@@ -102,11 +102,15 @@ export const RuntimeSettingsPanel = (props: { projectId?: string }) => {
         />
       ) : null}
       {parsed === undefined ? (
-        <Text id="concurrency-validation" color="fg.error" textStyle="label/S/regular">
+        <p
+          id="concurrency-validation"
+          className="dashboard-label-small"
+          style={{ color: "var(--pstdio-fg-error)", fontWeight: 400 }}
+        >
           {t("runtimeSettings.maxConcurrentSessions.invalid")}
-        </Text>
+        </p>
       ) : null}
       {props.projectId ? <ProjectDefaultsCard projectId={props.projectId} /> : null}
-    </Stack>
+    </div>
   );
 };

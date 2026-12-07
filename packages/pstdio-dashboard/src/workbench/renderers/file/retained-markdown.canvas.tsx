@@ -1,41 +1,36 @@
-import { Box, Stack, Tabs, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { LazyMarkdownEditor } from "@pstdio/ui/rich-text";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 
 const documents = [
   { id: "ticket", title: "TEL-1 Ticket", label: "Ticket" },
   { id: "attachment", title: "scroll-proof.md", label: "Attachment" },
 ];
 const RetainedMarkdown = () => (
-  <Stack w="48rem" gap="sm">
-    <Text textStyle="label/S/regular">Scroll each document, switch tabs, then return to the same place.</Text>
-    <Tabs.Root
-      defaultValue="ticket"
-      lazyMount={false}
-      unmountOnExit={false}
-      display="flex"
-      flexDirection="column"
-      h="24rem"
-    >
-      <Tabs.List>
+  <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", width: "48rem" }}>
+    <p className="dashboard-label-small" style={{ fontWeight: 400 }}>
+      Scroll each document, switch tabs, then return to the same place.
+    </p>
+    <Tabs defaultValue="ticket" style={{ display: "flex", flexDirection: "column", height: "24rem" }}>
+      <TabsList>
         {documents.map(({ id, title }) => (
-          <Tabs.Trigger key={id} value={id}>
+          <TabsTab key={id} value={id}>
             {title}
-          </Tabs.Trigger>
+          </TabsTab>
         ))}
-      </Tabs.List>
+      </TabsList>
       {documents.map(({ id, label }) => (
-        <Tabs.Content key={id} value={id} p="0" flex="1" minH="0" overflow="hidden">
-          <Box h="full" data-retained-document={id}>
+        <TabsPanel key={id} value={id} keepMounted style={{ padding: 0, flex: "1", minHeight: 0, overflow: "hidden" }}>
+          <div data-retained-document={id} style={{ height: "100%" }}>
             <LazyMarkdownEditor
               isEditable
               defaultState={Array.from({ length: 100 }, (_, index) => `${label} paragraph ${index + 1}`).join("\n\n")}
             />
-          </Box>
-        </Tabs.Content>
+          </div>
+        </TabsPanel>
       ))}
-    </Tabs.Root>
-  </Stack>
+    </Tabs>
+  </div>
 );
 export default {
   title: "UI V1/Product/Workbench/File editor/Retained Markdown",

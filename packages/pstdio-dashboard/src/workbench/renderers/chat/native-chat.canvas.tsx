@@ -1,7 +1,7 @@
-import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { SessionMessage } from "@pstdio/sdk/extensions";
 import { AlertMessage, EmptyState } from "@pstdio/ui";
 import { ChatPanel } from "@pstdio/ui/chat-ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createChatSession } from "../../extension-host/contributions/chat-session";
 import type { NativeChatHostProps } from "./native-chat-host";
@@ -57,20 +57,25 @@ export const PendingSend = {
       return { session, acknowledgement };
     });
     return (
-      <Stack h="100vh" p="sm">
-        <HStack>
-          <Button onClick={() => acknowledgement.resolve({})}>Accept send</Button>
-          <Button onClick={() => acknowledgement.reject(new Error("Could not send the message"))}>Reject send</Button>
-        </HStack>
-        <Box flex="1" minH="0">
+      <div
+        className="dashboard-stack"
+        style={{ gap: "var(--ui-spacing)", height: "100vh", padding: "var(--pstdio-space-lg)" }}
+      >
+        <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+          <SdkButton onClick={() => acknowledgement.resolve({})}>Accept send</SdkButton>
+          <SdkButton onClick={() => acknowledgement.reject(new Error("Could not send the message"))}>
+            Reject send
+          </SdkButton>
+        </div>
+        <div style={{ flex: "1", minHeight: 0 }}>
           <NativeChatView
             session={session}
             resource={{ type: "session", id: "pending-send" }}
             conversationKey="pending-send"
             action={undefined}
           />
-        </Box>
-      </Stack>
+        </div>
+      </div>
     );
   },
 };
@@ -112,7 +117,7 @@ const PreviewAccountSetup = ({ state }: { state: AccountPreviewState }) => {
         role="alert"
         status="error"
         title="Could not check harness authentication."
-        endElement={<Button>Retry</Button>}
+        endElement={<SdkButton>Retry</SdkButton>}
       />
     );
   return (
@@ -120,7 +125,7 @@ const PreviewAccountSetup = ({ state }: { state: AccountPreviewState }) => {
       title="Sign in to Claude Code"
       description="Sign in to send messages. You can also use /login in the chat."
     >
-      <Button>Sign in</Button>
+      <SdkButton>Sign in</SdkButton>
     </EmptyState>
   );
 };
@@ -170,10 +175,10 @@ const NativeAccountPreview = (props: { state: AccountPreviewState }) => {
         submit: () => undefined,
         progress: signingIn ? (
           <>
-            <Text>Finishing sign-in…</Text>
-            <Button size="xs" onClick={() => setSigningIn(false)}>
+            <p>Finishing sign-in…</p>
+            <SdkButton data-size="xs" onClick={() => setSigningIn(false)}>
               Finish sign-in
-            </Button>
+            </SdkButton>
           </>
         ) : null,
         notice: null,
@@ -184,7 +189,7 @@ const NativeAccountPreview = (props: { state: AccountPreviewState }) => {
   return (
     <>
       <NativeChatView session={session} conversationKey={props.state} action={undefined} Host={Host} />
-      <Text data-testid="forked-message">{forkedId}</Text>
+      <p data-testid="forked-message">{forkedId}</p>
     </>
   );
 };
@@ -248,19 +253,22 @@ export const ReopenSession = () => {
     }),
   );
   return (
-    <Stack h="100vh" p="sm">
-      <HStack>
-        <Button disabled={!panelVisible} onClick={() => setOpen((current) => !current)}>
+    <div
+      className="dashboard-stack"
+      style={{ gap: "var(--ui-spacing)", height: "100vh", padding: "var(--pstdio-space-lg)" }}
+    >
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
+        <SdkButton disabled={!panelVisible} onClick={() => setOpen((current) => !current)}>
           {open ? "Close session" : "Reopen session"}
-        </Button>
-        <Button disabled={!open} onClick={() => setPanelVisible((current) => !current)}>
+        </SdkButton>
+        <SdkButton disabled={!open} onClick={() => setPanelVisible((current) => !current)}>
           {panelVisible ? "Hide panel" : "Show panel"}
-        </Button>
-        <Button disabled={!open || !panelVisible} onClick={() => setSelected((current) => !current)}>
+        </SdkButton>
+        <SdkButton disabled={!open || !panelVisible} onClick={() => setSelected((current) => !current)}>
           {selected ? "Select another session" : "Return to session"}
-        </Button>
-      </HStack>
-      <Box flex="1" minH="0" display={open && panelVisible && selected ? "block" : "none"}>
+        </SdkButton>
+      </div>
+      <div style={{ flex: "1", minHeight: 0, display: open && panelVisible && selected ? "block" : "none" }}>
         <NativeChatView
           session={session}
           conversationKey="reopen-session"
@@ -269,7 +277,7 @@ export const ReopenSession = () => {
           placementSelected={selected}
           visible={open && panelVisible && selected}
         />
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };

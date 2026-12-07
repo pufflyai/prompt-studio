@@ -1,6 +1,6 @@
-import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { TreeList, type TreeListSection } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { createWorkbench } from "../model";
 import { WorkbenchThemeProvider } from "../shell/theme/workbench-theme-provider";
@@ -43,14 +43,14 @@ const ProgressiveRead = () => {
   });
   return (
     <WorkbenchThemeProvider>
-      <Stack gap="md" p="md">
-        <Text>Keep visible navigation while a replacement read is loading.</Text>
-        <Button onClick={() => setScope(scope + 1)}>Refresh navigation</Button>
-        <Button onClick={() => pending.resolve()}>Finish loading</Button>
-        <Text>Read {started} started</Text>
-        <Text>{read.loading ? "Loading" : "Ready"}</Text>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-xl)" }}>
+        <p>Keep visible navigation while a replacement read is loading.</p>
+        <SdkButton onClick={() => setScope(scope + 1)}>Refresh navigation</SdkButton>
+        <SdkButton onClick={() => pending.resolve()}>Finish loading</SdkButton>
+        <p>Read {started} started</p>
+        <p>{read.loading ? "Loading" : "Ready"}</p>
         <TreeList sections={read.value ?? []} expandedSectionIds={["navigation"]} />
-      </Stack>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

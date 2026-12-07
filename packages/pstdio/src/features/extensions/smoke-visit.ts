@@ -4,11 +4,15 @@ import type { ExtensionHostDiagnostic } from "pstdio-extensions/bridge/diagnosti
 import type { observeSmokePage } from "./smoke-observations";
 import type { SmokeResult } from "./smoke-result";
 
-export const waitForSmokeCondition = async (predicate: () => boolean | Promise<boolean>, signal: AbortSignal) => {
+export const waitForSmokeCondition = async (
+  predicate: () => boolean | Promise<boolean>,
+  signal: AbortSignal,
+  describe = () => "Dashboard readiness",
+) => {
   const deadline = Date.now() + 10_000;
   while (!(await predicate())) {
     signal.throwIfAborted();
-    if (Date.now() > deadline) throw new Error("Dashboard readiness deadline exceeded (10000ms).");
+    if (Date.now() > deadline) throw new Error(`${describe()} deadline exceeded (10000ms).`);
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 };
@@ -28,13 +32,19 @@ export interface SmokeVisit {
 }
 export const checkSmokeComposition = async (input: SmokeVisit, start: number) => {
   const { page, inventory, result, signal, observation } = input;
-  await waitForSmokeCondition(async () => {
-    if (observation.pending.size > 0) return false;
-    await page.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-    );
-    return observation.pending.size === 0;
-  }, signal);
+  await waitForSmokeCondition(
+    async () => {
+      if (observation.pending.size > 0) return false;
+      const fontsLoaded = await page.evaluate(async () => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        return document.fonts.status === "loaded";
+      });
+      return fontsLoaded && observation.pending.size === 0;
+    },
+    signal,
+    () =>
+      `Dashboard requests still pending: ${Array.from(observation.pending, (request) => new URL(request.url()).pathname).join(", ")}`,
+  );
   if (await page.locator('[data-workbench-renderer="missing"]').count())
     throw new Error("An active view has no registered renderer.");
 
@@ -53,6 +63,7 @@ export const checkSmokeComposition = async (input: SmokeVisit, start: number) =>
                 (event.event === "webview-ready" || event.event === "webview-error"),
             ),
         signal,
+        () => `Waiting for webview ${view.id}`,
       );
       const failed = hasHostFailure(
         observation.events.slice(start).filter((event) => event.contributionId === view.id),
@@ -84,6 +95,7 @@ export const visitSmokePage = async (
           .slice(start)
           .some((event) => event.event === "registration-ready" && event.projectId === projectId),
       signal,
+      () => `Waiting for project ${projectId} registration`,
     );
     const mainRegion = page
       .locator(`[data-workbench-page=${JSON.stringify(item.page.id)}]`)

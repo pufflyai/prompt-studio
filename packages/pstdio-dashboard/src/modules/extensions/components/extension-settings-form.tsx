@@ -1,4 +1,3 @@
-import { Stack } from "@chakra-ui/react";
 import type { ExtensionSettingValueRecord } from "@pstdio/sdk/api";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
 import { Fragment } from "react";
@@ -39,7 +38,7 @@ const ExtensionSettingsFields = (props: ExtensionSettingsFormProps) => {
 
   // Fields carry the param editor's own row padding, like a command dialog.
   return (
-    <Stack gap="0">
+    <div className="dashboard-stack" style={{ gap: 0 }}>
       {settingsToParams(settings, options.states, props.resolveString).map((param) => (
         <Fragment key={param.id}>
           <ParamEditorRow
@@ -53,6 +52,6 @@ const ExtensionSettingsFields = (props: ExtensionSettingsFormProps) => {
           ) : null}
         </Fragment>
       ))}
-    </Stack>
+    </div>
   );
 };

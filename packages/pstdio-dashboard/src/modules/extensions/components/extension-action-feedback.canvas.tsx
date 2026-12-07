@@ -1,4 +1,4 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { ExtensionActionButton } from "./extension-action-button";
@@ -23,15 +23,15 @@ export const UpgradeFeedback = () => {
     error: install ? "Install failed" : "Upgrade failed",
   };
   return (
-    <Stack padding="lg" gap="md">
-      <HStack>
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-2xl)" }}>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)" }}>
         {(["queued", "running", "error"] as const).map((value) => (
-          <Button key={value} onClick={() => setStatus(value)}>
+          <SdkButton key={value} onClick={() => setStatus(value)}>
             {value}
-          </Button>
+          </SdkButton>
         ))}
-        <Button onClick={() => setStatus(undefined)}>Idle</Button>
-        <Button
+        <SdkButton onClick={() => setStatus(undefined)}>Idle</SdkButton>
+        <SdkButton
           onClick={() => {
             setNeedsReview((value) => !value);
             setStatus("error");
@@ -39,19 +39,21 @@ export const UpgradeFeedback = () => {
           }}
         >
           Toggle conflict
-        </Button>
-        <Button onClick={() => setInstall((value) => !value)}>Toggle fresh install</Button>
-        <Button
+        </SdkButton>
+        <SdkButton onClick={() => setInstall((value) => !value)}>Toggle fresh install</SdkButton>
+        <SdkButton
           onClick={() => {
             setShowBatch(true);
             setCompleted((value) => (value + 1) % 4);
           }}
         >
           Advance batch
-        </Button>
-      </HStack>
-      <HStack justifyContent="space-between">
-        <Text textStyle="heading/M">Extensions</Text>
+        </SdkButton>
+      </div>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
+        <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+          Extensions
+        </p>
         <ExtensionUpgradeProgress
           batch={
             showBatch && (completed < 3 || status === "error")
@@ -71,14 +73,25 @@ export const UpgradeFeedback = () => {
           onDismiss={() => setShowBatch(false)}
           upgradeCount={conflict ? 0 : 3}
         />
-      </HStack>
-      <HStack borderBottomWidth="1px" borderColor="border.subtle" paddingY="sm" gap="md">
-        <Stack flex="1" gap="0">
-          <Text textStyle="label/S/medium">{install ? "Pi" : "Project Planner"}</Text>
-          <Text textStyle="label/XS" color="fg.muted">
+      </div>
+      <div
+        className="dashboard-row"
+        style={{
+          gap: "var(--pstdio-space-xl)",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          paddingBlock: "var(--pstdio-space-lg)",
+        }}
+      >
+        <div className="dashboard-stack" style={{ gap: 0, flex: "1" }}>
+          <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+            {install ? "Pi" : "Project Planner"}
+          </p>
+          <p className="dashboard-label-caption" style={{ color: "var(--ui-muted-foreground)" }}>
             {install ? "Available extension" : "Installed extension"}
-          </Text>
-        </Stack>
+          </p>
+        </div>
         <ExtensionActionButton
           size="2xs"
           icon={install ? <Download /> : undefined}
@@ -98,20 +111,27 @@ export const UpgradeFeedback = () => {
         >
           {install ? "Install" : "Upgrade"}
         </ExtensionActionButton>
-      </HStack>
-      <HStack justifyContent="space-between">
-        <Text textStyle="label/S/medium">Notes</Text>
+      </div>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
+        <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+          Notes
+        </p>
         <ExtensionActionButton size="2xs" action={{ status: "queued", label: "Waiting" }}>
           Upgrade
         </ExtensionActionButton>
-      </HStack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 
 export const InstallOutcomeUnconfirmed = () => (
-  <Stack padding="lg" gap="md" align="flex-start">
-    <Text textStyle="heading/M">Notes</Text>
+  <div
+    className="dashboard-stack"
+    style={{ gap: "var(--pstdio-space-xl)", padding: "var(--pstdio-space-2xl)", alignItems: "flex-start" }}
+  >
+    <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+      Notes
+    </p>
     <ExtensionActionButton
       size="sm"
       action={{
@@ -125,5 +145,5 @@ export const InstallOutcomeUnconfirmed = () => (
     >
       Install
     </ExtensionActionButton>
-  </Stack>
+  </div>
 );

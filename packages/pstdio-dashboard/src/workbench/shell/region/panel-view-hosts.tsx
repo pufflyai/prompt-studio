@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { UiScopeActivity } from "@pstdio/ui";
 import {
   Activity,
@@ -95,14 +94,16 @@ export const WorkbenchPanelViewSlot = (props: WorkbenchPanelViewSlotProps) => {
     <>
       {placeholder ? <RegionScrollArea hidden={hidden}>{placeholder}</RegionScrollArea> : null}
       {/* Keep the slot connected when chrome or a placeholder hides retained views. */}
-      <Box
+      <div
         ref={slotRef}
-        display={hidden || placeholder ? "none" : "flex"}
-        flexDirection="column"
-        flex="1"
-        minH="0"
-        w="full"
-        minW="0"
+        style={{
+          display: hidden || placeholder ? "none" : "flex",
+          flexDirection: "column",
+          flex: "1",
+          minHeight: 0,
+          width: "100%",
+          minWidth: 0,
+        }}
       />
     </>
   );
@@ -170,20 +171,22 @@ const PanelViewPortal = (props: {
       workbench.layout.activatePanel(placement.widgetId);
   };
   const content = createPortal(
-    <Box
+    <div
       data-workbench-instance={placement.widgetId}
-      display={active ? "flex" : "none"}
       inert={!active}
-      flex="1"
-      minW="0"
-      minH="0"
-      w="full"
-      overflow="hidden"
       onPointerDown={activate}
       onFocusCapture={(event) => {
         if (!event.currentTarget.contains(event.target)) return;
         activate();
         if (region) workbench.focus.setActiveRegion(isPanel(region) ? region : getWorkbenchPanelForMenuRegion(region));
+      }}
+      style={{
+        display: active ? "flex" : "none",
+        flex: "1",
+        minWidth: 0,
+        minHeight: 0,
+        width: "100%",
+        overflow: "hidden",
       }}
     >
       {/* Each retained view owns its viewport independently of the other tabs. */}
@@ -203,7 +206,7 @@ const PanelViewPortal = (props: {
           </Activity>
         </RegionScrollArea>
       </UiScopeActivity>
-    </Box>,
+    </div>,
     host,
   );
   return (
@@ -211,13 +214,9 @@ const PanelViewPortal = (props: {
       {content}
       {headerViewId
         ? createPortal(
-            <Box
+            <div
               data-workbench-header-for={placement.widgetId}
-              display={active && headerActive ? "flex" : "none"}
               inert={!active || !headerActive}
-              flex="1"
-              minW="0"
-              h="full"
               onPointerDown={activate}
               onFocusCapture={(event) => {
                 if (!event.currentTarget.contains(event.target)) return;
@@ -225,6 +224,7 @@ const PanelViewPortal = (props: {
                 if (region)
                   workbench.focus.setActiveRegion(isPanel(region) ? region : getWorkbenchPanelForMenuRegion(region));
               }}
+              style={{ display: active && headerActive ? "flex" : "none", flex: "1", minWidth: 0, height: "100%" }}
             >
               <UiScopeActivity active={active && headerActive}>
                 <WorkbenchWidgetHost
@@ -235,7 +235,7 @@ const PanelViewPortal = (props: {
                   visible={active && headerActive}
                 />
               </UiScopeActivity>
-            </Box>,
+            </div>,
             headerHost,
           )
         : null}
@@ -345,7 +345,7 @@ export const WorkbenchPanelViewHosts = (props: { workbench: WorkbenchCore; child
   }));
   return (
     <PanelViewContext value={registry}>
-      <Box ref={parking} display="none" aria-hidden="true" inert />
+      <div ref={parking} aria-hidden="true" inert style={{ display: "none" }} />
       {children}
       <ProjectViewHosts key={projectId} workbench={workbench} slots={slots} />
     </PanelViewContext>

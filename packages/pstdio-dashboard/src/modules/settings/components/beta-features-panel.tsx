@@ -1,7 +1,7 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { Settings, UpdateSettingsInput } from "@pstdio/sdk/api";
 import { ActionErrorSlot, AlertMessage, ReadErrorRecovery, SettingsContentSkeleton, Switch } from "@pstdio/ui";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useTranslation } from "react-i18next";
 import { useSettings, useSettingsRecovery, useUpdateSettings } from "../data/use-settings";
 
@@ -39,37 +39,48 @@ export const BetaFeaturesContent = (props: BetaFeaturesContentProps) => {
     ? t("betaFeatures.checkAgain", { defaultValue: "Check again" })
     : t("runtimeSettings.retry");
   return (
-    <Stack gap="md" position="relative">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)", position: "relative" }}>
       {settings
         ? features.map((feature) => {
             const checked = settings[feature.key] === true;
             return (
-              <Stack key={feature.key} gap="0">
+              <div key={feature.key} className="dashboard-stack" style={{ gap: 0 }}>
                 <ParamEditorRow
                   param={{
                     id: feature.key,
                     name: feature.label,
                     type: "property",
                     value: (
-                      <HStack gap="sm">
+                      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)" }}>
                         {pending?.[feature.key] !== undefined ? (
-                          <Text as="span" role="status" color="fg.muted" textStyle="label/XS/regular">
+                          <span
+                            role="status"
+                            className="dashboard-label-caption"
+                            style={{ color: "var(--ui-muted-foreground)", fontWeight: 400 }}
+                          >
                             {t("betaFeatures.saving", { defaultValue: "Saving…" })}
-                          </Text>
+                          </span>
                         ) : null}
                         <Switch
                           checked={checked}
                           inputProps={{ checked, "aria-label": feature.label }}
                           onCheckedChange={({ checked }) => onChange({ [feature.key]: checked })}
                         />
-                      </HStack>
+                      </div>
                     ),
                   }}
                 />
-                <Text px="sm" color="fg.muted" textStyle="paragraph/S/regular">
+                <p
+                  className="dashboard-text-small"
+                  style={{
+                    paddingInline: "var(--pstdio-space-lg)",
+                    color: "var(--ui-muted-foreground)",
+                    fontWeight: 400,
+                  }}
+                >
                   {feature.description}
-                </Text>
-              </Stack>
+                </p>
+              </div>
             );
           })
         : null}
@@ -82,11 +93,11 @@ export const BetaFeaturesContent = (props: BetaFeaturesContentProps) => {
             title={error}
             onClose={onDismiss}
             closeLabel={t("betaFeatures.dismissError", { defaultValue: "Dismiss alert" })}
-            endElement={recover ? <Button onClick={recover}>{recoveryLabel}</Button> : null}
+            endElement={recover ? <SdkButton onClick={recover}>{recoveryLabel}</SdkButton> : null}
           />
         </ActionErrorSlot>
       ) : null}
-    </Stack>
+    </div>
   );
 };
 

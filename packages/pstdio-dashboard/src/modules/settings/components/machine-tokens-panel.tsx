@@ -1,10 +1,13 @@
-import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import type { AutomationTokenRecord } from "@pstdio/sdk/api";
 import { AlertMessage, SettingsContentSkeleton } from "@pstdio/ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useActionError } from "@/shared/components/use-action-error";
+import { BusyButton } from "../../../shared/components/busy-button";
 import { classifyApiWrite } from "../../../workbench/model/registries/mutations/operation-failures";
 import { useMachineTokens } from "../data/use-automation-tokens";
 
@@ -49,26 +52,30 @@ export const MachineTokensPanelView = (props: MachineTokensPanelViewProps) => {
   const canIssue = Boolean(name.trim() && scopes.trim() && validExpiry);
 
   return (
-    <Stack gap="md">
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
       {issuedToken && (
         <Stack gap="sm" borderWidth="1px" borderColor="border.success" borderRadius="md" padding="md">
-          <Stack gap="0">
-            <Text textStyle="label/S/medium">{t("projectSettings.machineTokens.issuedTitle")}</Text>
-            <Text textStyle="paragraph/XS/regular" color="fg.muted">
+          <div className="dashboard-stack" style={{ gap: 0 }}>
+            <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+              {t("projectSettings.machineTokens.issuedTitle")}
+            </p>
+            <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
               {t("projectSettings.machineTokens.issuedDescription")}
-            </Text>
-          </Stack>
-          <HStack gap="xs">
-            <Input value={issuedToken} readOnly fontFamily="mono" />
-            <Button size="sm" variant="outline" onClick={onCopy}>
+            </p>
+          </div>
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
+            <SdkInput value={issuedToken} readOnly style={{ fontFamily: "var(--ui-font-mono)" }} />
+            <SdkButton data-size="sm" data-variant="outline" onClick={onCopy}>
               {t("projectSettings.machineTokens.copy")}
-            </Button>
-          </HStack>
+            </SdkButton>
+          </div>
         </Stack>
       )}
 
-      <Stack gap="sm">
-        <Text textStyle="label/L/medium">{t("projectSettings.machineTokens.issueTitle")}</Text>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+        <p className="dashboard-label-body" style={{ fontWeight: 500 }}>
+          {t("projectSettings.machineTokens.issueTitle")}
+        </p>
         {unresolvedIssue && (
           <AlertMessage compact status="warning" title="Token issuance could not be confirmed.">
             Review active tokens. The request is available in System activity.
@@ -106,52 +113,74 @@ export const MachineTokensPanelView = (props: MachineTokensPanelViewProps) => {
             if (id === "expiry") onExpiresInDaysChange(String(value));
           }}
         />
-        <Button size="sm" alignSelf="start" disabled={!canIssue || unresolvedIssue} loading={issuing} onClick={onIssue}>
+        <BusyButton
+          disabled={!canIssue || unresolvedIssue}
+          onClick={onIssue}
+          data-size="sm"
+          busy={issuing}
+          style={{ alignSelf: "start" }}
+        >
           {t("projectSettings.machineTokens.issue")}
-        </Button>
-      </Stack>
+        </BusyButton>
+      </div>
 
-      <Stack gap="sm">
-        <Text textStyle="label/S/medium">{t("projectSettings.machineTokens.activeTitle")}</Text>
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+        <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+          {t("projectSettings.machineTokens.activeTitle")}
+        </p>
         {revoking && (
-          <Text role="status" textStyle="label/S/regular">
+          <p role="status" className="dashboard-label-small" style={{ fontWeight: 400 }}>
             Revoking machine token…
-          </Text>
+          </p>
         )}
         {loading ? <SettingsContentSkeleton /> : null}
         {!loading && !revoking && tokens.length === 0 ? (
-          <Text textStyle="paragraph/XS/regular" color="fg.muted">
+          <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
             {t("projectSettings.machineTokens.empty")}
-          </Text>
+          </p>
         ) : null}
         {!loading &&
           tokens.map((token) => (
-            <HStack
+            <div
               key={token.id}
-              gap="md"
-              borderWidth="1px"
-              borderColor="border.subtle"
-              borderRadius="md"
-              padding="md"
+              className="dashboard-row"
+              style={{
+                gap: "var(--pstdio-space-xl)",
+                borderWidth: "1px",
+                borderStyle: "solid",
+                borderColor: "var(--pstdio-border-subtle)",
+                borderRadius: "var(--ui-radius)",
+                padding: "var(--pstdio-space-xl)",
+              }}
             >
-              <Stack gap="0" flex="1" minW="0">
-                <Text textStyle="label/S/medium">{token.name}</Text>
-                <Text textStyle="label/XS" color="fg.muted" fontFamily="mono" truncate>
+              <div className="dashboard-stack" style={{ gap: 0, flex: "1", minWidth: 0 }}>
+                <p className="dashboard-label-small" style={{ fontWeight: 500 }}>
+                  {token.name}
+                </p>
+                <p
+                  className="dashboard-mono-caption"
+                  style={{
+                    color: "var(--ui-muted-foreground)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
                   {token.tokenPrefix} · {token.commandScopes.join(", ")}
-                </Text>
-                <Text textStyle="label/XS" color="fg.subtle">
+                </p>
+                <p className="dashboard-label-caption" style={{ color: "var(--pstdio-fg-disabled)" }}>
                   {t("projectSettings.machineTokens.expires", {
                     date: new Date(token.expiresAt).toLocaleString(),
                   })}
-                </Text>
-              </Stack>
-              <Button size="2xs" variant="destructive" onClick={() => onRevoke(token.id)}>
+                </p>
+              </div>
+              <SdkButton data-size="xs" data-variant="destructive" onClick={() => onRevoke(token.id)}>
                 {t("projectSettings.machineTokens.revoke")}
-              </Button>
-            </HStack>
+              </SdkButton>
+            </div>
           ))}
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 };
 

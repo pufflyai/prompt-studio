@@ -1,6 +1,6 @@
-import { Button, HStack, Stack } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { TreeList } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { ExtensionTreeWorkspaceDiffStatus } from "./extension-tree-workspace-diff-status";
 
@@ -18,14 +18,14 @@ export const Changes = () => {
     : undefined;
   const retained = ["ready", "refresh", "failed-refresh", "retry-refresh"].includes(state);
   return (
-    <Stack>
-      <HStack wrap="wrap">
+    <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)" }}>
+      <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", flexWrap: "wrap" }}>
         {["pending", "ready", "empty", "error", "refresh", "failed-refresh"].map((value) => (
-          <Button key={value} size="xs" variant="outline" onClick={() => setState(value)}>
+          <SdkButton key={value} data-size="xs" data-variant="outline" onClick={() => setState(value)}>
             {value}
-          </Button>
+          </SdkButton>
         ))}
-      </HStack>
+      </div>
       <TreeList
         expandedSectionIds={["workspaces"]}
         sections={[
@@ -50,6 +50,6 @@ export const Changes = () => {
           },
         ]}
       />
-    </Stack>
+    </div>
   );
 };

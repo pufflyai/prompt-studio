@@ -1,4 +1,3 @@
-import { Flex } from "@chakra-ui/react";
 import { type ReactNode, useLayoutEffect } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { workbenchSingleTabContextKey } from "../../model/workbench-built-ins";
@@ -32,10 +31,19 @@ export const WorkbenchSingleTab = (props: WorkbenchSingleTabProps) => {
     return () => scope.dispose();
   }, [workbench]);
   return (
-    <Flex direction="column" h="full" minH="0" bg={workbenchBackgrounds.main} color="fg">
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: 0,
+        backgroundColor: workbenchBackgrounds.main,
+        color: "var(--ui-foreground)",
+      }}
+    >
       {titleBar}
       {placement && headerViewId && (
-        <Flex minW="0" flexShrink="0">
+        <div style={{ display: "flex", minWidth: 0, flexShrink: "0" }}>
           <WorkbenchWidgetHost
             workbench={workbench}
             placement={placement}
@@ -43,9 +51,9 @@ export const WorkbenchSingleTab = (props: WorkbenchSingleTabProps) => {
             region={region}
             visible
           />
-        </Flex>
+        </div>
       )}
-      <Flex as="main" flex="1" minH="0" minW="0" position="relative">
+      <main style={{ display: "flex", flex: "1", minHeight: 0, minWidth: 0, position: "relative" }}>
         {placement ? (
           <RegionScrollArea>
             <WorkbenchWidgetHost
@@ -61,8 +69,8 @@ export const WorkbenchSingleTab = (props: WorkbenchSingleTabProps) => {
           fallback
         )}
         <WorkbenchOverlayLayer workbench={workbench} />
-      </Flex>
+      </main>
       <WorkbenchKeybindingDispatcher workbench={workbench} />
-    </Flex>
+    </div>
   );
 };

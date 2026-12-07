@@ -1,4 +1,3 @@
-import { Flex } from "@chakra-ui/react";
 import { LazyMarkdownEditor, preloadMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -72,8 +71,8 @@ export const NativeMarkdownFileEditor = (props: NativeMarkdownFileEditorProps) =
     };
   });
   return (
-    <Flex direction="column" h="full" minH="0" bg="bg">
-      <Flex flex="1" minH="0">
+    <div className="dashboard-stack" style={{ height: "100%", minHeight: 0, backgroundColor: "var(--ui-background)" }}>
+      <div style={{ display: "flex", flex: "1", minHeight: 0 }}>
         {state.document ? (
           <LazyMarkdownEditor
             key={state.document.guid}
@@ -96,7 +95,7 @@ export const NativeMarkdownFileEditor = (props: NativeMarkdownFileEditorProps) =
         ) : (
           <FileRendererLoading />
         )}
-      </Flex>
+      </div>
       {errorNotice}
       {state.error && (
         <FileRendererErrorNotice
@@ -106,6 +105,6 @@ export const NativeMarkdownFileEditor = (props: NativeMarkdownFileEditorProps) =
           }}
         />
       )}
-    </Flex>
+    </div>
   );
 };

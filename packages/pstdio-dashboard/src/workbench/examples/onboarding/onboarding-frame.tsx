@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { useState } from "react";
 import type { WorkbenchCore } from "../../model";
 import { useWorkbenchThemePreferences } from "../../shell/theme/use-workbench-theme-preferences";
@@ -16,9 +15,18 @@ export const OnboardingFrame = (props: OnboardingFrameProps) => {
 
   return (
     <WorkbenchThemeProvider themePreferences={themePreferences}>
-      <Box h="520px" minH="360px" borderWidth="1px" borderColor="border.subtle" overflow="hidden">
+      <div
+        style={{
+          height: "520px",
+          minHeight: "360px",
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          overflow: "hidden",
+        }}
+      >
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

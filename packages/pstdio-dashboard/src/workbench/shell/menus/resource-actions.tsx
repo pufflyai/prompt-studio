@@ -1,4 +1,3 @@
-import { Icon } from "@chakra-ui/react";
 import type { ResourceContextAction, TreeListActionMenuItem } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import type { ResourceRef, WorkbenchCoreContributionContext } from "../../model";
@@ -13,7 +12,7 @@ const toResourceContextAction = (item: TreeListActionMenuItem): ResourceContextA
   commandId: item.commandId,
   isSelected: item.selected,
   closeOnSelect: item.closeOnSelect,
-  icon: typeof item.icon === "function" ? <Icon as={item.icon} boxSize="16px" /> : item.icon,
+  icon: typeof item.icon === "function" ? <item.icon size={16} /> : item.icon,
   endContent: item.endContent,
   isDisabled: item.disabled,
   separatorBefore: item.separatorBefore,

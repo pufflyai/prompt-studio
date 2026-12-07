@@ -1,5 +1,6 @@
-import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { ScrollArea, Switch } from "@pstdio/ui";
+import { Badge } from "@pstdio/ui-core/components";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { WorkbenchIcon } from "../../../shell/shared/icon";
 
@@ -11,48 +12,71 @@ export const CustomSettingsPanel = () => {
 
   return (
     <ScrollArea h="full" minH="0" contentProps={{ p: "lg", display: "flex", flexDirection: "column", gap: "lg" }}>
-      <Stack gap="xs">
-        <HStack gap="sm">
+      <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)" }}>
           <WorkbenchIcon name="FlaskConical" size={18} />
-          <Text textStyle="heading/M/semibold">Lab settings</Text>
-        </HStack>
-        <Text textStyle="paragraph/S/regular" color="fg.muted" maxW="640px">
+          <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>
+            Lab settings
+          </p>
+        </div>
+        <p
+          className="dashboard-text-small"
+          style={{ fontWeight: 400, color: "var(--ui-muted-foreground)", maxWidth: "640px" }}
+        >
           A fully custom panel rendered by the contributing extension.
-        </Text>
-        <HStack gap="xs">
-          <Badge colorPalette="orange">custom component</Badge>
-          <Badge variant="outline">extension-lab</Badge>
-        </HStack>
-      </Stack>
+        </p>
+        <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)" }}>
+          <Badge tone="neutral">custom component</Badge>
+          <Badge tone="outline">extension-lab</Badge>
+        </div>
+      </div>
 
-      <Box borderWidth="1px" borderColor="border.subtle" borderRadius="sm" p="md" maxW="640px">
-        <Stack gap="md">
-          <HStack justify="space-between" gap="sm">
-            <Stack gap="2xs">
-              <Text textStyle="label/S/semibold">Usage telemetry</Text>
-              <Text textStyle="paragraph/XS/regular" color="fg.muted">
+      <div
+        style={{
+          borderWidth: "1px",
+          borderStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          borderRadius: "var(--ui-radius)",
+          padding: "var(--pstdio-space-xl)",
+          maxWidth: "640px",
+        }}
+      >
+        <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", justifyContent: "space-between" }}>
+            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+              <p className="dashboard-label-small" style={{ fontWeight: 600 }}>
+                Usage telemetry
+              </p>
+              <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
                 Share anonymized lab usage with the extension author.
-              </Text>
-            </Stack>
+              </p>
+            </div>
             <Switch checked={telemetry} onCheckedChange={(event) => setTelemetry(event.checked)} />
-          </HStack>
+          </div>
 
-          <HStack justify="space-between" gap="sm">
-            <Stack gap="2xs">
-              <Text textStyle="label/S/semibold">Experimental features</Text>
-              <Text textStyle="paragraph/XS/regular" color="fg.muted">
+          <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", justifyContent: "space-between" }}>
+            <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+              <p className="dashboard-label-small" style={{ fontWeight: 600 }}>
+                Experimental features
+              </p>
+              <p className="dashboard-text-caption" style={{ fontWeight: 400, color: "var(--ui-muted-foreground)" }}>
                 Opt into in-development lab tools.
-              </Text>
-            </Stack>
+              </p>
+            </div>
             <Switch checked={experiments} onCheckedChange={(event) => setExperiments(event.checked)} />
-          </HStack>
+          </div>
 
-          <Button size="sm" variant="outline" w="fit-content" onClick={() => setExperiments(false)}>
+          <SdkButton
+            data-size="sm"
+            data-variant="outline"
+            onClick={() => setExperiments(false)}
+            style={{ width: "fit-content" }}
+          >
             <WorkbenchIcon name="RotateCcw" />
             Reset experiments
-          </Button>
-        </Stack>
-      </Box>
+          </SdkButton>
+        </div>
+      </div>
     </ScrollArea>
   );
 };

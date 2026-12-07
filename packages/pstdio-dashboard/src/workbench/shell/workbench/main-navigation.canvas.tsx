@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { useState } from "react";
 import { createArrangementWorkbench } from "../region/panel-arrangement-workbench";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
@@ -13,9 +12,9 @@ const Preview = (props: { bottom?: boolean; dark?: boolean }) => {
   });
   return (
     <WorkbenchThemeProvider initialThemePreference={props.dark ? "pstdio-dark" : "pstdio-light"}>
-      <Box h="100dvh">
+      <div style={{ height: "100dvh" }}>
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

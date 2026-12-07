@@ -1,4 +1,3 @@
-import { Box, Stack } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import type { ResourceContextAction } from "@pstdio/ui";
 import {
@@ -89,11 +88,24 @@ const WorkbenchKanbanViewFrame = (props: WorkbenchKanbanViewFrameProps) => {
   const { children } = props;
 
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg" overflow="hidden" position="relative">
-      <Box position="absolute" inset="0" minH="0" minW="0" overflow="hidden" display="flex" flexDirection="column">
+    <div
+      className="dashboard-stack"
+      style={{
+        gap: 0,
+        height: "100%",
+        minHeight: 0,
+        backgroundColor: "var(--ui-background)",
+        overflow: "hidden",
+        position: "relative",
+      }}
+    >
+      <div
+        className="dashboard-stack"
+        style={{ position: "absolute", inset: 0, minHeight: 0, minWidth: 0, overflow: "hidden" }}
+      >
         {children}
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 

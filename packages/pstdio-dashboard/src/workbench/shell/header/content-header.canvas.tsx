@@ -1,6 +1,7 @@
-import { Box, Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { Header } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Input as SdkInput } from "@ui-sdk/react/input";
 import { useState } from "react";
 import { toActionBarSnapshot } from "../../extension-host/contributions/action-bar-snapshot";
 import { createWorkbench, type WorkbenchPanelRenderInput } from "../../model";
@@ -15,19 +16,19 @@ const collection = { kind: "page", extensionId: "preview", id: "collection" } as
 const Controls = () => {
   const [search, setSearch] = useState("");
   return (
-    <HStack w="full" justify="end" gap="sm">
-      <Button size="xs" variant="primary">
+    <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", width: "100%", justifyContent: "end" }}>
+      <SdkButton data-size="xs" data-variant="solid">
         Upgrade all
-      </Button>
-      <Input
-        size="xs"
-        w="48"
+      </SdkButton>
+      <SdkInput
+        data-size="xs"
         aria-label="Search extensions"
         placeholder="Search extensions…"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
+        style={{ width: "calc(var(--ui-spacing) * 48)" }}
       />
-    </HStack>
+    </div>
   );
 };
 const createHeaderWorkbench = (renderHeader = (_input: WorkbenchPanelRenderInput) => <Controls />) => {
@@ -44,19 +45,26 @@ const createHeaderWorkbench = (renderHeader = (_input: WorkbenchPanelRenderInput
     header: { viewId: "toolbar" },
     body: {
       kind: "react",
-      render: () => <Text p="md">Extensions content. Search and Filters follow this live view.</Text>,
+      render: () => (
+        <p style={{ padding: "var(--pstdio-space-xl)" }}>
+          Extensions content. Search and Filters follow this live view.
+        </p>
+      ),
     },
   });
   workbench.views.registerView({
     id: "filters",
     title: "Properties",
     icon: "SlidersHorizontal",
-    body: { kind: "react", render: () => <Text p="md">Extension filters</Text> },
+    body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Extension filters</p> },
   });
   workbench.views.registerView({
     id: "notes",
     title: "Notes",
-    body: { kind: "react", render: () => <Text p="md">Notes has no header controls or view menus.</Text> },
+    body: {
+      kind: "react",
+      render: () => <p style={{ padding: "var(--pstdio-space-xl)" }}>Notes has no header controls or view menus.</p>,
+    },
   });
   workbench.viewMenus.registerViewMenu({
     id: "filters",
@@ -76,10 +84,10 @@ const createHeaderWorkbench = (renderHeader = (_input: WorkbenchPanelRenderInput
       body: {
         kind: "react",
         render: () => (
-          <Stack p="sm">
-            <Text>{menu.title} content</Text>
-            <Input size="xs" aria-label={`${menu.title} draft`} placeholder="This draft stays with the view" />
-          </Stack>
+          <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-lg)" }}>
+            <p>{menu.title} content</p>
+            <SdkInput data-size="xs" aria-label={`${menu.title} draft`} placeholder="This draft stays with the view" />
+          </div>
         ),
       },
     });
@@ -129,13 +137,13 @@ export const MovableMenuHeader = () => {
     if (content) workbench.movePanel(content.widgetId, region);
   };
   return (
-    <Stack h="full" gap="sm">
-      <HStack gap="sm" flexWrap="wrap">
-        <Button size="xs" onClick={() => workbench.navigation.openTarget({ kind: "page", page: tool })}>
+    <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", height: "100%" }}>
+      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)", flexWrap: "wrap" }}>
+        <SdkButton data-size="xs" onClick={() => workbench.navigation.openTarget({ kind: "page", page: tool })}>
           Show Extensions page
-        </Button>
-        <Button
-          size="xs"
+        </SdkButton>
+        <SdkButton
+          data-size="xs"
           onClick={async () => {
             await workbench.commands.executeCommand("workbench.configureMenuHeader", {
               viewId: "extensions",
@@ -149,32 +157,32 @@ export const MovableMenuHeader = () => {
           }}
         >
           Open Resources left and Properties right
-        </Button>
-        <Button size="xs" onClick={() => move("side")}>
+        </SdkButton>
+        <SdkButton data-size="xs" onClick={() => move("side")}>
           Move page to Side
-        </Button>
-        <Button size="xs" onClick={() => move("secondary")}>
+        </SdkButton>
+        <SdkButton data-size="xs" onClick={() => move("secondary")}>
           Move page to Bottom
-        </Button>
-        <Button size="xs" onClick={() => workbench.navigation.openTarget({ kind: "page", page: collection })}>
+        </SdkButton>
+        <SdkButton data-size="xs" onClick={() => workbench.navigation.openTarget({ kind: "page", page: collection })}>
           Show tabbed Main
-        </Button>
-      </HStack>
-      <Box flex="1" minH="0" overflow="hidden">
+        </SdkButton>
+      </div>
+      <div style={{ flex: "1", minHeight: 0, overflow: "hidden" }}>
         <WorkbenchThemeProvider>
           <Workbench
             workbench={workbench}
             panelControlsPlacement="host"
             titleBar={
               <Header>
-                <Text flex="1">Header preview</Text>
+                <p style={{ flex: "1" }}>Header preview</p>
                 <WorkbenchPanelToggles workbench={workbench} />
               </Header>
             }
           />
         </WorkbenchThemeProvider>
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 };
 

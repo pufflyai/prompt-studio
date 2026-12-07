@@ -1,4 +1,5 @@
-import { HStack, Icon, Input, InputGroup, Text } from "@chakra-ui/react";
+import { HStack } from "@chakra-ui/react";
+import { InputGroup, Input as SdkInput } from "@ui-sdk/react/input";
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,13 +24,17 @@ export const ExtensionsPanelHeader = ({
   const { t } = useTranslation("projects");
   const key = "projectSettings.extensionsPanel";
   return (
-    <HStack gap="sm" w="full" minW="0" justify="end">
+    <div
+      className="dashboard-row"
+      style={{ gap: "var(--pstdio-space-lg)", width: "100%", minWidth: 0, justifyContent: "end" }}
+    >
       {upgrade}
-      <InputGroup startElement={<Icon as={Search} boxSize="3.5" />} w="64" minW="16" maxW="full">
-        <Input
+      <InputGroup style={{ width: "16rem", minWidth: "4rem", maxWidth: "100%" }}>
+        <Search aria-hidden="true" style={{ width: 14, height: 14, flexShrink: 0 }} />
+        <SdkInput
           id={searchId}
           ref={searchRef}
-          size="xs"
+          data-size="xs"
           value={filters.search}
           placeholder={t(`${key}.searchPlaceholder`)}
           aria-label={t(`${key}.searchPlaceholder`)}
@@ -37,7 +42,7 @@ export const ExtensionsPanelHeader = ({
           onChange={(event) => onFiltersChange({ ...filters, search: event.target.value })}
         />
       </InputGroup>
-    </HStack>
+    </div>
   );
 };
 
@@ -55,19 +60,22 @@ export const ExtensionsColumnHeader = () => {
       borderColor="border.subtle"
       color="fg.subtle"
     >
-      <Text textStyle="label/XS/medium" flex="1">
+      <p className="dashboard-label-caption" style={{ fontWeight: 500, flex: "1" }}>
         {t(`${key}.columns.extension`)}
-      </Text>
+      </p>
       <HStack display="none" css={{ [wideExtensionPanel]: { display: "flex" } }} gap="md">
-        <Text textStyle="label/XS/medium" w="28">
+        <p className="dashboard-label-caption" style={{ fontWeight: 500, width: "calc(var(--ui-spacing) * 28)" }}>
           {t(`${key}.author.label`)}
-        </Text>
-        <Text textStyle="label/XS/medium" w="28">
+        </p>
+        <p className="dashboard-label-caption" style={{ fontWeight: 500, width: "calc(var(--ui-spacing) * 28)" }}>
           {t(`${key}.scope.label`)}
-        </Text>
-        <Text textStyle="label/XS/medium" w="16" textAlign="end">
+        </p>
+        <p
+          className="dashboard-label-caption"
+          style={{ fontWeight: 500, width: "calc(var(--ui-spacing) * 16)", textAlign: "end" }}
+        >
           {t(`${key}.columns.enabled`)}
-        </Text>
+        </p>
       </HStack>
     </HStack>
   );

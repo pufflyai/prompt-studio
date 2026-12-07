@@ -1,4 +1,4 @@
-import { Box, Flex } from "@chakra-ui/react";
+import { Box } from "@chakra-ui/react";
 import { type ReactNode, useRef } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { menuHeaderPositions } from "../../model/controllers/panel-menus/menu-header-settings";
@@ -22,21 +22,28 @@ export const WorkbenchMenuHeaderLayout = (props: {
   const { dragging, handlers } = useMenuHeaderDrag(root, (position) => void configure({ position }));
   const direction = { top: "column", bottom: "column-reverse", left: "row", right: "row-reverse" } as const;
   return (
-    <Flex
+    <div
       ref={root}
-      position="relative"
-      direction={menu.page ? "column" : direction[settings.position]}
-      h="full"
-      w="full"
-      minH="0"
-      minW="0"
+      style={{
+        display: "flex",
+        position: "relative",
+        flexDirection: menu.page ? "column" : direction[settings.position],
+        height: "100%",
+        width: "100%",
+        minHeight: 0,
+        minWidth: 0,
+      }}
     >
       {!menu.page ? (
         <WorkbenchContentHeader workbench={workbench} panel={panel} compact={menu.compact} dockDrag={handlers} />
       ) : null}
-      <Box ref={menu.bounds} data-workbench-menu-bounds={panel} flex="1" minH="0" minW="0" overflow="hidden">
+      <div
+        ref={menu.bounds}
+        data-workbench-menu-bounds={panel}
+        style={{ flex: "1", minHeight: 0, minWidth: 0, overflow: "hidden" }}
+      >
         {children}
-      </Box>
+      </div>
       {dragging
         ? menuHeaderPositions.map((position) => {
             const horizontal = position === "top" || position === "bottom";
@@ -63,6 +70,6 @@ export const WorkbenchMenuHeaderLayout = (props: {
             );
           })
         : null}
-    </Flex>
+    </div>
   );
 };

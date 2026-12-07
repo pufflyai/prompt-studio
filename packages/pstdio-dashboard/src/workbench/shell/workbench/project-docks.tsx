@@ -72,7 +72,7 @@ export const ProjectDocks = (props: ProjectDocksProps) => {
         regionSettings: {
           activity: { movable: false },
           main: { movable: false },
-          navigation: navigation.policy,
+          navigation: { ...navigation.policy, canOpen: props.showNavigation && navigation.policy.canOpen },
           side: { ...side.policy, canOpen: side.policy.canOpen && !props.sideFloating },
           bottom: bottom.policy,
         },
@@ -92,17 +92,13 @@ export const ProjectDocks = (props: ProjectDocksProps) => {
         />
       }
       activity={props.hasActivity ? activity : undefined}
-      navigation={
-        props.showNavigation
-          ? {
-              ...navigation,
-              label: "sidenav",
-              position: arrangement.sidenav,
-              visible: props.navigationOpen,
-              content: props.navigation,
-            }
-          : undefined
-      }
+      navigation={{
+        ...navigation,
+        label: "sidenav",
+        position: arrangement.sidenav,
+        visible: props.showNavigation && props.navigationOpen,
+        content: props.navigation,
+      }}
       side={
         props.sideProvided
           ? {

@@ -1,5 +1,5 @@
-import { Button } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage, ReadErrorRecovery } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 
 interface RendererReadNoticeProps {
   error: string;
@@ -16,7 +16,7 @@ export const RendererReadNotice = (props: RendererReadNoticeProps) => {
         compact
         status="error"
         title="Could not load this view"
-        endElement={<Button onClick={retry}>Retry</Button>}
+        endElement={<SdkButton onClick={retry}>Retry</SdkButton>}
       >
         {error}
       </AlertMessage>

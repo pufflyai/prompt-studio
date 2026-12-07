@@ -1,5 +1,5 @@
-import { IconButton } from "@chakra-ui/react";
 import { ScopedMenu as Menu, Portal, type ResourceContextAction, ResourceMenuItems } from "@pstdio/ui";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useRef } from "react";
 import type { NativeActionBarSnapshot } from "../../extension-host/contributions/action-bar-snapshot";
 import type { WorkbenchCore } from "../../model";
@@ -79,17 +79,17 @@ export const ActionBarMenuButton = (props: ActionBarMenuProps) => {
       }}
     >
       <Menu.Trigger asChild>
-        <IconButton
+        <SdkButton
           aria-label={item.label}
           aria-keyshortcuts={reorderShortcuts}
-          variant="ghost"
-          size="xs"
+          data-variant="ghost"
+          data-size="xs"
           disabled={item.disabled}
           tabIndex={tabIndex}
           onFocus={onFocus}
         >
           <WorkbenchIcon name={item.icon ?? "Ellipsis"} />
-        </IconButton>
+        </SdkButton>
       </Menu.Trigger>
       <Portal>
         <Menu.Positioner>

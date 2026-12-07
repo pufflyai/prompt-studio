@@ -1,4 +1,3 @@
-import { Box, Flex, Text } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { ResizableSplitLayout, SettingsNavigationSkeleton } from "@pstdio/ui";
 import type { PreferenceScope, SettingsRegistry, WorkbenchPanelRenderInput } from "../../model";
@@ -24,47 +23,61 @@ export const SettingsOverlay = (props: SettingsOverlayProps) => {
   useSettingsRevision(settings);
   const resource = input.instance.resource;
   const nav = (
-    <Box h="full" minH="0" minW="0" w="full" bg="bg.subtle">
+    <div
+      style={{
+        height: "100%",
+        minHeight: 0,
+        minWidth: 0,
+        width: "100%",
+        backgroundColor: "var(--pstdio-surface-subtle)",
+      }}
+    >
       <WorkbenchTreeView
         loadingContent={<SettingsNavigationSkeleton />}
         workbench={input.workbench}
         treeViewId={navTreeId}
         activeNodeId={resourceKey(resource)}
       />
-    </Box>
+    </div>
   );
   const content = (
-    <Box flex="1" h="full" minH="0" minW="0">
+    <div style={{ flex: "1", height: "100%", minHeight: 0, minWidth: 0 }}>
       <SettingsSurfacePanel
         key={resourceKey(resource)}
         input={input}
         settings={settings}
         resolveScopeId={resolveScopeId}
       />
-    </Box>
+    </div>
   );
   return (
-    <Flex direction="column" position="absolute" inset="0" minH="0" minW="0" overflow="hidden">
+    <div
+      className="dashboard-stack"
+      style={{ position: "absolute", inset: 0, minHeight: 0, minWidth: 0, overflow: "hidden" }}
+    >
       <SettingsLeaveWarning workbench={input.workbench} />
-      <Flex
-        align="center"
-        bg="bg.subtle"
-        borderBottomWidth="1px"
-        borderColor="border.subtle"
-        flexShrink={0}
-        gap="2"
-        h="12"
-        px="3.5"
-        pr="12"
+      <div
+        className="dashboard-row"
+        style={{
+          backgroundColor: "var(--pstdio-surface-subtle)",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
+          borderColor: "var(--pstdio-border-subtle)",
+          flexShrink: "0",
+          gap: "calc(var(--ui-spacing) * 2)",
+          height: "calc(var(--ui-spacing) * 12)",
+          paddingInline: "calc(var(--ui-spacing) * 3.5)",
+          paddingRight: "calc(var(--ui-spacing) * 12)",
+        }}
       >
-        <Box color="fg.accent" display="inline-flex">
+        <div style={{ color: "var(--ui-primary)", display: "inline-flex" }}>
           <WorkbenchIcon name="settings" size={16} />
-        </Box>
-        <Text fontWeight="semibold" textStyle="sm">
+        </div>
+        <p className="dashboard-label-small" style={{ fontWeight: 600 }}>
           {title}
-        </Text>
-      </Flex>
-      <Box flex="1" minH="0" minW="0" position="relative" overflow="hidden">
+        </p>
+      </div>
+      <div style={{ flex: "1", minHeight: 0, minWidth: 0, position: "relative", overflow: "hidden" }}>
         <ResizableSplitLayout
           position="absolute"
           inset="0"
@@ -81,7 +94,7 @@ export const SettingsOverlay = (props: SettingsOverlayProps) => {
           resizeLabel="Resize settings navigation"
           separator="line"
         />
-      </Box>
-    </Flex>
+      </div>
+    </div>
   );
 };

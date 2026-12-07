@@ -1,5 +1,5 @@
-import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useEffect, useRef, useState } from "react";
 
 import { createWorkbench, type Disposable } from "../../model";
@@ -41,11 +41,11 @@ const OpenTabPresence = () => {
   }, [fixture]);
   return (
     <WorkbenchThemeProvider>
-      <Stack>
+      <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)" }}>
         <WorkbenchNavChrome workbench={fixture.workbench} hasNav={false} panelControls={false} />
-        <Button onClick={() => first.current?.dispose()}>Close first tab</Button>
-        <Button onClick={fixture.disconnect}>Disconnect second tab</Button>
-      </Stack>
+        <SdkButton onClick={() => first.current?.dispose()}>Close first tab</SdkButton>
+        <SdkButton onClick={fixture.disconnect}>Disconnect second tab</SdkButton>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

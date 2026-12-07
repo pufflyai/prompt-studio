@@ -1,4 +1,4 @@
-import { HStack, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { SimpleGrid } from "@chakra-ui/react";
 import { EmptyState, PaletteShortcut, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useLayoutEffect, useRef } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
@@ -43,8 +43,15 @@ export const EmptyPanel = (props: EmptyPanelProps) => {
   if (!activeModeId && Object.keys(modes).length > 0) return null;
   if (!panels.length) return <EmptyState title="No tabs available" />;
   return (
-    <Stack ref={bounds} flex="1" p="xl">
-      <Stack w="full" maxW="lg" mx="auto">
+    <div
+      ref={bounds}
+      className="dashboard-stack"
+      style={{ gap: "var(--ui-spacing)", flex: "1", padding: "var(--pstdio-space-3xl)" }}
+    >
+      <div
+        className="dashboard-stack"
+        style={{ gap: "var(--ui-spacing)", width: "100%", maxWidth: "var(--pstdio-space-2xl)", marginInline: "auto" }}
+      >
         <SimpleGrid
           role="group"
           aria-label="Available tabs"
@@ -76,17 +83,28 @@ export const EmptyPanel = (props: EmptyPanelProps) => {
                   }
                 >
                   <SimpleCardBody>
-                    <HStack gap="xs" justifyContent="space-between">
-                      <HStack gap="xs" minW="0">
+                    <div
+                      className="dashboard-row"
+                      style={{ gap: "var(--pstdio-space-md)", justifyContent: "space-between" }}
+                    >
+                      <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)", minWidth: 0 }}>
                         {panel.contribution.icon ? (
                           <WorkbenchIcon name={panel.contribution.icon} size={14} color="fg.muted" />
                         ) : null}
-                        <Text textStyle="label/M/regular" truncate>
+                        <p
+                          className="dashboard-label-body"
+                          style={{
+                            fontWeight: 400,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
                           {panel.contribution.title}
-                        </Text>
-                      </HStack>
+                        </p>
+                      </div>
                       {shortcut ? <PaletteShortcut binding={shortcut} /> : null}
-                    </HStack>
+                    </div>
                   </SimpleCardBody>
                 </button>
               </SimpleCard>
@@ -96,18 +114,21 @@ export const EmptyPanel = (props: EmptyPanelProps) => {
             <SimpleCard variant="action" asChild key={`open:${choice.kind}`}>
               <button type="button" aria-label={choice.label} onClick={choice.open}>
                 <SimpleCardBody>
-                  <HStack gap="xs" minW="0">
+                  <div className="dashboard-row" style={{ gap: "var(--pstdio-space-md)", minWidth: 0 }}>
                     <WorkbenchIcon name={choice.icon ?? "Search"} size={14} color="fg.muted" />
-                    <Text textStyle="label/M/regular" truncate>
+                    <p
+                      className="dashboard-label-body"
+                      style={{ fontWeight: 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                    >
                       {choice.label}
-                    </Text>
-                  </HStack>
+                    </p>
+                  </div>
                 </SimpleCardBody>
               </button>
             </SimpleCard>
           ))}
         </SimpleGrid>
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 };

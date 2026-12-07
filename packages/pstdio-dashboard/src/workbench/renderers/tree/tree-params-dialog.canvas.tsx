@@ -1,5 +1,5 @@
-import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Button as SdkButton } from "@ui-sdk/react/button";
 import { useRef, useState } from "react";
 
 import { createWorkbench } from "../../model";
@@ -14,8 +14,8 @@ const PendingTreeRename = () => {
   const [request, setRequest] = useState<TreeActionParamsRequest | null>(null);
   return (
     <WorkbenchThemeProvider>
-      <Stack>
-        <Button
+      <div className="dashboard-stack" style={{ gap: "var(--ui-spacing)" }}>
+        <SdkButton
           onClick={() =>
             setRequest({
               request: {
@@ -38,15 +38,15 @@ const PendingTreeRename = () => {
           }
         >
           Rename note
-        </Button>
-        <Button onClick={() => pending.current?.(new Error("Save failed"))}>Fail save</Button>
+        </SdkButton>
+        <SdkButton onClick={() => pending.current?.(new Error("Save failed"))}>Fail save</SdkButton>
         <WorkbenchActionErrors workbench={workbench} target="region:main" />
         <TreeParamsDialog
           request={request}
           workbench={workbench}
           onClose={() => setRequest((current) => (current === request ? null : current))}
         />
-      </Stack>
+      </div>
     </WorkbenchThemeProvider>
   );
 };
