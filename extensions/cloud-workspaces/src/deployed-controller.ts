@@ -66,9 +66,15 @@ type Connections = Pick<ExtensionConnectionsApi, "request">;
 type Page<T> = { items: T[]; next_cursor: string | null };
 
 async function requestDeployed<T>(connections: Connections, request: ExtensionConnectionRequest) {
-  const { body, status } = await connections.request<T>(deployedConnection.id, { timeoutMs: 5_000, ...request });
+  const { body, status } = await connections.request<T>(deployedConnection.id, { timeoutMs: 25_000, ...request });
   const failure = (message: string) => Object.assign(new Error(message), { status });
-  if (status === 401) throw failure("Update the deployed controller credential in Cloud Workspaces settings.");
+  if (status === 401) {
+    if (typeof body === "object" && body !== null && "error" in body && body.error === "sign_in_again") {
+      const error = failure("Sign in to Kaset again, then replace the session token in Cloud Workspaces settings.");
+      throw Object.assign(error, { sessionExpired: true });
+    }
+    throw failure("Update the deployed controller credential in Cloud Workspaces settings.");
+  }
   if (status === 403) {
     if (request.method === "GET") throw failure("The deployed controller credential lacks permission for this view.");
     if (request.path.endsWith("/cancel"))
@@ -128,6 +134,9 @@ export async function deployedStatus(connections: Connections) {
     return { state: "Connected", error: "" };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    if (error instanceof Error && "sessionExpired" in error && error.sessionExpired === true) {
+      return { state: "Setup required", error: message };
+    }
     if (message.includes("is not configured:")) {
       return { state: "Setup required", error: "Set the deployed controller connection in Cloud Workspaces settings." };
     }

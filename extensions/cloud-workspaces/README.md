@@ -15,7 +15,18 @@ The Remote Testing companion provides source upload, cloud execution, result col
 
 ## Connect a deployment
 
-Open Cloud Workspaces in extension settings. Configure **Deployed PocketCoder controller** with your controller endpoint and an expiring key. This is one global connection on the device: configuring or revoking it in any local project applies to every project that enables the extension.
+Open **Cloud Workspaces** in extension settings and configure **Deployed PocketCoder controller**. This connection is shared by projects that enable Cloud Workspaces on this device.
+
+For Kaset, sign in once from the deployed `prompt-studio-cloud` checkout:
+
+```sh
+bun install --frozen-lockfile
+bun --no-env-file cloud-workspaces/login.ts https://workspaces.kaset.dev
+```
+
+Set the connection URL to `https://workspaces.kaset.dev` and paste the `sessionToken` from `~/.config/pocketcoder/device.json` into the credential field. Run **Check connection**, then open **Cloud Workspaces**. The Kaset service renews the short-lived PocketCoder key as needed. A device session expires after 30 days of inactivity. `pcd auth logout` revokes the same session if you use it in both clients.
+
+For a direct PocketCoder deployment, enter the controller URL and its scoped API key.
 
 Use `templates:read`, `workspaces:read`, `conversations:read`, and `logs:read` to browse the deployment. Add `workspaces:create` and `workspaces:cancel` to launch and stop workspaces. Limit keys to the required template families. The controller decides which machines and templates the principal may see.
 
@@ -67,7 +78,7 @@ Login links are private task output. Keep them out of commits and public PR text
 
 ## Workspace deployment
 
-A workspace deployment page has **Monitoring**, **Machines**, and **Templates** tabs. The tables read the controller directly. The Machines tab shows state, creation time, reason, and template, with single-select filters for each. Use **Launch workspace** to choose a published template. **Shut down** stops the workspace and anything running inside it; the action runs in the background. Opening a machine shows its test output, controller logs, and monitoring detail.
+A workspace deployment page has **Monitoring**, **Machines**, and **Templates** tabs. The tables read workspace data through the configured connection. The Machines tab shows state, creation time, reason, and template, with single-select filters for each. Use **Launch workspace** to choose a published template. **Shut down** stops the workspace and anything running inside it; the action runs in the background. Opening a machine shows its test output, controller logs, and monitoring detail.
 
 ## Local controllers
 
