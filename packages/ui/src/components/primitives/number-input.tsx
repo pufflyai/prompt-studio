@@ -6,7 +6,7 @@ import {
   NumberInput as SdkNumberInput,
 } from "@ui-sdk/react/number-input";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import type { ComponentProps, FormEvent, ReactNode } from "react";
+import { type ComponentProps, createContext, type FormEvent, type ReactNode, useContext } from "react";
 import "./number-input.css";
 
 interface NumberInputValueChange {
@@ -26,6 +26,8 @@ export interface NumberInputProps
   size?: "2xs" | "xs" | "sm" | "md" | "lg";
   onValueChange?: (details: NumberInputValueChange) => void;
 }
+
+const NumberInputBounds = createContext<Pick<NumberInputProps, "min" | "max">>({});
 
 const parseNumericDraft = (value: string) => {
   if (!value.trim()) return null;
@@ -52,19 +54,37 @@ export const NumberInputRoot = (props: NumberInputProps) => {
         onValueChange?.({ value: changed === null ? "" : String(changed), valueAsNumber: changed ?? Number.NaN });
       }}
     >
-      <NumberInputGroup onChangeCapture={readDraft}>
-        {children}
-        <div className="pstdio-number-input-steppers">
-          <NumberInputIncrement aria-label="Increase value">
-            <ChevronUp size={12} aria-hidden />
-          </NumberInputIncrement>
-          <NumberInputDecrement aria-label="Decrease value">
-            <ChevronDown size={12} aria-hidden />
-          </NumberInputDecrement>
-        </div>
-      </NumberInputGroup>
+      <NumberInputBounds value={{ min: rest.min, max: rest.max }}>
+        <NumberInputGroup onChangeCapture={readDraft}>
+          {children}
+          <div className="pstdio-number-input-steppers">
+            <NumberInputIncrement aria-label="Increase value">
+              <ChevronUp size={12} aria-hidden />
+            </NumberInputIncrement>
+            <NumberInputDecrement aria-label="Decrease value">
+              <ChevronDown size={12} aria-hidden />
+            </NumberInputDecrement>
+          </div>
+        </NumberInputGroup>
+      </NumberInputBounds>
     </SdkNumberInput>
   );
 };
 
-export const NumberInputField = NumberInputControl;
+export const NumberInputField = (props: Omit<ComponentProps<typeof NumberInputControl>, "render">) => {
+  const { min, max } = useContext(NumberInputBounds);
+  return (
+    <NumberInputControl
+      {...props}
+      render={(control, state) => (
+        <input
+          {...control}
+          role="spinbutton"
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={state.value ?? undefined}
+        />
+      )}
+    />
+  );
+};

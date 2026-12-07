@@ -17,7 +17,8 @@ export const FocusRequestPlugin = (props: { requested: boolean; isEditable: bool
     const completeFocusRequest = () => {
       const active = document.activeElement;
       // A selected menu can still own focus while its closed state restores the trigger.
-      if (active instanceof HTMLElement && active.closest('[role="menu"][data-state="closed"]')) return;
+      if (active instanceof HTMLElement && active.closest('[role="menu"]:is([data-closed], [data-state="closed"])'))
+        return;
       document.removeEventListener("focusin", completeFocusRequest);
       observer.disconnect();
       // Keep focus in a field, embedded view, open menu or navigation row the person chose.
@@ -33,7 +34,7 @@ export const FocusRequestPlugin = (props: { requested: boolean; isEditable: bool
     // Context menus may release focus by unmounting instead of focusing a trigger.
     const observer = new MutationObserver(completeFocusRequest);
     document.addEventListener("focusin", completeFocusRequest);
-    observer.observe(document, { childList: true, subtree: true });
+    observer.observe(document, { childList: true, subtree: true, attributeFilter: ["data-closed", "data-state"] });
     completeFocusRequest();
     return () => {
       document.removeEventListener("focusin", completeFocusRequest);

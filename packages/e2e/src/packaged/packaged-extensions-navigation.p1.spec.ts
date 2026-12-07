@@ -101,7 +101,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     const listScroll = page
       .getByTestId("extensions-panel")
       .getByTestId("page-body-scroll")
-      .locator("[data-part=viewport]");
+      .locator('[data-slot="scroll-area-viewport"]');
     await expect(listScroll).toBeVisible();
     expect(await listScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
     await listScroll.evaluate((node) => {
@@ -159,7 +159,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     const detailTop = (await title.boundingBox())!.y;
     const availableTabs = availableDetail.getByRole("tablist");
     const availableTabsTop = (await availableTabs.boundingBox())!.y;
-    const detailScroll = availableDetail.getByTestId("page-body-scroll").locator("[data-part=viewport]");
+    const detailScroll = availableDetail.getByTestId("page-body-scroll").locator('[data-slot="scroll-area-viewport"]');
     await expect(detailScroll).toBeVisible();
     expect(await detailScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
     await detailScroll.evaluate((node) => {
@@ -207,7 +207,9 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     const installedTop = (await installedTitle.boundingBox())!.y;
     const installedTabs = installedDetail.getByRole("tablist");
     const installedTabsTop = (await installedTabs.boundingBox())!.y;
-    const installedScroll = installedDetail.getByTestId("page-body-scroll").locator("[data-part=viewport]");
+    const installedScroll = installedDetail
+      .getByTestId("page-body-scroll")
+      .locator('[data-slot="scroll-area-viewport"]');
     expect(await installedScroll.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
     await installedScroll.evaluate((node) => {
       node.scrollTop = node.scrollHeight;
