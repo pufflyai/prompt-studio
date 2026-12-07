@@ -127,6 +127,9 @@ describe("project extension runtime snapshot integration", () => {
       createJson(`/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.query/execute`, {});
     writeQuery("old-titles", true);
     await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
+    const original = await handle.deps.extensionRuntimeCatalog.ensureReady(projectId);
+    expect(original.stale).toBeNull();
+    expect(original.runtime.commands.some(({ id }) => id === "pstdio.lab.command.query")).toBe(true);
     const command = execute();
 
     try {

@@ -8,6 +8,7 @@ import {
   type ProjectExtensionRuntimeSnapshot,
   resolveEnabledSourceForRecord,
 } from "./project-extension-runtime-snapshot";
+import { canonicalSourcePath } from "./project-extension-runtime-sources";
 
 type Instance = NonNullable<
   Awaited<ReturnType<ExtensionsRouteDeps["extensionService"]["getProjectExtensionInstance"]>>
@@ -72,14 +73,31 @@ export const isUpgradeActivated = (snapshot: ProjectExtensionRuntimeSnapshot | n
   if (!snapshot || snapshot.stale) return false;
   const extensionId = canonicalExtensionId(current.installedSource.extension_id);
   const loaded = snapshot.runtime.extensions.find(({ id }) => id === extensionId);
-  if (!loaded || (current.installedSource.version && current.installedSource.version !== loaded.version)) return false;
+  if (!loaded) return false;
   const owner = resolveEnabledSourceForRecord(loaded.sourcePath, snapshot.enabledSources, snapshot.runtime.extensions);
-  return (
+  const targetSelected =
     owner?.instance.id === current.instance.id &&
     extensionSourceKey(owner.installedSource) === extensionSourceKey(current.installedSource) &&
-    !snapshot.runtime.diagnostics.some(
-      (diagnostic) => diagnostic.severity === "error" && diagnostic.extensionId === extensionId,
-    )
+    (!current.installedSource.version || current.installedSource.version === loaded.version);
+  const diagnosticForTarget = snapshot.runtime.diagnostics.filter(
+    ({ extensionId: diagnosticExtension }) =>
+      diagnosticExtension && canonicalExtensionId(diagnosticExtension) === extensionId,
+  );
+  const targetOverridden =
+    owner &&
+    snapshot.enabledSources.some(
+      ({ instance, installedSource }) =>
+        instance.id === current.instance.id &&
+        extensionSourceKey(installedSource) === extensionSourceKey(current.installedSource),
+    ) &&
+    diagnosticForTarget.some(
+      ({ code, metadata }) =>
+        code === "extension_overridden_by_local" &&
+        typeof metadata?.packagePath === "string" &&
+        canonicalSourcePath(metadata.packagePath) === canonicalSourcePath(current.installedSource.source_path),
+    );
+  return (
+    Boolean(targetSelected || targetOverridden) && !diagnosticForTarget.some(({ severity }) => severity === "error")
   );
 };
 
@@ -121,7 +139,19 @@ export const completeUpgradeActivation = async (
   }
   refreshing.add(operation);
   void provisionProjectWorkspaces(deps, projectId)
-    .then(clearRecord)
+    .then(async () => {
+      const currentWorkspaces = await deps.workspaceService.list(projectId);
+      const setupFailed = currentWorkspaces.some(
+        ({ execution_kind, archived, deleted_at, provider_state, root_path, setup_error }) =>
+          execution_kind === "local" &&
+          !archived &&
+          !deleted_at &&
+          provider_state === "ready" &&
+          root_path &&
+          setup_error,
+      );
+      if (!setupFailed) await clearRecord();
+    })
     .catch((err) => apiLogger.warn({ err, project_id: projectId }, "Workspace setup failed after extension activation"))
     .finally(() => refreshing.delete(operation));
 };

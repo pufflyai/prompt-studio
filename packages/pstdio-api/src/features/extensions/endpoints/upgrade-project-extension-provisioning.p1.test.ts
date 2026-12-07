@@ -17,6 +17,8 @@ const requestUpgrade = async (input: {
   retryActivation?: boolean;
   alreadyRegistered?: boolean;
   missingRuntime?: boolean;
+  repoOverride?: boolean;
+  workspaceSetupFails?: boolean;
 }) => {
   let provisions = 0;
   let reads = 0;
@@ -57,6 +59,15 @@ const requestUpgrade = async (input: {
     installedSource:
       upgraded && input.replacedDuringUpgrade ? { ...installedSource, source_hash: "replacement" } : installedSource,
   });
+  const override = {
+    instance: { ...instance, id: "local", enabled: true },
+    installedSource: {
+      ...installedSource,
+      id: "local",
+      source_path: "/project/.pstdio/extensions/notes",
+      version: "1.0.0",
+    },
+  };
   const app = new OpenAPIHono<AppBindings>();
   app.openapi(
     upgradeProjectExtensionRoute,
@@ -93,16 +104,25 @@ const requestUpgrade = async (input: {
           readinessChecks++;
           return {
             stale: input.staleRuntime && readinessChecks === 1 ? { code: "extension_runtime_load_failed" } : null,
-            enabledSources: [current()],
+            enabledSources: input.repoOverride ? [current(), override] : [current()],
             runtime: {
-              diagnostics: [],
+              diagnostics: input.repoOverride
+                ? [
+                    {
+                      extensionId: installedSource.extension_id,
+                      severity: "warning",
+                      code: "extension_overridden_by_local",
+                      metadata: { packagePath: installedSource.source_path },
+                    },
+                  ]
+                : [],
               extensions: input.missingRuntime
                 ? []
                 : [
                     {
                       id: installedSource.extension_id,
-                      version: installedSource.version,
-                      sourcePath: `${installedSource.source_path}/extension.ts`,
+                      version: input.repoOverride ? override.installedSource.version : installedSource.version,
+                      sourcePath: `${input.repoOverride ? override.installedSource.source_path : installedSource.source_path}/extension.ts`,
                     },
                   ],
             },
@@ -122,6 +142,10 @@ const requestUpgrade = async (input: {
         list: async () => {
           provisions++;
           await input.workspaceGate;
+          if (input.workspaceSetupFails && provisions > 1)
+            return [
+              { execution_kind: "local", provider_state: "ready", root_path: "/project", setup_error: "Setup failed" },
+            ];
           return [];
         },
       },
@@ -142,6 +166,7 @@ const requestUpgrade = async (input: {
     return provisions;
   }
   expect(response.status).toBe(200);
+  if (input.workspaceSetupFails) expect(activation).not.toBeNull();
   expect(availabilityChecks).toBe(input.replacedDuringUpgrade ? 1 : 0);
   expect((await response.json()).extension.canUpgrade).toBe(input.replacedDuringUpgrade ?? false);
   return provisions;
@@ -151,11 +176,11 @@ test("does not prepare every workspace for an upgrade with no workspace contribu
   expect(await requestUpgrade({})).toBe(0);
 });
 test("refreshes workspace files when an upgrade adds skills or removes existing skills", async () => {
-  expect(await requestUpgrade({ after: "skills" })).toBe(1);
-  expect(await requestUpgrade({ before: "skills" })).toBe(1);
+  expect(await requestUpgrade({ after: "skills" })).toBe(2);
+  expect(await requestUpgrade({ before: "skills" })).toBe(2);
 });
 test("refreshes workspaces when an upgraded extension provides a setup hook", async () => {
-  expect(await requestUpgrade({ after: "hook" })).toBe(1);
+  expect(await requestUpgrade({ after: "hook" })).toBe(2);
 });
 test("does not prepare workspaces for an unchanged or disabled extension", async () => {
   expect(await requestUpgrade({ before: "skills", enabled: false })).toBe(0);
@@ -163,8 +188,8 @@ test("does not prepare workspaces for an unchanged or disabled extension", async
 });
 
 test("repairs skills when the previous source could not be read or was enabled during installation", async () => {
-  expect(await requestUpgrade({ before: "missing" })).toBe(1);
-  expect(await requestUpgrade({ enabled: false, enabledAfter: true })).toBe(1);
+  expect(await requestUpgrade({ before: "missing" })).toBe(2);
+  expect(await requestUpgrade({ enabled: false, enabledAfter: true })).toBe(2);
   expect(await requestUpgrade({ before: "skills", enabledAfter: false })).toBe(0);
 });
 
@@ -185,14 +210,22 @@ test("returns the installed version while workspace provisioning is still in pro
 });
 
 test("reports a registered source that fails runtime activation and rechecks an unchanged retry", async () => {
-  expect(await requestUpgrade({ after: "skills", staleRuntime: true, retryActivation: true })).toBe(1);
+  expect(await requestUpgrade({ after: "skills", staleRuntime: true, retryActivation: true })).toBe(2);
   expect(await requestUpgrade({ changed: false, staleRuntime: true })).toBe(0);
 });
 
 test("can reconcile an already registered release on the first request after a restart", async () => {
-  expect(await requestUpgrade({ alreadyRegistered: true, sourceKind: "git" })).toBe(1);
+  expect(await requestUpgrade({ alreadyRegistered: true, sourceKind: "git" })).toBe(2);
 });
 
 test("keeps a registered recovery visible when a cold runtime could not load its source", async () => {
   expect(await requestUpgrade({ alreadyRegistered: true, sourceKind: "git", missingRuntime: true })).toBe(0);
+});
+
+test("keeps a repo-local override selected when its shadowed installed release upgrades", async () => {
+  expect(await requestUpgrade({ repoOverride: true })).toBe(0);
+});
+
+test("keeps the registered upgrade retryable after a workspace setup error", async () => {
+  expect(await requestUpgrade({ after: "skills", workspaceSetupFails: true })).toBe(2);
 });
