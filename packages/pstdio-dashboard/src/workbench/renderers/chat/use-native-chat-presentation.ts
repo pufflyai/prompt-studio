@@ -14,6 +14,7 @@ export const useNativeChatPresentation = (input: {
   initial: NativeChatPresentation;
   resolve?: () => NativeChatPresentation | undefined;
   visible?: boolean;
+  placementOpen?: boolean;
   observe?: (session: ChatSession) => () => void;
 }) => {
   const { visible, observe } = input;
@@ -47,7 +48,16 @@ export const useNativeChatPresentation = (input: {
     },
     [],
   );
-  return binding.owner === owner && binding.resolved && binding.resolved.session !== input.initial.session
-    ? binding.resolved
-    : input.initial;
+  const presentation =
+    binding.owner === owner && binding.resolved && binding.resolved.session !== input.initial.session
+      ? binding.resolved
+      : input.initial;
+  const { query } = presentation.session;
+  useEffect(() => {
+    if (!input.placementOpen || query.isDisposed()) return;
+    // Keep an open tab's cached snapshot connected to invalidations. Only the
+    // visible lease reads and streams, so returning can reuse a current snapshot.
+    return query.subscribe(() => {}, { automatic: false });
+  }, [input.placementOpen, query]);
+  return presentation;
 };

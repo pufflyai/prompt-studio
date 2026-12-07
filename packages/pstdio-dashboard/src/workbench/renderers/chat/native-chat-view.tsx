@@ -82,6 +82,7 @@ const NativeChatContent = (props: NativeChatViewProps) => {
     resolve: props.resolve,
     observe: props.observe,
     visible: props.visible,
+    placementOpen: props.placementOpen,
   });
   const unresolved = useUnresolvedSubmission(presentation.session);
   return (
