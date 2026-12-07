@@ -15,6 +15,7 @@ on:
       - extensions/*/docs/**
       - .pstdio/extensions/extension-lab/README.md
       - .pstdio/extensions/extension-lab/docs/**
+      - .dockerignore
       - clients/landing-page/Dockerfile
       - package.json
       - bun.lock

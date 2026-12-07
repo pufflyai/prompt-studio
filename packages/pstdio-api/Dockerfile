@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1.19
+
 FROM oven/bun:1.4.4 AS source
 
 WORKDIR /app
@@ -13,7 +15,8 @@ COPY infra/local/extensions infra/local/extensions
 COPY services/relay/package.json services/relay/package.json
 COPY services/account-manager/package.json services/account-manager/package.json
 COPY services/telemetry/package.json services/telemetry/package.json
-COPY .pstdio/extensions .pstdio/extensions
+# The landing-page build is the only consumer of these documentation link targets.
+COPY --exclude=extension-lab/src --exclude=extension-lab/assets .pstdio/extensions .pstdio/extensions
 COPY scripts scripts
 
 FROM source AS sdk
