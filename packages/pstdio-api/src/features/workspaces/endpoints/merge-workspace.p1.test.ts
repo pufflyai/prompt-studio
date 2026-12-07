@@ -222,6 +222,41 @@ test.skipIf(namedHooks.status !== 0)("honors a host-configured named ref hook du
   verifyConfiguredCleanup("named"),
 );
 
+test("retains the checkout when command-scoped Git policy cannot be delegated", async () => {
+  const { repo, workspace } = await newWorkspace("command-scoped-git-policy");
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "file.txt"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+  const settings = {
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: "core.hooksPath",
+    GIT_CONFIG_VALUE_0: join(repo, ".git", "hooks"),
+  };
+  const names = Object.keys(settings);
+  const previous = names.map((name) => process.env[name]);
+  Object.assign(process.env, settings);
+  try {
+    const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      commitSha: await git(repo, ["rev-parse", "HEAD"]),
+      sourceSha,
+      cleanup: { status: "failed", error: expect.stringContaining("command-scoped settings") },
+      event: { status: "succeeded" },
+    });
+    expect(await readFile(join(workspace.root_path, "file.txt"), "utf8")).toBe("merge this\n");
+    expect(await git(repo, ["rev-parse", workspace.branch])).toBe(sourceSha);
+  } finally {
+    for (const [index, name] of names.entries()) {
+      const value = previous[index];
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
 test("commits the exact workspace revision and keeps it available when cleanup fails", async () => {
   const { repo, workspace } = await newWorkspace("committed-merge");
   await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
