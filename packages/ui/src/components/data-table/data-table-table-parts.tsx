@@ -2,11 +2,9 @@ import type { ViewSortDirection } from "@pstdio/sdk/extensions";
 import { type Cell, flexRender, type Header, type Row } from "@tanstack/react-table";
 import { Button } from "@ui-sdk/react/button";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronsUpDown, EyeOff, ListFilter } from "lucide-react";
-import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
+import { ResourceActionMenu, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import { Tooltip } from "@/components/primitives/tooltip";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
-import { Portal, useUiPortalContainer } from "@/utils/ui-scope";
-import { ListRow } from "../list-row/list-row";
+import { useUiPortalContainer } from "@/utils/ui-scope";
 import type { DataTableColumnMeta } from "./data-table-column-meta";
 import { DataTableManagedColumnHeader } from "./data-table-managed-column-header";
 import type { DataTableCellContext, DataTableProps, RowData } from "./types";
@@ -36,19 +34,6 @@ const sortIcon = (direction: ViewSortDirection | undefined) => {
 
 const sortDirections = { asc: "ascending", desc: "descending" } as const;
 
-interface FieldMenuItemProps {
-  value: string;
-  label: string;
-  icon: typeof ListFilter;
-  onActivate: () => void;
-}
-
-const FieldMenuItem = ({ value, label, icon: Icon, onActivate }: FieldMenuItemProps) => (
-  <Menu.Item value={value} asChild>
-    <ListRow asChild variant="full-width" label={label} icon={<Icon size={16} aria-hidden />} onActivate={onActivate} />
-  </Menu.Item>
-);
-
 export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
   const { header, canMove, columnWidth, onResize, hasDescription, fieldMenu } = props;
   const columnId = header.column.id;
@@ -77,50 +62,47 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
             {flexRender(header.column.columnDef.header, header.getContext())}
           </div>
           {isDataColumn && fieldMenu ? (
-            <Menu.Root>
-              <Menu.Trigger asChild>
-                <Button
-                  className="pstdio-data-table-field-menu"
-                  data-size="2xs"
-                  data-variant="ghost"
-                  data-sorted={Boolean(sort) || undefined}
-                  aria-label={sort ? `Sorted ${sort}` : "Column options"}
-                >
-                  <SortIcon size={14} aria-hidden />
-                </Button>
-              </Menu.Trigger>
-              <Portal>
-                <Menu.Positioner>
-                  <Menu.Content zIndex="popover" bg="bg">
-                    <FieldMenuItem
-                      value="sort-asc"
-                      label="Sort ascending"
-                      icon={ArrowUpNarrowWide}
-                      onActivate={() => fieldMenu.onSort(columnId, "asc")}
-                    />
-                    <FieldMenuItem
-                      value="sort-desc"
-                      label="Sort descending"
-                      icon={ArrowDownWideNarrow}
-                      onActivate={() => fieldMenu.onSort(columnId, "desc")}
-                    />
-                    <Menu.Separator />
-                    <FieldMenuItem
-                      value="filter"
-                      label="Filter by this field"
-                      icon={ListFilter}
-                      onActivate={() => fieldMenu.onFilterBy(columnId)}
-                    />
-                    <FieldMenuItem
-                      value="hide"
-                      label="Hide column"
-                      icon={EyeOff}
-                      onActivate={() => fieldMenu.onHide(columnId)}
-                    />
-                  </Menu.Content>
-                </Menu.Positioner>
-              </Portal>
-            </Menu.Root>
+            <ResourceActionMenu
+              contentLabel="Column options"
+              openOnClick
+              actions={[
+                {
+                  key: "sort-asc",
+                  label: "Sort ascending",
+                  icon: <ArrowUpNarrowWide size={16} aria-hidden />,
+                  onSelect: () => fieldMenu.onSort(columnId, "asc"),
+                },
+                {
+                  key: "sort-desc",
+                  label: "Sort descending",
+                  icon: <ArrowDownWideNarrow size={16} aria-hidden />,
+                  onSelect: () => fieldMenu.onSort(columnId, "desc"),
+                },
+                {
+                  key: "filter",
+                  label: "Filter by this field",
+                  separatorBefore: true,
+                  icon: <ListFilter size={16} aria-hidden />,
+                  onClick: () => fieldMenu.onFilterBy(columnId),
+                },
+                {
+                  key: "hide",
+                  label: "Hide column",
+                  icon: <EyeOff size={16} aria-hidden />,
+                  onClick: () => fieldMenu.onHide(columnId),
+                },
+              ]}
+            >
+              <Button
+                className="pstdio-data-table-field-menu"
+                data-size="2xs"
+                data-variant="ghost"
+                data-sorted={Boolean(sort) || undefined}
+                aria-label={sort ? `Sorted ${sort}` : "Column options"}
+              >
+                <SortIcon size={14} aria-hidden />
+              </Button>
+            </ResourceActionMenu>
           ) : null}
         </div>
       </Tooltip>

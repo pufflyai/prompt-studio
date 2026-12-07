@@ -130,12 +130,13 @@ test("pressing and moving on a header menu item selects it instead of dragging t
   const firstAmount = table.locator("tbody tr").first().locator('[data-column-id="Amount"]');
 
   await amount.getByRole("button", { name: "Column options" }).click();
-  const item = preview.getByText("Sort descending", { exact: true });
+  const item = preview.getByRole("menuitem", { name: "Sort descending", exact: true });
+  await item.hover();
   const bounds = await item.boundingBox();
   if (!bounds) throw new Error("Sort descending menu item is missing");
-  await page.mouse.move(bounds.x + 8, bounds.y + bounds.height / 2);
+  await page.mouse.move(bounds.x + bounds.width * 0.3, bounds.y + bounds.height / 2);
   await page.mouse.down();
-  await page.mouse.move(bounds.x + 40, bounds.y + bounds.height / 2, { steps: 6 });
+  await page.mouse.move(bounds.x + bounds.width * 0.6, bounds.y + bounds.height / 2, { steps: 6 });
   await page.mouse.up();
   await expect(firstAmount).toHaveText("24");
   await expect
