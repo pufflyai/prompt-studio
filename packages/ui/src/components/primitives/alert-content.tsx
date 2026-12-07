@@ -1,4 +1,3 @@
-import { Box, Link, Stack, Text } from "@chakra-ui/react";
 import { Children, cloneElement, Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
 import { resolveMarkdownUrl } from "../rich-text/shared/markdown-url";
 
@@ -50,9 +49,9 @@ const linkifyText = (text: string) => {
     if (!href) continue;
     content.push(
       text.slice(offset, match.index),
-      <Link key={match.index} href={href} target="_blank" rel="noopener noreferrer" data-alert-link="">
+      <a key={match.index} href={href} target="_blank" rel="noopener noreferrer" data-alert-link="">
         {url}
-      </Link>,
+      </a>,
     );
     offset = match.index + url.length;
   }
@@ -70,7 +69,7 @@ type TextContainerProps = {
 };
 
 const textTags = new Set<ReactElement["type"]>(["div", "p", "span", "pre", "strong", "em", "ul", "ol", "li"]);
-const textContainers = new Set<ReactElement["type"]>([Fragment, Box, Stack, Text, ...textTags]);
+const textContainers = new Set<ReactElement["type"]>([Fragment, ...textTags]);
 
 // Keep caller-provided links and controls intact. Traverse the text wrappers used by alert descriptions.
 export const linkifyAlertContent = (content: ReactNode): ReactNode =>

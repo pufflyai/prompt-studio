@@ -55,9 +55,9 @@ test("alert titles and messages expose recovery URLs as keyboard-accessible link
   const releaseLink = preview.getByRole("link", { name: releaseUrl, exact: true });
   await expect(releaseLink).toHaveAttribute("href", releaseUrl);
   const releaseViewport = preview
-    .locator(".chakra-alert__root")
+    .locator(".pstdio-alert")
     .filter({ hasText: "Update available" })
-    .locator("[data-part=viewport]");
+    .locator("[data-alert-viewport]");
   expect(await releaseViewport.evaluate((element) => element.scrollWidth)).toBe(
     await releaseViewport.evaluate((element) => element.clientWidth),
   );

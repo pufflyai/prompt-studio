@@ -27,7 +27,7 @@ export const ReadErrorRecovery = ({ title, error, retry, retryLabel = "Retry" }:
       </Button>
       <div style={{ position: "relative", width: "100%", minHeight: "5rem" }}>
         <ActionErrorSlot edge="top">
-          <AlertMessage key={attempt} compact status="error" maxH="4rem" title={title}>
+          <AlertMessage key={attempt} compact status="error" style={{ maxHeight: "4rem" }} title={title}>
             {error}
           </AlertMessage>
         </ActionErrorSlot>

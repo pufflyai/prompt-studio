@@ -4,7 +4,6 @@ import { colors } from "./primitives/colors";
 import { fontSizes, fonts, fontWeights } from "./primitives/fonts";
 import { durations, easings } from "./primitives/motion";
 import { borderWidths, radii, sizes, spacing } from "./primitives/sizes";
-import { alertSlotRecipe } from "./recipes/alert";
 import { badgeRecipe } from "./recipes/badge";
 import { buttonRecipe } from "./recipes/button";
 import { chartRecipe } from "./recipes/chart";
@@ -114,7 +113,6 @@ const config = defineConfig({
       windowTitleBar: windowTitleBarRecipe,
       windowTabs: windowTabsRecipe,
       resizableSplitLayout: resizableSplitLayoutSlotRecipe,
-      alert: alertSlotRecipe,
       colorPicker: colorPickerSlotRecipe,
       drawer: drawerSlotRecipe,
       tooltip: tooltipRecipe,

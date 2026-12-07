@@ -154,7 +154,7 @@ export const TagSettingsPanel = <TValue extends SortableValue>(props: TagSetting
       }}
     >
       {error ? (
-        <AlertMessage status="error" colorPalette="red" title={errorTitle} size="sm">
+        <AlertMessage status="error" title={errorTitle} size="sm">
           {error}
         </AlertMessage>
       ) : null}

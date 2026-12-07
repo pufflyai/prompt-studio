@@ -14,7 +14,7 @@ import { ChatLinkProvider, useChatLinkHandler } from "../links/chat-link-context
 import { parseQuestionPrompt } from "../tool-rendering/question-prompt";
 import { Response } from "./ai-response";
 import { ChatQuestionBubble } from "./chat-question-bubble";
-import type { AlertPart, ChatMessagePart, ErrorPart, FilePart, SessionMessage, ToolPart } from "./message-types";
+import type { ChatMessagePart, ErrorPart, FilePart, SessionMessage, ToolPart } from "./message-types";
 import { ToolInvocationTimeline, type ToolInvocationTimelineProps } from "./tool-invocation-timeline";
 
 type ToolInvocationTimelineComponent = (props: ToolInvocationTimelineProps) => ReactNode;
@@ -75,14 +75,6 @@ const getErrorMessage = (part: ErrorPart) => {
     default:
       return "An error occurred.";
   }
-};
-
-const ALERT_COLOR_PALETTE: Record<AlertPart["status"], string> = {
-  info: "blue",
-  warning: "orange",
-  error: "red",
-  success: "green",
-  loading: "blue",
 };
 
 const collectToolInvocations = (parts: ChatMessagePart[], startIndex: number) => {
@@ -188,11 +180,9 @@ function MessagePartsContent(props: MessagePartsProps) {
         nodes.push(
           <div key={key} style={{ paddingBlock: "calc(var(--ui-spacing) * 2)", width: "100%" }}>
             <AlertMessage
-              width="full"
+              style={{ width: "100%" }}
               dismissible={false}
-              borderRadius="xs"
               status="error"
-              colorPalette="red"
               title={getErrorMessage(part)}
               size="sm"
             />
@@ -205,11 +195,9 @@ function MessagePartsContent(props: MessagePartsProps) {
         nodes.push(
           <div key={key} style={{ width: "100%" }}>
             <AlertMessage
-              width={part.status === "error" ? "full" : undefined}
+              style={part.status === "error" ? { width: "100%" } : undefined}
               dismissible={false}
-              borderRadius="xs"
               status={part.status === "loading" ? "info" : part.status}
-              colorPalette={ALERT_COLOR_PALETTE[part.status]}
               title={part.title}
               icon={part.status === "loading" ? <Spinner size="sm" /> : undefined}
               size="sm"

@@ -1,13 +1,16 @@
-import { Box, ButtonPropsProvider, Alert as ChakraAlert, IconButton } from "@chakra-ui/react";
-import { X } from "lucide-react";
+import { Button } from "@ui-sdk/react/button";
+import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
 import * as React from "react";
 import { linkifyAlertContent } from "./alert-content";
 import { CopyButton } from "./copy-button";
-import { ScrollArea } from "./scroll-area";
+import "./alert.css";
 
-export interface AlertProps extends Omit<ChakraAlert.RootProps, "title"> {
+export interface AlertProps extends Omit<React.ComponentPropsWithoutRef<"div">, "title"> {
+  status?: "info" | "success" | "warning" | "error" | "neutral";
+  variant?: "subtle" | "surface" | "outline" | "solid";
+  size?: "sm" | "md" | "lg";
   startElement?: React.ReactNode;
-  // Recovery controls in the bottom-right footer. Buttons inherit compact, themed ghost defaults.
+  // Recovery controls in the bottom-right footer.
   endElement?: React.ReactNode;
   title?: React.ReactNode;
   icon?: React.ReactElement;
@@ -29,13 +32,43 @@ const alertText = (content: React.ReactNode): string => {
   return text;
 };
 
-const AlertCloseButton = (props: { onClose?: () => void; label: string }) => {
-  const { onClose, label } = props;
-  return onClose ? (
-    <IconButton aria-label={label} position="absolute" top="0" insetInlineEnd="0" onClick={onClose}>
-      <X />
-    </IconButton>
-  ) : null;
+const statusIcons = {
+  info: Info,
+  success: CircleCheck,
+  warning: TriangleAlert,
+  error: CircleAlert,
+  neutral: Info,
+};
+
+const AlertBody = (props: {
+  title?: React.ReactNode;
+  children?: React.ReactNode;
+  contentRef: React.Ref<HTMLDivElement>;
+  closeLabel: string;
+  onClose?: () => void;
+}) => {
+  const { title, children, contentRef, closeLabel, onClose } = props;
+  return (
+    <div className="pstdio-alert-message" data-dismissible={Boolean(onClose) || undefined}>
+      <div className="pstdio-alert-scroll" data-alert-viewport>
+        <div ref={contentRef} className="pstdio-alert-scroll-content">
+          <div className="pstdio-alert-title">{linkifyAlertContent(title)}</div>
+          {children ? <div className="pstdio-alert-description">{linkifyAlertContent(children)}</div> : null}
+        </div>
+      </div>
+      {onClose ? (
+        <Button
+          className="pstdio-alert-close"
+          data-variant="ghost"
+          data-size="2xs"
+          aria-label={closeLabel}
+          onClick={onClose}
+        >
+          <X size={14} aria-hidden />
+        </Button>
+      ) : null}
+    </div>
+  );
 };
 
 export const AlertMessage = React.forwardRef<HTMLDivElement, AlertProps>(function Alert(props, ref) {
@@ -49,10 +82,15 @@ export const AlertMessage = React.forwardRef<HTMLDivElement, AlertProps>(functio
     closeLabel = "Dismiss",
     dismissible = true,
     compact,
+    status = "info",
+    size = "md",
+    variant = "subtle",
+    className,
     ...rest
   } = props;
   const contentRef = React.useRef<HTMLDivElement>(null);
-  const isError = rest.status === "error";
+  const isError = status === "error";
+  const StatusIcon = statusIcons[status];
   const defaultDismissal = dismissible && isError && !onClose;
   const heading = defaultDismissal ? alertText(title) : "";
   const message = defaultDismissal ? alertText(children) : "";
@@ -64,40 +102,33 @@ export const AlertMessage = React.forwardRef<HTMLDivElement, AlertProps>(functio
   const close = dismissible ? (onClose ?? dismiss) : undefined;
   const copyable = isError && !compact;
   return (
-    <ChakraAlert.Root ref={ref} size={compact ? "sm" : undefined} role={isError ? "alert" : undefined} {...rest}>
-      {startElement || <ChakraAlert.Indicator>{icon}</ChakraAlert.Indicator>}
-      <ButtonPropsProvider value={{ variant: "ghost", size: "2xs" }}>
-        <ChakraAlert.Content>
-          <div style={{ position: "relative", minWidth: 0, minHeight: 0, flex: "1" }}>
-            <ScrollArea contentRef={contentRef}>
-              <Box paddingEnd={close ? "xl" : undefined}>
-                <ChakraAlert.Title>{linkifyAlertContent(title)}</ChakraAlert.Title>
-                {children ? <ChakraAlert.Description>{linkifyAlertContent(children)}</ChakraAlert.Description> : null}
-              </Box>
-            </ScrollArea>
-            <AlertCloseButton onClose={close} label={closeLabel} />
+    <div
+      ref={ref}
+      role={isError ? "alert" : undefined}
+      {...rest}
+      className={["pstdio-alert", className].filter(Boolean).join(" ")}
+      data-status={status}
+      data-size={compact ? "sm" : size}
+      data-variant={variant}
+    >
+      {startElement ?? (
+        <span className="pstdio-alert-indicator" aria-hidden>
+          {icon ?? <StatusIcon />}
+        </span>
+      )}
+      <div className="pstdio-alert-content">
+        <AlertBody title={title} contentRef={contentRef} closeLabel={closeLabel} onClose={close}>
+          {children}
+        </AlertBody>
+        {endElement || copyable ? (
+          <div className="pstdio-alert-footer">
+            {copyable ? (
+              <CopyButton size="2xs" label="Copy error message" text={() => contentRef.current?.innerText ?? ""} />
+            ) : null}
+            {endElement}
           </div>
-          {endElement || copyable ? (
-            <div
-              className="pstdio-row"
-              style={{
-                gap: "var(--pstdio-space-xs)",
-                paddingTop: "var(--pstdio-space-md)",
-                justifyContent: "flex-end",
-                alignItems: "flex-end",
-                flexWrap: "wrap",
-                minWidth: 0,
-                flexShrink: "0",
-              }}
-            >
-              {copyable ? (
-                <CopyButton size="2xs" label="Copy error message" text={() => contentRef.current?.innerText ?? ""} />
-              ) : null}
-              {endElement}
-            </div>
-          ) : null}
-        </ChakraAlert.Content>
-      </ButtonPropsProvider>
-    </ChakraAlert.Root>
+        ) : null}
+      </div>
+    </div>
   );
 });

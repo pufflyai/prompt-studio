@@ -1,0 +1,171 @@
+.pstdio-alert {
+  --pstdio-alert-foreground: var(--ui-foreground);
+  --pstdio-alert-background: var(--ui-muted);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pstdio-space-xs);
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  max-inline-size: 100%;
+  max-block-size: min(24rem, 50dvh);
+  overflow: clip;
+  padding: var(--pstdio-space-2xs) var(--pstdio-space-xs);
+  border-radius: var(--ui-radius);
+  color: var(--pstdio-alert-foreground);
+  background: var(--pstdio-alert-background);
+}
+
+.pstdio-alert[data-status="info"] {
+  --pstdio-alert-foreground: var(--pstdio-fg-info);
+  --pstdio-alert-background: var(--pstdio-bg-info);
+}
+
+.pstdio-alert[data-status="success"] {
+  --pstdio-alert-foreground: var(--pstdio-fg-success);
+  --pstdio-alert-background: var(--pstdio-bg-success);
+}
+
+.pstdio-alert[data-status="warning"] {
+  --pstdio-alert-foreground: var(--pstdio-fg-warning);
+  --pstdio-alert-background: var(--pstdio-bg-warning);
+}
+
+.pstdio-alert[data-status="error"] {
+  --pstdio-alert-foreground: var(--pstdio-fg-error);
+  --pstdio-alert-background: var(--pstdio-bg-error);
+}
+
+.pstdio-alert[data-variant="surface"] {
+  box-shadow: inset 0 0 0 var(--pstdio-border-width) color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.pstdio-alert[data-variant="outline"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--pstdio-border-width) currentColor;
+}
+
+.pstdio-alert[data-variant="solid"] {
+  color: var(--ui-background);
+  background: var(--pstdio-alert-foreground);
+}
+
+.pstdio-alert[data-size="sm"] {
+  inline-size: fit-content;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ui-foreground) 15%, transparent);
+}
+
+.pstdio-alert-indicator {
+  display: inline-flex;
+  flex: none;
+  margin-block-start: var(--pstdio-space-2xs);
+}
+
+.pstdio-alert-indicator > svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.pstdio-alert[data-size="sm"] .pstdio-alert-indicator > svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.pstdio-alert-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-self: stretch;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.pstdio-alert-message {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.pstdio-alert-scroll {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: currentColor transparent;
+}
+
+.pstdio-alert-scroll-content {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.pstdio-alert-message[data-dismissible] .pstdio-alert-scroll-content {
+  padding-inline-end: calc(var(--ui-spacing) * 7);
+}
+
+.pstdio-alert-title,
+.pstdio-alert-description,
+.pstdio-alert-description pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pstdio-alert-title {
+  padding-block: 0.125rem;
+  font-size: var(--ui-font-size);
+  font-weight: 500;
+}
+
+.pstdio-alert-description,
+.pstdio-alert[data-size="sm"] .pstdio-alert-title {
+  font-size: var(--pstdio-font-small);
+}
+
+.pstdio-alert[data-size="sm"] .pstdio-alert-description {
+  font-size: var(--pstdio-font-caption);
+}
+
+.pstdio-alert [data-alert-link] {
+  display: inline;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.pstdio-alert-close[data-slot="button"] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+.pstdio-alert-footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: var(--pstdio-space-xs);
+  min-inline-size: 0;
+  padding-block-start: var(--pstdio-space-md);
+}
+
+.pstdio-alert :is(.pstdio-alert-close, .pstdio-alert-footer button) {
+  color: inherit;
+  background: transparent;
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: 1.5rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pstdio-alert
+  :is(.pstdio-alert-close, .pstdio-alert-footer button):is(:hover, :focus-visible):not(
+    :disabled,
+    [aria-disabled="true"]
+  ) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  outline-color: currentColor;
+}

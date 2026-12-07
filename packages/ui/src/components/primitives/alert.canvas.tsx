@@ -298,7 +298,7 @@ const PageScrolling: Story = {
           <AlertMessage status="info" title="Preview notice">
             Keep reading by scrolling over this notice.
           </AlertMessage>
-          <AlertMessage status="info" title="Import details" maxH="40">
+          <AlertMessage status="info" title="Import details" style={{ maxHeight: "10rem" }}>
             {Array.from({ length: 30 }, (_, index) => `Imported document ${index + 1}.`).join("\n")}
           </AlertMessage>
           <div style={{ minHeight: "calc(var(--ui-spacing) * 96)" }}>

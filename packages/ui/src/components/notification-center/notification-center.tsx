@@ -258,7 +258,7 @@ export const NotificationCenter = (props: NotificationCenterProps) => {
     >
       {error ? (
         <div style={{ padding: "var(--pstdio-space-lg)" }}>
-          <AlertMessage status="error" colorPalette="red" title="Notifications unavailable" size="sm">
+          <AlertMessage status="error" title="Notifications unavailable" size="sm">
             {error}
           </AlertMessage>
         </div>

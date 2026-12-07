@@ -9,9 +9,9 @@ test("scrolling over alerts continues through the article", async ({ page }) => 
     "Page scrolling",
   );
   const article = preview.getByRole("region", { name: "Article", exact: true });
-  const notices = preview.locator(".chakra-alert__root");
+  const notices = preview.locator(".pstdio-alert");
   const short = notices.filter({ hasText: "Preview notice" });
-  const long = notices.filter({ hasText: "Import details" }).locator("[data-part=viewport]");
+  const long = notices.filter({ hasText: "Import details" }).locator("[data-alert-viewport]");
   const scrollTop = () => article.evaluate((element) => element.scrollTop);
 
   await short.hover();
@@ -29,6 +29,16 @@ test("scrolling over alerts continues through the article", async ({ page }) => 
   await long.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
-  await page.mouse.wheel(0, 80);
-  await expect.poll(scrollTop).toBeGreaterThan(0);
+  // Chromium groups rapid wheel events. Start a fresh gesture when checking the boundary.
+  await expect
+    .poll(
+      async () => {
+        await article.hover({ position: { x: 8, y: 8 } });
+        await long.hover();
+        await page.mouse.wheel(0, 80);
+        return scrollTop();
+      },
+      { intervals: [300, 500] },
+    )
+    .toBeGreaterThan(0);
 });
