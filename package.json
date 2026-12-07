@@ -68,6 +68,7 @@
     "services/relay",
     "services/relay-monitoring",
     "services/account-manager",
+    ".pstdio/extensions/extension-lab",
     ".pstdio/extensions/font-editor",
     ".pstdio/extensions/pstdio-dev",
     ".pstdio/extensions/relay-monitor",

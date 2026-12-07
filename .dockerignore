@@ -8,6 +8,10 @@
 !.pstdio/extensions/*/
 .pstdio/extensions/*/**
 !.pstdio/extensions/*/package.json
+# The landing page publishes Extension Lab’s documentation.
+!.pstdio/extensions/extension-lab/README.md
+!.pstdio/extensions/extension-lab/docs/
+!.pstdio/extensions/extension-lab/docs/**
 .nx
 .vscode
 .idea
