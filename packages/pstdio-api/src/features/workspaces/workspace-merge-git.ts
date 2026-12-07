@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { copyFile, lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { GitError, git, gitBytes } from "pstdio-wt";
 
 export class WorkspaceMergeError extends Error {}
@@ -56,12 +56,14 @@ const runHook = async (repo: string, name: string, args: string[] = [], env?: Re
   }
 };
 
+// Latin-1 keeps a reversible one-character representation of each Git path byte.
 const pathList = async (repo: string, args: string[]) =>
-  (await gitBytes(repo, [...args, "-z"])).toString().split("\0").filter(Boolean);
+  (await gitBytes(repo, [...args, "-z"])).toString("latin1").split("\0").filter(Boolean);
 
 const diskPathIdentity = async (repo: string, path: string) => {
   try {
-    const { dev, ino } = await lstat(join(repo, path), { bigint: true });
+    const fullPath = Buffer.concat([Buffer.from(`${repo}${sep}`), Buffer.from(path, "latin1")]);
+    const { dev, ino } = await lstat(fullPath, { bigint: true });
     return `${dev}:${ino}`;
   } catch (error) {
     if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return undefined;
@@ -196,15 +198,19 @@ const computeNativeSquash = async (repo: string, prepared: PreparedMerge, mergeO
 const stageSquash = async (repo: string, prepared: PreparedMerge, verifyCheckout: () => Promise<void>) => {
   const { before, sourceSha, targetRef } = prepared;
   const branch = targetRef.slice("refs/heads/".length);
-  const mergeOptions = await configured(repo, `branch.${branch}.mergeOptions`);
-  let tree = mergeOptions
-    ? undefined
-    : await git(repo, ["merge-tree", "--write-tree", before, sourceSha]).catch((error: unknown) => {
-        if (!(error instanceof GitError)) throw error;
-        if (error.exitCode === 1) throw new WorkspaceMergeError("Merge conflict", { cause: error });
-        if (error.exitCode === 129) return undefined;
-        throw error;
-      });
+  const [mergeOptions, fastForward] = await Promise.all([
+    configured(repo, `branch.${branch}.mergeOptions`),
+    configured(repo, "merge.ff"),
+  ]);
+  let tree =
+    mergeOptions || fastForward
+      ? undefined
+      : await git(repo, ["merge-tree", "--write-tree", before, sourceSha]).catch((error: unknown) => {
+          if (!(error instanceof GitError)) throw error;
+          if (error.exitCode === 1) throw new WorkspaceMergeError("Merge conflict", { cause: error });
+          if (error.exitCode === 129) return undefined;
+          throw error;
+        });
   // Branch options and older Git use native squash in an owned temporary checkout.
   tree ??= await computeNativeSquash(repo, prepared, mergeOptions);
   await verifyCheckout();

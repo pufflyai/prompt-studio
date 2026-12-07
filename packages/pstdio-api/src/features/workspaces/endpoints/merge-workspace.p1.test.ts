@@ -488,3 +488,25 @@ test("allows additions alongside ignored files without replacing them", async ()
   expect(await readFile(join(repo, "assets", "private.txt"), "utf8")).toBe("Keep this local file");
   expect(await readFile(join(repo, "assets", "new.txt"), "utf8")).toBe("Workspace candidate");
 });
+
+test.skipIf(process.platform !== "linux")("protects ignored names that contain non-UTF-8 bytes", async () => {
+  const { repo, workspace } = await newWorkspace("ignored-binary-name");
+  await writeFile(join(repo, ".gitignore"), "*.local\n");
+  await git(repo, ["add", ".gitignore"]);
+  await git(repo, ["commit", "-m", "Ignore a local file"]);
+  const before = await git(repo, ["rev-parse", "HEAD"]);
+  const name = Buffer.concat([Buffer.from([0xff]), Buffer.from(".local")]);
+  const path = (root: string) => Buffer.concat([Buffer.from(`${root}/`), name]);
+  await writeFile(path(repo), "Keep this local file");
+  await writeFile(path(workspace.root_path), "Workspace candidate");
+  await git(workspace.root_path, ["add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"], {
+    stdin: Buffer.concat([name, Buffer.from([0])]),
+  });
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(response.status).toBe(409);
+  expect(await git(repo, ["rev-parse", "HEAD"])).toBe(before);
+  expect(await readFile(path(repo), "utf8")).toBe("Keep this local file");
+});
