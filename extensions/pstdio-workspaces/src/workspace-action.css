@@ -8,3 +8,10 @@
   display: flex;
   flex-direction: column;
 }
+
+.pstdio-workspace-action-error {
+  position: absolute;
+  z-index: 10;
+  inset-inline: var(--pstdio-space-sm);
+  inset-block-end: var(--pstdio-space-xs);
+}

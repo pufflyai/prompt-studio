@@ -1,5 +1,7 @@
-import { Icon, IconButton, Link, Popover, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { ArrowUpRight, Info } from "lucide-react";
+import "./planner-timeline.css";
 
 interface AutoBuildHelpProps {
   t: (key: string, fallback?: string) => string;
@@ -8,35 +10,32 @@ interface AutoBuildHelpProps {
 export function AutoBuildHelp(props: AutoBuildHelpProps) {
   const { t } = props;
   return (
-    <Popover.Root positioning={{ placement: "bottom-start", strategy: "fixed", hideWhenDetached: true }}>
-      <Popover.Trigger asChild>
-        <IconButton size="xs" variant="ghost" aria-label={t("timeline.autoBuild.about", "About Auto Build")}>
-          <Info />
-        </IconButton>
-      </Popover.Trigger>
-      <Popover.Positioner>
-        <Popover.Content>
-          <Popover.Body>
-            <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
-              <Text textStyle="paragraph/S/regular">
-                {t(
-                  "timeline.autoBuild.description",
-                  "A supervisor uses your prompt to assign valid, unassigned tickets as capacity becomes available. It sleeps between checks and resumes when more work can run.",
-                )}
-              </Text>
-              <Link
-                variant="underline"
-                href="https://prompt.studio/docs/extensions/planner/auto-build/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t("timeline.autoBuild.documentation", "Auto Build documentation")}
-                <Icon as={ArrowUpRight} boxSize="icon-xs" />
-              </Link>
-            </div>
-          </Popover.Body>
-        </Popover.Content>
-      </Popover.Positioner>
-    </Popover.Root>
+    <Popover>
+      <PopoverTrigger
+        aria-label={t("timeline.autoBuild.about", "About Auto Build")}
+        render={<Button data-size="xs" data-variant="ghost" />}
+      >
+        <Info aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent side="bottom" align="start" aria-label={t("timeline.autoBuild.about", "About Auto Build")}>
+        <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
+          <p className="planner-timeline-copy">
+            {t(
+              "timeline.autoBuild.description",
+              "A supervisor uses your prompt to assign valid, unassigned tickets as capacity becomes available. It sleeps between checks and resumes when more work can run.",
+            )}
+          </p>
+          <a
+            className="planner-auto-build-documentation"
+            href="https://prompt.studio/docs/extensions/planner/auto-build/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("timeline.autoBuild.documentation", "Auto Build documentation")}
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </a>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

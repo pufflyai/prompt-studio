@@ -1,6 +1,6 @@
-import { Button, HStack, Icon, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { defineExtensionView, type GuestHost } from "@pstdio/sdk/extensions";
 import { EmptyState, ListRow, ScrollArea, SimpleCard, TagEditorHeading } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { CalendarDays, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { plannerSchemaChanged } from "../events";
@@ -8,6 +8,7 @@ import { PlanCreationDialog, type PlanEditor } from "../timeline/view/plan-creat
 import { createPlanClient } from "../timeline/view/use-plan";
 import { usePlannerQuery } from "../timeline/view/use-planner-query";
 import { renderTicketRoot } from "./view-root";
+import "./planner-view.css";
 
 interface SettingsReadErrorProps {
   message: string;
@@ -18,10 +19,10 @@ function SettingsReadError(props: SettingsReadErrorProps) {
   const { message, onRetry } = props;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)", alignItems: "start" }}>
-      <Text role="alert" color="fg.error">
+      <p role="alert" className="planner-view-error">
         {message}
-      </Text>
-      <Button size="sm" variant="outline" onClick={onRetry}>
+      </p>
+      <Button data-size="sm" data-variant="outline" onClick={onRetry}>
         Retry
       </Button>
     </div>
@@ -36,27 +37,25 @@ export function TimelineSettings({ host }: { host: GuestHost }) {
     client.commands["timeline.settings.read"].query(undefined, { events: [plannerSchemaChanged] }),
   );
   return (
-    <ScrollArea h="full" minH="0">
-      <Stack maxW="3xl" w="full" mx="auto" px="lg" pb="lg" gap="lg">
+    <ScrollArea style={{ height: "100%", minHeight: 0 }}>
+      <div className="planner-settings-page">
         {error ? <SettingsReadError message={String(error)} onRetry={retry} /> : null}
         {value ? (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
-            <HStack minH="tag-editor-row">
+            <div className="planner-settings-collection-header">
               <TagEditorHeading>Milestones</TagEditorHeading>
-            </HStack>
+            </div>
             <SimpleCard style={{ overflow: "hidden" }}>
               {value.deadlines.map((deadline) => (
                 <ListRow
                   key={deadline.id}
                   variant="full-width"
                   role="button"
-                  minH="tag-editor-row"
-                  borderBottomWidth="1px"
-                  borderColor="border.subtle"
+                  className="planner-milestone-setting"
                   label={deadline.name ?? deadline.date}
                   description={deadline.name ? deadline.date : undefined}
-                  icon={<Icon as={CalendarDays} boxSize="icon-xs" />}
-                  endContent={<Icon as={Pencil} boxSize="icon-xs" color="fg.muted" />}
+                  icon={<CalendarDays size={14} aria-hidden="true" />}
+                  endContent={<Pencil size={14} aria-hidden="true" />}
                   onActivate={() => setEditor({ kind: "deadline", deadline })}
                 />
               ))}
@@ -66,22 +65,22 @@ export function TimelineSettings({ host }: { host: GuestHost }) {
               <ListRow
                 variant="full-width"
                 role="button"
-                minH="tag-editor-row"
+                className="planner-milestone-setting"
                 label="Add milestone"
-                icon={<Icon as={Plus} boxSize="icon-xs" />}
+                icon={<Plus size={14} aria-hidden="true" />}
                 onActivate={() => setEditor({ kind: "deadline" })}
               />
             </SimpleCard>
           </div>
         ) : null}
         {!value && !error ? (
-          <Stack role="status" aria-label="Loading settings" gap="md">
+          <div role="status" aria-label="Loading settings" className="planner-settings-skeleton">
             {[0, 1, 2, 3].map((id) => (
-              <Skeleton key={id} variant="none" bg="bg.emphasized" h="8" borderRadius="xs" />
+              <div key={id} aria-hidden="true" />
             ))}
-          </Stack>
+          </div>
         ) : null}
-      </Stack>
+      </div>
       {editor ? (
         <PlanCreationDialog
           editor={editor}

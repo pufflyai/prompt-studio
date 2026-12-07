@@ -1,5 +1,6 @@
+// biome-ignore-all lint/a11y/useSemanticElements: The ticket card contains editable badge buttons.
+// biome-ignore-all lint/a11y/noNoninteractiveTabindex: Keyboard focus reveals the agent gate description.
 // Draw one ticket card in the graph: gate marker, shorthand, status, and title.
-import { Box, Flex, Icon, Text } from "@chakra-ui/react";
 import type { CollectionBadgeItem } from "@pstdio/sdk/extensions";
 import { DropIndicator, ResourceContextMenu, Tooltip } from "@pstdio/ui";
 import {
@@ -18,6 +19,7 @@ import { graphLayers } from "./graph-layers";
 import type { Relation } from "./plan-view";
 import { ReviewStatusIcon } from "./status-icon";
 import { TicketCardError, type TicketCardInteraction, useTicketCardActions } from "./ticket-card-interaction";
+import "./planner-timeline.css";
 
 interface GraphCardProps {
   row: PlanRow;
@@ -78,7 +80,7 @@ export function GraphCard(props: GraphCardProps) {
   if (row.done) opacity = 0.6;
   return (
     <ResourceContextMenu actions={menu.actions} keepMountedWhenEmpty>
-      <Box
+      <div
         ref={element}
         data-ticket={row.id}
         role="button"
@@ -95,12 +97,14 @@ export function GraphCard(props: GraphCardProps) {
             activate();
           }
         }}
-        position="absolute"
-        left={`${x}px`}
-        top={`${y}px`}
-        w={`${card.width}px`}
-        zIndex={relation ? graphLayers.hierarchyNode : graphLayers.node}
-        opacity={opacity}
+        style={{
+          position: "absolute",
+          left: x,
+          top: y,
+          width: card.width,
+          zIndex: relation ? graphLayers.hierarchyNode : graphLayers.node,
+          opacity,
+        }}
         title={`${row.shorthand} ${row.title}`}
         onDragOver={(event) => {
           event.preventDefault();
@@ -145,7 +149,7 @@ export function GraphCard(props: GraphCardProps) {
           }}
         />
         <TicketCardError error={menu.error} />
-      </Box>
+      </div>
     </ResourceContextMenu>
   );
 }
@@ -153,10 +157,10 @@ export function GraphCard(props: GraphCardProps) {
 function GateMark() {
   return (
     <Tooltip content="Agent gate · review dependencies and update the plan">
-      <Flex role="img" aria-label="Agent gate" tabIndex={0} gap="2xs" color="fg.accent">
-        <Icon as={ShieldCheck} boxSize="14px" />
-        <Text textStyle="label/XS/medium">GATE</Text>
-      </Flex>
+      <span role="img" aria-label="Agent gate" tabIndex={0} className="planner-ticket-gate">
+        <ShieldCheck size={14} aria-hidden="true" />
+        <span>GATE</span>
+      </span>
     </Tooltip>
   );
 }

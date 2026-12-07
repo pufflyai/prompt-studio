@@ -22,7 +22,13 @@ export const CopyStartupDiagnosticsButton = (props: {
   if (status === "copied") label = "Copied";
   if (status === "failed") label = "Copy failed. Try again.";
   return (
-    <ProgressButton variant={variant} aria-label="Copy diagnostics" loading={status === "copying"} onClick={copy}>
+    <ProgressButton
+      variant={variant}
+      aria-label="Copy diagnostics"
+      loading={status === "copying"}
+      loadingText="Copying…"
+      onClick={copy}
+    >
       <CopyIcon />
       {label}
     </ProgressButton>

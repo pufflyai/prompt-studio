@@ -1,5 +1,5 @@
-import { Button } from "@chakra-ui/react";
 import { type GuestHost, sessionBrowser } from "@pstdio/sdk/extensions";
+import { Button } from "@ui-sdk/react/button";
 import { lazy, Suspense } from "react";
 import { PlannerReadError } from "../../views/planner-read-error";
 import { AutoBuildButton } from "./auto-build-button";
@@ -26,7 +26,7 @@ export function AutoBuildControl(props: AutoBuildControlProps) {
   const autoBuild = useAutoBuild(client);
   if (props.onOpen && autoBuild.readError) {
     return (
-      <Button size="xs" variant="outline" onClick={autoBuild.retry} title={autoBuild.readError.message}>
+      <Button data-size="xs" data-variant="outline" onClick={autoBuild.retry} title={autoBuild.readError.message}>
         {t("timeline.autoBuild.retry", "Retry Auto Build")}
       </Button>
     );

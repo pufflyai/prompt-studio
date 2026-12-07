@@ -1,7 +1,7 @@
-import { Text } from "@chakra-ui/react";
 import type { ExtensionHarnessInput, GuestHost } from "@pstdio/sdk/extensions";
 import { filterHarnessParamValues, HarnessModelPicker, HarnessParamEditor } from "@pstdio/ui/param-editor";
 import { useEffect, useEffectEvent, useState } from "react";
+import "./planner-timeline.css";
 
 interface SupervisorModelFieldProps {
   host: GuestHost;
@@ -68,9 +68,9 @@ export function SupervisorModelField(props: SupervisorModelFieldProps) {
         onOverridesChange={(params) => onChange({ ...value!, params })}
       />
       {error ? (
-        <Text role="alert" color="fg.error">
+        <p role="alert" className="planner-timeline-error">
           {error}
-        </Text>
+        </p>
       ) : null}
     </>
   );

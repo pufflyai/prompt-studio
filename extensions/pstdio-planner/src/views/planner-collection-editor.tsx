@@ -1,19 +1,19 @@
-import { Button, Editable, HStack, Icon, IconButton, Skeleton, Stack, Text, useRecipe } from "@chakra-ui/react";
 import { createWebviewClient, type GuestHost, type WebviewEditingSession } from "@pstdio/sdk/extensions";
 import {
   DeleteConfirmationModal,
-  psTheme,
   ScrollArea,
   SegmentedControl,
   SimpleCard,
   TagEditor,
   TagEditorHeading,
 } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { readTicketTagsCommand } from "../commands/ticket-tags";
 import { plannerSchemaChanged } from "../events";
 import type { readStatusSettings } from "../ticket-status-settings";
+import { InlineText } from "../timeline/view/inline-edit";
 import {
   editPlannerSettings,
   type PlannerSettingsGroup,
@@ -23,6 +23,7 @@ import {
   statusSettingsState,
   tagSettingsState,
 } from "./planner-settings-model";
+import "./planner-view.css";
 
 type Commands = {
   "ticket-status.read-settings": typeof readStatusSettings;
@@ -70,13 +71,13 @@ export const PlannerCollectionEditor = (props: { host: GuestHost; kind: PlannerS
   if (error && !session)
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
-        <Text role="alert" color="fg.error">
+        <p role="alert" className="planner-view-error">
           {error}
-        </Text>
+        </p>
         <Button
-          size="sm"
-          variant="outline"
-          alignSelf="start"
+          data-size="sm"
+          data-variant="outline"
+          style={{ alignSelf: "start" }}
           onClick={() => {
             setError(undefined);
             setAttempt((attempt) => attempt + 1);
@@ -88,20 +89,20 @@ export const PlannerCollectionEditor = (props: { host: GuestHost; kind: PlannerS
     );
   if (!session)
     return (
-      <Stack role="status" aria-label="Loading settings" gap="md" maxW="3xl" w="full" mx="auto" px="lg">
+      <div role="status" aria-label="Loading settings" className="planner-settings-page planner-settings-skeleton">
         {[0, 1, 2, 3].map((id) => (
-          <Skeleton key={id} variant="none" bg="bg.emphasized" h="8" borderRadius="xs" />
+          <div key={id} aria-hidden="true" />
         ))}
-      </Stack>
+      </div>
     );
   return (
     <div
       style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: "var(--pstdio-space-lg)" }}
     >
       {error ? (
-        <Text role="alert" color="fg.error">
+        <p role="alert" className="planner-view-error">
           {error}
-        </Text>
+        </p>
       ) : null}
       <div
         style={{
@@ -142,7 +143,6 @@ const CollectionFields = (props: {
   value: PlannerSettingsState;
 }) => {
   const { session, kind, value } = props;
-  const deleteButton = useRecipe({ recipe: psTheme.getRecipe("button") });
   const groups = plannerSettingsGroups(value);
   const [deleting, setDeleting] = useState<string>();
   const [error, setError] = useState<string>();
@@ -153,18 +153,18 @@ const CollectionFields = (props: {
       .catch((error) => setError(String(error)));
   };
   return (
-    <ScrollArea h="full" minH="0">
-      <Stack gap="lg" maxW="3xl" w="full" mx="auto" px="lg" pb="lg">
+    <ScrollArea style={{ height: "100%", minHeight: 0 }}>
+      <div className="planner-settings-page">
         {error ? (
-          <Text role="alert" color="fg.error">
+          <p role="alert" className="planner-view-error">
             {error}
-          </Text>
+          </p>
         ) : null}
         {kind === "tags" ? (
           <Button
-            size="sm"
-            variant="outline"
-            alignSelf="start"
+            data-size="sm"
+            data-variant="outline"
+            style={{ alignSelf: "start" }}
             onClick={() =>
               update([
                 {
@@ -178,26 +178,24 @@ const CollectionFields = (props: {
               ])
             }
           >
-            <Icon as={Plus} boxSize="icon-sm" />
+            <Plus size={14} aria-hidden="true" />
             Add tag
           </Button>
         ) : null}
         {groups.map((group) => (
           <div key={group.id} style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
-            <HStack minH="tag-editor-row" justify="space-between" gap="xs">
+            <div className="planner-settings-collection-header">
               {kind === "tags" ? (
-                <Editable.Root
-                  key={group.name}
-                  defaultValue={group.name}
+                <InlineText
+                  key={group.id}
+                  value={group.name}
+                  label={group.name}
                   selectOnFocus
-                  onValueCommit={({ value }) => {
-                    if (value.trim())
-                      update(groups.map((entry) => (entry.id === group.id ? { ...entry, name: value.trim() } : entry)));
+                  onSave={async (name) => {
+                    if (!name) throw new Error("A tag name is required.");
+                    update(groups.map((entry) => (entry.id === group.id ? { ...entry, name } : entry)));
                   }}
-                >
-                  <Editable.Preview textStyle="label/L/medium" />
-                  <Editable.Input textStyle="label/L/medium" />
-                </Editable.Root>
+                />
               ) : (
                 <TagEditorHeading>{group.name}</TagEditorHeading>
               )}
@@ -218,17 +216,17 @@ const CollectionFields = (props: {
                       )
                     }
                   />
-                  <IconButton
-                    size="xs"
-                    css={deleteButton({ variant: "destructive-ghost", size: "xs" })}
+                  <Button
+                    data-size="xs"
+                    data-variant="destructive-ghost"
                     aria-label={`Delete ${group.name}`}
                     onClick={() => setDeleting(group.id)}
                   >
-                    <Icon as={Trash2} />
-                  </IconButton>
+                    <Trash2 aria-hidden="true" />
+                  </Button>
                 </div>
               ) : null}
-            </HStack>
+            </div>
             <SimpleCard style={{ overflow: "hidden" }}>
               <TagEditor
                 values={group.values}
@@ -284,7 +282,7 @@ const CollectionFields = (props: {
           notificationText="This removes the tag and its values from tickets when you save."
           buttonText="Delete tag"
         />
-      </Stack>
+      </div>
     </ScrollArea>
   );
 };

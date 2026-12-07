@@ -34,6 +34,7 @@ panelTest(
     try {
       await prepare(page);
       await page.goto(`/projects/${id}/extensions/test.panel-views/mailbox`);
+      await expect(page.getByRole("option", { name: "Home", exact: true })).toBeVisible();
       const main = panel(page, "main");
       const mainReader = main.frameLocator('iframe[title="Letter viewer"]:visible');
       await expect(mainReader.getByText("Viewing landing", { exact: true })).toBeVisible();

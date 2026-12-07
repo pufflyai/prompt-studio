@@ -6,19 +6,14 @@ import {
   type WebviewHostProps,
 } from "@pstdio/sdk/extensions";
 import { useScopedQueries, useWebviewCommandQuery, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import {
-  ChakraProvider,
-  FileIconThemePreferenceProvider,
-  psTheme,
-  resolveFileIconElement,
-  useFileIconThemePreference,
-} from "@pstdio/ui";
+import { FileIconThemePreferenceProvider, resolveFileIconElement, useFileIconThemePreference } from "@pstdio/ui";
 import { type Diff, DiffViewer } from "@pstdio/ui/diff";
 import { Activity, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { createChangesQueries, createChangesSelection } from "./changes-queries";
 import type { commands } from "./commands";
 import { resolveDefaultWorkspaceDiffPath, resolveWorkspaceDiffRequest } from "./diff-state";
+import { WorkspaceGuestTheme } from "./workspace-guest-theme";
 
 type Client = ReturnType<typeof createWebviewClient<typeof commands>>;
 const Changes = ({ client, host }: { client: Client; host: WebviewHostProps }) => {
@@ -133,7 +128,7 @@ const View = ({ context }: { context: ExtensionViewRenderContext<WebviewHostProp
   const [client] = useState(() => createWebviewClient<typeof commands>(context.host));
   const visible = useWebviewVisibility();
   return (
-    <ChakraProvider value={psTheme}>
+    <WorkspaceGuestTheme>
       <FileIconThemePreferenceProvider>
         <Activity mode={visible ? "visible" : "hidden"}>
           <Changes
@@ -143,7 +138,7 @@ const View = ({ context }: { context: ExtensionViewRenderContext<WebviewHostProp
           />
         </Activity>
       </FileIconThemePreferenceProvider>
-    </ChakraProvider>
+    </WorkspaceGuestTheme>
   );
 };
 export default defineExtensionView<WebviewHostProps>({

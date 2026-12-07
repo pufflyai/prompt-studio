@@ -1,6 +1,7 @@
+// biome-ignore-all lint/a11y/noNoninteractiveTabindex: Keyboard focus reveals the detailed milestone progress tooltip.
 // Draw a milestone header as one line: toggle, editable name, status icons, a rule to the progress bar, and delete.
-import { Box, Icon, IconButton, Text, useRecipe } from "@chakra-ui/react";
-import { psTheme, Tooltip } from "@pstdio/ui";
+import { Tooltip } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { CheckCircle2, ChevronsDownUp, ChevronsUpDown, MessageCircleWarning, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { isComplete } from "../model/filter";
@@ -9,6 +10,7 @@ import { formatDay } from "./flags";
 import { InlineText } from "./inline-edit";
 import { MilestoneEta } from "./milestone-eta";
 import type { PlanViewProps, ViewSection } from "./plan-view";
+import "./planner-timeline.css";
 
 type Props = Pick<PlanViewProps, "onToggle" | "onDelete" | "onRenameDeadline" | "onReview"> & {
   entry: ViewSection;
@@ -23,33 +25,28 @@ function Progress(props: { entry: ViewSection }) {
   );
   return (
     <Tooltip content={summary}>
-      <Box
+      <div
         role="progressbar"
         aria-label="Milestone progress"
         aria-valuemin={0}
         aria-valuemax={total || 1}
         aria-valuenow={done}
         aria-valuetext={summary}
-        display="flex"
+        className="planner-milestone-progress"
         tabIndex={0}
-        w="64px"
-        h="4px"
-        bg="bg.emphasized"
-        borderRadius="0"
-        overflow="hidden"
-        flexShrink="0"
       >
         {groups.map(({ id, name, color, count }) => (
-          <Box
+          <span
             key={id ?? "no-status"}
             aria-hidden="true"
             title={`${name}: ${count}`}
-            w={`${(count / total) * 100}%`}
-            h="full"
-            bg={color}
+            style={{
+              width: `${(count / total) * 100}%`,
+              background: `var(--pstdio-${color.replaceAll(".", "-")}, var(--chakra-colors-${color.replaceAll(".", "-")}, var(--ui-muted-foreground)))`,
+            }}
           />
         ))}
-      </Box>
+      </div>
     </Tooltip>
   );
 }
@@ -57,20 +54,19 @@ function Progress(props: { entry: ViewSection }) {
 // Deleting asks for a second click, so a stray click cannot remove a milestone.
 function DeleteButton(props: { deadlineId: string; label: string } & Pick<Props, "onDelete">) {
   const { deadlineId, label, onDelete } = props;
-  const button = useRecipe({ recipe: psTheme.getRecipe("button") });
   const [confirming, setConfirming] = useState(false);
   return (
     <Tooltip content={confirming ? "Click again to delete; its tickets become unscheduled" : "Delete milestone"}>
-      <IconButton
-        size="2xs"
-        css={button({ variant: "destructive-ghost", size: "2xs" })}
+      <Button
+        data-size="2xs"
+        data-variant="destructive-ghost"
         aria-label={confirming ? `Confirm deleting ${label}` : `Delete ${label}`}
         onBlur={() => setConfirming(false)}
         onMouseLeave={() => setConfirming(false)}
         onClick={() => (confirming ? onDelete(deadlineId) : setConfirming(true))}
       >
-        <Icon as={Trash2} />
-      </IconButton>
+        <Trash2 aria-hidden="true" />
+      </Button>
     </Tooltip>
   );
 }
@@ -78,6 +74,7 @@ function DeleteButton(props: { deadlineId: string; label: string } & Pick<Props,
 export function SectionHeader(props: Props) {
   const { entry, onToggle, onDelete, onRenameDeadline, onReview } = props;
   const toggle = useRef<HTMLButtonElement>(null);
+  const review = useRef<HTMLButtonElement>(null);
   const { deadline, counts } = entry.section;
   const complete = isComplete(entry.section);
   const label = deadline ? (deadline.name ?? formatDay(deadline.date)) : "Unscheduled";
@@ -94,52 +91,58 @@ export function SectionHeader(props: Props) {
       }}
     >
       <Tooltip content={`${entry.collapsed ? "Expand" : "Collapse"} ${label}`}>
-        <IconButton
-          size="2xs"
-          variant="ghost"
-          color="fg.subtle"
+        <Button
+          data-size="2xs"
+          data-variant="ghost"
+          style={{ color: "var(--pstdio-fg-disabled, var(--ui-muted-foreground))" }}
           ref={toggle}
           aria-label={`${entry.collapsed ? "Expand" : "Collapse"} ${label}`}
           onClick={() => onToggle(deadline?.id ?? null)}
         >
-          <Icon as={entry.collapsed ? ChevronsUpDown : ChevronsDownUp} />
-        </IconButton>
+          {entry.collapsed ? <ChevronsUpDown aria-hidden="true" /> : <ChevronsDownUp aria-hidden="true" />}
+        </Button>
       </Tooltip>
       {deadline ? (
         <InlineText
           value={deadline.name ?? ""}
           placeholder={formatDay(deadline.date)}
           label={`${label} milestone name`}
-          color="fg.muted"
+          color="var(--ui-muted-foreground)"
           onSave={(name) => onRenameDeadline(deadline.id, name)}
         />
       ) : (
-        <Text textStyle="label/S/medium" color="fg.muted" px="2xs">
+        <span className="planner-timeline-muted-label" style={{ paddingInline: "var(--pstdio-space-2xs)" }}>
           Unscheduled
-        </Text>
+        </span>
       )}
       {counts.reviewNeeded > 0 ? (
         <Tooltip content={`${counts.reviewNeeded} tickets need attention · open them`}>
-          <IconButton
-            size="2xs"
-            variant="ghost"
-            color="orange.fg"
+          <Button
+            data-size="2xs"
+            data-variant="ghost"
+            style={{ color: "var(--pstdio-fg-warning, var(--ui-destructive))" }}
+            ref={review}
             aria-label={`Open ${counts.reviewNeeded} tickets needing attention in ${label}`}
-            onClick={(event) => {
-              event.currentTarget.focus({ preventScroll: true });
-              onReview(deadline?.id ?? null, event.currentTarget, toggle.current);
+            onClick={() => {
+              if (!review.current) return;
+              review.current.focus({ preventScroll: true });
+              onReview(deadline?.id ?? null, review.current, toggle.current);
             }}
           >
-            <Icon as={MessageCircleWarning} />
-            <Text textStyle="label/XS/medium">{counts.reviewNeeded}</Text>
-          </IconButton>
+            <MessageCircleWarning aria-hidden="true" />
+            <span className="planner-timeline-label">{counts.reviewNeeded}</span>
+          </Button>
         </Tooltip>
       ) : null}
       {complete ? (
         <Tooltip content="Milestone complete">
-          <Box role="img" aria-label="Milestone complete" tabIndex={0} display="flex" color="green.fg">
-            <Icon as={CheckCircle2} boxSize="15px" />
-          </Box>
+          <CheckCircle2
+            role="img"
+            aria-label="Milestone complete"
+            tabIndex={0}
+            size={15}
+            style={{ color: "var(--pstdio-fg-success, var(--ui-muted-foreground))" }}
+          />
         </Tooltip>
       ) : null}
       <div

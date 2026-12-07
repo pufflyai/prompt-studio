@@ -1,5 +1,5 @@
-import { Button } from "@chakra-ui/react";
 import { Header, installPrismGlobal, ScrollArea } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { lazy, Suspense, useState } from "react";
 import { AutoBuildActivityContent } from "./auto-build-activity";
 import type { AutoBuildButtonProps } from "./auto-build-button";
@@ -61,11 +61,11 @@ function AutoBuildPanels(props: AutoBuildButtonProps & { onClose?: () => void })
     return (
       <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 0 }}>
         <div style={{ padding: "var(--pstdio-space-lg)" }}>
-          <Button size="xs" variant="ghost" onClick={() => setPanel("activity")}>
+          <Button data-size="xs" data-variant="ghost" onClick={() => setPanel("activity")}>
             {t("timeline.autoBuild.back", "Back")}
           </Button>
         </div>
-        <ScrollArea flex="1" minH="0" contentProps={{ p: "sm" }}>
+        <ScrollArea style={{ flex: 1, minHeight: 0 }} contentProps={{ style: { padding: "var(--pstdio-space-sm)" } }}>
           <RequestsPanel
             row={{ requests: reviewRequests, requestErrors }}
             heading={false}

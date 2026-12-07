@@ -1,10 +1,10 @@
 import "@pstdio/ui/style.css";
 
 import { createWebviewQueryClient, defineExtensionView } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import type { ComponentProps } from "react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { PlannerGuestTheme } from "../../planner-guest-theme";
 import { autoBuildPageRef } from "../contracts";
 import { AutoBuildControl } from "./auto-build-control";
 import { createPlanClient } from "./use-plan";
@@ -13,7 +13,7 @@ function TimelineActions(props: Pick<ComponentProps<typeof AutoBuildControl>, "h
   const { host, t } = props;
   const [client] = useState(() => createPlanClient(host));
   return (
-    <ChakraProvider value={psTheme}>
+    <PlannerGuestTheme>
       <div style={{ display: "flex", height: "100dvh", minWidth: 0, alignItems: "center", justifyContent: "end" }}>
         <AutoBuildControl
           host={host}
@@ -27,7 +27,7 @@ function TimelineActions(props: Pick<ComponentProps<typeof AutoBuildControl>, "h
           }
         />
       </div>
-    </ChakraProvider>
+    </PlannerGuestTheme>
   );
 }
 export default defineExtensionView({

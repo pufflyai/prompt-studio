@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 
-const isLegacyUi = (path: string) => /(?:^|[\\/])@(?:chakra-ui|ark-ui|zag-js)[\\/]/.test(path);
+const isLegacyUi = (path: string) => /(?:^|[\\/])@(?:chakra-ui|ark-ui|zag-js)[\\/+]/.test(path);
 const packageRoot = resolve("node_modules/@pstdio/ui");
 const manifest = await Bun.file(resolve(packageRoot, "package.json")).json();
 const dependencies = [manifest.dependencies, manifest.peerDependencies, manifest.optionalDependencies].flatMap(
@@ -18,8 +18,16 @@ for await (const file of new Bun.Glob("dist/**/*.js").scan({ cwd: packageRoot })
     .map(({ path }) => path)
     .filter(isLegacyUi);
   if (legacyImports.length) throw new Error(`${file} imports legacy dependencies: ${legacyImports.join(", ")}`);
+  const map = Bun.file(resolve(packageRoot, `${file}.map`));
+  // Rolldown omits maps for generated runtimes and import/export facades.
+  if (!(await map.exists())) continue;
+  const sources: string[] = (await map.json()).sources;
+  const bundledLegacy = sources.filter(isLegacyUi);
+  if (bundledLegacy.length) throw new Error(`${file} bundles legacy dependencies: ${bundledLegacy.join(", ")}`);
 }
-console.log("Verified the published UI manifest and all built entries exclude Chakra, Ark, and Zag imports.");
+console.log(
+  "Verified the published UI manifest and all built entries exclude Chakra, Ark, and Zag imports and bundled sources.",
+);
 
 // Run against a fresh package consumer so this also checks the published chunks and styles.
 const result = await Bun.build({

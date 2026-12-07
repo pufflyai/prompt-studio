@@ -1,4 +1,4 @@
-import { Box, Icon } from "@chakra-ui/react";
+// biome-ignore-all lint/a11y/noNoninteractiveTabindex: Keyboard focus reveals status and prerequisite details.
 import { getIconComponent, Tooltip } from "@pstdio/ui";
 import { CollectionBadge } from "@pstdio/ui/kanban-renderer";
 import {
@@ -7,6 +7,7 @@ import {
   reviewRequestSummary,
 } from "../../data/review-request-summary";
 import type { PlanRow } from "../contracts";
+import "./planner-timeline.css";
 
 export function StatusIcon(props: { row: PlanRow }) {
   const { row } = props;
@@ -15,19 +16,15 @@ export function StatusIcon(props: { row: PlanRow }) {
   const tooltip = [label, prerequisites.length ? `Needs ${prerequisites.join(", ")}` : "", row.blockedReason ?? ""]
     .filter(Boolean)
     .join(" · ");
+  const Icon = getIconComponent(row.status?.icon ?? "circle");
+  const color = row.status?.color
+    ? `var(--pstdio-${row.status.color}-fg, var(--chakra-colors-${row.status.color}-fg, var(--ui-muted-foreground)))`
+    : "var(--ui-muted-foreground)";
   return (
     <Tooltip content={tooltip}>
-      <Box
-        as="span"
-        role="img"
-        aria-label={label}
-        tabIndex={0}
-        color={row.status?.color ? `${row.status.color}.fg` : "fg.muted"}
-        display="inline-flex"
-        flexShrink="0"
-      >
-        <Icon as={getIconComponent(row.status?.icon ?? "circle")} boxSize="4" />
-      </Box>
+      <span role="img" aria-label={label} tabIndex={0} className="planner-ticket-status" style={{ color }}>
+        <Icon />
+      </span>
     </Tooltip>
   );
 }

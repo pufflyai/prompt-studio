@@ -1,4 +1,3 @@
-import { Icon, Text } from "@chakra-ui/react";
 import type { GuestHost, WebviewResourceAction } from "@pstdio/sdk/extensions";
 import { getIconComponent, type ResourceContextAction } from "@pstdio/ui";
 import type { AttributeDescriptor } from "@pstdio/ui/kanban-renderer";
@@ -6,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { TimelineTicketRow } from "../model/query-data";
 import { createTicketCardActions } from "./ticket-card-actions";
 import type { PlanClient } from "./use-plan";
+import "./planner-timeline.css";
 
 export interface TicketCardInteraction {
   host: GuestHost;
@@ -41,18 +41,25 @@ export function useTicketCardActions(
   }, [loader, resource]);
   const menuActions: ResourceContextAction[] =
     host && resource
-      ? actions.map((action) => ({
-          ...action,
-          icon: action.icon ? <Icon as={getIconComponent(action.icon)} boxSize="4" /> : undefined,
-          onClick: async () => {
-            setError(undefined);
-            try {
-              await host.call("resources.actions", { operation: "execute", resource, key: action.key });
-            } catch (reason) {
-              setError(String(reason));
-            }
-          },
-        }))
+      ? actions.map((action) => {
+          const Icon = action.icon ? getIconComponent(action.icon) : undefined;
+          return {
+            ...action,
+            icon: Icon ? (
+              <span className="planner-ticket-status" aria-hidden="true">
+                <Icon />
+              </span>
+            ) : undefined,
+            onClick: async () => {
+              setError(undefined);
+              try {
+                await host.call("resources.actions", { operation: "execute", resource, key: action.key });
+              } catch (reason) {
+                setError(String(reason));
+              }
+            },
+          };
+        })
       : [];
   const onBadgeChange = async (attributeId: string, value: unknown) => {
     if (!interaction || !row) return;
@@ -77,8 +84,8 @@ export function useTicketCardActions(
 export function TicketCardError(props: { error?: string }) {
   const { error } = props;
   return error ? (
-    <Text role="alert" color="fg.error" textStyle="paragraph/S/regular">
+    <p role="alert" className="planner-timeline-error">
       {error}
-    </Text>
+    </p>
   ) : null;
 }

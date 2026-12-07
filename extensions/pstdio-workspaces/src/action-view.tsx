@@ -7,7 +7,7 @@ import {
   type JsonObject,
   type WebviewHostProps,
 } from "@pstdio/sdk/extensions";
-import { AlertMessage, ChakraProvider, psTheme, ScrollArea } from "@pstdio/ui";
+import { AlertMessage, ScrollArea } from "@pstdio/ui";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
 import { Button } from "@ui-sdk/react/button";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -16,6 +16,7 @@ import type { commands } from "./commands";
 import { workspaceTarget } from "./model";
 import { type ExecuteOptions, ProviderForm } from "./provider-form";
 import { workspacePages } from "./refs";
+import { WorkspaceGuestTheme } from "./workspace-guest-theme";
 
 type Client = ReturnType<typeof createWebviewClient<typeof commands>>;
 type FormData = Awaited<ReturnType<Client["commands"]["read-form"]>>;
@@ -158,10 +159,7 @@ const Action = ({
             size="sm"
             status="error"
             title="Workspace action failed"
-            position="absolute"
-            insetInline="sm"
-            bottom="xs"
-            zIndex="docked"
+            className="pstdio-workspace-action-error"
             onClose={() => setError("")}
           >
             {error}
@@ -205,10 +203,7 @@ const Action = ({
             size="sm"
             status="error"
             title="Workspace action failed"
-            position="absolute"
-            insetInline="sm"
-            bottom="xs"
-            zIndex="docked"
+            className="pstdio-workspace-action-error"
             onClose={() => setError("")}
           >
             {error}
@@ -241,14 +236,14 @@ const View = ({ context }: { context: ExtensionViewRenderContext<WebviewHostProp
       ).outcome,
     );
   return (
-    <ChakraProvider value={psTheme}>
+    <WorkspaceGuestTheme>
       <Action
         key={`${host.projectId}:${JSON.stringify(host.pageParams)}`}
         host={host}
         client={client}
         executeOptions={executeOptions}
       />
-    </ChakraProvider>
+    </WorkspaceGuestTheme>
   );
 };
 export default defineExtensionView<WebviewHostProps>({

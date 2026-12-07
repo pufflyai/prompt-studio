@@ -1,6 +1,6 @@
 // Draw the milestone timeline line in the graph's left gutter and preview a new milestone where it is hovered.
 // Each milestone's date and marker belong to its sticky header row, which sits on this line.
-import { Box, Flex, Icon, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronRight, Plus } from "lucide-react";
 import { type MouseEvent, useRef, useState } from "react";
 import type { PlanSection } from "../contracts";
@@ -9,6 +9,7 @@ import type { DropTarget } from "./drag";
 import { formatDay } from "./flags";
 import { type BandBox, gutterWidth, headerHeight, lineX, padding } from "./graph-geometry";
 import { graphLayers } from "./graph-layers";
+import "./planner-timeline.css";
 
 interface Props {
   bands: BandBox[];
@@ -28,38 +29,18 @@ interface Dated {
 }
 
 const Line = ({ top, height, dotted }: { top: number; height: number; dotted?: boolean }) => (
-  <Box
-    position="absolute"
-    left={`${lineX - 1}px`}
-    top={`${top}px`}
-    h={`${Math.max(0, height)}px`}
-    borderLeftWidth="2px"
-    borderStyle={dotted ? "dotted" : "solid"}
-    borderColor="border"
-    pointerEvents="none"
+  <span
+    className="planner-milestone-line"
+    style={{ left: lineX - 1, top, height: Math.max(0, height), borderInlineStartStyle: dotted ? "dotted" : "solid" }}
   />
 );
 
-const Bubble = ({ y, color, ghost }: { y: number; color: string; ghost?: boolean }) => (
-  <Box
-    position="absolute"
-    left={`${lineX}px`}
-    top={`${y}px`}
-    transform="translate(-50%, -50%)"
-    boxSize="12px"
-    borderRadius="full"
-    borderWidth="2px"
-    borderStyle={ghost ? "dashed" : "solid"}
-    borderColor={ghost ? "bg.accent-primary.default" : "bg"}
-    bg={ghost ? "bg" : color}
-    pointerEvents="none"
-  />
-);
+const Bubble = ({ y }: { y: number }) => <span className="planner-milestone-ghost" style={{ left: lineX, top: y }} />;
 
 function useGhost(anchors: TimelineAnchor[], today: string, dragging: boolean, zoom: number) {
   const [ghost, setGhost] = useState<{ y: number; date: string }>();
-  const ghostRef = useRef<HTMLDivElement>(null);
-  const gutterRef = useRef<HTMLDivElement>(null);
+  const ghostRef = useRef<HTMLButtonElement>(null);
+  const gutterRef = useRef<HTMLButtonElement>(null);
   const move = (event: MouseEvent<HTMLElement>) => {
     const y = (event.clientY - (gutterRef.current?.getBoundingClientRect().top ?? 0)) / zoom;
     // Hovering an existing milestone shows that milestone rather than a new one.
@@ -90,54 +71,46 @@ export function GraphTimeline(props: Props) {
 
   return (
     <>
-      <Box
+      <button
+        type="button"
         ref={gutterRef}
-        position="sticky"
-        left="0"
-        zIndex={graphLayers.gutter}
-        w={`${gutterWidth}px`}
-        h={`${height}px`}
-        bg="bg"
-        cursor={ghost ? "pointer" : undefined}
         aria-label="Milestone timeline"
+        className="planner-milestone-gutter"
+        data-preview={Boolean(ghost) || undefined}
+        style={{ zIndex: graphLayers.gutter, width: gutterWidth, height }}
         data-canvas-control
         onMouseMove={move}
         onMouseLeave={leave}
-        onClick={() => ghost && onCreate(ghost.date)}
+        onClick={(event) => {
+          if (ghost) onCreate(ghost.date);
+          else if (event.detail === 0) onCreate(today);
+        }}
       >
         <Line top={first} height={last - first} />
         <Line top={last} height={height - last} dotted />
-        {ghost ? <Bubble y={ghost.y} color="bg" ghost /> : null}
-      </Box>
+        {ghost ? <Bubble y={ghost.y} /> : null}
+      </button>
       {ghost ? (
-        <Flex
+        <Button
           ref={ghostRef}
-          role="button"
+          className="planner-milestone-preview"
           data-canvas-control
+          data-variant="outline"
           aria-label={`Create milestone on ${ghost.date}`}
-          position="absolute"
-          zIndex={graphLayers.milestonePreview}
-          left={`${contentLeft}px`}
-          right={`${padding / 2}px`}
-          top={`${ghost.y - headerHeight / 2}px`}
-          h={`${headerHeight}px`}
-          align="center"
-          gap="sm"
-          px="sm"
-          borderWidth="1px"
-          borderStyle="dashed"
-          borderColor="bg.accent-primary.default"
-          borderRadius="md"
-          bg="bg"
-          color="fg.muted"
-          cursor="pointer"
+          style={{
+            zIndex: graphLayers.milestonePreview,
+            left: contentLeft,
+            right: padding / 2,
+            top: ghost.y - headerHeight / 2,
+            height: headerHeight,
+          }}
           onMouseLeave={leave}
           onClick={() => onCreate(ghost.date)}
         >
-          <Icon as={ChevronRight} boxSize="14px" />
-          <Icon as={Plus} boxSize="14px" />
-          <Text textStyle="label/S/medium">New milestone · {formatDay(ghost.date)}</Text>
-        </Flex>
+          <ChevronRight size={14} aria-hidden="true" />
+          <Plus size={14} aria-hidden="true" />
+          <span className="planner-timeline-label">New milestone · {formatDay(ghost.date)}</span>
+        </Button>
       ) : null}
     </>
   );

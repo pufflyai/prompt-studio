@@ -1,10 +1,11 @@
 // Label tag groups above the graph and draw their separators and collapsed columns.
-import { Box, Flex, IconButton, Text } from "@chakra-ui/react";
 import { Tooltip } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronsLeftRight, ChevronsRightLeft } from "lucide-react";
 import type { Track } from "../model/tracks";
 import { gutterWidth, padding, type TrackBox, trackGap, trackHeaderHeight } from "./graph-geometry";
 import { graphLayers } from "./graph-layers";
+import "./planner-timeline.css";
 
 interface TrackHeaderProps {
   tracks: Track[];
@@ -18,30 +19,28 @@ interface TrackHeaderProps {
 export function TrackHeader(props: TrackHeaderProps) {
   const { tracks, boxes, width, collapsed, onToggle } = props;
   return (
-    <Box position="sticky" top="0" zIndex={graphLayers.tracks} w={`${width}px`} h={`${trackHeaderHeight}px`} bg="bg">
-      <Box position="sticky" left="0" zIndex="1" w={`${gutterWidth}px`} h="full" bg="bg" />
+    <div className="planner-track-header" style={{ zIndex: graphLayers.tracks, width, height: trackHeaderHeight }}>
+      <div className="planner-track-gutter" style={{ width: gutterWidth }} />
       {tracks.map((track, index) =>
         collapsed.has(track.id) ? (
-          <Flex
+          <div
             key={track.id}
-            position="absolute"
-            left={`${boxes[index].x}px`}
-            w={`${boxes[index].width}px`}
-            top="4px"
-            justify="center"
+            className="planner-track-label"
+            data-collapsed
+            style={{ left: boxes[index].x, width: boxes[index].width }}
           >
             <Tooltip content={`Expand ${track.label}`}>
-              <IconButton
-                size="2xs"
-                variant="ghost"
-                color="fg.subtle"
+              <Button
+                data-size="2xs"
+                data-variant="ghost"
+                className="planner-track-toggle"
                 aria-label={`Expand ${track.label}`}
                 onClick={() => onToggle(track.id)}
               >
                 <ChevronsLeftRight size={12} />
-              </IconButton>
+              </Button>
             </Tooltip>
-          </Flex>
+          </div>
         ) : null,
       )}
       {tracks.map((track, index) => {
@@ -50,36 +49,30 @@ export function TrackHeader(props: TrackHeaderProps) {
         }
 
         return (
-          <Flex
+          <fieldset
             key={track.id}
-            position="absolute"
-            left={`${boxes[index].x}px`}
-            w={`${boxes[index].width}px`}
-            top="4px"
-            role="group"
+            className="planner-track-label"
+            style={{ left: boxes[index].x, width: boxes[index].width }}
             aria-label={`${track.label} track header`}
           >
-            <Flex position="sticky" left={`${gutterWidth}px`} align="center" gap="2xs" minW="0" maxW="full">
-              <Text textStyle="label/S/medium" color="fg.muted" truncate minW="0" px="2xs">
-                {track.label}
-              </Text>
+            <div className="planner-track-label-inner" style={{ left: gutterWidth }}>
+              <span className="planner-track-label-text">{track.label}</span>
               <Tooltip content={`Collapse ${track.label}`}>
-                <IconButton
-                  size="2xs"
-                  variant="ghost"
-                  color="fg.subtle"
-                  flexShrink="0"
+                <Button
+                  data-size="2xs"
+                  data-variant="ghost"
+                  className="planner-track-toggle"
                   aria-label={`Collapse ${track.label}`}
                   onClick={() => onToggle(track.id)}
                 >
                   <ChevronsRightLeft size={12} />
-                </IconButton>
+                </Button>
               </Tooltip>
-            </Flex>
-          </Flex>
+            </div>
+          </fieldset>
         );
       })}
-    </Box>
+    </div>
   );
 }
 
@@ -90,18 +83,7 @@ export function TrackLines(props: { boxes: TrackBox[]; height: number; contentLe
     .filter((box) => box.x > contentLeft)
     .sort((a, b) => a.x - b.x)
     .slice(1)
-    .map((box) => (
-      <Box
-        key={box.x}
-        position="absolute"
-        top="0"
-        left={`${box.x - trackGap / 2}px`}
-        h={`${height}px`}
-        borderLeftWidth="1px"
-        borderStyle="dashed"
-        borderColor="border.subtle"
-      />
-    ));
+    .map((box) => <div key={box.x} className="planner-track-line" style={{ left: box.x - trackGap / 2, height }} />);
 }
 
 interface CollapsedColumnsProps {
@@ -116,31 +98,18 @@ export function CollapsedColumns(props: CollapsedColumnsProps) {
   const { tracks, boxes, height, collapsed } = props;
   return tracks.map((track, index) =>
     collapsed.has(track.id) ? (
-      <Flex
+      <div
         key={track.id}
-        position="absolute"
-        top="0"
-        left={`${boxes[index].x}px`}
-        w={`${boxes[index].width}px`}
-        h={`${height}px`}
-        direction="column"
-        zIndex="1"
-        bg="bg.subtle"
-        pointerEvents="none"
+        className="planner-track-column"
+        style={{ left: boxes[index].x, width: boxes[index].width, height }}
       >
-        <Text
-          position="sticky"
-          top={`${trackHeaderHeight + padding}px`}
-          mt={`${padding}px`}
-          alignSelf="center"
-          writingMode="vertical-rl"
-          textStyle="label/S/medium"
-          color="fg.muted"
-          whiteSpace="nowrap"
+        <span
+          className="planner-track-column-label"
+          style={{ top: trackHeaderHeight + padding, marginBlockStart: padding }}
         >
           {track.label}
-        </Text>
-      </Flex>
+        </span>
+      </div>
     ) : null,
   );
 }

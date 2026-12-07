@@ -42,6 +42,9 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
       cwd: root,
       stdio: "pipe",
     });
+    await prepareDashboard(page, project.id);
+    await page.goto(`/projects/${project.id}`);
+    await expect(page.getByRole("option", { name: "Tickets", exact: true })).toBeVisible();
     const ticket = await createPlannerTicket(request, apiBase, project.id, { content: "Workspace editor" });
     const attempt = await createPlannerAttempt(request, apiBase, project.id, { ticketId: ticket.id });
     workspaceId = attempt.workspace.id;
@@ -53,7 +56,6 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
       if (request.method() === "POST" && request.url().includes("/extensions/commands/"))
         commands.push(new URL(request.url()).pathname);
     });
-    await prepareDashboard(page, project.id);
     await page.goto(`/projects/${project.id}/extensions/pstdio.pstdio-workspaces/workspaces`);
     await openWorkspace(page, attempt.workspace.workspace_shorthand);
     const filesTab = page.getByRole("tab", { name: "Files", exact: true });

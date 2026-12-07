@@ -1,6 +1,6 @@
-import { Fieldset, Flex, Skeleton, Stack } from "@chakra-ui/react";
 import { type HostStorage, HostStorageProvider } from "@pstdio/ui";
 import { PlanHeader } from "./plan-header";
+import "./planner-timeline.css";
 
 // Loading controls must never initialize or overwrite the person's saved view.
 const loadingStorage: HostStorage = { getItem: () => null, setItem: () => {} };
@@ -14,11 +14,11 @@ export function PlanLoading(props: PlanLoadingProps) {
   const { t } = props;
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, minWidth: 0 }}>
-      <Fieldset.Root disabled border="0" p="0" m="0" minW="0">
+      <fieldset disabled className="planner-loading-header">
         <HostStorageProvider storage={loadingStorage}>
           <PlanHeader data={loadingData} search="" onSearchChange={() => {}} resultLabel="" />
         </HostStorageProvider>
-      </Fieldset.Root>
+      </fieldset>
       <PlanLoadingBody t={t} />
     </div>
   );
@@ -26,22 +26,13 @@ export function PlanLoading(props: PlanLoadingProps) {
 
 export function PlanLoadingBody({ t }: PlanLoadingProps) {
   return (
-    <Flex
-      role="region"
-      aria-label={t("timeline.loading", "Loading timeline")}
-      aria-busy="true"
-      flex="1"
-      minH="0"
-      overflow="hidden"
-      p="md"
-      gap="lg"
-    >
-      <Stack aria-hidden="true" w="20" flexShrink="0" gap="2xl">
+    <section className="planner-loading-body" aria-label={t("timeline.loading", "Loading timeline")} aria-busy="true">
+      <div aria-hidden="true" className="planner-loading-dates">
         {[0, 1, 2].map((row) => (
-          <Skeleton key={row} h="3" w="full" borderRadius="xs" />
+          <div key={row} className="planner-loading-block" style={{ height: "0.75rem" }} />
         ))}
-      </Stack>
-      <Flex aria-hidden="true" flex="1" minW="0" gap="lg">
+      </div>
+      <div aria-hidden="true" className="planner-loading-columns">
         {[0, 1, 2].map((column) => (
           <div
             key={column}
@@ -53,13 +44,13 @@ export function PlanLoadingBody({ t }: PlanLoadingProps) {
               gap: "var(--pstdio-space-xl)",
             }}
           >
-            <Skeleton h="4" w="32" borderRadius="xs" />
+            <div className="planner-loading-block" style={{ height: "1rem", width: "8rem" }} />
             {[0, 1, 2].map((row) => (
-              <Skeleton key={row} h="28" w="full" borderRadius="xs" />
+              <div key={row} className="planner-loading-block" style={{ height: "7rem" }} />
             ))}
           </div>
         ))}
-      </Flex>
-    </Flex>
+      </div>
+    </section>
   );
 }

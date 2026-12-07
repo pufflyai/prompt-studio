@@ -1,10 +1,10 @@
 // Show the selected ticket's place in the ticket tree, its requests, blockers, and dependencies.
-import { Box, Button, CloseButton, Text } from "@chakra-ui/react";
 import type { NavigationTarget } from "@pstdio/sdk/extensions";
 import { ScrollArea } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
+import { X } from "lucide-react";
 import type { Plan, PlanRow } from "../contracts";
 import { BlockReasonPanel } from "./block-reason-panel";
-import { toneColor } from "./flags";
 import { GatePanel } from "./gate-panel";
 import { InstructionLinks } from "./instruction-navigation";
 import { Links, RelationshipWindow } from "./relation-links";
@@ -12,6 +12,7 @@ import { TicketRequestWindow } from "./request-window";
 import { RequestsPanel } from "./requests-panel";
 import { ReviewStatusIcon, StatusIcon } from "./status-icon";
 import type { PlanClient } from "./use-plan";
+import "./planner-timeline.css";
 
 interface DetailsProps {
   row: PlanRow;
@@ -25,8 +26,8 @@ interface DetailsProps {
 export function Details(props: DetailsProps) {
   const { row, plan, client, onOpen, onSelect, onClose } = props;
   return (
-    <Box w={{ base: "260px", lg: "320px" }} flexShrink="0" minH="0" borderLeftWidth="1px" borderColor="border.subtle">
-      <ScrollArea h="full" minH="0">
+    <aside className="planner-ticket-details">
+      <ScrollArea style={{ height: "100%", minHeight: 0 }}>
         <div
           style={{
             display: "flex",
@@ -48,13 +49,15 @@ export function Details(props: DetailsProps) {
               <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
                 <StatusIcon row={row} />
                 <ReviewStatusIcon row={row} />
-                <Text textStyle="label/S/medium" color="fg.muted">
+                <p className="planner-timeline-muted-label">
                   {[...row.ancestors, row].map(({ shorthand }) => shorthand).join("/")}
-                </Text>
+                </p>
               </div>
-              <Text textStyle="label/L/medium">{row.title}</Text>
+              <h2 className="planner-ticket-details-heading">{row.title}</h2>
             </div>
-            <CloseButton size="sm" aria-label="Close details" onClick={onClose} />
+            <Button data-size="sm" data-variant="ghost" aria-label="Close details" onClick={onClose}>
+              <X aria-hidden="true" />
+            </Button>
           </div>
           <InstructionLinks row={row} plan={plan} onOpen={onOpen}>
             <BlockReasonPanel row={row} />
@@ -72,9 +75,9 @@ export function Details(props: DetailsProps) {
             )}
           </InstructionLinks>
           {row.laterDependencies.length ? (
-            <Text textStyle="label/S/regular" color={toneColor.warning}>
+            <p className="planner-timeline-label planner-ticket-details-warning">
               Placed before {row.laterDependencies.map(({ shorthand }) => shorthand).join(", ")}, which it depends on.
-            </Text>
+            </p>
           ) : null}
           {row.relationsPaged ? (
             <>
@@ -87,11 +90,11 @@ export function Details(props: DetailsProps) {
               <Links title="Holding up" links={row.blocks} onSelect={onSelect} />
             </>
           )}
-          <Button size="sm" variant="outline" onClick={() => onOpen(row.target)}>
+          <Button data-size="sm" data-variant="outline" onClick={() => onOpen(row.target)}>
             Open ticket
           </Button>
         </div>
       </ScrollArea>
-    </Box>
+    </aside>
   );
 }

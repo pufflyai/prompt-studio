@@ -3,16 +3,16 @@ import "@pstdio/ui/style.css";
 
 import { createWebviewQueryClient, defineExtensionView } from "@pstdio/sdk/extensions";
 import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { Activity, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
+import { PlannerGuestTheme } from "../../planner-guest-theme";
 import { PlanRoot } from "./plan-root";
 
 function Timeline(props: ComponentProps<typeof PlanRoot>) {
   const { host, t } = props;
   const visible = useWebviewVisibility();
   return (
-    <ChakraProvider value={psTheme}>
+    <PlannerGuestTheme>
       <div
         style={{
           height: "100dvh",
@@ -28,7 +28,7 @@ function Timeline(props: ComponentProps<typeof PlanRoot>) {
           <PlanRoot host={host} t={t} />
         </Activity>
       </div>
-    </ChakraProvider>
+    </PlannerGuestTheme>
   );
 }
 

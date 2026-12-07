@@ -1,14 +1,15 @@
-import { Button, Popover, Portal, Text, useRecipe, useSlotRecipe } from "@chakra-ui/react";
 import { EmptyState, PopoverHeader, ScrollArea } from "@pstdio/ui";
-import { psTheme } from "@pstdio/ui/theme";
+import { Button } from "@ui-sdk/react/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { Pause, Play, Square } from "lucide-react";
-import { type ReactElement, useId, useRef } from "react";
+import type { ReactElement } from "react";
 import type { AutoBuildButtonProps } from "./auto-build-button";
 import { AutoBuildHelp } from "./auto-build-help";
 import { AutoBuildRequests } from "./auto-build-requests";
 import { AutoBuildSessionRow } from "./auto-build-session-row";
 import { AutoBuildSessions } from "./auto-build-sessions";
 import { AutoBuildAlert, AutoBuildWarnings } from "./auto-build-warnings";
+import "./planner-timeline.css";
 
 interface AutoBuildActivityProps
   extends Pick<
@@ -48,47 +49,29 @@ interface AutoBuildActivityProps
 
 export function AutoBuildActivity(props: AutoBuildActivityProps) {
   const { open, trigger, onOpenChange, paused, t } = props;
-  const content = useRef<HTMLDivElement>(null);
-  const activityLabelId = useId();
-  const styles = useSlotRecipe({ recipe: psTheme.getSlotRecipe("popover") })({ variant: "widget" });
   return (
-    <Popover.Root
-      lazyMount
-      open={open}
-      initialFocusEl={() => content.current}
-      positioning={{ placement: "bottom-end" }}
-      onOpenChange={({ open }) => onOpenChange(open)}
-    >
-      <Popover.Trigger asChild>{trigger}</Popover.Trigger>
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content
-            ref={content}
-            css={styles.content}
-            width="popover-panel"
-            display="flex"
-            flexDirection="column"
-            maxH="min({sizes.filter-picker-height}, var(--available-height))"
-            aria-labelledby={activityLabelId}
-          >
-            <span id={activityLabelId} hidden>
-              Auto Build activity
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger render={trigger} />
+      <PopoverContent
+        side="bottom"
+        align="end"
+        initialFocus="content"
+        aria-label="Auto Build activity"
+        className="planner-auto-build-popover"
+      >
+        <PopoverHeader
+          icon={<Play />}
+          title={
+            <span>
+              {t("timeline.autoBuild.start", "Auto Build")}
+              {paused ? ` · ${t("timeline.autoBuild.paused", "Paused")}` : ""}
             </span>
-            <PopoverHeader
-              icon={<Play />}
-              title={
-                <Popover.Title>
-                  {t("timeline.autoBuild.start", "Auto Build")}
-                  {paused ? ` · ${t("timeline.autoBuild.paused", "Paused")}` : ""}
-                </Popover.Title>
-              }
-              actions={<AutoBuildHelp t={t} />}
-            />
-            <AutoBuildActivityContent {...props} />
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover.Root>
+          }
+          actions={<AutoBuildHelp t={t} />}
+        />
+        <AutoBuildActivityContent {...props} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -112,11 +95,10 @@ export function AutoBuildActivityContent(props: Omit<AutoBuildActivityProps, "op
   } = props;
   const { supervisor, completed, failed, onOpenSession } = sessions;
   const supervisorActive = ["queued", "in_progress", "awaiting_input"].includes(supervisor?.status ?? "");
-  const danger = useRecipe({ recipe: psTheme.getRecipe("button") })({ variant: "destructive" });
   return (
     <>
       <div style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: "1", padding: 0 }}>
-        <ScrollArea flex="1" minH="0" h="0" viewportProps={{ minH: "0", flex: "1" }}>
+        <ScrollArea style={{ flex: 1, minHeight: 0, height: 0 }} viewportProps={{ style: { minHeight: 0, flex: 1 } }}>
           <div
             style={{
               display: "flex",
@@ -132,9 +114,7 @@ export function AutoBuildActivityContent(props: Omit<AutoBuildActivityProps, "op
               <AutoBuildRequests onOpen={onOpenRequests} t={t} />
             ) : null}
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xs)" }}>
-              <Text textStyle="label/2XS/medium" color="fg.muted">
-                {t("timeline.autoBuild.supervisor", "Supervisor")}
-              </Text>
+              <span className="planner-timeline-caption">{t("timeline.autoBuild.supervisor", "Supervisor")}</span>
               {supervisor ? (
                 <AutoBuildSessionRow
                   session={supervisor}
@@ -169,25 +149,25 @@ export function AutoBuildActivityContent(props: Omit<AutoBuildActivityProps, "op
             />
           </div>
           {enabled ? (
-            <Button size="sm" variant="outline" disabled={disabled} onClick={() => void onPause?.()}>
+            <Button data-size="sm" data-variant="outline" disabled={disabled} onClick={() => void onPause?.()}>
               <Pause />
               {t("timeline.autoBuild.pause", "Pause")}
             </Button>
           ) : null}
           {!enabled && paused ? (
             <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
-              <Button size="sm" variant="outline" disabled={disabled} onClick={() => void onResume?.()}>
+              <Button data-size="sm" data-variant="outline" disabled={disabled} onClick={() => void onResume?.()}>
                 <Play />
                 {t("timeline.autoBuild.resume", "Resume")}
               </Button>
-              <Button size="sm" css={danger} disabled={disabled} onClick={onStop}>
+              <Button data-size="sm" data-variant="destructive" disabled={disabled} onClick={onStop}>
                 <Square />
                 {t("timeline.autoBuild.stop", "Stop Auto Build")}
               </Button>
             </div>
           ) : null}
           {!enabled && !paused ? (
-            <Button size="sm" variant="outline" disabled={disabled} onClick={onConfigure}>
+            <Button data-size="sm" data-variant="outline" disabled={disabled} onClick={onConfigure}>
               <Play />
               {t("timeline.autoBuild.start", "Auto Build")}
             </Button>

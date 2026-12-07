@@ -4,7 +4,6 @@
 "artifacts": patch
 "canvas": patch
 "cloud": patch
-"extension-lab": patch
 "onboarding": patch
 "performance": patch
 "planner": patch

@@ -1,13 +1,13 @@
-import { Button, Stack, Text, useRecipe } from "@chakra-ui/react";
 import type { ExtensionHarnessInput, GuestHost, ViewFilterGroup } from "@pstdio/sdk/extensions";
 import { Checkbox, ScrollArea } from "@pstdio/ui";
 import { CollectionFilter } from "@pstdio/ui/collection-view";
 import { buildFilterCategories } from "@pstdio/ui/kanban-renderer";
 import { LazyMarkdownEditor } from "@pstdio/ui/rich-text";
-import { psTheme } from "@pstdio/ui/theme";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { SupervisorModelField } from "./supervisor-model-field";
 import type { timelineQueryData } from "./timeline-query";
+import "./planner-timeline.css";
 
 export interface AutoBuildFormProps {
   prompt: string;
@@ -46,7 +46,6 @@ export function AutoBuildForm(props: AutoBuildFormProps) {
   const [supervisorModel, setSupervisorModel] = useState(initialModel);
   const [eligible, setEligible] = useState(initialEligible);
   const [requireMergedDependencies, setRequireMerged] = useState(initialRequireMerged);
-  const button = useRecipe({ recipe: psTheme.getRecipe("button") });
   const categories = buildFilterCategories(data.attributes, data.rows);
   const eligibleLabel = t("timeline.autoBuild.eligible", "Eligible tickets");
   const save = async () => {
@@ -55,7 +54,7 @@ export function AutoBuildForm(props: AutoBuildFormProps) {
   return (
     <>
       <div style={{ flex: "1", minHeight: 0, padding: 0 }}>
-        <ScrollArea h="full" contentProps={{ py: "md" }}>
+        <ScrollArea style={{ height: "100%" }} contentProps={{ style: { paddingBlock: "var(--pstdio-space-md)" } }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-xl)" }}>
             <div
               style={{
@@ -90,8 +89,8 @@ export function AutoBuildForm(props: AutoBuildFormProps) {
                 paddingInline: "var(--pstdio-space-2xl)",
               }}
             >
-              <Stack gap="xs" role="group" aria-label={eligibleLabel}>
-                <Text textStyle="label/S/medium">{eligibleLabel}</Text>
+              <fieldset className="planner-auto-build-form-group">
+                <legend className="planner-timeline-label">{eligibleLabel}</legend>
                 <CollectionFilter
                   filter={eligible}
                   onFilterChange={(filter) => !saving && setEligible(filter)}
@@ -99,7 +98,7 @@ export function AutoBuildForm(props: AutoBuildFormProps) {
                   fields={data.attributes}
                   optionsFor={(field) => categories.find(({ id }) => id === field.id)?.options ?? []}
                 />
-              </Stack>
+              </fieldset>
               <Checkbox
                 size="sm"
                 checked={requireMergedDependencies}
@@ -109,9 +108,9 @@ export function AutoBuildForm(props: AutoBuildFormProps) {
                 {t("timeline.autoBuild.requireMerged", "Require merged dependencies")}
               </Checkbox>
               {error ? (
-                <Text role="alert" color="fg.error">
+                <p role="alert" className="planner-timeline-error">
                   {error}
-                </Text>
+                </p>
               ) : null}
             </div>
           </div>
@@ -126,14 +125,14 @@ export function AutoBuildForm(props: AutoBuildFormProps) {
           flexShrink: "0",
         }}
       >
-        <Button size="sm" variant="outline" onClick={onClose} disabled={saving}>
+        <Button data-size="sm" data-variant="outline" onClick={onClose} disabled={saving}>
           {t("timeline.autoBuild.cancel", "Cancel")}
         </Button>
         <Button
-          size="sm"
-          css={button({ variant: "primary", size: "sm" })}
+          data-size="sm"
+          data-variant="solid"
           onClick={() => void save()}
-          loading={saving}
+          aria-busy={saving || undefined}
           disabled={saving || !prompt.trim()}
         >
           {t("timeline.autoBuild.start", "Auto Build")}

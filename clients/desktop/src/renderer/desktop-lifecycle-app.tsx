@@ -66,6 +66,8 @@ const RecoveryState = (props: {
         <div className="desktop-recovery-actions">
           {availableActions.has("retry") && (
             <ProgressButton
+              aria-label="Retry"
+              loadingText="Retrying…"
               loading={statuses.get("retry") === "pending"}
               onClick={() => run("retry", actions.retryRuntime)}
             >
@@ -75,6 +77,8 @@ const RecoveryState = (props: {
           {availableActions.has("open_logs") && (
             <ProgressButton
               variant="outline"
+              aria-label="Open logs"
+              loadingText="Opening logs…"
               loading={statuses.get("open_logs") === "pending"}
               onClick={() => run("open_logs", actions.openLogs)}
             >
@@ -85,6 +89,8 @@ const RecoveryState = (props: {
           {availableActions.has("quit") && (
             <ProgressButton
               variant="ghost"
+              aria-label="Quit"
+              loadingText="Quitting…"
               loading={statuses.get("quit") === "pending"}
               onClick={() => run("quit", actions.quitApp)}
             >

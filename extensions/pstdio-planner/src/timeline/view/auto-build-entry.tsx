@@ -1,8 +1,8 @@
 import "@pstdio/ui/style.css";
 
 import { createWebviewQueryClient, defineExtensionView, type GuestHost } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { createRoot } from "react-dom/client";
+import { PlannerGuestTheme } from "../../planner-guest-theme";
 import { PlannerReadError } from "../../views/planner-read-error";
 import { AutoBuildControl } from "./auto-build-control";
 import { timelineQueryData } from "./timeline-query";
@@ -11,7 +11,7 @@ import { usePlan } from "./use-plan";
 function AutoBuildPanel({ host, t }: { host: GuestHost; t: (key: string, fallback?: string) => string }) {
   const { client, plan, error, retry } = usePlan(host);
   return (
-    <ChakraProvider value={psTheme}>
+    <PlannerGuestTheme>
       <div
         style={{
           height: "32rem",
@@ -32,7 +32,7 @@ function AutoBuildPanel({ host, t }: { host: GuestHost; t: (key: string, fallbac
           />
         ) : null}
       </div>
-    </ChakraProvider>
+    </PlannerGuestTheme>
   );
 }
 export default defineExtensionView({

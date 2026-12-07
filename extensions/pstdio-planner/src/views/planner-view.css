@@ -1,0 +1,61 @@
+.planner-settings-page,
+.planner-ticket-requests {
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: 48rem;
+  gap: var(--pstdio-space-lg);
+  margin-inline: auto;
+  padding-inline: var(--pstdio-space-lg);
+  padding-block-end: var(--pstdio-space-lg);
+  box-sizing: border-box;
+}
+
+.planner-ticket-requests {
+  position: relative;
+  max-inline-size: 42rem;
+  gap: var(--pstdio-space-md);
+  padding: var(--pstdio-space-md);
+}
+
+.planner-ticket-requests h2 {
+  margin: 0;
+  font-size: var(--pstdio-font-heading, 1rem);
+  font-weight: 500;
+}
+
+.planner-view-error {
+  margin: 0;
+  color: var(--ui-destructive);
+}
+
+.planner-settings-collection-header {
+  min-block-size: var(--pstdio-control-height, 2rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pstdio-space-xs);
+}
+
+.planner-settings-collection-header .planner-inline-edit-trigger {
+  font-size: var(--pstdio-font-heading, 1rem);
+}
+
+.planner-milestone-setting {
+  min-block-size: var(--pstdio-control-height, 2rem);
+}
+
+.planner-milestone-setting:not(:last-child) {
+  border-block-end: 1px solid var(--pstdio-border-subtle, var(--ui-border));
+}
+
+.planner-settings-skeleton {
+  display: grid;
+  gap: var(--pstdio-space-md);
+}
+
+.planner-settings-skeleton > div {
+  block-size: 2rem;
+  border-radius: var(--ui-radius);
+  background: var(--ui-muted);
+}

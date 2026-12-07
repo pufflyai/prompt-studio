@@ -1,10 +1,10 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { Tooltip, UiScopeActivity, useScopedPopover } from "@pstdio/ui";
+import { Tooltip, UiScopeActivity, useScopedPopover, useUiPortalContainer, useUiScopeViewActivity } from "@pstdio/ui";
 import { KanbanRenderer } from "@pstdio/ui/kanban-renderer";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Input as SdkInput } from "@ui-sdk/react/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
-import { Activity, useState } from "react";
+import { createPopoverController, Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+import { Activity, useLayoutEffect, useRef, useState } from "react";
 import { createWorkbench, type WorkbenchCore } from "../../model";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { Workbench } from "../workbench/workbench";
@@ -23,6 +23,25 @@ const Options = (props: { label: string; navigate: () => void }) => {
   );
 };
 
+const UncontrolledOptions = (props: { label: string; navigate: () => void }) => {
+  const container = useUiPortalContainer();
+  const activity = useUiScopeViewActivity();
+  const revision = useRef(activity.revision);
+  const [controller] = useState(() => createPopoverController());
+  useLayoutEffect(() => {
+    if (!activity.active || revision.current !== activity.revision) controller.close({ reason: "imperative" });
+    revision.current = activity.revision;
+  }, [activity.active, activity.revision, controller]);
+  return (
+    <Popover container={container} controller={controller}>
+      <PopoverTrigger render={<SdkButton />}>{props.label}</PopoverTrigger>
+      <PopoverContent aria-label={props.label}>
+        <SdkButton onClick={props.navigate}>Navigate from options</SdkButton>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
 const OverlayControls = (props: { workbench: WorkbenchCore; label: string; destination: string }) => {
   const { workbench, label, destination } = props;
   const navigate = () => void workbench.navigation.openTarget({ kind: "page", page: pageRef(destination) });
@@ -33,7 +52,7 @@ const OverlayControls = (props: { workbench: WorkbenchCore; label: string; desti
     >
       <SdkInput aria-label={`${label} draft`} />
       <Options label={`${label} controlled options`} navigate={navigate} />
-      <Options label={`${label} uncontrolled options`} navigate={navigate} />
+      <UncontrolledOptions label={`${label} uncontrolled options`} navigate={navigate} />
       <Tooltip content={`${label} help`}>
         <SdkButton
           onKeyDown={(event) => {

@@ -36,7 +36,7 @@ Without an enclosing provider, providers using the same theme storage adapter an
 
 ## Custom views and overlays
 
-Use the exported UI components. For a custom overlay, use `ScopedDialog`, `ScopedMenu`, `ScopedPopover`, and `Portal` from `@pstdio/ui`. Use `useScopedMenu` with a menu root provider. These roots release document listeners and focus traps while hidden, and retain their open state for activation. Standalone callers outside a workbench keep their usual behavior.
+Use the shared `@pstdio/ui` controls or the UI SDK dialog, menu, and popover primitives. Pass the result of `useUiPortalContainer` as the overlay container. Use `ScopedDialogContent` to give nested overlays their dialog’s portal destination. `useScopedPopover` coordinates visibility with the active workbench and dismisses a popover when its owning view is left. For custom menus and dialogs, keep open state in the owning view and use `useUiScopeViewActivity` to release focus and document listeners when the view is left.
 
 Keep action feedback in its originating view. Each workbench owns its status-bar notices and dismissal state, so a matching ID in another workbench has an independent lifecycle.
 

@@ -1,7 +1,7 @@
-import { Button, CloseButton, Dialog, Portal, useRecipe } from "@chakra-ui/react";
 import { installPrismGlobal } from "@pstdio/ui";
-import { psTheme } from "@pstdio/ui/theme";
-import { Play } from "lucide-react";
+import { Button } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
+import { Play, X } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
 import type { WaitingTicket } from "../../commands/next-ticket-types";
 import type { ReviewRequestView, ReviewResponse } from "../../data/review-request-types";
@@ -11,6 +11,7 @@ import { AutoBuildHelp } from "./auto-build-help";
 import { AutoBuildIndicator, resolveAutoBuildIndicatorStatus } from "./auto-build-indicator";
 import type { AutoBuildSession } from "./auto-build-session-row";
 import { RequestWindowControls } from "./request-window";
+import "./planner-timeline.css";
 
 const AutoBuildForm = lazy(async () => {
   await installPrismGlobal();
@@ -76,7 +77,6 @@ export function AutoBuildButton(props: AutoBuildButtonProps) {
   const [content, setContent] = useState<"configuration" | "sessions" | "requests" | null>(null);
   const [requestsOpened, setRequestsOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const headerButton = useRecipe({ recipe: psTheme.getRecipe("button") })({ size: "xs", variant: "outline" });
   const failed = (!completed && supervisor?.status === "failed") || Boolean(error);
   const inspectable = enabled || paused || failed;
   const status = resolveAutoBuildIndicatorStatus({
@@ -106,9 +106,8 @@ export function AutoBuildButton(props: AutoBuildButtonProps) {
             ref={trigger}
             aria-label={t("timeline.autoBuild.start", "Auto Build")}
             aria-description={enabled || paused || failed ? `Auto Build ${activity}` : undefined}
-            size="xs"
-            css={headerButton}
-            variant="outline"
+            data-size="xs"
+            data-variant="outline"
             disabled={disabled}
             onClick={(event) => {
               if (props.onOpen) {
@@ -171,36 +170,25 @@ export function AutoBuildButton(props: AutoBuildButtonProps) {
           />
         </Suspense>
       ) : null}
-      <Dialog.Root
-        lazyMount
-        unmountOnExit
-        open={content === "configuration"}
-        size="lg"
-        scrollBehavior="inside"
-        onOpenChange={({ open }) => !open && close()}
-      >
-        <Portal>
-          <Dialog.Backdrop />
-          <Dialog.Positioner>
-            <Dialog.Content>
-              <Dialog.Header>
-                <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-md)" }}>
-                  <Dialog.Title>{t("timeline.autoBuild.start", "Auto Build")}</Dialog.Title>
-                  <AutoBuildHelp t={t} />
-                </div>
-                <Dialog.CloseTrigger asChild>
-                  <CloseButton size="sm" disabled={disabled} />
-                </Dialog.CloseTrigger>
-              </Dialog.Header>
-              {content === "configuration" && configuration ? (
-                <Suspense fallback={null}>
-                  <AutoBuildForm {...configuration} onClose={() => setContent(null)} t={t} />
-                </Suspense>
-              ) : null}
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+      <Dialog open={content === "configuration"} dismissible={!disabled} onOpenChange={(open) => !open && close()}>
+        <DialogBackdrop />
+        <DialogContent className="planner-timeline-dialog" data-size="lg" finalFocus={() => trigger.current}>
+          <header className="planner-timeline-dialog-header">
+            <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)" }}>
+              <DialogTitle>{t("timeline.autoBuild.start", "Auto Build")}</DialogTitle>
+              <AutoBuildHelp t={t} />
+            </div>
+            <DialogClose aria-label="Close" render={<Button data-size="sm" data-variant="ghost" disabled={disabled} />}>
+              <X aria-hidden="true" />
+            </DialogClose>
+          </header>
+          {content === "configuration" && configuration ? (
+            <Suspense fallback={null}>
+              <AutoBuildForm {...configuration} onClose={() => setContent(null)} t={t} />
+            </Suspense>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
