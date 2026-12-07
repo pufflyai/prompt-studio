@@ -129,7 +129,7 @@ export const expectPackagedStreamingMotion = async (
   await switchSession(page, "Motion replay");
   await side.getByRole("tab", { name: "Motion replay", exact: true }).dblclick();
   const transcript = page.getByRole("log").filter({ visible: true }).first();
-  await expect(transcript.locator('[data-scope="scroll-area"][data-part="viewport"]').first()).toBeVisible();
+  await expect(transcript.locator("[data-conversation-viewport]").first()).toBeVisible();
   const text = page
     .locator('[data-rich-message="true"] [data-lexical-text="true"]')
     .filter({ hasText: /^Step 1\./, visible: true })
@@ -169,7 +169,7 @@ export const expectPackagedStreamingMotion = async (
     console.info(
       "Packaged chat final layout",
       await transcript.evaluate((element) => {
-        const viewport = element.querySelector<HTMLElement>('[data-scope="scroll-area"][data-part="viewport"]');
+        const viewport = element.querySelector<HTMLElement>("[data-conversation-viewport]");
         return {
           top: viewport?.scrollTop,
           height: viewport?.clientHeight,

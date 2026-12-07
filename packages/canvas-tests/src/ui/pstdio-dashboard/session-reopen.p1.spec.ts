@@ -9,7 +9,7 @@ test("keeps the reading position when hiding, reopening or selecting a session a
   );
   const latest = preview.getByText(/^Response 24\./);
   const jump = preview.getByRole("button", { name: "Scroll to latest message" });
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = preview.getByRole("log").locator("[data-conversation-viewport]");
   const gap = () => viewport.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop);
   await expect(latest).toBeInViewport();
   await expect.poll(gap).toBeLessThanOrEqual(2);
@@ -46,7 +46,7 @@ test("preserves reading position when hidden during a keyboard scroll", async ({
   );
   const latest = preview.getByText(/^Response 24\./);
   const jump = preview.getByRole("button", { name: "Scroll to latest message" });
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const viewport = preview.getByRole("log").locator("[data-conversation-viewport]");
   await expect(latest).toBeInViewport();
 
   const hide = await preview.getByRole("button", { name: "Hide panel", exact: true }).elementHandle();

@@ -15,7 +15,7 @@ export const expectPackagedChatHistory = async (
   const instanceId = await replayTab.locator("..").getAttribute("data-workbench-tab");
   const conversation = page.locator(`[data-workbench-instance="${instanceId}"]`);
   const log = conversation.getByRole("log", { includeHidden: true });
-  const viewport = log.locator('[data-scope="scroll-area"][data-part="viewport"]').first();
+  const viewport = log.locator("[data-conversation-viewport]").first();
   await viewport.evaluate((element) => {
     element.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true }));
     element.scrollTop = element.scrollHeight / 2;
