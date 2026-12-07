@@ -1,10 +1,9 @@
-import { Box, chakra, Text, useSlotRecipe } from "@chakra-ui/react";
+/* biome-ignore-all lint/a11y/noNoninteractiveTabindex: Keyboard focus exposes the chart's measurement tooltip. */
 import type { DataTableRendererChartOptions } from "@pstdio/sdk/extensions";
+import { chartColor } from "@pstdio/ui-core/visualizations";
 import { readDataTableChartValue } from "pstdio-api-contracts/collections";
 import { useState } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
-import { dataTableRecipe } from "@/theme/recipes/data-table";
-import psTheme from "@/theme/theme";
 import { chartBarPath, chartGeometry } from "./data-table-chart-geometry";
 import { dataTableChartText } from "./data-table-chart-text";
 
@@ -13,19 +12,13 @@ interface DataTableChartCellProps {
   renderer: DataTableRendererChartOptions;
   label: string;
 }
-const chartColor = (token: string) => psTheme.token.var(`colors.${token}`);
 
 export const DataTableChartCell = (props: DataTableChartCellProps) => {
   const { value, renderer, label } = props;
-  const styles = useSlotRecipe({ recipe: dataTableRecipe })();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const data = readDataTableChartValue(value);
   if (!data?.values.some((point) => point !== null))
-    return (
-      <Text color="fg.muted" textStyle="label/XS">
-        No data
-      </Text>
-    );
+    return <span className="pstdio-data-table-stat-caption">No data</span>;
   const descriptions = dataTableChartText(value, renderer);
   const tooltipText = dataTableChartText(value, renderer, hoveredIndex);
   const summary = `${label}: ${descriptions.join(", ")}`;
@@ -41,8 +34,8 @@ export const DataTableChartCell = (props: DataTableChartCellProps) => {
         </div>
       }
     >
-      <Box
-        css={styles.chart}
+      <div
+        className="pstdio-data-table-chart"
         role="img"
         aria-label={summary}
         tabIndex={0}
@@ -51,8 +44,8 @@ export const DataTableChartCell = (props: DataTableChartCellProps) => {
         onFocus={() => setHoveredIndex(null)}
       >
         {renderer.type === "sparkline" ? (
-          <chakra.svg
-            css={styles.sparkline}
+          <svg
+            className="pstdio-data-table-sparkline"
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
             aria-hidden="true"
@@ -91,27 +84,36 @@ export const DataTableChartCell = (props: DataTableChartCellProps) => {
                     />
                   ),
               )}
-          </chakra.svg>
+          </svg>
         ) : (
           geometry.points
             .filter((point) => point !== null)
             .map((point) => (
-              <Box key={point.index} css={styles.bar} onPointerEnter={() => setHoveredIndex(point.index)}>
-                <chakra.svg css={styles.barPlot} viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+              <div
+                key={point.index}
+                className="pstdio-data-table-chart-bar"
+                onPointerEnter={() => setHoveredIndex(point.index)}
+              >
+                <svg
+                  className="pstdio-data-table-chart-bar-plot"
+                  viewBox="0 0 100 10"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
                   <line
                     x1={geometry.zero}
                     x2={geometry.zero}
                     y1="0"
                     y2="10"
-                    stroke={chartColor("border.subtle")}
+                    stroke="var(--pstdio-border-subtle)"
                     vectorEffect="non-scaling-stroke"
                   />
                   <path d={chartBarPath(point)} fill={chartColor(`vis.categorical.${(point.index % 14) + 1}`)} />
-                </chakra.svg>
-              </Box>
+                </svg>
+              </div>
             ))
         )}
-      </Box>
+      </div>
     </Tooltip>
   );
 };

@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { lazy, Suspense } from "react";
 import type { DataTableStatChartProps } from "./data-table-stat-chart-content";
 
@@ -10,10 +9,10 @@ export const DataTableStatChart = <T extends object>(props: DataTableStatChartPr
   const { height, ariaLabel } = props;
   // Keep table geometry and labels available while the chart code loads.
   return (
-    <Box height={height} width="full" minWidth="0" aria-label={ariaLabel}>
+    <section aria-label={ariaLabel} style={{ height, width: "100%", minWidth: 0 }}>
       <Suspense fallback={null}>
         <ChartContent {...props} />
       </Suspense>
-    </Box>
+    </section>
   );
 };

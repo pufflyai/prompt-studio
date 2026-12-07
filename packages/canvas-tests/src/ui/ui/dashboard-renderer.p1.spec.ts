@@ -25,8 +25,8 @@ test("edits widget descriptions and chooses colors for individual chart series",
   await preview.getByRole("menuitemradio", { name: "Teal", exact: true }).click();
   await page.keyboard.press("Escape");
   await preview.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(volume.locator('svg [fill="var(--chakra-colors-teal-500)"]').first()).toBeAttached();
-  await expect(metric.locator('svg [stroke="var(--chakra-colors-purple-500)"]').first()).toBeAttached();
+  await expect(volume.locator('svg [fill="var(--pstdio-tag-teal)"]').first()).toBeAttached();
+  await expect(metric.locator('svg [stroke="var(--pstdio-tag-purple)"]').first()).toBeAttached();
   await expect(metric.getByText("Activity in the selected period", { exact: true })).toBeVisible();
   await preview.getByRole("button", { name: "Edit dashboard", exact: true }).click();
   await metric.hover();
@@ -34,9 +34,9 @@ test("edits widget descriptions and chooses colors for individual chart series",
   await settings.getByRole("button", { name: /^Sparkline color:/ }).click();
   await preview.getByRole("menuitemradio", { name: "Default", exact: true }).click();
   await page.keyboard.press("Escape");
-  await expect(metric.locator('svg [stroke="var(--chakra-colors-purple-500)"]')).toHaveCount(0);
+  await expect(metric.locator('svg [stroke="var(--pstdio-tag-purple)"]')).toHaveCount(0);
   await preview.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(metric.locator('svg [stroke="var(--chakra-colors-purple-500)"]').first()).toBeAttached();
+  await expect(metric.locator('svg [stroke="var(--pstdio-tag-purple)"]').first()).toBeAttached();
 });
 
 // Critical: two distinct groups must have independently editable chart marks.
@@ -61,8 +61,8 @@ test("chooses independent stacked bar colors for named and ungrouped values", as
   await preview.getByRole("menuitemradio", { name: "Teal", exact: true }).click();
   await page.keyboard.press("Escape");
   await preview.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(widget.locator('svg [fill="var(--chakra-colors-purple-500)"]').first()).toBeAttached();
-  await expect(widget.locator('svg [fill="var(--chakra-colors-teal-500)"]').first()).toBeAttached();
+  await expect(widget.locator('svg [fill="var(--pstdio-tag-purple)"]').first()).toBeAttached();
+  await expect(widget.locator('svg [fill="var(--pstdio-tag-teal)"]').first()).toBeAttached();
   await preview.getByRole("button", { name: "Add named group", exact: true }).click();
   await preview.getByRole("button", { name: "Edit dashboard", exact: true }).click();
   await widget.hover();

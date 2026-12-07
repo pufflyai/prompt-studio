@@ -1,4 +1,4 @@
-import { chartColor, chartPalette } from "@/components/charts/chart";
+import { chartPalette } from "@pstdio/ui-core/visualizations";
 import type {
   DashboardColorSettings,
   DashboardDataSource,
@@ -25,7 +25,7 @@ export const dashboardColorOptions = [
 ];
 
 export const resolveWidgetColor = (color?: DashboardWidgetColor) =>
-  color && Object.hasOwn(colorNames, color) ? chartColor(`${color}.500`) : undefined;
+  color && Object.hasOwn(colorNames, color) ? `var(--pstdio-tag-${color})` : undefined;
 
 export const widgetColorRange = (widget: DashboardWidget, domain: string[]) =>
   domain.map(

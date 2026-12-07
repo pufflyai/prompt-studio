@@ -1,8 +1,8 @@
+import { Chart, chartColor } from "@pstdio/ui-core/visualizations";
 import { colorLegend, colorLegendItems, defineChart, dot } from "@tanstack/charts";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { portal } from "@tanstack/charts/tooltip/portal";
-import { Chart, chartColor } from "@/components/charts/chart";
 import {
   dashboardGroupKey,
   hasCoordinates,

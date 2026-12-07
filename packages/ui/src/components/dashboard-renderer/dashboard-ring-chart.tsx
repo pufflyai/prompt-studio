@@ -1,8 +1,8 @@
+import { Chart } from "@pstdio/ui-core/visualizations";
 import { colorLegend, defineChart } from "@tanstack/charts";
 import { pie, polar, radialArc } from "@tanstack/charts/polar";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { portal } from "@tanstack/charts/tooltip/portal";
-import { Chart } from "@/components/charts/chart";
 import { isRingSlice, widgetColorRange } from "./dashboard-colors";
 import { type DashboardSeriesPoint, type DashboardWidget, widgetLabel } from "./dashboard-types";
 

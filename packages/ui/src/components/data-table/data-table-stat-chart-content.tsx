@@ -1,11 +1,9 @@
-import { Text } from "@chakra-ui/react";
+import { Chart, chartColor, chartGeometry } from "@pstdio/ui-core/visualizations";
 import { barX, barY, defineChart } from "@tanstack/charts";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 import type { ReactNode } from "react";
-import { Chart, chartColor } from "@/components/charts/chart";
-import { chartGeometry } from "@/theme/primitives/chart";
 
 type StringKeyOf<T> = Extract<keyof T, string>;
 
@@ -48,10 +46,10 @@ export const DataTableStatChart = <T extends object>(props: DataTableStatChartPr
     renderTooltipBody: ({ primaryPoint }: { primaryPoint?: { datum: (typeof points)[number] } }) =>
       primaryPoint ? (
         <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
-          <Text textStyle="label/XS/medium">{tooltipLabel(primaryPoint.datum.datum)}</Text>
-          <Text textStyle="label/XS/regular">
+          <strong>{tooltipLabel(primaryPoint.datum.datum)}</strong>
+          <span>
             {tooltipSeriesLabel}: {tooltipValue(primaryPoint.datum.value)}
-          </Text>
+          </span>
         </div>
       ) : null,
   };
