@@ -1,0 +1,47 @@
+.pstdio-progress-button {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+
+  &[data-status="success"] {
+    background: var(--ui-background);
+    color: var(--pstdio-fg-success);
+  }
+
+  &[data-status="error"] {
+    display: block;
+    block-size: auto;
+    min-block-size: var(--pstdio-control-height-xs);
+    max-inline-size: 24rem;
+    padding-block: var(--pstdio-space-2xs);
+    background: var(--ui-background);
+    color: var(--pstdio-fg-error);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+
+  &:is([data-status="running"], [data-status="queued"]) {
+    background: var(--ui-muted);
+    color: var(--ui-foreground);
+  }
+}
+
+.pstdio-progress-button-meter {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  pointer-events: none;
+
+  & [data-slot="progress-track"] {
+    display: block;
+    block-size: var(--pstdio-space-2xs);
+    border-radius: 0;
+    background: var(--ui-muted);
+  }
+
+  & [data-slot="progress-indicator"] {
+    display: block;
+    background: currentColor;
+  }
+}

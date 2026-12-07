@@ -23,7 +23,6 @@ import { menuSlotRecipe } from "./recipes/menu";
 import { treeChevronRecipe, treeRevealRecipe } from "./recipes/motion";
 import { numberInputSlotRecipe } from "./recipes/number-input";
 import { popoverRecipe } from "./recipes/popover";
-import { progressButtonSlotRecipe } from "./recipes/progress-button";
 import { progressCircleSlotRecipe } from "./recipes/progress-circle";
 import { skeletonRecipe } from "./recipes/skeleton";
 import { statusBarSlotRecipe } from "./recipes/status-bar";
@@ -97,7 +96,6 @@ const config = defineConfig({
       dialog: dialogSlotRecipe,
       folderPicker: folderPickerSlotRecipe,
       progressCircle: progressCircleSlotRecipe,
-      progressButton: progressButtonSlotRecipe,
       tabs: tabsSlotRecipe,
       keyframeTimeline: keyframeTimelineRecipe,
     },

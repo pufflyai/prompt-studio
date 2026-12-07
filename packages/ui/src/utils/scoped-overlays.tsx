@@ -8,8 +8,6 @@ import { PortalContainerContext, usePortalPositioning } from "./portal-container
 import { useUiScope } from "./ui-scope";
 import { useScopedOpen } from "./use-scoped-open";
 
-export { ScopedTooltip } from "./scoped-tooltip";
-
 const PopoverEscapeContext = createContext<Pick<Popover.RootProps, "closeOnEscape" | "onEscapeKeyDown"> | null>(null);
 
 const DialogRoot = (props: Dialog.RootProps) => {

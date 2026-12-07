@@ -1,18 +1,7 @@
-import { chakra, Grid, Icon } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 import type { IconColorPickerIconOption } from "./icon-options";
-
-const IconCell = chakra("button", {
-  base: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    boxSize: "tag-icon-cell",
-    borderRadius: "compact",
-    color: "fg.muted",
-    cursor: "pointer",
-    _hover: { bg: "bg.hover" },
-  },
-});
+import "./icon-picker.css";
 
 export interface IconPickerGridProps {
   value?: string | null;
@@ -22,30 +11,25 @@ export interface IconPickerGridProps {
   onChange(value: string | null): void;
 }
 
-export const IconPickerGrid = (props: IconPickerGridProps) => {
-  const { value, options, color, disabled, onChange } = props;
-  const selectedColor = color ? `${color}.500` : "fg";
-  const selectedBackground = color ? `${color}.500/15` : "bg.active";
-  return (
-    <Grid templateColumns="repeat(8, 1fr)" gap="3xs" justifyItems="center">
-      {options.map((entry) => {
-        const selected = entry.value === value;
-        return (
-          <IconCell
-            key={entry.value ?? "none"}
-            type="button"
-            disabled={disabled}
-            color={selected ? selectedColor : undefined}
-            bg={selected ? selectedBackground : undefined}
-            _hover={selected ? { bg: selectedBackground } : undefined}
-            aria-label={entry.label}
-            aria-pressed={selected}
-            onClick={() => onChange(entry.value)}
-          >
-            <Icon as={entry.icon} boxSize="icon-xs" />
-          </IconCell>
-        );
-      })}
-    </Grid>
-  );
-};
+export const IconPickerGrid = ({ value, options, color, disabled, onChange }: IconPickerGridProps) => (
+  <div className="pstdio-icon-picker-grid">
+    {options.map(({ value: id, label, icon: Icon }) => {
+      const selected = id === value;
+      return (
+        <Button
+          key={id ?? "none"}
+          type="button"
+          data-variant="ghost"
+          className="pstdio-icon-option"
+          disabled={disabled}
+          aria-label={label}
+          aria-pressed={selected}
+          style={{ color: selected && color ? semanticUiColor(`${color}.500`) : undefined }}
+          onClick={() => onChange(id)}
+        >
+          <Icon />
+        </Button>
+      );
+    })}
+  </div>
+);

@@ -1,0 +1,109 @@
+.pstdio-tag-swatch-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  inline-size: 1.625rem;
+  block-size: 1.625rem;
+  border-radius: var(--ui-radius);
+  background: color-mix(in srgb, currentColor 15%, transparent);
+
+  & > svg,
+  & > [data-pstdio-glyph] {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+  }
+
+  & > span:not([data-pstdio-glyph]) {
+    inline-size: 0.625rem;
+    block-size: 0.625rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+
+.pstdio-tag-swatch-button[data-slot="popover-trigger"] {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.pstdio-icon-picker-content[data-slot="popover-content"] {
+  inline-size: min(18rem, calc(100dvw - var(--pstdio-space-xl)));
+  max-inline-size: 100%;
+  gap: var(--pstdio-space-sm);
+  padding: var(--pstdio-space-sm);
+  background: var(--pstdio-surface-elevated, var(--ui-background));
+
+  &[data-color-only] {
+    inline-size: min(13.75rem, calc(100dvw - var(--pstdio-space-xl)));
+  }
+
+  & fieldset {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  & legend {
+    margin-block-end: var(--pstdio-space-xs);
+    padding: 0;
+    color: var(--ui-muted-foreground);
+    font-size: var(--pstdio-font-label);
+    font-weight: var(--pstdio-font-medium);
+  }
+}
+
+.pstdio-color-picker-grid,
+.pstdio-icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--pstdio-space-2xs);
+  justify-items: center;
+}
+
+.pstdio-color-picker-grid {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+
+[data-color-only] .pstdio-color-picker-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.pstdio-color-option {
+  inline-size: min(1.25rem, 100%);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+
+  &:is([aria-pressed="true"], :focus-visible) {
+    outline: var(--pstdio-focus-width) solid var(--ui-ring);
+    outline-offset: 1px;
+  }
+}
+
+.pstdio-icon-option[data-slot="button"] {
+  inline-size: min(1.75rem, 100%);
+  min-inline-size: 0;
+  min-block-size: 0;
+  block-size: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  color: var(--ui-muted-foreground);
+
+  &[aria-pressed="true"] {
+    color: var(--ui-foreground);
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
+
+  & > svg,
+  & > [data-pstdio-glyph] {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+  }
+}

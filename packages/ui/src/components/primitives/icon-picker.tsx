@@ -1,10 +1,10 @@
-import { Icon, IconButton, Stack, Text } from "@chakra-ui/react";
-import { useEffect, useState } from "react";
-import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+import { useEffect } from "react";
+import { useScopedPopover } from "@/utils/use-scoped-popover";
 import { resolveIconComponent } from "../../utils/resolve-icon-component";
 import { getIconComponent, type IconColorPickerIconOption, optionIcons } from "./icon-options";
 import { IconPickerGrid } from "./icon-picker-grid";
+import "./icon-picker.css";
 
 export interface IconPickerProps {
   value?: string | null;
@@ -16,45 +16,46 @@ export interface IconPickerProps {
 
 export const IconPicker = (props: IconPickerProps) => {
   const { value, options = optionIcons, disabled, onChange, "aria-label": label = "Change icon" } = props;
-  const [open, setOpen] = useState(false);
+  const { contentRef, popover } = useScopedPopover();
+  const { controller } = popover;
   useEffect(() => {
-    if (disabled) setOpen(false);
-  }, [disabled]);
+    if (disabled) controller.close();
+  }, [controller, disabled]);
   const icon = value ? resolveIconComponent(value) : undefined;
   const selected = options.find((option) => option.icon === icon)?.value ?? value;
+  const Icon = icon ?? getIconComponent(value, options);
   return (
-    <Popover.Root open={open} onOpenChange={({ open }) => setOpen(open)} positioning={{ placement: "bottom-start" }}>
-      <Popover.Trigger asChild>
-        <IconButton
-          variant="ghost"
-          size="2xs"
-          disabled={disabled}
-          aria-label={label}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <Icon as={icon ?? getIconComponent(value, options)} boxSize="icon-xs" />
-        </IconButton>
-      </Popover.Trigger>
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content width="tag-picker" bg="bg.elevated" onClick={(event) => event.stopPropagation()}>
-            <Stack gap="compact" p="sm">
-              <Text textStyle="label/S/medium" color="fg.muted">
-                Icon
-              </Text>
-              <IconPickerGrid
-                value={selected}
-                options={options}
-                disabled={disabled}
-                onChange={(next) => {
-                  onChange(next);
-                  setOpen(false);
-                }}
-              />
-            </Stack>
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover.Root>
+    <Popover {...popover}>
+      <PopoverTrigger
+        data-variant="ghost"
+        data-size="2xs"
+        disabled={disabled}
+        aria-label={label}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <Icon />
+      </PopoverTrigger>
+      <PopoverContent
+        ref={contentRef}
+        side="bottom"
+        align="start"
+        className="pstdio-icon-picker-content"
+        aria-label={label}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <fieldset>
+          <legend>Icon</legend>
+          <IconPickerGrid
+            value={selected}
+            options={options}
+            disabled={disabled}
+            onChange={(next) => {
+              onChange(next);
+              controller.close();
+            }}
+          />
+        </fieldset>
+      </PopoverContent>
+    </Popover>
   );
 };

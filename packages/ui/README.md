@@ -56,6 +56,7 @@ candidate UI package before updating an extension's published dependency pin.
 | `Header` and `ListRow` | Pass native attributes and `style` for custom layout. The existing compact variants and commonly used layout aliases still work. Use CSS color values or theme variables for custom colors. |
 | `TreeList` | Supply one CSS length or an existing named spacing value for `sectionGap` and `nodeGap`. Use a CSS variable whose value changes in media queries for responsive spacing. |
 | `ResourceContextMenu` and `ResourceActionMenu` | Supply the existing action definitions. `onSelect` runs during selection and `onClick` waits for closing focus restoration unless the action keeps the menu open. |
+| `ScopedTooltip` | Use `Tooltip` from `@pstdio/ui` with `content` and a trigger that forwards its ref. The shared tooltip applies the active view and dialog scope. |
 | `SearchableMenu` | Pass a trigger element that forwards its ref and button props. Use CSS lengths for widths and native content for `emptyState`. `positioning` controls placement and gap. |
 | `AlertMessage` | Pass native attributes and `style` for layout, such as `style={{ maxHeight: "10rem" }}`. Use `status` for the theme color and set a size or variant explicitly on recovery buttons. |
 | `ResourceBadge` | Pass native attributes and `style` for layout. Use `onSelect` for an activatable badge and `onRemove` for its separate removal action. |
@@ -78,6 +79,8 @@ candidate UI package before updating an extension's published dependency pin.
 | `AttachedMenu` and `AttachedPanel` | Use native element attributes, `style` and `className`. `AttachedPanel` still accepts `width`, `minWidth` and `resizable`. |
 | `BubbleButton` and `BubblePanel` | Give `BubbleButton` UI SDK button props. Both components accept native `containerProps`. Set offsets and dimensions with `containerProps.style`. |
 | `@pstdio/ui/canvas` | Pass native viewport event and accessibility props. Set frame dimensions and styling with `style`; `h`, `minH`, `minW`, and `flex` remain available. Style focus with `.pstdio-canvas:focus-visible`. |
+| `ProgressButton` | Use native button attributes and `style`. Use `progress.value = null` for indeterminate progress. |
+| `TagSwatch` | Use native span attributes and `style` to change layout. Choose the color and glyph through `color` and `icon`. |
 | `TagEditor` and `TagSettingsPanel` | Use the existing value and save callbacks. Per-option commands use checkbox menu items, and the default selector uses radio items. Press Alt plus Up or Down on a row's reorder control to change its position. |
 | `SegmentedControl` | Options are radios and support arrow-key selection. Use `size`, `style` and `className` to customize the control. |
 | `toaster` and `useToaster` | Prefer contextual feedback or the Workbench status bar. Existing clients can call the SDK toaster directly or use the deprecated `create` alias. The SDK toaster handles update, dismissal and Promise results. |

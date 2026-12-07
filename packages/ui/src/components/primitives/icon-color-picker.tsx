@@ -1,32 +1,10 @@
-import { chakra, Grid, Stack, Text } from "@chakra-ui/react";
-import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
+import { useScopedPopover } from "@/utils/use-scoped-popover";
 import { type IconColorPickerIconOption, optionColors, optionIcons } from "./icon-options";
 import { IconPickerGrid } from "./icon-picker-grid";
 import { TagSwatch } from "./tag-swatch";
-
-const SwatchTrigger = chakra("button", {
-  base: {
-    display: "inline-flex",
-    borderRadius: "compact",
-    cursor: "pointer",
-    focusVisibleRing: "outside",
-    _disabled: { cursor: "not-allowed", opacity: 0.5 },
-  },
-});
-
-const ColorDot = chakra("button", {
-  base: {
-    boxSize: "tag-color-dot",
-    borderRadius: "full",
-    cursor: "pointer",
-    outlineStyle: "solid",
-    outlineWidth: "selection",
-    outlineOffset: "3xs",
-    outlineColor: "transparent",
-    _selected: { outlineColor: "fg" },
-  },
-});
+import "./icon-picker.css";
 
 export interface IconColorPickerProps {
   color: string;
@@ -56,53 +34,49 @@ export const IconColorPicker = (props: IconColorPickerProps) => {
     iconLabel = "Icon",
     "aria-label": ariaLabel = "Pick color and icon",
   } = props;
+  const { contentRef, popover } = useScopedPopover();
   const selectedIcon = icon === "circle" ? null : (icon ?? null);
-
   return (
-    <Popover.Root positioning={{ placement: "bottom-start" }}>
-      <Popover.Trigger asChild>
-        <SwatchTrigger type="button" disabled={disabled} aria-label={ariaLabel}>
-          <TagSwatch color={color} icon={icon} iconOptions={iconOptions} showIcon={showIcons} />
-        </SwatchTrigger>
-      </Popover.Trigger>
-      <Portal>
-        <Popover.Positioner>
-          <Popover.Content width={showIcons ? "tag-picker" : "tag-picker-color-only"} bg="bg.elevated">
-            <Stack gap="compact" p="sm">
-              <Text textStyle="label/S/medium" color="fg.muted">
-                {colorLabel}
-              </Text>
-              <Grid templateColumns={`repeat(${showIcons ? 10 : 5}, 1fr)`} gap="2xs" justifyItems="center">
-                {colorOptions.map((optionColor) => (
-                  <ColorDot
-                    key={optionColor}
-                    type="button"
-                    bg={`${optionColor}.500`}
-                    aria-label={optionColor}
-                    aria-pressed={optionColor === color}
-                    data-selected={optionColor === color ? "" : undefined}
-                    onClick={() => onColorChange(optionColor)}
-                  />
-                ))}
-              </Grid>
-              {showIcons ? (
-                <>
-                  <div style={{ borderTop: "subtle" }} />
-                  <Text textStyle="label/S/medium" color="fg.muted">
-                    {iconLabel}
-                  </Text>
-                  <IconPickerGrid
-                    value={selectedIcon}
-                    options={iconOptions}
-                    color={color}
-                    onChange={(icon) => onIconChange?.(icon)}
-                  />
-                </>
-              ) : null}
-            </Stack>
-          </Popover.Content>
-        </Popover.Positioner>
-      </Portal>
-    </Popover.Root>
+    <Popover {...popover}>
+      <PopoverTrigger className="pstdio-tag-swatch-button" aria-label={ariaLabel} disabled={disabled}>
+        <TagSwatch color={color} icon={icon} iconOptions={iconOptions} showIcon={showIcons} />
+      </PopoverTrigger>
+      <PopoverContent
+        ref={contentRef}
+        side="bottom"
+        align="start"
+        className="pstdio-icon-picker-content"
+        data-color-only={!showIcons || undefined}
+        aria-label={ariaLabel}
+      >
+        <fieldset>
+          <legend>{colorLabel}</legend>
+          <div className="pstdio-color-picker-grid">
+            {colorOptions.map((optionColor) => (
+              <button
+                key={optionColor}
+                type="button"
+                className="pstdio-color-option"
+                style={{ backgroundColor: semanticUiColor(`${optionColor}.500`) }}
+                aria-label={optionColor}
+                aria-pressed={optionColor === color}
+                onClick={() => onColorChange(optionColor)}
+              />
+            ))}
+          </div>
+        </fieldset>
+        {showIcons && (
+          <fieldset>
+            <legend>{iconLabel}</legend>
+            <IconPickerGrid
+              value={selectedIcon}
+              options={iconOptions}
+              color={color}
+              onChange={(value) => onIconChange?.(value)}
+            />
+          </fieldset>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 };

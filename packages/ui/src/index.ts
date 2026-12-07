@@ -151,7 +151,7 @@ export {
   type SettingsPageProps,
 } from "./components/settings/settings-page";
 export { HostStorageScope } from "./utils/host-storage";
-export { ScopedDialog, ScopedMenu, ScopedPopover, ScopedTooltip, useScopedMenu } from "./utils/scoped-overlays";
+export { ScopedDialog, ScopedMenu, ScopedPopover, useScopedMenu } from "./utils/scoped-overlays";
 export {
   Portal,
   UiScopeActivity,
