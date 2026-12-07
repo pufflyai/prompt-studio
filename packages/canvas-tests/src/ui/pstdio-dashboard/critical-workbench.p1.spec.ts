@@ -164,12 +164,18 @@ test("moving Bottom into closed Side swaps the complete tray without losing draf
   await preview.getByRole("menuitem", { name: "Move to Secondary", exact: true }).click();
   const source = preview.locator('[data-workbench-panel="secondary"]:visible');
   await expect(source.getByRole("tab")).toHaveCount(2);
-  const header = preview.locator('[data-workbench-panel-drag="secondary"]');
+  const header = source.locator('[data-workbench-panel-drag="secondary"]');
+  // Let the tray settle after Side closes, then grab the space beyond the tabs and add button.
+  await header.hover();
   const box = (await header.boundingBox())!;
-  await page.mouse.move(box.x + box.width - 80, box.y + box.height / 2);
+  const x = box.x + box.width * 0.8;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width - 92, box.y + box.height / 2, { steps: 3 });
-  const target = (await preview.locator('[data-workbench-edge-drop="panel-right"]').boundingBox())!;
+  await page.mouse.move(x - 24, y, { steps: 4 });
+  const rightDrop = preview.locator('[data-workbench-edge-drop="panel-right"]');
+  await expect(rightDrop).toBeVisible();
+  const target = (await rightDrop.boundingBox())!;
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
   await page.mouse.up();
   const side = preview.locator('[data-workbench-panel="side"]:visible');

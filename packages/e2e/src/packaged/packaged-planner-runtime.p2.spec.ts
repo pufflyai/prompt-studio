@@ -331,7 +331,7 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
     await expect(timeline.getByRole("button", { name: /Seeded ticket 0$/ })).toBeVisible();
     await expect(timeline.getByRole("button", { name: /Seeded ticket 1$/ })).toHaveCount(0);
     await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
-    const display = timeline.locator('[aria-label="Display settings"][data-part="content"]');
+    const display = timeline.getByRole("dialog", { name: "Display settings", exact: true });
     await display.getByRole("button", { name: "ID", exact: true }).click();
     await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
     await timeline.getByRole("button", { name: "Save view", exact: true }).click();
