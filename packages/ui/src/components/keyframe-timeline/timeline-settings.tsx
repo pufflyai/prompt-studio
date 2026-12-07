@@ -18,7 +18,7 @@ export const TimelineSettings = (props: { children: ReactNode }) => (
     <Portal>
       <Popover.Positioner>
         <Popover.Content aria-label="Animation settings" w="xs" maxW="90vw" maxH="60vh">
-          <ScrollArea minH="0">
+          <ScrollArea style={{ minHeight: 0 }}>
             <Popover.Body>{props.children}</Popover.Body>
           </ScrollArea>
         </Popover.Content>

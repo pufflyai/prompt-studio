@@ -166,7 +166,11 @@ export const KanbanRendererList = (props: KanbanRendererListProps) => {
     : rows.map((row, index) => ({ row, index, start: undefined }));
 
   return (
-    <ScrollArea flex="1" minH="0" viewportRef={viewport} viewportProps={{ "aria-label": "Collection list" }}>
+    <ScrollArea
+      viewportRef={viewport}
+      viewportProps={{ "aria-label": "Collection list" }}
+      style={{ flex: 1, minHeight: 0 }}
+    >
       <Box position={virtualize ? "relative" : undefined} height={virtualize ? `${totalSize}px` : undefined}>
         {renderedRows.map(({ row, index, start }) => {
           return (

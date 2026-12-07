@@ -31,7 +31,7 @@ export const ApprovalPrompt = (props: ApprovalPromptProps) => {
         </Text>
 
         {formattedInput ? (
-          <ScrollArea maxH="6rem">
+          <ScrollArea style={{ maxHeight: "6rem" }}>
             <Code size="sm" whiteSpace="pre-wrap" display="block" width="100%">
               {formattedInput}
             </Code>

@@ -220,13 +220,10 @@ export const WindowTabs = (props: WindowTabsProps) => {
         {/* Match panel tabs' scroll content sizing; see ADR 0049. */}
         <ScrollArea
           viewportRef={viewportRef}
-          width="fit-content"
-          minW="0"
-          maxW="full"
-          height="window-tab"
           showVerticalScrollbar={false}
           showHorizontalScrollbar
-          contentProps={{ h: "full", w: "full", minW: "0!" }}
+          contentProps={{ style: { height: "100%", width: "100%", minWidth: 0 } }}
+          style={{ width: "fit-content", minWidth: 0, maxWidth: "100%", height: "1.75rem" }}
         >
           <List ref={listRef} role="tablist" aria-label={label}>
             {tabs.map((tab, index) => (

@@ -31,7 +31,7 @@ export const checkIntrinsicDocumentation = async (page: Frame) => {
       height: element.clientHeight,
       scrollHeight: element.scrollHeight,
       overflow: getComputedStyle(element).overflowY,
-      innerScrollAreas: element.querySelectorAll('[data-scope="scroll-area"]').length,
+      innerScrollAreas: element.querySelectorAll('[data-slot="scroll-area"], [data-scope="scroll-area"]').length,
     };
   });
   const bottomVisible = await content

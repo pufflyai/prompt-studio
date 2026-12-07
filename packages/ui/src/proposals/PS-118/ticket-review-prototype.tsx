@@ -104,7 +104,7 @@ function ResourceReview() {
           )}
         </div>
       </div>
-      <ScrollArea flex="1" minH="0" contentProps={{ width: "full" }}>
+      <ScrollArea contentProps={{ style: { width: "100%" } }} style={{ flex: 1, minHeight: 0 }}>
         <div
           className="pstdio-stack"
           style={{
@@ -165,7 +165,14 @@ function ResourceReview() {
         </div>
       </ScrollArea>
       {showMarkdown && (
-        <ScrollArea maxH="48" borderTopWidth="1px" borderColor="border.subtle">
+        <ScrollArea
+          style={{
+            maxHeight: "12rem",
+            borderStyle: "solid",
+            borderTopWidth: "1px",
+            borderColor: "var(--pstdio-border-subtle)",
+          }}
+        >
           <Box as="pre" p="sm" whiteSpace="pre-wrap" textStyle="paragraph/S/regular">
             {resource.markdown}
           </Box>

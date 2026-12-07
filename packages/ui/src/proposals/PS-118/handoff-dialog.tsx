@@ -81,7 +81,7 @@ export function SessionPreview({ controller }: ControllerProps) {
               </Dialog.CloseTrigger>
             </Dialog.Header>
             <Dialog.Body>
-              <ScrollArea maxH="harness-menu">
+              <ScrollArea style={{ maxHeight: "22rem" }}>
                 <MarkdownEditor
                   key={controller.session?.id}
                   defaultState={`${controller.session?.thread ?? ""}\n\n---\n\n${controller.session?.body ?? ""}`}
@@ -120,7 +120,7 @@ export function ChangePreview({ controller }: ControllerProps) {
               </Dialog.CloseTrigger>
             </Dialog.Header>
             <Dialog.Body>
-              <ScrollArea maxH="harness-menu">
+              <ScrollArea style={{ maxHeight: "22rem" }}>
                 <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-2xl)" }}>
                   <Text textStyle="label/M/medium">Before</Text>
                   <MarkdownEditor

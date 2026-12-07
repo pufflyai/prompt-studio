@@ -64,7 +64,7 @@ export const FixedSettingsHeader = {
           <TagEditorHeading hasChanges>Ticket tags</TagEditorHeading>
           <TagEditorSaveBar hasChanges onSave={() => undefined} onReset={() => undefined} />
         </Flex>
-        <ScrollArea flex="1" minH="0" contentProps={{ p: "lg" }}>
+        <ScrollArea contentProps={{ style: { padding: "var(--pstdio-space-lg)" } }} style={{ flex: 1, minHeight: 0 }}>
           <TagEditor title="Track" values={values} onValuesChange={setValues} />
         </ScrollArea>
       </div>

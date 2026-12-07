@@ -147,10 +147,10 @@ export const EditModeDataTable = (props: DataTableProps) => {
       <div style={{ position: "relative", width: "100%" }}>
         <ScrollArea
           data-table-scroll-area
-          maxWidth="100%"
           showHorizontalScrollbar
           showVerticalScrollbar={false}
-          viewportProps={{ overflowY: "hidden" }}
+          viewportProps={{ style: { overflowY: "hidden" } }}
+          style={{ maxWidth: "100%" }}
         >
           <DataTableColumnDrag columnIds={columnKeys} onMove={moveColumn}>
             <Table.Root

@@ -59,7 +59,9 @@ const initialState: ControlsViewState = {
 };
 const controlsLayout = (dialog: boolean) => ({
   height: dialog ? "auto" : "full",
-  contentProps: dialog ? { px: "sm", py: "md" } : undefined,
+  contentProps: dialog
+    ? { style: { paddingInline: "var(--pstdio-space-sm)", paddingBlock: "var(--pstdio-space-md)" } }
+    : undefined,
 });
 export const WorkbenchControlsView = (props: WorkbenchControlsViewProps) => {
   const { contribution, placement } = props;
@@ -242,7 +244,11 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
     >
       {read.error ? <RendererReadNotice error={read.error} retry={read.retry} /> : null}
       {actionError && <ActionErrorSlot>{actionError}</ActionErrorSlot>}
-      <ScrollArea flex="1" minH="0" minW="0" w="full" size="xs" contentProps={layout.contentProps}>
+      <ScrollArea
+        size="xs"
+        contentProps={layout.contentProps}
+        style={{ flex: 1, minHeight: 0, minWidth: 0, width: "100%" }}
+      >
         {read.value || read.loading ? (
           <ControlsContent
             state={read.value ? state : initialState}

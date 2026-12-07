@@ -32,7 +32,6 @@ import { progressButtonSlotRecipe } from "./recipes/progress-button";
 import { progressCircleSlotRecipe } from "./recipes/progress-circle";
 import { queuedFollowUpRecipe } from "./recipes/queued-follow-up";
 import { resizableSplitLayoutSlotRecipe } from "./recipes/resizable-split-layout";
-import { scrollAreaSlotRecipe } from "./recipes/scroll-area";
 import { skeletonRecipe } from "./recipes/skeleton";
 import { statusBarSlotRecipe } from "./recipes/status-bar";
 import { stickyUserMessageRecipe } from "./recipes/sticky-user-message";
@@ -104,7 +103,6 @@ const config = defineConfig({
       chart: chartRecipe,
       dataTable: dataTableRecipe,
       stickyUserMessage: stickyUserMessageRecipe,
-      scrollArea: scrollAreaSlotRecipe,
       queuedFollowUp: queuedFollowUpRecipe,
       tag: tagSlotRecipe,
       windowTitleBar: windowTitleBarRecipe,

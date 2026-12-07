@@ -36,7 +36,15 @@ export const PreviewAsset = (props: { kind: "skill" | "template" }) => {
       </SettingsHeaderContent>
       {editable ? (
         // Canvas's blob module loader cannot load Monaco worker URLs yet; the real template view uses CodeEditor.
-        <ScrollArea flex="1" minH="0" contentProps={{ p: "md", bg: "codeEditor.background" }}>
+        <ScrollArea
+          contentProps={{
+            style: {
+              padding: "var(--pstdio-space-md)",
+              backgroundColor: "var(--pstdio-code-editor-background, var(--ui-background))",
+            },
+          }}
+          style={{ flex: 1, minHeight: 0 }}
+        >
           <pre style={{ fontFamily: "var(--ui-font-mono)", margin: 0 }}>{initialContent}</pre>
         </ScrollArea>
       ) : (
@@ -67,7 +75,10 @@ export const PreviewAsset = (props: { kind: "skill" | "template" }) => {
               <TabsTab value="files">Files</TabsTab>
             </TabsList>
             <TabsPanel value="info" keepMounted style={{ flex: "1", minHeight: 0, padding: 0 }}>
-              <ScrollArea h="full" minH="0" contentProps={{ p: "md" }}>
+              <ScrollArea
+                contentProps={{ style: { padding: "var(--pstdio-space-md)" } }}
+                style={{ height: "100%", minHeight: 0 }}
+              >
                 <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
                   <p>Name: create-ticket</p>
                   <p>Version: 1.2.0</p>
@@ -82,12 +93,15 @@ export const PreviewAsset = (props: { kind: "skill" | "template" }) => {
               </ScrollArea>
             </TabsPanel>
             <TabsPanel value="files" keepMounted style={{ flex: "1", minHeight: 0, padding: 0 }}>
-              <ScrollArea h="full" minH="0" contentProps={{ p: "sm" }}>
+              <ScrollArea
+                contentProps={{ style: { padding: "var(--pstdio-space-sm)" } }}
+                style={{ height: "100%", minHeight: 0 }}
+              >
                 <p>SKILL.md</p>
               </ScrollArea>
             </TabsPanel>
           </Tabs>
-          <ScrollArea flex="1" minW="0" contentProps={{ p: "lg" }}>
+          <ScrollArea contentProps={{ style: { padding: "var(--pstdio-space-lg)" } }} style={{ flex: 1, minWidth: 0 }}>
             <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
               <p className="dashboard-label-subtitle" style={{ fontWeight: 600 }}>
                 Create ticket

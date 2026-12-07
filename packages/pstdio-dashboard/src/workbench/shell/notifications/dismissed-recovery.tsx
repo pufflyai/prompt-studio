@@ -15,7 +15,10 @@ const DismissedRecovery = ({ workbench }: { workbench: WorkbenchCore }) => {
       <header className="workbench-dialog-header">
         <h2>{title}</h2>
       </header>
-      <ScrollArea maxH="65dvh" contentProps={{ paddingX: "md", paddingBottom: "md" }}>
+      <ScrollArea
+        contentProps={{ style: { paddingInline: "var(--pstdio-space-md)", paddingBottom: "var(--pstdio-space-md)" } }}
+        style={{ maxHeight: "65dvh" }}
+      >
         <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
           {recovery
             .filter((entry) => entry.dismissed)

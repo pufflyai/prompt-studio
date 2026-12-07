@@ -100,7 +100,7 @@ const SkillDetailsPreview = (props: {
 }) => {
   const [expanded, setExpanded] = useState(["files"]);
   return (
-    <ScrollArea h="full" minH="0">
+    <ScrollArea style={{ height: "100%", minHeight: 0 }}>
       <ParamEditor
         readOnly
         fullWidth

@@ -338,7 +338,17 @@ export const AttributeEditor = () => {
   const reset = () => storySchemaStore.setAttributes([]);
 
   return (
-    <ScrollArea maxH="80vh" contentProps={{ p: "md", display: "flex", flexDirection: "column", gap: "sm" }}>
+    <ScrollArea
+      contentProps={{
+        style: {
+          padding: "var(--pstdio-space-md)",
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--pstdio-space-sm)",
+        },
+      }}
+      style={{ maxHeight: "80vh" }}
+    >
       <div className="dashboard-row" style={{ gap: "var(--ui-spacing)", justifyContent: "space-between" }}>
         <div className="dashboard-stack" style={{ gap: 0 }}>
           <p className="dashboard-label-subtitle" style={{ fontWeight: 500 }}>

@@ -61,6 +61,7 @@ candidate UI package before updating an extension's published dependency pin.
 | `Checkbox`, `Switch` and `Radio` | Pass accessible labels, event handlers and refs directly to the control button. Use `style` or `className` for layout. The change callbacks still receive an object with `checked` or `value`. |
 | `EmptyState`, `LoadingState` and `DropIndicator` | Use native attributes and `style` for custom positioning and spacing. |
 | `LogoLoader` | Use SVG `width` and `height` attributes to set the size. Set the fill through the element's text color. |
+| `ScrollArea` | Pass layout through `style` or `className`, including on `viewportProps` and `contentProps`. Read the scroller through `viewportRef` and set `type="always"` for persistent rails. |
 | `ChatPrimitives` | Pass native element props to `Root` and `Viewport`, and SDK button props to `ScrollToBottom`. Use `style` or `className` for custom layout. |
 | `toaster` and `useToaster` | Prefer contextual feedback or the Workbench status bar. Existing clients can call the SDK toaster directly or use the deprecated `create` alias. The SDK toaster handles update, dismissal and Promise results. |
 

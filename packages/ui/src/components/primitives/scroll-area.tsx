@@ -1,24 +1,35 @@
-import { ScrollArea as ChakraScrollArea } from "@chakra-ui/react";
-import * as React from "react";
+import {
+  ScrollAreaContent,
+  ScrollAreaCorner,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+  ScrollArea as SdkScrollArea,
+} from "@ui-sdk/react/scroll-area";
+import type { ComponentProps } from "react";
+import "./scroll-area.css";
 
-type VerticalScrollbarProps = Omit<ChakraScrollArea.ScrollbarProps, "orientation">;
-type HorizontalScrollbarProps = Omit<ChakraScrollArea.ScrollbarProps, "orientation">;
+type ScrollbarProps = Omit<ComponentProps<typeof ScrollAreaScrollbar>, "orientation" | "children">;
 
-export interface ScrollAreaProps extends ChakraScrollArea.RootProps {
+export interface ScrollAreaProps extends Omit<ComponentProps<typeof SdkScrollArea>, "className" | "children"> {
+  children?: React.ReactNode;
+  className?: string;
   viewportRef?: React.Ref<HTMLDivElement>;
   contentRef?: React.Ref<HTMLDivElement>;
-  viewportProps?: ChakraScrollArea.ViewportProps;
-  contentProps?: ChakraScrollArea.ContentProps;
-  verticalScrollbarProps?: VerticalScrollbarProps;
-  horizontalScrollbarProps?: HorizontalScrollbarProps;
+  viewportProps?: Omit<ComponentProps<typeof ScrollAreaViewport>, "children">;
+  contentProps?: Omit<ComponentProps<typeof ScrollAreaContent>, "children">;
+  verticalScrollbarProps?: ScrollbarProps;
+  horizontalScrollbarProps?: ScrollbarProps;
   showVerticalScrollbar?: boolean;
   showHorizontalScrollbar?: boolean;
   showCorner?: boolean;
+  size?: "xs" | "sm" | "md" | "lg";
 }
 
-export const ScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(function ScrollArea(props, ref) {
+export const ScrollArea = (props: ScrollAreaProps) => {
   const {
     children,
+    className,
     viewportRef,
     contentRef,
     viewportProps,
@@ -32,22 +43,24 @@ export const ScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(func
     ...rest
   } = props;
 
-  const mergedContentProps = showHorizontalScrollbar
-    ? contentProps
-    : { ...contentProps, style: { minWidth: 0, ...contentProps?.style } };
-
   return (
-    <ChakraScrollArea.Root ref={ref} size={size} {...rest}>
-      <ChakraScrollArea.Viewport {...viewportProps} ref={viewportRef}>
-        <ChakraScrollArea.Content {...mergedContentProps} ref={contentRef}>
+    <SdkScrollArea {...rest} className={["pstdio-scroll-area", className].filter(Boolean).join(" ")} data-size={size}>
+      <ScrollAreaViewport {...viewportProps} ref={viewportRef ?? viewportProps?.ref}>
+        <ScrollAreaContent {...contentProps} ref={contentRef ?? contentProps?.ref}>
           {children}
-        </ChakraScrollArea.Content>
-      </ChakraScrollArea.Viewport>
-      {showVerticalScrollbar ? <ChakraScrollArea.Scrollbar zIndex="2" {...verticalScrollbarProps} /> : null}
-      {showHorizontalScrollbar ? (
-        <ChakraScrollArea.Scrollbar orientation="horizontal" zIndex="2" {...horizontalScrollbarProps} />
+        </ScrollAreaContent>
+      </ScrollAreaViewport>
+      {showVerticalScrollbar ? (
+        <ScrollAreaScrollbar {...verticalScrollbarProps} orientation="vertical">
+          <ScrollAreaThumb />
+        </ScrollAreaScrollbar>
       ) : null}
-      {showCorner ? <ChakraScrollArea.Corner zIndex="2" /> : null}
-    </ChakraScrollArea.Root>
+      {showHorizontalScrollbar ? (
+        <ScrollAreaScrollbar {...horizontalScrollbarProps} orientation="horizontal">
+          <ScrollAreaThumb />
+        </ScrollAreaScrollbar>
+      ) : null}
+      {showCorner ? <ScrollAreaCorner /> : null}
+    </SdkScrollArea>
   );
-});
+};

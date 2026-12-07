@@ -102,10 +102,16 @@ const PreferenceSchemasPanel = (props: { input: WorkbenchPanelRenderInput }) => 
   };
   return (
     <ScrollArea
-      h="full"
-      minH="0"
       data-preference-revision={revision}
-      contentProps={{ p: "lg", display: "flex", flexDirection: "column", gap: "lg" }}
+      contentProps={{
+        style: {
+          padding: "var(--pstdio-space-lg)",
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--pstdio-space-lg)",
+        },
+      }}
+      style={{ height: "100%", minHeight: 0 }}
     >
       <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
         <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>

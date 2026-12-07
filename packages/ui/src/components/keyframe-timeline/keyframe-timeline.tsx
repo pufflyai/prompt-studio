@@ -135,11 +135,10 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
       </TimelineToolbar>
       <ScrollArea
         viewportRef={viewportRef}
-        flex="0 1 auto"
-        minH="0"
         showHorizontalScrollbar
         role="group"
         aria-label="Animation tracks"
+        style={{ flex: "0 1 auto", minHeight: 0 }}
       >
         <Box position="relative" minW="full" w={`${width + metrics.labelWidth}px`} {...scrub}>
           <TimelinePlayheadHandle
@@ -147,7 +146,7 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
             aria-hidden="true"
             left={`calc(${Math.max(0, Math.min(1, currentTime / duration)) * 100}% + ${(1 - currentTime / duration) * metrics.labelWidth + (1 - (2 * currentTime) / duration) * metrics.inset}px)`}
           >
-            <TimelinePlayhead left="50%" />
+            <TimelinePlayhead data-timeline-body-playhead="" left="50%" />
           </TimelinePlayheadHandle>
           <TimelineRow position="sticky" top="0" zIndex="4">
             <TimelineLabel type="button" tabIndex={-1}>

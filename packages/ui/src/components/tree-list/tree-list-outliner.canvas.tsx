@@ -122,7 +122,7 @@ const VirtualSelection = () => {
   const [selected, setSelected] = useState(["row-0"]);
   return (
     <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 80)", gap: "var(--pstdio-space-md)" }}>
-      <ScrollArea viewportRef={scroll} h="64">
+      <ScrollArea viewportRef={scroll} style={{ height: "16rem" }}>
         <TreeList
           virtualize
           scrollRef={scroll}

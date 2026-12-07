@@ -22,7 +22,7 @@ export const useActivityHistory = (
   const loadEarlier = async () => {
     if (!hasEarlier || !visible || busy.current) return;
     const element = boundary.current?.parentElement?.querySelector<HTMLElement>("[data-activity-entry]");
-    const viewport = boundary.current?.closest<HTMLElement>('[data-scope="scroll-area"][data-part="viewport"]');
+    const viewport = boundary.current?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
     if (element && viewport)
       anchor.current = {
         element,
@@ -69,7 +69,7 @@ export const useActivityHistory = (
           void loadEvent();
         }
       },
-      { root: boundary.current.closest('[data-scope="scroll-area"][data-part="viewport"]') },
+      { root: boundary.current.closest('[data-slot="scroll-area-viewport"]') },
     );
     observer.observe(boundary.current);
     return () => observer.disconnect();

@@ -131,13 +131,13 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
         }
       />
       <ScrollArea
-        minH="0"
-        contentProps={{ paddingX: "sm", paddingBottom: "xs" }}
+        contentProps={{ style: { paddingInline: "var(--pstdio-space-sm)", paddingBottom: "var(--pstdio-space-xs)" } }}
         viewportProps={{
           role: "region",
           "aria-label": errorOnly ? "System error list" : "System notice list",
-          overscrollBehavior: "contain",
+          style: { overscrollBehavior: "contain" },
         }}
+        style={{ minHeight: 0 }}
       >
         <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", minWidth: 0 }}>
           {pending.map((entry) => (

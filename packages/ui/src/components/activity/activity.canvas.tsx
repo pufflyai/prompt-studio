@@ -60,7 +60,10 @@ const meta: CanvasMeta = {
   fullscreen: true,
   decorators: [
     (Story) => (
-      <ScrollArea height="100vh" background="bg" color="fg" contentProps={{ padding: { base: "md", md: "xl" } }}>
+      <ScrollArea
+        contentProps={{ style: { padding: "clamp(var(--pstdio-space-md), 3vw, var(--pstdio-space-xl))" } }}
+        style={{ height: "100vh", backgroundColor: "var(--ui-background)", color: "var(--ui-foreground)" }}
+      >
         <Box width="full" maxWidth="820px" marginX="auto">
           <Story />
         </Box>

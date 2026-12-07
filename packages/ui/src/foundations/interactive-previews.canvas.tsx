@@ -95,7 +95,7 @@ export const Controls = () => (
       </Dialog.Root>
     </div>
     <Box flex="1" minH="0" borderWidth="1px" borderColor="border.subtle" borderRadius="xs">
-      <ScrollArea h={`${controlsScrollViewportHeight}px`}>
+      <ScrollArea style={{ height: controlsScrollViewportHeight }}>
         <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-lg)", gap: "var(--pstdio-space-lg)" }}>
           {Array.from({ length: 15 }, (_, index) => (
             <Text key={index} textStyle="paragraph/S/regular">

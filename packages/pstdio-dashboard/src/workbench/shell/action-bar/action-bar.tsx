@@ -160,11 +160,10 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
     <DndContext {...drag.context}>
       <ScrollArea
         viewportRef={drag.viewport}
-        h="full"
-        w="full"
         showHorizontalScrollbar={horizontal}
         showVerticalScrollbar={!horizontal}
-        contentProps={horizontal ? { h: "full" } : undefined}
+        contentProps={horizontal ? { style: { height: "100%" } } : undefined}
+        style={{ height: "100%", width: "100%" }}
       >
         <div
           role="toolbar"

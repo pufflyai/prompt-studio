@@ -112,7 +112,7 @@ test("ruler and marker positions align with the full-height playhead", async ({ 
   );
   const ruler = preview.getByRole("slider", { name: "Timeline playhead", exact: true });
   const tracks = preview.getByRole("group", { name: "Animation tracks", exact: true });
-  const bodyLine = tracks.locator('[aria-hidden="true"] > div');
+  const bodyLine = tracks.locator("[data-timeline-body-playhead]");
   const rulerLine = ruler.locator(":scope > div").last();
   const marker = preview.getByRole("button", { name: "Settled", exact: true });
   await marker.click();
@@ -176,7 +176,7 @@ test("group labels stay fixed while long tracks scroll horizontally", async ({ p
   const header = (await time.boundingBox())!;
   const viewport = preview
     .getByRole("group", { name: "Animation tracks", exact: true })
-    .locator('[data-part="viewport"]');
+    .locator('[data-slot="scroll-area-viewport"]');
   await viewport.evaluate((element) => {
     element.scrollLeft = 400;
   });
@@ -241,7 +241,7 @@ test("clock overrun keeps playheads and context insertion bounded", async ({ pag
   const rulerLine = (await ruler.locator(":scope > div").last().boundingBox())!;
   const body = (await preview
     .getByRole("group", { name: "Animation tracks", exact: true })
-    .locator('[aria-hidden="true"] > div')
+    .locator("[data-timeline-body-playhead]")
     .boundingBox())!;
   expect(Math.abs(body.x - rulerLine.x)).toBeLessThanOrEqual(1);
   await expect(ruler).toHaveAttribute("aria-valuenow", "2");
@@ -270,7 +270,7 @@ test("Ctrl wheel zooms the timeline ruler around its pointer", async ({ page }) 
   const ruler = preview.getByRole("slider", { name: "Timeline playhead", exact: true });
   const viewport = preview
     .getByRole("group", { name: "Animation tracks", exact: true })
-    .locator('[data-part="viewport"]');
+    .locator('[data-slot="scroll-area-viewport"]');
   const shell = page.frameLocator("[data-verification-host]");
   const camera = shell.getByRole("button", { name: /Reset zoom to 100%/ });
   const width = () => ruler.evaluate((element) => element.clientWidth);
@@ -327,7 +327,7 @@ test("Ctrl wheel zooms the timeline ruler around its pointer", async ({ page }) 
   const keyBox = (await key.boundingBox())!;
   const body = (await preview
     .getByRole("group", { name: "Animation tracks", exact: true })
-    .locator('[aria-hidden="true"] > div')
+    .locator("[data-timeline-body-playhead]")
     .boundingBox())!;
   expect(Math.abs(body.x - (keyBox.x + keyBox.width / 2))).toBeLessThanOrEqual(1);
   const current = (await ruler.boundingBox())!;
@@ -348,7 +348,7 @@ test("Ctrl wheel zooms the timeline ruler around its pointer", async ({ page }) 
   await expect(
     preview
       .getByRole("group", { name: "Animation tracks", exact: true })
-      .locator('[data-part="scrollbar"][data-orientation="horizontal"]'),
+      .locator('[data-slot="scroll-area-scrollbar"][data-orientation="horizontal"]'),
   ).toBeHidden();
   const long = await openCanvasPreview(
     page,
@@ -357,7 +357,7 @@ test("Ctrl wheel zooms the timeline ruler around its pointer", async ({ page }) 
   const longRuler = long.getByRole("slider", { name: "Timeline playhead", exact: true });
   const longViewport = long
     .getByRole("group", { name: "Animation tracks", exact: true })
-    .locator('[data-part="viewport"]');
+    .locator('[data-slot="scroll-area-viewport"]');
   const longBounds = (await longRuler.boundingBox())!;
   const visible = (await longViewport.boundingBox())!;
   await page.mouse.move(visible.x + visible.width / 2, longBounds.y + longBounds.height / 2);
@@ -369,7 +369,7 @@ test("Ctrl wheel zooms the timeline ruler around its pointer", async ({ page }) 
   await expect(
     long
       .getByRole("group", { name: "Animation tracks", exact: true })
-      .locator('[data-part="scrollbar"][data-orientation="horizontal"]'),
+      .locator('[data-slot="scroll-area-scrollbar"][data-orientation="horizontal"]'),
   ).toBeHidden();
   const longCaptions = longRuler.locator("span");
   const longCount = await longCaptions.count();
@@ -387,11 +387,11 @@ test("zoom limits preserve the user's subsequent horizontal pan", async ({ page 
   const ruler = preview.getByRole("slider", { name: "Timeline playhead", exact: true });
   const viewport = preview
     .getByRole("group", { name: "Animation tracks", exact: true })
-    .locator('[data-part="viewport"]');
+    .locator('[data-slot="scroll-area-viewport"]');
   const cap = async () =>
     ruler.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
-      const viewport = element.closest('[data-part="viewport"]')!.getBoundingClientRect();
+      const viewport = element.closest('[data-slot="scroll-area-viewport"]')!.getBoundingClientRect();
       element.dispatchEvent(
         new WheelEvent("wheel", {
           ctrlKey: true,

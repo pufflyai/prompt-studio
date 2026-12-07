@@ -18,7 +18,9 @@ const MarkdownControl = (props: {
   const { disabled, field, value, onChange } = props;
 
   return (
-    <ScrollArea height="auto" minH="kanban-create-editor-min" maxH="kanban-create-editor-max" flexShrink="0">
+    <ScrollArea
+      style={{ height: "auto", minHeight: "min(9rem, 40dvh)", maxHeight: "min(20rem, 40dvh)", flexShrink: 0 }}
+    >
       <LazyMarkdownEditor
         // Lexical reads its seed once on mount. Use the retained draft when reopening.
         defaultState={typeof value === "string" ? value : ""}

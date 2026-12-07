@@ -60,7 +60,7 @@ export const WorkbenchKeyboardShortcutsPanel = (props: KeyboardShortcutsPanelPro
       searchValue={query}
       searchPlaceholder="Search keyboard shortcuts"
       searchIcon={<WorkbenchIcon name="search" size={16} />}
-      scrollAreaProps={{ maxH: "palette-results-height" }}
+      scrollAreaProps={{ style: { maxHeight: "24rem" } }}
       onSearchChange={setQuery}
     >
       <div className="dashboard-stack" style={{ gap: 0 }}>

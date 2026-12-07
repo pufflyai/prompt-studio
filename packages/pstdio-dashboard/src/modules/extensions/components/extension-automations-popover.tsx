@@ -67,7 +67,10 @@ export const ExtensionAutomationsPopover = (props: ExtensionAutomationsPopoverPr
               title={<Popover.Title>{t("projectSettings.extensionsPanel.automations.title")}</Popover.Title>}
             />
             <Popover.Body position="relative" display="flex" flexDirection="column" minH="0" flex="1" p="0">
-              <ScrollArea flex="1" minH="0" h="0" viewportProps={{ minH: "0", flex: "1" }}>
+              <ScrollArea
+                viewportProps={{ style: { minHeight: 0, flex: 1 } }}
+                style={{ flex: 1, minHeight: 0, height: 0 }}
+              >
                 <div
                   className="dashboard-stack"
                   style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-lg)" }}

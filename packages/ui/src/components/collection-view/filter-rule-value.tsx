@@ -150,7 +150,7 @@ const OptionChecklist = (props: RuleValueProps) => {
 
   return (
     <div className="pstdio-stack" style={{ gap: 0, flex: "1", minHeight: 0 }}>
-      <ScrollArea flex="1" minH="0" viewportProps={{ overscrollBehavior: "contain" }}>
+      <ScrollArea viewportProps={{ style: { overscrollBehavior: "contain" } }} style={{ flex: 1, minHeight: 0 }}>
         {options.map((option) => {
           const checked = selected.includes(option.value);
           return (

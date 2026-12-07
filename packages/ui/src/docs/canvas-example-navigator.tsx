@@ -47,7 +47,7 @@ export const createCanvasExampleNavigator = (meta: CanvasMeta, frames: Record<st
           />
         </div>
         {active.description && <Text textStyle="paragraph/S/regular">{active.description}</Text>}
-        <ScrollArea flex="1" minH="0">
+        <ScrollArea style={{ flex: 1, minHeight: 0 }}>
           <Component key={active.id} />
         </ScrollArea>
       </div>

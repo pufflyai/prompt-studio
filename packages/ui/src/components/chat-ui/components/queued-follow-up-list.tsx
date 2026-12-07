@@ -158,7 +158,10 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
         aria-busy={pending}
       >
         <QueueSendNow visible={showSendNow} targeted={destination?.kind === "steer"} reason={steerReason} />
-        <ScrollArea maxH="queue-viewport" minH="0" viewportProps={{ maxH: "queue-viewport" }}>
+        <ScrollArea
+          viewportProps={{ style: { maxHeight: "11.75rem" } }}
+          style={{ maxHeight: "11.75rem", minHeight: 0 }}
+        >
           {items.map((item, index) => (
             <Fragment key={item.id}>
               {retainedEditor && index === retainedIndex ? <RetainedEditor>{retainedEditor}</RetainedEditor> : null}

@@ -105,11 +105,9 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
     <Box as="nav" aria-label="Conversation outline" w="full" h="full" maxH="full" display="flex">
       <ScrollArea
         viewportRef={viewport}
-        w="full"
-        h="full"
-        minH="0"
         showVerticalScrollbar={false}
         showHorizontalScrollbar={false}
+        style={{ width: "100%", height: "100%", minHeight: 0 }}
       >
         <div
           style={{ position: "relative", ...{ height: totalSize, marginTop: Math.max(0, (height - totalSize) / 2) } }}

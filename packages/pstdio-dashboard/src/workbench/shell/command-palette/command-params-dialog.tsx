@@ -227,7 +227,12 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
           </SdkButton>
         </header>
         <div className="workbench-page-dialog-body" style={{ flex: 1 }}>
-          <ScrollArea h="full" contentProps={{ px: "sm", py: "md" }}>
+          <ScrollArea
+            contentProps={{
+              style: { paddingInline: "var(--pstdio-space-sm)", paddingBlock: "var(--pstdio-space-md)" },
+            }}
+            style={{ height: "100%" }}
+          >
             {/* Fields carry the param editor's own row padding, so the form is a
                   flush stack of rows rather than rows spaced twice over. */}
             <div className="dashboard-stack" style={{ gap: 0 }}>

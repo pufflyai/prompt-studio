@@ -18,13 +18,14 @@ const meta: CanvasMeta<typeof ScrollArea> = {
     ),
   ],
   args: {
-    maxH: "14rem",
-    borderWidth: "1px",
-    borderColor: "border.subtle",
-    borderRadius: "md",
+    style: { maxHeight: "14rem", border: "1px solid var(--pstdio-border-subtle)", borderRadius: "var(--ui-radius)" },
     contentProps: {
-      p: "sm",
-      spaceY: "xs",
+      style: {
+        display: "flex",
+        flexDirection: "column",
+        padding: "var(--pstdio-space-sm)",
+        gap: "var(--pstdio-space-xs)",
+      },
     },
   },
 };
@@ -54,10 +55,9 @@ const BothDirections: Story = {
   id: "components-layout-scroll-area--both-directions",
   args: {
     showHorizontalScrollbar: true,
-    maxW: "24rem",
+    style: { maxHeight: "14rem", maxWidth: "24rem" },
     contentProps: {
-      p: "sm",
-      minW: "42rem",
+      style: { minWidth: "42rem", padding: "var(--pstdio-space-sm)" },
     },
   },
   render: (args) => (
@@ -76,10 +76,9 @@ const LayeredRows: Story = {
   id: "components-layout-scroll-area--layered-rows",
   args: {
     showHorizontalScrollbar: true,
-    maxH: "12rem",
-    maxW: "24rem",
+    style: { maxHeight: "12rem", maxWidth: "24rem" },
     contentProps: {
-      minW: "42rem",
+      style: { minWidth: "42rem" },
     },
   },
   render: (args) => (
@@ -114,9 +113,9 @@ const GrowingNestedScrollAreas = () => {
       <Button size="xs" onClick={() => setRowCount((count) => count + 24)}>
         Add rows
       </Button>
-      <ScrollArea h="14rem" contentProps={{ p: "sm" }}>
+      <ScrollArea contentProps={{ style: { padding: "var(--pstdio-space-sm)" } }} style={{ height: "14rem" }}>
         <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-lg)" }}>
-          <ScrollArea h="8rem" showHorizontalScrollbar>
+          <ScrollArea showHorizontalScrollbar style={{ height: "8rem" }}>
             <div className="pstdio-stack" style={{ minWidth: "42rem", gap: 0 }}>
               {Array.from({ length: rowCount }, (_, index) => (
                 <Text key={index} textStyle="paragraph/S/regular">

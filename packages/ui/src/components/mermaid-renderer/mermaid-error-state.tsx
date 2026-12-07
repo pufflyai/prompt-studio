@@ -18,12 +18,14 @@ export const MermaidErrorState = (props: MermaidErrorStateProps) => {
         {error}
       </Text>
       <ScrollArea
-        mt="sm"
-        borderRadius="sm"
-        bg="bg.muted"
         showHorizontalScrollbar
         showVerticalScrollbar={false}
-        contentProps={{ p: "sm" }}
+        contentProps={{ style: { padding: "var(--pstdio-space-sm)" } }}
+        style={{
+          marginBlockStart: "var(--pstdio-space-sm)",
+          borderRadius: "var(--pstdio-radius-sm, 0.5rem)",
+          backgroundColor: "var(--ui-muted)",
+        }}
       >
         <Box as="pre" m="0" fontSize="sm">
           {code}

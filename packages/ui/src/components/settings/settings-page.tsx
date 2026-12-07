@@ -111,7 +111,7 @@ export const SettingsPage = (props: SettingsPageProps) => (
         {props.children}
       </div>
     ) : (
-      <ScrollArea flex="1" minH="0" contentProps={{ minH: "full" }}>
+      <ScrollArea contentProps={{ style: { minHeight: "100%" } }} style={{ flex: 1, minHeight: 0 }}>
         <Stack minH="full" gap="lg" px="lg" pb="lg" maxW="3xl" w="full" minW="0" mx="auto">
           {props.children}
         </Stack>

@@ -120,7 +120,7 @@ export const resolveActiveListConfig = <T extends SearchableMenuItem>(
 };
 
 const menuSizing = (fixed: boolean, maxHeight: string) =>
-  fixed ? { content: { h: "harness-menu" }, list: { flex: "1" } } : { content: {}, list: { maxH: maxHeight } };
+  fixed ? { content: { h: "harness-menu" }, list: { flex: "1" } } : { content: {}, list: { maxHeight } };
 
 export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMenuProps<T>) => {
   const {
@@ -279,12 +279,9 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
         {searchInput}
         {shouldShowSeparator ? <Menu.Separator margin="0" /> : null}
         <ScrollArea
-          {...sizing.list}
-          minH="0"
           data-testid={config.contentTestId}
-          viewportProps={{ overscrollBehavior: "contain" }}
-          p="0"
-          gap="0"
+          viewportProps={{ style: { overscrollBehavior: "contain" } }}
+          style={{ ...sizing.list, minHeight: 0 }}
         >
           {filteredItems.length > 0
             ? filteredItems.map((item) => (

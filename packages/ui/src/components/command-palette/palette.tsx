@@ -269,7 +269,7 @@ export const Palette = <T extends PaletteEntry>(props: PaletteProps<T>) => {
           footerStart={footerStart}
           footerEnd={footerEnd}
           scrollAreaProps={{
-            maxH: "var(--palette-results-height)",
+            style: { maxHeight: "var(--palette-results-height)" },
             className: "palette-results",
             showHorizontalScrollbar: false,
             viewportRef: scrollRef,

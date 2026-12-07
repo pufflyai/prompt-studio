@@ -8,7 +8,7 @@ export function VisualizationFrame({ title, children }: { title: string; childre
       <Text p="md" textStyle="heading/S/medium">
         {title}
       </Text>
-      <ScrollArea flex="1" minH="0">
+      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
         <SimpleGrid columns={2} p="md" gap="md" minW="4xl">
           {children}
         </SimpleGrid>

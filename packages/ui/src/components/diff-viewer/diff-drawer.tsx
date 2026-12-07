@@ -222,11 +222,10 @@ export function DiffDrawer(props: DiffDrawerProps) {
     >
       <div style={{ position: "relative", flex: "1", minHeight: 0, backgroundColor: "var(--ui-background)" }}>
         <ScrollArea
-          position="absolute"
-          inset="0"
           viewportRef={scrollRef}
           viewportProps={{ style: { overflowAnchor: "none" } }}
-          contentProps={{ p: "xs" }}
+          contentProps={{ style: { padding: "var(--pstdio-space-xs)" } }}
+          style={{ position: "absolute", inset: 0 }}
         >
           <div style={{ position: "relative", width: "100%", ...{ height: totalSize } }}>
             {virtualItems.map((virtualItem) => {

@@ -6,7 +6,7 @@ const observeContent = (content: HTMLDivElement | null) => {
   const reveal = () => {
     const id = content.getAttribute("aria-activedescendant");
     const item = id ? content.ownerDocument.getElementById(id) : null;
-    const viewport = item?.closest('[data-scope="scroll-area"][data-part="viewport"]');
+    const viewport = item?.closest('[data-slot="scroll-area-viewport"]');
     if (item && viewport && content.contains(viewport)) item.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
   // Zag currently skips nested scroll owners. See ADR 0155 for removal criteria.

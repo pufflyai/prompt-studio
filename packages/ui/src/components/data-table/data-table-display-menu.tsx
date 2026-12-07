@@ -216,7 +216,7 @@ export const DataTableDisplayMenu = (props: DataTableDisplayMenuProps) => {
             <Box borderTopWidth="1px" borderColor="border.subtle" marginY="2xs" />
             <SectionLabel end={`${shownCount} of ${columns.length} shown`}>COLUMNS</SectionLabel>
             <SearchableMenuInput value={query} placeholder="Search columns" onValueChange={setQuery} />
-            <ScrollArea maxH="280px" viewportProps={{ overscrollBehavior: "contain" }}>
+            <ScrollArea viewportProps={{ style: { overscrollBehavior: "contain" } }} style={{ maxHeight: "280px" }}>
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={columns.map((column) => column.id)} strategy={verticalListSortingStrategy}>
                   <div className="pstdio-stack" style={{ gap: "1px", padding: "var(--pstdio-space-xs)" }}>

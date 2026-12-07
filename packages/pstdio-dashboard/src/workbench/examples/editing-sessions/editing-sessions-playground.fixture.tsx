@@ -170,7 +170,7 @@ export const EditingSessionsPlayground = () => {
   const [reset, setReset] = useState(0);
   return (
     <WorkbenchThemeProvider>
-      <ScrollArea h="100dvh">
+      <ScrollArea style={{ height: "100dvh" }}>
         <div
           style={{
             padding: "var(--pstdio-space-2xl)",

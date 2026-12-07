@@ -234,7 +234,11 @@ export const ChatInput = (props: ChatInputProps) => {
         {/* Keep the editor mounted so a takeover preserves selection, composition and undo history. */}
         <Box display={occupied ? "none" : undefined} {...(showDraftWithQuestion ? attachmentEventHandlers : {})}>
           {attachmentList ? <div style={{ marginBottom: "var(--pstdio-space-md)" }}>{attachmentList}</div> : null}
-          <ScrollArea maxH="10rem" showHorizontalScrollbar={false} contentProps={{ pr: "2xs" }}>
+          <ScrollArea
+            showHorizontalScrollbar={false}
+            contentProps={{ style: { paddingInlineEnd: "var(--pstdio-space-2xs)" } }}
+            style={{ maxHeight: "10rem" }}
+          >
             <Flex ref={editorContainer} minH={COMPOSER_CONTROL_HEIGHT} align="center">
               <PromptEditor
                 key={editorKey}

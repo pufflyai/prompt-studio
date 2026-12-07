@@ -92,7 +92,7 @@ const SelectionMenus = () => {
         </Menu.Trigger>
         <Menu.Positioner>
           <Menu.Content maxHeight="64">
-            <ScrollArea flex="1" minHeight="0" viewportProps={{ tabIndex: -1 }}>
+            <ScrollArea viewportProps={{ tabIndex: -1 }} style={{ flex: 1, minHeight: 0 }}>
               <Menu.RadioItemGroup value={savedVersion} onValueChange={(event) => setSavedVersion(event.value)}>
                 {Array.from({ length: 60 }, (_, index) => (
                   <Menu.RadioItem key={index} value={`version-${index + 1}`}>

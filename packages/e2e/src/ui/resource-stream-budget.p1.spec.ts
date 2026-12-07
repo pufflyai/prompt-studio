@@ -305,7 +305,7 @@ test("earlier discussion retries at the top without moving the reader or focus",
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect(entries).toHaveCount(100);
     await activity.evaluate((element) => {
-      element.closest('[data-scope="scroll-area"][data-part="viewport"]')!.scrollTop = 0;
+      element.closest('[data-slot="scroll-area-viewport"]')!.scrollTop = 0;
     });
     await expect(entries).toHaveCount(121);
     await expect(entries.first()).toContainText("History 0");

@@ -35,7 +35,7 @@ export const ChatInputToolbar = (props: ChatInputToolbarProps) => {
   } = props;
   return (
     <HStack gap="1" minH={COMPOSER_CONTROL_HEIGHT} align="center">
-      <ScrollArea flex="1" minW="0" showVerticalScrollbar={false} showHorizontalScrollbar>
+      <ScrollArea showVerticalScrollbar={false} showHorizontalScrollbar style={{ flex: 1, minWidth: 0 }}>
         <HStack gap="1" width="max-content" minH={COMPOSER_CONTROL_HEIGHT}>
           {actions}
         </HStack>

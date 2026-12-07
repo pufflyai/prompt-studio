@@ -32,7 +32,10 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
   const recipe = useSlotRecipe({ key: "stickyUserMessage" });
   const styles = recipe({ expanded: isExpanded });
   const viewportProps = {
-    css: styles.viewport,
+    style: {
+      maxHeight: isExpanded ? "calc(min(70dvh, calc(100dvh - 12rem), 22rem) - 2rem)" : "6rem",
+      overflowY: isExpanded ? ("auto" as const) : ("hidden" as const),
+    },
     "data-sticky-user-message-content": isExpanded ? "expanded" : "collapsed",
     onWheel: isExpanded ? handleWheel : undefined,
   };

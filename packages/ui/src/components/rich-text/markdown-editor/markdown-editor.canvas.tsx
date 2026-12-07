@@ -186,7 +186,15 @@ const meta: CanvasMeta<typeof MarkdownEditor> = {
   component: MarkdownEditor,
   decorators: [
     (Story) => (
-      <ScrollArea height="520px" bg="bg" borderWidth="1px" borderColor="border.subtle">
+      <ScrollArea
+        style={{
+          height: "520px",
+          backgroundColor: "var(--ui-background)",
+          borderStyle: "solid",
+          borderWidth: "1px",
+          borderColor: "var(--pstdio-border-subtle)",
+        }}
+      >
         <Story />
       </ScrollArea>
     ),

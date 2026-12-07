@@ -41,7 +41,10 @@ export const DisplayMenuSelect = (props: DisplayMenuSelectProps) => {
       </Menu.Trigger>
       <Menu.Positioner>
         <Menu.Content overflow="hidden" overflowY="hidden">
-          <ScrollArea maxH="var(--available-height)" minH="0" viewportProps={{ overscrollBehavior: "contain" }}>
+          <ScrollArea
+            viewportProps={{ style: { overscrollBehavior: "contain" } }}
+            style={{ maxHeight: "var(--available-height)", minHeight: 0 }}
+          >
             {props.options.map((option, index) => (
               <Fragment key={option.value}>
                 {hasNoneFirst && index === 1 ? <Menu.Separator /> : null}

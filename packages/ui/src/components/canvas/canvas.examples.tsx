@@ -149,7 +149,7 @@ export const FreeformCanvasExample = (props: FreeformCanvasExampleProps) => {
           borderRadius="xs"
           data-canvas-control
         >
-          <ScrollArea h="full" aria-label="Scrollable preview">
+          <ScrollArea aria-label="Scrollable preview" style={{ height: "100%" }}>
             <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-xl)", gap: "var(--pstdio-space-xl)" }}>
               {Array.from({ length: 20 }, (_, index) => (
                 <Text key={index} textStyle="paragraph/S/regular">

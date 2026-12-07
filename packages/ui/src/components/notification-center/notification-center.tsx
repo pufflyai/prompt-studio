@@ -252,7 +252,7 @@ export const NotificationCenter = (props: NotificationCenterProps) => {
       bodyBefore={bodyBefore}
       footerStart={footerStart}
       footerEnd={footerEnd}
-      scrollAreaProps={{ maxH: "24rem", showHorizontalScrollbar: false }}
+      scrollAreaProps={{ style: { maxHeight: "24rem" }, showHorizontalScrollbar: false }}
       onSearchChange={updateQuery}
       onSearchKeyDown={handleKeyDown}
     >

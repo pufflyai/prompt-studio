@@ -89,13 +89,12 @@ export const Sidenav = (props: SidenavProps) => {
       <SidenavHeader>{header}</SidenavHeader>
 
       <ScrollArea
-        flex="1"
-        mt="lg"
         viewportRef={viewportRef}
-        viewportProps={{ display: "block", style: { overflowX: "hidden" } }}
+        viewportProps={{ style: { display: "block", overflowX: "hidden" } }}
         contentProps={{
           style: { minWidth: "100%", width: "100%", minHeight: "100%", display: "flex", flexDirection: "column" },
         }}
+        style={{ flex: 1, marginBlockStart: "var(--pstdio-space-lg)" }}
       >
         <div style={{ width: "100%", minWidth: 0, flex: "1 0 auto", display: "flex", flexDirection: "column" }}>
           {sections.length === 0 ? (

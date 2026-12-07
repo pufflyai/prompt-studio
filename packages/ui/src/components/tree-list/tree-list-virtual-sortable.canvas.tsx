@@ -21,7 +21,7 @@ const VirtualSortableTree = () => {
   return (
     <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 80)", gap: "var(--pstdio-space-lg)" }}>
       <p>Opened: {lastOpened}</p>
-      <ScrollArea height="96" viewportRef={scrollRef}>
+      <ScrollArea viewportRef={scrollRef} style={{ height: "24rem" }}>
         <TreeList
           virtualize
           draggable
@@ -61,7 +61,7 @@ const VirtualSections = () => {
   const [ids, setIds] = useState(["Files", "Sessions"]);
   return (
     <div style={{ width: "calc(var(--ui-spacing) * 80)" }}>
-      <ScrollArea height="64" viewportRef={scrollRef}>
+      <ScrollArea viewportRef={scrollRef} style={{ height: "16rem" }}>
         <TreeList
           virtualize
           draggable
@@ -83,7 +83,7 @@ const VirtualGroups = () => {
   const [orders, setOrders] = useState<Record<string, string[]>>({ navigation: ["search"], research: [] });
   return (
     <div style={{ width: "calc(var(--ui-spacing) * 80)" }}>
-      <ScrollArea height="64" viewportRef={scrollRef}>
+      <ScrollArea viewportRef={scrollRef} style={{ height: "16rem" }}>
         <TreeList
           virtualize
           draggable

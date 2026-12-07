@@ -168,7 +168,7 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
           {t("list.createProject")}
         </SdkButton>
       }
-      scrollAreaProps={{ maxH: "24rem", viewportProps: { overscrollBehavior: "contain" }, p: "0", gap: "0" }}
+      scrollAreaProps={{ style: { maxHeight: "24rem" }, viewportProps: { style: { overscrollBehavior: "contain" } } }}
       onSearchChange={setSearchTerm}
     >
       {(catalog.teamAccounts.length > 0 || selectedTeamId !== undefined) && (

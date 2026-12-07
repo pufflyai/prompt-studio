@@ -3,7 +3,7 @@ import { TreeList } from "./tree-list";
 
 export default { title: "UI V1/Design system/Components/Data display/Tree list/Fixed resource groups" };
 export const ResourceGroups = () => (
-  <ScrollArea h="md">
+  <ScrollArea style={{ height: "28rem" }}>
     <TreeList
       sectionGap="4"
       expandedSectionIds={["workspaces"]}

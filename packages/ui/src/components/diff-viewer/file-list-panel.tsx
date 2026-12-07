@@ -131,12 +131,9 @@ export const FileListPanel = (props: FileListPanelProps) => {
         </InputGroup>
       </Header>
       <ScrollArea
-        flex="1"
-        minH="0"
-        minW="0"
-        bg="bg"
         viewportRef={scrollRef}
         viewportProps={{ style: { overflowX: "hidden" } }}
+        style={{ flex: 1, minHeight: 0, minWidth: 0, backgroundColor: "var(--ui-background)" }}
       >
         {paths.length > 0 ? (
           <TreeList

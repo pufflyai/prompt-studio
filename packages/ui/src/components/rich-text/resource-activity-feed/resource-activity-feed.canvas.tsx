@@ -105,7 +105,10 @@ const wideItems: ResourceActivityFeedItem[] = [
 ];
 // Each frame sets the width the feed gets inside a scrolling page.
 const feedFrame = (width: string) => (args: ComponentProps<typeof ResourceActivityFeed>) => (
-  <ScrollArea height="100vh" background="bg" color="fg" contentProps={{ padding: { base: "md", md: "xl" } }}>
+  <ScrollArea
+    contentProps={{ style: { padding: "clamp(var(--pstdio-space-md), 3vw, var(--pstdio-space-xl))" } }}
+    style={{ height: "100vh", backgroundColor: "var(--ui-background)", color: "var(--ui-foreground)" }}
+  >
     <Box width="full" maxWidth={width} marginX="auto">
       <ResourceActivityFeed {...args} />
     </Box>

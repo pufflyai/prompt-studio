@@ -131,12 +131,15 @@ export const Basic: Story = {
   id: "patterns-chat-rich-message--basic",
   render: (args) => (
     <ScrollArea
-      maxH="36rem"
-      borderWidth="1px"
-      borderColor="border.subtle"
-      borderRadius="md"
-      bg="bg"
-      contentProps={{ p: "md" }}
+      contentProps={{ style: { padding: "var(--pstdio-space-md)" } }}
+      style={{
+        maxHeight: "36rem",
+        borderStyle: "solid",
+        borderWidth: "1px",
+        borderColor: "var(--pstdio-border-subtle)",
+        borderRadius: "var(--pstdio-radius-md, 0.75rem)",
+        backgroundColor: "var(--ui-background)",
+      }}
     >
       <RichMessage {...args} />
     </ScrollArea>

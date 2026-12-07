@@ -284,7 +284,7 @@ export const KanbanRendererCreateDialog = (props: KanbanRendererCreateDialogProp
               />
             </Dialog.CloseTrigger>
           </Dialog.Header>
-          <ScrollArea flex="1" minH="0" height="auto">
+          <ScrollArea style={{ flex: 1, minHeight: 0, height: "auto" }}>
             <Dialog.Body>
               <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
                 {config.fields.map((field) => (

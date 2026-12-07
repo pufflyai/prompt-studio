@@ -1,0 +1,66 @@
+.pstdio-scroll-area[data-slot="scroll-area"] {
+  --pstdio-scroll-thumb-size: 0.125rem;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+.pstdio-scroll-area[data-slot="scroll-area"][hidden] {
+  display: none;
+}
+
+.pstdio-scroll-area[data-size="sm"] {
+  --pstdio-scroll-thumb-size: 0.375rem;
+}
+
+.pstdio-scroll-area[data-size="md"] {
+  --pstdio-scroll-thumb-size: 0.5rem;
+}
+
+.pstdio-scroll-area[data-size="lg"] {
+  --pstdio-scroll-thumb-size: 0.75rem;
+}
+
+.pstdio-scroll-area > [data-slot="scroll-area-viewport"] {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  scrollbar-width: none;
+}
+
+.pstdio-scroll-area > [data-slot="scroll-area-viewport"] > [data-slot="scroll-area-content"] {
+  flex: none;
+  min-width: 0;
+  padding: 0;
+}
+
+.pstdio-scroll-area > [data-slot="scroll-area-scrollbar"] {
+  z-index: 2;
+  padding: 0.1875rem;
+}
+
+.pstdio-scroll-area > [data-slot="scroll-area-scrollbar"][data-orientation="vertical"] {
+  inline-size: calc(var(--pstdio-scroll-thumb-size) + 0.375rem);
+}
+
+.pstdio-scroll-area > [data-slot="scroll-area-scrollbar"][data-orientation="horizontal"] {
+  block-size: calc(var(--pstdio-scroll-thumb-size) + 0.375rem);
+}
+
+.pstdio-scroll-area > [data-slot="scroll-area-scrollbar"] > [data-slot="scroll-area-thumb"] {
+  background: var(--pstdio-scrollbar-thumb, var(--ui-border));
+}
+
+.pstdio-scroll-area
+  > [data-slot="scroll-area-scrollbar"]:is(:hover, [data-dragging])
+  > [data-slot="scroll-area-thumb"] {
+  background: var(--pstdio-scrollbar-thumb-hover, var(--ui-muted-foreground));
+}

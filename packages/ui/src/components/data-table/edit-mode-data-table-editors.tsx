@@ -174,11 +174,9 @@ export const EditModeCellEditor = (props: EditModeCellEditorProps) => {
           >
             <ScrollArea
               data-table-cell-editor-body
-              width="100%"
-              minHeight="10"
-              maxHeight="48"
-              contentProps={{ minHeight: "10" }}
-              viewportProps={{ maxHeight: "48", overscrollBehavior: "contain" }}
+              contentProps={{ style: { minHeight: "2.5rem" } }}
+              viewportProps={{ style: { maxHeight: "12rem", overscrollBehavior: "contain" } }}
+              style={{ width: "100%", minHeight: "2.5rem", maxHeight: "12rem" }}
             >
               {customEditor ?? (
                 <EditModeTextSurface

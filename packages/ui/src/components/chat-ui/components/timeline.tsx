@@ -105,13 +105,16 @@ export type Block =
 function CodeBlock({ code, language }: { code: string; language?: string }) {
   return (
     <ScrollArea
-      background="bg.code"
-      color="fg.muted"
-      borderWidth="1px"
-      borderColor="border.subtle"
-      borderRadius="md"
       showHorizontalScrollbar
       showVerticalScrollbar={false}
+      style={{
+        backgroundColor: "var(--pstdio-code-block-background, var(--ui-muted))",
+        color: "var(--ui-muted-foreground)",
+        borderStyle: "solid",
+        borderWidth: "1px",
+        borderColor: "var(--pstdio-border-subtle)",
+        borderRadius: "var(--pstdio-radius-md, 0.75rem)",
+      }}
     >
       <Box
         as="pre"

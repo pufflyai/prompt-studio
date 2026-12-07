@@ -16,7 +16,7 @@ const MeasuredRowsStory = () => {
   return (
     <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 80)", gap: "var(--pstdio-space-lg)" }}>
       <Button onClick={() => setCount(100)}>Add sessions</Button>
-      <ScrollArea height="64" viewportRef={scrollRef}>
+      <ScrollArea viewportRef={scrollRef} style={{ height: "16rem" }}>
         <TreeList
           virtualize
           scrollRef={scrollRef}
@@ -51,7 +51,7 @@ const HiddenRowsStory = () => {
     <div className="pstdio-stack" style={{ width: "calc(var(--ui-spacing) * 80)", gap: "var(--pstdio-space-lg)" }}>
       <Button onClick={() => setHidden((value) => !value)}>{hidden ? "Show list" : "Hide list"}</Button>
       <div style={{ display: hidden ? "none" : "block" }}>
-        <ScrollArea height="96" viewportRef={scrollRef}>
+        <ScrollArea viewportRef={scrollRef} style={{ height: "24rem" }}>
           <TreeList
             virtualize
             scrollRef={scrollRef}

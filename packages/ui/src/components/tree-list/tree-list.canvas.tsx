@@ -503,14 +503,12 @@ const BackgroundContextMenuInScrollAreaStory = () => {
       style={{ flexDirection: "column", height: "20rem", maxWidth: "20rem", borderWidth: "1px", borderStyle: "solid" }}
     >
       <ScrollArea
-        flex="1"
-        minH="0"
-        w="full"
         viewportRef={scrollRef}
-        viewportProps={{ display: "block", style: { overflowX: "hidden" } }}
+        viewportProps={{ style: { display: "block", overflowX: "hidden" } }}
         contentProps={{
           style: { minWidth: "100%", width: "100%", minHeight: "100%", display: "flex", flexDirection: "column" },
         }}
+        style={{ flex: 1, minHeight: 0, width: "100%" }}
       >
         <div style={{ width: "100%", minWidth: 0, flex: "1 0 auto", display: "flex", flexDirection: "column" }}>
           <TreeList

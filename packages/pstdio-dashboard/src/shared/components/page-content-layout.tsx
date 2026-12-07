@@ -17,7 +17,11 @@ export const PageContentLayout = (props: PageContentLayoutProps) => {
       style={{ gap: 0, height: "100%", minHeight: 0, overflow: "hidden", contain: "size" }}
     >
       <div style={{ flexShrink: "0" }}>{header}</div>
-      <ScrollArea flex="1" minH="0" contentProps={{ paddingBottom: "lg" }} data-testid="page-body-scroll">
+      <ScrollArea
+        contentProps={{ style: { paddingBottom: "var(--pstdio-space-lg)" } }}
+        data-testid="page-body-scroll"
+        style={{ flex: 1, minHeight: 0 }}
+      >
         {children}
       </ScrollArea>
     </div>

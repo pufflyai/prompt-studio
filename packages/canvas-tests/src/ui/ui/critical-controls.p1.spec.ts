@@ -127,7 +127,7 @@ test("keyboard navigation keeps menu choices in their nested scroll viewport", a
   await expect
     .poll(() =>
       last.evaluate((row) => {
-        const viewport = row.closest('[data-scope="scroll-area"][data-part="viewport"]')!;
+        const viewport = row.closest('[data-slot="scroll-area-viewport"]')!;
         const bounds = viewport.getBoundingClientRect();
         const item = row.getBoundingClientRect();
         return item.top >= bounds.top && item.bottom <= bounds.bottom;
@@ -143,7 +143,7 @@ test("keyboard navigation keeps menu choices in their nested scroll viewport", a
   await expect
     .poll(() =>
       first.evaluate((row) => {
-        const viewport = row.closest('[data-scope="scroll-area"][data-part="viewport"]')!;
+        const viewport = row.closest('[data-slot="scroll-area-viewport"]')!;
         return row.getBoundingClientRect().top >= viewport.getBoundingClientRect().top;
       }),
     )

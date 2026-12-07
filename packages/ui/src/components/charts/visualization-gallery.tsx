@@ -45,7 +45,7 @@ export function VisualizationGallery() {
       <Text p="md" textStyle="heading/S/medium">
         Visualizations
       </Text>
-      <ScrollArea flex="1" minH="0">
+      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
         <Stack p="md" gap="md" minW="4xl">
           <SimpleGrid columns={2} gap="md">
             <Example title="Columns">

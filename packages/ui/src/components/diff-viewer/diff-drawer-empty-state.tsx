@@ -6,7 +6,17 @@ export const DiffDrawerEmptyState = () => (
     className="pstdio-stack"
     style={{ height: "100%", minHeight: 0, gap: 0, backgroundColor: "var(--ui-background)" }}
   >
-    <ScrollArea flex="1" minH="0" contentProps={{ p: "xs", spaceY: "xs" }}>
+    <ScrollArea
+      contentProps={{
+        style: {
+          padding: "var(--pstdio-space-xs)",
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--pstdio-space-xs)",
+        },
+      }}
+      style={{ flex: 1, minHeight: 0 }}
+    >
       <EmptyState
         title="No changes detected"
         description="Make some changes to see the diff here."

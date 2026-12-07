@@ -58,7 +58,7 @@ export const SearchModalContent = (props: SearchModalContentProps) => {
   } = props;
   const hasFooterStart = hasContent(footerStart);
   const hasFooterEnd = hasContent(footerEnd);
-  const { maxH = "24rem", showHorizontalScrollbar = false, ...restScrollAreaProps } = scrollAreaProps ?? {};
+  const { style, showHorizontalScrollbar = false, ...restScrollAreaProps } = scrollAreaProps ?? {};
 
   const closeButton = (
     <Button aria-label={closeButtonLabel} data-variant="ghost" data-size="sm" onClick={onClose}>
@@ -93,7 +93,15 @@ export const SearchModalContent = (props: SearchModalContentProps) => {
       )}
       <div className="search-modal-body">
         {bodyBefore}
-        <ScrollArea maxH={maxH} showHorizontalScrollbar={showHorizontalScrollbar} {...restScrollAreaProps}>
+        <ScrollArea
+          showHorizontalScrollbar={showHorizontalScrollbar}
+          {...restScrollAreaProps}
+          style={
+            typeof style === "function"
+              ? (state) => ({ maxHeight: "24rem", ...style(state) })
+              : { maxHeight: "24rem", ...style }
+          }
+        >
           {children}
         </ScrollArea>
       </div>

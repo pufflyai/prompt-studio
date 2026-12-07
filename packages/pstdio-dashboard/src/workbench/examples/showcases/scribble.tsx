@@ -41,7 +41,7 @@ const DocumentCanvas = (props: DocumentCanvasProps) => {
   if (!doc) return null;
   const favorite = state.favoriteIds.includes(doc.id);
   return (
-    <ScrollArea h="full" bg="bg">
+    <ScrollArea style={{ height: "100%", backgroundColor: "var(--ui-background)" }}>
       <div className="dashboard-stack scribble-document">
         <div
           style={{ display: "flex", alignItems: "start", gap: "var(--ui-spacing)", justifyContent: "space-between" }}

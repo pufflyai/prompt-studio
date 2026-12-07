@@ -128,13 +128,11 @@ export const WorkbenchStatusBarItems = (props: {
       }}
     >
       <ScrollArea
-        flex="1"
-        minW="0"
-        h="full"
         viewportRef={layout.viewport}
         showVerticalScrollbar={false}
         showHorizontalScrollbar
-        contentProps={{ h: "full" }}
+        contentProps={{ style: { height: "100%" } }}
+        style={{ flex: 1, minWidth: 0, height: "100%" }}
       >
         <div
           ref={layout.root}

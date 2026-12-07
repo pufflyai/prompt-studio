@@ -11,7 +11,17 @@ export const SnippetEditor = (props: { snippet: DemoSnippet }) => {
   const [body, setBody] = useState(snippet.body);
 
   return (
-    <ScrollArea h="full" minH="0" contentProps={{ p: "lg", display: "flex", flexDirection: "column", gap: "md" }}>
+    <ScrollArea
+      contentProps={{
+        style: {
+          padding: "var(--pstdio-space-lg)",
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--pstdio-space-md)",
+        },
+      }}
+      style={{ height: "100%", minHeight: 0 }}
+    >
       <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-md)" }}>
         <div className="dashboard-row" style={{ gap: "var(--pstdio-space-lg)" }}>
           <p className="dashboard-label-heading" style={{ fontWeight: 600 }}>

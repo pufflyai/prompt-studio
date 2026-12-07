@@ -64,7 +64,7 @@ test("Session menus share resource actions and switch through the full history",
   const options = picker.getByRole("option");
   await expect.poll(() => options.count()).toBeGreaterThan(0);
   expect(await options.count()).toBeLessThan(titles.length);
-  const viewport = picker.locator('[data-scope="scroll-area"][data-part="viewport"]');
+  const viewport = picker.locator('[data-slot="scroll-area-viewport"]');
   await viewport.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });

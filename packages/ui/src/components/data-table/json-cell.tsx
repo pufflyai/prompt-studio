@@ -73,7 +73,7 @@ export const JsonCell = (props: JsonCellProps) => {
       <Portal>
         <Popover.Positioner>
           <Popover.Content width="min(380px, calc(100vw - 32px))" padding="0" background="bg" overflow="hidden">
-            <ScrollArea maxH="360px" viewportProps={{ overscrollBehavior: "contain" }}>
+            <ScrollArea viewportProps={{ style: { overscrollBehavior: "contain" } }} style={{ maxHeight: "360px" }}>
               <FriendlyJsonDisplay value={value} />
             </ScrollArea>
           </Popover.Content>
