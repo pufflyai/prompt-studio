@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import { AvailableExtensionDetail } from "./available-extension-detail";
@@ -22,21 +21,19 @@ test("available Git extensions show source contributions when catalog and manife
     diagnostics: [],
   };
   const markup = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <AvailableExtensionDetail
-        extension={{
-          installName: "tool",
-          extensionId: "catalog.tool",
-          displayName: "Catalog tool",
-          description: "A Git extension",
-          installed: false,
-          origin: { kind: "git", url: "https://example.com/tools.git", ref: "main", path: "tool" },
-        }}
-        metadata={metadata}
-        loadingContributions={false}
-        onInstall={() => {}}
-      />
-    </ChakraProvider>,
+    <AvailableExtensionDetail
+      extension={{
+        installName: "tool",
+        extensionId: "catalog.tool",
+        displayName: "Catalog tool",
+        description: "A Git extension",
+        installed: false,
+        origin: { kind: "git", url: "https://example.com/tools.git", ref: "main", path: "tool" },
+      }}
+      metadata={metadata}
+      loadingContributions={false}
+      onInstall={() => {}}
+    />,
   );
   expect(markup).toContain("catalog.tool");
   expect(markup).toContain("Run source tool");

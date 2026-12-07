@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import { createWebviewClient } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type PlanClient, RelationshipWindow, RequestWindowControls, usePlanActions } from "planner/testing";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createRetainedExtensionQueryFixture } from "./retained-extension-query.fixture";
@@ -46,7 +46,7 @@ test("an unloaded dependency exposes a failed selection and can retry the same t
       client,
       plan: undefined,
       sections: [],
-      tracks: { list: [], indexOf: () => 0 },
+      tracks: { list: [], indexOf: () => 0, grouped: false },
       toggle: () => {},
       moveTicket: () => {},
       onReview: () => {},
@@ -77,7 +77,7 @@ test("request paging keeps Previous after answering the only request on a later 
   try {
     await act(async () => {
       tree = create(
-        <ChakraProvider value={psTheme}>
+        <ChakraProvider value={defaultSystem}>
           <RequestWindowControls
             offset={25}
             move={(offset) => moves.push(offset)}
@@ -88,7 +88,7 @@ test("request paging keeps Previous after answering the only request on a later 
     });
     const previous = tree!.root.findAllByType("button").find((button) => button.children.includes("Previous"));
     expect(previous).toBeDefined();
-    await act(async () => previous!.props.onClick());
+    await act(async () => previous!.props.onClick({ nativeEvent: new Event("click") }));
     expect(moves).toEqual([0]);
   } finally {
     await act(async () => tree?.unmount());
@@ -113,14 +113,14 @@ test("relationship paging returns from an emptied later page", async () => {
   try {
     await act(async () => {
       tree = create(
-        <ChakraProvider value={psTheme}>
+        <ChakraProvider value={defaultSystem}>
           <RelationshipWindow client={client} ticketId="one" direction="dependsOn" onSelect={() => {}} />
         </ChakraProvider>,
       );
     });
-    await act(async () => button("Next")!.props.onClick());
+    await act(async () => button("Next")!.props.onClick({ nativeEvent: new Event("click") }));
     expect(button("Previous")).toBeDefined();
-    await act(async () => button("Previous")!.props.onClick());
+    await act(async () => button("Previous")!.props.onClick({ nativeEvent: new Event("click") }));
     expect(offsets.slice(0, 2)).toEqual([0, 25]);
     expect(button("Next")).toBeDefined();
   } finally {

@@ -1,6 +1,5 @@
 import "./ui-foundation.css";
 
-export { ChakraProvider } from "@chakra-ui/react";
 // Feature modules (light, reused). Heavy features live behind their own subpaths.
 export type {
   ActivityActor,
@@ -104,7 +103,6 @@ export { TreeRowTags, type TreeRowTagsProps } from "@/components/tree-list/tree-
 export type { MonacoThemeData, VsCodeColorTheme } from "@/theme/custom";
 export { createMonacoThemeFromVsCodeTheme, createThemePreferenceFromVsCodeTheme } from "@/theme/custom";
 export { floatingPanelGeometry } from "@/theme/primitives/floating-panel";
-export { default as psTheme } from "@/theme/theme";
 export {
   applyFileIconThemePreference,
   defaultFileIconThemePreferences,
@@ -151,7 +149,6 @@ export {
   type SettingsPageProps,
 } from "./components/settings/settings-page";
 export { HostStorageScope } from "./utils/host-storage";
-export { ScopedDialog, ScopedMenu, ScopedPopover, useScopedMenu } from "./utils/scoped-overlays";
 export {
   Portal,
   UiScopeActivity,

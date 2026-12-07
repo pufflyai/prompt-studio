@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
 import type { CollectionPage, CollectionPageRequest, ViewFilterGroup } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import type { AttributeDescriptor, KanbanRendererProps } from "@pstdio/ui/kanban-renderer";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers } from "../../model";
@@ -84,14 +83,12 @@ test.each([
   };
   await act(async () => {
     tree = create(
-      <ChakraProvider value={psTheme}>
-        <WorkbenchKanbanView
-          workbench={core}
-          contribution={contribution}
-          placement={{ instanceId: "tasks", panelId: "tasks", closable: false }}
-          Renderer={Renderer}
-        />
-      </ChakraProvider>,
+      <WorkbenchKanbanView
+        workbench={core}
+        contribution={contribution}
+        placement={{ instanceId: "tasks", panelId: "tasks", closable: false }}
+        Renderer={Renderer}
+      />,
     );
   });
   expect(requests).toHaveLength(1);

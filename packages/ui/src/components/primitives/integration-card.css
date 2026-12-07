@@ -1,0 +1,34 @@
+.pstdio-integration-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--ui-muted-foreground);
+  font-size: 1.25rem;
+}
+
+.pstdio-integration-icon > svg {
+  inline-size: 1em;
+  block-size: 1em;
+}
+
+.pstdio-integration-name {
+  font-size: var(--pstdio-font-small);
+  font-weight: 600;
+}
+
+.pstdio-integration-badge[data-slot="badge"] {
+  background: transparent;
+  border: var(--pstdio-border-width) solid var(--ui-border);
+}
+
+.pstdio-integration-description {
+  margin: 0;
+  color: var(--ui-muted-foreground);
+}
+
+.pstdio-integration-action {
+  flex: none;
+}
+
+.pstdio-integration-action > svg {
+  color: var(--pstdio-fg-success);
+}

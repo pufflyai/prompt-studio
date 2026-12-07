@@ -1,9 +1,9 @@
 // Put Planner review requests first in the overview, open requests before answered ones.
-import { Stack, Text } from "@chakra-ui/react";
 import { useRef } from "react";
 import type { PlanRow } from "../contracts";
 import { RequestCarousel } from "./request-carousel";
 import { RequestForm, type RequestHandlers } from "./request-form";
+import "./planner-timeline.css";
 
 interface RequestsPanelProps extends RequestHandlers {
   row: Pick<PlanRow, "requests" | "requestErrors">;
@@ -20,19 +20,15 @@ export function RequestsPanel(props: RequestsPanelProps) {
   };
   const requests = [...row.requests].sort((a, b) => Number(a.state !== "open") - Number(b.state !== "open"));
   return (
-    <Stack gap="sm" ref={panel} tabIndex={-1}>
-      {heading ? (
-        <Text textStyle="label/S/medium" color="fg.muted">
-          NEEDS ATTENTION
-        </Text>
-      ) : null}
+    <div className="pstdio-stack" ref={panel} tabIndex={-1}>
+      {heading ? <span className="planner-timeline-muted-label">NEEDS ATTENTION</span> : null}
       {row.requestErrors.map((error) => (
-        <Text key={error} role="alert" color="fg.error">
+        <p key={error} role="alert" className="planner-timeline-error">
           {error}
           {
             " Restore the request and its answer from a known-good backup with help from your project maintainer, then reopen this ticket. Work stays paused until the record is readable."
           }
-        </Text>
+        </p>
       ))}
       {/* A saved outcome starts a fresh draft; other ticket refreshes preserve edits. */}
       {requests.some(({ state }) => state === "open") ? (
@@ -55,10 +51,8 @@ export function RequestsPanel(props: RequestsPanelProps) {
           ))}
       {(!row.requests.length || (pendingOnly && !requests.some(({ state }) => state === "open"))) &&
       !row.requestErrors.length ? (
-        <Text textStyle="label/S/regular" color="fg.muted">
-          Nothing needs attention.
-        </Text>
+        <span className="planner-timeline-muted-label">Nothing needs attention.</span>
       ) : null}
-    </Stack>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
+import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import { AutoBuildDialogContent } from "planner/testing";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
@@ -38,7 +38,7 @@ test.each(
   try {
     await act(async () => {
       tree = create(
-        <ChakraProvider value={psTheme}>
+        <ChakraProvider value={defaultSystem}>
           <AutoBuildDialogContent
             enabled
             supervisor={supervisor}

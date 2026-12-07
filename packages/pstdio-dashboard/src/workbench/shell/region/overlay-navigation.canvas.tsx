@@ -1,8 +1,9 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { ScopedPopover as Popover, Portal, Tooltip, UiScopeActivity } from "@pstdio/ui";
+import { Tooltip, UiScopeActivity, useScopedPopover } from "@pstdio/ui";
 import { KanbanRenderer } from "@pstdio/ui/kanban-renderer";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Input as SdkInput } from "@ui-sdk/react/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { Activity, useState } from "react";
 import { createWorkbench, type WorkbenchCore } from "../../model";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
@@ -10,9 +11,20 @@ import { Workbench } from "../workbench/workbench";
 
 const pageRef = (id: string) => ({ kind: "page", extensionId: "preview", id }) as const;
 
+const Options = (props: { label: string; navigate: () => void }) => {
+  const { popover, contentRef } = useScopedPopover();
+  return (
+    <Popover {...popover}>
+      <PopoverTrigger render={<SdkButton />}>{props.label}</PopoverTrigger>
+      <PopoverContent ref={contentRef} aria-label={props.label}>
+        <SdkButton onClick={props.navigate}>Navigate from options</SdkButton>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
 const OverlayControls = (props: { workbench: WorkbenchCore; label: string; destination: string }) => {
   const { workbench, label, destination } = props;
-  const [open, setOpen] = useState(false);
   const navigate = () => void workbench.navigation.openTarget({ kind: "page", page: pageRef(destination) });
   return (
     <div
@@ -20,27 +32,8 @@ const OverlayControls = (props: { workbench: WorkbenchCore; label: string; desti
       style={{ gap: "var(--ui-spacing)", padding: "var(--pstdio-space-xl)", alignItems: "start" }}
     >
       <SdkInput aria-label={`${label} draft`} />
-      {[false, true].map((controlled) => (
-        <Popover.Root
-          key={String(controlled)}
-          {...(controlled ? { open, onOpenChange: (details: { open: boolean }) => setOpen(details.open) } : {})}
-        >
-          <Popover.Trigger asChild>
-            <SdkButton>
-              {label} {controlled ? "controlled" : "uncontrolled"} options
-            </SdkButton>
-          </Popover.Trigger>
-          <Portal>
-            <Popover.Positioner>
-              <Popover.Content aria-label={`${label} ${controlled ? "controlled" : "uncontrolled"} options`}>
-                <Popover.Body>
-                  <SdkButton onClick={navigate}>Navigate from options</SdkButton>
-                </Popover.Body>
-              </Popover.Content>
-            </Popover.Positioner>
-          </Portal>
-        </Popover.Root>
-      ))}
+      <Options label={`${label} controlled options`} navigate={navigate} />
+      <Options label={`${label} uncontrolled options`} navigate={navigate} />
       <Tooltip content={`${label} help`}>
         <SdkButton
           onKeyDown={(event) => {

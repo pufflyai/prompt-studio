@@ -1,4 +1,4 @@
-import { Button, HStack, Stack } from "@chakra-ui/react";
+import { ProgressButton } from "@pstdio/ui";
 import { createWorkbench, type TreeViewSection } from "pstdio-dashboard/testing";
 import { WorkbenchThemeProvider, WorkbenchTreeView } from "pstdio-dashboard/testing/react";
 import { type ComponentType, useEffect, useState } from "react";
@@ -52,14 +52,14 @@ const History = () => {
   const [history] = useState(createHistory);
   useEffect(() => () => history.dispose(), [history]);
   return (
-    <Stack h="96" w="80" gap="xs">
-      <HStack flexShrink="0">
-        <Button onClick={() => history.accept()}>Accept history</Button>
-        <Button onClick={() => history.finish()}>Finish page</Button>
-        <Button onClick={() => history.toggle()}>Toggle account</Button>
-      </HStack>
+    <div className="pstdio-stack" style={{ height: "24rem", width: "20rem", gap: "var(--pstdio-space-xs)" }}>
+      <div className="pstdio-row" style={{ flexShrink: 0 }}>
+        <ProgressButton onClick={() => history.accept()}>Accept history</ProgressButton>
+        <ProgressButton onClick={() => history.finish()}>Finish page</ProgressButton>
+        <ProgressButton onClick={() => history.toggle()}>Toggle account</ProgressButton>
+      </div>
       <WorkbenchTreeView workbench={history.workbench} treeViewId="compiled-history" />
-    </Stack>
+    </div>
   );
 };
 

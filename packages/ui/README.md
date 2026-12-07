@@ -3,7 +3,7 @@
 Shared React UI package for Prompt Studio apps. This package owns:
 
 - reusable components
-- design tokens and Chakra theme configuration
+- design tokens, theme preferences, and the Workbench theme contract
 - Canvas examples used as UI test cases
 
 ## Work with the live catalog
@@ -53,6 +53,8 @@ candidate UI package before updating an extension's published dependency pin.
 | Entry or component | Upgrade path |
 | --- | --- |
 | `@pstdio/ui/workbench` | Import the Workbench, panels, and layout hooks together so they share a React context. Load `@pstdio/ui/workbench.css` beside the SDK stylesheet. |
+| `ChakraProvider` and `psTheme` | Import `ThemePreferenceProvider` and `@pstdio/ui/style.css` for a themed React view. The standalone Workbench also accepts the documented `applyTheme` setup. `@pstdio/ui/theme` exports theme conversion helpers. |
+| `ScopedDialog`, `ScopedMenu`, `ScopedPopover`, and `useScopedMenu` | Use native UI SDK dialog, menu, and popover controls. Resolve the overlay destination with `useUiPortalContainer` when the host supplies `UiScopeRoot`. Use `ScopedDialogContent` for nested modal scope and `useScopedPopover` for retained views. |
 | `Header` and `ListRow` | Pass native attributes and `style` for custom layout. The existing compact variants and commonly used layout aliases still work. Use CSS color values or theme variables for custom colors. |
 | `TreeList` | Supply one CSS length or an existing named spacing value for `sectionGap` and `nodeGap`. Use a CSS variable whose value changes in media queries for responsive spacing. |
 | `ResourceContextMenu` and `ResourceActionMenu` | Supply the existing action definitions. `onSelect` runs during selection and `onClick` waits for closing focus restoration unless the action keeps the menu open. |
@@ -205,8 +207,8 @@ Use the themed TanStack components from `@pstdio/ui/charts`. See the [chart guid
 ## Dashboard renderer
 
 Import `DashboardRenderer`, `DashboardDefinition`, and `DashboardDataSource` from
-`@pstdio/ui/dashboard-renderer`. Render inside the usual `ChakraProvider` with
-`psTheme`, in a parent with a bounded height. The renderer fills that parent and
+`@pstdio/ui/dashboard-renderer`. Load the shared UI stylesheet and apply the host theme.
+Render in a parent with a bounded height. The renderer fills that parent and
 keeps its toolbar above the scrolling widgets.
 
 ```tsx
@@ -248,8 +250,8 @@ accessible label. To put a custom chart's heading and description in the widget
 editor, set them on the widget definition. Set `customWidgetDefaults` on a
 source to prefill those fields when adding a custom widget. The card scrolls
 when the component is taller than the widget.
-Use the shared `Portal` with `ScopedPopover`, `ScopedMenu`, or `ScopedDialog` from
-`@pstdio/ui` so an overlay closes when its widget is hidden during editing.
+Place SDK overlays in the widget’s `useUiPortalContainer()` destination. Use
+`useScopedPopover` to dismiss a popover when its owning widget is hidden.
 To make a custom chart's colors editable, pass a `content` callback and a
 `colorSettings` label with optional series keys. The callback receives the
 resolved CSS colors plus the edited title and description.

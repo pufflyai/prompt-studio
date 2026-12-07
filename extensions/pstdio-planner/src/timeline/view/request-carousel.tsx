@@ -1,7 +1,8 @@
-import { Button, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import type { ReviewRequestView } from "../../data/review-request-types";
 import { RequestForm, type RequestHandlers } from "./request-form";
+import "./planner-timeline.css";
 
 interface RequestCarouselProps extends RequestHandlers {
   requests: ReviewRequestView[];
@@ -30,16 +31,20 @@ export function RequestCarousel(props: RequestCarouselProps) {
           }}
         >
           <Button
-            size="xs"
-            variant="ghost"
+            data-size="xs"
+            data-variant="ghost"
             onClick={() => setSelectedId(pending[(index + pending.length - 1) % pending.length]!.id)}
           >
             Previous
           </Button>
-          <Text textStyle="label/S/regular" aria-live="polite">
+          <span aria-live="polite" className="planner-timeline-label">
             {index + 1} of {pending.length}
-          </Text>
-          <Button size="xs" variant="ghost" onClick={() => setSelectedId(pending[(index + 1) % pending.length]!.id)}>
+          </span>
+          <Button
+            data-size="xs"
+            data-variant="ghost"
+            onClick={() => setSelectedId(pending[(index + 1) % pending.length]!.id)}
+          >
             Next
           </Button>
         </div>

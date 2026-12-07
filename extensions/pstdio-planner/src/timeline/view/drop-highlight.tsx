@@ -1,7 +1,7 @@
 // Tint the destination row and column and fill the cell where the ticket will land. Surfaces mark the target; no outlines.
-import { Box } from "@chakra-ui/react";
 import type { dropRegion } from "./drop-region";
 import { gutterWidth } from "./graph-geometry";
+import "./planner-timeline.css";
 
 export function DropHighlight(props: { region: ReturnType<typeof dropRegion>; width: number; height: number }) {
   const { region, width, height } = props;
@@ -11,38 +11,25 @@ export function DropHighlight(props: { region: ReturnType<typeof dropRegion>; wi
 
   const { band, track, trackId } = region;
   return (
-    <Box position="absolute" inset="0" pointerEvents="none" zIndex="2" aria-hidden="true">
-      <Box
+    <div className="planner-drop-highlight" aria-hidden="true">
+      <div
         data-drop-milestone={band.deadlineId ?? "unassigned"}
-        position="absolute"
-        left={`${gutterWidth}px`}
-        top={`${band.top}px`}
-        w={`${width - gutterWidth}px`}
-        h={`${band.height}px`}
-        bg="bg.accent-subtle/50"
+        style={{ left: gutterWidth, top: band.top, width: width - gutterWidth, height: band.height }}
       />
       {track ? (
         <>
-          <Box
-            data-drop-track={trackId}
-            position="absolute"
-            left={`${track.x}px`}
-            top="0"
-            w={`${track.width}px`}
-            h={`${height}px`}
-            bg="bg.accent-subtle/50"
-          />
-          <Box
+          <div data-drop-track={trackId} style={{ left: track.x, top: 0, width: track.width, height }} />
+          <div
             data-drop-cell
-            position="absolute"
-            left={`${track.x}px`}
-            top={`${band.bodyTop}px`}
-            w={`${track.width}px`}
-            h={`${band.top + band.height - band.bodyTop}px`}
-            bg="bg.accent-subtle"
+            style={{
+              left: track.x,
+              top: band.bodyTop,
+              width: track.width,
+              height: band.top + band.height - band.bodyTop,
+            }}
           />
         </>
       ) : null}
-    </Box>
+    </div>
   );
 }

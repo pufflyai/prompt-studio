@@ -1,6 +1,8 @@
 import "@pstdio/ui/style.css";
+import { ChakraProvider } from "@chakra-ui/react";
 import type { CanvasPreview } from "@pstdio/canvas";
-import { ChakraProvider, psTheme, ThemePreferenceProvider } from "@pstdio/ui";
+import { psTheme } from "@pstdio/legacy-ui/theme";
+import { ThemePreferenceProvider } from "@pstdio/ui";
 
 export default {
   decorators: [

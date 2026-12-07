@@ -1,5 +1,4 @@
 // Compose milestone drop targets, ticket cards, and dependency edges inside the pannable graph.
-import { Box } from "@chakra-ui/react";
 import type { RefObject } from "react";
 import type { PlanRow } from "../contracts";
 import { type DropTarget, sameTarget } from "./drag";
@@ -134,10 +133,9 @@ export function GraphContent(
     new Set([props.selectedId, props.dragId, window.focusedId]),
   );
   return (
-    <Box
-      position="relative"
-      w={`${canvasWidth}px`}
-      h={`${canvasHeight}px`}
+    // biome-ignore lint/a11y/noStaticElementInteractions: The context menu targets the clicked timeline coordinates.
+    <div
+      style={{ position: "relative", width: canvasWidth, height: canvasHeight }}
       onContextMenu={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();
         const viewportLeft =
@@ -182,6 +180,6 @@ export function GraphContent(
       <DropHighlight region={region} width={canvasWidth} height={canvasHeight} />
       <GraphMilestones props={props} graph={graph} width={width} zoom={zoom} headerLeft={headerLeft} />
       <GraphTickets props={props} graph={graph} visibleRows={visibleRows} />
-    </Box>
+    </div>
   );
 }

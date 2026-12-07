@@ -1,5 +1,5 @@
-import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { ProgressButton } from "@pstdio/ui";
 import { useState } from "react";
 import { DesktopLifecycleView } from "./desktop-lifecycle-app";
 
@@ -7,10 +7,15 @@ const RecoveryActionFeedback = () => {
   const [current, setCurrent] = useState<ReturnType<typeof Promise.withResolvers<void>>>();
 
   return (
-    <Stack gap="md" minH="20rem">
-      <Button variant="outline" alignSelf="center" disabled={!current} onClick={() => current?.reject()}>
+    <div className="pstdio-stack" style={{ minHeight: "20rem" }}>
+      <ProgressButton
+        variant="outline"
+        style={{ alignSelf: "center" }}
+        disabled={!current}
+        onClick={() => current?.reject()}
+      >
         Fail pending retry
-      </Button>
+      </ProgressButton>
       <DesktopLifecycleView
         state={{
           kind: "recovery",
@@ -31,7 +36,7 @@ const RecoveryActionFeedback = () => {
           },
         }}
       />
-    </Stack>
+    </div>
   );
 };
 const meta = {

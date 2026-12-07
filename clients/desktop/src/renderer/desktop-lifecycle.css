@@ -1,0 +1,60 @@
+.desktop-lifecycle {
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100dvh;
+  overflow: hidden;
+  background: var(--ui-background);
+  color: var(--ui-foreground);
+  font: var(--ui-font-size) / var(--pstdio-leading-content) var(--pstdio-font-interface);
+}
+
+.desktop-lifecycle-body {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  justify-content: center;
+  padding: var(--pstdio-space-xl);
+}
+
+.desktop-lifecycle-body-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  max-inline-size: 42rem;
+  block-size: 100%;
+}
+
+.desktop-recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--pstdio-space-xs);
+}
+
+.desktop-recovery-error {
+  margin: 0;
+  color: var(--ui-destructive);
+}
+
+.desktop-lifecycle-closing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pstdio-space-lg);
+  text-align: center;
+}
+
+.desktop-lifecycle-closing h1 {
+  margin: 0;
+  font-family: var(--pstdio-font-interface);
+  font-size: 1.5rem;
+  font-weight: var(--pstdio-font-medium);
+  line-height: var(--pstdio-leading-tight);
+}
+
+.desktop-lifecycle-closing p {
+  margin: var(--pstdio-space-xs) 0 0;
+  color: var(--ui-muted-foreground);
+}

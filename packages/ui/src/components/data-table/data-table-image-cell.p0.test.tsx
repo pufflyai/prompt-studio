@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import type { DataTableRendererImageOptions } from "@pstdio/sdk/extensions";
 import { renderToStaticMarkup } from "react-dom/server";
-import { psTheme } from "@/theme";
+import psTheme from "@/theme/theme";
 import { DataTableImageCell } from "./data-table-image-cell";
 
 const markup = (value: unknown, renderer: DataTableRendererImageOptions = { type: "image" }) =>

@@ -1,11 +1,12 @@
 // Explain the free-form agent review and let a failed or completed run be relaunched while the gate is open.
-import { Button, Stack, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { isLiveSession } from "../../commands/auto-build-sessions";
 import type { PlanRow } from "../contracts";
 import { isDefiniteGateLaunchRefusal } from "./gate-launch-recovery";
 import { Instructions } from "./instructions";
 import type { PlanClient } from "./use-plan";
+import "./planner-timeline.css";
 
 export function GatePanel(props: { row: PlanRow; client: PlanClient }) {
   const { row, client } = props;
@@ -46,32 +47,28 @@ export function GatePanel(props: { row: PlanRow; client: PlanClient }) {
     }
   };
   return (
-    <Stack
-      gap="xs"
-      p="sm"
-      borderWidth="1px"
-      borderStyle="dashed"
-      borderColor="border.accent/40"
-      borderRadius="md"
-      bg="bg.subtle"
-    >
-      <Text textStyle="label/S/medium" color="fg.accent">
-        AGENT GATE
-      </Text>
-      <Text textStyle="label/S/regular" color="fg.muted">
+    <div className="pstdio-stack planner-timeline-detail planner-timeline-gate">
+      <span className="planner-timeline-gate-label">AGENT GATE</span>
+      <p className="planner-timeline-muted-label">
         The agent reviews dependencies and milestones, then updates the plan using these instructions.
-      </Text>
+      </p>
       <Instructions text={row.instructions} />
       {!row.done ? (
-        <Button size="sm" variant="outline" loading={launching} onClick={() => void launch()}>
+        <Button
+          data-size="sm"
+          data-variant="outline"
+          disabled={launching}
+          aria-busy={launching || undefined}
+          onClick={() => void launch()}
+        >
           {check ? "Check review launch" : reviewLabel}
         </Button>
       ) : null}
       {error ? (
-        <Text role="alert" color="fg.error">
+        <p role="alert" className="planner-timeline-error">
           {error}
-        </Text>
+        </p>
       ) : null}
-    </Stack>
+    </div>
   );
 }

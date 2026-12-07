@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { psTheme } from "@/theme";
+import psTheme from "@/theme/theme";
 import { ImageViewer, ImageViewerContent } from "./image-viewer";
 
 const markup = (node: ReactNode) => renderToStaticMarkup(<ChakraProvider value={psTheme}>{node}</ChakraProvider>);

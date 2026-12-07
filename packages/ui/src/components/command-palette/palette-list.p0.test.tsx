@@ -3,7 +3,7 @@ import { ChakraProvider } from "@chakra-ui/react";
 import { renderToString } from "react-dom/server";
 import type { PaletteEntry } from "@/components/command-palette/palette";
 import { PaletteList } from "@/components/command-palette/palette-list";
-import { psTheme } from "@/theme";
+import psTheme from "@/theme/theme";
 
 const entries: PaletteEntry[] = [
   {

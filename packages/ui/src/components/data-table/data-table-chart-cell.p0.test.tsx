@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { psTheme } from "@/theme";
+import psTheme from "@/theme/theme";
 import { DataTableChartCell } from "./data-table-chart-cell";
 import { chartGeometry } from "./data-table-chart-geometry";
 import { dataTableChartText } from "./data-table-chart-text";

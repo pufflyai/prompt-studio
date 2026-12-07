@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { act, create } from "react-test-renderer";
 import { ExtensionActionButton } from "./extension-action-button";
@@ -17,14 +16,12 @@ test("hiding a completed batch discards its result so it cannot reappear with la
   try {
     await act(async () => {
       renderer = create(
-        <ChakraProvider value={psTheme}>
-          <ExtensionUpgradeProgress
-            upgradeCount={0}
-            batch={actions.getSnapshot().batch}
-            onUpgrade={() => {}}
-            onDismiss={actions.dismissBatch}
-          />
-        </ChakraProvider>,
+        <ExtensionUpgradeProgress
+          upgradeCount={0}
+          batch={actions.getSnapshot().batch}
+          onUpgrade={() => {}}
+          onDismiss={actions.dismissBatch}
+        />,
       );
     });
     expect(actions.getSnapshot().batch).toBeUndefined();
@@ -36,13 +33,11 @@ test("hiding a completed batch discards its result so it cannot reappear with la
 
 test("running batch progress stays visible while its remaining updates are being changed", () => {
   const html = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <ExtensionUpgradeProgress
-        upgradeCount={0}
-        onUpgrade={() => {}}
-        batch={{ ids: ["one", "two"], completed: 1, failed: 0, reviewRequired: 0, running: true }}
-      />
-    </ChakraProvider>,
+    <ExtensionUpgradeProgress
+      upgradeCount={0}
+      onUpgrade={() => {}}
+      batch={{ ids: ["one", "two"], completed: 1, failed: 0, reviewRequired: 0, running: true }}
+    />,
   );
   expect(html).toContain('data-testid="extensions-upgrade-all"');
   expect(html).toContain('aria-busy="true"');
@@ -51,9 +46,7 @@ test("running batch progress stays visible while its remaining updates are being
 
 test("an active install shows its label and spinner without elapsed seconds", () => {
   const html = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <ExtensionActionButton action={{ status: "running", label: "Installing" }}>Install</ExtensionActionButton>
-    </ChakraProvider>,
+    <ExtensionActionButton action={{ status: "running", label: "Installing" }}>Install</ExtensionActionButton>,
   );
   expect(html).toContain('aria-busy="true"');
   expect(html).not.toContain('role="progressbar"');
@@ -62,16 +55,14 @@ test("an active install shows its label and spinner without elapsed seconds", ()
 
 test("failed batch feedback announces its status once and retains direct retry without elapsed seconds", () => {
   const html = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <ExtensionActionButton
-        action={{ status: "error", label: "Two failures", error: "Two failures" }}
-        onRetry={() => {}}
-        retryLabel="Retry all"
-        onDismiss={() => {}}
-      >
-        Upgrade all
-      </ExtensionActionButton>
-    </ChakraProvider>,
+    <ExtensionActionButton
+      action={{ status: "error", label: "Two failures", error: "Two failures" }}
+      onRetry={() => {}}
+      retryLabel="Retry all"
+      onDismiss={() => {}}
+    >
+      Upgrade all
+    </ExtensionActionButton>,
   );
   const visible = html.replace(/<style[^>]*>.*?<\/style>/gs, "").replace(/<[^>]+>/g, "");
   expect(visible.match(/Two failures/g)).toHaveLength(1);
@@ -81,15 +72,13 @@ test("failed batch feedback announces its status once and retains direct retry w
 
 test("unconfirmed installation stays disabled and exposes dismissal without a retry action", () => {
   const html = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <ExtensionActionButton
-        action={{ status: "error", label: "Outcome unconfirmed", retryable: false }}
-        onRetry={() => {}}
-        onDismiss={() => {}}
-      >
-        Install
-      </ExtensionActionButton>
-    </ChakraProvider>,
+    <ExtensionActionButton
+      action={{ status: "error", label: "Outcome unconfirmed", retryable: false }}
+      onRetry={() => {}}
+      onDismiss={() => {}}
+    >
+      Install
+    </ExtensionActionButton>,
   );
   expect(html).toContain('aria-label="Outcome unconfirmed"');
   expect(html).toContain('disabled=""');

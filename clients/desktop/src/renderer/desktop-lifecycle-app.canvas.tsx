@@ -1,4 +1,3 @@
-import { Flex } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { DesktopLifecycleView } from "./desktop-lifecycle-app";
 
@@ -13,13 +12,6 @@ const meta = {
   title: "UI V1/Product/Desktop/Lifecycle",
   component: DesktopLifecycleView,
   fullscreen: true,
-  decorators: [
-    (Story) => (
-      <Flex>
-        <Story />
-      </Flex>
-    ),
-  ],
   args: { actions },
 } satisfies CanvasMeta<typeof DesktopLifecycleView>;
 export default meta;

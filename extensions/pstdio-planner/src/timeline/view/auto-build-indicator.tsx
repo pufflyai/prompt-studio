@@ -1,6 +1,6 @@
-import { Icon } from "@chakra-ui/react";
 import { type SessionCompletionStatus, SessionIndicator } from "@pstdio/ui";
 import { Moon, Pause } from "lucide-react";
+import "./planner-timeline.css";
 
 export type AutoBuildIndicatorStatus = SessionCompletionStatus | "sleeping" | "paused" | undefined;
 
@@ -35,7 +35,9 @@ interface AutoBuildIndicatorProps {
 
 export function AutoBuildIndicator(props: AutoBuildIndicatorProps) {
   const { status, label } = props;
-  if (status === "paused") return <Icon as={Pause} boxSize="icon-xs" color="fg.muted" aria-label={label} />;
-  if (status === "sleeping") return <Icon as={Moon} boxSize="icon-xs" color="fg.info" aria-label={label} />;
+  if (status === "paused")
+    return <Pause className="planner-timeline-indicator" data-status="paused" aria-label={label} />;
+  if (status === "sleeping")
+    return <Moon className="planner-timeline-indicator" data-status="sleeping" aria-label={label} />;
   return <SessionIndicator status={status} boxSize="icon-xs" ariaLabel={label} />;
 }

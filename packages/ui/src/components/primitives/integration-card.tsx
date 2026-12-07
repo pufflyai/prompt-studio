@@ -1,8 +1,10 @@
-import { Badge, Button, Icon, Text } from "@chakra-ui/react";
+import { Badge } from "@pstdio/ui-core/components";
+import { Button } from "@ui-sdk/react/button";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { SimpleCard, SimpleCardBody } from "@/components/primitives/simple-card";
+import "./integration-card.css";
 
 export interface IntegrationCardProps {
   icon: ReactNode;
@@ -22,46 +24,28 @@ export const IntegrationCard = (props: IntegrationCardProps) => {
     <SimpleCard>
       <SimpleCardBody>
         <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 4)", alignItems: "flex-start" }}>
-          <Icon boxSize="1em" fontSize="2xl" flexShrink="0" color="fg.muted">
+          <span aria-hidden="true" className="pstdio-integration-icon">
             {icon}
-          </Icon>
+          </span>
           <div style={{ flex: "1", minWidth: 0 }}>
             <div className="pstdio-stack" style={{ gap: "calc(var(--ui-spacing) * 1)" }}>
               <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)", flexWrap: "wrap" }}>
-                <Text textStyle="sm" fontWeight="semibold">
-                  {name}
-                </Text>
-                <Badge size="sm" variant="outline">
-                  {id}
-                </Badge>
-                {version && (
-                  <Badge size="sm" variant="outline">
-                    v{version}
-                  </Badge>
-                )}
-                {category && (
-                  <Badge size="sm" variant="outline">
-                    {category}
-                  </Badge>
-                )}
+                <span className="pstdio-integration-name">{name}</span>
+                <Badge className="pstdio-integration-badge">{id}</Badge>
+                {version && <Badge className="pstdio-integration-badge">v{version}</Badge>}
+                {category && <Badge className="pstdio-integration-badge">{category}</Badge>}
               </div>
-              <p style={{ color: "var(--ui-muted-foreground)" }}>{description}</p>
+              <p className="pstdio-integration-description">{description}</p>
             </div>
           </div>
           <Button
             type="button"
             disabled={active}
-            size="sm"
-            variant="outline"
-            colorPalette="gray"
-            bg="bg"
-            flexShrink="0"
+            data-size="sm"
+            data-variant="outline"
+            className="pstdio-integration-action"
           >
-            {active && (
-              <Icon color="fg.success">
-                <Check />
-              </Icon>
-            )}
+            {active && <Check aria-hidden="true" />}
             {actionLabel ?? (active ? "Active" : "Connect")}
           </Button>
         </div>

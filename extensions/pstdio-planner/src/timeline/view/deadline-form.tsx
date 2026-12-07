@@ -1,6 +1,7 @@
 // Create a milestone with a date and an optional name. Existing milestones are edited in place.
-import { Button, chakra, Dialog, Input, Stack, Text } from "@chakra-ui/react";
 import { handleDialogAcceptShortcut } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
 import { useState } from "react";
 import type { Deadline } from "../contracts";
 import type { PlanClient } from "./use-plan";
@@ -41,22 +42,19 @@ export function DeadlineForm(props: DeadlineFormProps) {
   };
 
   return (
-    <Stack
-      gap="0"
-      onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void save(), Boolean(date) && !saving)}
-    >
-      <Dialog.Body>
+    <div onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void save(), Boolean(date) && !saving)}>
+      <div className="planner-timeline-dialog-body">
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-lg)" }}>
           <div style={{ display: "flex", gap: "var(--pstdio-space-lg)", alignItems: "end", flexWrap: "wrap" }}>
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--pstdio-space-md)" }}>
-              <chakra.label htmlFor="deadline-date" textStyle="label/S/regular" color="fg.muted">
+              <label htmlFor="deadline-date" className="planner-timeline-muted-label">
                 Date
-              </chakra.label>
+              </label>
               <Input
                 id="deadline-date"
                 type="date"
-                size="sm"
-                w="160px"
+                data-size="sm"
+                style={{ width: 160 }}
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
               />
@@ -70,12 +68,12 @@ export function DeadlineForm(props: DeadlineFormProps) {
                 minWidth: "200px",
               }}
             >
-              <chakra.label htmlFor="deadline-name" textStyle="label/S/regular" color="fg.muted">
+              <label htmlFor="deadline-name" className="planner-timeline-muted-label">
                 Name (optional)
-              </chakra.label>
+              </label>
               <Input
                 id="deadline-name"
-                size="sm"
+                data-size="sm"
                 placeholder="Staging acceptance"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
@@ -83,20 +81,20 @@ export function DeadlineForm(props: DeadlineFormProps) {
             </div>
           </div>
           {error ? (
-            <Text role="alert" color="fg.error" textStyle="label/S/regular">
+            <p role="alert" className="planner-timeline-error">
               {error}
-            </Text>
+            </p>
           ) : null}
         </div>
-      </Dialog.Body>
-      <Dialog.Footer>
-        <Button size="sm" variant="ghost" onClick={onDone}>
+      </div>
+      <footer className="planner-timeline-dialog-footer">
+        <Button type="button" data-size="sm" data-variant="ghost" onClick={onDone}>
           Cancel
         </Button>
-        <Button size="sm" onClick={save} disabled={!date || saving} loading={saving}>
+        <Button type="button" data-size="sm" onClick={save} disabled={!date || saving} aria-busy={saving || undefined}>
           {deadline ? "Save milestone" : "Add milestone"}
         </Button>
-      </Dialog.Footer>
-    </Stack>
+      </footer>
+    </div>
   );
 }

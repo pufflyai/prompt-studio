@@ -1,5 +1,4 @@
 import { afterEach, expect, test } from "bun:test";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type KanbanRendererProps, useKanbanRendererStore } from "@pstdio/ui/kanban-renderer";
 import { Activity, useSyncExternalStore } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -54,7 +53,7 @@ test("production duplicate boards share semantic queries while retaining indepen
     return null;
   };
   const content = (visible: boolean) => (
-    <ChakraProvider value={psTheme}>
+    <>
       <Activity mode={visible ? "visible" : "hidden"}>
         <WorkbenchKanbanView
           workbench={core}
@@ -69,7 +68,7 @@ test("production duplicate boards share semantic queries while retaining indepen
           Renderer={B}
         />
       </Activity>
-    </ChakraProvider>
+    </>
   );
   await act(async () => {
     tree = create(content(true));
@@ -161,14 +160,12 @@ test("status moves keep loaded pages visible and the next scroll still appends",
   };
   await act(async () => {
     tree = create(
-      <ChakraProvider value={psTheme}>
-        <WorkbenchKanbanView
-          workbench={core}
-          contribution={renderers.getKanbanRenderer("tickets")!}
-          placement={{ instanceId: "tickets", panelId: "tickets", closable: false }}
-          Renderer={Renderer}
-        />
-      </ChakraProvider>,
+      <WorkbenchKanbanView
+        workbench={core}
+        contribution={renderers.getKanbanRenderer("tickets")!}
+        placement={{ instanceId: "tickets", panelId: "tickets", closable: false }}
+        Renderer={Renderer}
+      />,
     );
   });
   expect(board.rows.map(({ id }) => id)).toEqual(["0", "1"]);
@@ -249,14 +246,12 @@ test("switching Planner from board to list keeps the loaded pages and their next
   };
   await act(async () => {
     tree = create(
-      <ChakraProvider value={psTheme}>
-        <WorkbenchKanbanView
-          workbench={core}
-          contribution={renderers.getKanbanRenderer(id)!}
-          placement={{ instanceId: "paged-tickets", panelId: id, closable: false }}
-          Renderer={Renderer}
-        />
-      </ChakraProvider>,
+      <WorkbenchKanbanView
+        workbench={core}
+        contribution={renderers.getKanbanRenderer(id)!}
+        placement={{ instanceId: "paged-tickets", panelId: id, closable: false }}
+        Renderer={Renderer}
+      />,
     );
   });
   await act(async () => renderer.page?.onLoadMore?.());
@@ -323,7 +318,7 @@ test.each([
     return null;
   };
   const content = (visible: boolean) => (
-    <ChakraProvider value={psTheme}>
+    <>
       <Activity mode={visible ? "visible" : "hidden"}>
         <WorkbenchKanbanView
           workbench={core}
@@ -332,7 +327,7 @@ test.each([
           Renderer={Renderer}
         />
       </Activity>
-    </ChakraProvider>
+    </>
   );
   await act(async () => {
     tree = create(content(true));
@@ -396,7 +391,7 @@ test("create and open leaves the departing board stale until it is visible again
     return null;
   };
   const Page = ({ peer = false }: { peer?: boolean }) => (
-    <ChakraProvider value={psTheme}>
+    <>
       <Activity mode={useSyncExternalStore(subscribe, () => visible) ? "visible" : "hidden"}>
         <WorkbenchKanbanView
           workbench={core}
@@ -413,7 +408,7 @@ test("create and open leaves the departing board stale until it is visible again
           Renderer={() => null}
         />
       )}
-    </ChakraProvider>
+    </>
   );
   await act(async () => {
     tree = create(<Page />);
@@ -507,14 +502,12 @@ test("column actions wait for earlier row moves and defer reconciliation until t
   };
   await act(async () => {
     tree = create(
-      <ChakraProvider value={psTheme}>
-        <WorkbenchKanbanView
-          workbench={core}
-          contribution={renderers.getKanbanRenderer("column action board")!}
-          placement={{ instanceId: "column-action", panelId: "column action board", closable: false }}
-          Renderer={Capture}
-        />
-      </ChakraProvider>,
+      <WorkbenchKanbanView
+        workbench={core}
+        contribution={renderers.getKanbanRenderer("column action board")!}
+        placement={{ instanceId: "column-action", panelId: "column action board", closable: false }}
+        Renderer={Capture}
+      />,
     );
   });
   expect(reads).toBe(1);

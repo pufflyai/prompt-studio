@@ -77,7 +77,10 @@ headers("keeps a public header view and menus with their live tab across destina
     await side.getByRole("button", { name: "Reattach Side Panel", exact: true }).click();
     await subheader.getByRole("button", { name: "Open Side right menu", exact: true }).click();
     await expect(
-      page.frameLocator('iframe[title="Letter browser"]:visible').getByRole("textbox", { name: "Letter menu draft" }),
+      page
+        .getByRole("region", { name: "Side right menu", exact: true })
+        .frameLocator('iframe[title="Letter browser"]:visible')
+        .getByRole("textbox", { name: "Letter menu draft" }),
     ).toHaveValue("menu state follows A");
     await page.keyboard.press("Escape");
     await side.getByRole("button", { name: "Add panel", exact: true }).click();
@@ -108,7 +111,10 @@ headers("keeps a public header view and menus with their live tab across destina
     await expect(secondaryMenu).toBeVisible();
     await secondaryMenu.click();
     await expect(
-      page.frameLocator('iframe[title="Letter browser"]:visible').getByRole("textbox", { name: "Letter menu draft" }),
+      page
+        .getByRole("region", { name: "Secondary right menu", exact: true })
+        .frameLocator('iframe[title="Letter browser"]:visible')
+        .getByRole("textbox", { name: "Letter menu draft" }),
     ).toHaveValue("menu state follows A");
     await page.keyboard.press("Escape");
     await openToolbar(page, "secondary");

@@ -1,5 +1,4 @@
-import { Box, Button, Heading, HStack, Icon, Stack, Text } from "@chakra-ui/react";
-import { EmptyState, LogoLoader, resolveIconComponent, ScrollArea, WindowTitleBar } from "@pstdio/ui";
+import { EmptyState, LogoLoader, ProgressButton, resolveIconComponent, ScrollArea, WindowTitleBar } from "@pstdio/ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { DesktopState } from "../lifecycle/lifecycle-machine";
 import { CopyStartupDiagnosticsButton } from "./copy-startup-diagnostics-button";
@@ -9,6 +8,7 @@ import {
   observeDesktopStartupState,
 } from "./desktop-recovery-feedback";
 import { DesktopStartingState } from "./desktop-starting-state";
+import "./desktop-lifecycle.css";
 
 interface DesktopLifecycleActions {
   copyDiagnostics: () => Promise<void>;
@@ -61,40 +61,43 @@ const RecoveryState = (props: {
         role="alert"
         title="Prompt Studio needs attention"
         description={state.error.message}
-        icon={<Icon as={RecoveryIcon} color="fg.error" aria-hidden="true" />}
+        icon={<RecoveryIcon className="desktop-recovery-error" aria-hidden="true" />}
       >
-        <HStack gap="xs" flexWrap="wrap" justify="center">
+        <div className="desktop-recovery-actions">
           {availableActions.has("retry") && (
-            <Button loading={statuses.get("retry") === "pending"} onClick={() => run("retry", actions.retryRuntime)}>
+            <ProgressButton
+              loading={statuses.get("retry") === "pending"}
+              onClick={() => run("retry", actions.retryRuntime)}
+            >
               Retry
-            </Button>
+            </ProgressButton>
           )}
           {availableActions.has("open_logs") && (
-            <Button
+            <ProgressButton
               variant="outline"
               loading={statuses.get("open_logs") === "pending"}
               onClick={() => run("open_logs", actions.openLogs)}
             >
               Open logs
-            </Button>
+            </ProgressButton>
           )}
           <CopyStartupDiagnosticsButton variant="outline" copyDiagnostics={actions.copyDiagnostics} />
           {availableActions.has("quit") && (
-            <Button
+            <ProgressButton
               variant="ghost"
               loading={statuses.get("quit") === "pending"}
               onClick={() => run("quit", actions.quitApp)}
             >
               Quit
-            </Button>
+            </ProgressButton>
           )}
-        </HStack>
+        </div>
         {[...statuses]
           .filter(([, status]) => status === "failed")
           .map(([action]) => (
-            <Text key={action} role="alert" color="fg.error">
+            <p key={action} role="alert" className="desktop-recovery-error">
               {recoveryErrors[action]}
-            </Text>
+            </p>
           ))}
       </EmptyState>
     </ScrollArea>
@@ -103,15 +106,13 @@ const RecoveryState = (props: {
 
 const ClosingState = () => {
   return (
-    <Stack align="center" gap="lg" role="status" aria-live="polite">
+    <div className="desktop-lifecycle-closing" role="status" aria-live="polite">
       <LogoLoader />
-      <Stack align="center" gap="xs" textAlign="center">
-        <Heading textStyle="heading/M">Closing Prompt Studio</Heading>
-        <Text color="fg.muted" textStyle="paragraph/M/regular">
-          Waiting for the runtime to finish safely.
-        </Text>
-      </Stack>
-    </Stack>
+      <div>
+        <h1>Closing Prompt Studio</h1>
+        <p>Waiting for the runtime to finish safely.</p>
+      </div>
+    </div>
   );
 };
 
@@ -123,18 +124,18 @@ export const DesktopLifecycleView = (props: DesktopLifecycleViewProps) => {
   if (state.kind === "workbench" || state.kind === "confirming_active_work") return null;
 
   return (
-    <Stack as="main" width="full" height="100dvh" overflow="hidden" bg="bg" color="fg" gap="0">
+    <main className="desktop-lifecycle">
       <WindowTitleBar platform={platform} />
-      <Box flex="1" minHeight="0" display="flex" justifyContent="center" padding="xl">
-        <Box width="full" maxWidth="2xl" height="full" display="flex" alignItems="center" justifyContent="center">
+      <div className="desktop-lifecycle-body">
+        <div className="desktop-lifecycle-body-inner">
           {state.kind === "starting" && (
             <DesktopStartingState phase={state.phase} copyDiagnostics={actions.copyDiagnostics} />
           )}
           {state.kind === "recovery" && <RecoveryState actions={actions} state={state} />}
           {state.kind === "closing" && <ClosingState />}
-        </Box>
-      </Box>
-    </Stack>
+        </div>
+      </div>
+    </main>
   );
 };
 

@@ -1,4 +1,4 @@
-import { Box, Button, Input, Stack, Text } from "@chakra-ui/react";
+import { ProgressButton } from "@pstdio/ui";
 import { createWorkbench } from "pstdio-dashboard/testing";
 import { Workbench, WorkbenchThemeProvider } from "pstdio-dashboard/testing/react";
 import { useEffect, useState } from "react";
@@ -17,9 +17,11 @@ export const PageReturn = () => {
       body: {
         kind: "react",
         render: () => (
-          <Stack p="md">
-            <Button onClick={() => w.navigation.openTarget({ kind: "page", page: page("home") })}>Home</Button>
-            <Button
+          <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-md)" }}>
+            <ProgressButton onClick={() => w.navigation.openTarget({ kind: "page", page: page("home") })}>
+              Home
+            </ProgressButton>
+            <ProgressButton
               onClick={() =>
                 w.navigation.openTarget({
                   kind: "page",
@@ -30,8 +32,8 @@ export const PageReturn = () => {
               }
             >
               Canvas
-            </Button>
-          </Stack>
+            </ProgressButton>
+          </div>
         ),
       },
     });
@@ -41,17 +43,17 @@ export const PageReturn = () => {
       body: {
         kind: "react",
         render: () => (
-          <Stack p="md">
-            <Text>Home content</Text>
-            <Input aria-label="Home draft" />
-          </Stack>
+          <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-md)" }}>
+            <p>Home content</p>
+            <input aria-label="Home draft" />
+          </div>
         ),
       },
     });
     w.views.registerView({
       id: "canvas",
       title: "Canvas",
-      body: { kind: "react", render: () => <Text p="md">Canvas content</Text> },
+      body: { kind: "react", render: () => <p style={{ padding: "var(--pstdio-space-md)" }}>Canvas content</p> },
     });
     const canvasTabs = { kind: "placement" as const, extensionId: "preview", id: "canvas-tabs" };
     w.modePlacements.registerPlacement({
@@ -98,9 +100,9 @@ export const PageReturn = () => {
   );
   return (
     <WorkbenchThemeProvider>
-      <Box h="100dvh">
+      <div style={{ height: "100dvh" }}>
         <Workbench workbench={workbench} />
-      </Box>
+      </div>
     </WorkbenchThemeProvider>
   );
 };

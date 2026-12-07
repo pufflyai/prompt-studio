@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -74,7 +73,7 @@ test("production controls preserve FIFO writes through a failure and unmount, th
     },
   });
   const content = () => (
-    <ChakraProvider value={psTheme}>
+    <>
       <SettingsPageContext value={{ workbench: core, title: "Controls" }}>
         <WorkbenchControlsView
           workbench={core}
@@ -82,7 +81,7 @@ test("production controls preserve FIFO writes through a failure and unmount, th
           placement={{ instanceId: "one", panelId: "controls", closable: false }}
         />
       </SettingsPageContext>
-    </ChakraProvider>
+    </>
   );
   const editor = () => tree!.root.findByType(ParamEditor).props as ComponentProps<typeof ParamEditor>;
   await act(async () => {

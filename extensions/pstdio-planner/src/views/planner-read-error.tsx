@@ -1,5 +1,5 @@
-import { Button } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 
 interface PlannerReadErrorProps {
@@ -16,10 +16,12 @@ export const PlannerReadError = (props: PlannerReadErrorProps) => {
       size="sm"
       status="error"
       title={error.message}
-      position="absolute"
-      bottom="xs"
-      insetInlineStart="xs"
-      zIndex="docked"
+      style={{
+        position: "absolute",
+        insetBlockEnd: "var(--pstdio-space-xs)",
+        insetInlineStart: "var(--pstdio-space-xs)",
+        zIndex: 10,
+      }}
       onClose={() => setDismissed(error)}
       endElement={<Button onClick={retry}>Retry</Button>}
     />

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
+import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
 import { createWebviewClient } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { AutoBuildControl, type PlanClient } from "planner/testing";
 import { createElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -48,7 +48,7 @@ test("the production Auto Build control preserves the session navigation promise
     tree!.root
       .findAllByType("button")
       .find((node) => node.props.children === label)!
-      .props.onClick();
+      .props.onClick({ nativeEvent: new Event("click") });
   try {
     Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { configurable: true, value: true });
     Object.defineProperty(globalThis, "document", {
@@ -88,13 +88,15 @@ test("the production Auto Build control preserves the session navigation promise
       },
     };
     await act(async () => {
-      tree = create(<ChakraProvider value={psTheme}>{createElement(AutoBuildControl, controlProps)}</ChakraProvider>);
+      tree = create(
+        <ChakraProvider value={defaultSystem}>{createElement(AutoBuildControl, controlProps)}</ChakraProvider>,
+      );
     });
     await act(async () =>
       tree!.root
         .findAllByType("button")
         .find((node) => node.props.children?.[1] === "Needs attention")!
-        .props.onClick(),
+        .props.onClick({ nativeEvent: new Event("click") }),
     );
     await act(async () => click("Next"));
     await act(async () => click("Back"));

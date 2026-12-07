@@ -1,12 +1,11 @@
 import "@pstdio/ui/style.css";
-import { Button, Heading, Stack, Text, Textarea } from "@chakra-ui/react";
+import "./letter-fixture.css";
 import {
   createWebviewClient,
   defineExtensionView,
   type ExtensionViewRenderContext,
   type WebviewHostProps,
 } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { letterPage, letterResource } from "./panel-view-contracts";
@@ -24,15 +23,14 @@ const LetterReader = (props: { context: ExtensionViewRenderContext<WebviewHostPr
   const [error, setError] = useState("");
   const run = (operation: () => Promise<unknown>) => void operation().catch((error) => setError(String(error)));
   return (
-    <Stack p="md" gap="sm">
-      <Heading size="sm">{resource?.label ?? "New letter"}</Heading>
-      <Text>Viewing {resource?.id ?? "landing"}</Text>
-      <Textarea aria-label="Letter draft" value={draft} onChange={(event) => setDraft(event.target.value)} />
+    <div className="letter-fixture-view">
+      <h2>{resource?.label ?? "New letter"}</h2>
+      <p>Viewing {resource?.id ?? "landing"}</p>
+      <textarea aria-label="Letter draft" value={draft} onChange={(event) => setDraft(event.target.value)} />
       {(["A", "B"] as const).map((id) => (
-        <Button
+        <button
+          type="button"
           key={id}
-          size="sm"
-          variant="outline"
           onClick={() =>
             run(() =>
               context.host.call("navigation.open", {
@@ -48,35 +46,27 @@ const LetterReader = (props: { context: ExtensionViewRenderContext<WebviewHostPr
           }
         >
           Switch to {id}
-        </Button>
+        </button>
       ))}
-      <Button size="sm" onClick={() => run(() => client.commands["complete-letter"]({ delay: 0 }))}>
+      <button type="button" onClick={() => run(() => client.commands["complete-letter"]({ delay: 0 }))}>
         Save letter
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => run(() => client.commands["complete-letter"]({ delay: 1500 }))}
-      >
+      </button>
+      <button type="button" onClick={() => run(() => client.commands["complete-letter"]({ delay: 1500 }))}>
         Save letter slowly
-      </Button>
+      </button>
       {resource && (
-        <Button size="sm" variant="outline" onClick={() => run(() => client.commands["delete-letter"]())}>
+        <button type="button" onClick={() => run(() => client.commands["delete-letter"]())}>
           Delete letter
-        </Button>
+        </button>
       )}
-      {error && <Text role="alert">{error}</Text>}
-    </Stack>
+      {error && <p role="alert">{error}</p>}
+    </div>
   );
 };
 export default defineExtensionView<WebviewHostProps>({
   render(context) {
     const root = createRoot(context.mount);
-    root.render(
-      <ChakraProvider value={psTheme}>
-        <LetterReader context={context} />
-      </ChakraProvider>,
-    );
+    root.render(<LetterReader context={context} />);
     return () => root.unmount();
   },
 });

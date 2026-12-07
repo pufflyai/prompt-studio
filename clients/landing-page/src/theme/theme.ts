@@ -1,5 +1,5 @@
 import { createSystem, defineConfig } from "@chakra-ui/react";
-import { psTheme } from "@pstdio/ui/theme";
+import { psTheme } from "@pstdio/legacy-ui/theme";
 
 const config = defineConfig({
   theme: {

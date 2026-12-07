@@ -1,12 +1,10 @@
 import "@pstdio/ui/style.css";
-import { Box } from "@chakra-ui/react";
 import {
   createWebviewClient,
   defineExtensionView,
   type ExtensionViewRenderContext,
   type WebviewHostProps,
 } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { LetterToolbarControls } from "./letter-toolbar-controls";
@@ -18,17 +16,15 @@ const LetterToolbar = ({ context }: { context: ExtensionViewRenderContext<Webvie
   const [search, setSearch] = useState("");
   const [result, setResult] = useState("");
   return (
-    <ChakraProvider value={psTheme}>
-      <Box h="100dvh" minH="0" minW="0" overflow="hidden">
-        <LetterToolbarControls
-          search={search}
-          onSearchChange={setSearch}
-          resource={props.resource?.id ?? "landing"}
-          result={result}
-          onReadContext={() => void client.commands["header-context"]().then((id) => setResult(String(id)))}
-        />
-      </Box>
-    </ChakraProvider>
+    <div style={{ height: "100dvh", minHeight: 0, minWidth: 0, overflow: "hidden" }}>
+      <LetterToolbarControls
+        search={search}
+        onSearchChange={setSearch}
+        resource={props.resource?.id ?? "landing"}
+        result={result}
+        onReadContext={() => void client.commands["header-context"]().then((id) => setResult(String(id)))}
+      />
+    </div>
   );
 };
 export default defineExtensionView<WebviewHostProps>({

@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { createWebviewClient, viewDataEvents } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { HomeApp } from "home/testing";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createRetainedExtensionQueryFixture } from "./retained-extension-query.fixture";
@@ -70,11 +69,7 @@ test("Home snapshot updates do not query agent quotas", async () => {
     });
     const context = { host: frame.host, propsStore: frame.host.propsStore } as never;
     await act(async () => {
-      tree = create(
-        <ChakraProvider value={psTheme}>
-          <HomeApp context={context} />
-        </ChakraProvider>,
-      );
+      tree = create(<HomeApp context={context} />);
     });
     expect(home).toBe(1);
     expect(quotas).toBe(0);

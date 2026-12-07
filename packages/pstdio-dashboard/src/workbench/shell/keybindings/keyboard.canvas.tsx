@@ -1,5 +1,6 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { ScopedDialog as Dialog } from "@pstdio/ui";
+import { ScopedDialogContent } from "@pstdio/ui";
+import { Dialog, DialogBackdrop } from "@ui-sdk/react/dialog";
 import { WorkbenchStory } from "../../examples/workbench-story";
 import { createKeyboardWorkbench } from "./keyboard.fixture";
 import { WorkbenchKeyboardShortcutsPanel } from "./keyboard-shortcuts-panel";
@@ -47,13 +48,11 @@ export const ShortcutReference: Story = {
   id: "pstdio-workbench-reference-keyboard--shortcut-reference",
   args: { workbench: management },
   render: () => (
-    <Dialog.Root open>
-      <Dialog.Backdrop />
-      <Dialog.Positioner>
-        <Dialog.Content maxW="palette-width" w="full">
-          <WorkbenchKeyboardShortcutsPanel workbench={management} />
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+    <Dialog open>
+      <DialogBackdrop className="workbench-overlay-backdrop" />
+      <ScopedDialogContent className="workbench-overlay-content" aria-label="Keyboard shortcuts" data-size="lg">
+        <WorkbenchKeyboardShortcutsPanel workbench={management} />
+      </ScopedDialogContent>
+    </Dialog>
   ),
 };

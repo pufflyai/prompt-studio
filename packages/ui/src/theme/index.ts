@@ -10,4 +10,3 @@ import "@fontsource/onest/700.css";
 
 export type { MonacoThemeData, VsCodeColorTheme } from "./custom";
 export { createMonacoThemeFromVsCodeTheme, createThemePreferenceFromVsCodeTheme } from "./custom";
-export { default as psTheme } from "./theme";

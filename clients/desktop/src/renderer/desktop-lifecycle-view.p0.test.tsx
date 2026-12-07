@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DesktopLifecycleView } from "./desktop-lifecycle-app";
 import { DesktopStartupProgress } from "./desktop-starting-state";
@@ -8,18 +7,16 @@ const copyDiagnostics = async () => {};
 
 test("desktop recovery uses a persistent empty state with the available actions", () => {
   const html = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <DesktopLifecycleView
-        state={{
-          kind: "recovery",
-          error: {
-            code: "unexpected_exit",
-            message: "The runtime closed unexpectedly.",
-            actions: ["retry", "quit"],
-          },
-        }}
-      />
-    </ChakraProvider>,
+    <DesktopLifecycleView
+      state={{
+        kind: "recovery",
+        error: {
+          code: "unexpected_exit",
+          message: "The runtime closed unexpectedly.",
+          actions: ["retry", "quit"],
+        },
+      }}
+    />,
   );
   expect(html).toContain('class="pstdio-empty-state');
   expect(html).toContain('role="alert"');
@@ -34,9 +31,7 @@ test("desktop recovery uses a persistent empty state with the available actions"
 test("slow startup describes the current phase and offers a diagnostics action in an empty state", () => {
   const render = (takingLonger: boolean) =>
     renderToStaticMarkup(
-      <ChakraProvider value={psTheme}>
-        <DesktopStartupProgress phase="migrations" takingLonger={takingLonger} copyDiagnostics={copyDiagnostics} />
-      </ChakraProvider>,
+      <DesktopStartupProgress phase="migrations" takingLonger={takingLonger} copyDiagnostics={copyDiagnostics} />,
     );
   expect(render(false)).not.toContain('aria-label="Copy diagnostics"');
   const html = render(true);

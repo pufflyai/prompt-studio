@@ -1,0 +1,183 @@
+.planner-timeline-caption,
+.planner-timeline-eta,
+.planner-timeline-label,
+.planner-timeline-muted-label,
+.planner-timeline-gate-label {
+  font-size: var(--pstdio-font-label, 0.75rem);
+  line-height: var(--pstdio-leading-tight, 1.2);
+}
+
+.planner-timeline-caption,
+.planner-timeline-muted-label,
+.planner-timeline-eta {
+  color: var(--ui-muted-foreground);
+}
+
+.planner-timeline-caption,
+.planner-timeline-eta,
+.planner-timeline-gate-label {
+  font-weight: 500;
+}
+
+.planner-timeline-eta {
+  flex-shrink: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  white-space: nowrap;
+}
+
+.planner-timeline-copy {
+  margin: 0;
+  font-size: var(--pstdio-font-small, 0.75rem);
+}
+
+.planner-timeline-muted-label,
+.planner-timeline-error {
+  margin: 0;
+}
+
+.planner-timeline-detail {
+  gap: var(--pstdio-space-xs);
+}
+
+.planner-timeline-blocked-reason,
+.planner-timeline-gate {
+  border-radius: var(--ui-radius);
+  padding: var(--pstdio-space-sm);
+}
+
+.planner-timeline-blocked-reason {
+  background: var(--pstdio-bg-error, var(--ui-muted));
+  color: var(--ui-destructive);
+}
+
+.planner-timeline-error {
+  color: var(--ui-destructive);
+}
+
+.planner-timeline-gate {
+  border: var(--pstdio-border-width, 1px) dashed color-mix(in srgb, var(--ui-ring) 40%, transparent);
+  background: var(--pstdio-surface-subtle, var(--ui-background));
+}
+
+.planner-timeline-gate-label {
+  color: var(--pstdio-fg-info, var(--ui-foreground));
+}
+
+.planner-timeline-indicator {
+  inline-size: var(--pstdio-icon-small, 0.875rem);
+  block-size: var(--pstdio-icon-small, 0.875rem);
+  flex-shrink: 0;
+  color: var(--ui-muted-foreground);
+}
+
+.planner-timeline-indicator[data-status="sleeping"] {
+  color: var(--pstdio-fg-info, var(--ui-muted-foreground));
+}
+
+.planner-timeline-zoom {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-end: var(--pstdio-space-sm);
+  translate: -50% 0;
+  z-index: 10;
+  min-inline-size: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-2xs);
+  padding: var(--pstdio-space-2xs);
+  border: var(--pstdio-border-width, 1px) solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-background);
+}
+
+.planner-timeline-display {
+  inline-size: min(var(--pstdio-filter-width, 22rem), calc(100dvw - var(--pstdio-space-xl) * 2));
+  max-block-size: var(--available-height);
+  overflow: auto;
+}
+
+.planner-timeline-display-heading {
+  margin: 0;
+  padding-block: var(--pstdio-space-xs);
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-label, 0.75rem);
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.planner-timeline-display-options {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pstdio-space-2xs);
+}
+
+.planner-drop-highlight {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.planner-drop-highlight > div {
+  position: absolute;
+  background: color-mix(in srgb, var(--pstdio-drop, var(--ui-primary)) 18%, transparent);
+}
+
+.planner-drop-highlight > [data-drop-cell] {
+  background: color-mix(in srgb, var(--pstdio-drop, var(--ui-primary)) 36%, transparent);
+}
+
+.planner-graph-viewport {
+  position: relative;
+  isolation: isolate;
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+
+.planner-graph-viewport[data-panning] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.planner-timeline-dialog[data-slot="dialog-content"] {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(32rem, calc(100dvw - var(--pstdio-space-xl) * 2));
+  max-block-size: calc(100dvh - var(--pstdio-space-xl) * 2);
+  padding: 0;
+  overflow: hidden;
+}
+
+.planner-timeline-dialog-header,
+.planner-timeline-dialog-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-md);
+  padding: var(--pstdio-space-lg);
+}
+
+.planner-timeline-dialog-header {
+  justify-content: space-between;
+}
+
+.planner-timeline-dialog-footer {
+  justify-content: flex-end;
+}
+
+.planner-timeline-dialog-body {
+  min-block-size: 0;
+  overflow: auto;
+  padding-inline: var(--pstdio-space-lg);
+  padding-block-end: var(--pstdio-space-md);
+}

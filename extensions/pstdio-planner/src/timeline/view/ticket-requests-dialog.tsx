@@ -1,5 +1,7 @@
-import { CloseButton, Dialog, Portal } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
+import { X } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import type { TimelineRequestScope } from "../commands/request-page";
 import type { PlanRow } from "../contracts";
@@ -7,6 +9,7 @@ import type { RequestHandlers } from "./request-form";
 import { RequestWindowControls, useRequestWindow } from "./request-window";
 import { RequestsPanel } from "./requests-panel";
 import type { PlanClient } from "./use-plan";
+import "./planner-timeline.css";
 
 interface RequestsDialogProps extends RequestHandlers {
   row: Pick<PlanRow, "requests" | "requestErrors">;
@@ -66,40 +69,33 @@ export function RequestsDialog(props: RequestsDialogProps) {
     if (open && empty) onClose();
   }, [open, empty, onClose]);
   return (
-    <Dialog.Root
-      open={open && !empty}
-      unmountOnExit={false}
-      onOpenChange={({ open }) => !open && onClose()}
-      size="md"
-      scrollBehavior="inside"
-      finalFocusEl={() => {
-        if (trigger?.isConnected) return trigger;
-        return fallback?.isConnected ? fallback : null;
-      }}
-    >
-      <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content>
-            <Dialog.Header>
-              <Dialog.Title>{title}</Dialog.Title>
-              <Dialog.CloseTrigger asChild>
-                <CloseButton size="sm" />
-              </Dialog.CloseTrigger>
-            </Dialog.Header>
-            <Dialog.Body>
-              <ScrollArea>
-                {loading ? (
-                  <p>Loading requests…</p>
-                ) : (
-                  <RequestsPanel row={row} heading={false} pendingOnly={pendingOnly} {...handlers} />
-                )}
-                {footer}
-              </ScrollArea>
-            </Dialog.Body>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
+    <Dialog open={open && !empty} onOpenChange={(next) => !next && onClose()}>
+      <DialogBackdrop />
+      <DialogContent
+        className="planner-timeline-dialog"
+        keepMounted
+        finalFocus={() => {
+          if (trigger?.isConnected) return trigger;
+          return fallback?.isConnected ? fallback : null;
+        }}
+      >
+        <header className="planner-timeline-dialog-header">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogClose aria-label="Close" render={<Button data-size="sm" data-variant="ghost" />}>
+            <X aria-hidden="true" />
+          </DialogClose>
+        </header>
+        <div className="planner-timeline-dialog-body">
+          <ScrollArea>
+            {loading ? (
+              <p>Loading requests…</p>
+            ) : (
+              <RequestsPanel row={row} heading={false} pendingOnly={pendingOnly} {...handlers} />
+            )}
+            {footer}
+          </ScrollArea>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

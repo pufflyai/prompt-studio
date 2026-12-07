@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { createWebviewClient } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { ArtifactThumbnail, ArtifactTranslations, createArtifactQueries } from "artifacts/testing";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createRetainedExtensionQueryFixture } from "./retained-extension-query.fixture";
@@ -51,16 +50,12 @@ test("hiding an Artifact thumbnail cancels its actual optional HTML read and rej
     });
     await act(async () => {
       tree = create(
-        <ChakraProvider value={psTheme}>
-          <ArtifactTranslations.Provider
-            value={{ locale: "en", t: (_key: string, fallback?: string) => fallback ?? "" }}
-          >
-            <ArtifactThumbnail
-              item={{ artifactId: "a", revisionId: "r", title: "Page" } as never}
-              loadPreview={queries.preview}
-            />
-          </ArtifactTranslations.Provider>
-        </ChakraProvider>,
+        <ArtifactTranslations.Provider value={{ locale: "en", t: (_key: string, fallback?: string) => fallback ?? "" }}>
+          <ArtifactThumbnail
+            item={{ artifactId: "a", revisionId: "r", title: "Page" } as never}
+            loadPreview={queries.preview}
+          />
+        </ArtifactTranslations.Provider>,
         { createNodeMock: () => ({}) },
       );
     });

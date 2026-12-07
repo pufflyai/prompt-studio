@@ -1,10 +1,11 @@
-import { Button, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
 import { PlannerReadError } from "../../views/planner-read-error";
 import type { TimelineRequestScope } from "../commands/request-page";
 import { RequestsPanel } from "./requests-panel";
 import { type PlanClient, planEvents } from "./use-plan";
 import { usePlannerQuery } from "./use-planner-query";
+import "./planner-timeline.css";
 
 export function useRequestWindow(client: PlanClient, scope: TimelineRequestScope) {
   const key = JSON.stringify(scope);
@@ -48,17 +49,22 @@ export function RequestWindowControls(props: {
       {notice}
       <div style={{ display: "flex", alignItems: "center", gap: "var(--pstdio-space-lg)" }}>
         <Button
-          size="xs"
-          variant="outline"
+          data-size="xs"
+          data-variant="outline"
           disabled={loading || !offset}
           onClick={() => move(Math.max(0, offset - 25))}
         >
           Previous
         </Button>
-        <Text textStyle="label/S/regular">
+        <span className="planner-timeline-label">
           {offset + 1}–{Math.min(offset + 25, result.total)} of {result.total}
-        </Text>
-        <Button size="xs" variant="outline" disabled={loading || !result.hasNext} onClick={() => move(offset + 25)}>
+        </span>
+        <Button
+          data-size="xs"
+          data-variant="outline"
+          disabled={loading || !result.hasNext}
+          onClick={() => move(offset + 25)}
+        >
           Next
         </Button>
       </div>

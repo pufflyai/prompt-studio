@@ -1,4 +1,4 @@
-import { Button } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { MessageCircleWarning } from "lucide-react";
 
 interface AutoBuildRequestsProps {
@@ -9,7 +9,7 @@ interface AutoBuildRequestsProps {
 export function AutoBuildRequests(props: AutoBuildRequestsProps) {
   const { onOpen, t } = props;
   return (
-    <Button size="sm" variant="outline" onClick={onOpen}>
+    <Button data-size="sm" data-variant="outline" onClick={onOpen}>
       <MessageCircleWarning />
       {t("timeline.autoBuild.requests", "Needs attention")}
     </Button>

@@ -11,7 +11,7 @@ interface Point {
   y: number;
 }
 
-function pinchPosition(points: Map<number, Point>, viewport: HTMLDivElement) {
+function pinchPosition(points: Map<number, Point>, viewport: HTMLElement) {
   const [first, second] = [...points.values()];
   const bounds = viewport.getBoundingClientRect();
   return {
@@ -21,7 +21,7 @@ function pinchPosition(points: Map<number, Point>, viewport: HTMLDivElement) {
 }
 
 export function useCanvasPan(
-  ref: RefObject<HTMLDivElement | null>,
+  ref: RefObject<HTMLElement | null>,
   zoom: number,
   changeZoom: ReturnType<typeof useCanvasZoom>["change"],
 ) {
@@ -30,7 +30,7 @@ export function useCanvasPan(
   const pinch = useRef<(ZoomOrigin & { distance: number }) | undefined>(undefined);
   const moved = useRef(false);
   const [panning, setPanning] = useState(false);
-  const startPinch = (viewport: HTMLDivElement) => {
+  const startPinch = (viewport: HTMLElement) => {
     pinch.current = {
       ...pinchPosition(touches.current, viewport),
       zoom,
@@ -40,7 +40,7 @@ export function useCanvasPan(
     drag.current = undefined;
     for (const pointerId of touches.current.keys()) viewport.setPointerCapture(pointerId);
   };
-  const finish = (event: PointerEvent<HTMLDivElement>) => {
+  const finish = (event: PointerEvent<HTMLElement>) => {
     if (!touches.current.delete(event.pointerId) && drag.current?.pointerId !== event.pointerId) {
       return;
     }
@@ -61,13 +61,13 @@ export function useCanvasPan(
   return {
     panning,
     handlers: {
-      onClickCapture: (event: MouseEvent<HTMLDivElement>) => {
+      onClickCapture: (event: MouseEvent<HTMLElement>) => {
         if (event.currentTarget.contains(event.target as Node) && moved.current && event.detail > 0) {
           event.preventDefault();
           event.stopPropagation();
         }
       },
-      onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+      onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         if (event.target !== event.currentTarget) {
           return;
         }
@@ -86,7 +86,7 @@ export function useCanvasPan(
         }
       },
 
-      onPointerDownCapture: (event: PointerEvent<HTMLDivElement>) => {
+      onPointerDownCapture: (event: PointerEvent<HTMLElement>) => {
         // Portalled menus bubble through React, but their pointers belong to the menu, not the canvas.
         if (event.button !== 0 || !event.currentTarget.contains(event.target as Node)) {
           return;
@@ -116,7 +116,7 @@ export function useCanvasPan(
         event.currentTarget.setPointerCapture(event.pointerId);
         event.preventDefault();
       },
-      onPointerMoveCapture: (event: PointerEvent<HTMLDivElement>) => {
+      onPointerMoveCapture: (event: PointerEvent<HTMLElement>) => {
         if (touches.current.has(event.pointerId)) {
           touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
         }
@@ -148,7 +148,7 @@ export function useCanvasPan(
       },
       onPointerUpCapture: finish,
       onPointerCancelCapture: finish,
-      onLostPointerCapture: (event: PointerEvent<HTMLDivElement>) => {
+      onLostPointerCapture: (event: PointerEvent<HTMLElement>) => {
         // A touch on a card first has implicit capture there. Transferring it to the canvas is not a gesture end.
         if (event.target === event.currentTarget) finish(event);
       },

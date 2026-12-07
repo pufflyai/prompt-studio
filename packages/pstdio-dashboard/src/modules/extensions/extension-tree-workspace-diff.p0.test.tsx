@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ChakraProvider, psTheme, TreeList } from "@pstdio/ui";
+import { TreeList } from "@pstdio/ui";
 import { DiffBubble } from "@pstdio/ui/diff";
 import { Activity, useLayoutEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -43,11 +43,11 @@ test("a visible cell reacquires current authority and survives hide/show after i
   const root = getDashboardScopedQueries(owner);
   const first = getDashboardWorkspaceDiffQuery("authority", owner, "project");
   const content = (visible: boolean) => (
-    <ChakraProvider value={psTheme}>
+    <>
       <Activity mode={visible ? "visible" : "hidden"}>
         <ExtensionTreeWorkspaceDiff owner={owner} projectId="project" workspaceId="authority" />
       </Activity>
-    </ChakraProvider>
+    </>
   );
   let renderer: ReactTestRenderer | undefined;
   try {
@@ -101,11 +101,7 @@ test("a runtime retired by a layout effect before first subscription admits no c
     useLayoutEffect(() => {
       retired = owner.dispose();
     }, []);
-    return (
-      <ChakraProvider value={psTheme}>
-        <ExtensionTreeWorkspaceDiff owner={owner} projectId="project" workspaceId="layout" />
-      </ChakraProvider>
-    );
+    return <ExtensionTreeWorkspaceDiff owner={owner} projectId="project" workspaceId="layout" />;
   };
   let renderer: ReactTestRenderer | undefined;
   try {
@@ -148,7 +144,7 @@ test("collapsed sections and ancestors in an actual nonvirtual tree suspend diff
   });
   const query = getDashboardWorkspaceDiffQuery("collapsed", owner, "project");
   const content = (section: boolean, ancestor: boolean) => (
-    <ChakraProvider value={psTheme}>
+    <>
       <TreeList
         expandedSectionIds={section ? ["workspaces"] : []}
         expandedNodeIds={ancestor ? ["group"] : []}
@@ -175,7 +171,7 @@ test("collapsed sections and ancestors in an actual nonvirtual tree suspend diff
           },
         ]}
       />
-    </ChakraProvider>
+    </>
   );
   let renderer: ReactTestRenderer | undefined;
   try {
@@ -235,11 +231,11 @@ test("a mounted row retires before unmount without recreating its disposed runti
   });
   const query = getDashboardWorkspaceDiffQuery("retiring", owner, "project");
   const content = (visible: boolean) => (
-    <ChakraProvider value={psTheme}>
+    <>
       <Activity mode={visible ? "visible" : "hidden"}>
         <ExtensionTreeWorkspaceDiff owner={owner} projectId="project" workspaceId="retiring" />
       </Activity>
-    </ChakraProvider>
+    </>
   );
   let renderer: ReactTestRenderer | undefined;
   try {
@@ -314,7 +310,7 @@ test("visible tree cells share live totals, retain a surviving peer and reject a
   });
   const query = getDashboardWorkspaceDiffQuery("linked", owner, "project");
   const content = (first: boolean, second: boolean) => (
-    <ChakraProvider value={psTheme}>
+    <>
       <Activity mode={first ? "visible" : "hidden"}>
         <ExtensionTreeWorkspaceDiff owner={owner} projectId="project" workspaceId="linked" />
       </Activity>
@@ -322,7 +318,7 @@ test("visible tree cells share live totals, retain a surviving peer and reject a
         <ExtensionTreeWorkspaceDiff owner={owner} projectId="project" workspaceId="linked" />
       </Activity>
       <ExtensionTreeWorkspaceDiff owner={owner} projectId="foreign" workspaceId="linked" />
-    </ChakraProvider>
+    </>
   );
   let renderer: ReactTestRenderer | undefined;
   try {

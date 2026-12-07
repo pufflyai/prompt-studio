@@ -1,7 +1,7 @@
-import { Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
 import { useState } from "react";
 import type { AutoBuildButtonProps } from "./auto-build-button";
+import "./planner-timeline.css";
 
 type AutoBuildAlertProps = Pick<AutoBuildButtonProps, "error" | "actionError" | "onDismissActionError" | "t"> & {
   failed: boolean;
@@ -24,10 +24,7 @@ export function AutoBuildAlert(props: AutoBuildAlertProps) {
       role="alert"
       status="error"
       title={alert}
-      position="absolute"
-      top="0"
-      insetInline="0"
-      maxH="full"
+      style={{ position: "absolute", inset: "0 0 auto", maxHeight: "100%" }}
       onClose={dismissAction ?? (() => setDismissed(alert))}
     />
   );
@@ -45,17 +42,17 @@ export function AutoBuildWarnings(props: AutoBuildWarningsProps) {
   return (
     <>
       {needsHelp ? (
-        <Text textStyle="paragraph/S/regular" title={error}>
+        <p className="planner-timeline-copy" title={error}>
           {t("timeline.autoBuild.stuck", "Auto Build is stuck. Check dependencies, blockers, and review requests.")}
-        </Text>
+        </p>
       ) : null}
       {noMatches ? (
-        <Text textStyle="paragraph/S/regular">
+        <p className="planner-timeline-copy">
           {t(
             "timeline.autoBuild.noMatchingTickets",
             "No unfinished tickets match the current scope and eligible filters. Stop Auto Build to change them, or add matching tickets.",
           )}
-        </Text>
+        </p>
       ) : null}
     </>
   );

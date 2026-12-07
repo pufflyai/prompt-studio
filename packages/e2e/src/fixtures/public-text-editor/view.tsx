@@ -1,7 +1,5 @@
 import "@pstdio/ui/style.css";
-import { Stack, Text, Textarea } from "@chakra-ui/react";
 import { createWebviewClient, defineExtensionView, type TextEditingSession } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import * as Y from "yjs";
@@ -12,17 +10,14 @@ const Editor = (props: { session: TextEditingSession }) => {
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const [failure, setFailure] = useState("");
   return (
-    <Stack gap="xs" p="md">
-      <Text textStyle="label/S/regular" color="fg.muted">
-        Installed text editor
-      </Text>
+    <div className="pstdio-stack" style={{ padding: "var(--pstdio-space-md)" }}>
+      <p style={{ color: "var(--ui-muted-foreground)" }}>Installed text editor</p>
 
-      <Textarea
+      <textarea
         aria-label="Installed editor source"
         value={snapshot.text.toString()}
         readOnly={!snapshot.editable || snapshot.closing}
-        textStyle="mono/M"
-        h="lg"
+        style={{ fontFamily: "var(--ui-font-mono)", minHeight: "var(--pstdio-row-height)" }}
         onChange={(event) => {
           try {
             session.transact((text) => replaceText(text, event.target.value));
@@ -33,11 +28,11 @@ const Editor = (props: { session: TextEditingSession }) => {
         }}
       />
       {(snapshot.error || failure) && (
-        <Text role="alert" color="fg.error" textStyle="label/S/regular">
+        <p role="alert" style={{ color: "var(--ui-destructive)" }}>
           {snapshot.error?.message ?? failure}
-        </Text>
+        </p>
       )}
-    </Stack>
+    </div>
   );
 };
 
@@ -67,11 +62,7 @@ export default defineExtensionView({
       if (!(text instanceof Y.Text) || !(text.doc instanceof Y.Doc)) throw new Error("Yjs runtimes differ");
       mount.dataset.publicYjs = "compatible";
       mount.dataset.selectedSource = String(!!grant);
-      root.render(
-        <ChakraProvider value={psTheme}>
-          <Editor session={session} />
-        </ChakraProvider>,
-      );
+      root.render(<Editor session={session} />);
     };
     void start().catch((error) => {
       if (!disposed) mount.textContent = error instanceof Error ? error.message : String(error);

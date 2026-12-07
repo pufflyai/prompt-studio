@@ -1,5 +1,26 @@
 import { resolve } from "node:path";
 
+const isLegacyUi = (path: string) => /(?:^|[\\/])@(?:chakra-ui|ark-ui|zag-js)[\\/]/.test(path);
+const packageRoot = resolve("node_modules/@pstdio/ui");
+const manifest = await Bun.file(resolve(packageRoot, "package.json")).json();
+const dependencies = [manifest.dependencies, manifest.peerDependencies, manifest.optionalDependencies].flatMap(
+  (group) => Object.keys(group ?? {}),
+);
+const legacyDependencies = dependencies.filter(isLegacyUi);
+if (legacyDependencies.length)
+  throw new Error(`The published UI declares legacy dependencies: ${legacyDependencies.join(", ")}`);
+
+const scanner = new Bun.Transpiler({ loader: "js" });
+for await (const file of new Bun.Glob("dist/**/*.js").scan({ cwd: packageRoot })) {
+  const source = await Bun.file(resolve(packageRoot, file)).text();
+  const legacyImports = scanner
+    .scanImports(source)
+    .map(({ path }) => path)
+    .filter(isLegacyUi);
+  if (legacyImports.length) throw new Error(`${file} imports legacy dependencies: ${legacyImports.join(", ")}`);
+}
+console.log("Verified the published UI manifest and all built entries exclude Chakra, Ark, and Zag imports.");
+
 // Run against a fresh package consumer so this also checks the published chunks and styles.
 const result = await Bun.build({
   entrypoints: [resolve("node_modules/@pstdio/ui/dist/index.js")],
@@ -29,8 +50,6 @@ const workbench = await Bun.build({
   metafile: true,
 });
 if (!workbench.success) throw new AggregateError(workbench.logs, "Could not bundle the published Workbench entry");
-const legacy = Object.keys(workbench.metafile!.inputs).filter((input) =>
-  /(?:^|[\\/])@(?:chakra-ui|ark-ui|zag-js)[\\/]/.test(input),
-);
+const legacy = Object.keys(workbench.metafile!.inputs).filter(isLegacyUi);
 if (legacy.length) throw new Error(`The published Workbench includes legacy UI dependencies: ${legacy.join(", ")}`);
 console.log("Verified the published Workbench browser bundle resolves without Chakra, Ark, or Zag.");

@@ -3,7 +3,7 @@
 The landing page uses reusable components and design tokens from `@pstdio/ui`.
 Landing-specific recipes and stories live in this app, under `src/theme/recipes`.
 They are passed directly to Chakra and are not registered in the shared UI theme.
-The local theme extends the shared theme with the landing illustration colors.
+The local theme extends a pinned legacy UI theme with the landing illustration colors. Shared application components use the current UI package.
 
 ## Code structure
 

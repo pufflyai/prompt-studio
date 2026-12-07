@@ -1,6 +1,6 @@
-import { Text } from "@chakra-ui/react";
 import { Tooltip } from "@pstdio/ui";
 import type { PlanSection } from "../contracts";
+import "./planner-timeline.css";
 
 function estimateLabel(eta: PlanSection["eta"]) {
   if (!eta) return "ETA —";
@@ -23,16 +23,9 @@ export function MilestoneEta(props: { eta: PlanSection["eta"] }) {
   }
   return (
     <Tooltip content={explanation}>
-      <Text
-        tabIndex={0}
-        aria-label="Milestone estimate"
-        textStyle="label/XS/medium"
-        color="fg.muted"
-        whiteSpace="nowrap"
-        flexShrink="0"
-      >
+      <button type="button" aria-label="Milestone estimate" className="planner-timeline-eta">
         {estimateLabel(eta)}
-      </Text>
+      </button>
     </Tooltip>
   );
 }

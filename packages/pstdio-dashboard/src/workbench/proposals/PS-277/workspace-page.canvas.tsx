@@ -1,7 +1,8 @@
 import type { CanvasMeta } from "@pstdio/canvas";
-import { Breadcrumb, Header, ScopedPopover as Popover, Portal, Tooltip, TreeList } from "@pstdio/ui";
+import { Breadcrumb, Header, Tooltip, TreeList, useUiPortalContainer } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Input as SdkInput } from "@ui-sdk/react/input";
+import { Popover, PopoverContent } from "@ui-sdk/react/popover";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { Textarea as SdkTextarea } from "@ui-sdk/react/textarea";
 import { useRef, useState } from "react";
@@ -21,6 +22,7 @@ export default {
 
 export const WorkspacePage = ({ narrow = false }: { narrow?: boolean }) => {
   const [tab, setTab] = useState("files");
+  const container = useUiPortalContainer();
   const [filesOpen, setFilesOpen] = useState(true);
   const [right, setRight] = useState<"properties" | "activity">();
   const [filter, setFilter] = useState("");
@@ -230,37 +232,32 @@ export const WorkspacePage = ({ narrow = false }: { narrow?: boolean }) => {
           ) : null}
           {narrow
             ? (["left", "right"] as const).map((side) => (
-                <Popover.Root
+                <Popover
                   key={side}
+                  container={container}
                   open={side === "left" ? filesOpen : Boolean(right)}
-                  onOpenChange={({ open }) => (side === "left" ? setFilesOpen(open) : !open && setRight(undefined))}
-                  closeOnInteractOutside={false}
-                  positioning={{
-                    placement: side === "left" ? "bottom-start" : "bottom-end",
-                    getAnchorRect: () => {
-                      const rect = bounds.current?.getBoundingClientRect();
-                      return rect ? { x: rect.x, y: rect.y, width: rect.width, height: 0 } : null;
-                    },
-                    offset: { mainAxis: 0 },
-                    flip: false,
-                    slide: false,
-                    overflowPadding: 0,
+                  onOpenChange={(open, details) => {
+                    if (details.reason === "outside-press" || details.reason === "focus-out") return details.cancel();
+                    if (side === "left") setFilesOpen(open);
+                    else if (!open) setRight(undefined);
                   }}
                 >
-                  <Portal>
-                    <Popover.Positioner>
-                      <Popover.Content
-                        aria-label={side === "left" ? "Files menu" : `${right} menu`}
-                        w="2xs"
-                        p="0"
-                        maxH="var(--available-height)"
-                        overflow="auto"
-                      >
-                        {side === "left" ? tree : details}
-                      </Popover.Content>
-                    </Popover.Positioner>
-                  </Portal>
-                </Popover.Root>
+                  <PopoverContent
+                    aria-label={side === "left" ? "Files menu" : `${right} menu`}
+                    side="bottom"
+                    align={side === "left" ? "start" : "end"}
+                    sideOffset={0}
+                    anchor={{
+                      getBoundingClientRect: () => {
+                        const rect = bounds.current?.getBoundingClientRect();
+                        return new DOMRect(rect?.x ?? 0, rect?.y ?? 0, rect?.width ?? 0, 0);
+                      },
+                    }}
+                    style={{ width: "18rem", padding: 0, maxHeight: "var(--available-height)", overflow: "auto" }}
+                  >
+                    {side === "left" ? tree : details}
+                  </PopoverContent>
+                </Popover>
               ))
             : null}
         </div>

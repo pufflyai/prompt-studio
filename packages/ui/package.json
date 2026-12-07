@@ -128,7 +128,7 @@
     }
   },
   "scripts": {
-    "build": "bun run typegen:tokens && bun run build:monaco && cross-env NODE_ENV=production vite build && rolldown -c rolldown.types.config.ts && bun ../../scripts/build/mark-dts-modules.ts dist && bun scripts/copy-workbench-styles.ts && bun ../../scripts/release/stage-package.ts .",
+    "build": "bun run build:monaco && cross-env NODE_ENV=production vite build && rolldown -c rolldown.types.config.ts && bun ../../scripts/build/mark-dts-modules.ts dist && bun scripts/copy-workbench-styles.ts && bun ../../scripts/release/stage-package.ts .",
     "build:monaco": "vite build --config vite.monaco.config.ts",
     "visualize-bundle": "bunx vite-bundle-visualizer",
     "lint": "bun run typecheck && biome check .",
@@ -140,7 +140,6 @@
     "prepublishOnly": "bun run build"
   },
   "peerDependencies": {
-    "@chakra-ui/react": "^3.21.0",
     "@emotion/react": "^11.0.0",
     "react": "19.2.4",
     "react-dom": "19.2.4"

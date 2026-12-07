@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers, type KanbanRendererQueryState } from "../../model";
 import { WorkbenchKanbanView } from "./kanban-view";
@@ -26,14 +25,12 @@ test("a board outside Main queries with its placement's resource", async () => {
   try {
     await act(async () => {
       tree = create(
-        <ChakraProvider value={psTheme}>
-          <WorkbenchKanbanView
-            workbench={core}
-            contribution={renderers.getKanbanRenderer("history")!}
-            placement={{ instanceId: "side-history", panelId: "history", closable: false, resource: workspace }}
-            Renderer={() => null}
-          />
-        </ChakraProvider>,
+        <WorkbenchKanbanView
+          workbench={core}
+          contribution={renderers.getKanbanRenderer("history")!}
+          placement={{ instanceId: "side-history", panelId: "history", closable: false, resource: workspace }}
+          Renderer={() => null}
+        />,
       );
     });
     expect(queried).toEqual([workspace]);

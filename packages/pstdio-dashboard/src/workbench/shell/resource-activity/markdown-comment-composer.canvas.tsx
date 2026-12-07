@@ -1,5 +1,6 @@
-import { ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
+import { Tooltip } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { MessageSquare } from "lucide-react";
 import { useRef, useState } from "react";
 import { MarkdownCommentComposer, type PassageCommentDraft } from "./markdown-comment-composer";
@@ -36,39 +37,33 @@ const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) =
         className="workbench-floating-label"
         style={{ display: "flex", alignItems: "center", gap: "var(--ui-spacing)", width: "fit-content" }}
       >
-        <Popover.Root
-          open={open}
-          onOpenChange={({ open }) => {
-            if (!busy) setOpen(open);
-          }}
-          initialFocusEl={() => content.current?.querySelector<HTMLElement>('[role="textbox"]') ?? null}
-          positioning={{ placement: "bottom-start" }}
-        >
+        <Popover open={open} onOpenChange={(next) => !busy && setOpen(next)} dismissible={!busy}>
           <Tooltip content="Comment">
-            <Popover.Trigger asChild>
-              <SdkButton data-size="xs" data-variant="ghost" aria-label="Comment">
-                <MessageSquare />
-              </SdkButton>
-            </Popover.Trigger>
+            <PopoverTrigger aria-label="Comment" render={<SdkButton data-size="xs" data-variant="ghost" />}>
+              <MessageSquare />
+            </PopoverTrigger>
           </Tooltip>
-          <Portal>
-            <Popover.Positioner>
-              <Popover.Content ref={content} aria-label="Comment on selection" w="popover-panel" p="0" borderWidth="0">
-                <MarkdownCommentComposer
-                  draft={draft}
-                  busy={busy}
-                  onBusyChange={setBusy}
-                  onChange={setDraft}
-                  onPosted={() => setOpen(false)}
-                  publish={async ({ body }) => {
-                    if (failPost) throw new Error("Your text is kept. Try again.");
-                    setPosted(body);
-                  }}
-                />
-              </Popover.Content>
-            </Popover.Positioner>
-          </Portal>
-        </Popover.Root>
+          <PopoverContent
+            ref={content}
+            aria-label="Comment on selection"
+            side="bottom"
+            align="start"
+            initialFocus={() => content.current?.querySelector<HTMLElement>('[role="textbox"]')}
+            style={{ width: "min(23rem, 90vw)", padding: 0, border: 0 }}
+          >
+            <MarkdownCommentComposer
+              draft={draft}
+              busy={busy}
+              onBusyChange={setBusy}
+              onChange={setDraft}
+              onPosted={() => setOpen(false)}
+              publish={async ({ body }) => {
+                if (failPost) throw new Error("Your text is kept. Try again.");
+                setPosted(body);
+              }}
+            />
+          </PopoverContent>
+        </Popover>
       </div>
       {posted && <p>{posted}</p>}
     </div>

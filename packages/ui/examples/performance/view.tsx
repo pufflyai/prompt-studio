@@ -1,7 +1,6 @@
 import "@pstdio/ui/style.css";
-import { Button, Text } from "@chakra-ui/react";
 import { createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
+import { ProgressButton } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -35,20 +34,16 @@ export default defineExtensionView({
       };
       return (
         <>
-          <Button size="sm" onClick={() => void toggle()}>
+          <ProgressButton size="sm" onClick={() => void toggle()}>
             {enabled ? "Stop example capture" : "Start example capture"}
-          </Button>
-          {snapshotHost ? <Text textStyle="paragraph/S/regular">Snapshot: {snapshotHost}</Text> : null}
+          </ProgressButton>
+          {snapshotHost ? <p>Snapshot: {snapshotHost}</p> : null}
           {error ? <p role="alert">{error}</p> : null}
         </>
       );
     };
     const root = createRoot(mount);
-    root.render(
-      <ChakraProvider value={psTheme}>
-        <Control />
-      </ChakraProvider>,
-    );
+    root.render(<Control />);
     return () => {
       root.unmount();
       void lease.then((release) => release()).catch(() => {});

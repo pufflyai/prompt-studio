@@ -1,6 +1,8 @@
 import "@pstdio/ui/style.css";
+import { ChakraProvider } from "@chakra-ui/react";
 import type { CanvasPreview } from "@pstdio/canvas";
-import { ChakraProvider, psTheme, ThemePreferenceProvider } from "@pstdio/ui";
+import { psTheme } from "@pstdio/legacy-ui/theme";
+import { ThemePreferenceProvider } from "@pstdio/ui";
 
 // The host picks each frame's theme, so frames never store a theme choice.
 const storage = { getItem: () => null, setItem: () => {} };

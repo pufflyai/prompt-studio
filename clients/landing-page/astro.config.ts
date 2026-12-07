@@ -36,6 +36,7 @@ export default defineConfig({
   site: "https://prompt.studio",
   integrations: [react({ experimentalDisableStreaming: true }), desktopReleaseSnapshot],
   vite: {
+    resolve: { noExternal: ["@pstdio/legacy-ui"] },
     build: {
       rolldownOptions: {
         output: {

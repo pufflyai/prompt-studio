@@ -19,6 +19,7 @@
     "@emotion/react": "11.14.0",
     "@phosphor-icons/react": "^2.1.10",
     "@pstdio/ui": "workspace:*",
+    "@pstdio/legacy-ui": "npm:@pstdio/ui@0.50.1-preview.sha-ee6e3e49fc009b69c19f918272636b34a2c73833",
     "astro": "^7.3.5",
     "lucide-react": "^0.557.0",
     "posthog-js": "^1.430.3",

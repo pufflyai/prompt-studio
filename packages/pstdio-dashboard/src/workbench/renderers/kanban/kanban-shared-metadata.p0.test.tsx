@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
 import type { CollectionPageRequest } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { getEnumOptions, type KanbanRendererProps } from "@pstdio/ui/kanban-renderer";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { registerWorkbenchExtensionKanbanRenderers } from "../../extension-host/contributions/kanban-renderer-contributions";
@@ -116,7 +115,7 @@ for (const queryMode of ["legacy", "paged"] as const) {
         return null;
       };
       const content = (second: boolean, first = true, third = false) => (
-        <ChakraProvider value={psTheme}>
+        <>
           {first ? (
             <WorkbenchKanbanView
               workbench={workbench}
@@ -141,7 +140,7 @@ for (const queryMode of ["legacy", "paged"] as const) {
               Renderer={Third}
             />
           ) : null}
-        </ChakraProvider>
+        </>
       );
       await act(async () => {
         tree = create(content(join === "during load"));

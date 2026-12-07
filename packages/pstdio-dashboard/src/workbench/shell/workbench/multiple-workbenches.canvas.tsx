@@ -1,23 +1,38 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import {
-  ScopedDialog as Dialog,
-  ScopedMenu as Menu,
-  ScopedPopover as Popover,
-  Portal,
+  ScopedDialogContent,
   UiScopeActivity,
   useFileIconThemePreference,
+  useScopedPopover,
   useThemePreference,
+  useUiPortalContainer,
+  useUiScope,
 } from "@pstdio/ui";
 import { ColorInput } from "@pstdio/ui/param-editor";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import { Button as SdkButton } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogClose, DialogTitle, DialogTrigger } from "@ui-sdk/react/dialog";
 import { Input as SdkInput } from "@ui-sdk/react/input";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { useEffect, useState } from "react";
 import { createWorkbench, createWorkbenchStore, type WorkbenchCore } from "../../model";
 import { createLocalStorageWorkbenchPersistence } from "../../persistence/local-storage-persistence";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { Workbench } from "./workbench";
+
+const DraftPopover = ({ name }: { name: string }) => {
+  const { popover, contentRef } = useScopedPopover();
+  return (
+    <Popover {...popover}>
+      <PopoverTrigger render={<SdkButton data-size="sm" />}>{name} popover</PopoverTrigger>
+      <PopoverContent ref={contentRef} keepMounted aria-label={`${name} popover`}>
+        <SdkInput aria-label={`${name} popover draft`} />
+      </PopoverContent>
+    </Popover>
+  );
+};
 
 const Editor = (props: {
   name: string;
@@ -28,6 +43,8 @@ const Editor = (props: {
   const { fileIconThemePreference, setFileIconThemePreference } = useFileIconThemePreference();
   const [draft, setDraft] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const container = useUiPortalContainer();
+  const active = useUiScope()?.active ?? true;
   const count = useWorkbenchStore(calls, (state) => state.count);
   return (
     <div className="dashboard-stack" style={{ gap: "var(--pstdio-space-lg)", padding: "var(--pstdio-space-xl)" }}>
@@ -48,57 +65,30 @@ const Editor = (props: {
       <p role="status">
         {name} shortcut calls: {count}
       </p>
-      <Menu.Root closeOnSelect={false}>
-        <Menu.Trigger asChild>
-          <SdkButton data-size="sm">{name} menu</SdkButton>
-        </Menu.Trigger>
-        <Portal>
-          <Menu.Positioner>
-            <Menu.Content aria-label={`${name} menu`}>
-              <Menu.Item value="action">{name} action</Menu.Item>
-            </Menu.Content>
-          </Menu.Positioner>
-        </Portal>
-      </Menu.Root>
+      <Menu container={container}>
+        <MenuTrigger render={<SdkButton data-size="sm" />}>{name} menu</MenuTrigger>
+        <MenuContent aria-label={`${name} menu`}>
+          <MenuItem value="action" closeOnSelect={false}>
+            {name} action
+          </MenuItem>
+        </MenuContent>
+      </Menu>
       <UiScopeActivity active>
-        <Popover.Root>
-          <Popover.Trigger asChild>
-            <SdkButton data-size="sm">{name} popover</SdkButton>
-          </Popover.Trigger>
-          <Portal>
-            <Popover.Positioner>
-              <Popover.Content aria-label={`${name} popover`}>
-                <Popover.Body>
-                  <SdkInput aria-label={`${name} popover draft`} />
-                </Popover.Body>
-              </Popover.Content>
-            </Popover.Positioner>
-          </Portal>
-        </Popover.Root>
+        <DraftPopover name={name} />
       </UiScopeActivity>
-      <SdkButton data-size="sm" onClick={() => setDialogOpen(true)}>
-        {name} dialog
-      </SdkButton>
-      <Dialog.Root open={dialogOpen} onOpenChange={(details) => setDialogOpen(details.open)}>
-        <Portal>
-          <Dialog.Backdrop />
-          <Dialog.Positioner>
-            <Dialog.Content>
-              <Dialog.Header>
-                <Dialog.Title>{name} dialog</Dialog.Title>
-              </Dialog.Header>
-              <Dialog.Body>
-                <SdkInput aria-label={`${name} dialog draft`} />
-              </Dialog.Body>
-              <Dialog.Footer>
-                <SdkButton data-size="sm" onClick={() => setDialogOpen(false)}>
-                  Close dialog
-                </SdkButton>
-              </Dialog.Footer>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+      <Dialog open={active && dialogOpen} onOpenChange={(open) => active && setDialogOpen(open)} container={container}>
+        <DialogTrigger render={<SdkButton data-size="sm" />}>{name} dialog</DialogTrigger>
+        <DialogBackdrop className="workbench-overlay-backdrop" />
+        <ScopedDialogContent className="workbench-overlay-content" keepMounted>
+          <header className="workbench-dialog-header">
+            <DialogTitle>{name} dialog</DialogTitle>
+          </header>
+          <SdkInput aria-label={`${name} dialog draft`} />
+          <footer className="workbench-dialog-footer">
+            <DialogClose render={<SdkButton data-size="sm" />}>Close dialog</DialogClose>
+          </footer>
+        </ScopedDialogContent>
+      </Dialog>
     </div>
   );
 };
@@ -167,6 +157,7 @@ const createExample = (
     slots: [],
   });
   workbench.pageLocations.boot(name);
+  workbench.layout.setSidePanelMode("closed");
   return workbench;
 };
 

@@ -26,8 +26,6 @@
     "verify:fuses": "bun scripts/verify-fuses.ts"
   },
   "dependencies": {
-    "@chakra-ui/react": "3.32.0",
-    "@emotion/react": "11.14.0",
     "@pstdio/ui": "workspace:*",
     "pstdio": "workspace:*",
     "pstdio-api-contracts": "workspace:*",

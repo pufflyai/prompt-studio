@@ -1,6 +1,6 @@
+// biome-ignore-all lint/a11y/noNoninteractiveTabindex: The named graph viewport has keyboard pan and zoom controls.
 // Show the plan as a dependency graph: the milestone timeline runs down the left, execution order runs down,
 // parallel work sits side by side, each milestone is a band, and collapsible tracks split every band into columns.
-import { Box } from "@chakra-ui/react";
 import type { RefObject } from "react";
 import { layoutGraph } from "../model/graph-layout";
 import { dropRegion } from "./drop-region";
@@ -73,19 +73,11 @@ export function PlanGraph(props: PlanViewProps) {
 
   return (
     <div style={{ height: "100%", minHeight: 0, minWidth: 0, position: "relative" }}>
-      <Box
+      <section
         ref={ref}
         data-timeline-viewport
-        h="full"
-        minH="0"
-        minW="0"
-        overflow="hidden"
-        position="relative"
-        isolation="isolate"
-        cursor={panning ? "grabbing" : "grab"}
-        userSelect={panning ? "none" : undefined}
-        touchAction="none"
-        role="region"
+        className="planner-graph-viewport"
+        data-panning={panning || undefined}
         aria-label="Project Timeline canvas"
         tabIndex={0}
         {...handlers}
@@ -101,7 +93,7 @@ export function PlanGraph(props: PlanViewProps) {
           paging.advance(handlers.onKeyDown(event));
         }}
       >
-        <Box style={{ zoom }} w={`${canvasWidth}px`}>
+        <div style={{ zoom, width: canvasWidth }}>
           <TrackHeader
             tracks={tracks.grouped ? tracks.list : []}
             boxes={box.tracks}
@@ -123,8 +115,8 @@ export function PlanGraph(props: PlanViewProps) {
               zoom,
             }}
           />
-        </Box>
-      </Box>
+        </div>
+      </section>
       <ZoomControls zoom={zoom} onChange={change} />
     </div>
   );

@@ -33,10 +33,10 @@ test("the UI entry point supports server rendering", () => {
     [
       process.execPath,
       "-e",
-      `const { ChakraProvider, psTheme } = await import("./dist/index.js");
+      `const { EmptyState } = await import("./dist/index.js");
       const { createElement } = await import("react");
       const { renderToString } = await import("react-dom/server");
-      console.log(renderToString(createElement(ChakraProvider, { value: psTheme }, "Ready")));`,
+      console.log(renderToString(createElement(EmptyState, { title: "Ready" })));`,
     ],
     { cwd: fileURLToPath(new URL("..", import.meta.url)) },
   );

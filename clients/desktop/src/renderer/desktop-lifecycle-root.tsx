@@ -1,4 +1,4 @@
-import { ChakraProvider, psTheme, ThemePreferenceProvider } from "@pstdio/ui";
+import { ThemePreferenceProvider } from "@pstdio/ui";
 import { StrictMode, useEffect, useState } from "react";
 import type { DesktopStartupAppearance } from "../desktop-api";
 import { initialDesktopState } from "../lifecycle/lifecycle-machine";
@@ -38,9 +38,7 @@ export const DesktopLifecycleRoot = (props: DesktopLifecycleRootProps) => {
   return (
     <StrictMode>
       <ThemePreferenceProvider storage={storage} themePreferences={themePreferences}>
-        <ChakraProvider value={psTheme}>
-          <DesktopLifecycleApp initialState={initialDesktopState} platform={platform} />
-        </ChakraProvider>
+        <DesktopLifecycleApp initialState={initialDesktopState} platform={platform} />
       </ThemePreferenceProvider>
     </StrictMode>
   );

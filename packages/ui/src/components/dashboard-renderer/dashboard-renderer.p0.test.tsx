@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { renderToString } from "react-dom/server";
-import { psTheme } from "@/theme";
+import psTheme from "@/theme/theme";
 import { type DashboardDataSource, type DashboardDefinition, DashboardRenderer } from "./index";
 
 const value: DashboardDefinition = {

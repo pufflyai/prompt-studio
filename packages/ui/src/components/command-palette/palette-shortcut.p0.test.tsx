@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { renderToString } from "react-dom/server";
 import { PaletteShortcut, resolveShortcutDisplayPart } from "@/components/command-palette/palette-shortcut";
-import { psTheme } from "@/theme";
+import psTheme from "@/theme/theme";
 
 const renderShortcut = (binding: string | string[]) =>
   renderToString(

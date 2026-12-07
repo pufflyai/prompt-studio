@@ -4,7 +4,6 @@ import type {
   ProjectExtensionInstance,
   WorkbenchExtensionAutomationRecord,
 } from "@pstdio/sdk/api";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ExtensionActionButton } from "./extension-action-button";
 import type { ExtensionActionState } from "./extension-action-feedback";
@@ -33,16 +32,14 @@ test("installed extensions expose author and scope independently", () => {
     author: { kind: "self" },
   };
   const markup = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <ExtensionsPanelView
-        extensions={[extension]}
-        marketplace={[]}
-        diagnostics={[]}
-        automations={[]}
-        filters={{ search: "" }}
-        onFiltersChange={() => {}}
-      />
-    </ChakraProvider>,
+    <ExtensionsPanelView
+      extensions={[extension]}
+      marketplace={[]}
+      diagnostics={[]}
+      automations={[]}
+      filters={{ search: "" }}
+      onFiltersChange={() => {}}
+    />,
   );
   expect(markup.includes('data-extension-author="me"')).toBe(true);
   expect(markup.includes('data-extension-scope="repo"')).toBe(true);
@@ -80,9 +77,7 @@ test("automation controls belong to their installed extension instance", () => {
   };
   const hasAutomationControls = (extension: ProjectExtensionInstance) =>
     renderToStaticMarkup(
-      <ChakraProvider value={psTheme}>
-        <ExtensionsPanelView extensions={[extension]} marketplace={[]} diagnostics={[]} automations={[automation]} />
-      </ChakraProvider>,
+      <ExtensionsPanelView extensions={[extension]} marketplace={[]} diagnostics={[]} automations={[automation]} />,
     ).includes('data-testid="extension-automations-trigger"');
 
   expect(hasAutomationControls(active)).toBe(true);
@@ -115,22 +110,20 @@ test("installed and available extensions are listed alphabetically by display na
   });
 
   const html = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <ExtensionsPanelView
-        extensions={[
-          installedExtension("zebra", "Zebra tools"),
-          installedExtension("alpha", "Alpha tools"),
-          installedExtension("banana", "banana tools"),
-        ]}
-        marketplace={[
-          availableExtension("marketplace-zebra", "Zebra marketplace"),
-          availableExtension("marketplace-alpha", "Alpha marketplace"),
-          availableExtension("marketplace-banana", "banana marketplace"),
-        ]}
-        diagnostics={[]}
-        automations={[]}
-      />
-    </ChakraProvider>,
+    <ExtensionsPanelView
+      extensions={[
+        installedExtension("zebra", "Zebra tools"),
+        installedExtension("alpha", "Alpha tools"),
+        installedExtension("banana", "banana tools"),
+      ]}
+      marketplace={[
+        availableExtension("marketplace-zebra", "Zebra marketplace"),
+        availableExtension("marketplace-alpha", "Alpha marketplace"),
+        availableExtension("marketplace-banana", "banana marketplace"),
+      ]}
+      diagnostics={[]}
+      automations={[]}
+    />,
   );
 
   const orderedNames = [
@@ -180,9 +173,7 @@ test("team requirements disable the project switch while a shared source preserv
     sourceRestriction: "team-managed" as const,
   };
   const markup = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <ExtensionsPanelView extensions={[required, personal]} marketplace={[]} diagnostics={[]} automations={[]} />
-    </ChakraProvider>,
+    <ExtensionsPanelView extensions={[required, personal]} marketplace={[]} diagnostics={[]} automations={[]} />,
   );
   const switches = [...markup.matchAll(/<input\b[^>]*type="checkbox"[^>]*>/g)].map(([tag]) => tag);
   expect(switches).toHaveLength(2);
@@ -190,16 +181,14 @@ test("team requirements disable the project switch while a shared source preserv
   expect(switches[1]).not.toContain("disabled");
   for (const extension of [required, personal]) {
     const detail = renderToStaticMarkup(
-      <ChakraProvider value={psTheme}>
-        <ExtensionDetailControls
-          extension={extension}
-          changing={false}
-          showReload
-          onReload={() => {}}
-          onUpgrade={() => {}}
-          onToggle={() => {}}
-        />
-      </ChakraProvider>,
+      <ExtensionDetailControls
+        extension={extension}
+        changing={false}
+        showReload
+        onReload={() => {}}
+        onUpgrade={() => {}}
+        onToggle={() => {}}
+      />,
     );
     const reload = detail.match(/<button\b[^>]*data-testid="extension-reload"[^>]*>/)?.[0];
     expect(reload).toContain("disabled");
@@ -224,16 +213,14 @@ test.each([
     ? { ids: extensions.map(({ id }) => id), completed: count, failed: 0, reviewRequired: paused, running: false }
     : undefined;
   const markup = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <ExtensionsPanelView
-        extensions={extensions}
-        actionStates={actionStates}
-        batch={batch}
-        marketplace={[]}
-        diagnostics={[]}
-        automations={[]}
-      />
-    </ChakraProvider>,
+    <ExtensionsPanelView
+      extensions={extensions}
+      actionStates={actionStates}
+      batch={batch}
+      marketplace={[]}
+      diagnostics={[]}
+      automations={[]}
+    />,
   );
   expect(markup.includes('data-testid="extensions-upgrade-all"')).toBe(visible);
 });
@@ -245,15 +232,13 @@ test.each(["running", "queued"] as const)("does not count an individual %s updat
     updateAvailable: true,
   }));
   const markup = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <ExtensionsPanelView
-        extensions={extensions}
-        actionStates={{ one: { status, label: "Upgrading" } }}
-        marketplace={[]}
-        diagnostics={[]}
-        automations={[]}
-      />
-    </ChakraProvider>,
+    <ExtensionsPanelView
+      extensions={extensions}
+      actionStates={{ one: { status, label: "Upgrading" } }}
+      marketplace={[]}
+      diagnostics={[]}
+      automations={[]}
+    />,
   );
   expect(markup).not.toContain('data-testid="extensions-upgrade-all"');
 });
@@ -267,16 +252,14 @@ test("groups enabled before other installed extensions and searches across autho
   ];
   const render = (search = "") =>
     renderToStaticMarkup(
-      <ChakraProvider value={psTheme}>
-        <ExtensionsPanelView
-          extensions={extensions}
-          marketplace={[]}
-          diagnostics={[]}
-          automations={[]}
-          filters={{ search }}
-          onFiltersChange={() => {}}
-        />
-      </ChakraProvider>,
+      <ExtensionsPanelView
+        extensions={extensions}
+        marketplace={[]}
+        diagnostics={[]}
+        automations={[]}
+        filters={{ search }}
+        onFiltersChange={() => {}}
+      />,
     );
   const ids = (html: string) => [...html.matchAll(/data-extension-id="([^"]+)"/g)].map((match) => match[1]);
   const all = render();
@@ -291,14 +274,12 @@ test("groups enabled before other installed extensions and searches across autho
 
 test.each([false, true])("shows conflict controls only with a confirmed edit (%s)", (localEditsConfirmed) => {
   const markup = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <ExtensionActionButton
-        action={{ status: "error", label: "Update paused", needsReview: true, localEditsConfirmed }}
-        onRetry={() => {}}
-      >
-        Upgrade
-      </ExtensionActionButton>
-    </ChakraProvider>,
+    <ExtensionActionButton
+      action={{ status: "error", label: "Update paused", needsReview: true, localEditsConfirmed }}
+      onRetry={() => {}}
+    >
+      Upgrade
+    </ExtensionActionButton>,
   );
   expect(markup.includes('data-testid="extension-upgrade-conflict"')).toBe(localEditsConfirmed);
   expect(markup.includes("Choose version")).toBe(!localEditsConfirmed);

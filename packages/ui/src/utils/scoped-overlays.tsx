@@ -1,12 +1,16 @@
-import { Dialog, Menu, mergeRefs, Popover, useMenu, useMenuContext, usePopoverContext } from "@chakra-ui/react";
+import { Dialog, Menu, mergeRefs, Popover, useMenuContext, usePopoverContext } from "@chakra-ui/react";
 import { createContext, forwardRef, useContext, useRef, useState } from "react";
 import { TriggerTooltip } from "../components/overlays/trigger-tooltip";
 import { LegacyDialogEscapeContext, type LegacyOverlayEscape, useLegacyDialogEscape } from "./legacy-dialog-escape";
 import { MenuContent } from "./menu-content";
 import { OverlayTriggerContext, useOverlayTriggerId, useOverlayTriggerRef } from "./overlay-trigger";
-import { PortalContainerContext, usePortalPositioning } from "./portal-container";
+import { PortalContainerContext } from "./portal-container";
 import { useUiScope } from "./ui-scope";
 import { useScopedOpen } from "./use-scoped-open";
+
+// The retired Canvas recipes still mount their positioners inside a scrolling Chakra dialog.
+const usePortalPositioning = (positioning: Menu.RootProps["positioning"]): Menu.RootProps["positioning"] =>
+  useContext(PortalContainerContext) ? { strategy: "fixed", hideWhenDetached: true, ...positioning } : positioning;
 
 const PopoverEscapeContext = createContext<Pick<Popover.RootProps, "closeOnEscape" | "onEscapeKeyDown"> | null>(null);
 
@@ -136,4 +140,3 @@ export const ScopedPopover: typeof Popover = {
   RootProvider: PopoverRootProvider,
   Trigger: PopoverTrigger,
 };
-export const useScopedMenu: typeof useMenu = (props) => useMenu(useScopedOpen(props ?? {}));
