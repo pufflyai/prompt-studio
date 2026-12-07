@@ -1,4 +1,6 @@
-import { Button, Icon, Input, Text, Textarea, Wrap } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { Input } from "@ui-sdk/react/input";
+import { Textarea } from "@ui-sdk/react/textarea";
 import { Paperclip } from "lucide-react";
 import { useRef } from "react";
 import { AttachmentChip } from "@/components/overlays/attachment-chip";
@@ -61,12 +63,12 @@ const FilesControl = (props: {
           event.target.value = "";
         }}
       />
-      <Button size="xs" variant="ghost" disabled={disabled} onClick={() => input.current?.click()}>
-        <Icon as={Paperclip} boxSize="4" />
+      <Button data-size="xs" data-variant="ghost" disabled={disabled} onClick={() => input.current?.click()}>
+        <Paperclip size={16} aria-hidden />
         {field.label}
       </Button>
       {files.length > 0 ? (
-        <Wrap gap="2xs">
+        <div className="pstdio-kanban-create-attachments">
           {files.map((file, index) => (
             <AttachmentChip
               key={`${file.name}-${index.toString()}`}
@@ -76,7 +78,7 @@ const FilesControl = (props: {
               onRemove={() => onChange(files.filter((_, itemIndex) => itemIndex !== index))}
             />
           ))}
-        </Wrap>
+        </div>
       ) : null}
     </div>
   );
@@ -97,8 +99,8 @@ const FieldInput = (props: CreateFieldControlProps) => {
     return (
       <Textarea
         aria-label={field.label}
-        minH="120px"
-        size="sm"
+        style={{ minHeight: 120 }}
+        data-size="sm"
         placeholder={field.placeholder}
         value={typeof value === "string" ? value : ""}
         disabled={disabled}
@@ -132,7 +134,13 @@ const FieldInput = (props: CreateFieldControlProps) => {
 
   if (field.type === "boolean")
     return (
-      <Button size="sm" variant="outline" disabled={disabled} onClick={() => onChange(value !== true)}>
+      <Button
+        data-size="sm"
+        data-variant="outline"
+        aria-pressed={value === true}
+        disabled={disabled}
+        onClick={() => onChange(value !== true)}
+      >
         {field.label}
       </Button>
     );
@@ -140,10 +148,10 @@ const FieldInput = (props: CreateFieldControlProps) => {
   return (
     <Input
       aria-label={field.label}
-      size="sm"
+      data-size="sm"
       type={field.type === "number" ? "number" : "text"}
       placeholder={field.placeholder}
-      value={typeof value === "string" || typeof value === "number" ? value : ""}
+      value={typeof value === "string" || typeof value === "number" ? String(value) : ""}
       disabled={disabled}
       onChange={(event) =>
         onChange(field.type === "number" && event.target.value ? Number(event.target.value) : event.target.value)
@@ -167,12 +175,8 @@ export const CreateFieldControl = (props: CreateFieldControlProps) => {
 
   return (
     <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
-      <Text textStyle="label/S/medium">{`${field.label}${field.required ? " *" : ""}`}</Text>
-      {field.description ? (
-        <Text textStyle="paragraph/XS/regular" color="fg.muted">
-          {field.description}
-        </Text>
-      ) : null}
+      <span className="pstdio-kanban-create-label">{`${field.label}${field.required ? " *" : ""}`}</span>
+      {field.description ? <span className="pstdio-kanban-create-description">{field.description}</span> : null}
       <FieldInput {...props} />
     </div>
   );

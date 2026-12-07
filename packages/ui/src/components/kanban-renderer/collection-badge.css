@@ -1,0 +1,51 @@
+.pstdio-collection-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+  min-width: 0;
+  max-width: 100%;
+  min-height: 1.25rem;
+  padding-inline: var(--pstdio-space-sm);
+  border: 0;
+  border-radius: var(--pstdio-radius-pill);
+  background: var(--pstdio-surface-subtle);
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-caption);
+  font-weight: var(--pstdio-font-medium);
+  white-space: nowrap;
+}
+
+button.pstdio-collection-badge {
+  cursor: pointer;
+}
+
+button.pstdio-collection-badge:is(:hover, [aria-expanded="true"]) {
+  background: var(--pstdio-surface-hover);
+}
+
+.pstdio-collection-badge[data-colored] {
+  background: color-mix(in srgb, var(--pstdio-collection-badge-color) 20%, var(--ui-background));
+  color: var(--ui-foreground);
+}
+
+.pstdio-collection-badge-glyph,
+.pstdio-collection-badge > svg {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.pstdio-collection-badge-glyph > svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pstdio-collection-badge[data-colored] > svg {
+  color: var(--pstdio-collection-badge-color);
+}
+
+.pstdio-collection-badge-label {
+  min-width: 0;
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

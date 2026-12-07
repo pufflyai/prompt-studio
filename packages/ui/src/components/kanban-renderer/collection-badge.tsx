@@ -1,8 +1,9 @@
-import { Badge, Icon, Text } from "@chakra-ui/react";
 import type { LucideIcon } from "lucide-react";
 import * as lucideIcons from "lucide-react";
+import type { CSSProperties } from "react";
 import { preventRowAccessoryDrag } from "../list-row/list-row-accessory-events";
 import { Tooltip } from "../primitives/tooltip";
+import "./collection-badge.css";
 
 export interface CollectionBadgeProps {
   label: string;
@@ -37,23 +38,19 @@ export const CollectionBadge = (props: CollectionBadgeProps) => {
 
   const content = (
     <>
-      {BadgeIcon ? <Icon as={BadgeIcon} boxSize="3.5" flexShrink={0} aria-hidden="true" /> : null}
-      <Text as="span" textStyle="label/XS/medium" minW="0" maxW="10rem" truncate>
-        {label}
-      </Text>
+      {BadgeIcon ? <BadgeIcon size={14} aria-hidden="true" /> : null}
+      <span className="pstdio-collection-badge-label">{label}</span>
     </>
   );
 
   const sharedProps = {
-    display: "inline-flex",
-    gap: "2xs",
-    alignItems: "center",
-    minW: "0",
-    maxW: "100%",
-    variant: color ? "subtle" : "ticket",
-    colorPalette: color ?? "gray",
-    size: "sm",
-    textStyle: "label/XS/medium",
+    className: "pstdio-collection-badge",
+    "data-colored": Boolean(color) || undefined,
+    style: color
+      ? ({
+          "--pstdio-collection-badge-color": `var(--pstdio-tag-${color}, var(--ui-muted-foreground))`,
+        } as CSSProperties)
+      : undefined,
     "data-testid": "collection-badge",
     onMouseDown: preventRowAccessoryDrag,
     onPointerDown: (event: { stopPropagation(): void }) => event.stopPropagation(),
@@ -61,22 +58,23 @@ export const CollectionBadge = (props: CollectionBadgeProps) => {
   } as const;
 
   const badge = onClick ? (
-    <Badge asChild {...sharedProps} cursor="pointer">
-      <button
-        type="button"
-        aria-label={tooltip}
-        onClick={(event) => {
-          event.stopPropagation();
-          onClick();
-        }}
-      >
-        {content}
-      </button>
-    </Badge>
-  ) : (
-    <Badge as="span" {...sharedProps} cursor="default" onClick={(event) => event.stopPropagation()}>
+    <button
+      {...sharedProps}
+      type="button"
+      aria-label={tooltip}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+    >
       {content}
-    </Badge>
+    </button>
+  ) : (
+    // biome-ignore lint/a11y/noStaticElementInteractions: The badge prevents the enclosing row from handling its click.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: A read-only badge has no associated action.
+    <span {...sharedProps} onClick={(event) => event.stopPropagation()}>
+      {content}
+    </span>
   );
   return tooltip ? <Tooltip content={tooltip}>{badge}</Tooltip> : badge;
 };

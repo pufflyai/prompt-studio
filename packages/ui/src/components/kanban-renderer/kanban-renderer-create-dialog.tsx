@@ -1,11 +1,15 @@
-import { Button, CloseButton, Text } from "@chakra-ui/react";
 import type { ViewFilterGroup } from "@pstdio/sdk/extensions";
+import { Button } from "@ui-sdk/react/button";
+import { Dialog, DialogBackdrop, DialogTitle } from "@ui-sdk/react/dialog";
+import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { handleDialogAcceptShortcut } from "@/components/overlays/dialog-accept-shortcut";
+import { DialogFormFooter } from "@/components/overlays/dialog-form-footer";
+import { ScopedDialogContent } from "@/components/overlays/scoped-dialog-content";
 import type { Param, ParamValueMap } from "@/components/param-editor/param-editor.types";
 import { ParamEditorHorizontal } from "@/components/param-editor/param-editor-horizontal";
 import { ScrollArea } from "@/components/primitives/scroll-area";
-import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
+import { useUiPortalContainer, useUiScope } from "@/utils/ui-scope";
 import { UnresolvedSubmission, UnresolvedSubmissionError } from "../primitives/unresolved-submission";
 import { useKanbanCreatePreference } from "./kanban-create-preference.store";
 import { KanbanCreateSubmit } from "./kanban-create-submit";
@@ -19,6 +23,7 @@ import type {
   KanbanRendererCreateSubmission,
 } from "./types";
 import { useKanbanCreateDraft } from "./use-kanban-create-draft";
+import "./kanban-create.css";
 
 interface KanbanRendererCreateDialogProps {
   open: boolean;
@@ -114,6 +119,8 @@ const attributeToParam = (attribute: AttributeDescriptor, locked: boolean): Para
 export const KanbanRendererCreateDialog = (props: KanbanRendererCreateDialogProps) => {
   const { open, columnId, columnAttributeId, attributes, config, draftKey, filter, onClose, onSubmit } = props;
   const localKey = useId();
+  const container = useUiPortalContainer();
+  const active = useUiScope()?.active ?? true;
   const { draft, setDraft, clearDraft } = useKanbanCreateDraft(draftKey ?? localKey);
   const { openCreatedRow, setOpenCreatedRow } = useKanbanCreatePreference();
   const unresolved = draft?.unresolved;
@@ -263,105 +270,108 @@ export const KanbanRendererCreateDialog = (props: KanbanRendererCreateDialogProp
   };
 
   return (
-    <Dialog.Root
-      open={open}
-      size="lg"
-      variant="create"
-      scrollBehavior="inside"
-      closeOnInteractOutside={false}
-      onOpenChange={(details) => !details.open && close()}
+    <Dialog
+      container={container}
+      open={active && open}
+      closeOnOutsidePress={false}
+      onOpenChange={(next, details) => {
+        if (active && !next && details.reason !== "parent-close") close();
+      }}
     >
-      <Dialog.Backdrop />
-      <Dialog.Positioner>
-        <Dialog.Content onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void submit(), canSubmit)}>
-          <Dialog.Header>
-            <Dialog.Title>{config.title}</Dialog.Title>
-            <Dialog.CloseTrigger asChild>
-              <CloseButton
-                size="sm"
-                disabled={waiting && !draft.pending}
-                onClick={unresolved || draft.pending ? close : discard}
-              />
-            </Dialog.CloseTrigger>
-          </Dialog.Header>
-          <ScrollArea style={{ flex: 1, minHeight: 0, height: "auto" }}>
-            <Dialog.Body>
-              <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
-                {config.fields.map((field) => (
-                  <CreateFieldControl
-                    key={field.id}
-                    field={field}
-                    removeLabel={config.labels.removeFile}
-                    value={values[field.id]}
-                    disabled={waiting || Boolean(unresolved)}
-                    onChange={(value) =>
-                      setDraft((current) => current && { ...current, values: { ...current.values, [field.id]: value } })
+      <DialogBackdrop />
+      <ScopedDialogContent
+        className="pstdio-kanban-create-dialog"
+        onKeyDownCapture={(event) => handleDialogAcceptShortcut(event, () => void submit(), canSubmit)}
+      >
+        <header className="pstdio-kanban-create-header">
+          <DialogTitle>{config.title}</DialogTitle>
+          <Button
+            data-size="sm"
+            data-variant="ghost"
+            aria-label="Close"
+            disabled={waiting && !draft.pending}
+            onClick={unresolved || draft.pending ? close : discard}
+          >
+            <X size={14} aria-hidden />
+          </Button>
+        </header>
+        <ScrollArea style={{ flex: 1, minHeight: 0, height: "auto" }}>
+          <div className="pstdio-kanban-create-body">
+            <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xl)" }}>
+              {config.fields.map((field) => (
+                <CreateFieldControl
+                  key={field.id}
+                  field={field}
+                  removeLabel={config.labels.removeFile}
+                  value={values[field.id]}
+                  disabled={waiting || Boolean(unresolved)}
+                  onChange={(value) =>
+                    setDraft((current) => current && { ...current, values: { ...current.values, [field.id]: value } })
+                  }
+                />
+              ))}
+              {editableAttributes.length > 0 ? (
+                <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
+                  <span className="pstdio-kanban-create-label">{config.labels.properties}</span>
+                  <ParamEditorHorizontal
+                    variant="small"
+                    params={editableAttributes.map((attribute) =>
+                      attributeToParam(attribute, attribute.id === columnAttributeId),
+                    )}
+                    defaultValues={attributeValues as ParamValueMap}
+                    readOnly={waiting || Boolean(unresolved)}
+                    onChange={(attributeId, value) =>
+                      setDraft(
+                        (current) =>
+                          current && {
+                            ...current,
+                            attributeValues: { ...current.attributeValues, [attributeId]: value },
+                          },
+                      )
                     }
                   />
-                ))}
-                {editableAttributes.length > 0 ? (
-                  <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-xs)" }}>
-                    <Text textStyle="label/S/medium">{config.labels.properties}</Text>
-                    <ParamEditorHorizontal
-                      variant="small"
-                      params={editableAttributes.map((attribute) =>
-                        attributeToParam(attribute, attribute.id === columnAttributeId),
-                      )}
-                      defaultValues={attributeValues as ParamValueMap}
-                      readOnly={waiting || Boolean(unresolved)}
-                      onChange={(attributeId, value) =>
-                        setDraft(
-                          (current) =>
-                            current && {
-                              ...current,
-                              attributeValues: { ...current.attributeValues, [attributeId]: value },
-                            },
-                        )
-                      }
-                    />
-                  </div>
-                ) : null}
-                {unresolved ? (
-                  <>
-                    <UnresolvedSubmission submission={unresolved} onClose={close} onDiscard={discard} />
-                    {splitCreateFields(config.fields, values).files.map((file, index) => (
-                      <Button
-                        key={`${file.name}.${index}`}
-                        size="xs"
-                        variant="outline"
-                        onClick={() => downloadDraftFile(file)}
-                      >
-                        Download {file.name}
-                      </Button>
-                    ))}
-                  </>
-                ) : null}
-                {error ? (
-                  <Text textStyle="paragraph/S/regular" color="fg.error">
-                    {error}
-                  </Text>
-                ) : null}
-              </div>
-            </Dialog.Body>
-          </ScrollArea>
-          <Dialog.Footer justifyContent="end">
-            <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
-              <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
-                {config.labels.cancel}
-              </Button>
-              <KanbanCreateSubmit
-                label={config.submitLabel}
-                withoutOpeningLabel={config.labels.submitWithoutOpening}
-                openCreatedRow={openCreatedRow}
-                onChoose={setOpenCreatedRow}
-                onSubmit={() => void submit()}
-                disabled={!valid || Boolean(unresolved)}
-                submitting={waiting}
-              />
+                </div>
+              ) : null}
+              {unresolved ? (
+                <>
+                  <UnresolvedSubmission submission={unresolved} onClose={close} onDiscard={discard} />
+                  {splitCreateFields(config.fields, values).files.map((file, index) => (
+                    <Button
+                      key={`${file.name}.${index}`}
+                      data-size="xs"
+                      data-variant="outline"
+                      onClick={() => downloadDraftFile(file)}
+                    >
+                      Download {file.name}
+                    </Button>
+                  ))}
+                </>
+              ) : null}
+              {error ? (
+                <p className="pstdio-kanban-create-error" role="alert">
+                  {error}
+                </p>
+              ) : null}
             </div>
-          </Dialog.Footer>
-        </Dialog.Content>
-      </Dialog.Positioner>
-    </Dialog.Root>
+          </div>
+        </ScrollArea>
+        <DialogFormFooter>
+          <div className="pstdio-row" style={{ gap: "calc(var(--ui-spacing) * 2)" }}>
+            <Button data-size="sm" data-variant="ghost" disabled={submitting} onClick={close}>
+              {config.labels.cancel}
+            </Button>
+            <KanbanCreateSubmit
+              label={config.submitLabel}
+              withoutOpeningLabel={config.labels.submitWithoutOpening}
+              openCreatedRow={openCreatedRow}
+              onChoose={setOpenCreatedRow}
+              onSubmit={() => void submit()}
+              disabled={!valid || Boolean(unresolved)}
+              submitting={waiting}
+            />
+          </div>
+        </DialogFormFooter>
+      </ScopedDialogContent>
+    </Dialog>
   );
 };

@@ -168,7 +168,7 @@ test("ticket card single-select tag badges update and clear selected values", as
       ) &&
       response.status() === 200,
   );
-  await page.getByRole("menuitemradio", { name: "Feature", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Feature", exact: true }).click();
   await expect(selectFeatureRequest.then((request) => request.postDataJSON().params.value)).resolves.toBe(
     featureOption.id,
   );
@@ -199,7 +199,7 @@ test("ticket card single-select tag badges update and clear selected values", as
       ) &&
       response.status() === 200,
   );
-  await page.getByRole("menuitemradio", { name: "Feature", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Feature", exact: true }).click();
   await expect(clearFeatureRequest.then((request) => request.postDataJSON().params.value)).resolves.toBe("");
   await clearFeatureResponse;
 

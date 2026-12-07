@@ -1,27 +1,12 @@
-import { Box, HStack, Icon, Text, Wrap } from "@chakra-ui/react";
 import { Plus } from "lucide-react";
 import type { DragEvent } from "react";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 import { HighlightedText } from "../collection-view/highlighted-text";
 import { ListRow } from "../list-row/list-row";
 import type { ListRowItem } from "../list-row/list-row.types";
 import { KanbanRendererAttributeBadge } from "./kanban-renderer-attribute-badge";
 import type { FlattenedKanbanRendererListItem, KanbanRendererListItem } from "./kanban-renderer-list";
-
-const getDropTargetIndicatorProps = (isDropTarget: boolean, isGroup: boolean) => {
-  if (!isDropTarget) return undefined;
-
-  return {
-    _before: {
-      content: '""',
-      position: "absolute",
-      bg: "bg.drop",
-      left: "0",
-      top: "0",
-      width: isGroup ? "3px" : "100%",
-      height: isGroup ? "100%" : "2px",
-    },
-  } as const;
-};
+import "./kanban-renderer-list-row.css";
 
 interface KanbanRendererListItemContentProps {
   item: KanbanRendererListItem;
@@ -33,32 +18,24 @@ const KanbanRendererListLabel = (props: KanbanRendererListItemContentProps) => {
   if (item.isGroup) {
     return (
       <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", minWidth: 0, maxWidth: "100%", flex: "1" }}>
-        <Text textStyle="label/S/medium" minW="0" truncate>
-          {item.title}
-        </Text>
-        <Text textStyle="label/XS" color="fg.muted" flexShrink={0}>
-          {item.countBadge}
-        </Text>
-        {item.note && !item.onNoteClick ? (
-          <Text textStyle="label/XS" color="fg.muted" truncate>
-            {item.note}
-          </Text>
-        ) : null}
+        <span className="pstdio-kanban-row-group-title">{item.title}</span>
+        <span className="pstdio-kanban-row-count">{item.countBadge}</span>
+        {item.note && !item.onNoteClick ? <span className="pstdio-kanban-row-note">{item.note}</span> : null}
       </div>
     );
   }
 
   return (
-    <HStack gap="compact" minW="0" maxW="full" flex="1">
+    <span className="pstdio-kanban-row-heading">
       {item.eyebrow ? (
-        <Text data-testid="list-row-eyebrow" flexShrink={0} textStyle="mono/XS" color="fg.muted" truncate>
+        <span className="pstdio-kanban-row-eyebrow" data-testid="list-row-eyebrow">
           <HighlightedText text={item.eyebrow} query={item.highlight ?? ""} />
-        </Text>
+        </span>
       ) : null}
-      <Text textStyle="paragraph/S/regular" minW="0" truncate>
+      <span className="pstdio-kanban-row-title">
         <HighlightedText text={item.title} query={item.highlight ?? ""} />
-      </Text>
-    </HStack>
+      </span>
+    </span>
   );
 };
 
@@ -67,12 +44,12 @@ const KanbanRendererListBadges = (props: KanbanRendererListItemContentProps) => 
 
   return (
     <div className="pstdio-row" style={{ gap: "var(--pstdio-space-md)", flexShrink: "0" }}>
-      <Wrap gap="2xs" flexShrink={0}>
+      <span className="pstdio-kanban-row-badges">
         {item.badges?.map((badge) => (
           <KanbanRendererAttributeBadge key={badge.attributeId} badge={badge} onChange={item.onBadgeChange} />
         ))}
         {item.customSlots}
-      </Wrap>
+      </span>
     </div>
   );
 };
@@ -85,13 +62,19 @@ const buildListRowItem = (item: KanbanRendererListItem, hasChildren: boolean): L
   id: item.id,
   label: <KanbanRendererListLabel item={item} />,
   icon: item.statusIcon ? (
-    <Icon
+    <span
+      className="pstdio-kanban-row-status"
       data-testid={item.isGroup ? "list-status-icon" : "row-status-icon"}
-      as={item.statusIcon}
-      boxSize="1rem"
-      colorPalette={item.statusColorPalette ?? item.countColorPalette ?? "gray"}
-      color={item.statusColor ?? (item.isGroup || item.statusColorPalette ? "colorPalette.solid" : "fg.muted")}
-    />
+      style={{
+        color:
+          semanticUiColor(item.statusColor) ??
+          (item.isGroup || item.statusColorPalette
+            ? `var(--pstdio-tag-${item.statusColorPalette ?? item.countColorPalette ?? "gray"}, var(--ui-muted-foreground))`
+            : "var(--ui-muted-foreground)"),
+      }}
+    >
+      <item.statusIcon size={16} />
+    </span>
   ) : undefined,
   actions: [
     ...(item.note && item.onNoteClick
@@ -99,11 +82,7 @@ const buildListRowItem = (item: KanbanRendererListItem, hasChildren: boolean): L
           {
             id: "details",
             label: `${item.title}: ${item.note}`,
-            icon: (
-              <Text textStyle="label/XS" whiteSpace="nowrap" px="xs">
-                {item.note}
-              </Text>
-            ),
+            icon: <span className="pstdio-kanban-row-action-note">{item.note}</span>,
             onAction: item.onNoteClick,
           },
         ]
@@ -210,16 +189,12 @@ export const KanbanRendererListRow = (props: KanbanRendererListRowProps) => {
   };
 
   return (
-    <Box
+    // biome-ignore lint/a11y/noStaticElementInteractions: The wrapper tracks pointer dragging. ListRow owns keyboard access.
+    <div
+      className="pstdio-kanban-list-row"
+      data-group={isGroup || undefined}
       data-drop-target={isDropTarget ? "true" : undefined}
-      position="relative"
-      borderBottomWidth="1px"
-      borderBottomColor="border.subtle"
-      bg={isDropTarget ? undefined : "transparent"}
-      layerStyle={isDropTarget ? "dropTarget" : undefined}
       draggable={item.draggable}
-      transition="background 120ms ease"
-      {...getDropTargetIndicatorProps(isDropTarget, canExpand)}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragLeave={item.onDropRow ? handleDragLeave : undefined}
@@ -240,6 +215,6 @@ export const KanbanRendererListRow = (props: KanbanRendererListRowProps) => {
         onActivate={handleActivate}
         onToggleExpand={toggleExpanded}
       />
-    </Box>
+    </div>
   );
 };

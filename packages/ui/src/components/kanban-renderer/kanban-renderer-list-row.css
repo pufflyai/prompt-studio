@@ -1,0 +1,97 @@
+.pstdio-kanban-list-row {
+  position: relative;
+  border-block-end: 1px solid var(--pstdio-border-subtle);
+  transition: background-color 120ms ease;
+}
+
+.pstdio-kanban-list-row[data-drop-target] {
+  background: color-mix(in srgb, var(--pstdio-drop) 20%, transparent);
+}
+
+.pstdio-kanban-list-row[data-drop-target] .group {
+  background: transparent;
+}
+
+.pstdio-kanban-list-row[data-drop-target]::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--pstdio-drop);
+  content: "";
+  pointer-events: none;
+}
+
+.pstdio-kanban-list-row[data-drop-target][data-group]::before {
+  width: 3px;
+  height: 100%;
+}
+
+.pstdio-kanban-row-group-title,
+.pstdio-kanban-row-note,
+.pstdio-kanban-row-title,
+.pstdio-kanban-row-eyebrow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstdio-kanban-row-group-title {
+  font-size: var(--pstdio-font-small);
+  font-weight: var(--pstdio-font-medium);
+}
+
+.pstdio-kanban-row-count,
+.pstdio-kanban-row-note,
+.pstdio-kanban-row-action-note {
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-caption);
+}
+
+.pstdio-kanban-row-count {
+  flex-shrink: 0;
+}
+
+.pstdio-kanban-row-heading {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: calc(var(--ui-spacing) * 2.5);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pstdio-kanban-row-eyebrow {
+  flex-shrink: 0;
+  color: var(--ui-muted-foreground);
+  font: var(--pstdio-font-caption) var(--ui-font-mono);
+}
+
+.pstdio-kanban-row-title {
+  font-size: var(--pstdio-font-small);
+}
+
+.pstdio-kanban-row-action-note {
+  padding-inline: var(--pstdio-space-md);
+  white-space: nowrap;
+}
+
+.pstdio-kanban-row-badges {
+  display: inline-flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: var(--pstdio-space-xs);
+}
+
+.pstdio-kanban-row-status {
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pstdio-kanban-list-row {
+    transition: none;
+  }
+}

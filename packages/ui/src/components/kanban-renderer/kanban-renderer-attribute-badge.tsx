@@ -1,10 +1,9 @@
-import { Badge, Icon } from "@chakra-ui/react";
+import { Menu, MenuCheckboxItem, MenuContent, MenuItemIcon, MenuItemIndicator, MenuTrigger } from "@ui-sdk/react/menu";
 import { Check, ChevronDown } from "lucide-react";
-import { ListRow } from "@/components/list-row/list-row";
 import { getIconComponent } from "@/components/primitives/icon-options";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { useUiPortalContainer } from "@/utils/ui-scope";
 import type { AttributeBadge } from "./kanban-renderer-helpers";
+import "./collection-badge.css";
 
 interface KanbanRendererAttributeBadgeProps {
   badge: AttributeBadge;
@@ -12,104 +11,77 @@ interface KanbanRendererAttributeBadgeProps {
 }
 
 const stopRowActivation = (event: { stopPropagation: () => void }) => event.stopPropagation();
-
-const getSelectedValues = (badge: AttributeBadge) => {
-  if (Array.isArray(badge.value)) return badge.value;
-  return badge.value ? [badge.value] : [];
-};
-
-const toggleMultiValue = (values: string[], optionValue: string) =>
-  values.includes(optionValue) ? values.filter((value) => value !== optionValue) : [...values, optionValue];
-
-const getBadgeIconColor = (badge: AttributeBadge) => (badge.color ? `${badge.color}.fg` : "fg.muted");
+const paletteColor = (color?: string) => `var(--pstdio-tag-${color ?? "gray"}, var(--ui-muted-foreground))`;
 
 export const KanbanRendererAttributeBadge = (props: KanbanRendererAttributeBadgeProps) => {
   const { badge, onChange } = props;
+  const container = useUiPortalContainer();
   const options = badge.options ?? [];
   const canEdit = Boolean(onChange && badge.isEditable && options.length > 0);
-  const isMultiValue = Array.isArray(badge.value);
-  const selectedValues = getSelectedValues(badge);
+  const values = Array.isArray(badge.value) ? badge.value : undefined;
+  const BadgeIcon = badge.icon ? getIconComponent(badge.icon) : undefined;
+  const badgeContent = (
+    <>
+      {BadgeIcon ? (
+        <span className="pstdio-collection-badge-glyph" style={{ color: paletteColor(badge.color) }} aria-hidden>
+          <BadgeIcon />
+        </span>
+      ) : null}
+      <span className="pstdio-collection-badge-label">{badge.label}</span>
+      {canEdit ? <ChevronDown size={12} aria-hidden /> : null}
+    </>
+  );
+  if (!canEdit) return <span className="pstdio-collection-badge">{badgeContent}</span>;
+
   const rowInteractionProps = {
     onClick: stopRowActivation,
     onPointerDown: stopRowActivation,
     onKeyDown: stopRowActivation,
   };
-
-  const handleOptionChange = (optionValue: string) => {
-    let nextValue: string | string[];
-    if (isMultiValue) nextValue = toggleMultiValue(selectedValues, optionValue);
-    else nextValue = selectedValues.includes(optionValue) ? "" : optionValue;
-    onChange?.(badge.attributeId, nextValue);
-  };
-
-  const badgeContent = (
-    <>
-      {badge.icon ? <Icon as={getIconComponent(badge.icon)} boxSize="3.5" color={getBadgeIconColor(badge)} /> : null}
-      {badge.label}
-      {canEdit ? <Icon as={ChevronDown} boxSize="3" color="fg.muted" /> : null}
-    </>
-  );
-
-  if (!canEdit) {
-    return (
-      <Badge variant="ticket" gap="2xs" textStyle="label/XS/medium">
-        {badgeContent}
-      </Badge>
-    );
-  }
-
   return (
-    <Menu.Root closeOnSelect={!isMultiValue}>
-      <Menu.Trigger asChild>
-        <Badge
-          as="span"
-          role="button"
-          tabIndex={0}
-          variant="ticket"
-          gap="2xs"
-          textStyle="label/XS/medium"
-          cursor="pointer"
-          onClick={stopRowActivation}
-          onPointerDown={stopRowActivation}
-          onKeyDown={stopRowActivation}
-        >
-          {badgeContent}
-        </Badge>
-      </Menu.Trigger>
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content
-            minW="180px"
-            p="0"
-            gap="0"
-            onClick={stopRowActivation}
-            onPointerDown={stopRowActivation}
-            onKeyDown={stopRowActivation}
-          >
-            {options.map((option) => {
-              const isSelected = selectedValues.includes(option.value);
-              return (
-                <Menu.Item key={option.value} value={option.value} asChild>
-                  <ListRow
-                    asChild
-                    role={isMultiValue ? "menuitemcheckbox" : "menuitemradio"}
-                    aria-checked={isSelected}
-                    variant="full-width"
-                    id={option.value}
-                    label={option.label}
-                    icon={<Icon as={getIconComponent(option.icon)} boxSize="16px" />}
-                    iconColor={`${option.color ?? "gray"}.500`}
-                    isSelected={isSelected}
-                    endContent={isSelected ? <Icon as={Check} boxSize="3.5" /> : undefined}
-                    onActivate={() => handleOptionChange(option.value)}
-                    {...rowInteractionProps}
-                  />
-                </Menu.Item>
-              );
-            })}
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.Root>
+    <Menu container={container}>
+      <MenuTrigger
+        render={
+          <button className="pstdio-collection-badge" type="button" {...rowInteractionProps}>
+            {badgeContent}
+          </button>
+        }
+      />
+      <MenuContent className="pstdio-resource-menu" style={{ minWidth: "180px" }} {...rowInteractionProps}>
+        {options.map((option) => {
+          const OptionIcon = getIconComponent(option.icon);
+          const label = (
+            <>
+              <MenuItemIcon style={{ color: paletteColor(option.color) }} aria-hidden>
+                <OptionIcon />
+              </MenuItemIcon>
+              {option.label}
+            </>
+          );
+          return (
+            <MenuCheckboxItem
+              key={option.value}
+              value={option.value}
+              label={option.label}
+              checked={values ? values.includes(option.value) : badge.value === option.value}
+              closeOnSelect={!values}
+              onCheckedChange={(checked) => {
+                // A single optional value can also be toggled off.
+                let next: string | string[];
+                if (values)
+                  next = checked ? [...values, option.value] : values.filter((value) => value !== option.value);
+                else next = checked ? option.value : "";
+                onChange?.(badge.attributeId, next);
+              }}
+            >
+              {label}
+              <MenuItemIndicator>
+                <Check size={14} aria-hidden />
+              </MenuItemIndicator>
+            </MenuCheckboxItem>
+          );
+        })}
+      </MenuContent>
+    </Menu>
   );
 };

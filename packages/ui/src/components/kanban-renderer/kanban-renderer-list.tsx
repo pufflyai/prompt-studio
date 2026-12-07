@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import { defaultRangeExtractor } from "@tanstack/react-virtual";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import type { ResourceContextAction } from "@/components/overlays/resource-context-menu";
@@ -171,17 +170,17 @@ export const KanbanRendererList = (props: KanbanRendererListProps) => {
       viewportProps={{ "aria-label": "Collection list" }}
       style={{ flex: 1, minHeight: 0 }}
     >
-      <Box position={virtualize ? "relative" : undefined} height={virtualize ? `${totalSize}px` : undefined}>
+      <div style={virtualize ? { position: "relative", height: totalSize } : undefined}>
         {renderedRows.map(({ row, index, start }) => {
           return (
-            <Box
+            <div
               key={row.id}
               data-index={index}
               ref={start === undefined ? undefined : virtualizer.measureElement}
-              position={start === undefined ? undefined : "absolute"}
-              top={start === undefined ? undefined : `${start}px`}
-              left={start === undefined ? undefined : "0"}
-              width="full"
+              style={{
+                width: "100%",
+                ...(start === undefined ? {} : { position: "absolute", top: start, insetInlineStart: 0 }),
+              }}
               onFocusCapture={() => setFocusedItemId(row.id)}
               onBlurCapture={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) setFocusedItemId(null);
@@ -202,10 +201,10 @@ export const KanbanRendererList = (props: KanbanRendererListProps) => {
                   onExpandedChange={handleExpandedChange}
                 />
               )}
-            </Box>
+            </div>
           );
         })}
-      </Box>
+      </div>
       {hasNextPage && !pagedGroups ? pageBoundary() : null}
     </ScrollArea>
   );

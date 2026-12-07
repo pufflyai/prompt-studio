@@ -1,4 +1,3 @@
-import { Box } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 
 import { EmptyState } from "@/components/primitives/empty-state";
@@ -56,7 +55,7 @@ const KanbanRendererEmptyState = (props: KanbanRendererEmptyStateProps) => {
   const { emptyState, title, description, height } = props;
 
   if (emptyState !== undefined) {
-    return height ? <Box height={height}>{emptyState}</Box> : emptyState;
+    return height ? <div style={{ height }}>{emptyState}</div> : emptyState;
   }
 
   return <EmptyState title={title} description={description} style={{ height }} />;

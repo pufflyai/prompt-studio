@@ -1,37 +1,33 @@
 import { expect, test } from "bun:test";
-import { ChakraProvider } from "@chakra-ui/react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { psTheme } from "../../theme";
 import { createResourceContextActions } from "../list-row/list-row-chrome";
 import { KanbanRendererListRow } from "./kanban-renderer-list-row";
 
 test("group creation is an independent button rather than a button nested in the group trigger", () => {
   const html = renderToStaticMarkup(
-    <ChakraProvider value={psTheme}>
-      <KanbanRendererListRow
-        row={{
+    <KanbanRendererListRow
+      row={{
+        id: "group",
+        item: {
           id: "group",
-          item: {
-            id: "group",
-            title: "This device",
-            isGroup: true,
-            onCreate: () => {},
-            note: "2 / 6",
-            onNoteClick: () => {},
-          },
-          depth: 0,
+          title: "This device",
           isGroup: true,
-          canExpand: true,
-        }}
-        isExpanded
-        selectedItemId={null}
-        activeDropTargetId={null}
-        draggedItemId={null}
-        onDraggedItemChange={() => {}}
-        onDropTargetChange={() => {}}
-        onExpandedChange={() => {}}
-      />
-    </ChakraProvider>,
+          onCreate: () => {},
+          note: "2 / 6",
+          onNoteClick: () => {},
+        },
+        depth: 0,
+        isGroup: true,
+        canExpand: true,
+      }}
+      isExpanded
+      selectedItemId={null}
+      activeDropTargetId={null}
+      draggedItemId={null}
+      onDraggedItemChange={() => {}}
+      onDropTargetChange={() => {}}
+      onExpandedChange={() => {}}
+    />,
   );
   expect(html).toContain('aria-label="Add to This device"');
   expect(html).toContain('aria-label="This device: 2 / 6"');
