@@ -1,9 +1,19 @@
 import type { ExtensionContextBase, JsonObject, MergePayload } from "@pstdio/sdk/extensions";
 import { actorFromSource } from "./attempt-actors";
 import { attemptId, selectedAttemptId } from "./attempt-identity";
+import { readTicketAttempts } from "./attempt-queries";
 import { readRetiredWorkspaceIds } from "./attempt-retirement";
 import { attemptEventsCollection, attemptSelectionsCollection, readAttempt } from "./attempt-storage";
 import type { AttemptRecord } from "./attempt-types";
+
+const attemptOwnsTicket = async (storage: ExtensionContextBase["storage"], attempt: AttemptRecord) => {
+  const id = attemptId(attempt);
+  const selection = await attemptSelectionsCollection(storage).get(attempt.ticketId);
+  if (selection && selectedAttemptId(selection) !== id) return false;
+  const variants = selection ? [attempt] : await readTicketAttempts(storage, [attempt.ticketId]);
+  const retired = await readRetiredWorkspaceIds(storage, variants.map(attemptId));
+  return !retired.has(id) && variants.every((variant) => attemptId(variant) === id || retired.has(attemptId(variant)));
+};
 
 export const recordAttemptMerge = async (ctx: ExtensionContextBase, payload: MergePayload) => {
   const attempt = payload.workspace ? await readAttempt(ctx.storage, payload.workspace.id) : null;
@@ -26,15 +36,14 @@ export const recordAttemptMerge = async (ctx: ExtensionContextBase, payload: Mer
   }
   const event = await recordMergedRevision(ctx, attempt, revision, commitSha);
   if (!source) return { complete: true };
-  const id = attemptId(attempt);
-  const selection = await attemptSelectionsCollection(ctx.storage).get(attempt.ticketId);
-  const retired = await readRetiredWorkspaceIds(ctx.storage, [id]);
+  if (event?.metadata.ticketCompletion === "started")
+    throw new Error("The earlier merge's ticket status update could not be verified. Reconcile the ticket manually.");
   return {
     complete:
       revision === latest &&
-      (!selection || selectedAttemptId(selection) === id) &&
-      !retired.has(id) &&
-      event?.metadata.ticketCompletionApplied !== true,
+      event?.metadata.ticketCompletion !== "applied" &&
+      (await attemptOwnsTicket(ctx.storage, attempt)),
+    ticketId: attempt.ticketId,
     event,
   };
 };
