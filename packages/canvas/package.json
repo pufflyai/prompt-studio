@@ -39,6 +39,7 @@
     "@types/bun": "1.4.4",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "prismjs": "^1.30.0",
     "react": "19.2.4",
     "react-dom": "19.2.4"
   }

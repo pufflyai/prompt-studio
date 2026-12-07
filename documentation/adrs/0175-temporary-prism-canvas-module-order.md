@@ -10,7 +10,7 @@ Prism 1 language modules expect a global initialized by the core script. A split
 
 ## Decision
 
-Give Prism 1 language scripts an explicit import of their own core during Canvas bundling. Keep their language dependencies and published package files in their original order. This applies only to Canvas builds that import Prism language scripts.
+Have Prism 1 language scripts use the core selected by the preview or initialize the default core when none has loaded. Keep their language dependencies and published package files in their original order. This applies only to Canvas builds that import Prism language scripts.
 
 ## Removal
 

@@ -26,4 +26,4 @@ The patch addresses one measured unnecessary operation. It does not establish th
 
 ## Removal
 
-Lexical 0.41.0 clears zero indentation before computing the inherited base. The workspace upgrades the editor packages together and removes the 0.40.0 patch. Keep the cold Notes measurements and editor regressions as evidence for their respective behavior and performance contracts.
+Lexical 0.41.0 clears zero indentation before computing the inherited base. Lexical 0.45.0 resolves custom indentation through CSS at the indented element, preserving theme overrides without a synchronous style read. The workspace upgrades the editor packages to 0.45.0 together and removes the 0.40.0 patch. Keep the cold Notes measurements and editor regressions as evidence for their respective behavior and performance contracts.

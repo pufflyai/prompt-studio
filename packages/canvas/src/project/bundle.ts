@@ -52,7 +52,7 @@ const prismLanguageImports: Bun.BunPlugin = {
     build.onLoad({ filter: /[\\/]prismjs[\\/]components[\\/]prism-.*\.js$/ }, async ({ path }) => {
       if (/prism-core(?:\.min)?\.js$/.test(path)) return;
       return {
-        contents: `import Prism from "../prism.js";\n${await Bun.file(path).text()}`,
+        contents: `const Prism = globalThis.Prism ?? require("../prism.js");\n${await Bun.file(path).text()}`,
         loader: "js",
       };
     });
