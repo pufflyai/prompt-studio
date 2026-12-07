@@ -1,0 +1,43 @@
+import * as Y from "yjs";
+import { openSummary, type SyncSpace, sealState } from "../encryption";
+import type { DocumentRelay } from "./document-sync-types";
+
+const empty = new Y.Doc();
+const emptyState = Y.encodeStateAsUpdate(empty);
+const emptySummary = Y.encodeStateVector(empty);
+const isEmptySummary = (summary: Uint8Array) =>
+  summary.length === emptySummary.length && summary.every((byte, index) => byte === emptySummary[index]);
+
+/**
+ * Replaces a document nobody uses anymore with an empty latest state that keeps no blobs.
+ * The relay then covers every earlier update and state, and its grace-period cleanup removes
+ * them and every blob graph only they referenced. A document already in that state, or one
+ * that never existed, is left alone, so callers can repeat this on every start.
+ */
+export const retireRelayDocument = async (input: {
+  space: SyncSpace;
+  documentId: string;
+  relay: Pick<DocumentRelay, "read" | "replace">;
+}) => {
+  // Another device can write between the read and the replacement. Retry a few times; a
+  // device that keeps writing still owns the document and the next start retires it again.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { state, lastSequence } = await input.relay.read(Number.MAX_SAFE_INTEGER);
+    if (!state && lastSequence === 0) return "absent";
+    if (
+      state &&
+      state.through === lastSequence &&
+      isEmptySummary(await openSummary(input.space, input.documentId, state))
+    )
+      return "retired";
+    const replacement = await sealState(input.space, input.documentId, {
+      baseStateId: state?.stateId ?? null,
+      through: lastSequence,
+      state: emptyState,
+      summary: emptySummary,
+      blobIds: [],
+    });
+    if (await input.relay.replace(replacement)) return "retired";
+  }
+  return "busy";
+};
