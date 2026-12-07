@@ -10,6 +10,7 @@ import { createTestApp } from "../../../test-utils/create-test-app";
 import { enableGitWorkspaceProvider } from "../../../test-utils/git-workspace-provider.fixture";
 import { mergeWorkspaceCommit } from "../workspace-merge-git";
 import { workspaceMergeSnapshotSchema } from "../workspace-merge-receipts";
+import { defaultWorkspaceProviderRuntime } from "../workspace-provider-runtime";
 
 let root: string;
 let handle: Awaited<ReturnType<typeof createTestApp>>;
@@ -112,6 +113,36 @@ const enableMergeObserver = async (projectId: string) => {
       id,
     );
 };
+
+test("retains the checkout when its provider cannot perform guarded merge cleanup", async () => {
+  const { repo, workspace } = await newWorkspace("legacy-merge-cleanup");
+  await writeFile(join(workspace.root_path, "file.txt"), "merge this\n");
+  await git(workspace.root_path, ["add", "file.txt"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+  const sourceSha = await git(workspace.root_path, ["rev-parse", "HEAD"]);
+  const find = defaultWorkspaceProviderRuntime.find;
+  defaultWorkspaceProviderRuntime.find = async (deps, input) => {
+    const handle = await find(deps, input);
+    if (!handle || input.workspaceId !== workspace.id) return handle;
+    return { ...handle, provider: { ...handle.provider, removeMergedCheckout: undefined } };
+  };
+  try {
+    const response = await post(`/workspaces/${workspace.id}/merge`, { deleteAfter: true });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      commitSha: await git(repo, ["rev-parse", "HEAD"]),
+      sourceSha,
+      cleanup: { status: "failed", error: expect.stringContaining("guarded merge cleanup") },
+      event: { status: "succeeded" },
+    });
+    expect(await readFile(join(workspace.root_path, "file.txt"), "utf8")).toBe("merge this\n");
+    expect(await git(repo, ["rev-parse", workspace.branch])).toBe(sourceSha);
+    expect((await handle.deps.workspaceService.get(workspace.id))?.provider_state).toBe("ready");
+  } finally {
+    defaultWorkspaceProviderRuntime.find = find;
+  }
+});
 
 test("commits the exact workspace revision and keeps it available when cleanup fails", async () => {
   const { repo, workspace } = await newWorkspace("committed-merge");
