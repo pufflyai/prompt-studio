@@ -3,7 +3,7 @@ import { join, relative, sep } from "node:path";
 import { GitError, git, gitBytes } from "pstdio-wt";
 import { cancelWorkspaceSessions } from "./cancel-workspace-sessions";
 import type { WorkspacesRouteDeps } from "./deps";
-import { isGeneratedWorkspaceConfig } from "./workspace-config";
+import { isGeneratedWorkspaceConfig, isGeneratedWorkspaceGitignore } from "./workspace-config";
 import { canonicalWorkspacePath, managedWorkspacesRoot } from "./workspace-directory-paths";
 import { workspaceMergeOnTarget } from "./workspace-merge-git";
 import type { WorkspaceMergeSnapshot } from "./workspace-merge-receipts";
@@ -97,15 +97,20 @@ export const removeMergedWorktree = async (
       (await git(repo, ["rev-parse", "--verify", branchRef])) !== sourceSha
     )
       throw new Error("The workspace branch changed after the merge.");
-    const expected = join(relative(ownedPath, rootPath), ".pstdio", "config.json").replaceAll("\\", "/");
     const projectDir = (await deps.workspaceService.getDefault(current.project_id))?.root_path;
-    const generated = await isGeneratedWorkspaceConfig(rootPath, projectDir, current.id, current.project_id);
+    const metadata = join(relative(ownedPath, rootPath), ".pstdio").replaceAll("\\", "/");
+    const generated = [
+      (await isGeneratedWorkspaceConfig(rootPath, projectDir, current.id, current.project_id)) &&
+        `${metadata}/config.json`,
+      (await isGeneratedWorkspaceGitignore(rootPath)) && `${metadata}/.gitignore`,
+    ];
     if (await hasHiddenTrackedFiles(ownedPath))
       throw new Error("Git hides tracked workspace files from change detection.");
-    const ignored = (
-      await gitBytes(ownedPath, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"])
-    ).toString();
-    if (ignored && (ignored !== `${expected}\0` || !generated)) throw new Error("The workspace has ignored files.");
+    const ignored = (await gitBytes(ownedPath, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard"]))
+      .toString()
+      .split("\0")
+      .filter(Boolean);
+    if (ignored.some((path) => !generated.includes(path))) throw new Error("The workspace has ignored files.");
   };
   const removeWorktree = () => git(repo, ["-c", "status.showUntrackedFiles=all", "worktree", "remove", ownedPath]);
   if (!(await workspaceMergeOnTarget(repo, merged)))
@@ -156,10 +161,9 @@ export const removeMergedBranch = async (merged: {
 }) => {
   const { repo, branch, sourceSha } = merged;
   const branchRef = `refs/heads/${branch}`;
-  const checkouts = await git(repo, ["worktree", "list", "--porcelain"]);
-  if (checkouts.split("\n").includes(`branch ${branchRef}`)) {
-    throw new Error("The workspace branch is checked out in another folder.");
-  }
+  const checkedOut = async () =>
+    (await git(repo, ["worktree", "list", "--porcelain"])).split("\n").includes(`branch ${branchRef}`);
+  if (await checkedOut()) throw new Error("The workspace branch is checked out in another folder.");
   const present = await git(repo, ["show-ref", "--verify", "--quiet", branchRef]).then(
     () => true,
     (error: unknown) => {
@@ -174,4 +178,10 @@ export const removeMergedBranch = async (merged: {
   await git(repo, ["update-ref", "--no-deref", "--stdin"], {
     stdin: `verify ${merged.targetRef} ${targetTip}\ndelete ${branchRef} ${sourceSha}\n`,
   });
+  // Git can switch another checkout to the branch while the ref transaction
+  // is prepared. Restore only a still-missing ref if that checkout adopted it.
+  if (await checkedOut()) {
+    await git(repo, ["update-ref", "--no-deref", "--stdin"], { stdin: `create ${branchRef} ${sourceSha}\n` });
+    throw new Error("The workspace branch was checked out in another folder during cleanup.");
+  }
 };
