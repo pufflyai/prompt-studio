@@ -1,9 +1,10 @@
-import { Button, Icon, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronDown, Cpu, TerminalIcon } from "lucide-react";
 import { ListRow } from "../list-row/list-row";
 import { SearchableMenu, type SearchableMenuItem } from "../overlays/searchable-menu";
 import { Tooltip } from "../primitives/tooltip";
 import { moveSelectedModelFirst } from "./model-option-order";
+import "./harness-controls.css";
 
 export interface WorkspacePanelMenuOption {
   label: string;
@@ -116,14 +117,22 @@ interface MenuTriggerButtonProps {
 }
 
 const renderMenuTriggerButton = (props: MenuTriggerButtonProps) => {
-  const { label, ariaLabel, disabled, icon, size } = props;
+  const { label, ariaLabel, disabled, icon: Icon, size } = props;
   const button = (
-    <Button variant="ghost" size={size} px="2" aria-label={ariaLabel} disabled={disabled}>
-      {icon ? <Icon as={icon} boxSize="14px" color="fg.muted" flexShrink={0} /> : null}
-      <Text textStyle="label/XS/medium" color="fg">
-        {label}
-      </Text>
-      <ChevronDown size={14} />
+    <Button
+      data-variant="ghost"
+      data-size={size === "2xs" ? "xs" : size}
+      className="pstdio-harness-field-trigger"
+      aria-label={ariaLabel}
+      disabled={disabled}
+    >
+      {Icon ? (
+        <span className="pstdio-harness-field-icon" aria-hidden>
+          <Icon size={14} />
+        </span>
+      ) : null}
+      <span className="pstdio-harness-field-label">{label}</span>
+      <ChevronDown size={14} aria-hidden />
     </Button>
   );
   return disabled ? <div style={{ minWidth: 0 }}>{button}</div> : button;
@@ -185,7 +194,7 @@ export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
       variant="compact"
       id="empty"
       label={resolvedLabels.agentUnknown}
-      icon={<Icon as={TerminalIcon} boxSize="16px" />}
+      icon={<TerminalIcon size={16} aria-hidden />}
       disabled
     />
   );
@@ -248,7 +257,7 @@ export const HarnessModelMenu = (props: HarnessModelMenuProps) => {
           variant="compact"
           id="empty"
           label={resolvedLabels.modelNoneAvailable}
-          icon={<Icon as={Cpu} boxSize="16px" />}
+          icon={<Cpu size={16} aria-hidden />}
           disabled
         />
       }

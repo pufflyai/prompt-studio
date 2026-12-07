@@ -8,21 +8,32 @@ import {
   ColorPickerSwatch,
 } from "@ui-sdk/react/color-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
-import type { ComponentProps } from "react";
+import type { ComponentProps, Ref } from "react";
 import { IconButtonTooltip } from "./icon-button";
 
 type ColorEditorProps = Pick<
   ComponentProps<typeof ColorPicker>,
-  "value" | "defaultValue" | "onValueChange" | "onValueCommit" | "readOnly" | "disabled"
+  "value" | "defaultValue" | "onValueChange" | "onValueCommit" | "readOnly" | "disabled" | "format" | "style"
 > & {
   label: string;
+  size?: "xs" | "sm";
+  popover?: Omit<ComponentProps<typeof Popover>, "children">;
+  popoverContentRef?: Ref<HTMLDivElement>;
 };
 
-export const ColorEditor = ({ label, readOnly, disabled, ...props }: ColorEditorProps) => (
+export const ColorEditor = ({
+  label,
+  readOnly,
+  disabled,
+  size,
+  popover,
+  popoverContentRef,
+  ...props
+}: ColorEditorProps) => (
   <ColorPicker {...props} className="pstdio-color-editor" aria-label={label} readOnly={readOnly} disabled={disabled}>
-    <Popover>
+    <Popover {...popover}>
       <div className="pstdio-color-editor-control">
-        <ColorPickerInput aria-label={label} />
+        <ColorPickerInput aria-label={label} data-size={size} />
         {readOnly || disabled ? (
           <ColorPickerSwatch />
         ) : (
@@ -33,7 +44,12 @@ export const ColorEditor = ({ label, readOnly, disabled, ...props }: ColorEditor
           </IconButtonTooltip>
         )}
       </div>
-      <PopoverContent className="pstdio-color-editor-panel" aria-label={`Choose ${label.toLowerCase()}`} align="end">
+      <PopoverContent
+        ref={popoverContentRef}
+        className="pstdio-color-editor-panel"
+        aria-label={`Choose ${label.toLowerCase()}`}
+        align="end"
+      >
         <ColorPickerArea>
           <ColorPickerAreaThumb />
         </ColorPickerArea>

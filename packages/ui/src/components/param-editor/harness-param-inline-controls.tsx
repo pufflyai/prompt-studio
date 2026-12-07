@@ -1,22 +1,31 @@
-import { Button, type HTMLChakraProps, Icon, Text } from "@chakra-ui/react";
 import type { AgentInfo } from "@pstdio/sdk/resources";
-import { Check, ChevronDown, Circle } from "lucide-react";
-import { forwardRef, type ReactNode } from "react";
-import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
-import { Portal } from "@/utils/ui-scope";
+import { Button } from "@ui-sdk/react/button";
+import { ChevronDown, Circle } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { semanticUiColor } from "@/utils/semantic-ui-color";
 import { resolveIconComponent } from "../../utils/resolve-icon-component";
+import { SearchableMenu } from "../overlays/searchable-menu";
 import { Tooltip } from "../primitives/tooltip";
 import { harnessParamOptionColor } from "./harness-param-colors";
 import { type HarnessParamValues, resolveHarnessParamText, updateHarnessParamOverride } from "./harness-param-values";
+import "./harness-controls.css";
 
 type HarnessParamsInfo = NonNullable<AgentInfo["params"]>;
 
 const HarnessParamOptionIcon = (props: { name?: string }) => {
   if (!props.name) return null;
-  const icon = resolveIconComponent(props.name);
-  if (!icon) return null;
+  const Icon = resolveIconComponent(props.name);
+  if (!Icon) return null;
   const color = harnessParamOptionColor(props.name);
-  return <Icon as={icon} boxSize="14px" aria-hidden="true" color={color ? `${color}.500` : undefined} />;
+  return (
+    <span
+      className="pstdio-harness-field-icon"
+      style={{ color: semanticUiColor(color ? `${color}.500` : "fg.muted") }}
+      aria-hidden
+    >
+      <Icon />
+    </span>
+  );
 };
 
 type HarnessParamDescriptor = HarnessParamsInfo[string];
@@ -34,30 +43,30 @@ interface HarnessParamInlineControlsProps {
   size?: ControlSize;
 }
 
-interface TriggerProps extends HTMLChakraProps<"button"> {
+interface TriggerProps extends ComponentProps<typeof Button> {
   displayLabel: string;
   ariaLabel: string;
-  label: string;
   startIcon?: ReactNode;
   showChevron?: boolean;
   size?: ControlSize;
 }
 
-const Trigger = forwardRef<HTMLButtonElement, TriggerProps>((props, ref) => {
-  const { displayLabel, ariaLabel, label, startIcon, showChevron = false, size = "sm", ...rest } = props;
-
+const Trigger = (props: TriggerProps) => {
+  const { displayLabel, ariaLabel, startIcon, showChevron = false, size = "sm", ...rest } = props;
   return (
-    <Tooltip content={label} closeDelay={150}>
-      <Button ref={ref} variant="ghost" size={size} px="2" minW="0" flexShrink="0" aria-label={ariaLabel} {...rest}>
-        {startIcon}
-        <Text textStyle="label/XS/medium" color="fg" truncate>
-          {displayLabel}
-        </Text>
-        {showChevron ? <ChevronDown size={14} /> : null}
-      </Button>
-    </Tooltip>
+    <Button
+      className="pstdio-harness-field-trigger"
+      data-variant="ghost"
+      data-size={size === "2xs" ? "xs" : size}
+      aria-label={ariaLabel}
+      {...rest}
+    >
+      {startIcon}
+      <span className="pstdio-harness-field-label">{displayLabel}</span>
+      {showChevron ? <ChevronDown size={14} aria-hidden /> : null}
+    </Button>
   );
-});
+};
 
 interface ParamControlProps {
   paramKey: string;
@@ -77,17 +86,24 @@ const BooleanParamControl = (
   const booleanValue = value === true;
 
   return (
-    <Trigger
-      displayLabel={`${label}: ${booleanValue ? "on" : "off"}`}
-      ariaLabel={`${label}: ${booleanValue ? "on" : "off"}`}
-      label={label}
-      disabled={disabled}
-      size={size}
-      startIcon={
-        <Circle size={10} fill={booleanValue ? "currentColor" : "transparent"} strokeWidth={booleanValue ? 0 : 2} />
-      }
-      onClick={() => onOverridesChange(updateHarnessParamOverride(overrides, defaults, paramKey, !booleanValue))}
-    />
+    <Tooltip content={label} closeDelay={150}>
+      <Trigger
+        displayLabel={`${label}: ${booleanValue ? "on" : "off"}`}
+        ariaLabel={`${label}: ${booleanValue ? "on" : "off"}`}
+        aria-pressed={booleanValue}
+        disabled={disabled}
+        size={size}
+        startIcon={
+          <Circle
+            size={10}
+            fill={booleanValue ? "currentColor" : "transparent"}
+            strokeWidth={booleanValue ? 0 : 2}
+            aria-hidden
+          />
+        }
+        onClick={() => onOverridesChange(updateHarnessParamOverride(overrides, defaults, paramKey, !booleanValue))}
+      />
+    </Tooltip>
   );
 };
 
@@ -101,45 +117,39 @@ const SelectParamControl = (
   const selectedLabel = selectedOption?.label ?? selectedValue ?? "unset";
 
   return (
-    <Menu.Root lazyMount closeOnSelect positioning={{ placement: "bottom-end" }}>
-      <Menu.Trigger asChild>
-        <Trigger
-          displayLabel={selectedLabel}
-          ariaLabel={`${label}: ${selectedLabel}`}
-          label={label}
-          disabled={disabled}
-          size={size}
-          startIcon={selectedOption?.icon ? <HarnessParamOptionIcon name={selectedOption.icon} /> : undefined}
-          showChevron
-        />
-      </Menu.Trigger>
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content minW="12rem">
-            <Menu.ItemGroup>
-              <Menu.ItemGroupLabel>{label}</Menu.ItemGroupLabel>
-              {descriptor.options.map((option) => (
-                <Menu.Item
-                  key={option.value}
-                  value={option.value}
-                  role="menuitemradio"
-                  aria-checked={option.value === selectedValue}
-                  disabled={disabled}
-                  onSelect={() => {
-                    if (!disabled)
-                      onOverridesChange(updateHarnessParamOverride(overrides, defaults, paramKey, option.value));
-                  }}
-                >
-                  <HarnessParamOptionIcon name={option.icon} />
-                  <Menu.ItemText>{option.label}</Menu.ItemText>
-                  {option.value === selectedValue ? <Check size={14} /> : null}
-                </Menu.Item>
-              ))}
-            </Menu.ItemGroup>
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.Root>
+    <SearchableMenu
+      trigger={
+        <Tooltip content={label} closeDelay={150}>
+          <Trigger
+            displayLabel={selectedLabel}
+            ariaLabel={`${label}: ${selectedLabel}`}
+            disabled={disabled}
+            size={size}
+            startIcon={selectedOption?.icon ? <HarnessParamOptionIcon name={selectedOption.icon} /> : undefined}
+            showChevron
+          />
+        </Tooltip>
+      }
+      width="12rem"
+      positioning={{ placement: "bottom-end" }}
+      showSearch={false}
+      selection="radio"
+      searchPlaceholder={label}
+      emptyState={null}
+      header={<div className="pstdio-harness-field-menu-label">{label}</div>}
+      items={descriptor.options.map((option) => {
+        const color = option.icon ? harnessParamOptionColor(option.icon) : undefined;
+        return {
+          id: option.value,
+          label: option.label,
+          icon: option.icon ? resolveIconComponent(option.icon) : undefined,
+          iconColor: color ? `${color}.500` : undefined,
+          isDisabled: disabled,
+          isSelected: option.value === selectedValue,
+          onSelect: () => onOverridesChange(updateHarnessParamOverride(overrides, defaults, paramKey, option.value)),
+        };
+      })}
+    />
   );
 };
 

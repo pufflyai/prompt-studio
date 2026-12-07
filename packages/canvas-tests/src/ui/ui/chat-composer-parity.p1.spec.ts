@@ -12,7 +12,7 @@ test("chat model and harness parameters retain the compact toolbar", async ({ pa
   await expect(model).toHaveAttribute("aria-haspopup", "menu");
   await model.press("ArrowDown");
   await expect(preview.getByRole("menu").first()).toBeVisible();
-  await preview.locator("body").press("Escape");
+  await page.keyboard.press("Escape");
   await expect(model).toBeFocused();
   await model.click();
   await preview.getByRole("menuitem", { name: "Opus", exact: true }).click();
@@ -42,7 +42,7 @@ test("existing workspace selection and extension harness icon retain composer pa
   await preview.getByRole("button", { name: "Select model", exact: true }).click();
   const harness = preview.getByRole("menuitem", { name: "Select harness", exact: true });
   await expect(harness.locator('img[src^="data:image/svg+xml;base64,"]')).toBeVisible();
-  await preview.locator("body").press("Escape");
+  await page.keyboard.press("Escape");
   await preview.getByRole("button", { name: "View saved session", exact: true }).click();
   await expect(preview.getByRole("button", { name: "Open workspace", exact: true })).toContainText("Documentation");
   await expect(preview.locator('[contenteditable="true"]')).toHaveText("Keep this draft");

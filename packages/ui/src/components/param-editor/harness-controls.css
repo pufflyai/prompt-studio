@@ -1,0 +1,31 @@
+.pstdio-harness-field-trigger {
+  min-inline-size: 0;
+  padding-inline: var(--pstdio-space-xs);
+}
+
+.pstdio-harness-field-icon {
+  display: inline-flex;
+  flex: none;
+  inline-size: 0.875rem;
+  color: var(--ui-muted-foreground);
+}
+
+.pstdio-harness-field-icon > svg {
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.pstdio-harness-field-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: var(--pstdio-font-caption);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pstdio-harness-field-menu-label {
+  padding: var(--pstdio-space-xs) var(--pstdio-space-md);
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-label);
+}

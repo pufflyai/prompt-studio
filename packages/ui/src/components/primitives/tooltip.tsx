@@ -94,8 +94,8 @@ export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function T
   };
 
   const unavailable = disabled || isEmptyContent(content);
-  if (unavailable && !overflowRef) return children;
-  // Keep overflow labels mounted so their observers and keyboard focus survive eligibility changes.
+  if (!children) return null;
+  // Keep the same trigger node when the tooltip is suspended by a menu or an overflow check.
   const visibilityBlocked = Boolean(unavailable || (overflowRef && !overflowing));
 
   const [side, align] = (positioning?.placement ?? "top").split("-") as [TooltipSide, TooltipAlign?];

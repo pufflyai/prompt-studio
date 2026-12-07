@@ -1,6 +1,6 @@
-import { Box, ColorPicker, type ColorPickerValueChangeDetails, parseColor } from "@chakra-ui/react";
-import { type FocusEvent as ReactFocusEvent, useEffect, useRef, useState } from "react";
-import { useUiScope } from "@/utils/ui-scope";
+import { ColorEditor } from "@pstdio/ui-core/components";
+import { useEffect, useRef, useState } from "react";
+import { useScopedPopover } from "@/utils/use-scoped-popover";
 import { ParamEditorLabel } from "../param-editor-label";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
 
@@ -18,9 +18,7 @@ interface ColorInputProps {
 }
 
 export const ColorInput = (props: ColorInputProps) => {
-  const surfaceActive = useUiScope()?.active ?? true;
-  const activeRef = useRef(surfaceActive);
-  activeRef.current = surfaceActive;
+  const { popover, contentRef } = useScopedPopover();
   const {
     id,
     defaultValue,
@@ -33,9 +31,6 @@ export const ColorInput = (props: ColorInputProps) => {
     size = "sm",
   } = props;
   const [value, setValue] = useState(defaultValue);
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scheduleChange = (nextColor: string) => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -46,50 +41,20 @@ export const ColorInput = (props: ColorInputProps) => {
     setValue(defaultValue);
   }, [defaultValue]);
 
-  useEffect(() => {
-    if (!open) return;
-
-    const isInsidePicker = (target: EventTarget | null) => {
-      const node = target as Node;
-      return rootRef.current?.contains(node) || contentRef.current?.contains(node);
-    };
-
-    if (!surfaceActive) return;
-    const handleOutsideInteraction = (event: FocusEvent | PointerEvent) => {
-      if (isInsidePicker(event.target)) return;
-
-      setOpen(false);
-    };
-
-    document.addEventListener("focusin", handleOutsideInteraction, true);
-    document.addEventListener("pointerdown", handleOutsideInteraction, true);
-    document.addEventListener("click", handleOutsideInteraction, true);
-
-    return () => {
-      document.removeEventListener("focusin", handleOutsideInteraction, true);
-      document.removeEventListener("pointerdown", handleOutsideInteraction, true);
-      document.removeEventListener("click", handleOutsideInteraction, true);
-    };
-  }, [open, surfaceActive]);
-
-  const handleChange = (newColor: string) => {
-    setValue(newColor);
-    scheduleChange(newColor);
-  };
-
-  const handleBlur = (event: ReactFocusEvent<HTMLDivElement>) => {
-    const root = event.currentTarget;
-
-    setTimeout(() => {
-      if (activeRef.current && !root.contains(root.ownerDocument.activeElement)) setOpen(false);
-    });
+  const handleChange = (nextColor: string) => {
+    setValue(nextColor);
+    // Parameter values have historically been saved as opaque RGB hex.
+    scheduleChange(nextColor.slice(0, 7).toUpperCase());
   };
 
   if (readOnly) {
     const valueElement = (
       <ParamEditorReadOnlyValue>
         <div className="pstdio-flex" style={{ alignItems: "center", gap: "var(--pstdio-space-md)" }}>
-          <Box boxSize="0.75rem" borderRadius="xs" bg={value} />
+          <span
+            aria-hidden
+            style={{ width: "0.75rem", height: "0.75rem", borderRadius: "var(--ui-radius)", background: value }}
+          />
           <span>{value}</span>
         </div>
       </ParamEditorReadOnlyValue>
@@ -126,43 +91,17 @@ export const ColorInput = (props: ColorInputProps) => {
     );
   }
 
-  const rootProps = {
-    value: parseColor(value),
-    open: surfaceActive && open,
-    onOpenChange: (details: { open: boolean }) => {
-      if (surfaceActive) setOpen(details.open);
-    },
-    onFocusOutside: () => {
-      if (surfaceActive) setOpen(false);
-    },
-    onInteractOutside: () => {
-      if (surfaceActive) setOpen(false);
-    },
-    onBlur: handleBlur,
-    onValueChange: (details: ColorPickerValueChangeDetails) => handleChange(details.value.toString("hex")),
-    disabled: readOnly,
-  };
-
   const picker = (
-    <ColorPicker.Root ref={rootRef} {...rootProps} size={size} width={fullWidth ? "100%" : "8.75rem"} maxW="100%">
-      <ColorPicker.HiddenInput />
-      <ColorPicker.Label srOnly>{name}</ColorPicker.Label>
-      <ColorPicker.Control>
-        <ColorPicker.Input readOnly={readOnly} onFocus={() => setOpen(false)} />
-        <ColorPicker.Trigger />
-      </ColorPicker.Control>
-      <ColorPicker.Positioner>
-        <ColorPicker.Content ref={contentRef} onBlur={handleBlur}>
-          <ColorPicker.Area />
-          <ColorPicker.Sliders />
-          <ColorPicker.SwatchGroup>
-            <ColorPicker.SwatchTrigger value={value}>
-              <ColorPicker.Swatch value={value} />
-            </ColorPicker.SwatchTrigger>
-          </ColorPicker.SwatchGroup>
-        </ColorPicker.Content>
-      </ColorPicker.Positioner>
-    </ColorPicker.Root>
+    <ColorEditor
+      label={name}
+      size={size}
+      value={value}
+      format="hex"
+      onValueChange={handleChange}
+      popover={popover}
+      popoverContentRef={contentRef}
+      style={{ width: fullWidth ? "100%" : "8.75rem", maxWidth: "100%" }}
+    />
   );
 
   return (

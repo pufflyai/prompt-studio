@@ -1,8 +1,9 @@
-import { Button, Icon, Text } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Slider } from "@/components/primitives/slider";
-import { ScopedPopover as Popover } from "@/utils/scoped-overlays";
+import { useScopedPopover } from "@/utils/use-scoped-popover";
 import type { RangeValue } from "../param-editor.types";
 import { ParamEditorControlItem } from "../param-editor-control-item";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
@@ -43,6 +44,7 @@ export const RangeInput = (props: RangeInputProps) => {
     presentation = "stacked",
   } = props;
 
+  const { popover, contentRef } = useScopedPopover();
   const [value, setValue] = useState<RangeValue>(() => normalizeRange(defaultValue, min, max, step));
 
   useEffect(() => {
@@ -65,9 +67,9 @@ export const RangeInput = (props: RangeInputProps) => {
   }
 
   const trailing = (
-    <Text textStyle="label/S/regular" color="fg.muted" whiteSpace="nowrap">
+    <span style={{ fontSize: "var(--pstdio-font-label)", color: "var(--ui-muted-foreground)", whiteSpace: "nowrap" }}>
       {label}
-    </Text>
+    </span>
   );
   const slider = (
     <div>
@@ -91,28 +93,26 @@ export const RangeInput = (props: RangeInputProps) => {
 
   if (horizontal) {
     return (
-      <Popover.Root positioning={{ placement: "bottom-start", offset: { mainAxis: 4 } }}>
-        <Popover.Trigger asChild>
-          <Button size="xs" variant="ghost" aria-label={`${name}: ${label}`}>
-            {label}
-            <Icon as={ChevronDown} boxSize="14px" />
-          </Button>
-        </Popover.Trigger>
-        <Popover.Positioner>
-          <Popover.Content width="60" padding="sm" background="bg">
-            <div className="pstdio-stack" style={{ gap: "var(--pstdio-space-md)" }}>
-              <div
-                className="pstdio-flex"
-                style={{ alignItems: "center", justifyContent: "space-between", gap: "var(--pstdio-space-md)" }}
-              >
-                <Text textStyle="label/S/medium">{name}</Text>
-                {trailing}
-              </div>
-              {slider}
-            </div>
-          </Popover.Content>
-        </Popover.Positioner>
-      </Popover.Root>
+      <Popover {...popover}>
+        <PopoverTrigger aria-label={`${name}: ${label}`} render={<Button data-size="xs" data-variant="ghost" />}>
+          {label}
+          <ChevronDown size={14} aria-hidden />
+        </PopoverTrigger>
+        <PopoverContent
+          ref={contentRef}
+          aria-label={name}
+          align="start"
+          sideOffset={4}
+          className="pstdio-stack"
+          style={{ width: "15rem", gap: "var(--pstdio-space-md)", background: "var(--ui-background)" }}
+        >
+          <div className="pstdio-row" style={{ justifyContent: "space-between", gap: "var(--pstdio-space-md)" }}>
+            <span style={{ fontSize: "var(--pstdio-font-label)", fontWeight: 500 }}>{name}</span>
+            {trailing}
+          </div>
+          {slider}
+        </PopoverContent>
+      </Popover>
     );
   }
 
