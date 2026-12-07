@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { GitError, git, gitBytes } from "pstdio-wt";
@@ -86,9 +86,9 @@ const protectIgnoredPaths = async (repo: string, before: string, tree: string) =
     tree,
   ]);
   if (!added.length) return;
-  const ignored = (
-    await pathList(repo, ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory"])
-  ).map((path) => path.replace(/\/$/, ""));
+  const ignored = (await pathList(repo, ["ls-files", "--others", "--ignored", "--exclude-standard"])).map((path) =>
+    path.replace(/\/$/, ""),
+  );
   if (!ignored.length) return;
   const identities = (paths: string[]) =>
     Promise.all([...new Set(paths)].map((path) => diskPathIdentity(repo, path))).then(
@@ -109,7 +109,24 @@ const protectIgnoredPaths = async (repo: string, before: string, tree: string) =
     throw new WorkspaceMergeError("The merge would overwrite ignored files in the target checkout.");
 };
 
-const computeNativeSquash = async (repo: string, prepared: PreparedMerge) => {
+const effectiveMergeSettings = async (repo: string) => {
+  const pattern =
+    "^(merge\\.|filter\\.|user\\.|diff\\.renames|core\\.(autocrlf|eol|filemode|symlinks|ignorecase|attributesfile|precomposeunicode)$)";
+  const config = await gitBytes(repo, ["config", "--null", "--get-regexp", pattern]).catch((error: unknown) => {
+    if (error instanceof GitError && error.exitCode === 1) return Buffer.alloc(0);
+    throw error;
+  });
+  return config
+    .toString()
+    .split("\0")
+    .filter(Boolean)
+    .map((entry) => {
+      const split = entry.indexOf("\n");
+      return split < 0 ? ([entry, "true"] as const) : ([entry.slice(0, split), entry.slice(split + 1)] as const);
+    });
+};
+
+const computeNativeSquash = async (repo: string, prepared: PreparedMerge, mergeOptions?: string) => {
   const { before, sourceSha, targetRef } = prepared;
   const temporary = await mkdtemp(join(tmpdir(), "pstdio-squash-tree-"));
   const checkout = join(temporary, "checkout");
@@ -117,18 +134,22 @@ const computeNativeSquash = async (repo: string, prepared: PreparedMerge) => {
   const hooks = join(temporary, "hooks");
   try {
     await Promise.all([mkdir(checkout), mkdir(hooks)]);
-    const [format, sourceObjects, config] = await Promise.all([
+    const [format, sourceObjects, attributes, settings] = await Promise.all([
       git(repo, ["rev-parse", "--show-object-format"]),
       git(repo, ["rev-parse", "--git-path", "objects"]),
-      git(repo, ["rev-parse", "--git-path", "config"]),
+      git(repo, ["rev-parse", "--git-path", "info/attributes"]),
+      effectiveMergeSettings(repo),
     ]);
     await git(repo, ["init", "--bare", "--template=", `--object-format=${format}`, metadata]);
     await writeFile(join(metadata, "objects", "info", "alternates"), `${resolve(repo, sourceObjects)}\n`);
+    const attributesPath = resolve(repo, attributes);
+    if (existsSync(attributesPath)) {
+      await mkdir(join(metadata, "info"), { recursive: true });
+      await copyFile(attributesPath, join(metadata, "info", "attributes"));
+    }
     const args = [
       `--git-dir=${metadata}`,
       `--work-tree=${checkout}`,
-      "-c",
-      `include.path=${resolve(repo, config)}`,
       "-c",
       "core.bare=false",
       "-c",
@@ -138,7 +159,16 @@ const computeNativeSquash = async (repo: string, prepared: PreparedMerge) => {
       "-c",
       "maintenance.auto=false",
     ];
-    const env = { GIT_COMMON_DIR: metadata, GIT_INDEX_FILE: join(metadata, "index") };
+    if (mergeOptions) settings.push([`branch.${targetRef.slice("refs/heads/".length)}.mergeOptions`, mergeOptions]);
+    const env: Record<string, string> = {
+      GIT_COMMON_DIR: metadata,
+      GIT_INDEX_FILE: join(metadata, "index"),
+      GIT_CONFIG_COUNT: String(settings.length),
+    };
+    for (const [index, [key, value]] of settings.entries()) {
+      env[`GIT_CONFIG_KEY_${index}`] = key;
+      env[`GIT_CONFIG_VALUE_${index}`] = value;
+    }
     const isolated = (...command: string[]) => git(checkout, [...args, ...command], { env });
     await isolated("symbolic-ref", "HEAD", targetRef);
     await isolated("update-ref", "--no-deref", targetRef, before);
@@ -176,7 +206,7 @@ const stageSquash = async (repo: string, prepared: PreparedMerge, verifyCheckout
         throw error;
       });
   // Branch options and older Git use native squash in an owned temporary checkout.
-  tree ??= await computeNativeSquash(repo, prepared);
+  tree ??= await computeNativeSquash(repo, prepared, mergeOptions);
   await verifyCheckout();
   await protectIgnoredPaths(repo, before, tree);
   await git(repo, ["read-tree", "-m", "-u", before, tree]);

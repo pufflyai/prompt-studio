@@ -379,7 +379,8 @@ test("keeps the source and suppresses delivery if a post-commit hook removes the
 
 test("uses the current target branch's Git merge options", async () => {
   const { repo, workspace } = await newWorkspace("merge-options");
-  await git(repo, ["config", "branch.main.mergeOptions", "-Xours"]);
+  await git(repo, ["config", "extensions.worktreeConfig", "true"]);
+  await git(repo, ["config", "--worktree", "branch.main.mergeOptions", "-Xours"]);
   await writeFile(join(repo, "file.txt"), "target\n");
   await git(repo, ["add", "file.txt"]);
   await git(repo, ["commit", "-m", "Target change"]);
@@ -447,4 +448,43 @@ done
   });
   expect(await git(repo, ["rev-parse", "HEAD"])).not.toBe(originalTarget);
   expect(await readFile(join(repo, ".git", "rewind-result"), "utf8")).not.toBe("0");
+});
+
+test("uses the repository's local attributes and custom merge driver", async () => {
+  const { repo, workspace } = await newWorkspace("merge-driver");
+  await git(repo, ["config", "branch.main.mergeOptions", "--no-edit"]);
+  await git(repo, ["config", "merge.keep-local.driver", "true"]);
+  await writeFile(join(repo, ".git", "info", "attributes"), "file.txt merge=keep-local\n");
+  await writeFile(join(repo, "file.txt"), "target\n");
+  await git(repo, ["add", "file.txt"]);
+  await git(repo, ["commit", "-m", "Target change"]);
+  await writeFile(join(workspace.root_path, "file.txt"), "workspace\n");
+  await writeFile(join(workspace.root_path, "other.txt"), "workspace contribution\n");
+  await git(workspace.root_path, ["add", "-A"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(response.status).toBe(200);
+  expect(await readFile(join(repo, "file.txt"), "utf8")).toBe("target\n");
+  expect(await readFile(join(repo, "other.txt"), "utf8")).toBe("workspace contribution\n");
+});
+
+test("allows additions alongside ignored files without replacing them", async () => {
+  const { repo, workspace } = await newWorkspace("ignored-sibling");
+  await writeFile(join(repo, ".gitignore"), "assets/\n");
+  await git(repo, ["add", ".gitignore"]);
+  await git(repo, ["commit", "-m", "Ignore local assets"]);
+  await mkdir(join(repo, "assets"));
+  await writeFile(join(repo, "assets", "private.txt"), "Keep this local file");
+  await mkdir(join(workspace.root_path, "assets"));
+  await writeFile(join(workspace.root_path, "assets", "new.txt"), "Workspace candidate");
+  await git(workspace.root_path, ["add", "-f", "assets/new.txt"]);
+  await git(workspace.root_path, ["commit", "-m", "Workspace change"]);
+
+  const response = await post(`/workspaces/${workspace.id}/merge`, {});
+
+  expect(response.status).toBe(200);
+  expect(await readFile(join(repo, "assets", "private.txt"), "utf8")).toBe("Keep this local file");
+  expect(await readFile(join(repo, "assets", "new.txt"), "utf8")).toBe("Workspace candidate");
 });
