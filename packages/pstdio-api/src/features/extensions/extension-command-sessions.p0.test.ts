@@ -65,6 +65,8 @@ const createSessionEnvironment = (
   signal?: AbortSignal,
   services: {
     createActivity?: () => Promise<unknown>;
+    link?: (workspaceId: string, sessionId: string) => Promise<void>;
+    hasCapacity?: boolean;
     removeQueueEntry?: () => Promise<void>;
     transitionStatus?: ReturnType<typeof mock>;
   } = {},
@@ -88,7 +90,10 @@ const createSessionEnvironment = (
         get: async () => workspace,
         getByShorthand: async () => null,
       },
-      workspaceSessionService: { link: async () => {}, getWorkspaceBySessionId: async () => workspace },
+      workspaceSessionService: {
+        link: services.link ?? (async () => {}),
+        getWorkspaceBySessionId: async () => workspace,
+      },
       projectService: {
         work: createProjectWork(),
         get: async () => ({ id: "project-1", default_agent_id: null, default_agent_model: null }),
@@ -100,7 +105,7 @@ const createSessionEnvironment = (
         get: async () => ({ start: harness.start, listModels: () => [], params: harness.params }),
         list: async () => [{ id: "fake-agent" }],
       },
-      workspaceCapacityService: { hasCapacity: async () => true },
+      workspaceCapacityService: { hasCapacity: async () => services.hasCapacity ?? true },
       settingsService: {
         get: async () => ({ max_concurrent_sessions: null }),
       },
@@ -112,6 +117,18 @@ const createSessionEnvironment = (
         remove: services.removeQueueEntry ?? (async () => {}),
       },
       sessionService: {
+        createQueuedWithEntry: async (input: Record<string, unknown>) => {
+          dispatchEntries.push(input);
+          return {
+            id: "session-1",
+            project_id: input.project_id,
+            title: input.title,
+            status: "queued",
+            agent: input.agent,
+            last_selected_model: input.last_selected_model ?? null,
+            cwd: input.cwd ?? null,
+          };
+        },
         create: async (input: Record<string, unknown>) => ({
           id: "session-1",
           project_id: input.project_id,
@@ -157,7 +174,12 @@ describe("createCommandEnvironment sessions attachments", () => {
     const pending = Promise.withResolvers<ReturnType<ReturnType<typeof startedHarness>>>();
     const start = mock(() => pending.promise);
     const dispatchEntries: unknown[] = [];
-    const env = createSessionEnvironment({ start }, dispatchEntries, new AbortController().signal);
+    const link = mock(async () => {});
+    const createActivity = mock(async () => ({}));
+    const env = createSessionEnvironment({ start }, dispatchEntries, new AbortController().signal, {
+      link,
+      createActivity,
+    });
     let created = false;
     const creating = env.sessions.create({ title: "Implement ticket", prompt: "Implement" }).then((session) => {
       created = true;
@@ -168,6 +190,8 @@ describe("createCommandEnvironment sessions attachments", () => {
       expect(start).toHaveBeenCalledTimes(1);
       expect(dispatchEntries).toEqual([expect.objectContaining({ prompt: "Implement", request_kind: "start" })]);
       expect(created).toBe(true);
+      expect(link).toHaveBeenCalledTimes(1);
+      expect(createActivity).toHaveBeenCalledTimes(1);
     } finally {
       pending.resolve(startedHarness()({}));
       await creating;
@@ -214,6 +238,26 @@ describe("createCommandEnvironment sessions attachments", () => {
     expect(await firstStart(start)).toBeDefined();
     expect(dispatchEntries).toEqual([expect.objectContaining({ prompt: "Continue", request_kind: "start" })]);
     expect(transitionStatus).not.toHaveBeenCalledWith("session-1", "failed", expect.anything());
+  });
+
+  test("an extension session waits for capacity and records its workspace once", async () => {
+    const start = startedHarness();
+    const dispatchEntries: unknown[] = [];
+    const link = mock(async () => {});
+    const createActivity = mock(async () => ({}));
+    const env = createSessionEnvironment({ start }, dispatchEntries, undefined, {
+      hasCapacity: false,
+      link,
+      createActivity,
+    });
+
+    const session = await env.sessions.create({ title: "Later", prompt: "Wait for capacity" });
+
+    expect(session.status).toBe("queued");
+    expect(start).not.toHaveBeenCalled();
+    expect(dispatchEntries).toEqual([expect.objectContaining({ prompt: "Wait for capacity", request_kind: "start" })]);
+    expect(link).toHaveBeenCalledTimes(1);
+    expect(createActivity).toHaveBeenCalledTimes(1);
   });
 
   test("forwards attachment refs from extension-created sessions", async () => {

@@ -46,13 +46,13 @@ const waitForLogEntry = async (filePath: string, predicate: (entry: Record<strin
   return existsSync(filePath) ? (readJsonLines(filePath).find(predicate) ?? null) : null;
 };
 
-const createContext = () => {
+const createContext = (signal?: AbortSignal) => {
   const response: { status: number; body: unknown } = { status: 201, body: null };
 
   return {
     context: {
       req: {
-        raw: new Request("http://localhost/sessions", { method: "POST" }),
+        raw: new Request("http://localhost/sessions", { method: "POST", signal }),
         valid: () => ({
           project_id: "project-1",
           title: "Session",
@@ -71,8 +71,17 @@ const createContext = () => {
   };
 };
 
-const createDeps = () => {
+const createDeps = (options: { beforeHarness?: () => Promise<void>; activityError?: Error } = {}) => {
   const transitionStatus = mock(async () => ({ id: "session-1", project_id: "project-1", status: "failed" }));
+  const link = mock(async () => ({}));
+  const createActivity = mock(async () => {
+    if (options.activityError) throw options.activityError;
+    return {};
+  });
+  const dispatch = mock(async () => ({ queue_position: 1 }));
+  const start = mock(async () => {
+    throw new Error("startup boom");
+  });
 
   return {
     deps: {
@@ -87,7 +96,7 @@ const createDeps = () => {
       },
       workspaceSessionService: {
         getWorkspaceBySessionId: async () => null,
-        link: async () => ({}),
+        link,
       },
       sessionService: {
         create: async () => ({
@@ -104,7 +113,8 @@ const createDeps = () => {
       },
       sessionQueueLifecycle: createSessionQueueLifecycle(),
       sessionQueueEntriesService: {
-        createDispatchStarted: async () => ({ queue_position: 1 }),
+        createDispatchStarted: dispatch,
+        listPending: async () => [],
         remove: async () => {},
       },
       workspaceCapacityService: { hasCapacity: async () => true },
@@ -115,23 +125,63 @@ const createDeps = () => {
         emit: () => {},
       },
       harnessRegistry: {
-        get: async () => ({
-          listModels: async () => [{ id: "fake-model" }],
-          start: async () => {
-            throw new Error("startup boom");
-          },
-        }),
+        get: async () => {
+          await options.beforeHarness?.();
+          return { listModels: async () => [{ id: "fake-model" }], start };
+        },
       },
       activityEventsService: {
-        create: async () => ({}),
+        create: createActivity,
       },
       preferencesDBService: {
         get: async () => null,
       },
     } as unknown as Parameters<typeof createSessionHandler>[0],
     transitionStatus,
+    link,
+    createActivity,
+    dispatch,
+    start,
   };
 };
+
+describe("createSessionHandler admission", () => {
+  test("a disconnected HTTP prompt still admits and records one session", async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const controller = new AbortController();
+    const { deps, link, createActivity, dispatch } = createDeps({
+      beforeHarness: () => {
+        entered.resolve();
+        return release.promise;
+      },
+    });
+    const { context, response } = createContext(controller.signal);
+    const creation = createSessionHandler(deps)(context as never, undefined as never);
+    await entered.promise;
+    controller.abort();
+    release.resolve();
+    await creation;
+
+    expect(response.status).toBe(201);
+    expect(link).toHaveBeenCalledTimes(1);
+    expect(createActivity).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  test("an HTTP activity failure stops creation before dispatch", async () => {
+    const failure = new Error("Activity storage is unavailable");
+    const { deps, createActivity, dispatch, start, transitionStatus } = createDeps({ activityError: failure });
+    const { context } = createContext();
+
+    await expect(async () => await createSessionHandler(deps)(context as never, undefined as never)).toThrow(failure);
+
+    expect(createActivity).toHaveBeenCalledTimes(1);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+    expect(transitionStatus).toHaveBeenCalledWith("session-1", "failed", { drainCapacity: false });
+  });
+});
 
 describe("createSessionHandler logging", () => {
   const originalLogPath = process.env.PSTDIO_LOG_PATH;

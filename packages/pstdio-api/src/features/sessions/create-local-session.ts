@@ -109,13 +109,14 @@ export const createLocalSession = async (
       ).then((session) => ({ session, operationResult: session.operation_result }))
     : await withResolvedSubmittingSessionAttachments(deps, projectId, input.attachments, async (attachments) => {
         requestSignal?.throwIfAborted();
+        const getSender = () => resolveMessageSender(deps, projectId, input.source, caller.workbenchOrigin());
         return createSessionScheduler(deps).createSession({
           projectId,
           workspaceId,
           title: input.title,
           agentId,
           prompt: input.prompt ?? "",
-          sender: await read(() => resolveMessageSender(deps, projectId, input.source, caller.workbenchOrigin())),
+          sender: await (fromExtension ? read(getSender) : getSender()),
           attachments,
           attachmentRefs: input.attachments,
           model,
