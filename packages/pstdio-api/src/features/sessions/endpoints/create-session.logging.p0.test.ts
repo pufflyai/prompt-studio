@@ -2,8 +2,10 @@ import { afterEach, describe, expect, mock, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { HarnessOperation } from "pstdio-api-contracts";
 import { folderWorkspaceCapabilities } from "pstdio-db";
 import { testHarnessId } from "../../harnesses/test-harness-registry";
+import { ProjectFolderMissingError } from "../../projects/project-folder-missing";
 import { createSessionQueueLifecycle } from "../session-queue-lifecycle";
 import { createTrackedSessionStore } from "../session-store.test-utils";
 import { createSessionHandler } from "./create-session";
@@ -46,7 +48,7 @@ const waitForLogEntry = async (filePath: string, predicate: (entry: Record<strin
   return existsSync(filePath) ? (readJsonLines(filePath).find(predicate) ?? null) : null;
 };
 
-const createContext = (signal?: AbortSignal) => {
+const createContext = (signal?: AbortSignal, operation?: HarnessOperation) => {
   const response: { status: number; body: unknown } = { status: 201, body: null };
 
   return {
@@ -59,6 +61,7 @@ const createContext = (signal?: AbortSignal) => {
           prompt: "Run task",
           agent: FAKE_ID,
           model: "fake-model",
+          operation,
         }),
       },
       json: (jsonBody: unknown, status: number) => {
@@ -146,6 +149,28 @@ const createDeps = (options: { beforeHarness?: () => Promise<void>; activityErro
 };
 
 describe("createSessionHandler admission", () => {
+  test("preserves the error when a native session loses its folder after creation", async () => {
+    const { deps, link, createActivity } = createDeps();
+    const workspace = { ...homeWorkspace, is_default: true };
+    const create = mock(async (input: Record<string, unknown>) => ({ id: "session-1", ...input }));
+    Object.assign(deps.workspaceService, { maintenance: { isRunning: () => false } });
+    deps.workspaceService.getDefault = (async () => workspace) as typeof deps.workspaceService.getDefault;
+    deps.workspaceSessionService.getWorkspaceBySessionId = (async () => ({
+      ...workspace,
+      root_path: null,
+    })) as typeof deps.workspaceSessionService.getWorkspaceBySessionId;
+    Object.assign(deps.sessionService, { create });
+    const { context } = createContext(undefined, { kind: "command", text: "/example" });
+    const handler = createSessionHandler(deps);
+
+    await expect(Promise.resolve(handler(context as never, undefined as never))).rejects.toBeInstanceOf(
+      ProjectFolderMissingError,
+    );
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ status: "completed" }), { emitStartedHook: false });
+    expect(link).toHaveBeenCalledTimes(1);
+    expect(createActivity).toHaveBeenCalledTimes(1);
+  });
+
   test("a disconnected HTTP prompt still admits and records one session", async () => {
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();

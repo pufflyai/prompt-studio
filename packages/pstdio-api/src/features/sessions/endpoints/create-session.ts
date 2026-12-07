@@ -1,8 +1,11 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { sessionCreateResponseSchema, type WorkbenchOrigin } from "pstdio-api-contracts";
 import type { AppRouteHandler } from "../../../types";
-import { ProjectFolderMissingError } from "../../projects/project-folder-missing";
-import { createLocalSession, SessionAgentSelectionError } from "../create-local-session";
+import {
+  createLocalSession,
+  SessionAgentSelectionError,
+  SessionProjectFolderRequiredError,
+} from "../create-local-session";
 import type { SessionsRouteDeps } from "../deps";
 import { createSessionBodySchema } from "../dto";
 import { HarnessParamError } from "../harness-params";
@@ -76,7 +79,8 @@ export const createSessionHandler = (
         201,
       );
     } catch (error) {
-      if (error instanceof ProjectFolderMissingError) return c.json({ error: error.message, code: error.code }, 409);
+      if (error instanceof SessionProjectFolderRequiredError)
+        return c.json({ error: error.message, code: error.code }, 409);
       if (error instanceof HarnessOperationError) return c.json({ error: error.message }, error.status);
       if (
         error instanceof SessionAgentSelectionError ||

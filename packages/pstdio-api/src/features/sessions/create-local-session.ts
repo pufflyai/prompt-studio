@@ -23,6 +23,7 @@ type LocalSessionCaller = {
 };
 
 export class SessionAgentSelectionError extends Error {}
+export class SessionProjectFolderRequiredError extends ProjectFolderMissingError {}
 
 // Use only before either the scheduler or the native operation can persist a session.
 export class SessionCreateRefused extends Error {
@@ -57,7 +58,7 @@ export const createLocalSession = async (
   }
   const { agentId, harness } = selected;
   if (needsProjectFolder(workspace, harness)) {
-    const error = new ProjectFolderMissingError();
+    const error = new SessionProjectFolderRequiredError();
     if (fromExtension) error.name = "SessionCreateRefused";
     throw error;
   }
