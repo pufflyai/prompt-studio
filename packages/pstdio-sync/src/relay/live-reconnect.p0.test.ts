@@ -211,3 +211,46 @@ test("a relay that closes before the lease ends and refuses the old token gets a
     await server.stop(true);
   }
 }, 15_000);
+
+test("a relay that is unavailable keeps the token and reconnects once it recovers", async () => {
+  let unavailable = 2;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request, server) {
+      // The handshake and its follow-up probe both see the outage.
+      if (unavailable > 0) {
+        if (request.headers.get("upgrade") !== "websocket") unavailable--;
+        return new Response(null, { status: 503 });
+      }
+      if (server.upgrade(request)) return;
+      return new Response(null, { status: 426 });
+    },
+    websocket: {
+      open(socket) {
+        socket.send(JSON.stringify({ type: "ready", protocolVersion: liveProtocolVersion }));
+      },
+      message() {},
+    },
+  });
+  const controller = new AbortController();
+  const errors: unknown[] = [];
+  let discarded = 0;
+  const live = createLiveConnection({
+    origin: server.url.origin,
+    projectId: "project",
+    signal: controller.signal,
+    access: async () => ({ token: "fixture", expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+    discardAccess: () => discarded++,
+    onError: (error) => errors.push(error),
+  });
+  try {
+    await until(() => live.status().connected, 10_000);
+    expect(discarded).toBe(0);
+    expect(errors.map(String).join("\n")).toContain("HTTP 503");
+  } finally {
+    controller.abort();
+    await live.done;
+    await server.stop(true);
+  }
+}, 15_000);

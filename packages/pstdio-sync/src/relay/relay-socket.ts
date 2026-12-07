@@ -141,18 +141,16 @@ export const openRelaySocket = async (
     // the relay that stalled the upgrade can stall the probe too.
     async () => {
       if (failed) return;
-      try {
-        const signal = AbortSignal.any([
-          hooks.attemptSignal(),
-          probe.signal,
-          AbortSignal.timeout(input.timeouts?.probeMs ?? probeTimeoutMs),
-        ]);
-        const status = await input.onHandshakeError?.(access, signal);
-        if (status) reason = `Relay refused the live connection (HTTP ${status})`;
-      } finally {
-        // A restart renews access; so does a refused upgrade. The relay may no longer accept this token.
-        input.discardAccess?.();
-      }
+      const signal = AbortSignal.any([
+        hooks.attemptSignal(),
+        probe.signal,
+        AbortSignal.timeout(input.timeouts?.probeMs ?? probeTimeoutMs),
+      ]);
+      const status = await input.onHandshakeError?.(access, signal);
+      if (!status) return;
+      reason = `Relay refused the live connection; a follow-up request got HTTP ${status}`;
+      // Renew only access the relay rejected. Other refusals keep a valid token, so reconnects do not wait on renewal.
+      if (status === 401 || status === 403) input.discardAccess?.();
     },
     () => {
       fail();
