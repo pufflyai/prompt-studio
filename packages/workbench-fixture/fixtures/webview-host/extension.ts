@@ -10,6 +10,7 @@ import {
 const read = defineCommand({
   id: "read",
   title: "Read counter",
+  mutating: false,
   run: async (ctx) => ({ counter: (await ctx.storage.get<number>("counter")) ?? 0 }),
 });
 const bump = defineCommand({

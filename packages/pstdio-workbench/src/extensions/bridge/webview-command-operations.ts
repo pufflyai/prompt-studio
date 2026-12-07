@@ -26,7 +26,7 @@ export const isWorkbenchWebviewReadCommand = (commandId: string, metadata?: Webv
   const command = metadata.commands.find((record) => record.id === commandId);
   return Boolean(
     command &&
-      !command.mutating &&
+      command.mutating === false &&
       !command.confirmation &&
       !resolveWorkbenchResourceMutation(command) &&
       !declaredCreateCommandIds(metadata).has(commandId),

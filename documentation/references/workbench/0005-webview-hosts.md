@@ -28,11 +28,11 @@ Pass the frame's stable `hostEvents` publisher to the adapters. The factory owns
 signals and the stream manager. Disconnect aborts pending commands and streams. Recreating the
 adapters during a React render keeps the stream manager for that publisher.
 
-The dashboard lets retained pages finish declared command reads after leaving the layout.
-The read stays bound to the calling placement, project, and resource. When a background
-read returns a navigation request, the caller must be visible to open it. Commands declared
-as mutations, confirmations, or create actions require the original viewer context.
-Extensions must declare commands that write data. This follows RB 4.A.5.7.
+The dashboard lets a retained webview run commands declared with `mutating: false`
+after its page leaves the layout. Reads stay bound to the placement, project, and resource.
+Commands that need the original viewer context can wait for the user to return. Queries
+and commands stop waiting if the frame disconnects or the placement closes. A read's
+navigation request requires the viewer to be visible. This follows RB 4.A.5.7.
 
 A stream preserves its final command outcome. It never retries a disconnected command. A
 frame accepts at most 16 active streams and 8 MiB of unread data; acknowledgements release

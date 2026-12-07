@@ -133,7 +133,9 @@ test("webview command results replace the captured caller and return the success
   workbench.modePlacements.openPlacement({ panel, resource: resource("draft") });
   const caller = workbench.layout.getActivePanel("side")!;
   const commandId = `${owner}.command.read-next`;
-  const declarations = { commands: [{ id: commandId, extensionId: owner, title: "Read next record" }] };
+  const declarations = {
+    commands: [{ id: commandId, extensionId: owner, title: "Read next record", mutating: false }],
+  };
   const response = {
     outcome: {
       status: "success",
@@ -219,17 +221,20 @@ test("a retained webview can read in the background without starting a write or 
   const write = `${extensionId}.command.write`;
   const rename = `${extensionId}.command.rename`;
   const create = `${extensionId}.command.create`;
+  const legacy = `${extensionId}.command.legacy`;
   const declarations = {
     commands: [
-      { id: read, extensionId, title: "Read note" },
+      { id: read, extensionId, title: "Read note", mutating: false },
       { id: write, extensionId, title: "Save note", mutating: true },
       {
         id: rename,
         extensionId,
         title: "Rename note",
+        mutating: false,
         resourceMutation: { kind: "rename", resourceType: "note", idParam: "id", labelParam: "title" },
       },
-      { id: create, extensionId, title: "Create note" },
+      { id: create, extensionId, title: "Create note", mutating: false },
+      { id: legacy, extensionId, title: "Legacy command" },
     ],
     keybindings: [
       {
@@ -266,7 +271,7 @@ test("a retained webview can read in the background without starting a write or 
           started.resolve();
           await finish.promise;
         }
-        return response;
+        return commandId === legacy ? { outcome: { status: "success" } } : response;
       },
     });
     const adapters = createWorkbenchWebviewHostAdapters({
@@ -286,6 +291,14 @@ test("a retained webview can read in the background without starting a write or 
     expect(workbench.pages.store.getState().location?.page).toEqual(page("home"));
     expect(requests).toEqual([read]);
 
+    const resumed = adapters.executeCommand({ commandId: legacy }, new AbortController().signal);
+    await Promise.resolve();
+    expect(requests).toEqual([read]);
+    navigate("notes");
+    await expect(resumed).resolves.toEqual({ outcome: { status: "success" } });
+    expect(requests).toEqual([read, legacy]);
+
+    navigate("home");
     hold = true;
     const pending = adapters.executeCommand({ commandId: read }, undefined);
     await started.promise;
@@ -295,7 +308,7 @@ test("a retained webview can read in the background without starting a write or 
     finish.resolve();
     await expect(pending).rejects.toThrow("no longer open");
     await expect(adapters.executeCommand({ commandId: read }, undefined)).rejects.toThrow("no longer open");
-    expect(requests).toEqual([read, read]);
+    expect(requests).toEqual([read, legacy, read]);
   } finally {
     await workbench.dispose();
   }

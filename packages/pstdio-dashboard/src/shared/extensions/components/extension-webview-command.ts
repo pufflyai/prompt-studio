@@ -33,7 +33,9 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
   const isRead = isWorkbenchWebviewReadCommand(commandId, input.declarations);
   const canPresent = () =>
     input.isViewerCurrent?.() !== false &&
-    (!workbench || !input.placement || !isRead || workbench.viewers.isViewerPresented(input.placement));
+    (!workbench ||
+      !isRead ||
+      (workbench.activation.isActive() && (!input.placement || workbench.viewers.isViewerPresented(input.placement))));
   const isExtensionCommand = commandId.includes(".command.");
   if (!isExtensionCommand && workbench?.commands.getCommand(commandId)) {
     const value = await workbench.commands.executeCommand(commandId, params, {

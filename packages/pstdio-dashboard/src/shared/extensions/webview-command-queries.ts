@@ -1,6 +1,11 @@
 import { type ResourceRef, type WebviewHostProps, workbenchCommands } from "@pstdio/sdk/extensions";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "@pstdio/workbench";
-import { createExtensionSlot, createWebviewCommandQueryAdapter } from "@pstdio/workbench/extensions";
+import {
+  createExtensionSlot,
+  createWebviewCommandQueryAdapter,
+  waitForWebviewViewer,
+} from "@pstdio/workbench/extensions";
+import type { WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import type { RuntimeCollections } from "@/lib/sync/collections";
@@ -43,6 +48,19 @@ export const createDashboardWebviewCommandQueries = (input: {
     context: { panelId: webviewId },
   });
   const reader = createDashboardCommandQueryReader({ runtime, projectId, queryScope, resource, workbench, slot });
+  const retained = () => data?.isViewerCurrent?.() === true;
+  const isRead = (request: WebviewCommandQueryRequest) =>
+    request.operation !== "close" &&
+    (input.isBackgroundRead?.(request.command.commandId) ||
+      request.command.commandId === workbenchCommands.recentResources.id);
+  const isCurrent = (request: WebviewCommandQueryRequest) =>
+    captured?.isViewerCurrent?.() !== false ||
+    (retained() && (isRead(request) || (identity !== undefined && workbench?.viewers.isViewerPresented(identity))));
+  const assertProject = () => {
+    reader.assertAuthority();
+    if (workbench && workbench.pages.store.getState().projectId !== projectId)
+      throw new Error("The calling viewer is no longer open");
+  };
   return createWebviewCommandQueryAdapter({
     queries,
     owner,
@@ -51,20 +69,14 @@ export const createDashboardWebviewCommandQueries = (input: {
     events: input.events,
     workbench,
     captureRead: reader.captureRead,
+    prepare(request, signal) {
+      assertProject();
+      if (workbench && identity && !isCurrent(request) && retained())
+        return waitForWebviewViewer(workbench, identity, retained, signal);
+    },
     requireCurrent(request) {
-      reader.assertAuthority();
-      if (!workbench) return;
-      if (workbench.pages.store.getState().projectId !== projectId)
-        throw new Error("The calling viewer is no longer open");
-      if (captured?.isViewerCurrent?.() !== false) return;
-      const commandId = request.operation === "close" ? undefined : request.command.commandId;
-      if (
-        data?.isViewerCurrent?.() &&
-        commandId &&
-        (input.isBackgroundRead?.(commandId) || commandId === workbenchCommands.recentResources.id)
-      )
-        return;
-      throw new Error("The calling viewer is no longer open");
+      assertProject();
+      if (!isCurrent(request)) throw new Error("The calling viewer is no longer open");
     },
   });
 };

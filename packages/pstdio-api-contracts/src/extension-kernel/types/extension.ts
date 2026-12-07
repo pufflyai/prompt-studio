@@ -159,8 +159,8 @@ export interface CommandDefinition<
     description?: Localizable<string>;
     buttonLabel?: Localizable<string>;
   };
-  /** Records CLI invocations of this command as mutations. */
-  mutating?: true;
+  /** True records CLI mutations. False declares a read eligible to run while its webview is retained. */
+  mutating?: boolean;
   stream?: CommandStreamDeclaration<TChunk>;
   run: CommandRunHandler<SchemaParams<TSchema>, TResult, TSettings, TChunk>;
 }

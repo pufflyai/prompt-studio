@@ -10,6 +10,7 @@ import { resourceMatchesConstraint } from "../../shared/contributions/reference-
 import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";
 import { revealPanelRegion } from "../../workbench-core-navigation";
 import type { WorkbenchCore } from "../../workbench-core-types";
+import { isFullscreenRegionFocusable } from "../fullscreen/main-fullscreen";
 import { pageLocationTarget } from "../page-location/page-location-target";
 import { requirePanelOpen } from "../shell/panel-open-policy";
 import {
@@ -22,7 +23,7 @@ import {
   viewerResourceKey,
 } from "./displayed-viewers";
 import { replaceMainViewerTab } from "./replace-main-viewer-tab";
-import { retainedStaticViewerSource, retainedViewerSource } from "./retained-viewer-source";
+import { captureRetainedStaticViewer, retainedViewerSource } from "./retained-viewer-source";
 import { createViewerCaptures } from "./viewer-captures";
 import { replaceViewerHost } from "./viewer-host-continuity";
 import { captureViewerMenuHosts } from "./viewer-menu-host-continuity";
@@ -228,10 +229,14 @@ export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore
   const openSource = (core: WorkbenchCore, identity: PlacementIdentity) =>
     currentViewerSource(core, identity) ?? retainedViewerSource(core, identity);
   const captures = createViewerCaptures(resolveCore, openSource);
-  const dataCaptures = createViewerCaptures(
-    resolveCore,
-    (core, identity) => openSource(core, identity) ?? retainedStaticViewerSource(core, identity),
-  );
+  const dataCaptures = createViewerCaptures(resolveCore, (core, identity) => {
+    const source = currentViewerSource(core, identity);
+    if (!source) return retainedViewerSource(core, identity);
+    return {
+      resource: source.resource,
+      isRetained: captureRetainedStaticViewer(core, source.identity, source.widget.pageOwnerLocation, source.resource),
+    };
+  });
   const captureContext = (capture: typeof captures.capture, identity?: PlacementIdentity) => {
     const core = resolveCore();
     return {
@@ -247,7 +252,9 @@ export const createWorkbenchViewerController = (resolveCore: () => WorkbenchCore
     isViewerPresented(identity) {
       const core = resolveCore();
       const source = currentViewerSource(core, identity);
-      if (!source || !core.shell.getPanelPolicy(source.region).open) return false;
+      if (!core.activation.isActive() || !source) return false;
+      const open = isFullscreenRegionFocusable(core, source.region) ?? core.shell.getPanelPolicy(source.region).open;
+      if (!open) return false;
       if (core.pages.getContent()?.widgetId === source.widget.widgetId) return true;
       return core.layout.getActivePanel(source.region)?.instanceId === source.widget.widgetId;
     },

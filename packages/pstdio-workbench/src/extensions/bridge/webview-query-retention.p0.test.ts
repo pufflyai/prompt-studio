@@ -5,6 +5,7 @@ import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
 import { createWorkbench, type WorkbenchCore } from "../../core";
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
 import { createWebviewCommandQueryAdapter } from "./webview-command-queries";
+import { serveWebviewQuery } from "./webview-query-members";
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
 const definitions = { read: defineCommand({ id: "read", title: "Read", run: () => ({ project: "", title: "" }) }) };
@@ -437,4 +438,28 @@ test("a reentrant refresh retirement cannot admit another optional backend read"
     await coreB.dispose();
     f.queries.dispose();
   }
+});
+
+test("closing a query waiting for presentation prevents it from starting later", async () => {
+  const events = createHostEventPublisher();
+  const request = { owner: "owner", requestId: "pending" };
+  let started = false;
+  const input = {
+    channel: "commands.query",
+    owner: request.owner,
+    events,
+    requireCurrent() {},
+    prepare: (signal: AbortSignal) =>
+      new Promise<void>((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      }),
+    source() {
+      started = true;
+      throw new Error("Unexpected query");
+    },
+  };
+  const pending = serveWebviewQuery({ ...input, request: { ...request, operation: "read" } });
+  await serveWebviewQuery({ ...input, request: { ...request, operation: "close" } });
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(started).toBe(false);
 });

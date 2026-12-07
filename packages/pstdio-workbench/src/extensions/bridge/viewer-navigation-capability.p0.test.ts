@@ -36,6 +36,34 @@ test("webview navigation changes its captured viewer and keeps Main unchanged", 
   expect(w.pages.store.getState().location).toBe(location);
 });
 
+test("guest navigation follows fullscreen and workbench activation", async () => {
+  const { w, gate, side } = await setup();
+  const identity = side().placementIdentity!;
+  try {
+    w.shell.setSidePanelPresentation("closed");
+    expect(w.viewers.isViewerPresented(identity)).toBe(false);
+    w.fullscreen.enter();
+    w.fullscreen.showSide();
+    expect(w.viewers.isViewerPresented(identity)).toBe(true);
+    await gate.call({
+      method: "navigation.open",
+      params: { target: { kind: "page", page: viewerPage("other") } },
+    });
+    expect(w.pages.store.getState().location?.page).toEqual(viewerPage("other"));
+    const location = w.pages.store.getState().location;
+
+    w.activation.setActive(false);
+    expect(w.viewers.isViewerPresented(identity)).toBe(false);
+    await gate.call({
+      method: "navigation.open",
+      params: { target: { kind: "page", page: viewerPage("home") } },
+    });
+    expect(w.pages.store.getState().location).toBe(location);
+  } finally {
+    await w.dispose();
+  }
+});
+
 test("webview resource actions can switch their calling viewer", async () => {
   const { w, side, capabilities } = await setup();
   w.commands.registerCommand(

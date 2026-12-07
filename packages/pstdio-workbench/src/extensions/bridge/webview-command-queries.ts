@@ -35,6 +35,7 @@ export const createWebviewCommandQueryAdapter = (input: {
   events: HostEventPublisher;
   workbench?: WorkbenchCore;
   requireCurrent(request: WebviewCommandQueryRequest): void;
+  prepare?(request: WebviewCommandQueryRequest, signal: AbortSignal): Promise<void> | undefined;
   captureRead(command: WebviewCommandQueryDefinition["command"]): (signal: AbortSignal) => Promise<unknown>;
 }) => {
   const root = getWebviewCommandQuerySources(input.queries);
@@ -49,6 +50,7 @@ export const createWebviewCommandQueryAdapter = (input: {
         owner,
         events,
         request,
+        prepare: input.prepare ? (signal) => input.prepare?.(request, signal) : undefined,
         requireCurrent() {
           context?.assertCurrent(projectId);
           input.requireCurrent(request);

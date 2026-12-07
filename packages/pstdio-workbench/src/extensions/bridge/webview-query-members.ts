@@ -24,6 +24,7 @@ export const serveWebviewQuery = async (input: {
   owner: string;
   request: { owner: string; requestId: string; operation: "observe" | "read" | "refresh" | "close" };
   requireCurrent(): void;
+  prepare?(signal: AbortSignal): Promise<void> | undefined;
   source(): WebviewQuerySource;
   subscribeClose?(close: () => void): () => void;
 }) => {
@@ -36,10 +37,12 @@ export const serveWebviewQuery = async (input: {
     return;
   }
   if (request.owner !== input.owner) throw new Error("Retained query authority is closed");
-  input.requireCurrent();
   if (members.has(key)) throw new Error("Retained query request already exists");
-  const source = input.source();
+  const admission = input.prepare ? new AbortController() : undefined;
   let closed = false;
+  const assertOpen = () => {
+    if (closed) throw new Error("Retained query request is closed");
+  };
   let stop = () => {};
   let stopAuthority = () => {};
   const settled = Promise.withResolvers<WebviewCommandQuerySnapshot>();
@@ -50,56 +53,68 @@ export const serveWebviewQuery = async (input: {
       if (closed) return;
       closed = true;
       if (members.get(key) === member) members.delete(key);
-      runQueryCallbacks([stop, stopAuthority, () => settled.reject(new Error("Retained query request is closed"))]);
+      runQueryCallbacks([
+        () => admission?.abort(),
+        stop,
+        stopAuthority,
+        () => settled.reject(new Error("Retained query request is closed")),
+      ]);
     },
   };
   members.set(key, member);
-  stopAuthority = input.subscribeClose?.(member.close) ?? (() => {});
-  const changed = () => {
-    if (closed) return;
-    try {
-      input.requireCurrent();
-    } catch {
-      // The identity source may survive authority retirement. Revoke this projection only.
-      const previous = source.snapshot();
-      const snapshot = {
-        generation: previous.generation,
-        version: previous.version + 1,
-        stale: false,
-        fetching: false,
-        retired: true as const,
-      };
-      try {
-        if (request.operation === "observe")
-          events.emit({ scope: input.channel, payload: { requestId: request.requestId, snapshot } });
-        else settled.resolve(snapshot);
-      } finally {
-        member.close();
-      }
-      return;
-    }
-    const snapshot = source.snapshot();
-    if (request.operation === "observe") {
-      try {
-        events.emit({ scope: input.channel, payload: { requestId: request.requestId, snapshot } });
-      } finally {
-        if (snapshot.retired) member.close();
-      }
-    } else if (
-      snapshot.retired ||
-      (!snapshot.fetching && !snapshot.stale && (snapshot.data !== undefined || snapshot.error))
-    )
-      settled.resolve(snapshot);
-  };
   try {
+    stopAuthority = input.subscribeClose?.(member.close) ?? (() => {});
+    if (closed) stopAuthority();
+    assertOpen();
+    const prepared = admission && input.prepare?.(admission.signal);
+    if (prepared) await prepared;
+    assertOpen();
+    input.requireCurrent();
+    const source = input.source();
+    const changed = () => {
+      if (closed) return;
+      try {
+        input.requireCurrent();
+      } catch {
+        // The identity source may survive authority retirement. Revoke this projection only.
+        const previous = source.snapshot();
+        const snapshot = {
+          generation: previous.generation,
+          version: previous.version + 1,
+          stale: false,
+          fetching: false,
+          retired: true as const,
+        };
+        try {
+          if (request.operation === "observe")
+            events.emit({ scope: input.channel, payload: { requestId: request.requestId, snapshot } });
+          else settled.resolve(snapshot);
+        } finally {
+          member.close();
+        }
+        return;
+      }
+      const snapshot = source.snapshot();
+      if (request.operation === "observe") {
+        try {
+          events.emit({ scope: input.channel, payload: { requestId: request.requestId, snapshot } });
+        } finally {
+          if (snapshot.retired) member.close();
+        }
+      } else if (
+        snapshot.retired ||
+        (!snapshot.fetching && !snapshot.stale && (snapshot.data !== undefined || snapshot.error))
+      )
+        settled.resolve(snapshot);
+    };
     if (request.operation === "refresh") source.query.invalidate();
-    if (closed) throw new Error("Retained query request is closed");
+    assertOpen();
     input.requireCurrent();
     stop = source.observe(changed);
     if (closed) stop();
     else changed();
     if (request.operation === "observe") {
-      if (closed) throw new Error("Retained query request is closed");
+      assertOpen();
       return source.snapshot();
     }
     return await settled.promise;

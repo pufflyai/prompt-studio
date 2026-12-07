@@ -220,7 +220,7 @@ export const registerCommands = (
       cli,
       automation: command.automation === true,
       copyResultToClipboard: command.copyResultToClipboard,
-      mutating: command.mutating === true,
+      mutating: command.mutating,
       stream: command.stream,
       resourceMutation: command.resourceMutation,
       confirmation: command.confirmation,

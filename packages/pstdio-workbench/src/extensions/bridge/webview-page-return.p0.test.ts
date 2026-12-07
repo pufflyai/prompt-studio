@@ -80,6 +80,46 @@ test("a retained static tab keeps the same read authority while its resource pag
     w.resources.removed(placement.resource!);
     expect(read.isViewerCurrent?.()).toBe(false);
     expect(w.viewers.captureDataContext(placement.placementIdentity).isViewerCurrent?.()).toBe(false);
+    expect(navigate("reader", "a").ok).toBe(true);
+    expect(read.isViewerCurrent?.()).toBe(false);
+    expect(w.viewers.captureDataContext(placement.placementIdentity).isViewerCurrent?.()).toBe(true);
+  } finally {
+    await w.dispose();
+  }
+});
+
+test("closing the current static tab revokes reads even if another contextual page has the same slot", async () => {
+  const { w } = modePanelFixture(new Map(), true, [
+    {
+      id: "reader",
+      ref: pageRef("reader"),
+      path: "reader",
+      modeId: "alpha",
+      main: { kind: "panels", landing: "summary" },
+      slots: ["summary", "extra"].map((id) => ({
+        id,
+        region: "main",
+        item: { kind: "view", view: { kind: "view", id: "document" }, presence: "open" },
+      })),
+    },
+  ]);
+  const navigate = (parent: string) =>
+    w.pageLocations.navigate({ kind: "page", page: pageRef("reader"), parent: { page: pageRef(parent) } });
+  try {
+    expect(navigate("alpha").ok).toBe(true);
+    const placement = w.layout
+      .listPanelInstances("main")
+      .find((panel) => panel.placementIdentity?.kind === "page" && panel.placementIdentity.slotId === "extra")!;
+    const read = w.viewers.captureDataContext(placement.placementIdentity);
+    expect(navigate("alpha-list").ok).toBe(true);
+    expect(read.isViewerCurrent?.()).toBe(true);
+    await w.closePlacement(placement.placementIdentity!);
+    expect(read.isViewerCurrent?.()).toBe(false);
+    expect(w.viewers.captureDataContext(placement.placementIdentity).isViewerCurrent?.()).toBe(false);
+
+    expect(navigate("alpha").ok).toBe(true);
+    expect(read.isViewerCurrent?.()).toBe(false);
+    expect(w.viewers.captureDataContext(placement.placementIdentity).isViewerCurrent?.()).toBe(true);
   } finally {
     await w.dispose();
   }

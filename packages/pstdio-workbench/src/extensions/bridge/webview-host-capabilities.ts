@@ -4,6 +4,7 @@ import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adap
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
 import { updateOverlayPageParams } from "./overlay-page-params";
 import { updatePortablePageParams } from "./portable-page-params";
+import { waitForWebviewViewer } from "./wait-for-webview-viewer";
 import { createWorkbenchEditingSessionAdapter } from "./webview-editing-adapter";
 import { createWebviewPreferenceQueries } from "./webview-preference-queries";
 import { createWebviewPreferencesAdapter, type WebviewOwnedPreferences } from "./webview-preferences-capability";
@@ -105,13 +106,22 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
     executeEditingCommand: (request, signal) =>
       executeCaptured(request, signal, { ...invocation, isViewerCurrent: undefined }),
     executeCommand: async (request, signal) => {
-      if (!data || !input.isBackgroundRead?.(request.commandId)) {
-        requireCurrentViewer();
-        return executeCaptured(request, signal);
+      const isRetained = () => data?.isViewerCurrent?.() !== false && overlayCurrent?.() !== false;
+      if (data && input.isBackgroundRead?.(request.commandId)) {
+        requireCurrentViewer(isRetained);
+        return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isRetained });
       }
-      const isCurrent = () => data.isViewerCurrent?.() !== false && overlayCurrent?.() !== false;
-      requireCurrentViewer(isCurrent);
-      return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isCurrent });
+      if (data && identity && signal && !invocation.isViewerCurrent()) {
+        requireCurrentViewer(isRetained);
+        await waitForWebviewViewer(workbench, identity, isRetained, signal);
+        const resumed = workbench.viewers.captureContext(identity);
+        const isCurrent = () => isRetained() && resumed.isViewerCurrent?.() === true;
+        signal.throwIfAborted();
+        requireCurrentViewer(isCurrent);
+        return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isCurrent });
+      }
+      requireCurrentViewer();
+      return executeCaptured(request, signal);
     },
     placement:
       placement && (placement.placementIdentity || isOverlay())
@@ -143,7 +153,9 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
         return workbench.navigation.openTarget(toWorkbenchNavigationTarget(target, { extensionId, projectId }), {
           ...invocation,
           isViewerCurrent: () =>
-            invocation.isViewerCurrent() && (!identity || workbench.viewers.isViewerPresented(identity)),
+            invocation.isViewerCurrent() &&
+            workbench.activation.isActive() &&
+            (!identity || workbench.viewers.isViewerPresented(identity)),
           projectId: projectId ?? invocation.projectId,
         });
       },

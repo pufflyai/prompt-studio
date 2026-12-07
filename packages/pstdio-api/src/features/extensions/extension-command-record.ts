@@ -11,6 +11,6 @@ export const toCommandRecord = (command: RuntimeCommandRecord): ExtensionCommand
   cliAliases: command.cli?.deprecatedPaths?.map((alias) => alias.join(" ")),
   examples: command.cli?.examples,
   automation: command.automation,
-  mutating: command.mutating,
+  mutating: command.mutating ?? false,
   params: command.params as ExtensionCommandRecord["params"],
 });
