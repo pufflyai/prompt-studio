@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { EnvironmentProvider } from "@chakra-ui/react";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
 import type { ReactNode } from "react";
 import { act, create } from "react-test-renderer";
@@ -109,11 +108,6 @@ test("clears failed upgrade alerts while keeping their recovery details availabl
   const workbench = createWorkbench({ queries });
   const operations = getWorkbenchOperations(queries);
   const Status = () => <span>{useSystemActivityStatusItem(workbench, true)}</span>;
-  const root = Object.assign(new EventTarget(), {
-    nodeType: 9,
-    getElementById: () => null,
-    defaultView: {},
-  }) as unknown as Document;
   let tree: ReturnType<typeof create> | undefined;
   let details: ReturnType<typeof create> | undefined;
   try {
@@ -144,11 +138,7 @@ test("clears failed upgrade alerts while keeping their recovery details availabl
       refresh: () => {},
     }) as ReactNode;
     await act(async () => {
-      details = create(
-        <EnvironmentProvider value={root}>
-          <WorkbenchThemeProvider>{content}</WorkbenchThemeProvider>
-        </EnvironmentProvider>,
-      );
+      details = create(<WorkbenchThemeProvider>{content}</WorkbenchThemeProvider>);
     });
     const clearAll = () =>
       details!.root.findAllByType("button").find((button) => button.children.includes("Clear all"))!;
@@ -223,18 +213,11 @@ test("live recovery follows the selected project and unavailable project recover
       operations.updateRetiredProjectAvailability(() => false);
     });
     const entry = operations.getSnapshot().recovery[0]!;
-    const root = Object.assign(new EventTarget(), {
-      nodeType: 9,
-      getElementById: () => null,
-      defaultView: {},
-    }) as unknown as Document;
     await act(async () => {
       item = create(
-        <EnvironmentProvider value={root}>
-          <WorkbenchThemeProvider>
-            <OperationRecoveryItem entry={entry} workbench={workbench} />
-          </WorkbenchThemeProvider>
-        </EnvironmentProvider>,
+        <WorkbenchThemeProvider>
+          <OperationRecoveryItem entry={entry} workbench={workbench} />
+        </WorkbenchThemeProvider>,
       );
     });
     const clear = item!.root.findAllByType("button").find((button) => button.children.includes("Clear"));

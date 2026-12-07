@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { EnvironmentProvider } from "@chakra-ui/react";
 import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
@@ -43,22 +42,19 @@ test("navigation shows breadcrumbs for both tabbed and standalone pages", async 
   let renderer: ReactTestRenderer | undefined;
   const breadcrumbs = () =>
     renderer!.root.findAll((node) => node.type === "nav" && node.props["aria-label"] === "breadcrumb");
-  const environmentRoot = new EventTarget() as Document;
   try {
     await act(async () => {
       renderer = create(
-        <EnvironmentProvider value={environmentRoot}>
-          <WorkbenchThemeProvider>
-            {
-              renderHeader({
-                workbench: w,
-                panel: w.layout.getPanel(instance.panelId)!,
-                instance,
-                refresh() {},
-              }) as ReactNode
-            }
-          </WorkbenchThemeProvider>
-        </EnvironmentProvider>,
+        <WorkbenchThemeProvider>
+          {
+            renderHeader({
+              workbench: w,
+              panel: w.layout.getPanel(instance.panelId)!,
+              instance,
+              refresh() {},
+            }) as ReactNode
+          }
+        </WorkbenchThemeProvider>,
       );
     });
     expect(breadcrumbs()).toHaveLength(1);

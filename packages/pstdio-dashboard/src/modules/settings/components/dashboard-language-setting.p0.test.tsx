@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { EnvironmentProvider } from "@chakra-ui/react";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import i18n, { getDashboardLocalePreference, setDashboardLocalePreference } from "@/i18n/config";
@@ -18,21 +17,14 @@ test("the language setting offers system, English and Swedish and writes to the 
   const needsHTMLElement = typeof HTMLElement === "undefined";
   if (needsHTMLElement) Object.defineProperty(globalThis, "HTMLElement", { value: class {}, configurable: true });
   environment.IS_REACT_ACT_ENVIRONMENT = true;
-  const root = Object.assign(new EventTarget(), {
-    nodeType: 9,
-    body: { nodeType: 1 },
-    getRootNode: () => root,
-  }) as unknown as Document;
   let renderer: ReactTestRenderer | undefined;
   try {
     await act(async () => {
       renderer = create(
-        <EnvironmentProvider value={root}>
-          <WorkbenchThemeProvider>
-            <DashboardHostPreferences workbench={workbench} />
-            <DashboardLanguageSetting workbench={workbench} />
-          </WorkbenchThemeProvider>
-        </EnvironmentProvider>,
+        <WorkbenchThemeProvider>
+          <DashboardHostPreferences workbench={workbench} />
+          <DashboardLanguageSetting workbench={workbench} />
+        </WorkbenchThemeProvider>,
       );
     });
     const row = () => renderer!.root.findByType(ParamEditorRow).props;

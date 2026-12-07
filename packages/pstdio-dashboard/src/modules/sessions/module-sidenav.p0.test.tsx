@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
-import { EnvironmentProvider } from "@chakra-ui/react";
 import { contributionRefId, sessionBrowser, sessionBrowserId } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme, TreeList } from "@pstdio/ui";
+import { TreeList } from "@pstdio/ui";
 import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { selectDashboardProject } from "@/shared/app/project-context";
@@ -46,15 +45,8 @@ test("switching conversations in Main keeps the loaded Sessions list and selects
     });
     selectDashboardProject(workbench, { id: "project-1", name: "Project" });
     openSessionsPage(workbench);
-    const document = { nodeType: 9, defaultView: {}, getElementById: () => null } as unknown as Document;
     await act(async () => {
-      renderer = create(
-        <EnvironmentProvider value={() => document}>
-          <ChakraProvider value={psTheme}>
-            <WorkbenchTreeView workbench={workbench} treeViewId={sidenav} />
-          </ChakraProvider>
-        </EnvironmentProvider>,
-      );
+      renderer = create(<WorkbenchTreeView workbench={workbench} treeViewId={sidenav} />);
     });
     const sessionList = () =>
       renderer!.root
