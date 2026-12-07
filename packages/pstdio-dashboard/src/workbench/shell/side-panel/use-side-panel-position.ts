@@ -5,6 +5,8 @@ import { sidePanelBubblePreferences } from "../../model/controllers/side-panel/s
 import { runUserAction } from "../../model/shared/run-user-action";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 
+export const sidePanelBubbleInset = "1.5rem";
+
 export const sidePanelAlignments = ["left", "center", "right"] as const;
 type Alignment = (typeof sidePanelAlignments)[number];
 const alignmentAt = (x: number, width: number) =>

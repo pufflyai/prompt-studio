@@ -6,7 +6,7 @@ import { openSidePanelBubble } from "../../model/controllers/side-panel/side-pan
 import { runUserAction } from "../../model/shared/run-user-action";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { SidePanelDropTargets } from "./side-panel-drop-targets";
-import { useSidePanelPosition } from "./use-side-panel-position";
+import { sidePanelBubbleInset, useSidePanelPosition } from "./use-side-panel-position";
 
 interface SidePanelBubbleProps {
   workbench: WorkbenchCore;
@@ -20,7 +20,7 @@ interface SidePanelBubbleProps {
 export const SidePanelBubble = (props: SidePanelBubbleProps) => {
   const { workbench, buttonRef, isOpen, bottom, icon, onOpen } = props;
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
-  const position = useSidePanelPosition(workbench, "6");
+  const position = useSidePanelPosition(workbench, sidePanelBubbleInset);
   return (
     <>
       <SidePanelDropTargets alignment={position.dropAlignment} bottom={bottom} surface="bubble" />

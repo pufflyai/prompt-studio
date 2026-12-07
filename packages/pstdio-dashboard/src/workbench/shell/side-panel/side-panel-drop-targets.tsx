@@ -1,5 +1,5 @@
 import { floatingPanelGeometry, Portal } from "@pstdio/ui";
-import { sidePanelAlignments } from "./use-side-panel-position";
+import { sidePanelAlignments, sidePanelBubbleInset } from "./use-side-panel-position";
 
 interface SidePanelDropTargetsProps {
   alignment?: (typeof sidePanelAlignments)[number];
@@ -10,7 +10,7 @@ interface SidePanelDropTargetsProps {
 export const SidePanelDropTargets = (props: SidePanelDropTargetsProps) => {
   const { alignment, bottom, surface = "panel" } = props;
   if (!alignment) return null;
-  const inset = surface === "bubble" ? "6" : `${floatingPanelGeometry.inset}px`;
+  const inset = surface === "bubble" ? sidePanelBubbleInset : `${floatingPanelGeometry.inset}px`;
   return (
     <Portal>
       <div
