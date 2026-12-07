@@ -17,19 +17,22 @@ const isInside = (base: string, path: string) => {
 // agent CLIs shipped as dependencies are started from inside the copy.
 export const revisionSnapshot = (root: string, inputs: Iterable<string>): RevisionSnapshot => {
   let base: string | undefined;
+  // Bindings keep their original symlink spelling and targets are canonical, so both count.
   for (const input of inputs) {
-    const path = resolve(input);
-    if (base === undefined) base = path;
-    while (base !== undefined && !isInside(base, path)) {
-      const parent = dirname(base);
-      base = parent === base ? undefined : parent;
+    for (const path of new Set([resolve(input), canonicalPath(input)])) {
+      if (base === undefined) base = path;
+      while (base !== undefined && !isInside(base, path)) {
+        const parent = dirname(base);
+        base = parent === base ? undefined : parent;
+      }
+      if (base === undefined) return { root };
     }
-    if (base === undefined) return { root };
   }
   return base === undefined ? { root } : { root, base };
 };
 
-export const revisionSnapshotPath = (snapshot: RevisionSnapshot, source: string) => {
+// Resolve symlinks in the part of the path that exists; keep the rest as written.
+const canonicalPath = (source: string) => {
   let prefix = resolve(source);
   const suffix: string[] = [];
   while (!existsSync(prefix)) {
@@ -38,9 +41,11 @@ export const revisionSnapshotPath = (snapshot: RevisionSnapshot, source: string)
     if (parent === prefix) break;
     prefix = parent;
   }
-  const canonical = join(realpathSync(prefix), ...suffix);
-  return revisionSnapshotLocation(snapshot, canonical);
+  return existsSync(prefix) ? join(realpathSync(prefix), ...suffix) : resolve(source);
 };
+
+export const revisionSnapshotPath = (snapshot: RevisionSnapshot, source: string) =>
+  revisionSnapshotLocation(snapshot, canonicalPath(source));
 // Binding locations preserve the original symlink spelling; targets use canonical paths.
 export const revisionSnapshotLocation = ({ root, base }: RevisionSnapshot, source: string) => {
   const canonical = resolve(source);

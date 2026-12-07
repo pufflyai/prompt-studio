@@ -33,10 +33,10 @@ test("a path outside the base keeps its volume-encoded location", () => {
 });
 
 test.skipIf(process.platform !== "win32")("inputs on different drives have no shared base", () => {
-  expect(revisionSnapshot(root, ["C:\ext", "D:\deps\dep"])).toEqual({ root });
+  expect(revisionSnapshot(root, [String.raw`Q:\ext`, String.raw`R:\deps\dep`])).toEqual({ root });
 });
 
 test.skipIf(process.platform !== "win32")("Windows path spelling differences share one base", () => {
-  const snapshot = revisionSnapshot(root, ["C:\Installs\Ext", "c:\installs\ext\node_modules\dep"]);
-  expect(snapshot.base?.toLowerCase()).toBe("c:\installs\ext");
+  const snapshot = revisionSnapshot(root, [String.raw`Q:\Installs\Ext`, String.raw`q:\installs\ext\node_modules\dep`]);
+  expect(snapshot.base?.toLowerCase()).toBe(String.raw`q:\installs\ext`);
 });

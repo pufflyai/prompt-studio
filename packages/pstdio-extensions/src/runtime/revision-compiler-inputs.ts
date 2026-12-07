@@ -92,8 +92,9 @@ export function* revisionCompilerPaths(input: RevisionCompilerInput) {
   try {
     const options = (Bun.JSON5.parse(input.contents.toString()) as CompilerConfig).compilerOptions;
     if (typeof options?.baseUrl === "string" && isAbsolute(options.baseUrl)) yield options.baseUrl;
-    for (const targets of Object.values(options?.paths ?? {}) as string[][])
-      for (const target of targets) if (isAbsolute(target)) yield target;
+    for (const targets of Object.values(options?.paths ?? {}))
+      if (Array.isArray(targets))
+        for (const target of targets) if (typeof target === "string" && isAbsolute(target)) yield target;
   } catch {}
 }
 const frozenCompilerContents = (input: RevisionCompilerInput, snapshot: RevisionSnapshot) => {

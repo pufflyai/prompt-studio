@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -231,9 +232,8 @@ test("a prepared revision keeps a short location however deep its source is", as
     preparedRevision: revision,
     immutableAssets: true,
   });
-  expect(await loaded!.definition.commands![0].run({} as never, {})).toBe(
-    join(revision.packagePath, "node_modules", "managed-agent"),
-  );
+  const directory = (await loaded!.definition.commands![0].run({} as never, {})) as string;
+  expect(realpathSync(directory)).toBe(realpathSync(join(revision.packagePath, "node_modules", "managed-agent")));
 });
 
 // Windows cannot start a program whose path exceeds MAX_PATH unless the caller opts into long paths,
