@@ -1,0 +1,102 @@
+@import "@ui-sdk/core/web.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/onest/500.css";
+
+.skill-browser {
+  block-size: 100dvh;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--ui-foreground);
+  background: var(--ui-background);
+  font: var(--ui-font-size, 0.875rem) / 1.45 var(--ui-font-sans, Inter, sans-serif);
+}
+
+.skill-browser-scroll[data-slot="scroll-area"] {
+  block-size: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.skill-browser-menu[data-slot="scroll-area-content"] {
+  display: grid;
+  gap: var(--pstdio-space-sm, 0.5rem);
+  padding: var(--pstdio-space-sm, 0.5rem);
+}
+
+.skill-section-trigger[data-slot="collapsible-trigger"] {
+  display: flex;
+  align-items: center;
+  gap: var(--pstdio-space-xs, 0.25rem);
+  inline-size: 100%;
+  padding: var(--pstdio-space-xs, 0.25rem);
+  border: 0;
+  border-radius: var(--ui-radius);
+  color: var(--ui-foreground);
+  background: none;
+  text-align: start;
+  font: 500 var(--ui-font-size, 0.875rem) / 1.45 var(--pstdio-font-interface, Onest, sans-serif);
+  cursor: pointer;
+}
+
+.skill-section-trigger:hover {
+  background: var(--ui-muted);
+}
+
+.skill-section-trigger[aria-expanded="false"] > svg {
+  rotate: -90deg;
+}
+
+.skill-browser-info {
+  display: grid;
+  gap: var(--pstdio-space-sm, 0.5rem);
+  margin: 0;
+  padding: var(--pstdio-space-sm, 0.5rem);
+}
+
+.skill-browser-info dt {
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-caption, 0.6875rem);
+}
+
+.skill-browser-info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.skill-browser [data-slot="tree"] {
+  max-inline-size: none;
+}
+
+.skill-browser-error,
+.skill-browser-empty,
+.skill-browser-loading {
+  padding: var(--pstdio-space-md, 0.75rem);
+}
+
+.skill-browser-error > p {
+  margin: 0 0 var(--pstdio-space-xs, 0.25rem);
+  overflow-wrap: anywhere;
+  color: var(--pstdio-fg-error, var(--ui-destructive));
+}
+
+.skill-browser-empty {
+  margin: 0;
+  color: var(--ui-muted-foreground);
+}
+
+.skill-browser-spinner {
+  animation: skill-browser-spin 900ms linear infinite;
+}
+
+@keyframes skill-browser-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skill-browser-spinner {
+    animation: none;
+  }
+}

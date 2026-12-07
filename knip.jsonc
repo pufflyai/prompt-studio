@@ -527,7 +527,8 @@
         "src/**/*.test.ts",
         "*.test.ts"
       ],
-      "project": ["*.ts", "src/**/*.{ts,tsx}"]
+      "project": ["*.ts", "src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@fontsource/inter", "@fontsource/onest"]
     },
     "infra/local/extensions/*": {
       "entry": ["extension.ts", "src/**/*.canvas.tsx", "*.test.ts"],

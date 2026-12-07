@@ -20,13 +20,15 @@
   },
   "dependencies": {
     "@pstdio/sdk": "0.48.0-preview.sha-c795b8f5d24e042db9088b622cac890b99e4970e",
-    "@pstdio/ui": "0.48.0-preview.sha-c795b8f5d24e042db9088b622cac890b99e4970e",
-    "@chakra-ui/react": "3.32.0",
-    "@emotion/react": "^11.0.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "yaml": "2.9.0",
-    "@tanstack/react-query": "^5.90.21"
+    "@tanstack/react-query": "^5.90.21",
+    "@ui-sdk/react": "0.1.0-beta.24",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@fontsource/inter": "^5.2.8",
+    "@fontsource/onest": "^5.2.8",
+    "lucide-react": "^0.564.0"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

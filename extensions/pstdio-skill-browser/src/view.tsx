@@ -1,5 +1,4 @@
-import "@pstdio/ui/style.css";
-import { Button, Flex, Spinner, Text } from "@chakra-ui/react";
+import "./skill-browser.css";
 import {
   createWebviewClient,
   defineExtensionView,
@@ -8,7 +7,8 @@ import {
   viewDataEvents,
 } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewScope, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { ChakraProvider, FileIconThemePreferenceProvider, psTheme } from "@pstdio/ui";
+import { Button } from "@ui-sdk/react/button";
+import { LoaderCircle } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./browser";
@@ -32,29 +32,20 @@ const SkillContent = (props: { context: ExtensionViewRenderContext<HostProps>; n
   );
   if (query.error)
     return (
-      <div
-        style={{
-          display: "flex",
-          padding: "var(--pstdio-space-xl)",
-          gap: "var(--pstdio-space-xl)",
-          alignItems: "center",
-        }}
-      >
-        <Text role="alert">{String(query.error)}</Text>
-        <Button onClick={() => query.refresh()}>{context.t("actions.retry", "Retry")}</Button>
+      <div className="skill-browser-error">
+        <p role="alert">{String(query.error)}</p>
+        <Button data-variant="ghost" data-size="sm" onClick={() => query.refresh()}>
+          {context.t("actions.retry", "Retry")}
+        </Button>
       </div>
     );
   if (query.data === null)
-    return (
-      <p style={{ padding: "var(--pstdio-space-xl)", color: "var(--ui-muted-foreground)" }}>
-        {context.t("skills.empty", "No skills available.")}
-      </p>
-    );
+    return <p className="skill-browser-empty">{context.t("skills.empty", "No skills available.")}</p>;
   if (query.data === undefined)
     return (
-      <Flex p="md" role="status">
-        <Spinner />
-      </Flex>
+      <div className="skill-browser-loading" role="status" aria-label={context.t("skills.loading", "Loading skills")}>
+        <LoaderCircle className="skill-browser-spinner" size={16} aria-hidden />
+      </div>
     );
   return <SkillMenu skill={query.data} path={selectedPath} navigation={client.navigation} t={context.t} />;
 };
@@ -73,22 +64,9 @@ export default defineExtensionView<HostProps>({
   render(context) {
     const root = createRoot(context.mount);
     root.render(
-      <ChakraProvider value={psTheme}>
-        <FileIconThemePreferenceProvider>
-          <div
-            style={{
-              height: "100dvh",
-              minHeight: 0,
-              minWidth: 0,
-              overflow: "hidden",
-              backgroundColor: "var(--ui-background)",
-              color: "var(--ui-foreground)",
-            }}
-          >
-            <App context={context} />
-          </div>
-        </FileIconThemePreferenceProvider>
-      </ChakraProvider>,
+      <div className="skill-browser">
+        <App context={context} />
+      </div>,
     );
     return () => root.unmount();
   },
