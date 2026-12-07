@@ -101,9 +101,10 @@ export {
 } from "@/components/tree-list/tree-list-visibility-filter";
 export { TreeRowTags, type TreeRowTagsProps } from "@/components/tree-list/tree-row-tags";
 // Theme + utils.
-export type { MonacoThemeData, VsCodeColorTheme } from "@/theme";
-export { createMonacoThemeFromVsCodeTheme, createThemePreferenceFromVsCodeTheme, psTheme } from "@/theme";
+export type { MonacoThemeData, VsCodeColorTheme } from "@/theme/custom";
+export { createMonacoThemeFromVsCodeTheme, createThemePreferenceFromVsCodeTheme } from "@/theme/custom";
 export { floatingPanelGeometry } from "@/theme/primitives/floating-panel";
+export { default as psTheme } from "@/theme/theme";
 export {
   applyFileIconThemePreference,
   defaultFileIconThemePreferences,

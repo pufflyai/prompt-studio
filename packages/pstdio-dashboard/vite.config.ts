@@ -48,14 +48,7 @@ export default defineConfig({
     proxy: apiProxy,
   },
   resolve: {
-    dedupe: [
-      "react",
-      "react-dom",
-      "react/jsx-runtime",
-      "react/jsx-dev-runtime",
-      "@emotion/react",
-      "@emotion/styled",
-    ],
+    dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime", "@emotion/react", "@emotion/styled"],
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
       $fonts: path.resolve(import.meta.dirname, "public/font"),
