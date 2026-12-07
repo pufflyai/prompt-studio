@@ -1,4 +1,4 @@
-import { Box, IconButton, Text, useRecipe } from "@chakra-ui/react";
+import { Button } from "@ui-sdk/react/button";
 import { ChevronRight, Pause, Play, Repeat, RotateCcw } from "lucide-react";
 import { Fragment, useRef, useState } from "react";
 import { keyframeTimelineMetrics as metrics } from "../../theme/primitives/keyframe-timeline";
@@ -36,7 +36,6 @@ import { useTimelineZoom } from "./use-timeline-zoom";
 export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
   const { tracks, duration, framesPerSecond: fps = 60 } = props;
   const currentTime = Math.max(0, Math.min(duration, props.currentTime));
-  const chevron = useRecipe({ key: "treeChevron" });
   const labels = useRef(new Map<string, HTMLButtonElement>());
   const ruler = useRef<HTMLDivElement>(null);
   const playheadHandle = useRef<HTMLDivElement>(null);
@@ -82,28 +81,24 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
     [1, 2, 5, 10].find((multiple) => (width * step * multiple) / duration >= metrics.pixelsPerSecond) ?? 10;
   const playhead = `${(100 * Math.max(0, Math.min(duration, currentTime))) / duration}%`;
   return (
-    <TimelineRoot
-      role="region"
-      aria-label={props.label ?? "Animation timeline"}
-      maxH={props.maxHeight === undefined ? undefined : `${props.maxHeight}px`}
-    >
+    <TimelineRoot role="region" aria-label={props.label ?? "Animation timeline"} style={{ maxHeight: props.maxHeight }}>
       <TimelineToolbar role="toolbar" aria-label="Animation controls">
         {props.onPlayingChange && (
           <Tooltip content={props.playing ? "Pause" : "Play"}>
-            <IconButton
-              size="xs"
-              variant="ghost"
+            <Button
+              data-size="xs"
+              data-variant="ghost"
               aria-label={props.playing ? "Pause" : "Play"}
               onClick={() => props.onPlayingChange?.(!props.playing)}
             >
               {props.playing ? <Pause /> : <Play />}
-            </IconButton>
+            </Button>
           </Tooltip>
         )}
         <Tooltip content="Restart">
-          <IconButton
-            size="xs"
-            variant="ghost"
+          <Button
+            data-size="xs"
+            data-variant="ghost"
             aria-label="Restart"
             onClick={() => {
               props.onPlayingChange?.(false);
@@ -112,24 +107,24 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
             }}
           >
             <RotateCcw />
-          </IconButton>
+          </Button>
         </Tooltip>
         {props.onLoopChange && (
           <Tooltip content="Loop playback">
-            <IconButton
-              size="xs"
-              variant="ghost"
+            <Button
+              data-size="xs"
+              data-variant="ghost"
               aria-label="Loop playback"
               aria-pressed={!!props.loop}
               onClick={() => props.onLoopChange?.(!props.loop)}
             >
               <Repeat />
-            </IconButton>
+            </Button>
           </Tooltip>
         )}
-        <Text textStyle="mono/XS" role="timer">
+        <span data-keyframe-part="timeDisplay" role="timer">
           {timeLabel(currentTime, fps)} / {timeLabel(duration, fps)}
-        </Text>
+        </span>
         <div style={{ flex: "1" }} />
         {props.settings && <TimelineSettings>{props.settings}</TimelineSettings>}
       </TimelineToolbar>
@@ -140,15 +135,17 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
         aria-label="Animation tracks"
         style={{ flex: "0 1 auto", minHeight: 0 }}
       >
-        <Box position="relative" minW="full" w={`${width + metrics.labelWidth}px`} {...scrub}>
+        <div style={{ position: "relative", minWidth: "100%", width: width + metrics.labelWidth }} {...scrub}>
           <TimelinePlayheadHandle
             ref={playheadHandle}
             aria-hidden="true"
-            left={`calc(${Math.max(0, Math.min(1, currentTime / duration)) * 100}% + ${(1 - currentTime / duration) * metrics.labelWidth + (1 - (2 * currentTime) / duration) * metrics.inset}px)`}
+            style={{
+              left: `calc(${Math.max(0, Math.min(1, currentTime / duration)) * 100}% + ${(1 - currentTime / duration) * metrics.labelWidth + (1 - (2 * currentTime) / duration) * metrics.inset}px)`,
+            }}
           >
-            <TimelinePlayhead data-timeline-body-playhead="" left="50%" />
+            <TimelinePlayhead data-timeline-body-playhead="" style={{ left: "50%" }} />
           </TimelinePlayheadHandle>
-          <TimelineRow position="sticky" top="0" zIndex="4">
+          <TimelineRow style={{ position: "sticky", top: 0, zIndex: 4 }}>
             <TimelineLabel type="button" tabIndex={-1}>
               Time
             </TimelineLabel>
@@ -178,7 +175,7 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
                   <TimelineTick
                     key={time}
                     data-end={index > 0 && index === ticks.length - 1}
-                    left={`${(100 * time) / duration}%`}
+                    style={{ left: `${(100 * time) / duration}%` }}
                   >
                     {(index === 0 ||
                       index === ticks.length - 1 ||
@@ -189,7 +186,7 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
                   </TimelineTick>
                 ))}
               </TimelineTicks>
-              <TimelinePlayhead left={playhead} />
+              <TimelinePlayhead style={{ left: playhead }} />
             </TimelineRuler>
           </TimelineRow>
           {props.loopRange && (
@@ -208,9 +205,7 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
                     )
                   }
                 >
-                  <Box asChild css={chevron()} data-open={!collapsed.includes(group)}>
-                    <ChevronRight aria-hidden="true" />
-                  </Box>
+                  <ChevronRight aria-hidden="true" data-open={!collapsed.includes(group)} />
                   {group}
                 </TimelineGroup>
               )}
@@ -259,7 +254,7 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
                     <TimelineKey
                       type="button"
                       aria-label={marker.label}
-                      left={`${(100 * marker.time) / duration}%`}
+                      style={{ left: `${(100 * marker.time) / duration}%` }}
                       onClick={() => seek(marker.time)}
                     >
                       <TimelineDiamond />
@@ -274,7 +269,7 @@ export const KeyframeTimeline = (props: KeyframeTimelineProps) => {
               No animation tracks
             </p>
           )}
-        </Box>
+        </div>
       </ScrollArea>
     </TimelineRoot>
   );

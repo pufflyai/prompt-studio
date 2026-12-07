@@ -51,7 +51,7 @@ export const KeyframeButton = (props: Props) => {
             ? "Arrow keys move one frame; Shift moves ten. Delete removes the keyframe. Shift+F10 opens actions."
             : "Read-only keyframe"
         }
-        left={`${(100 * key.time) / duration}%`}
+        style={{ left: `${(100 * key.time) / duration}%` }}
         onClick={props.select}
         onPointerDown={(event) => {
           if (event.button !== 0) return;

@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef } from "react";
 import { moveLoopBoundary, timeLabel } from "./keyframe-model";
 import type { KeyframeLoopRange } from "./keyframe-timeline.types";
-import { TimelineLabel, TimelineLane, TimelineLoopBand, TimelineLoopHandle, TimelineRow } from "./timeline-parts";
+import { TimelineLane, TimelineLoopBand, TimelineLoopHandle, TimelineRow } from "./timeline-parts";
 
 interface LoopRangeProps {
   range: KeyframeLoopRange;
@@ -26,7 +26,7 @@ const Boundary = (props: LoopRangeProps & { boundary: "start" | "end" }) => {
       aria-valuemax={start ? moveLoopBoundary(range, "start", duration, duration, fps).start : duration}
       aria-valuenow={time}
       aria-valuetext={timeLabel(time, fps)}
-      left={`${(100 * time) / duration}%`}
+      style={{ left: `${(100 * time) / duration}%` }}
       onPointerDown={(event) => {
         if (!onChange || event.button !== 0) return;
         event.preventDefault();
@@ -73,11 +73,13 @@ const Boundary = (props: LoopRangeProps & { boundary: "start" | "end" }) => {
 };
 export const LoopRange = (props: LoopRangeProps) => (
   <TimelineRow>
-    <TimelineLabel as="span">Loop range</TimelineLabel>
+    <span data-keyframe-part="label">Loop range</span>
     <TimelineLane>
       <TimelineLoopBand
-        left={`${(100 * props.range.start) / props.duration}%`}
-        width={`${(100 * (props.range.end - props.range.start)) / props.duration}%`}
+        style={{
+          left: `${(100 * props.range.start) / props.duration}%`,
+          width: `${(100 * (props.range.end - props.range.start)) / props.duration}%`,
+        }}
       />
       <Boundary {...props} boundary="start" />
       <Boundary {...props} boundary="end" />

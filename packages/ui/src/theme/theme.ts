@@ -16,11 +16,9 @@ import { fieldsetSlotRecipe } from "./recipes/form";
 import { inputRecipe } from "./recipes/input";
 import { kbdRecipe } from "./recipes/kbd";
 import { keyboardBubbleSlotRecipe } from "./recipes/keyboard-bubble";
-import { keyframeTimelineRecipe } from "./recipes/keyframe-timeline";
 import { linkRecipe } from "./recipes/link";
 import { listRowAccessoryRecipe } from "./recipes/list-row-accessory";
 import { menuSlotRecipe } from "./recipes/menu";
-import { treeChevronRecipe, treeRevealRecipe } from "./recipes/motion";
 import { numberInputSlotRecipe } from "./recipes/number-input";
 import { popoverRecipe } from "./recipes/popover";
 import { progressCircleSlotRecipe } from "./recipes/progress-circle";
@@ -53,8 +51,6 @@ const config = defineConfig({
     textStyles,
     layerStyles,
     recipes: {
-      treeChevron: treeChevronRecipe,
-      treeReveal: treeRevealRecipe,
       badge: badgeRecipe,
       button: buttonRecipe,
       divider: dividerRecipe,
@@ -97,7 +93,6 @@ const config = defineConfig({
       folderPicker: folderPickerSlotRecipe,
       progressCircle: progressCircleSlotRecipe,
       tabs: tabsSlotRecipe,
-      keyframeTimeline: keyframeTimelineRecipe,
     },
   },
 });
