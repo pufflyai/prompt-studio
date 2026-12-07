@@ -459,6 +459,7 @@ test("a late queue refresh cannot overwrite a newer stream steering capability",
   const refreshing = Promise.withResolvers<void>();
   const releaseRefresh = Promise.withResolvers<void>();
   const connected = Promise.withResolvers<void>();
+  const initialMetadata = Promise.withResolvers<void>();
   const queue = {
     requests: [],
     activeRunStartedAt: null,
@@ -478,6 +479,7 @@ test("a late queue refresh cannot overwrite a newer stream steering capability",
       stream: {
         write: async (value) => {
           events.push(value as never);
+          initialMetadata.resolve();
           if (events.length === 3) controller.abort();
         },
       },
@@ -518,7 +520,8 @@ test("a late queue refresh cannot overwrite a newer stream steering capability",
   });
   const watching = watchConversation(ctx, { type: "session", id: "s" });
   try {
-    await connected.promise;
+    await Promise.all([connected.promise, initialMetadata.promise]);
+    await Bun.sleep(0);
     changed!();
     await refreshing.promise;
     await onQueue!();

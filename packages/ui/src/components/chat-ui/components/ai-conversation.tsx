@@ -3,7 +3,11 @@ import { AbsoluteCenter, chakra, IconButton } from "@chakra-ui/react";
 import { ArrowDownIcon } from "lucide-react";
 import { StickToBottom as StickToBottomEl, useStickToBottomContext } from "use-stick-to-bottom";
 import { ScrollArea } from "@/components/primitives/scroll-area";
-import { useConversationVisibility } from "./use-conversation-visibility";
+import {
+  ChatViewportAtTailContext,
+  useConversationAtTail,
+  useConversationVisibility,
+} from "./use-conversation-visibility";
 
 export type ConversationRootProps = HTMLChakraProps<"div", React.ComponentProps<typeof StickToBottomEl>>;
 
@@ -36,25 +40,28 @@ export const ConversationContent = (props: ConversationContentProps) => {
   const { children, ...rest } = props;
   const { contentRef, scrollRef } = useStickToBottomContext();
   useConversationVisibility();
+  const atTail = useConversationAtTail();
 
   return (
-    <ScrollArea
-      {...rest}
-      height="full"
-      width="full"
-      showHorizontalScrollbar={false}
-      viewportRef={scrollRef as React.Ref<HTMLDivElement>}
-      contentRef={contentRef as React.Ref<HTMLDivElement>}
-      verticalScrollbarProps={{ zIndex: 2 }}
-      contentProps={{
-        layerStyle: "chatContent",
-        py: "sm",
-        "aria-live": "polite",
-        role: "list",
-      }}
-    >
-      {children}
-    </ScrollArea>
+    <ChatViewportAtTailContext value={atTail}>
+      <ScrollArea
+        {...rest}
+        height="full"
+        width="full"
+        showHorizontalScrollbar={false}
+        viewportRef={scrollRef as React.Ref<HTMLDivElement>}
+        contentRef={contentRef as React.Ref<HTMLDivElement>}
+        verticalScrollbarProps={{ zIndex: 2 }}
+        contentProps={{
+          layerStyle: "chatContent",
+          py: "sm",
+          "aria-live": "polite",
+          role: "list",
+        }}
+      >
+        {children}
+      </ScrollArea>
+    </ChatViewportAtTailContext>
   );
 };
 

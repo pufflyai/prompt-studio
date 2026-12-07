@@ -3,6 +3,65 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { nativeSubmissionIndex, saveNativeSubmission, updateNativeSubmission } from "./native-submission";
 import { watchConversation } from "./watch";
 import { createWatchObservationFixture } from "./watch-observation.test-fixture";
+import { createTranscriptWatch } from "./watch-transcript";
+
+test.each([
+  "open",
+  "resume",
+])("one transcript watch delivers replies on %s while metadata is pending", async (action) => {
+  const f = createWatchObservationFixture();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const observeMetadata = f.ctx.sessions.observeMetadata;
+  if (action === "open") {
+    f.ctx.sessions.observeMetadata = async (...args) => {
+      held.resolve();
+      await release.promise;
+      return observeMetadata(...args);
+    };
+  } else {
+    const getCommands = f.ctx.sessions.getHarnessCommands;
+    f.ctx.sessions.getHarnessCommands = async (id) => {
+      if (f.session.status === "in_progress") {
+        held.resolve();
+        await release.promise;
+      }
+      return getCommands(id);
+    };
+  }
+  const attached = Promise.withResolvers<Parameters<typeof f.state.stream>[0]>();
+  const displayed = Promise.withResolvers<unknown>();
+  const reply = { id: "live", role: "assistant" as const, parts: [{ type: "text" as const, text: "Progress" }] };
+  f.state.wrote = (frame) => {
+    if ("snapshot" in frame && frame.snapshot.messages) displayed.resolve(frame.snapshot.messages);
+  };
+  f.state.stream = async (onEvent, signal, follow) => {
+    expect(follow).toBe(true);
+    const data = { sessionId: "s", observation: { remote: false, harnessId: "agent" } };
+    await onEvent({ event: "ready", data });
+    attached.resolve(onEvent);
+    if (signal && !signal.aborted)
+      await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+  };
+  const watching = watchConversation(f.ctx, { type: "session", id: "s" });
+  try {
+    if (action === "resume") {
+      await f.connected;
+      f.session.status = "in_progress";
+      f.session.lastRequestStarted = "2026-12-07T10:14:22Z";
+      f.change("session");
+    }
+    await held.promise;
+    const onEvent = await attached.promise;
+    await onEvent({ event: "patch", data: { op: "replace", path: "/messages", value: [reply] } });
+    expect(await displayed.promise).toEqual([reply]);
+    expect(f.counts.stream).toBe(1);
+  } finally {
+    release.resolve();
+    f.controller.abort();
+    await watching;
+  }
+});
 
 test("the session stream opens with saved messages and restores native controls when the harness returns", async () => {
   const f = createWatchObservationFixture();
@@ -230,6 +289,169 @@ test("failed stream recovery reconnects without polling the session snapshot", a
   try {
     await reconnected.promise;
     expect(f.counts).toMatchObject({ execution: 1, session: 1, queue: 1, harness: 1, stream: 2 });
+  } finally {
+    f.controller.abort();
+    await watching;
+  }
+});
+
+test.each([
+  "follow",
+  "initial legacy",
+])("reconnects an ended %s observation without relabeling its run", async (kind) => {
+  const f = createWatchObservationFixture();
+  const attached = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const reconnected = Promise.withResolvers<void>();
+  f.state.stream = async (onEvent) => {
+    if (f.counts.stream === 1) {
+      const observation = kind === "follow" ? { remote: true, harnessId: "agent" } : undefined;
+      const data = { sessionId: "s", observation };
+      await onEvent({ event: "ready", data });
+      attached.resolve();
+      await finish.promise;
+      await onEvent({ event: "end", data: { status: "completed" } });
+    } else reconnected.resolve();
+  };
+  const transcript = createTranscriptWatch(
+    f.ctx,
+    "s",
+    async () => {},
+    async () => {},
+  );
+  try {
+    transcript.connect();
+    await attached.promise;
+    // The first metadata read could identify another run while the old host drains the first.
+    if (kind === "initial legacy") transcript.updateLegacyRun(200);
+    finish.resolve();
+    const timeout = kind === "follow" ? 3000 : 500;
+    expect(
+      await Promise.race([reconnected.promise.then(() => "connected"), Bun.sleep(timeout).then(() => "stalled")]),
+    ).toBe("connected");
+    expect(f.counts.stream).toBe(2);
+  } finally {
+    finish.resolve();
+    await transcript.close();
+  }
+});
+
+test("a remote follow watch retires a delivered queue position during incremental patches and stale refreshes", async () => {
+  const f = createWatchObservationFixture();
+  const attached = Promise.withResolvers<Parameters<typeof f.state.stream>[0]>();
+  const prompt = { role: "user" as const, parts: [{ type: "text" as const, text: "Continue" }] };
+  const previews = [1, 2].map((position) => ({ ...prompt, id: `queued-prompt-s-${position}` }));
+  const readQueue = f.state.readQueue;
+  f.state.readQueue = async (id) => ({ ...(await readQueue(id)), messages: previews });
+  f.state.readExecution = async () =>
+    ({
+      kind: "remote",
+      available: true,
+    }) as Awaited<ReturnType<typeof f.state.readExecution>>;
+  f.state.stream = async (onEvent, signal) => {
+    const data = { sessionId: "s", observation: { remote: true, harnessId: "agent" } };
+    await onEvent({ event: "ready", data });
+    await onEvent({ event: "patch", data: { op: "replace", path: "/messages", value: [] } });
+    attached.resolve(onEvent);
+    if (signal && !signal.aborted)
+      await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+  };
+  const watching = watchConversation(f.ctx, { type: "session", id: "s" });
+  const queuedPositions = () =>
+    f.frames
+      .flatMap((frame) =>
+        "snapshot" in frame && frame.snapshot.queuedFollowUps ? [frame.snapshot.queuedFollowUps] : [],
+      )
+      .at(-1)
+      ?.map(({ position }) => position);
+  try {
+    const onEvent = await attached.promise;
+    await f.connected;
+    expect(queuedPositions()).toEqual([1, 2]);
+    await onEvent({
+      event: "patch",
+      data: {
+        op: "add",
+        path: "/messages/0",
+        value: { ...prompt, id: "native-id", sender: { type: "user", id: "reader", name: "Reader", requestId: "s:1" } },
+      },
+    });
+    expect(queuedPositions()).toEqual([2]);
+
+    const refreshed = Promise.withResolvers<void>();
+    f.state.wrote = (frame) => {
+      if ("snapshot" in frame && frame.snapshot.queuedFollowUps) refreshed.resolve();
+    };
+    f.change("session");
+    expect(await Promise.race([refreshed.promise.then(() => "refreshed"), Bun.sleep(500).then(() => "stalled")])).toBe(
+      "refreshed",
+    );
+    expect(queuedPositions()).toEqual([2]);
+  } finally {
+    f.controller.abort();
+    await watching;
+  }
+});
+
+test("an older stream ending cannot turn off a newer legacy run shown by metadata", async () => {
+  const f = createWatchObservationFixture();
+  const finish = Promise.withResolvers<void>();
+  const secondReply = Promise.withResolvers<void>();
+  f.session.status = "in_progress";
+  f.session.lastRequestStarted = "2026-12-07T10:14:22Z";
+  const reply = {
+    id: "new-run",
+    role: "assistant" as const,
+    parts: [{ type: "text" as const, text: "Still working" }],
+  };
+  f.state.stream = async (onEvent, signal) => {
+    await onEvent({ event: "ready", data: { sessionId: "s" } });
+    if (f.counts.stream === 1) {
+      await finish.promise;
+      await onEvent({ event: "end", data: { status: "completed" } });
+      return;
+    }
+    await onEvent({ event: "patch", data: { op: "replace", path: "/messages", value: [reply] } });
+    if (signal && !signal.aborted)
+      await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+  };
+  f.state.wrote = (frame) => {
+    if ("snapshot" in frame && frame.snapshot.messages?.some((message) => message.id === reply.id))
+      secondReply.resolve();
+  };
+  const watching = watchConversation(f.ctx, { type: "session", id: "s" });
+  try {
+    await f.connected;
+    finish.resolve();
+    await secondReply.promise;
+    const runStates = f.frames.flatMap((frame) =>
+      "snapshot" in frame && frame.snapshot.streaming !== undefined ? [frame.snapshot.streaming] : [],
+    );
+    expect(runStates).toEqual([true]);
+  } finally {
+    finish.resolve();
+    f.controller.abort();
+    await watching;
+  }
+});
+
+test("a failed first queue read preserves any queue already shown by the workbench", async () => {
+  const f = createWatchObservationFixture();
+  f.state.readQueue = async () => {
+    throw new Error("Queue temporarily unavailable");
+  };
+  f.state.stream = async (onEvent, signal) => {
+    const data = { sessionId: "s", observation: { remote: true, harnessId: "agent" } };
+    await onEvent({ event: "ready", data });
+    await onEvent({ event: "patch", data: { op: "replace", path: "/messages", value: [] } });
+    if (signal && !signal.aborted)
+      await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+  };
+  const watching = watchConversation(f.ctx, { type: "session", id: "s" });
+  try {
+    await f.connected;
+    expect(f.frames.some((frame) => "snapshot" in frame && frame.snapshot.queueReadOnly)).toBe(true);
+    expect(f.frames.some((frame) => "snapshot" in frame && frame.snapshot.queuedFollowUps !== undefined)).toBe(false);
   } finally {
     f.controller.abort();
     await watching;
