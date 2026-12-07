@@ -12,7 +12,7 @@ import { useTabContextMenu } from "./use-tab-context-menu";
 
 const StaticTabActions = ({ desktop = false, standalone = false }: { desktop?: boolean; standalone?: boolean }) => {
   const triggerId = useId();
-  const { menu, show, onContextMenu } = useTabContextMenu(triggerId);
+  const { menu, show, onContextMenu } = useTabContextMenu();
   const [created, setCreated] = useState(false);
   const [openedWindow, setOpenedWindow] = useState(false);
   const [workbench] = useState(() => {

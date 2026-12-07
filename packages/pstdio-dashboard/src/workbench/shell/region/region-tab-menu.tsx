@@ -1,5 +1,5 @@
-import { ScopedMenu as Menu, Portal, type ResourceContextAction, ResourceMenuItems, useUiScope } from "@pstdio/ui";
-import { useContext, useId, useRef } from "react";
+import type { ResourceContextAction } from "@pstdio/ui";
+import { useContext } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../model";
 import { createWorkbenchTabTarget } from "../../model/controllers/composition/open-workbench-tab";
 import { closeWorkbenchTab, reopenClosedTabCommandId } from "../../model/controllers/composition/reopen-tab";
@@ -10,6 +10,7 @@ import { useWorkbenchResourceActionResolver } from "../menus/resource-actions";
 import { createWorkbenchResourceMenu } from "../menus/resource-menu";
 import { WorkbenchIcon } from "../shared/icon";
 import { getPanelLabel } from "./panel-widget-open";
+import { TabContextMenuContent } from "./tab-context-menu-content";
 import { WorkbenchTabWindowContext } from "./tab-window-context";
 import { usePanelPositionIcons } from "./use-panel-position-icons";
 import type { useTabContextMenu } from "./use-tab-context-menu";
@@ -25,10 +26,7 @@ interface RegionTabMenuProps {
 export const RegionTabMenu = (props: RegionTabMenuProps) => {
   const { menu, label, groups, placement, region, workbench } = props;
   const icons = usePanelPositionIcons(workbench);
-  const labelId = useId();
   useWorkbenchResourceActionResolver(workbench);
-  const root = useUiScope()?.root;
-  const pending = useRef<ResourceContextAction | null>(null);
   const openWindow = useContext(WorkbenchTabWindowContext);
   const currentRegion = findPlacementByWidgetId(workbench.layout.getLayout(), placement.widgetId)?.regionId;
   const panel = workbenchPanelRegions.find((region) => region === currentRegion);
@@ -92,51 +90,5 @@ export const RegionTabMenu = (props: RegionTabMenuProps) => {
       : []),
     tabAction("reset-layout", "Reset layout", "RotateCcw", { onClick: () => workbench.resetLayout() }),
   ];
-  return (
-    <Menu.RootProvider
-      value={menu}
-      lazyMount
-      unmountOnExit
-      onExitComplete={() => {
-        const action = pending.current;
-        pending.current = null;
-        if (action) {
-          const contentId = menu.api.getContentProps().id;
-          const content = contentId
-            ? (root?.current ?? document).querySelector<HTMLElement>(`#${CSS.escape(contentId)}`)
-            : null;
-          const focused = document.activeElement;
-          // A newer menu or input keeps the focus it received while this menu was closing.
-          if (focused === document.body || content?.contains(focused)) {
-            const triggerId = menu.api.getContextTriggerProps().id;
-            if (triggerId)
-              (root?.current ?? document)
-                .querySelector<HTMLElement>(`#${CSS.escape(triggerId)}`)
-                ?.focus({ preventScroll: true });
-          }
-        }
-        void action?.onClick?.();
-      }}
-    >
-      <Portal>
-        <Menu.Positioner>
-          <Menu.Content aria-labelledby={labelId}>
-            <span id={labelId} className="dashboard-visually-hidden">
-              {label} context menu
-            </span>
-            {menu.api.open ? (
-              <ResourceMenuItems
-                actions={actions}
-                onSelect={(action) => {
-                  void action.onSelect?.();
-                  if (action.closeOnSelect === false) void action.onClick?.();
-                  else pending.current = action;
-                }}
-              />
-            ) : null}
-          </Menu.Content>
-        </Menu.Positioner>
-      </Portal>
-    </Menu.RootProvider>
-  );
+  return <TabContextMenuContent menu={menu} label={label} actions={actions} />;
 };

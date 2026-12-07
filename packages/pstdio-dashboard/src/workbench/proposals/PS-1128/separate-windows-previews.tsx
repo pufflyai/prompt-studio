@@ -316,7 +316,7 @@ const placementOptions = {
 export const TabMenu = (props: { tab: keyof typeof placementOptions; otherWindows: number }) => {
   const { tab, otherWindows } = props;
   const triggerId = useId();
-  const { menu, show, onContextMenu } = useTabContextMenu(triggerId);
+  const { menu, show, onContextMenu } = useTabContextMenu();
   const [workbench] = useState(() => createWorkbench());
   const [result, setResult] = useState("No action run");
   const option = placementOptions[tab];

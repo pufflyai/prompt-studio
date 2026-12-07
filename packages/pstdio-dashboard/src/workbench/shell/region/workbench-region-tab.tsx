@@ -57,7 +57,7 @@ const RegionTabTooltip = (props: {
 export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
   const { workbench, placement, activeWidgetId, disabled = false, sortable = false } = props;
   const triggerId = useId();
-  const behavior = useRegionTab(props, triggerId);
+  const behavior = useRegionTab(props);
   const { snapshot, drag, target, drop } = behavior;
   const label = snapshot.label ?? placement.resource?.label ?? placement.title ?? placement.contributionId;
   const labelId = `workbench-tab-label-${placement.widgetId}`;
@@ -98,7 +98,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
             aria-describedby={placement.resource ? `${labelId}-activity` : undefined}
             disabled={disabled}
             aria-haspopup="menu"
-            aria-expanded={behavior.menu.api.open}
+            aria-expanded={behavior.menu.open}
             data-keyboard-selected={props.keyboardSelected ? "" : undefined}
             aria-keyshortcuts={sortable ? "Alt+ArrowLeft Alt+ArrowRight Shift+F10" : "Shift+F10"}
             data-tab-value={placement.widgetId}

@@ -11,7 +11,7 @@ import { useTabContextMenu } from "./use-tab-context-menu";
 const NoteTabActions = () => {
   const [result, setResult] = useState("No action run");
   const triggerId = useId();
-  const { menu, show, onContextMenu } = useTabContextMenu(triggerId);
+  const { menu, show, onContextMenu } = useTabContextMenu();
   const [workbench] = useState(() => {
     const instance = createWorkbench();
     const noteId = { type: "text" as const, label: "Note", required: true, resolvedFrom: "resource" as const };

@@ -37,10 +37,9 @@ test("the keyboard tab menu reopens the latest closed tab in its own panel", asy
   await firstSideTab.press("Shift+F10");
   const reopen = preview.getByRole("menuitem", { name: "Reopen closed tab" });
   await expect(reopen).toBeVisible();
-  const menu = preview.getByRole("menu", { name: "side first context menu" });
-  await menu.press("End");
-  await menu.press("ArrowUp");
-  await expect(menu).toHaveAttribute("aria-activedescendant", (await reopen.getAttribute("id")) as string);
-  await menu.press("Enter");
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowUp");
+  await expect(reopen).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(secondSideTab).toHaveAttribute("aria-selected", "true");
 });

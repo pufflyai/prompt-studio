@@ -1,12 +1,4 @@
-import {
-  buildTabVisibilityMenuActions,
-  Header,
-  ListRow,
-  ScopedMenu as Menu,
-  PANEL_HEADER_CONTROL_SIZE,
-  Portal,
-  Tooltip,
-} from "@pstdio/ui";
+import { buildTabVisibilityMenuActions, Header, PANEL_HEADER_CONTROL_SIZE, Tooltip } from "@pstdio/ui";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import {
   ScrollArea,
@@ -35,6 +27,8 @@ import { WorkbenchPanelAddMenu } from "./panel-add-menu";
 import { RegionTabList } from "./region-tab-list";
 import { resolveDisplayedActiveWidgetId, resolveTabIconName, toTabKey } from "./region-tabs-visibility";
 import { useWorkbenchPanelRegionTabsState, useWorkbenchRegionTabsState } from "./region-tabs-visibility-hooks";
+import { TabContextMenuContent } from "./tab-context-menu-content";
+import { useTabContextMenu } from "./use-tab-context-menu";
 
 export {
   shouldShowPanelHeader,
@@ -80,8 +74,6 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
   const getKey = (placement: WorkbenchWidgetPlacement) => toTabKey(region, placement);
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   useKeyboardTabStrip(workbench, panelRegion, showTabs, visiblePlacements, viewport);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [anchor, setAnchor] = useState({ x: 0, y: 0, width: 0, height: 0 });
   const menuActions = buildTabVisibilityMenuActions(
     subPanelPlacements,
     tabOverrides,
@@ -98,13 +90,12 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
     (placement) => resolvePlacementIcon(workbench, placement),
   );
   const hasVisibilityMenu = menuActions.length > 0;
+  const visibilityMenu = useTabContextMenu(!hasVisibilityMenu);
   const openVisibilityMenu = (event: ReactMouseEvent<HTMLElement>) => {
     if (!hasVisibilityMenu) return;
     event.preventDefault();
-    const target = event.target instanceof Element ? event.target.closest('[role="tab"]') : undefined;
-    const rect = (target ?? event.currentTarget).getBoundingClientRect();
-    setAnchor({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
-    setMenuOpen(true);
+    const target = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('[role="tab"]') : null;
+    visibilityMenu.show(target ?? event.currentTarget);
   };
   // Translate vertical wheel into horizontal scrolling so the tab strip scrolls
   // with a plain mouse wheel — no modifier key required.
@@ -209,35 +200,11 @@ const WorkbenchRegionTabsContent = (props: WorkbenchRegionTabsContentProps) => {
           </ScrollAreaScrollbar>
         </ScrollArea>
         {hasVisibilityMenu ? (
-          <Menu.Root
-            open={menuOpen}
-            onOpenChange={(details) => setMenuOpen(details.open)}
-            positioning={{
-              placement: "bottom-start",
-              getAnchorRect: () => anchor,
-              offset: { mainAxis: 0 },
-            }}
-          >
-            <Portal>
-              <Menu.Positioner>
-                <Menu.Content minW="220px" bg="bg">
-                  {menuActions.map((action) => (
-                    <Menu.Item key={action.key} value={action.key} asChild>
-                      <ListRow
-                        asChild
-                        variant="full-width"
-                        label={action.label}
-                        icon={action.icon}
-                        endContent={action.endContent}
-                        disabled={action.isDisabled}
-                        onActivate={action.onClick}
-                      />
-                    </Menu.Item>
-                  ))}
-                </Menu.Content>
-              </Menu.Positioner>
-            </Portal>
-          </Menu.Root>
+          <TabContextMenuContent
+            label="Tab visibility"
+            menu={visibilityMenu.menu}
+            actions={menuActions.map(({ onClick, ...action }) => ({ ...action, onSelect: onClick }))}
+          />
         ) : null}
       </Tabs>
       {panelRegion ? (

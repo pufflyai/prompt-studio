@@ -17,7 +17,7 @@ import { groupResourceMenuActions } from "./resource-menu-groups";
 
 interface SdkResourceMenuItemsProps {
   actions: ResourceContextAction[];
-  closeOnSelect: boolean;
+  closeOnSelect?: boolean;
   onSelect: (action: ResourceContextAction) => void;
 }
 
@@ -34,7 +34,7 @@ const ResourceMenuLabel = ({ action }: { action: ResourceContextAction }) => (
 );
 
 export const SdkResourceMenuItems = (props: SdkResourceMenuItemsProps) => {
-  const { actions, closeOnSelect, onSelect } = props;
+  const { actions, closeOnSelect = true, onSelect } = props;
 
   return [...groupResourceMenuActions(actions)].map(([id, group], index) => (
     <Fragment key={id}>

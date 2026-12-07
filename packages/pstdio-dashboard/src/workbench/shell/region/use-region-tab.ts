@@ -17,10 +17,10 @@ export interface WorkbenchRegionTabProps {
   sortable?: boolean;
   region?: WorkbenchPanelRegion;
 }
-export const useRegionTab = (props: WorkbenchRegionTabProps, triggerId: string) => {
+export const useRegionTab = (props: WorkbenchRegionTabProps) => {
   const { workbench, placement, disabled = false, sortable = false, region, nextWidgetId, previousWidgetId } = props;
   const snapshot = usePlacementTab(placement, workbench);
-  const { menu, show, onContextMenu } = useTabContextMenu(triggerId, disabled);
+  const { menu, show, onContextMenu } = useTabContextMenu(disabled);
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const start = useRef({ x: 0, y: 0 });
   const suppressClick = useRef(false);
