@@ -1,0 +1,18 @@
+.pstdio-chat-resource-link {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pstdio-chat-resource-link:focus-visible {
+  outline: var(--pstdio-focus-width) solid var(--ui-ring);
+}

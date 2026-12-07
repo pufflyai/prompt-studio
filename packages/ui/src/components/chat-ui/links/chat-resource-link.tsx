@@ -1,4 +1,3 @@
-import { Icon } from "@chakra-ui/react";
 import { ResourceBadge } from "@/components/primitives/resource-badge";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { getFileTypeIcon } from "@/utils/get-file-type-icon";
@@ -30,7 +29,7 @@ export const ChatResourceLink = (props: ChatResourceLinkProps) => {
         <ChatLinkAnchor candidate={candidate} resolvedHref={href}>
           <ResourceBadge
             fileName={presentation?.label ?? label}
-            icon={<Icon as={ResourceIcon} boxSize="3" aria-hidden />}
+            icon={<ResourceIcon size={12} aria-hidden />}
             tooltip={false}
             size="sm"
             cursor="pointer"
