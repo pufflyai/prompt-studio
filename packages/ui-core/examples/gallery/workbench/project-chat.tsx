@@ -1,3 +1,4 @@
+/** @jsxImportSource @emotion/react */
 import {
   ChatComposer,
   type ChatMessage,
@@ -28,6 +29,7 @@ export const reviewMessages = (now: number): ChatMessage[] => [
     kind: "user",
     createdAt: now - 60_000,
     text: "What still needs to be checked before release?",
+    sender: { type: "session", id: "release-checks", name: "Release checks" },
   },
   {
     kind: "assistant",
@@ -77,10 +79,11 @@ interface ProjectChatProps {
   draft: string;
   onDraftChange: (draft: string) => void;
   onSend: (text: string, attachments: string[]) => void;
+  onOpenSession: (id: string) => void;
 }
 
 export const ProjectChat = (props: ProjectChatProps) => {
-  const { messages, draft, onDraftChange, onSend } = props;
+  const { messages, draft, onDraftChange, onSend, onOpenSession } = props;
 
   return (
     <WorkbenchBody
@@ -98,7 +101,12 @@ export const ProjectChat = (props: ProjectChatProps) => {
       }
     >
       {messages.length > 0 ? (
-        <ChatMessageList messages={messages} outline="compact" />
+        <ChatMessageList
+          css={{ "--pstdio-chat-prompt-background": "var(--ui-muted)" }}
+          messages={messages}
+          outline="compact"
+          onOpenSession={onOpenSession}
+        />
       ) : (
         <EmptyState>
           <strong>No messages yet</strong>

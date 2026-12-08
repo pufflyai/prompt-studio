@@ -45,6 +45,15 @@ The Workbench preview brings the release notes, review session, and validation o
   },
   { id: "new-session", title: "New session", kind: "session" },
   { id: "session", title: "Review session", kind: "session" },
+  {
+    id: "release-checks",
+    title: "Release checks",
+    kind: "session",
+    messages: [
+      { kind: "user", text: "Check the dashboard release against the handoff checklist." },
+      { kind: "assistant", text: "I sent the remaining release questions to the review session." },
+    ],
+  },
   { id: "activity", title: "Review activity", kind: "activity" },
   { id: "output", title: "Output", kind: "output" },
 ];

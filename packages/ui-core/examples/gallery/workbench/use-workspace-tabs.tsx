@@ -36,9 +36,25 @@ export const useWorkspaceTabs = ({ root, resources, layout, setLayout, setEdge }
     setLayout((current) => openResource(current, id, pane));
   };
 
-  const previewResource = (id: string, pane: Pane) => {
+  const previewResource = (id: string, pane: Pane, fromId?: string) => {
+    if (fromId && id !== fromId) {
+      const pinnedPane = panes.find((candidate) => {
+        const placement = layout.panes[candidate];
+        return (placement.tabs.includes(id) || placement.active === id) && placement.preview !== id;
+      });
+      if (pinnedPane) {
+        focusTab.current = { id, pane: pinnedPane };
+        open(id, pinnedPane);
+        return;
+      }
+      focusTab.current = { id, pane };
+    }
     setLayout((current) => {
-      const next = openResource(current, id, pane);
+      const source =
+        fromId && current.panes[pane].preview === fromId && id !== fromId
+          ? setTabPreview(current, fromId, pane, false)
+          : current;
+      const next = openResource(source, id, pane);
       return current.panes[pane].tabs.includes(id) ? next : setTabPreview(next, id, pane, true);
     });
   };

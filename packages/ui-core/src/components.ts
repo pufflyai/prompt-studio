@@ -86,6 +86,7 @@ export * from "./data-table";
 export * from "./kanban-renderer";
 export { ChatComposer, ComposerToolbar } from "./recipes/chat/chat-composer";
 export { ChatMessageList } from "./recipes/chat/chat-message-list";
+export type { ChatSender } from "./recipes/chat/chat-message-meta";
 export { ChatOutline, type ChatOutlineEntry, type ChatOutlineProps } from "./recipes/chat/chat-outline";
 export { ChatRequest, type ChatRequestAction, type ChatRequestProps } from "./recipes/chat/chat-request";
 export type { ChatMessage } from "./recipes/chat/chat-transcript";

@@ -9,6 +9,7 @@ interface PreviewPrompt {
   kind: "user";
   text: string;
   files: string[];
+  createdAt: number;
 }
 
 interface PreviewSession {
@@ -20,7 +21,7 @@ interface PreviewSession {
 const advance = (session: PreviewSession, reply?: string): PreviewSession => {
   const [active, ...queued] = session.queued;
   const messages = [...session.messages];
-  if (reply) messages.push({ kind: "assistant", text: reply });
+  if (reply) messages.push({ kind: "assistant", text: reply, createdAt: Date.now() });
   if (active) messages.push(active);
   return { messages, active, queued };
 };
@@ -34,9 +35,9 @@ export const Chat = ({ longHistory = false }: { longHistory?: boolean }) => {
             { kind: "user", text: `Check build ${index + 1}` },
             { kind: "assistant", text: `Build ${index + 1} passed.` },
           ]).flat(),
-          ...conversation,
+          ...conversation(Date.now()),
         ]
-      : conversation,
+      : conversation(Date.now()),
   }));
   const [draft, setDraft] = useState("Summarize the remaining risks");
   const [request, setRequest] = useState(false);
@@ -86,6 +87,7 @@ export const Chat = ({ longHistory = false }: { longHistory?: boolean }) => {
                   ...current.messages,
                   {
                     kind: "assistant",
+                    createdAt: Date.now(),
                     text: action === "approve" ? "Approved for publication." : "Publication declined.",
                   },
                 ],
@@ -108,7 +110,12 @@ export const Chat = ({ longHistory = false }: { longHistory?: boolean }) => {
           onStop={() => setSession((current) => advance(current))}
           onSend={(text, files, uploads) => {
             if (text === "offline") throw new Error("The agent is offline. Try again.");
-            const prompt: PreviewPrompt = { kind: "user", text, files: [...files, ...uploads.map(({ name }) => name)] };
+            const prompt: PreviewPrompt = {
+              kind: "user",
+              text,
+              files: [...files, ...uploads.map(({ name }) => name)],
+              createdAt: Date.now(),
+            };
             setSession((current) =>
               current.active
                 ? { ...current, queued: [...current.queued, prompt] }

@@ -9,6 +9,8 @@ export default {
 
 export const Chat = {
   name: "Chat",
+  description:
+    "Scroll up to the release-review prompt to expand it and see it stay pinned during its reply. Hover a message or focus its footer to see its date.",
   args: { longHistory: false },
   controls: { longHistory: { type: "boolean", label: "Long conversation" } },
   render: ({ longHistory }, { theme }) => (

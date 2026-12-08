@@ -47,10 +47,11 @@ interface LiveResourceProps {
   onRun: () => void;
   onClear: () => void;
   onOpenChecklist: () => void;
+  onOpenSession: (id: string) => void;
 }
 
 const LiveResource = (props: LiveResourceProps) => {
-  const { resource, now, lines, onSend, onUpdate, onRun, onClear, onOpenChecklist } = props;
+  const { resource, now, lines, onSend, onUpdate, onRun, onClear, onOpenChecklist, onOpenSession } = props;
   switch (resource.kind) {
     case "note":
       return (
@@ -68,6 +69,7 @@ const LiveResource = (props: LiveResourceProps) => {
           onDraftChange={(draft) => onUpdate(resource.id, { draft })}
           messages={resource.messages ?? []}
           onSend={onSend}
+          onOpenSession={onOpenSession}
         />
       );
     case "activity":
@@ -79,6 +81,11 @@ const LiveResource = (props: LiveResourceProps) => {
 
 const withDisplayTitle = (resource: Resource) => ({ ...resource, title: resource.title || "Untitled note" });
 
+const createResources = () =>
+  initialResources.map((resource) =>
+    resource.id === "session" ? { ...resource, messages: reviewMessages(Date.now()) } : resource,
+  );
+
 export const WorkbenchExample = ({
   themeMode,
   editorTheme,
@@ -88,11 +95,7 @@ export const WorkbenchExample = ({
 }) => {
   const stacked = useStackedWorkbench();
   const [layout, setLayout] = useState(initialLayout);
-  const [workspaceResources, setResources] = useState(() =>
-    initialResources.map((resource) =>
-      resource.id === "session" ? { ...resource, messages: reviewMessages(Date.now()) } : resource,
-    ),
-  );
+  const [workspaceResources, setResources] = useState(createResources);
   const [navigationOpen, showNavigation] = useState(!stacked);
   const [dockPositions, setDockPositions] = useState<Partial<Record<OptionalPane, DockPosition>>>({});
   const setEdge = (pane: OptionalPane, edge: DockPosition) =>
@@ -288,6 +291,7 @@ export const WorkbenchExample = ({
                 onRun={() => setLines(checkOutput)}
                 onClear={() => setLines([])}
                 onOpenChecklist={() => moveOrOpen("checklist", "side")}
+                onOpenSession={(id) => previewResource(id, "side", resource.id)}
               />
             </WorkbenchLiveView>
           ))}
