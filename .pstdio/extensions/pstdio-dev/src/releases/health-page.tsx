@@ -5,35 +5,31 @@ import { useBenchmarks, useOpenLink } from "../webview/client";
 import { healthAutomationChanged, healthChanged } from "./events";
 import { HealthView } from "./health-view";
 
+const historyKey = ["release-health"];
+const historyEvents = [healthChanged, healthAutomationChanged];
+
 export const HealthPage = () => {
   const { client } = useBenchmarks();
   const queryClient = useQueryClient();
   const open = useOpenLink();
   const history = useCommandQuery({
-    queryKey: ["release-health"],
+    queryKey: historyKey,
     command: () => client.commands["release-health.history"](),
+    refreshOn: { client, events: historyEvents },
   });
-  const refresh = useMutation({ mutationFn: () => client.commands["release-health.sync"]() });
+  const refresh = useMutation({
+    mutationFn: () => client.commands["release-health.sync"](),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: historyKey }),
+  });
   const requestRefresh = refresh.mutate;
   const resetRefresh = refresh.reset;
+  const shouldCollect = history.isSuccess && !history.data.sync && !history.data.syncedAt;
   useEffect(() => {
     if (history.data?.syncedAt) resetRefresh();
   }, [history.data?.syncedAt, resetRefresh]);
   useEffect(() => {
-    const unsubscribe = client.events.subscribe(
-      healthChanged,
-      () => void queryClient.invalidateQueries({ queryKey: ["release-health"] }),
-    );
-    const unsubscribeAutomation = client.events.subscribe(
-      healthAutomationChanged,
-      () => void queryClient.invalidateQueries({ queryKey: ["release-health"] }),
-    );
-    requestRefresh();
-    return () => {
-      unsubscribe();
-      unsubscribeAutomation();
-    };
-  }, [client, queryClient, requestRefresh]);
+    if (shouldCollect) requestRefresh();
+  }, [shouldCollect, requestRefresh]);
   return (
     <HealthView
       today={new Date().toISOString().slice(0, 10)}

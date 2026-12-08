@@ -23,15 +23,15 @@ interface SlashCommandOption {
   id: "table" | "image" | "code" | "divider";
   key: string;
   label: string;
-  icon: ElementType;
+  iconComponent: ElementType;
   setRefElement: (element: HTMLElement | null) => void;
 }
 
 const commandDefinitions: Array<Omit<SlashCommandOption, "key" | "setRefElement">> = [
-  { id: "table", label: "Table", icon: Table2 },
-  { id: "image", label: "Image", icon: ImageIcon },
-  { id: "code", label: "Code block", icon: Code2 },
-  { id: "divider", label: "Divider", icon: Minus },
+  { id: "table", label: "Table", iconComponent: Table2 },
+  { id: "image", label: "Image", iconComponent: ImageIcon },
+  { id: "code", label: "Code block", iconComponent: Code2 },
+  { id: "divider", label: "Divider", iconComponent: Minus },
 ];
 
 const slashTrigger = (text: string): MenuTextMatch | null => {
@@ -106,7 +106,7 @@ const SlashCommandMenu = (props: SlashCommandMenuProps) => {
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => onSelect(option, index)}
           >
-            <Icon as={option.icon} boxSize="16px" flexShrink={0} />
+            <Icon as={option.iconComponent} boxSize="16px" flexShrink={0} />
             <Text minWidth="0" truncate textStyle="label/M/medium">
               {option.label}
             </Text>

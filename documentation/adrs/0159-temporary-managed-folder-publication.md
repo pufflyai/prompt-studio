@@ -13,7 +13,7 @@ An existing destination is retained and never claimed. An identity mismatch is n
 
 Node's portable rename API does not offer an exclusive-directory-rename flag. A pathname check followed by ordinary POSIX rename can replace an empty destination created in between. The ideal implementation uses a portable, directory-relative, exclusive rename API.
 
-Use the existing held-parent native publisher on macOS and glibc Linux. On musl Linux use the same kernel renameat2 operation through libc syscall. On Windows use MoveFileExW without replacement or cross-volume-copy flags. Verify the parent and published directory identities. These adapters are private to owned folder publication; they do not expand the separately qualified folder-restoration platforms in ADR0138.
+Use the existing held-parent native publisher on macOS and glibc Linux. On musl Linux use the same kernel renameat2 operation through libc syscall. On Windows use MoveFileExW without replacement or cross-volume-copy flags. Verify the parent and published directory identities. These adapters are private to owned folder publication. [ADR 0138](0138-temporary-native-filesystem-operations-for-recovery.md) covers the macOS and glibc Linux publisher; its folder restoration was removed on 2026-12-07.
 
 The Windows pathname operation assumes the application's private staging parent remains under its control. A changed published identity is retained and rejected, never marked as owned. Filesystem refusal fails the operation; there is no ordinary rename fallback.
 

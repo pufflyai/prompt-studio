@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { toAvailabilityInfo } from "../harnesses/harness-registry-service";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "../harnesses/test-harness-registry";
 import { agentExtensionIcons, toAgentInfo } from "./agent-info";
 import type { AgentsRouteDeps } from "./deps";
@@ -51,4 +52,17 @@ test("agent metadata uses the exact registered owner and installed package SVG, 
     await registry.dispose();
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("availability marks an unanswered probe so clients do not report the harness as missing", () => {
+  expect(toAvailabilityInfo({ available: false, reason: "Timed out.", inconclusive: true })).toEqual({
+    type: "NOT_FOUND",
+    reason: "Timed out.",
+    inconclusive: true,
+  });
+  expect(toAvailabilityInfo({ available: false, reason: "Not on PATH." })).toEqual({
+    type: "NOT_FOUND",
+    reason: "Not on PATH.",
+  });
+  expect(toAvailabilityInfo({ available: true, inconclusive: true })).toEqual({ type: "INSTALLED" });
 });

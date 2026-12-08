@@ -102,6 +102,7 @@ const tabState = (open: PageOpenIntent | undefined) => {
 export const createWorkbenchModePlacementRegistry = (input: {
   views: WorkbenchViewRegistry;
   resourceReferenceKey?(resource: ResourceRef): string;
+  authorizeResourceReopen?(resource: ResourceRef): ResourceRef;
   getProjectId?(): string | undefined;
   loadLayout?(context: OwnedPlacementLocationContext): WorkbenchLayout | undefined;
   viewMenus?: WorkbenchViewMenuRegistry;
@@ -208,6 +209,7 @@ export const createWorkbenchModePlacementRegistry = (input: {
       return prepareOwnedPlacement({
         label,
         target,
+        authorizeResourceReopen: input.authorizeResourceReopen,
         item: placement.item,
         current,
         keyOfResource: input.resourceReferenceKey,

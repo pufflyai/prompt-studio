@@ -1,0 +1,96 @@
+import type { RuntimeDescriptor } from "pstdio/runtime";
+import type { DesktopProjectTabsState, DesktopStartupAppearance, DesktopWindowLaunch } from "../desktop-api";
+import { isProjectTabsState } from "./desktop-project-tabs-store";
+import type { DesktopWindowController } from "./window-controller";
+
+const parseWindowLaunch = (value: unknown): DesktopWindowLaunch => {
+  if (!value || typeof value !== "object" || !("projectId" in value)) throw new Error("A project is required");
+  const { projectId } = value;
+  const tab = "tab" in value ? value.tab : undefined;
+  const projectState = "projectState" in value ? value.projectState : undefined;
+  if (typeof projectId !== "string" || !projectId.trim() || projectId.length > 256) {
+    throw new Error("Invalid project ID");
+  }
+  if (tab !== undefined && (typeof tab !== "string" || tab.length > 64 * 1024)) {
+    throw new Error("Invalid workbench tab");
+  }
+  if (projectState === undefined) return { projectId, tab };
+  if (
+    !projectState ||
+    typeof projectState !== "object" ||
+    Array.isArray(projectState) ||
+    Object.values(projectState).some((item) => typeof item !== "string") ||
+    tab !== undefined
+  ) {
+    throw new Error("Invalid project window state");
+  }
+  return { projectId, projectState: projectState as Record<string, string> };
+};
+
+interface AdditionalWindowState {
+  launch: DesktopWindowLaunch;
+  tabs: DesktopProjectTabsState;
+  ready?: ReturnType<typeof Promise.withResolvers<void>>;
+}
+
+export class DesktopAdditionalWindows {
+  readonly #windows = new Map<DesktopWindowController, AdditionalWindowState>();
+
+  list() {
+    return [...this.#windows.keys()];
+  }
+
+  getTabs(controller: DesktopWindowController) {
+    return this.#windows.get(controller)?.tabs;
+  }
+
+  setTabs(controller: DesktopWindowController, value: unknown) {
+    const state = this.#windows.get(controller);
+    if (!state) return false;
+    if (!isProjectTabsState(value)) throw new Error("Invalid project tabs");
+    state.tabs = value;
+    return true;
+  }
+
+  takeLaunch(controller: DesktopWindowController) {
+    const state = this.#windows.get(controller);
+    if (!state) return null;
+    const launch = state.launch;
+    state.launch = { projectId: launch.projectId, tab: launch.tab };
+    return launch;
+  }
+
+  confirmProjectWindow(controller: DesktopWindowController) {
+    this.#windows.get(controller)?.ready?.resolve();
+  }
+
+  async open(
+    source: DesktopWindowController,
+    descriptor: RuntimeDescriptor,
+    appearance: DesktopStartupAppearance | undefined,
+    value: unknown,
+  ) {
+    const launch = parseWindowLaunch(value);
+    const controller = source.createAdditional(appearance, () => controller.window.close());
+    const { window } = controller;
+    const ready = launch.projectState ? Promise.withResolvers<void>() : undefined;
+    this.#windows.set(controller, { launch, tabs: { projectIds: [launch.projectId] }, ready });
+    const timer = ready && setTimeout(() => ready.reject(new Error("The project window could not open")), 30_000);
+    window.once("closed", () => {
+      this.#windows.delete(controller);
+      ready?.reject(new Error("The project window closed"));
+    });
+    try {
+      await Promise.all([controller.showLifecycle(), controller.showWorkbench(descriptor), ready?.promise]);
+    } catch (error) {
+      if (!window.isDestroyed()) window.destroy();
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  closeAll() {
+    for (const { window } of this.list()) window.close();
+  }
+}

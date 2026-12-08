@@ -16,9 +16,11 @@ export const readPendingAutoBuildRequests = async (
   supervisorId?: string,
   scope?: PendingRequestScope,
   offset = 0,
+  /** The supervisor's ownership when the caller already read it. */
+  known?: Awaited<ReturnType<typeof readAutoBuildOwnership>>,
 ) => {
   if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("Request offset must be a nonnegative integer");
-  const ownership = supervisorId ? await readAutoBuildOwnership(ctx, supervisorId) : undefined;
+  const ownership = supervisorId ? (known ?? (await readAutoBuildOwnership(ctx, supervisorId))) : undefined;
   await preparePlannerIndexes(ctx.storage);
   type Candidate = { id: string; requestedAt: string };
   let candidates: Candidate[] = [];

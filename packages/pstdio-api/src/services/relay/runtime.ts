@@ -5,7 +5,6 @@ import { publishedExtensionsId } from "../../features/extensions/publication/cat
 import { apiLogger } from "../../lib/logger";
 import { AccountRequestError } from "../account/native-account";
 import { signedInIdentity } from "../account/native-store";
-import { isRecoveryCatalogOwner } from "../project-recovery/catalog";
 import { startAutomationSync } from "./automations";
 import { startCoreDocumentSync } from "./core-documents";
 import { startCoreRecordSync } from "./core-records";
@@ -13,7 +12,7 @@ import type { RelayDeps } from "./deps";
 import { createDeviceCommandCaller } from "./device-command-call";
 import { startDeviceCommands } from "./device-commands";
 import { extensionOwnerContextKey, startRelayExtension } from "./extension-owner";
-import { startFolderRecovery } from "./folder-recovery";
+import { retireFolderCopies } from "./folder-copy-retirement";
 import { startRelayPersonalHistory } from "./personal";
 import { projectOwnerProgress, readOwnerStatus } from "./project-owner-progress";
 import { createProjectSyncRetry } from "./project-sync-retry";
@@ -58,12 +57,6 @@ const watchRuntimeChanges = (deps: RelayDeps, refresh: () => Promise<void>) =>
       void refresh();
   });
 
-/** What other services call on one project: online device commands and its folder recovery owner. */
-const projectEntryPoints = (
-  commands: Parameters<typeof createDeviceCommandCaller>[0],
-  folders: (workbenchId: string) => ReturnType<typeof startFolderRecovery> | undefined,
-) => ({ call: createDeviceCommandCaller(commands), folders });
-
 type ExtensionConnection = Awaited<ReturnType<typeof startRelayExtension>>;
 
 const stopRelayConnection = async (
@@ -93,7 +86,6 @@ const createWorkbenchStatus =
     live: Map<string, LiveConnection>;
     coreOwners: { get(id: string): Parameters<typeof readOwnerStatus>[0] }[];
     connections: Map<string, ExtensionConnection>;
-    recovery: { get(id: string): ReturnType<typeof startFolderRecovery> | undefined };
   }) =>
   async (id: string) => {
     assertLiveAvailable(input.live.get(id));
@@ -109,7 +101,6 @@ const createWorkbenchStatus =
       await Promise.all(owners.map(readOwnerStatus)),
       enabled.map(({ extension_id }) => extension_id),
       enabled.map(({ display_name }) => display_name),
-      await input.recovery.get(id)?.folder(),
     );
   };
 
@@ -161,8 +152,8 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
   const coreDocuments = createWorkbenchConnections((config) => startCoreDocumentSync(core(config)));
   const coreOwners = [coreDocuments, publications, automations, activity, seen, personal];
   const commands = createWorkbenchConnections((config) => startDeviceCommands(core(config)));
-  const recovery = createWorkbenchConnections((config) => startFolderRecovery(core(config)));
-  const lifecycleOwners = [...coreOwners, commands, recovery];
+  const folderCopies = createWorkbenchConnections((config) => retireFolderCopies(core(config)));
+  const lifecycleOwners = [...coreOwners, commands, folderCopies];
   const stopConnection = (key: string, connection: ExtensionConnection) =>
     stopRelayConnection(connections, key, connection);
   let running: Promise<void> | undefined;
@@ -253,7 +244,7 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
   const stopStorage = deps.extensionStorageService.watch((owner, origin) => {
     const documentId = owner.documentId;
     const config = workbenches.get(owner.workbenchId);
-    if (!config || isRecoveryCatalogOwner(owner.extensionId)) return;
+    if (!config) return;
     if (privateChangesHandled(config, owner.extensionId, origin, deps)) return;
     if (owner.extensionId === publishedExtensionsId) {
       publications.get(owner.workbenchId)?.wake();
@@ -289,14 +280,13 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
   });
   await refresh();
   return {
-    ...projectEntryPoints(commands.get, recovery.get),
+    call: createDeviceCommandCaller(commands.get),
     retry: createProjectSyncRetry({
       refresh,
       owners: { core: coreDocuments, publications, automations, activity, seen, personal },
-      folders: recovery,
       extensions: connections,
     }),
-    status: createWorkbenchStatus({ deps, live, coreOwners, connections, recovery }),
+    status: createWorkbenchStatus({ deps, live, coreOwners, connections }),
     update: updates.update,
     withdraw: updates.withdraw,
     async close() {

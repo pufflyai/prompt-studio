@@ -26,6 +26,29 @@ export type ToolPart = {
   };
 };
 
+export const getToolPartStatus = (part: ToolPart) => {
+  const nativeStatus = part.state?.status;
+  switch (nativeStatus) {
+    case "error":
+    case "output-error":
+    case "output_error":
+      return "failed";
+    case "input-streaming":
+    case "input_streaming":
+    case "inProgress":
+    case "in_progress":
+    case "running":
+      return "running";
+    case "pending":
+    case "completed":
+    case "failed":
+    case "denied":
+      return nativeStatus;
+    default:
+      return part.status ?? nativeStatus;
+  }
+};
+
 export type StepStartPart = { type: "step-start"; snapshot?: string };
 
 export type StepFinishPart = {
@@ -174,8 +197,8 @@ const isActivityOnlyMessage = (message: SessionMessage) => {
 
 const isSettledToolPart = (part: ChatMessagePart) => {
   if (part.type !== "tool" || part.tool.toLowerCase() === "question") return false;
-  const status = part.status ?? part.state?.status;
-  return status === "completed" || status === "failed" || status === "denied" || status === "error";
+  const status = getToolPartStatus(part);
+  return status === "completed" || status === "failed" || status === "denied";
 };
 
 const settledToolActivity = (message: SessionMessage) => {
@@ -220,8 +243,10 @@ export const mergeReasoningToolOnlyMessages = (messages: SessionMessage[]) => {
 
 export const projectChatMessages = (messages: SessionMessage[], options: { streaming?: boolean } = {}) => {
   const normalized: SessionMessage[] = [];
-  const activityAnchors = new Map<string, string>();
+  const activityAnchors = new Map<SessionMessage, string>();
+  const turnsWithHiddenTrailingTools = new Set<number>();
   let activityBuffer: SessionMessage[] = [];
+  let turnIndex = -1;
 
   const clearActivityBuffer = () => {
     activityBuffer = [];
@@ -231,6 +256,9 @@ export const projectChatMessages = (messages: SessionMessage[], options: { strea
     const activity = includeIncomplete ? activityBuffer : activityBuffer.flatMap(settledToolActivity);
     const trailing = mergeBufferedActivity(activity);
     if (trailing) normalized.push(trailing);
+    else if (activityBuffer.some((message) => message.parts.some((part) => part.type === "tool"))) {
+      turnsWithHiddenTrailingTools.add(turnIndex);
+    }
     clearActivityBuffer();
   };
 
@@ -245,6 +273,7 @@ export const projectChatMessages = (messages: SessionMessage[], options: { strea
     if (displayMessage.role === "user") {
       flushTrailingActivity(Boolean(options.streaming));
       normalized.push(displayMessage);
+      turnIndex++;
       continue;
     }
 
@@ -255,11 +284,12 @@ export const projectChatMessages = (messages: SessionMessage[], options: { strea
 
     if (activityBuffer.length > 0) {
       const firstActivity = activityBuffer[0];
-      activityAnchors.set(displayMessage.id, firstActivity.animationKey ?? firstActivity.id);
-      normalized.push({
+      const response = {
         ...displayMessage,
         parts: [...activityBuffer.flatMap((activity) => activity.parts), ...displayMessage.parts],
-      });
+      };
+      activityAnchors.set(response, firstActivity.animationKey ?? firstActivity.id);
+      normalized.push(response);
       clearActivityBuffer();
       continue;
     }
@@ -269,7 +299,7 @@ export const projectChatMessages = (messages: SessionMessage[], options: { strea
 
   flushTrailingActivity(Boolean(options.streaming));
 
-  return { messages: normalized, activityAnchors };
+  return { messages: normalized, activityAnchors, turnsWithHiddenTrailingTools };
 };
 
 export const normalizeChatMessagesForDisplay = (messages: SessionMessage[], options: { streaming?: boolean } = {}) =>
@@ -280,17 +310,14 @@ export interface MessageGroup {
   responses: SessionMessage[];
 }
 
-export const getAssistantMessageActionTargetId = (messages: SessionMessage[], streaming = false) => {
-  const lastMessage = streaming
-    ? messages.at(-1)
-    : messages.findLast(
-        (message) =>
-          message.role !== "assistant" || message.parts.length === 0 || !message.parts.every(isSettledToolPart),
-      );
+export const getAssistantMessageActionIndex = (messages: SessionMessage[]) => {
+  const lastMessage = messages.at(-1);
   if (lastMessage?.role !== "assistant") return null;
 
-  const hasVisibleText = lastMessage.parts.some((part) => part.type === "text" && isVisibleText(part));
-  return hasVisibleText ? lastMessage.id : null;
+  const lastTextOrTool = lastMessage.parts.findLast(
+    (part) => part.type === "tool" || (part.type === "text" && isVisibleText(part)),
+  );
+  return lastTextOrTool?.type === "text" ? messages.length - 1 : null;
 };
 
 // Groups messages into turns: each group starts with a user message

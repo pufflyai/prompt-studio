@@ -4,25 +4,24 @@ import { parseTitleBarGeometry } from "../windows/title-bar-geometry";
 
 interface TitleBarGeometryIpcOptions {
   ipcMain: IpcMain;
-  source: WebContents;
-  webContents: () => WebContents[];
-  assertSender: (event: IpcMainInvokeEvent) => void;
+  windowForSender: (event: IpcMainInvokeEvent) => { source: WebContents; webContents: WebContents[] };
 }
 
 export const registerTitleBarGeometryIpc = (options: TitleBarGeometryIpcOptions) => {
-  const { ipcMain, source, webContents, assertSender } = options;
+  const { ipcMain, windowForSender } = options;
   ipcMain.handle(DESKTOP_CHANNELS.requestTitleBarGeometry, (event) => {
-    assertSender(event);
+    const { source } = windowForSender(event);
     source.send(DESKTOP_CHANNELS.requestTitleBarGeometry);
   });
   ipcMain.handle(DESKTOP_CHANNELS.titleBarGeometry, (event, value: unknown) => {
-    assertSender(event);
+    const { source, webContents } = windowForSender(event);
     // Only the BrowserWindow's document can observe the native overlay. An
     // embedded WebContentsView has its own, empty Window Controls Overlay API.
     if (event.sender.id !== source.id) throw new Error("Title bar geometry must come from the native window");
     const geometry = parseTitleBarGeometry(value);
-    for (const contents of webContents()) {
-      if (contents.id !== source.id) contents.send(DESKTOP_CHANNELS.titleBarGeometryChanged, geometry);
+    for (const contents of webContents) {
+      if (contents.id !== source.id && !contents.isDestroyed())
+        contents.send(DESKTOP_CHANNELS.titleBarGeometryChanged, geometry);
     }
   });
   return () => {

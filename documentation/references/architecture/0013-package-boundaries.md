@@ -43,9 +43,9 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    it adds no host or provider dependency to the synchronization package.
 
    `pstdio-api-contracts`, `pstdio-file-types`, `pstdio-theme`, `pstdio-paths`,
-   `pstdio-logging`, `pstdio-scheduler`, `pstdio-wt`, `pstdio-db`, and
+   `pstdio-logging`, `pstdio-wt`, `pstdio-db`, and
    `pstdio-storage` define stable contracts, file-type metadata, paths, logging,
-   scheduling, git, persistence, and filesystem storage primitives.
+   Git, persistence, and filesystem storage primitives.
    `pstdio-storage` reuses asset reference types from `pstdio-sync-contracts`
    and does not depend on `pstdio-db`. They do not
    depend on SDK, UI, workbench, dashboard, or API host packages.
@@ -133,6 +133,8 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    uses it to start the macOS process that owns extension file watches before it loads
    the API or opens a database.
 
+   The API extension feature owns the scheduler and its cron backend.
+
    Host tests use fake harnesses, such as the one from
    `writeProvisionHarnessExtension` or `workbench-fixture`. They never load the
    real harness extensions. Each harness tests its own process handling, and the
@@ -141,7 +143,7 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    A host package that loads another workspace package from source in its tests
    declares it as a development dependency, without importing it. Pull request
    CI then runs those tests when the loaded package changes. `pstdio-api`
-   declares `extension-lab`, `workspaces`, `pstdio-base-themes`, `pstdio-planner`,
+   declares `workspaces`, `pstdio-base-themes`, `pstdio-planner`,
    `pstdio-skills` and `workbench-fixture`. `pstdio-extension-testbench` declares `pstdio-base-themes`
    and `pstdio-planner`.
 

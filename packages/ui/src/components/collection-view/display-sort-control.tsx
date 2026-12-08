@@ -53,7 +53,12 @@ export const DisplaySortControl = (props: DisplaySortControlProps) => {
               { value: "asc", label: sortDirectionLabel(field, "asc") },
               { value: "desc", label: sortDirectionLabel(field, "desc") },
             ]}
-            onSelect={(direction) => onSortsChange([{ ...sort, direction: direction as ViewSort["direction"] }])}
+            onSelect={(direction) => {
+              // Choosing the checked direction again keeps the sort; only Ordering clears it.
+              if (direction !== sort.direction) {
+                onSortsChange([{ ...sort, direction: direction as ViewSort["direction"] }]);
+              }
+            }}
           />
         </HStack>
       ) : null}

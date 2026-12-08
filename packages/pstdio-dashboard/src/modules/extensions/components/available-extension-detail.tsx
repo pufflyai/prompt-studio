@@ -1,9 +1,9 @@
 import { Flex, HStack, Spinner, Stack, Tabs, Text } from "@chakra-ui/react";
 import type { MarketplaceExtension } from "@pstdio/sdk/api";
 import { Blocks, Download } from "lucide-react";
+import type { MarketplaceExtensionMetadata } from "pstdio-api-contracts";
 import { useTranslation } from "react-i18next";
 import { PageContentLayout } from "@/shared/components/page-content-layout";
-import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import { ExtensionActionButton } from "./extension-action-button";
 import type { ExtensionActionState } from "./extension-action-feedback";
 import { ExtensionContributions } from "./extension-contributions";
@@ -13,7 +13,7 @@ import { ExtensionAuthorBadge } from "./extension-labels";
 
 interface AvailableExtensionDetailProps {
   extension: MarketplaceExtension;
-  metadata: DashboardExtensionMetadata | undefined;
+  metadata: MarketplaceExtensionMetadata | undefined;
   contributionsError?: string;
   loadingContributions: boolean;
   action?: ExtensionActionState;
@@ -107,6 +107,7 @@ export const AvailableExtensionDetail = (props: AvailableExtensionDetailProps) =
             {!loadingContributions && !contributionsError && (
               <ExtensionContributions
                 metadata={metadata}
+                preview={metadata?.preview}
                 extensionId={metadata?.extensions[0]?.id ?? extensionId}
                 automations={[]}
               />

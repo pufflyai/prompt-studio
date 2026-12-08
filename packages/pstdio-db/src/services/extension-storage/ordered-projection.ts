@@ -35,8 +35,10 @@ export const publishOrderedProjection = async (
   if (!records.length) return { records: [], projected: 0 };
   const facets = await orderedProjectionFacets(tx, owner, records, options);
   const ids = records.map(({ recordId }) => recordId).filter((id) => !options.previous?.has(id));
-  const loaded = ids.length
-    ? await tx
+  const loaded = [];
+  for (let offset = 0; offset < ids.length; offset += 1_000)
+    loaded.push(
+      ...(await tx
         .select({
           recordId: current.record_id,
           deleted: current.deleted,
@@ -45,9 +47,13 @@ export const publishOrderedProjection = async (
         })
         .from(current)
         .where(
-          and(orderedOwnerWhere(current, owner), sql`${current.revision} IS NOT NULL`, inArray(current.record_id, ids)),
-        )
-    : [];
+          and(
+            orderedOwnerWhere(current, owner),
+            sql`${current.revision} IS NOT NULL`,
+            inArray(current.record_id, ids.slice(offset, offset + 1_000)),
+          ),
+        )),
+    );
   const previous = [
     ...loaded,
     ...records.flatMap(({ recordId }) => {

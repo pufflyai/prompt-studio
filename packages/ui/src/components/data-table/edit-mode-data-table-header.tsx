@@ -2,6 +2,7 @@ import { Flex, Icon, IconButton, Table, Text } from "@chakra-ui/react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
+import { DataTableManagedColumnHeader } from "./data-table-managed-column-header";
 import { EditModeHeaderEditor } from "./edit-mode-data-table-editors";
 import { getIcon } from "./helpers";
 import type { DataTableEditModeColumn, DataTableEditModeConfig, RowData } from "./types";
@@ -13,7 +14,9 @@ interface ActiveHeader {
 
 interface EditModeDataTableHeaderProps {
   activeHeader: ActiveHeader | null;
+  canMoveColumns: boolean;
   columnIcons?: Record<string, ReactNode>;
+  columnWidths: ReadonlyMap<string, number>;
   columns: DataTableEditModeColumn[];
   data: RowData[];
   editMode: DataTableEditModeConfig;
@@ -26,13 +29,16 @@ interface EditModeDataTableHeaderProps {
   onDeleteColumn: (columnId: string) => void;
   onHeaderDraftChange: (draft: string) => void;
   onHeaderEdit: (column: DataTableEditModeColumn) => void;
+  onResizeColumn: (columnId: string, width: number | undefined) => void;
   onSaveHeader: () => void;
 }
 
 export const EditModeDataTableHeader = (props: EditModeDataTableHeaderProps) => {
   const {
     activeHeader,
+    canMoveColumns,
     columnIcons,
+    columnWidths,
     columns,
     data,
     editMode,
@@ -45,6 +51,7 @@ export const EditModeDataTableHeader = (props: EditModeDataTableHeaderProps) => 
     onDeleteColumn,
     onHeaderDraftChange,
     onHeaderEdit,
+    onResizeColumn,
     onSaveHeader,
   } = props;
 
@@ -79,15 +86,21 @@ export const EditModeDataTableHeader = (props: EditModeDataTableHeaderProps) => 
         ) : null}
         {columns.map((column, index) => {
           const isEditing = activeHeader?.columnId === column.id;
+          const padding = isEditing ? "0" : "xs";
           const headerIcon = columnIcons?.[column.id] ?? getIcon(data.map((row) => row[column.id]));
           const header = (
-            <Table.ColumnHeader
+            <DataTableManagedColumnHeader
               key={column.id}
-              data-column-id={column.id}
+              columnId={column.id}
+              label={column.label || "untitled"}
+              canMove={canMoveColumns}
+              columnWidth={columnWidths.get(column.id)}
+              onResize={isEditing ? undefined : (width) => onResizeColumn(column.id, width)}
               data-data-column="true"
               height="10"
-              padding={isEditing ? "0" : "xs"}
-              position="relative"
+              paddingBlock={padding}
+              paddingInlineStart={padding}
+              paddingInlineEnd={padding}
               overflow="hidden"
               background="bg.subtle"
               textAlign={column.alignment ?? "left"}
@@ -113,7 +126,7 @@ export const EditModeDataTableHeader = (props: EditModeDataTableHeaderProps) => 
                   {!rowNumbers && index === 0 ? rowDisplayControl : null}
                 </Flex>
               )}
-            </Table.ColumnHeader>
+            </DataTableManagedColumnHeader>
           );
 
           if (isReadOnly) return header;

@@ -211,20 +211,15 @@ export const createWorkbenchLayoutCache = (
       for (const { scope, layout } of adapter.listLayouts?.() ?? []) remember(scope, layout);
     }
     inventory.setCurrent(current);
+    return inventory;
   };
   return {
-    listPlacements(current: WorkbenchLayout) {
-      restoreInventory(current);
-      return inventory.getPlacements();
-    },
-    placementIds(current: WorkbenchLayout) {
-      restoreInventory(current);
-      return inventory.getIds();
-    },
-    listResources(current: WorkbenchLayout) {
-      restoreInventory(current);
-      return inventory.getResources();
-    },
+    pageMainScope,
+    modeScope,
+    cachedPlacement: inventory.getPlacement,
+    listPlacements: (current: WorkbenchLayout) => restoreInventory(current).getPlacements(),
+    placementIds: (current: WorkbenchLayout) => restoreInventory(current).getIds(),
+    listResources: (current: WorkbenchLayout) => restoreInventory(current).getResources(),
     hasPageMain(context: WorkbenchPagePersistenceScopeInput, page: WorkbenchPageContribution) {
       if (isSingleViewPage(page)) return false;
       return Boolean(read(pageMainScope(context, page)));

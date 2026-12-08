@@ -45,6 +45,7 @@ const DashboardChatHost = ({
     session,
     readOnly: conversation.readOnly,
     initializing,
+    streaming: conversation.streaming,
     binding: conversation.nativeHarnessAccount,
     value: conversation.nativeHarnessAccount ? values[conversation.nativeHarnessAccount.controlId] : undefined,
   });

@@ -1,6 +1,13 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { listReleases } from "../benchmarks/github";
-import { CANDIDATE_LIMIT, listReleaseJobs, listReleaseRuns, type ReleaseRun, releaseSelection } from "./github";
+import {
+  CANDIDATE_LIMIT,
+  listReleaseJobs,
+  listReleaseRuns,
+  type ReleaseJob,
+  type ReleaseRun,
+  releaseSelection,
+} from "./github";
 import { readMergeTimeline, syncMergeTimeline } from "./pull-request-merges";
 import {
   countTests,
@@ -16,6 +23,7 @@ import type { HealthHistory } from "./types";
 type Context = Pick<ExtensionContextBase, "process" | "extensionFiles">;
 const HISTORY = "releases/history.json";
 const PUBLICATIONS = "releases/publications.json";
+const JOB_LOG_CONCURRENCY = 4;
 const filesOf = (ctx: Context) => {
   if (!ctx.extensionFiles) throw new Error("Release history needs a project.");
   return ctx.extensionFiles;
@@ -70,48 +78,70 @@ const syncPublications = async (ctx: Context) => {
   await filesOf(ctx).writeText(PUBLICATIONS, JSON.stringify(result));
 };
 
-const readRun = async (ctx: Context, run: ReleaseRun) => {
-  const jobs = await listReleaseJobs(ctx, run);
-  if (!releaseSelection(run, jobs).eligible) return;
-  const selected = jobs.filter((job) => isTestJob(job.name) && job.conclusion !== "skipped");
+const readJobCounts = async (ctx: Context, jobId: number) => {
+  const cache = `releases/jobs/${jobId}.json`;
+  const files = filesOf(ctx);
+  if (await files.exists(cache)) return JSON.parse(await files.readText(cache)) as TestCounts;
+
+  // Summarize outside the host so dependency logs never fill its bounded process output.
+  const { stdout } = await ctx.process.runOrThrow({
+    command: [
+      "bun",
+      "-e",
+      `
+        const child = Bun.spawn(["gh", "api", "--allow-escape-sequences", "repos/{owner}/{repo}/actions/jobs/${jobId}/logs"], { stdout: "pipe", stderr: "pipe" });
+        const [log, error, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+        if (code !== 0) { console.error(error); process.exit(code); }
+        console.log(JSON.stringify((${countTests.toString()})(log)));
+      `,
+    ],
+  });
+  const result = JSON.parse(stdout) as TestCounts;
+  await files.writeText(cache, JSON.stringify(result));
+  return result;
+};
+
+const readRunEvidence = async (ctx: Context, completed: ReleaseJob[]) => {
   const counts = emptyCounts();
   const categories: TestCategoryCounts = {};
   const failedCategories: TestCategoryCounts = {};
   const errors: string[] = [];
   let reportedJobs = 0;
-  for (const job of selected.filter((entry) => entry.status === "completed")) {
-    try {
-      const cache = `releases/jobs/${job.id}.json`;
-      const files = filesOf(ctx);
-      let result: TestCounts;
-      if (await files.exists(cache)) result = JSON.parse(await files.readText(cache));
-      else {
-        // Summarize outside the host so dependency logs never fill its bounded process output.
-        const output = await ctx.process.runOrThrow({
-          command: [
-            "bun",
-            "-e",
-            `
-          const child = Bun.spawn(["gh", "api", "--allow-escape-sequences", "repos/{owner}/{repo}/actions/jobs/${job.id}/logs"], { stdout: "pipe", stderr: "pipe" });
-          const [log, error, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-          if (code !== 0) { console.error(error); process.exit(code); }
-          console.log(JSON.stringify((${countTests.toString()})(log)));
-        `,
-          ],
-        });
-        result = JSON.parse(output.stdout);
-        await files.writeText(cache, JSON.stringify(result));
+  let quarantined = 0;
+  for (let offset = 0; offset < completed.length; offset += JOB_LOG_CONCURRENCY) {
+    const batch = completed.slice(offset, offset + JOB_LOG_CONCURRENCY);
+    const summaries = await Promise.all(
+      batch.map(({ id, name }) =>
+        readJobCounts(ctx, id).then(
+          (counts) => ({ name, counts }),
+          (reason: unknown) => ({ error: `${name}: ${String(reason)}` }),
+        ),
+      ),
+    );
+    for (const summary of summaries) {
+      if ("error" in summary) {
+        errors.push(summary.error);
+        continue;
       }
+      const { name, counts: result } = summary;
       if (result.reports) reportedJobs++;
       for (const key of ["passed", "failed", "skipped", "reports"] as const) counts[key] += result[key];
-      if (isQuarantineJob(job.name)) counts.quarantined = (counts.quarantined ?? 0) + result.passed + result.failed;
-      const category = testJobCategory(job.name);
+      if (isQuarantineJob(name)) quarantined += result.passed + result.failed;
+      const category = testJobCategory(name);
       categories[category] = (categories[category] ?? 0) + result.passed + result.failed + result.skipped;
       if (result.failed) failedCategories[category] = (failedCategories[category] ?? 0) + result.failed;
-    } catch (error) {
-      errors.push(`${job.name}: ${String(error)}`);
     }
   }
+  counts.quarantined = quarantined;
+  return { counts, categories, failedCategories, reportedJobs, errors };
+};
+
+const readRun = async (ctx: Context, run: ReleaseRun) => {
+  const jobs = await listReleaseJobs(ctx, run);
+  if (!releaseSelection(run, jobs).eligible) return;
+  const selected = jobs.filter((job) => isTestJob(job.name) && job.conclusion !== "skipped");
+  const completed = selected.filter((job) => job.status === "completed");
+  const evidence = await readRunEvidence(ctx, completed);
   const started = Date.parse(run.run_started_at || run.created_at);
   const finished = Date.parse(run.updated_at);
   return {
@@ -123,21 +153,17 @@ const readRun = async (ctx: Context, run: ReleaseRun) => {
     title: run.display_title,
     status: run.status,
     conclusion: run.conclusion,
-    counts,
-    categories,
-    failedCategories,
+    ...evidence,
     runDurationSeconds:
       run.status === "completed" && Number.isFinite(started) && Number.isFinite(finished) && finished > started
         ? Math.round((finished - started) / 1000)
         : undefined,
     testJobs: selected.length,
-    reportedJobs,
-    pendingJobs: selected.filter((job) => job.status !== "completed").length,
+    pendingJobs: selected.length - completed.length,
     failedJobs: jobs
       .filter((job) => ["failure", "timed_out", "cancelled"].includes(job.conclusion ?? ""))
       .map((job) => ({ name: job.name, url: job.html_url })),
     published: jobs.some((job) => /^publish(?:_nightly)?$/.test(job.name) && job.conclusion === "success"),
-    errors,
   };
 };
 
@@ -151,13 +177,14 @@ const syncReleaseRuns = async (ctx: Context, changed: () => Promise<unknown>) =>
       const previous = history.runs.find((entry) => entry.id === run.id);
       if (
         previous?.status === "completed" &&
+        run.status === "completed" &&
         previous.attempt === run.run_attempt &&
         !previous.errors.length &&
-        previous.reportedJobs === previous.testJobs &&
+        // Completed jobs may legitimately have no runner summary.
+        previous.pendingJobs === 0 &&
         previous.counts.quarantined !== undefined &&
         previous.categories !== undefined &&
-        previous.failedCategories !== undefined &&
-        previous.runDurationSeconds !== undefined
+        previous.failedCategories !== undefined
       ) {
         candidates++;
         continue;

@@ -20,7 +20,7 @@ Open **Extensions** from the footer of the sidebar, press **Alt+Shift+O** (Optio
 - **Reload** appears when the source folder of a local extension changed. It checks the new version and uses it. If the check fails, the previous version keeps running.
 - Drop an extension folder onto the page to install it in the scope its manifest declares.
 
-Choose an extension to open its page. The **Settings** tab holds its settings and connections, and **Contributions** lists what it adds, such as commands, views, and skills. **Delete extension** removes its files.
+Choose an extension to open its page. For an available extension, the Contributions tab shows published preview data when the compatible release includes it. If the preview is unavailable, you can still read the catalog description and install the extension. The **Settings** tab holds its settings and connections, and **Contributions** lists what it adds, such as commands, views, and skills. **Delete extension** removes its files.
 
 From the terminal, run these inside a linked project folder:
 

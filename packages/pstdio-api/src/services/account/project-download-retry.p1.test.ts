@@ -132,7 +132,6 @@ for (const [stored, failedState] of [
             }),
           },
         },
-        folders: { get: () => undefined },
         extensions: new Map(),
       });
       host.account.start(

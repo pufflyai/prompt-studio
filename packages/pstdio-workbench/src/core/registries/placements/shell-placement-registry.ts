@@ -90,6 +90,7 @@ const tabState = (open: PageOpenIntent | undefined) => {
 interface CreateWorkbenchShellPlacementRegistryInput {
   views: WorkbenchViewRegistry;
   resourceReferenceKey?(resource: ResourceRef): string;
+  authorizeResourceReopen?(resource: ResourceRef): ResourceRef;
   viewMenus?: WorkbenchViewMenuRegistry;
   validateOpen?(
     identity: PlacementIdentity,
@@ -233,6 +234,7 @@ export const createWorkbenchShellPlacementRegistry = (
       return prepareOwnedPlacement({
         label,
         target,
+        authorizeResourceReopen: input.authorizeResourceReopen,
         item: placement.item,
         current,
         keyOfResource: input.resourceReferenceKey,

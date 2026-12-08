@@ -1,7 +1,9 @@
 import type { CommandContext, CommandInvocation, CommandMiddlewareResult, JsonObject } from "@pstdio/sdk/extensions";
 import type { CommandFailureDetails } from "pstdio-api-contracts/extension-kernel";
 import type { RuntimeMiddlewareRecord } from "../../types/runtime";
-import { asExtension } from "./invocation-admission";
+import { asExtension, runAuthorizedInvocation } from "./invocation-admission";
+
+import type { ExtensionInvocationAuthorization } from "./types";
 
 export type MiddlewareChainResult =
   | { status: "continue"; invocation: CommandInvocation }
@@ -14,6 +16,7 @@ export const runMiddlewareChain = async (
     invocation: CommandInvocation,
     middleware: RuntimeMiddlewareRecord,
   ) => Promise<CommandContext> | CommandContext,
+  authorize?: ExtensionInvocationAuthorization,
 ): Promise<MiddlewareChainResult> => {
   let invocation = initialInvocation;
 
@@ -22,9 +25,10 @@ export const runMiddlewareChain = async (
     let result: CommandMiddlewareResult;
     try {
       const params = invocation.params;
-      result = (await asExtension(mw.extensionId, mw.id, ctx.projectId, () =>
-        mw.handler(ctx, params),
-      )) as CommandMiddlewareResult;
+      result = (await runAuthorizedInvocation(authorize, mw.extensionId, () => {
+        ctx.signal?.throwIfAborted();
+        return asExtension(mw.extensionId, mw.id, ctx.projectId, () => mw.handler(ctx, params));
+      })) as CommandMiddlewareResult;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       return {

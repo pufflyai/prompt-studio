@@ -4,7 +4,7 @@ import { createServer, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { _electron as electron, expect, test } from "@playwright/test";
+import { type ElectronApplication, _electron as electron, expect, type Page, test } from "@playwright/test";
 import type { RuntimeDescriptor } from "pstdio/runtime";
 import { removeTestDirectory } from "../testing/remove-test-directory";
 import { expectClipboardPermissions } from "./clipboard-permissions";
@@ -40,6 +40,7 @@ test.afterEach(async () => {
 const desktopPublicMethods = [
   "cancelQuit",
   "checkForUpdates",
+  "confirmProjectWindow",
   "confirmQuit",
   "copyDiagnostics",
   "getAppInfo",
@@ -55,7 +56,9 @@ const desktopPublicMethods = [
   "onStartupAppearance",
   "onStartupState",
   "onUpdateNotice",
+  "onWorkbenchItemChanged",
   "openLogs",
+  "openWindow",
   "quitApp",
   "releasePerformanceCapture",
   "reportRendererState",
@@ -72,7 +75,58 @@ const desktopPublicMethods = [
   "setUpdateChannel",
   "setWorkbenchItem",
   "takeUpdateNotice",
+  "takeWindowLaunch",
 ];
+
+const expectFileManagerReveal = (electronApp: ElectronApplication, window: Page, path: string) =>
+  test.step("reveals a local file from the workbench through the native file manager", async () => {
+    writeFileSync(path, "Report");
+    await electronApp.evaluate(({ shell }) => {
+      const revealed: string[] = [];
+      const showItemInFolder = shell.showItemInFolder;
+      Reflect.set(globalThis, "finishFileReveal", () => {
+        shell.showItemInFolder = showItemInFolder;
+        return revealed;
+      });
+      shell.showItemInFolder = (target) => {
+        revealed.push(target);
+      };
+    });
+    const reveal = (target: string) => (globalThis as unknown as Window).promptStudioDesktop.revealInFinder(target);
+    let revealed: string[];
+    try {
+      await expect(window.evaluate(reveal, "report.md")).rejects.toThrow("A valid absolute path is required.");
+      await window.evaluate(reveal, path.replaceAll("\\", "/"));
+    } finally {
+      revealed = await electronApp.evaluate(() => Reflect.get(globalThis, "finishFileReveal")());
+    }
+    expect(revealed).toEqual([path]);
+  });
+
+const expectSharedPreferences = (window: Page, page: Page) =>
+  test.step("shares concurrent preference changes across workbench windows", async () => {
+    const key = "dashboard-wb2:preferences:global";
+    const observePreferences = (key: string) => {
+      (globalThis as unknown as Window).promptStudioDesktop.onWorkbenchItemChanged((changedKey, value) => {
+        if (changedKey === key) document.documentElement.dataset.testPreferences = value ?? "";
+      });
+    };
+    await Promise.all([window.evaluate(observePreferences, key), page.evaluate(observePreferences, key)]);
+    const updatePreference = ({ key, property, value }: { key: string; property: string; value: string }) =>
+      (globalThis as unknown as Window).promptStudioDesktop.setWorkbenchItem(
+        key,
+        JSON.stringify({ [property]: value }),
+        property,
+      );
+    await Promise.all([
+      window.evaluate(updatePreference, { key, property: "theme", value: "dark" }),
+      page.evaluate(updatePreference, { key, property: "locale", value: "fr" }),
+    ]);
+    const readPreferences = () => JSON.parse(document.documentElement.dataset.testPreferences ?? "{}");
+    for (const workbench of [window, page]) {
+      await expect.poll(() => workbench.evaluate(readPreferences)).toEqual({ theme: "dark", locale: "fr" });
+    }
+  });
 
 test("loads the existing runtime in a sandboxed window and detaches on quit", async () => {
   const token = "desktop-e2e-secret";
@@ -190,6 +244,7 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
     await focusWorkbench(electronApp, window);
     await expectClipboardPermissions(electronApp, window);
     await expectNativeWindowActions(electronApp, window, lifecycle);
+    await expectFileManagerReveal(electronApp, window, join(home, "Local report.md"));
     await test.step("keeps the workbench viewport inside the resized native content", async () => {
       for (const size of [
         { width: 1600, height: 1000 },
@@ -206,9 +261,6 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
           .toEqual(contentSize);
       }
     });
-    expect(
-      await window.evaluate(() => Object.keys((globalThis as unknown as Window).promptStudioDesktop).sort()),
-    ).toEqual(desktopPublicMethods);
     expect(
       await electronApp.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0]?.webContents.session.isPersistent(),
@@ -232,6 +284,38 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
         projectIds: ["second", "first"],
       },
     );
+
+    await test.step("opens a project in a separate native window and closes it independently", async () => {
+      await window.getByRole("textbox", { name: "Draft" }).fill("Keep this draft");
+      await window.evaluate(() =>
+        (globalThis as unknown as Window).promptStudioDesktop.openWindow({ projectId: "first" }),
+      );
+      const additional = () =>
+        electronApp
+          .context()
+          .pages()
+          .find((page) => page !== window && page.url() === window.url());
+      await expect.poll(additional).toBeDefined();
+      const page = additional()!;
+      const readProjectTabs = () => (globalThis as unknown as Window).promptStudioDesktop.getProjectTabs();
+      expect(await page.evaluate(readProjectTabs)).toEqual({ projectIds: ["first"] });
+      await page.evaluate(() =>
+        (globalThis as unknown as Window).promptStudioDesktop.setProjectTabs({ projectIds: ["first", "third"] }),
+      );
+      expect(await window.evaluate(readProjectTabs)).toEqual({ projectIds: ["second", "first"] });
+      await expectSharedPreferences(window, page);
+      await electronApp.evaluate(({ BrowserWindow }) => {
+        const newest = BrowserWindow.getAllWindows().sort((left, right) => right.id - left.id)[0];
+        newest.close();
+      });
+      await expect
+        .poll(() => electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length))
+        .toBe(1);
+      await expect(window.getByRole("textbox", { name: "Draft" })).toHaveValue("Keep this draft");
+    });
+    expect(
+      await window.evaluate(() => Object.keys((globalThis as unknown as Window).promptStudioDesktop).sort()),
+    ).toEqual(desktopPublicMethods);
 
     expect(await window.evaluate(() => (globalThis as unknown as Window).open("file:///blocked"))).toBeNull();
     expect(await electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);

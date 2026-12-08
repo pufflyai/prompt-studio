@@ -38,7 +38,7 @@ test("chat follows a resizing stream and respects deliberate history reading", a
         (element as HTMLButtonElement).click();
         await new Promise(requestAnimationFrame);
       });
-      await expect(preview.getByRole("status")).toHaveText(`Responses: ${index}`);
+      await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText(`Responses: ${index}`);
     }
   };
   await resize.click();
@@ -51,7 +51,7 @@ test("chat follows a resizing stream and respects deliberate history reading", a
   await expect(latest).toBeVisible();
   const readingTop = await viewport.evaluate((element) => element.scrollTop);
   await append.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 31");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 31");
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
   await expect(latest).toBeVisible();
 
@@ -88,7 +88,7 @@ test("chat follows batched responses and preserves history through row remeasure
   await viewport.press("PageUp");
   await resize.click();
   await batch.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 58");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await expect(latest).toBeVisible();
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
   await latest.click();
@@ -109,6 +109,7 @@ test("chat measures against a live follow lock after stopping and returning near
   const stop = preview.getByRole("button", { name: "Stop following", exact: true });
   await batch.click();
   await expect(preview.getByText(/^Step 30\./)).toBeInViewport();
+  const narrowHeight = await viewport.evaluate((element) => element.clientHeight);
   await stop.click();
   await preview.getByRole("button", { name: "Follow latest", exact: true }).click();
   await resize.click();
@@ -130,9 +131,17 @@ test("chat measures against a live follow lock after stopping and returning near
   );
   await resize.click();
   await batch.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 58");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await expect(latest).toBeVisible();
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
+
+  await expect.poll(() => viewport.evaluate((element) => element.clientHeight)).toBe(narrowHeight);
+  // The first unread row may be outside the virtual list's rendered range.
+  if ((await viewport.getByText(/^Step 31\./).count()) === 0) {
+    await viewport.evaluate((element) => element.scrollBy(0, 3 * element.clientHeight));
+  }
+  await expect(viewport.getByRole("separator", { name: "New messages" }).locator("..")).toContainText("Step 31.");
+  await expect(latest).toBeVisible();
   await latest.click();
   await expect(preview.getByText(/^Step 58\./)).toBeInViewport();
 });
@@ -201,7 +210,7 @@ test("chat preserves stopped following at the tail across hidden arrivals", asyn
   const readingTop = await viewport.evaluate((element) => element.scrollTop);
   await preview.getByRole("button", { name: "Hide conversation" }).click();
   await batch.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 58");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await preview.getByRole("button", { name: "Show conversation" }).click();
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
@@ -231,7 +240,7 @@ test("chat stays stopped after a hidden round trip without arrivals", async ({ p
     () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   );
   await batch.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 58");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
 });
@@ -305,10 +314,25 @@ test("chat stays stopped when a visible content shrink brings the tail near the 
     return element.scrollTop;
   });
   await batch.click();
-  await expect(preview.getByRole("status")).toHaveText("Responses: 58");
+  await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(readingTop);
   await expect(latest).toBeVisible();
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
   await latest.click();
+  await expect(preview.getByText(/^Step 58\./)).toBeInViewport();
+});
+
+test("zooming over message text preserves following the latest response", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
+  );
+  const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
+  await batch.click();
+  const response = preview.getByText(/^Step 30\./);
+  await expect(response).toBeInViewport();
+  // Chromium sends Ctrl+wheel for pinch-to-zoom without scrolling the transcript.
+  await response.dispatchEvent("wheel", { ctrlKey: true, deltaY: -10 });
+  await batch.click();
   await expect(preview.getByText(/^Step 58\./)).toBeInViewport();
 });

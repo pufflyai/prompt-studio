@@ -1,5 +1,4 @@
 import { describe, expect, mock, test } from "bun:test";
-import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import type { BundledExtensionSources } from "pstdio-extensions/distribution";
 import { packagedExtensionCatalog } from "../features/extensions/extension-catalog";
@@ -129,8 +128,8 @@ describe("extension upgrade service", () => {
     // A host folder that still exists keeps its upgrade even without a catalog entry.
     const unlisted = {
       ...retired,
-      install_name: "requirement-book",
-      source_ref: retired.source_ref.replace("#extensions/git-workspaces", "#extensions/requirement-book"),
+      install_name: "remote-testing",
+      source_ref: retired.source_ref.replace("#extensions/git-workspaces", "#extensions/remote-testing"),
     };
     expect(await service.canUpgrade(unlisted)).toBe(true);
   });
@@ -431,44 +430,6 @@ describe("catalog extension installation and upgrades", () => {
     );
     expect(result?.changed).toBe(true);
     expect(result?.instance.id).toBe(instance.id);
-  });
-
-  test("prepares one release-scoped preview for concurrent contribution reads", async () => {
-    let finishInstall: ((value: typeof installed) => void) | undefined;
-    const installExtensionSource = mock(
-      () =>
-        new Promise<typeof installed>((resolve) => {
-          finishInstall = resolve;
-        }),
-    );
-    const service = createExtensionUpgradeService({
-      extensionService: idleExtensionService,
-      installExtensionSource: installExtensionSource as never,
-      release: { source: "git", ref: "pstdio@0.27.0" },
-      workspaceService: emptyWorkspaceService,
-    });
-
-    const first = service.prepareMarketplaceExtensionSource("pstdio-planner");
-    const second = service.prepareMarketplaceExtensionSource("pstdio-planner");
-    await Bun.sleep(0);
-
-    expect(installExtensionSource).toHaveBeenCalledTimes(1);
-    expect(installExtensionSource).toHaveBeenCalledWith(
-      expect.objectContaining({
-        env: expect.objectContaining({
-          PSTDIO_HOME: expect.stringContaining(join("cache", "extension-catalog")),
-        }),
-        force: true,
-        installName: "pstdio-planner",
-        hostReleaseRef: "pstdio@0.27.0",
-        repoPath: expect.stringContaining(join("cache", "extension-catalog")),
-        source: "pstdio-planner",
-      }),
-    );
-
-    finishInstall?.(installed);
-    expect(await first).toBe(installed);
-    expect(await second).toBe(installed);
   });
 
   test("requires review before switching an active copy with no provenance", async () => {

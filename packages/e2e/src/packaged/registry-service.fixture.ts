@@ -1,3 +1,4 @@
+import { deepStrictEqual } from "node:assert";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -137,3 +138,15 @@ export const startRegistryService = async () => {
     throw error;
   }
 };
+
+if (import.meta.main) {
+  const registry = await startRegistryService();
+  try {
+    const health = await fetch(`${registry.origin}/health`);
+    deepStrictEqual(await health.json(), { status: "ok" });
+    const versions = await fetch(`${registry.origin}/api/pstdio/notes/versions`);
+    deepStrictEqual(await versions.json(), { versions: [] });
+  } finally {
+    await registry.close();
+  }
+}

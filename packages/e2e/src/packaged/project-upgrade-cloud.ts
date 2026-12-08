@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
 import { createClient, type ProjectSyncStatus } from "@pstdio/sdk/client";
-import { signInDevice, writeCertificate } from "./packaged-folder-recovery.fixture";
+import { signInDevice, writeCertificate } from "./packaged-cloud-device.fixture";
 import { startPackagedServe } from "./packaged-serve-helpers";
 import { createPackagedSyncPeer } from "./packaged-sync-relay.fixture";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";

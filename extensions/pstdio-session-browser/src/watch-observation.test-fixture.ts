@@ -5,11 +5,12 @@ import { nativeSubmissionIndex } from "./native-submission";
 export const createWatchObservationFixture = () => {
   const controller = new AbortController();
   const connected = Promise.withResolvers<void>();
+  const presented = Promise.withResolvers<void>();
   const counts = { execution: 0, session: 0, queue: 0, harness: 0, workspace: 0, native: 0, stream: 0, closed: 0 };
   const session = {
     id: "s",
     title: "Session",
-    status: "completed" as "completed" | "failed",
+    status: "completed" as "completed" | "failed" | "in_progress",
     archived: false,
     agent: "agent",
     cwd: null,
@@ -45,7 +46,11 @@ export const createWatchObservationFixture = () => {
       available: true,
     })) as CommandContext["sessions"]["getExecutionState"],
     readQueue: (async () => ({ queue, messages: [] })) as CommandContext["sessions"]["getQueuedMessages"],
-    stream: async (_onEvent: Parameters<CommandContext["sessions"]["stream"]>[1], signal?: AbortSignal) => {
+    stream: async (
+      _onEvent: Parameters<CommandContext["sessions"]["stream"]>[1],
+      signal?: AbortSignal,
+      _follow?: boolean,
+    ) => {
       await new Promise<void>((resolve) => {
         if (signal?.aborted) resolve();
         else signal?.addEventListener("abort", () => resolve(), { once: true });
@@ -69,8 +74,10 @@ export const createWatchObservationFixture = () => {
       signal: controller.signal,
       stream: {
         write: async (frame) => {
-          frames.push(frame as ChatRendererStreamEvent);
-          state.wrote(frame as ChatRendererStreamEvent);
+          const event = frame as ChatRendererStreamEvent;
+          frames.push(event);
+          if ("snapshot" in event && event.snapshot.controls) presented.resolve();
+          state.wrote(event);
         },
       },
       workspaces: {
@@ -117,7 +124,7 @@ export const createWatchObservationFixture = () => {
         stream: async (_id, onEvent, options) => {
           counts.stream++;
           connected.resolve();
-          await state.stream(onEvent, options?.signal);
+          await state.stream(onEvent, options?.signal, options && "follow" in options && options.follow === true);
         },
       },
     },
@@ -125,7 +132,7 @@ export const createWatchObservationFixture = () => {
   return {
     ctx,
     controller,
-    connected: connected.promise,
+    connected: Promise.all([connected.promise, presented.promise]).then(() => Bun.sleep(0)),
     counts,
     session,
     state,

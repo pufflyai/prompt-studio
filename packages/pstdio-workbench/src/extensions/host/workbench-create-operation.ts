@@ -1,5 +1,4 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { commandRefId } from "@pstdio/sdk/extensions";
 import { UnresolvedSubmissionError } from "@pstdio/ui";
 import { text } from "pstdio-extensions/workbench";
 import { classifyApiWrite } from "../../core/registries/mutations/operation-failures";
@@ -98,22 +97,6 @@ export const runTrackedCreate = async <T>(
     throw error;
   }
 };
-
-export const declaredCreateCommandIds = (
-  metadata: Partial<Pick<WorkbenchExtensionMetadata, "views" | "keybindings">>,
-) =>
-  new Set([
-    ...(metadata.views ?? []).flatMap(({ body }) =>
-      (body.kind === "kanban" || body.kind === "resourceList") && body.createRow
-        ? [commandRefId(body.createRow.command)]
-        : [],
-    ),
-    ...(metadata.keybindings ?? []).flatMap((binding) => {
-      if (binding.layer !== "create" || binding.action.kind !== "command") return [];
-      const command = binding.action.target.command;
-      return [commandRefId({ extensionId: command.extensionId ?? binding.extensionId, id: command.id })];
-    }),
-  ]);
 
 export const runCreateOperation = async <T>(
   operations: WorkbenchOperations,

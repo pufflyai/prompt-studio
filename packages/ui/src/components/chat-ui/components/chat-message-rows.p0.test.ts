@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { buildChatMessageRows, getChatStickyRowIndex, hasChatRowGap } from "./chat-message-rows";
+import { buildChatMessageRows, buildChatTranscript, getChatStickyRowIndex, hasChatRowGap } from "./chat-message-rows";
 import type { SessionMessage } from "./message-types";
+import { getToolGroupLabel } from "./tool-invocation-parts";
 
 const message = (id: string, role: SessionMessage["role"] = "assistant"): SessionMessage => ({
   id,
@@ -22,11 +23,15 @@ describe("chat rendering rows", () => {
     expect(rows[0]).toMatchObject({ type: "user", key: "user", endIndex: 5_000 });
     expect(rows[2_500]).toMatchObject({
       type: "response",
-      key: "response-2499",
+      messageIds: ["response-2499"],
       userIndex: 0,
       showAssistantActions: false,
     });
-    expect(rows.at(-1)).toMatchObject({ key: "response-4999", showAssistantActions: true, isActiveTurn: true });
+    expect(rows.at(-1)).toMatchObject({
+      messageIds: ["response-4999"],
+      showAssistantActions: true,
+      isActiveTurn: true,
+    });
     expect(getChatStickyRowIndex(rows, 2_500)).toBe(0);
   });
 
@@ -39,7 +44,7 @@ describe("chat rendering rows", () => {
         { userMessage: message("empty", "user"), responses: [] },
       ],
     );
-    expect(rows.map((row) => row.key)).toEqual(["leading", "first", "reply", "tool", "second", "last", "empty"]);
+    expect(rows.map((row) => row.message.id)).toEqual(["leading", "first", "reply", "tool", "second", "last", "empty"]);
     expect(rows[0]).toMatchObject({ userIndex: null, showAssistantActions: true, isActiveTurn: false });
     expect(rows[2]).toMatchObject({ showAssistantActions: false, isActiveTurn: false });
     expect(rows[5]).toMatchObject({ userIndex: 4, showAssistantActions: true, isActiveTurn: false });
@@ -64,6 +69,20 @@ describe("chat rendering rows", () => {
     expect(rows.at(-1)).toMatchObject({ showAssistantActions: true, isActiveTurn: true });
     expect(getChatStickyRowIndex(rows, 1)).toBeNull();
   });
+
+  test("keeps actions hidden before incomplete tools when a turn stops", () => {
+    const tool: SessionMessage = {
+      id: "tool",
+      role: "tool",
+      parts: [{ type: "tool", tool: "read", status: "running" }],
+    };
+    const messages = [message("early"), message("user", "user"), message("update"), tool, message("next", "user")];
+    const { rows } = buildChatTranscript(messages, false);
+
+    expect(rows.map((row) => row.message.id)).toEqual(["early", "user", "update", "next"]);
+    expect(rows[0]).toMatchObject({ showAssistantActions: true });
+    expect(rows[2]).toMatchObject({ showAssistantActions: false });
+  });
 });
 
 test("counts repeated polling prompts and errors until the conversation moves on", () => {
@@ -77,7 +96,15 @@ test("counts repeated polling prompts and errors until the conversation moves on
       { userMessage: poll("later"), responses: [error("e")] },
     ],
   );
-  expect(rows.map((row) => row.key)).toEqual(["first", "a", "changed", "success", "Work completed", "later", "e"]);
+  expect(rows.map((row) => row.message.id)).toEqual([
+    "first",
+    "a",
+    "changed",
+    "success",
+    "Work completed",
+    "later",
+    "e",
+  ]);
   expect(rows[0]).toMatchObject({ messageIds: ["first", "retry"], endIndex: 2 });
   expect(rows[1]).toMatchObject({ messageIds: ["a", "b", "c", "d"], userIndex: 0 });
   expect(rows[6]).toMatchObject({ userIndex: 5, isActiveTurn: true });
@@ -152,4 +179,100 @@ test("preserves existing virtual rows when streaming past part boundaries", () =
     buildChatMessageRows([{ ...message("reply"), parts: parts.slice(0, count) }], [], true).map((row) => row.key);
   expect(keys(5).slice(0, 1)).toEqual(keys(4));
   expect(keys(9).slice(0, 2)).toEqual(keys(8));
+});
+
+test("keeps separate row identities for repeated messages and their continuations", () => {
+  const prompt = message("prompt", "user");
+  const reply = {
+    ...message("reply"),
+    parts: Array.from({ length: 5 }, (_, index) => ({ type: "text" as const, text: `Part ${index + 1}` })),
+  };
+  const firstTurn = [prompt, reply];
+  const { rows } = buildChatTranscript([...firstTurn, { ...prompt }, { ...reply }], false);
+  const keys = rows.map((row) => row.key);
+  expect(keys).toHaveLength(6);
+  expect(new Set(keys).size).toBe(keys.length);
+  expect(keys.slice(0, 3)).toEqual(buildChatTranscript(firstTurn, false).rows.map((row) => row.key));
+  expect(rows.map((row) => row.messageIds)).toEqual([
+    ["prompt"],
+    ["reply"],
+    ["reply"],
+    ["prompt"],
+    ["reply"],
+    ["reply"],
+  ]);
+});
+
+test("keeps each activity anchor with its own occurrence of a reply", () => {
+  const tool = (id: string): SessionMessage => ({
+    ...message(id),
+    parts: [{ type: "tool", tool: "shell", status: "completed" }],
+  });
+  const { rows } = buildChatTranscript(
+    [tool("first-tool"), message("reply"), tool("second-tool"), message("reply")],
+    false,
+  );
+  expect(rows.map((row) => row.key)).toEqual(["first-tool", "second-tool"]);
+});
+
+test("keeps a replayed reply's row identity when recovery inserts a turn and updates metadata", () => {
+  const prompt = { ...message("existing-prompt", "user"), createdAt: 8 };
+  const saved = { ...message("reply"), createdAt: 10, index: 1 };
+  const previous = buildChatTranscript([prompt, saved], false).rows[1];
+  const { rows } = buildChatTranscript(
+    [message("recovered-prompt", "user"), saved, { ...prompt, createdAt: 9 }, { ...saved, createdAt: 11, index: 3 }],
+    false,
+  );
+  expect(rows[1].key).not.toBe(previous.key);
+  expect(rows[3].key).toBe(previous.key);
+});
+
+test("does not give a new same-turn copy the existing reply's measurement key", () => {
+  const prompt = message("prompt", "user");
+  const saved = { ...message("reply"), createdAt: 10 };
+  const previous = buildChatTranscript([prompt, saved], false).rows[1];
+  const { rows } = buildChatTranscript([prompt, { ...saved }, saved], false);
+  expect(rows.slice(1).map((row) => row.key)).not.toContain(previous.key);
+  expect(rows[1].key).not.toBe(rows[2].key);
+});
+
+test("keeps each continuation with its own reply when an earlier copy grows", () => {
+  const first = message("reply");
+  const second = { ...message("reply"), parts: Array.from({ length: 5 }, () => message("longer").parts[0]) };
+  const before = buildChatTranscript([first, second], false)
+    .rows.slice(1)
+    .map((row) => row.key);
+  const after = buildChatTranscript([{ ...first, parts: second.parts }, second], false).rows.map((row) => row.key);
+  expect(after.slice(2)).toEqual(before);
+  expect(new Set(after).size).toBe(after.length);
+});
+
+test("keeps consecutive tool calls together across virtual row boundaries", () => {
+  const tools = Array.from({ length: 10 }, (_, index) => ({
+    type: "tool" as const,
+    tool: "shell",
+    callId: `call-${index}`,
+  }));
+  const reply: SessionMessage = {
+    ...message("reply"),
+    parts: [
+      { type: "text", text: "I’ll look at the project." },
+      ...tools,
+      { type: "text", text: "Here’s what I found." },
+    ],
+  };
+  const rows = buildChatMessageRows([], [{ userMessage: message("user", "user"), responses: [reply] }]);
+  const responses = rows.filter((row) => row.type === "response");
+  const slices = responses.map((row) => row.message.parts.slice(row.partRange?.start, row.partRange?.end));
+  expect(slices[0].filter((part) => part.type === "tool")).toEqual(tools);
+  expect(slices[1]).toEqual([reply.parts.at(-1)!]);
+  expect(responses[1].showAssistantActions).toBe(true);
+});
+
+test("describes completed commands and mixed tool activity as a group", () => {
+  const command = { type: "tool", tool: "shell", status: "completed" } as const;
+  expect(getToolGroupLabel([command, command])).toBe("Ran 2 commands");
+  expect(getToolGroupLabel([command, { type: "tool", tool: "clock.sleep", status: "pending" }])).toBe(
+    "Running 2 tools…",
+  );
 });

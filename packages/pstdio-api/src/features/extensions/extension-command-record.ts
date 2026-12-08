@@ -12,5 +12,6 @@ export const toCommandRecord = (command: RuntimeCommandRecord): ExtensionCommand
   examples: command.cli?.examples,
   automation: command.automation,
   mutating: command.mutating,
+  readOnly: command.readOnly,
   params: command.params as ExtensionCommandRecord["params"],
 });

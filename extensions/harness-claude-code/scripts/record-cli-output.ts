@@ -7,6 +7,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { buildStartSessionArgs } from "../src/spawn";
+import type { AskUserQuestionInput } from "../src/types";
 
 const executable = process.argv[2] ?? "claude";
 const version = spawnSync(executable, ["--version"], { encoding: "utf8" }).stdout.match(/\d+\.\d+\.\d+/)?.[0];
@@ -29,6 +30,11 @@ const scrub = (event: Record<string, unknown>, cwd: string) => {
   return JSON.parse(JSON.stringify(event).replaceAll(cwd, "/workspace").replaceAll(homedir(), "/home/user"));
 };
 
+type RecordingEvent = Record<string, unknown> & {
+  request?: { tool_name?: string; input?: AskUserQuestionInput };
+  tasks?: unknown[];
+};
+
 const record = (name: keyof typeof scenarios) =>
   new Promise<void>((done, fail) => {
     const cwd = realpathSync(mkdtempSync(join(tmpdir(), "claude-record-")));
@@ -41,13 +47,17 @@ const record = (name: keyof typeof scenarios) =>
       fail(new Error(`${name} timed out.`));
     }, 180_000);
     createInterface({ input: child.stdout }).on("line", (line) => {
-      const event = JSON.parse(line) as Record<string, any>;
+      const event = JSON.parse(line) as RecordingEvent;
       const kept = scrub(event, cwd);
       if (kept) events.push(kept);
-      if (event.type === "system" && event.subtype === "background_tasks_changed") runningTasks = event.tasks.length;
-      if (event.type === "control_request" && event.request?.tool_name === "AskUserQuestion") {
-        const input = event.request.input;
-        const answers = Object.fromEntries(input.questions.map((q: any) => [q.question, q.options[0].label]));
+      if (event.type === "system" && event.subtype === "background_tasks_changed" && event.tasks)
+        runningTasks = event.tasks.length;
+      const request = event.type === "control_request" ? event.request : undefined;
+      if (request?.tool_name === "AskUserQuestion" && request.input) {
+        const { input } = request;
+        const answers = Object.fromEntries(
+          input.questions.map((question) => [question.question, question.options[0].label]),
+        );
         const response = { behavior: "allow", updatedInput: { ...input, answers } };
         const reply = {
           type: "control_response",

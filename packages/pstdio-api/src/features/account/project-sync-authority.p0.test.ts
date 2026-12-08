@@ -87,7 +87,6 @@ const fixture = async (teamOwned = false) => {
     async () => {},
     undefined,
     undefined,
-    undefined,
     cloud,
   );
   await account.refresh();

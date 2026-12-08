@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { DesktopProjectTabsState } from "../desktop-api";
 
-const isProjectTabsState = (value: unknown): value is DesktopProjectTabsState => {
+export const isProjectTabsState = (value: unknown): value is DesktopProjectTabsState => {
   if (!value || typeof value !== "object" || !("projectIds" in value)) return false;
   const ids = value.projectIds;
   return (

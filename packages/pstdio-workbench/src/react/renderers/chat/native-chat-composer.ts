@@ -17,9 +17,11 @@ export const nativeChatComposerAvailability = (props: NativeChatComposerAvailabi
   const composerRequestsDisabled = Boolean(conversation.readOnly || account?.progress || unresolved);
   // Starting a session replaces the draft resource with a different conversation owner.
   const keepDraftEditableWhileSubmitting = resource?.type === "session";
-  const inputDisabled = uploading || (sending && !keepDraftEditableWhileSubmitting);
+  const sendBlocksEditing = sending && !keepDraftEditableWhileSubmitting;
+  const inputDisabled = uploading || sendBlocksEditing;
   return {
     inputDisabled,
+    keepDraftEditableWhileDisabled: uploading && !sendBlocksEditing,
     keepDraftEditableWhileSubmitting,
     composerRequestsDisabled,
     showAgentQuestionAlongsideDraft: Boolean(

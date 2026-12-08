@@ -1,11 +1,9 @@
 import { statSync } from "node:fs";
 import { appendFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "../../..");
-const directory = await mkdtemp(join(tmpdir(), "manager-authority-"));
-const file = join(directory, "compose.json");
 const manifest = process.env.PSTDIO_LOCAL_REVIEW_COMPOSE_MANIFEST;
 const project = `manager-authority-${crypto.randomUUID()}`;
 const requested = process.argv.slice(2);
@@ -24,6 +22,12 @@ const entries = (requested.length ? requested : ["src", "scripts"])
   .sort();
 if (!entries.length) throw new Error("No account authority contracts selected");
 const withObjects = entries.some((file) => /(?:team-managed-extensions|managed-package-objects)\./.test(file));
+if (entries.some((file) => basename(file) === "native-devices.p1.integration.ts")) {
+  // The native child imports built SDK exports from the read-only checkout mounted below.
+  await Bun.$`bun run --cwd ${resolve(root, "packages/sdk")} build:js`;
+}
+const directory = await mkdtemp(join(tmpdir(), "manager-authority-"));
+const file = join(directory, "compose.json");
 const compose = async (...args: string[]) => {
   const child = Bun.spawn(["docker", "compose", "-f", file, "-p", project, ...args], {
     stdout: "inherit",

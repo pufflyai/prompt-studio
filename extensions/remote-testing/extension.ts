@@ -2,7 +2,6 @@ import {
   commandEvent,
   defineExtension,
   defineHook,
-  defineKeybinding,
   defineSchedule,
   defineSkill,
   l10n,
@@ -15,7 +14,6 @@ import { connection, templatePublisher } from "./src/connection";
 import { recoverEnvironmentCleanup } from "./src/environment-cleanup";
 import { runRecoveryIndex } from "./src/run-recovery";
 import { settingsSchema } from "./src/settings";
-import { environmentsView, navigation, remoteTestsPage, runsView } from "./src/workbench";
 
 const workspaceCommands = [...commands, createBranchTemplate, runPromptStudio, openPromptStudio];
 
@@ -49,12 +47,6 @@ export default defineExtension({
       schedule: "* * * * *",
       command: recoverEnvironmentCleanup.ref,
     }),
-  ],
-  views: [runsView, environmentsView],
-  pages: [remoteTestsPage],
-  navigationItems: [navigation],
-  keybindings: [
-    defineKeybinding({ id: "go-remote-tests", layer: "go", key: "R", sticky: true, action: navigation.action }),
   ],
   skills: [
     defineSkill({

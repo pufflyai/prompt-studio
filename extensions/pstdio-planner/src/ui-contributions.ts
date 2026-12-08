@@ -5,7 +5,6 @@ import {
   defineView,
   defineViewMenu,
   l10n,
-  type PageRef,
   packageAsset,
   viewDataEvents,
   workbenchModes,
@@ -27,6 +26,7 @@ import { REVIEW_REQUEST_ICON } from "./data/review-request-summary";
 import { DEFAULT_TIMELINE_DISPLAY_PROPERTIES, ticketBoard, timelineBoard } from "./data/ticket-board";
 import { ticketPageTarget } from "./data/ticket-page-target";
 import { plannerSchemaChanged, plannerTicketsChanged } from "./events";
+import { createPlanningNavigation } from "./planning-navigation";
 import { loadTicketText } from "./text-source";
 import { ticketCreateForm } from "./ticket-create-form";
 import { ticketNavigationStructure } from "./ticket-navigation-structure";
@@ -34,7 +34,6 @@ import { createTicketPages } from "./ticket-pages";
 import { timelineViewSchema } from "./timeline/commands/view-schema";
 import { planChanged } from "./timeline/contracts";
 import { timelineTicketAttributes } from "./timeline/model/ticket-properties";
-import { timelinePage } from "./timeline/pages";
 import { queryWorkflowSettings, saveWorkflowSettings } from "./views/workflow-settings";
 
 export { ticketResourceKind } from "./resource-kinds";
@@ -87,40 +86,6 @@ const createTicketFilesView = () =>
         "sub-tickets",
         "workspaces",
         "sessions",
-      ],
-    },
-  });
-
-const projectPlanningTitle = l10n("navigation.projectPlanning", "Project Planning");
-
-const createPlanningNavigation = (ticketsPage: PageRef) =>
-  defineView({
-    id: "planning-navigation",
-    title: projectPlanningTitle,
-    body: {
-      kind: "tree",
-      defaultExpandedSectionIds: ["project-planning"],
-      body: () => [
-        {
-          id: "project-planning",
-          label: projectPlanningTitle,
-          collapsible: true,
-          nodes: [
-            {
-              id: "tickets",
-              label: l10n("kanbanRenderers.tickets.title", "Tickets"),
-              icon: "square-kanban",
-              target: { kind: "page", page: ticketsPage },
-            },
-            {
-              id: "timeline",
-              label: timelinePage.title,
-              icon: timelinePage.icon,
-              target: { kind: "page", page: timelinePage.ref },
-              hiddenByDefault: true,
-            },
-          ],
-        },
       ],
     },
   });

@@ -9,10 +9,12 @@ import {
 } from "./workspace-provider-lifecycle";
 import type { WorkspaceRecord } from "./workspace-provider-projection";
 
+type DeletionMode = "delete" | "forget" | "merged";
+
 const createDeletionQueue = () => {
   let active = 0;
   const waiting: (() => void)[] = [];
-  const pending = new Map<string, { forget: boolean; task: Promise<void> }>();
+  const pending = new Map<string, { mode: DeletionMode; task: Promise<void> }>();
 
   const run = async (remove: () => Promise<void>) => {
     if (active >= 2) await new Promise<void>((resolve) => waiting.push(resolve));
@@ -29,19 +31,19 @@ const createDeletionQueue = () => {
 
   return (
     id: string,
-    forget: boolean,
+    mode: DeletionMode,
     afterMaintenance: (remove: () => Promise<void>) => Promise<void>,
     remove: () => Promise<void>,
   ) => {
     const existing = pending.get(id);
     if (existing) {
-      if (existing.forget !== forget) {
+      if (existing.mode !== mode) {
         return Promise.reject(new Error("Workspace deletion is already in progress with a different deletion mode."));
       }
       return existing.task;
     }
     const task = afterMaintenance(() => run(remove)).finally(() => pending.delete(id));
-    pending.set(id, { forget, task });
+    pending.set(id, { mode, task });
     return task;
   };
 };
@@ -55,6 +57,7 @@ export const deleteWorkspace = (
   workspace: WorkspaceRecord,
   overrides: {
     forget?: boolean;
+    preserveMergedWork?: boolean;
     deleteProviderBackedWorkspace?: typeof deleteProviderBackedWorkspace;
     fireExtensionEventAsync?: typeof fireExtensionEventAsync;
   } = {},
@@ -92,7 +95,7 @@ export const deleteWorkspace = (
       return;
     }
     if (current.deleted_at) return;
-    assertWorkspaceDeleteAllowed(current);
+    assertWorkspaceDeleteAllowed(current, overrides.preserveMergedWork);
     const remove = overrides.deleteProviderBackedWorkspace ?? deleteProviderBackedWorkspace;
     const removed = await remove(deps, current);
     await finalizeWorkspaceDelete(deps, current);
@@ -107,9 +110,10 @@ export const deleteWorkspace = (
       });
     }
   };
+  const mode: DeletionMode = overrides.preserveMergedWork ? "merged" : "delete";
   return queue(
     workspace.id,
-    overrides.forget === true,
+    overrides.forget ? "forget" : mode,
     (remove) => deps.workspaceService.maintenance.runExclusive(workspace.id, remove),
     removeOwnedWorkspace,
   );

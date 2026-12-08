@@ -18,6 +18,20 @@ afterEach(() => {
 });
 
 describe("DesktopWorkbenchStateStore", () => {
+  test("combines preference changes written from stale window snapshots", () => {
+    const path = createStatePath();
+    const store = new DesktopWorkbenchStateStore(path);
+    const key = "dashboard-wb2:preferences:global";
+    store.setItem(key, '{"existing":true}');
+    store.setItem(key, '{"existing":true,"theme":"dark"}', "theme");
+    store.setItem(key, '{"existing":true,"locale":"fr"}', "locale");
+    store.flush();
+
+    expect(new DesktopWorkbenchStateStore(path).getState().values[key]).toBe(
+      '{"existing":true,"theme":"dark","locale":"fr"}',
+    );
+  });
+
   test("keeps the saved project and page when loading a desktop state from an earlier release", () => {
     const path = createStatePath();
     const location = JSON.stringify({ version: 1, location: { page: { id: "sessions", kind: "page" } } });

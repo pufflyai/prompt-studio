@@ -1,10 +1,12 @@
 import {
-  getAssistantMessageActionTargetId,
+  getAssistantMessageActionIndex,
   groupMessagesByTurn,
   type MessageGroup,
   projectChatMessages,
   type SessionMessage,
 } from "./message-types";
+
+import { isTimelineToolPart } from "./tool-invocation-parts";
 
 export interface ChatMessagePartRange {
   start: number;
@@ -29,6 +31,14 @@ export type ChatMessageRow = {
 
 // Small response rows keep rich editors and tool views outside the viewport unmounted.
 const MAX_RESPONSE_PARTS_PER_ROW = 4;
+const ROW_KEY_PREFIX = "chat-row:";
+const SOURCE_KEY_PREFIX = "chat-source:";
+const CONTINUATION_KEY_PREFIX = "chat-continuation:";
+
+const sourceRowKey = (key: string, turnKey?: string) =>
+  turnKey !== undefined || key.startsWith(SOURCE_KEY_PREFIX) || key.startsWith(CONTINUATION_KEY_PREFIX)
+    ? SOURCE_KEY_PREFIX + JSON.stringify([key, turnKey])
+    : key;
 
 export const isChatMessageContinuation = (row: ChatMessageRow) =>
   row.type === "response" && row.partRange !== undefined && row.partRange.end < row.message.parts.length;
@@ -53,16 +63,19 @@ const appendResponseRows = (rows: ChatMessageRow[], response: Extract<ChatMessag
     rows.push(response);
     return;
   }
-  for (let start = 0; start < partCount; start += MAX_RESPONSE_PARTS_PER_ROW) {
-    const end = Math.min(start + MAX_RESPONSE_PARTS_PER_ROW, partCount);
+  for (let start = 0; start < partCount; ) {
+    let end = Math.min(start + MAX_RESPONSE_PARTS_PER_ROW, partCount);
+    // A collapsed group stays in one row even if it has more than four tools.
+    while (isTimelineToolPart(message.parts[end - 1]) && isTimelineToolPart(message.parts[end])) end++;
     const isLast = end === partCount;
     rows.push({
       ...response,
       // The offset stays with the same content as later parts stream in.
-      key: start === 0 ? key : `chat-continuation:${key}:${start}`,
+      key: start === 0 ? key : `${CONTINUATION_KEY_PREFIX}${key}:${start}`,
       partRange: { start, end },
       showAssistantActions: isLast && response.showAssistantActions,
     });
+    start = end;
   }
 };
 
@@ -70,13 +83,35 @@ export const buildChatMessageRows = (
   leadingResponses: SessionMessage[],
   groups: MessageGroup[],
   streaming = false,
-  activityAnchors?: ReadonlyMap<string, string>,
+  projection?: Pick<ReturnType<typeof projectChatMessages>, "activityAnchors" | "turnsWithHiddenTrailingTools">,
 ) => {
   const rows: ChatMessageRow[] = [];
+  const occurrences = new Map<string, number>();
+  const claimRowKey = (key: string, copies = 1) => {
+    // Replayed IDs must never share React state or measurements. Claim the parent key before splitting a reply.
+    const occurrence = occurrences.get(key) ?? 0;
+    occurrences.set(key, occurrence + 1);
+    return copies > 1 || occurrence > 0 || key.startsWith(ROW_KEY_PREFIX)
+      ? ROW_KEY_PREFIX + JSON.stringify([key, copies, occurrence])
+      : key;
+  };
 
-  const appendResponses = (responses: SessionMessage[], userIndex: number | null, isActiveTurn: boolean) => {
-    const actionId = getAssistantMessageActionTargetId(responses, streaming && isActiveTurn);
-    for (const message of responses) {
+  const appendResponses = (
+    responses: SessionMessage[],
+    userIndex: number | null,
+    turnIndex: number,
+    isActiveTurn: boolean,
+  ) => {
+    const actionIndex = projection?.turnsWithHiddenTrailingTools.has(turnIndex)
+      ? null
+      : getAssistantMessageActionIndex(responses);
+    const turnKey = userIndex === null ? undefined : rows[userIndex].key;
+    const keys = responses.map((message) =>
+      sourceRowKey(projection?.activityAnchors.get(message) ?? message.animationKey ?? message.id, turnKey),
+    );
+    const copyCounts = new Map<string, number>();
+    for (const key of keys) copyCounts.set(key, (copyCounts.get(key) ?? 0) + 1);
+    for (const [index, message] of responses.entries()) {
       const part = singlePart(message);
       const previous = rows.at(-1);
       const previousPart = previous && singlePart(previous.message);
@@ -93,10 +128,11 @@ export const buildChatMessageRows = (
         previous.messageIds.push(message.id);
         continue;
       }
-      const isActionTarget = message.id === actionId;
+      const isActionTarget = index === actionIndex;
       appendResponseRows(rows, {
         type: "response",
-        key: activityAnchors?.get(message.id) ?? message.animationKey ?? message.id,
+        // A newly ambiguous reply must not inherit measurements from the previously unambiguous row.
+        key: claimRowKey(keys[index], copyCounts.get(keys[index])),
         message,
         messageIds: [message.id],
         userIndex,
@@ -107,7 +143,7 @@ export const buildChatMessageRows = (
     }
   };
 
-  appendResponses(leadingResponses, null, groups.length === 0);
+  appendResponses(leadingResponses, null, -1, groups.length === 0);
   for (let index = 0; index < groups.length; index++) {
     const group = groups[index];
     const userIndex = rows.length;
@@ -122,7 +158,7 @@ export const buildChatMessageRows = (
       last++;
     const userRow: ChatMessageRow = {
       type: "user",
-      key: group.userMessage.id,
+      key: claimRowKey(sourceRowKey(group.userMessage.animationKey ?? group.userMessage.id)),
       message: group.userMessage,
       messageIds: groups.slice(index, last + 1).map((turn) => turn.userMessage.id),
       endIndex: userIndex,
@@ -130,10 +166,11 @@ export const buildChatMessageRows = (
     rows.push(userRow);
     const responses =
       last === index ? group.responses : groups.slice(index, last + 1).flatMap((turn) => turn.responses);
-    appendResponses(responses, userIndex, last === groups.length - 1);
+    appendResponses(responses, userIndex, last, last === groups.length - 1);
     userRow.endIndex = rows.length - 1;
     index = last;
   }
+
   return rows;
 };
 
@@ -142,7 +179,7 @@ export const buildChatTranscript = (messages: SessionMessage[], streaming: boole
   const { groups, leadingResponses } = groupMessagesByTurn(display.messages);
   return {
     messages: display.messages,
-    rows: buildChatMessageRows(leadingResponses, groups, streaming, display.activityAnchors),
+    rows: buildChatMessageRows(leadingResponses, groups, streaming, display),
   };
 };
 

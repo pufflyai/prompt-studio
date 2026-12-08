@@ -1,11 +1,12 @@
-import type { QueryClient, QueryKey } from "@tanstack/query-core";
+import { notifyManager, type QueryClient } from "@tanstack/query-core";
+import type { QueryEntry } from "./scoped-query-entry";
 import type { createQueryLedger } from "./scoped-query-ledger";
 import type { createQueryReadOptions } from "./scoped-query-read-options";
 
 /** Preserve both queryFn and cache-commit revision fences while yielding repeated background reads. */
 export const runScopedQueryRead = async <T>(input: {
   client: QueryClient;
-  queryKey: QueryKey;
+  entry: QueryEntry;
   options: ReturnType<typeof createQueryReadOptions<T>>;
   ledger: ReturnType<typeof createQueryLedger<T>>;
   signal: AbortSignal;
@@ -18,7 +19,7 @@ export const runScopedQueryRead = async <T>(input: {
     input.signal.throwIfAborted();
   };
   const repeat = async () => {
-    await input.client.invalidateQueries({ queryKey: input.queryKey, exact: true, refetchType: "none" });
+    notifyManager.batch(() => input.entry()?.invalidate());
     await input.beforeRepeat(input.signal);
     current();
   };

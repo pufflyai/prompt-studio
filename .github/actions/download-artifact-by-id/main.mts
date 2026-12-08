@@ -7,6 +7,8 @@ try {
   await downloadArtifacts({
     artifactIds: input("artifact-ids"),
     runId: input("run-id"),
+    runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+    currentRunId: process.env.GITHUB_RUN_ID,
     path: input("path") || process.env.GITHUB_WORKSPACE || process.cwd(),
     mergeMultiple: input("merge-multiple") === "true",
     token: input("github-token"),

@@ -120,6 +120,8 @@ A routed resource page can declare `document: { metadataKey: "workspaceFilePath"
 
 Chat UI accepts an optional `linkHandler` with `resolveHref`, `open`, and optional `describe` methods. It passes the original destination and its origin (Markdown, inline code, reference, or tool) to the host. The session host resolves relative paths from the originating workspace root, checks rooted paths against that root, and uses registered page URLs for saved resources. A file path under `.pstdio/extension-storage/pstdio.planner/tickets` opens those workspace bytes. It does not imply a saved Planner document. Absolute dashboard URLs must have the dashboard's origin; another project is selected before its page is restored. Raw custom schemes cannot execute commands. Uploaded attachments retain their own open behavior.
 
+On desktop, activating an explicit absolute file link outside a conversation's local workspace reveals the file in the system file browser. This applies to workspaces on the current device under [RB 15.A.4](../../requirement-book/book.json).
+
 The legacy public `onOpenFile` callback remains available and is deprecated in favor of `linkHandler`. Existing callers without a handler retain their behavior.
 
 ## Shared panel commands

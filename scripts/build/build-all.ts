@@ -4,6 +4,7 @@ import { $ } from "bun";
 import { nativeMacBytecodeFlags, resolveBuildTargets } from "./build-targets";
 import { loadEmbedConfig, resolveEmbedFiles } from "./embed-manifest";
 import { buildPackageArtifacts } from "./package-artifacts";
+import { bakedExtensionReleaseRef } from "./baked-extension-release";
 import { bundleExtensionSources } from "./bundle-extension-sources";
 import { assertCoreBinarySize } from "./core-binary-size";
 
@@ -11,20 +12,14 @@ import { assertCoreBinarySize } from "./core-binary-size";
 process.chdir(join(import.meta.dirname, "..", ".."));
 
 const CLI_ENTRY = "./packages/pstdio/src/index.ts";
-const RECOVERY_WORKER = join(process.cwd(), "packages/pstdio-api/src/services/project-recovery/recovery-worker.ts");
 const DATABASE_WORKER = join(process.cwd(), "packages/pstdio-db/src/db/database-worker/worker.ts");
 const PREPARATION_ENTRIES = [
   join(process.cwd(), "packages/pstdio-api/src/features/extensions/extension-preparation-worker.ts"),
   join(process.cwd(), "packages/pstdio-extensions/src/runtime/preparation-worker.ts"),
-  RECOVERY_WORKER,
   DATABASE_WORKER,
 ];
 // --root . retains repository-relative worker paths in the compiled virtual filesystem.
-const recoveryWorkerDefine = (target: string) => [
-  "--define",
-  `PSTDIO_BUILD_RECOVERY_WORKER=${JSON.stringify(
-    `${target.includes("windows") ? "B:/~BUN/root/" : "/$bunfs/root/"}packages/pstdio-api/src/services/project-recovery/recovery-worker.js`,
-  )}`,
+const workerDefines = (target: string) => [
   "--define",
   `PSTDIO_BUILD_DATABASE_WORKER=${JSON.stringify(
     `${target.includes("windows") ? "B:/~BUN/root/" : "/$bunfs/root/"}packages/pstdio-db/src/db/database-worker/worker.js`,
@@ -62,10 +57,9 @@ writeFileSync(
 );
 console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 
-// 4. Compile for each target. The release workflows set PSTDIO_EXTENSION_RELEASE_REF to the
-// ref the binaries install core extensions from; other builds use their version tag.
+// 4. The bundled Git revision stays pinned even when the binary defaults to the registry.
 const defines = [
-  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(extensionSources.ref)}`,
+  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(bakedExtensionReleaseRef(extensionSources.ref))}`,
   "--define", `PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT=${JSON.stringify(extensionSources.commit)}`,
 ];
 const buildTargets = resolveBuildTargets(config.buildTargets);
@@ -79,7 +73,7 @@ for (const { target, pkg, bin } of buildTargets) {
     chmodSync(outfile, 0o755);
   } else {
     console.log(`\nCompiling for ${target}...`);
-    await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} ${recoveryWorkerDefine(target)} --outfile ${outfile}`;
+    await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} ${workerDefines(target)} --outfile ${outfile}`;
   }
   assertCoreBinarySize(outfile);
   console.log(`  → ${relative(".", outfile)}`);

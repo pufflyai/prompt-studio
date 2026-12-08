@@ -28,24 +28,9 @@ The status describes this project's current state:
 | Synced | This device has finished its current sync work. |
 | Needs attention | Open Cloud settings to check the account and project state. |
 
-Cloud synchronizes project data used by your tools. If the project folder has a `.pstignore` file at its root, each computer also uploads an encrypted copy of that folder, which another of your computers can restore; see [restore a project folder](#restore-a-project-folder-on-another-computer). See [restore project data](0006-restore-project-data.md) for local recovery points of project data.
+Cloud synchronizes project data used by your tools: records, documents and extension files in the project's `.pstdio` area. It never copies the rest of the project folder. File sync skips `node_modules`, `.git`, `.DS_Store` and `Thumbs.db` anywhere in a path. Keep your code in Git and push it to a Git host. See [restore project data](0006-restore-project-data.md) for local recovery points of project data.
 
-## Restore a project folder on another computer
-
-On macOS and Linux, each computer whose synced project folder has a `.pstignore` file at its root captures it and uploads an encrypted copy. A folder without one is not copied: its tools' data already syncs, and its code can come from its Git host. Add an empty `.pstignore` to copy everything except `.pstdio/extension-storage`. Only your own computers can read it; other members of a shared project cannot. Your other computers download every completed copy automatically, so a copy can be restored while the computer that made it is off. You do not need a Git host, a commit or a push.
-
-A copy includes every file and folder in the project folder, including hidden files, `.env` files, build output and the whole `.git` folder with unpushed commits, staged changes, branches, reflogs and local Git settings. `.gitignore` does not apply. The root `.pstignore` file decides what else to skip; add `node_modules/` to skip dependencies. `.pstdio/extension-storage` is never copied, because your tools' data there already syncs. Deleting `.pstignore` stops new copies, and earlier copies stay restorable. It uses `.gitignore` patterns: `#` comments, `*`, `?` and `**`, a leading `/` for paths from the root, a trailing `/` for folders, and `!` to include a path again. Symlinks are saved as links with their target text and are never followed. A file that keeps changing or cannot be read is never skipped: the new copy stays pending and the previous copy stays restorable.
-
-Restore with the CLI. The app has no restore screen yet.
-
-```sh
-pst projects folder sources <project-id>
-pst projects folder restore <project-id> --device <device-id> --source <source-id> --path <new-folder>
-```
-
-`sources` lists each computer's copy with its capture time, size, `.pstignore`, Git state and whether every byte is already on this computer. Restore into a folder that does not exist yet. Its parent folder must exist. The folder appears only after every file has been verified. If the project has no folder on this computer yet, the restored folder becomes its folder; otherwise it stays beside the current one. Restore a copy before you open the project, because opening it creates an empty project folder. A restored folder's hooks, scripts and automations do not run, and extensions in its `.pstdio/extensions` folder stay disabled until you enable them. Restored files keep their permission bits but not setuid, setgid or sticky bits.
-
-Cloud keeps each computer's latest complete copy, plus the previous one during the relay's grace period. Folder copies are not part of recovery points. Windows and musl-based Linux cannot capture or restore folders yet.
+When you open a Cloud project on another computer and choose a folder, Prompt Studio clones the project's Git remote there, or the folder starts empty. If you do not choose a folder, files go to a folder Prompt Studio manages. Nothing is restored from another computer's project folder.
 
 Open Cloud details for **Files** and **Project data**. Files shows recent queued, active,
 completed and failed transfers, their direction, available names and encrypted byte counts.
@@ -106,4 +91,4 @@ The owner can select an active member under **Team members** in Cloud settings a
 
 After acceptance, the former owner becomes a member. Both people keep the project grants they already had. The new owner can change the team's grants and membership. The former owner can choose **Leave team**. Leaving ends their remaining grants under the same revocation rules as other team members.
 
-*Updated at: 2026-11-24*
+*Updated at: 2026-12-07*

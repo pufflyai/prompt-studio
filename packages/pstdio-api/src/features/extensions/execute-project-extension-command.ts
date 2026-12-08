@@ -7,7 +7,14 @@ import {
   queryChangeEnvelopeSchema,
   resolveCommandResourceParams,
 } from "pstdio-api-contracts";
-import { canonicalRuntimeId, createCommandRunner, createReadBoundary } from "pstdio-extensions";
+import {
+  canonicalRuntimeId,
+  createCommandRunner,
+  createReadBoundary,
+  type ExtensionRuntime,
+  type RuntimeCommandRecord,
+} from "pstdio-extensions";
+import { declaredCreateCommandIds } from "pstdio-extensions/workbench";
 import { z } from "zod";
 import { withStorageObservation } from "../../services/shared-files/storage-observation";
 import { submittedWorkbenchOrigin } from "../sessions/workbench-context";
@@ -15,6 +22,12 @@ import { createCommandEnvironment } from "./command-environment";
 import type { ExtensionsRouteDeps } from "./deps";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
 import { createExtensionLogger } from "./extension-logger";
+import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
+import {
+  authorizeRuntimeInvocation,
+  runtimeInvocationGuard,
+  runWithRuntimeSnapshot,
+} from "./project-runtime-execution";
 
 export class ExtensionCommandNotFoundError extends Error {
   constructor(readonly commandId: string) {
@@ -29,6 +42,36 @@ export class CommandWorkspaceNotFoundError extends Error {
 export const resolveCommandWorkspaceDir = (workspace: { root_path: string | null; execution_kind: string }) =>
   workspace.execution_kind === "local" ? (workspace.root_path ?? undefined) : undefined;
 
+const readOnlyRejection = (
+  body: CommandExecuteBody,
+  projectId: string,
+  runtime: ExtensionRuntime,
+  command: RuntimeCommandRecord | undefined,
+) => {
+  if (!body.requireReadOnly) return;
+  const resourceProject = body.resource?.projectId;
+  if (resourceProject !== undefined && resourceProject !== projectId)
+    return { code: "command_resource_outside_project", reason: "The command resource belongs to another project." };
+  const notRead = { code: "command_read_required", reason: "This command is no longer declared as a background read." };
+  if (
+    command?.readOnly !== true ||
+    command.mutating ||
+    command.confirmation ||
+    command.resourceMutation ||
+    command.copyResultToClipboard
+  )
+    return notRead;
+  const createCommands = declaredCreateCommandIds({
+    views: runtime.views.map(({ extensionId, contribution }) => ({ extensionId, body: contribution.body })),
+    keybindings: runtime.keybindings.map(({ extensionId, contribution, action }) => ({
+      extensionId,
+      layer: contribution.layer,
+      action,
+    })),
+  });
+  if ([...createCommands].some((id) => canonicalRuntimeId(runtime, id) === command.id)) return notRead;
+};
+
 const executeCommand = async (
   deps: ExtensionsRouteDeps,
   input: {
@@ -39,14 +82,19 @@ const executeCommand = async (
     resourceLinksReadOnly?: boolean;
     onChunk?: (chunk: JsonValue) => Promise<void>;
   },
+  snapshot: ProjectExtensionRuntimeSnapshot,
 ) => {
   const { body, projectId } = input;
   const { workbenchOrigin: rawWorkbenchOrigin, ...runnerMetadata } = body.metadata ?? {};
-  const snapshot = await createReadBoundary(input.signal)(() => deps.extensionRuntimeCatalog.get(projectId));
   const commandId = canonicalRuntimeId(snapshot.runtime, input.commandId);
   const command = snapshot.runtime.commands.find((candidate) => candidate.id === commandId);
   const handler = command ?? snapshot.runtime.privateHandlers.find((candidate) => candidate.id === commandId);
   if (!handler) throw new ExtensionCommandNotFoundError(commandId);
+  const rejection = readOnlyRejection(body, projectId, snapshot.runtime, command);
+  if (rejection) {
+    const outcome: CommandOutcome = { ok: false, status: "rejected", ...rejection };
+    return { commandId, extensionId: handler.extensionId, eventIds: [], events: [], outcome };
+  }
   if (body.source === "automation" && !command?.automation) {
     const outcome: CommandOutcome = {
       ok: false,
@@ -66,6 +114,8 @@ const executeCommand = async (
   const eventKeys = new Set<string>();
   const events: NonNullable<CommandExecuteResponse["events"]> = [];
   const runner = createCommandRunner(snapshot.runtime, {
+    guardInvocation: runtimeInvocationGuard(snapshot),
+    authorizeInvocation: authorizeRuntimeInvocation(snapshot),
     createLogger: createExtensionLogger,
     onDidDispatchEvent: (id, refresh) => {
       eventIds.add(id);
@@ -146,6 +196,14 @@ export const executeProjectExtensionCommand = (
   deps: ExtensionsRouteDeps,
   input: Parameters<typeof executeCommand>[1],
 ) =>
-  deps.projectService.work.run(input.projectId, (signal) => executeCommand(deps, { ...input, signal }), input.signal, {
-    cancelOnFreeze: Boolean(input.onChunk),
-  });
+  deps.projectService.work.run(
+    input.projectId,
+    (signal) =>
+      runWithRuntimeSnapshot(
+        () => createReadBoundary(signal)(() => deps.extensionRuntimeCatalog.get(input.projectId)),
+        { signal, streaming: Boolean(input.onChunk) },
+        (snapshot, commandSignal) => executeCommand(deps, { ...input, signal: commandSignal }, snapshot),
+      ),
+    input.signal,
+    { cancelOnFreeze: Boolean(input.onChunk) },
+  );

@@ -29,6 +29,14 @@ export interface DesktopProjectTabsState {
   projectIds: string[];
 }
 
+export interface DesktopWindowLaunch {
+  projectId: string;
+  /** Serialized workbench tab target. Only the dashboard interprets it. */
+  tab?: string;
+  /** Saved view state for a project moving out of its source window. */
+  projectState?: Record<string, string>;
+}
+
 export type DesktopUpdatePhase = "checking" | "downloading";
 
 export type DesktopUpdateOutcome = { level: "info" | "error"; title: string; message?: string };
@@ -68,10 +76,14 @@ export interface PromptStudioDesktopApi {
   getUpdateChannel: () => Promise<UpdateChannel | null>;
   setUpdateChannel: (channel: UpdateChannel) => Promise<void>;
   quitApp: () => Promise<void>;
+  openWindow: (launch: DesktopWindowLaunch) => Promise<void>;
+  takeWindowLaunch: () => Promise<DesktopWindowLaunch | null>;
+  confirmProjectWindow: () => Promise<void>;
   getWorkbenchState: () => Promise<DesktopWorkbenchState>;
   getProjectTabs: () => Promise<DesktopProjectTabsState>;
   setProjectTabs: (state: DesktopProjectTabsState) => Promise<void>;
-  setWorkbenchItem: (key: string, value: string | null) => Promise<void>;
+  setWorkbenchItem: (key: string, value: string | null, changedProperty?: string) => Promise<void>;
+  onWorkbenchItemChanged: (listener: (key: string, value: string | null) => void) => () => void;
   reportWorkbenchError: (report: unknown) => Promise<void>;
   getPerformanceMonitoring: () => Promise<boolean>;
   retainPerformanceCapture: (id: string, monitoring?: boolean) => Promise<void>;
@@ -111,10 +123,14 @@ export const DESKTOP_CHANNELS = {
   getUpdateChannel: "pstdio:desktop:get-update-channel",
   setUpdateChannel: "pstdio:desktop:set-update-channel",
   quitApp: "pstdio:desktop:quit-app",
+  openWindow: "pstdio:desktop:open-window",
+  takeWindowLaunch: "pstdio:desktop:take-window-launch",
+  confirmProjectWindow: "pstdio:desktop:confirm-project-window",
   getWorkbenchState: "pstdio:desktop:get-workbench-state",
   getProjectTabs: "pstdio:desktop:get-project-tabs",
   setProjectTabs: "pstdio:desktop:set-project-tabs",
   setWorkbenchItem: "pstdio:desktop:set-workbench-item",
+  workbenchItemChanged: "pstdio:desktop:workbench-item-changed",
   reportWorkbenchError: "pstdio:desktop:report-workbench-error",
   getPerformanceMonitoring: "pstdio:desktop:get-performance-monitoring",
   retainPerformanceCapture: "pstdio:desktop:retain-performance-capture",

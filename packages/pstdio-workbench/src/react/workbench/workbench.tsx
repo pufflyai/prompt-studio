@@ -7,7 +7,7 @@ import {
   UiScopeRoot,
 } from "@pstdio/ui";
 import { type ReactNode, useLayoutEffect, useState } from "react";
-import type { WorkbenchCore } from "../../core";
+import type { WorkbenchCore, WorkbenchPanelRegion } from "../../core";
 import { WorkbenchCommandPalette } from "../command-palette/command-palette";
 import type { CommandParamFieldRenderer } from "../command-palette/command-params-dialog";
 import { WorkbenchKeyboardLayer } from "../keybindings/keyboard-layer";
@@ -42,6 +42,7 @@ import { resolvePanelCollapsible } from "./workbench-panel-state";
 import { WORKBENCH_STATUS_BAR_HEIGHT, WorkbenchSidenav, WorkbenchStatusBar } from "./workbench-panels";
 import { WorkbenchSidePanelBoundary } from "./workbench-side-panel-boundary";
 import { WorkbenchSidePanelRegionHeader, WorkbenchSidePanelRegionPortal } from "./workbench-side-panel-layout";
+import { WorkbenchSingleTab } from "./workbench-single-tab";
 
 interface WorkbenchProps {
   /** The host renders WorkbenchPanelToggles and WorkbenchFullscreenToggle outside the navigation header. */
@@ -58,6 +59,7 @@ interface WorkbenchProps {
   onOpenSidePanel?: () => void | Promise<void>;
   /** Host storage for the chosen theme. Defaults to browser storage. */
   themeStorage?: ThemePreferenceStorage;
+  singleTab?: { region: WorkbenchPanelRegion; widgetId?: string; fallback?: ReactNode };
 }
 
 const SIDENAV_DEFAULT_SIZE_PX = 250;
@@ -82,6 +84,18 @@ const createSidePanelHost = () => {
   return host;
 };
 
+const installPanelRenderers = (
+  workbench: WorkbenchCore,
+  renderParamField: CommandParamFieldRenderer | undefined,
+  onSidenavContextActionsChange?: ReturnType<typeof useSidenavContextActions>["onSidenavContextActionsChange"],
+) => {
+  installWorkbenchTreeRenderer(workbench, { renderParamField, onSidenavContextActionsChange });
+  installWorkbenchKanbanRenderer(workbench, { renderParamField });
+  installWorkbenchDataTableRenderer(workbench, { renderParamField });
+  installWorkbenchFileRenderer(workbench);
+  installWorkbenchControlsRenderer(workbench, { renderParamField });
+};
+
 const WorkbenchContent = (props: WorkbenchProps) => {
   const {
     workbench,
@@ -94,14 +108,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
   } = props;
   const arrangement = useWorkbenchArrangement(workbench);
   const { contextActions: sidenavContextActions, onSidenavContextActionsChange } = useSidenavContextActions(workbench);
-  installWorkbenchTreeRenderer(workbench, {
-    renderParamField,
-    onSidenavContextActionsChange,
-  });
-  installWorkbenchKanbanRenderer(workbench, { renderParamField });
-  installWorkbenchDataTableRenderer(workbench, { renderParamField });
-  installWorkbenchFileRenderer(workbench);
-  installWorkbenchControlsRenderer(workbench, { renderParamField });
+  installPanelRenderers(workbench, renderParamField, onSidenavContextActionsChange);
   const [attachedSidePanelSlot, setAttachedSidePanelSlot] = useState<HTMLDivElement | null>(null);
   const [floatingSidePanelSlot, setFloatingSidePanelSlot] = useState<HTMLDivElement | null>(null);
   const [sidePanelHost] = useState(createSidePanelHost);
@@ -248,6 +255,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
 };
 
 export const Workbench = (props: WorkbenchProps) => {
+  if (props.singleTab) installPanelRenderers(props.workbench, props.renderParamField);
   const active = useWorkbenchStore(props.workbench.activation.store, (state) => state.active);
   const themePreferences = useWorkbenchThemePreferences(props.workbench);
   const mode = useWorkbenchStore(props.workbench.modes.store, (state) =>
@@ -267,13 +275,17 @@ export const Workbench = (props: WorkbenchProps) => {
             themeStorage={props.themeStorage}
           >
             <UiScopeRoot>
-              <WorkbenchTabDragProvider workbench={props.workbench}>
-                <WorkbenchPanelViewHosts workbench={props.workbench}>
-                  <WorkbenchPanelMenuHosts workbench={props.workbench}>
-                    <WorkbenchContent {...props} />
-                  </WorkbenchPanelMenuHosts>
-                </WorkbenchPanelViewHosts>
-              </WorkbenchTabDragProvider>
+              {props.singleTab ? (
+                <WorkbenchSingleTab workbench={props.workbench} titleBar={props.titleBar} {...props.singleTab} />
+              ) : (
+                <WorkbenchTabDragProvider workbench={props.workbench}>
+                  <WorkbenchPanelViewHosts workbench={props.workbench}>
+                    <WorkbenchPanelMenuHosts workbench={props.workbench}>
+                      <WorkbenchContent {...props} />
+                    </WorkbenchPanelMenuHosts>
+                  </WorkbenchPanelViewHosts>
+                </WorkbenchTabDragProvider>
+              )}
             </UiScopeRoot>
           </WorkbenchThemeProvider>
         </HostStorageScope>
