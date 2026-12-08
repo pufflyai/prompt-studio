@@ -198,6 +198,36 @@ test("a restarted worker cannot answer for a different handler definition", asyn
 });
 
 const stopOutcomes = ["pending cleanup", "bounded rejection"] as const;
+test("a queued old acquisition cannot start a worker after its retirement was confirmed", async () => {
+  const { root, revision } = await fixture();
+  const marker = join(root, "old-worker-pid");
+  const original = await revision(
+    "old",
+    `import { writeFileSync } from "node:fs";
+     writeFileSync(${JSON.stringify(marker)}, String(process.pid));
+     export default { next: () => ++calls };`,
+  );
+  const active = await loadBackendDefinition(root, original);
+  expect(await next(active)).toBe(1);
+  await (await active.acquire()).stop();
+  await rm(marker);
+  const replacement = await loadBackendDefinition(root, await revision("replacement"));
+  const reload = restartBackendWorker(root, original);
+  const oldAcquisition = active.acquire().catch((error: unknown) => error);
+  const adopted = next(replacement);
+  await reload;
+  expect(await adopted).toBe(1);
+  const stale = await oldAcquisition;
+  expect(stale).toMatchObject({ code: "backend_unavailable" });
+  expect(await waitForBackendStop(stale)).toBe(true);
+  const pid = Number(
+    await Bun.file(marker)
+      .text()
+      .catch(() => ""),
+  );
+  expect(pid === 0 || !isProcessAlive(pid)).toBe(true);
+});
+
 test.skipIf(process.platform === "win32").each(stopOutcomes)("pool close sees %s after replacement", async (mode) => {
   const { revision } = await fixture();
   const { entryPath } = await revision(
@@ -338,21 +368,22 @@ test.skipIf(process.platform === "win32")("retirement preserves failed cleanup d
   }));
   const starting = pool.acquire("same").catch((error: unknown) => error);
   let pid = 0;
-  for (let attempt = 0; attempt < 100 && !pid; attempt++) {
-    pid = Number(
-      await Bun.file(marker)
-        .text()
-        .catch(() => ""),
-    );
-    if (!pid) await Bun.sleep(10);
-  }
-  expect(pid).toBeGreaterThan(0);
   const nativeKill = process.kill.bind(process);
-  const holdCleanup = spyOn(process, "kill").mockImplementation((target, signal) => {
-    if (target === -pid && signal === "SIGKILL") return true;
-    return nativeKill(target, signal);
-  });
+  let holdCleanup: { mockRestore(): void } | undefined;
   try {
+    for (let attempt = 0; attempt < 100 && !pid; attempt++) {
+      pid = Number(
+        await Bun.file(marker)
+          .text()
+          .catch(() => ""),
+      );
+      if (!pid) await Bun.sleep(10);
+    }
+    expect(pid).toBeGreaterThan(0);
+    holdCleanup = spyOn(process, "kill").mockImplementation((target, signal) => {
+      if (target === -pid && signal === "SIGKILL") return true;
+      return nativeKill(target, signal);
+    });
     const forced = stopStarting!().catch((error: unknown) => error);
     const retirement = pool.retire("same").catch((error: unknown) => error);
     expect(await starting).toMatchObject({ code: "backend_unavailable" });
@@ -362,8 +393,8 @@ test.skipIf(process.platform === "win32")("retirement preserves failed cleanup d
     expect(await retirement).toBe(failure);
     expect(await pool.retire("same").catch((error: unknown) => error)).toBe(failure);
   } finally {
-    holdCleanup.mockRestore();
-    if (isProcessAlive(pid)) nativeKill(-pid, "SIGKILL");
-    await Promise.allSettled([starting, pool.close()]);
+    holdCleanup?.mockRestore();
+    if (pid && isProcessAlive(pid)) nativeKill(-pid, "SIGKILL");
+    await Promise.allSettled([stopStarting?.(), starting, pool.close()]);
   }
 });

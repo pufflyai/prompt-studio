@@ -136,7 +136,11 @@ const acquireMatching = async (source: Source, generation: Generation, revision:
   } = generation;
   const assertActive = () => {
     assertOpen(loadedIn);
-    if (!sameDefinition(source.active, generation) || source.active?.worker.key !== workerKey)
+    if (
+      generation.worker.retirement ||
+      !sameDefinition(source.active, generation) ||
+      source.active?.worker.key !== workerKey
+    )
       throw retired(generation);
   };
   assertActive();
