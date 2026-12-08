@@ -1,7 +1,7 @@
 import { isComposing } from "@ui-sdk/core";
 import { Input } from "@ui-sdk/react/input";
 import { Search, X } from "lucide-react";
-import { type FocusEventHandler, type RefObject, useRef } from "react";
+import { type FocusEventHandler, type KeyboardEventHandler, type RefObject, useRef } from "react";
 import { IconButton } from "./icon-button";
 
 export interface SearchFieldProps {
@@ -13,6 +13,7 @@ export interface SearchFieldProps {
   className?: string;
   inputRef?: RefObject<HTMLInputElement | null>;
   onBlur?: FocusEventHandler<HTMLElement>;
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
   onClose?: () => void;
   resultLabel?: string;
 }
@@ -26,6 +27,7 @@ export const SearchField = ({
   className,
   inputRef,
   onBlur,
+  onKeyDown,
   onClose,
   resultLabel,
 }: SearchFieldProps) => {
@@ -52,7 +54,14 @@ export const SearchField = ({
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         onKeyDown={(event) => {
-          if (event.key !== "Escape" || (!value && !onClose) || isComposing(event.nativeEvent)) return;
+          onKeyDown?.(event);
+          if (
+            event.defaultPrevented ||
+            event.key !== "Escape" ||
+            (!value && !onClose) ||
+            isComposing(event.nativeEvent)
+          )
+            return;
           event.preventDefault();
           event.stopPropagation();
           clear();

@@ -42,13 +42,3 @@ export const WorkspaceBar = () => {
     </div>
   );
 };
-export const SampleSessionControls = () => {
-  const [agent, setAgent] = useState("Codex");
-  const [mode, setMode] = useState("Review");
-  return (
-    <>
-      <SessionChoice label="Agent" outlined value={agent} options={["Codex", "Claude"]} onChange={setAgent} />
-      <SessionChoice label="Mode" value={mode} options={["Review", "Implement", "Plan"]} onChange={setMode} />
-    </>
-  );
-};

@@ -1,7 +1,7 @@
 /** @jsxImportSource @emotion/react */
 import { css } from "@emotion/react";
 import { Button } from "@ui-sdk/react/button";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Panel } from "./panel";
 import { WorkbenchScroll } from "./surfaces";
@@ -44,12 +44,10 @@ const viewport = css({
 
 interface Props {
   label: string;
-  searchLabel: string;
   backLabel: string;
   detailLabel: string;
   returnTo: string;
   detailOpen: boolean;
-  onSearch: () => void;
   onBack: () => void;
   header?: ReactNode;
   primary: ReactNode;
@@ -59,12 +57,10 @@ interface Props {
 
 export const WorkbenchNavigation = ({
   label,
-  searchLabel,
   backLabel,
   detailLabel,
   returnTo,
   detailOpen,
-  onSearch,
   onBack,
   header,
   primary,
@@ -104,10 +100,6 @@ export const WorkbenchNavigation = ({
             marginBlockEnd: "var(--pstdio-space-md)",
           }}
         >
-          <Button data-navigation-command="" data-variant="ghost" onClick={onSearch}>
-            <Search aria-hidden="true" />
-            {searchLabel}
-          </Button>
           {header}
         </header>
         <div css={viewport} data-navigation-section="middle" data-subnavigation={detailOpen ? "active" : undefined}>

@@ -11,6 +11,7 @@ import { WorkbenchBody } from "@pstdio/ui-core/workbench";
 import { Folder, Monitor } from "lucide-react";
 import { useState } from "react";
 import { fixtureFiles } from "../chat-transcript";
+import { SampleModelControls } from "../model-controls";
 
 export const reviewMessages = (now: number): ChatMessage[] => [
   { kind: "user", createdAt: now - 240_000, text: "Which pieces are part of the dashboard release?" },
@@ -61,19 +62,6 @@ const WorkspaceControls = () => {
   );
 };
 
-const ModelControls = () => {
-  const [model, setModel] = useState("GPT-6.2-Sol");
-  const [mode, setMode] = useState("Standard");
-  const [effort, setEffort] = useState("High");
-  return (
-    <>
-      <SessionChoice label="Model" value={model} options={["GPT-6.2-Sol", "GPT-6.2-Astra"]} onChange={setModel} />
-      <SessionChoice label="Mode" value={mode} options={["Standard", "Plan"]} onChange={setMode} />
-      <SessionChoice label="Reasoning effort" value={effort} options={["Medium", "High"]} onChange={setEffort} />
-    </>
-  );
-};
-
 interface ProjectChatProps {
   messages: ChatMessage[];
   draft: string;
@@ -94,7 +82,7 @@ export const ProjectChat = (props: ProjectChatProps) => {
           availableFiles={fixtureFiles}
           onDraftChange={onDraftChange}
           workspaceControls={<WorkspaceControls />}
-          sessionControls={<ModelControls />}
+          sessionControls={<SampleModelControls />}
           allowLocalFiles
           onSend={(text, attachments, uploads) => onSend(text, [...attachments, ...uploads.map((file) => file.name)])}
         />

@@ -10,7 +10,7 @@ import {
 import { useRef, useState } from "react";
 import { ProjectChat, reviewMessages } from "./project-chat";
 import { ProjectHeader } from "./project-header";
-import { ProjectNavigation } from "./project-navigation";
+import { ProjectNavigation, type ProjectSection } from "./project-navigation";
 import { useWorkspaceTabs } from "./use-workspace-tabs";
 import { ResourceTree, type WorkbenchBrowser, WorkbenchBrowsers, WorkbenchStatus } from "./workbench-chrome";
 import { ActivityView, NoteView, OutputView } from "./workbench-content";
@@ -29,6 +29,10 @@ import { WorkspaceMain } from "./workspace-main";
 import type { WorkspaceTab } from "./workspace-page";
 
 const checkOutput = ["UI Core validation", "✓ Components build", "✓ Theme tokens resolve", "✓ Keyboard navigation"];
+const mainPages = new Set(["home", "settings", "workspace", "files", "extensions"]);
+const projectSection = (active: string | null): ProjectSection =>
+  active && mainPages.has(active) ? (active as ProjectSection) : "resources";
+
 const nextSteps = "Open the release checklist to track review steps. You can move it beside the conversation.";
 
 const continueReview = (messages: NonNullable<Resource["messages"]>, text: string, files: string[]) =>
@@ -170,8 +174,7 @@ export const WorkbenchExample = ({
     update(resource.id, { draft: "", messages: continueReview(resource.messages ?? [], text, files) });
 
   const active = layout.panes.main.active;
-  const section =
-    active === "home" || active === "settings" || active === "workspace" || active === "files" ? active : "resources";
+  const section = projectSection(active);
 
   return (
     <WorkbenchViews>
@@ -241,6 +244,7 @@ export const WorkbenchExample = ({
                 onFiles={() => open("files", "main")}
                 onWorkspace={() => open("workspace", "main")}
                 onSettings={() => open("settings", "main")}
+                onExtensions={() => open("extensions", "main")}
                 onBrowse={openBrowser}
                 onHelp={() => setBrowser({ kind: "help" })}
               >

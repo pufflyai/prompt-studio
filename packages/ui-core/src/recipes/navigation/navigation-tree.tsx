@@ -119,8 +119,8 @@ const useLevel = (items: readonly NavigationItem[], reorderable: boolean, option
   useTreeFlow(
     items.map(({ value }) => value),
     (value) => items.find((item) => item.value === value)?.label ?? value,
-    reorderable,
-    options,
+    reorderable || Boolean(options.resolveDropItem),
+    { ...options, reorderSiblings: reorderable },
   );
 
 const hasItem = (items: readonly NavigationItem[], value: string): boolean =>

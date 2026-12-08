@@ -1,5 +1,7 @@
 import type { MonacoThemeData, ThemeMode } from "@pstdio/ui-core/theme";
+import { relocateFilePath } from "@pstdio/ui-core/workbench";
 import { type ComponentProps, useState } from "react";
+import { ProjectExtensions, useProjectExtensions } from "./project-extensions";
 import { ProjectHome } from "./project-home";
 import type { ProjectSection } from "./project-navigation";
 import { ProjectSettings } from "./project-settings";
@@ -46,6 +48,7 @@ export const WorkspaceMain = (props: WorkspaceMainProps) => {
   const [selectedFile, setSelectedFile] = useState("notes/release-notes.md");
   const [selectedChange, setSelectedChange] = useState("notes/release-notes.md");
   const files = useWorkspaceFiles(resources, onEditResource);
+  const extensions = useProjectExtensions();
 
   switch (section) {
     case "home":
@@ -58,6 +61,8 @@ export const WorkspaceMain = (props: WorkspaceMainProps) => {
           onBuild={onBuild}
         />
       );
+    case "extensions":
+      return <ProjectExtensions history={history} list={extensions} />;
     case "settings":
       return <ProjectSettings {...history} {...settings} />;
     case "files":
@@ -76,9 +81,9 @@ export const WorkspaceMain = (props: WorkspaceMainProps) => {
           onSelectChange={setSelectedChange}
           onEditFile={files.onEdit}
           onMoveFile={(path, destination) => {
-            if (!files.onMove(path, destination)) return;
-            if (selectedFile === path) setSelectedFile(destination);
-            if (selectedChange === path) setSelectedChange(destination);
+            files.onMove(path, destination);
+            setSelectedFile((current) => relocateFilePath(current, path, destination));
+            setSelectedChange((current) => relocateFilePath(current, path, destination));
           }}
         />
       );

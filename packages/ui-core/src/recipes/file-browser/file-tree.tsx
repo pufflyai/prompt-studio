@@ -16,6 +16,7 @@ import { EmptyState } from "../../components/feedback";
 import { SearchField } from "../../components/search-field";
 
 import { WorkbenchScroll, WorkbenchToolbar } from "../workbench/surfaces";
+import { ancestorDirectories, fileName, isWithinPath, relocateFilePath } from "./file-path";
 import { MovableFileTree } from "./movable-file-tree";
 
 const columns = css({
@@ -94,9 +95,20 @@ interface FileBrowserTreeProps {
   fileStatus?: (path: string) => ReactNode;
 }
 
-const fileName = (path: string) => path.split("/").at(-1) ?? path;
+const names = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+const sortedTree = (items: readonly TreeItemData[]): TreeItemData[] =>
+  [...items]
+    .sort((a, b) => names.compare(a.label, b.label) || a.label.localeCompare(b.label))
+    .map((item) => (item.children ? { ...item, children: sortedTree(item.children) } : item));
 const folders = (items: readonly TreeItemData[]): string[] =>
   items.flatMap((item) => (item.children ? [item.value, ...folders(item.children)] : []));
+
+const expansionAfterMove = (expanded: readonly string[], source: string, destination: string) => [
+  ...new Set([
+    ...expanded.map((path) => relocateFilePath(path, source, destination)),
+    ...ancestorDirectories(destination),
+  ]),
+];
 
 export const FileBrowserTree = (props: FileBrowserTreeProps) => {
   const {
@@ -120,15 +132,23 @@ export const FileBrowserTree = (props: FileBrowserTreeProps) => {
   const focusSearchAfter = useRef<string>(null);
   useLayoutEffect(() => {
     const destination = focusSearchAfter.current;
-    if (!destination || !paths.includes(destination)) return;
+    if (
+      !destination ||
+      (!paths.includes(destination) &&
+        !directories.includes(destination) &&
+        !paths.some((path) => path.startsWith(`${destination}/`)))
+    )
+      return;
     focusSearchAfter.current = null;
     search.current?.focus({ preventScroll: true });
-  }, [paths]);
+  }, [paths, directories]);
   const matches = paths.filter((path) => path.toLowerCase().includes(normalizedQuery));
   const matchingDirectories = directoryEntries.filter((path) => path.toLowerCase().includes(normalizedQuery));
-  const items = flat
-    ? matches.map((path) => ({ value: path, label: fileName(path) }))
-    : treeFromPaths([...matches, ...matchingDirectories]);
+  const items = sortedTree(
+    flat
+      ? matches.map((path) => ({ value: path, label: fileName(path) }))
+      : treeFromPaths([...matches, ...matchingDirectories]),
+  );
   const matchingFolders = searchExpansion?.query === normalizedQuery ? searchExpansion.folders : folders(items);
   const visibleFolders = normalizedQuery ? matchingFolders : expanded;
   const changeExpansion = (next: string[]) => {
@@ -173,7 +193,8 @@ export const FileBrowserTree = (props: FileBrowserTreeProps) => {
         {onMove && !flat && items.length > 0 && (
           <MovableFileTree
             paths={paths}
-            directoryEntries={directoryEntries}
+            directories={directories}
+            fileStatus={fileStatus}
             items={items}
             label={label}
             selected={selected}
@@ -181,8 +202,19 @@ export const FileBrowserTree = (props: FileBrowserTreeProps) => {
             onExpandedChange={changeExpansion}
             onSelect={onSelect}
             onMove={(source, destination) => {
-              if (normalizedQuery && !destination.toLowerCase().includes(normalizedQuery)) {
-                focusSearchAfter.current = destination;
+              setExpanded((current) => expansionAfterMove(current, source, destination));
+              if (normalizedQuery) {
+                setSearchExpansion({
+                  query: normalizedQuery,
+                  folders: expansionAfterMove(visibleFolders, source, destination),
+                });
+                const visible = [
+                  destination,
+                  ...[...matches, ...matchingDirectories]
+                    .filter((path) => isWithinPath(path, source))
+                    .map((path) => relocateFilePath(path, source, destination)),
+                ].some((path) => path.toLowerCase().includes(normalizedQuery));
+                if (!visible) focusSearchAfter.current = destination;
               }
               onMove(source, destination);
             }}

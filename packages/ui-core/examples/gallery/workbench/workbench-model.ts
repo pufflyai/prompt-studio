@@ -4,7 +4,7 @@ export const paneLabels = { main: "Main", side: "Side", bottom: "Bottom" } as co
 export type Pane = keyof typeof paneLabels;
 export type OptionalPane = Exclude<Pane, "main">;
 
-const workspacePages = new Set(["home", "settings", "files", "workspace"]);
+const workspacePages = new Set(["home", "settings", "files", "workspace", "extensions"]);
 
 export type ResourceKind = "note" | "session" | "activity" | "output";
 export interface Resource {

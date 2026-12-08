@@ -3,6 +3,19 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useR
 
 const itemSelector = "[data-navigation-item]";
 const rowFor = (item: HTMLElement) => item.querySelector<HTMLElement>(':scope > [data-slot="tree-label"]') ?? item;
+const previewRow = (row: HTMLElement, origin: { x: number; y: number }) => {
+  const preview = bindDragPreview(row, origin);
+  const style = getComputedStyle(row);
+  Object.assign(preview.el.style, {
+    display: style.display,
+    alignItems: style.alignItems,
+    gap: style.gap,
+    backgroundColor: style.getPropertyValue("--pstdio-panel-background").trim() || style.backgroundColor,
+    boxShadow: `0 0 0 1px ${style.getPropertyValue("--pstdio-border-subtle").trim() || style.color}`,
+  });
+  return preview;
+};
+
 const keyOf = (item: HTMLElement) => item.dataset.navigationItem ?? "";
 const shift = (item: HTMLElement, axis: "x" | "y") =>
   Number.parseFloat(getComputedStyle(item).translate.split(" ")[axis === "x" ? 0 : 1]) || 0;
@@ -40,6 +53,7 @@ interface TreeDrop {
 export interface TreeFlowOptions {
   onReorder?: (order: readonly string[]) => void;
   axis?: "x" | "y";
+  reorderSiblings?: boolean;
   /** Resolve the target from current geometry. Only commit may change the tree. */
   resolveDropItem?: (value: string, point: { x: number; y: number }) => TreeDrop | undefined;
 }
@@ -48,7 +62,7 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
   items: readonly string[],
   label: (id: string) => string,
   enabled: boolean,
-  { onReorder, resolveDropItem, axis = "y" }: TreeFlowOptions = {},
+  { onReorder, resolveDropItem, axis = "y", reorderSiblings = true }: TreeFlowOptions = {},
 ) => {
   const [saved, setSaved] = useState(items);
   const [draft, setDraft] = useState<Draft>();
@@ -59,7 +73,7 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
   const snapshot = useRef<Map<HTMLElement, number>>(null);
   const animations = useRef(new Map<HTMLElement, Animation>());
   const known = new Set(items);
-  const lastOrder = draft?.order ?? (onReorder ? items : saved);
+  const lastOrder = draft?.order ?? (onReorder || !reorderSiblings ? items : saved);
   const previous = new Set(lastOrder);
   const order = [...lastOrder.filter((id) => known.has(id)), ...items.filter((id) => !previous.has(id))];
 
@@ -126,7 +140,7 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
       "data-navigation-dragging": draft?.key === key || undefined,
       onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => {
         const [backward, forward] = axis === "x" ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
-        if (!event.altKey || (event.key !== backward && event.key !== forward)) return;
+        if (!reorderSiblings || !event.altKey || (event.key !== backward && event.key !== forward)) return;
         if ((event.target as Element).closest(itemSelector) !== event.currentTarget || draft) return;
         event.preventDefault();
         event.stopPropagation();
@@ -177,7 +191,7 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
           threshold: 6,
           cancelOnEscape: true,
           onStart: () => {
-            preview = bindDragPreview(row, origin);
+            preview = previewRow(row, origin);
             if (resolveDropItem) document.addEventListener("scroll", refreshDropAfterScroll, true);
             setDraft({ key, order });
           },
@@ -186,7 +200,7 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
             lastPoint = { x, y };
             const drop = resolveDropItem?.(key, lastPoint);
             mark(drop);
-            if (!inside(x, y) || drop) return;
+            if (!reorderSiblings || !inside(x, y) || drop) return;
             const point = axis === "x" ? x : y;
             const progression = direction(host, axis);
             const nodes = nodeList(host, order);

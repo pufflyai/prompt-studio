@@ -1,3 +1,4 @@
+import { relocateFilePath } from "@pstdio/ui-core/workbench";
 import { useState } from "react";
 import { initialResources, type Resource } from "./workbench-model";
 
@@ -10,6 +11,7 @@ interface FileFixture {
 
 const handoff = initialResources.find(({ id }) => id === "handoff")?.text;
 const readme = "# Prompt Studio\n\nSee notes/release-notes.md for the current release.";
+const directories = ["notes", "notes/archive", "src"];
 const files: FileFixture[] = [
   { path: "README.md", baseline: readme, text: readme },
   { path: "notes/release-notes.md", resourceId: "release", baseline: "# UI Core release\n\nDraft release notes." },
@@ -32,7 +34,7 @@ export const useWorkspaceFiles = (
   const currentPath = (path: string) => locations[path] ?? path;
   const fixtureFor = (path: string) => files.find((file) => currentPath(file.path) === path);
   return {
-    directories: ["notes", "src"],
+    directories: directories.map(currentPath),
     entries: files.map(({ path, baseline, resourceId, text }) => ({
       id: path,
       path: currentPath(path),
@@ -47,10 +49,12 @@ export const useWorkspaceFiles = (
       else setDrafts((current) => ({ ...current, [fixture.path]: text }));
     },
     onMove: (path: string, destination: string) => {
-      const fixture = fixtureFor(path);
-      if (!fixture || fixtureFor(destination)) return false;
-      setLocations((current) => ({ ...current, [fixture.path]: destination }));
-      return true;
+      const entries = [...directories, ...files.map((file) => file.path)];
+      setLocations((current) =>
+        Object.fromEntries(
+          entries.map((original) => [original, relocateFilePath(current[original] ?? original, path, destination)]),
+        ),
+      );
     },
   };
 };

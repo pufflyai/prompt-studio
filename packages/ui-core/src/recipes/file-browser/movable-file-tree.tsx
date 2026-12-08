@@ -1,40 +1,26 @@
 /** @jsxImportSource @emotion/react */
 import type { TreeItemData } from "@ui-sdk/react/tree";
 import { FileText, Folder, FolderInput } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { type NavigationItem, NavigationTree } from "../navigation/navigation-tree";
+import { ancestorDirectories, fileName, isWithinPath, parentDirectory } from "./file-path";
 
-const directoryOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
-
-const ancestorFolders = (path: string) => {
-  const ancestry = [];
-  for (let folder = directoryOf(path); folder; folder = directoryOf(folder)) ancestry.push(folder);
-  return ancestry;
-};
-
-export interface MovableFileTreeProps {
+interface MovableFileTreeProps {
   items: readonly TreeItemData[];
   paths: readonly string[];
-  directoryEntries: readonly string[];
+  directories: readonly string[];
   label: string;
   selected: string | null;
   expanded: string[];
   onExpandedChange: (expanded: string[]) => void;
   onSelect: (path: string) => void;
   onMove: (path: string, destination: string) => void;
+  fileStatus?: (path: string) => ReactNode;
 }
-
-const directoryPaths = (paths: readonly string[]) => {
-  const directories = new Set<string>();
-  for (const path of paths) {
-    for (const folder of ancestorFolders(path)) directories.add(folder);
-  }
-  return directories;
-};
 
 export const MovableFileTree = ({
   paths,
-  directoryEntries,
+  directories,
   items,
   label,
   selected,
@@ -42,70 +28,78 @@ export const MovableFileTree = ({
   onExpandedChange,
   onSelect,
   onMove,
+  fileStatus,
 }: MovableFileTreeProps) => {
   const root = useRef<HTMLDivElement>(null);
   const focusPath = useRef<string>(null);
-  const folders = directoryPaths([...paths, ...directoryEntries]);
-  const destinationPath = (path: string, folder: string) => [folder, path.split("/").at(-1)].filter(Boolean).join("/");
-  const canMove = (source: string, destination: string) =>
-    paths.includes(source) && !paths.includes(destination) && !folders.has(destination);
+  const files = new Set(paths);
+  const folders = new Set([...directories, ...[...paths, ...directories].flatMap(ancestorDirectories)]);
+  const destinationFor = (path: string, folder: string) => {
+    const destination = [folder, fileName(path)].filter(Boolean).join("/");
+    if (folder && isWithinPath(folder, path)) return;
+    if (!files.has(path) && !folders.has(path)) return;
+    if (files.has(destination) || folders.has(destination)) return;
+    return destination;
+  };
 
   useLayoutEffect(() => {
     const path = focusPath.current;
-    if (!path || !paths.includes(path)) return;
-    focusPath.current = null;
-    root.current
-      ?.querySelector<HTMLElement>(`[data-navigation-value="${CSS.escape(path)}"]`)
-      ?.focus({ preventScroll: true });
-  }, [paths]);
+    if (!path) return;
+    const target = root.current?.querySelector<HTMLElement>(`[data-navigation-value="${CSS.escape(path)}"]`);
+    if (target) {
+      focusPath.current = null;
+      target.focus({ preventScroll: true });
+    }
+  });
 
   const move = (path: string, destination: string) => {
     focusPath.current = destination;
-    const collapsed = ancestorFolders(destination).filter((folder) => !expanded.includes(folder));
-    if (collapsed.length) onExpandedChange([...expanded, ...collapsed]);
     onMove(path, destination);
   };
   const dragTarget = (path: string, { x, y }: { x: number; y: number }) => {
-    const hit = root.current?.ownerDocument.elementFromPoint(x, y);
-    if (!hit || !root.current?.contains(hit)) return;
-    const row = hit.closest<HTMLElement>("[data-navigation-value]");
-    const id = row?.dataset.navigationValue;
-    const target = row ?? root.current.querySelector<HTMLElement>("[role=tree]");
-    const intoFolder = id && folders.has(id);
-    const folder = intoFolder ? id : directoryOf(id ?? "");
-    const destination = destinationPath(path, folder);
-    if (!target || !canMove(path, destination)) return;
-    const bounds = row?.querySelector(':scope > [data-slot="tree-label"]')?.getBoundingClientRect();
-    const edge = bounds && y < bounds.top + bounds.height / 2 ? "before" : "after";
-    const placement = intoFolder ? "inside" : edge;
-    return {
-      target,
-      placement: row ? placement : "end",
-      commit: () => move(path, destination),
-    } as const;
+    const host = root.current;
+    const hit = host?.ownerDocument.elementFromPoint(x, y);
+    if (!hit || !host?.contains(hit)) return;
+    const id = hit.closest<HTMLElement>("[data-navigation-value]")?.dataset.navigationValue;
+    const folder = id && folders.has(id) ? id : parentDirectory(id ?? "");
+    const destination = destinationFor(path, folder);
+    if (!destination) return;
+    const target = folder
+      ? host.querySelector<HTMLElement>(`[data-navigation-value="${CSS.escape(folder)}"]`)
+      : host.querySelector<HTMLElement>('[role="tree"]');
+    if (!target) return;
+    return { target, placement: "inside" as const, commit: () => move(path, destination) };
   };
 
   const navigationItem = (node: TreeItemData): NavigationItem => ({
     value: node.value,
     label: node.label,
     icon: node.children ? <Folder aria-hidden="true" /> : <FileText aria-hidden="true" />,
+    trailing: node.children ? undefined : fileStatus?.(node.value),
     children: node.children?.map(navigationItem),
-    actions: node.children
-      ? undefined
-      : ["", ...folders].flatMap((folder) => {
-          const destination = destinationPath(node.value, folder);
-          if (!canMove(node.value, destination)) return [];
-          return [
+    actions: ["", ...[...folders].sort()].flatMap((folder) => {
+      const destination = destinationFor(node.value, folder);
+      return destination
+        ? [
             {
               label: folder ? `Move to folder ${folder}` : "Move to Files root",
               icon: FolderInput,
               run: () => move(node.value, destination),
             },
-          ];
-        }),
+          ]
+        : [];
+    }),
   });
   return (
-    <div ref={root} css={{ blockSize: "100%" }}>
+    <div
+      ref={root}
+      css={{
+        blockSize: "100%",
+        '& > [role="tree"][data-navigation-drop="inside"]': {
+          boxShadow: "inset 0 0 0 var(--pstdio-focus-width) var(--pstdio-drop)",
+        },
+      }}
+    >
       <NavigationTree
         label={label}
         items={items.map(navigationItem)}
@@ -113,10 +107,9 @@ export const MovableFileTree = ({
         expanded={expanded}
         onExpandedChange={onExpandedChange}
         onSelect={(path) => {
-          if (paths.includes(path)) onSelect(path);
+          if (files.has(path)) onSelect(path);
         }}
         resolveDropItem={dragTarget}
-        reorderable
         flat
       />
     </div>

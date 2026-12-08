@@ -2,8 +2,9 @@
 
 import { ChatComposer, type ChatMessage, ChatMessageList, ChatRequest } from "@pstdio/ui-core/components";
 import { useEffect, useState } from "react";
-import { SampleSessionControls, WorkspaceBar } from "./chat-session-controls";
+import { WorkspaceBar } from "./chat-session-controls";
 import { conversation, fixtureFiles } from "./chat-transcript";
+import { SampleModelControls } from "./model-controls";
 
 interface PreviewPrompt {
   kind: "user";
@@ -102,7 +103,7 @@ export const Chat = ({ longHistory = false }: { longHistory?: boolean }) => {
           onDraftChange={setDraft}
           initialFiles={[fixtureFiles[0]]}
           availableFiles={fixtureFiles}
-          sessionControls={<SampleSessionControls />}
+          sessionControls={<SampleModelControls />}
           workspaceControls={<WorkspaceBar />}
           pending={pending}
           allowLocalFiles

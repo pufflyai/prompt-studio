@@ -129,7 +129,7 @@ test("Prompt Dark and Prompt Light apply the secondary panel surface and share t
     await shell.getByRole("menuitem", { name: `Prompt ${mode}`, exact: true }).click();
     await expect(surface).toHaveCSS("color-scheme", mode.toLowerCase());
     await expect(side).not.toHaveCSS("background-color", await main.evaluate(color));
-    await app.getByRole("button", { name: "Search", exact: true }).click();
+    await app.getByRole("treeitem", { name: "Search", exact: true }).click();
     const browser = frame.getByRole("dialog", { name: "Browse resources" });
     await expect(browser).toHaveCSS(
       "border-top-color",
@@ -139,10 +139,11 @@ test("Prompt Dark and Prompt Light apply the secondary panel surface and share t
   }
 });
 
-test("the navigation search uses the same row geometry as a project destination", async ({ page }) => {
+test("Search keeps its row styling and drag preview as it moves between sections", async ({ page }) => {
   const frame = await openCanvasPreview(page, workbench);
   const nav = frame.getByRole("navigation", { name: "Project navigation" });
-  const search = nav.getByRole("button", { name: "Search", exact: true });
+  const searchItem = nav.getByRole("treeitem", { name: "Search", exact: true });
+  const search = searchItem.locator('[data-slot="tree-label"]');
   const files = nav.getByRole("treeitem", { name: "Files", exact: true }).locator('[data-slot="tree-label"]');
   for (const property of ["height", "font-size", "padding-inline-start", "padding-inline-end", "color"]) {
     await expect(search).toHaveCSS(
@@ -150,6 +151,26 @@ test("the navigation search uses the same row geometry as a project destination"
       await files.evaluate((node, property) => getComputedStyle(node).getPropertyValue(property), property),
     );
   }
+  const header = nav.getByRole("tree", { name: "Project shortcuts" });
+  const pages = nav.getByRole("tree", { name: "Project pages" });
+  const home = header.getByRole("treeitem", { name: "Home", exact: true }).locator('[data-slot="tree-label"]');
+  const transfer = async (target: typeof home) => {
+    const source = (await search.boundingBox())!;
+    const destination = (await target.boundingBox())!;
+    await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(destination.x + destination.width / 2, destination.y + destination.height / 2, { steps: 10 });
+    const preview = frame.locator("[data-drag-preview]");
+    await expect(preview).toBeVisible();
+    await expect(preview).toHaveText("Search");
+    await page.mouse.up();
+  };
+  await transfer(files);
+  await expect(pages.getByRole("treeitem", { name: "Search", exact: true })).toBeVisible();
+  await transfer(home);
+  await expect(header.getByRole("treeitem", { name: "Search", exact: true })).toBeVisible();
+  await searchItem.click();
+  await expect(frame.getByRole("dialog", { name: "Browse resources" })).toBeVisible();
 });
 
 test("Files can be moved into a folder with the pointer and back with a keyboard menu", async ({ page }) => {

@@ -376,7 +376,7 @@ test("Boombox keeps its selected track when the Canvas theme changes", async ({ 
 test("Default workspace opens its Side panel from the bubble, snaps, moves freely and reattaches", async ({ page }) => {
   const frame = await openWorkbenchNotes(page);
   const navigation = frame.getByRole("navigation", { name: "Project navigation" });
-  await expect(navigation.getByRole("button", { name: "Search", exact: true })).toBeVisible();
+  await expect(navigation.getByRole("treeitem", { name: "Search", exact: true })).toBeVisible();
   const header = frame.locator('[data-workbench-pane="main"] > [data-panel-handle]');
   await expect(header.getByRole("button", { name: "Browse resources" })).toHaveCount(0);
   await expect(header.getByRole("button", { name: "Add panel" })).toHaveCount(0);

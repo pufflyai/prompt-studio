@@ -6,6 +6,7 @@ export {
 } from "./recipes/file-browser/diff-browser";
 export { FileEditor } from "./recipes/file-browser/file-editor";
 export type { FileBrowserEntry } from "./recipes/file-browser/file-entry";
+export { relocateFilePath } from "./recipes/file-browser/file-path";
 export { FileBrowserLayout, FileBrowserTree } from "./recipes/file-browser/file-tree";
 export { type WorkbenchAction, WorkbenchActionBar } from "./recipes/workbench/action-bar";
 export { WorkbenchDialog } from "./recipes/workbench/dialog";

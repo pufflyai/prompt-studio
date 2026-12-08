@@ -11,6 +11,8 @@ import {
   MessageSquare,
   NotebookPen,
   PanelsTopLeft,
+  Puzzle,
+  Search,
   Settings,
   Ungroup,
 } from "lucide-react";
@@ -26,6 +28,8 @@ import {
 } from "./navigation-layout";
 
 const pages: Record<string, NavigationItem> = {
+  search: { value: "search", label: "Search", icon: <Search aria-hidden="true" /> },
+  extensions: { value: "extensions", label: "Extensions", icon: <Puzzle aria-hidden="true" /> },
   home: { value: "home", label: "Home", icon: <Home aria-hidden="true" /> },
   notes: { value: "notes", label: "Notes", icon: <NotebookPen aria-hidden="true" /> },
   sessions: { value: "sessions", label: "Sessions", icon: <MessageSquare aria-hidden="true" /> },
@@ -36,7 +40,11 @@ const pages: Record<string, NavigationItem> = {
 };
 
 const initial: NavigationLayout = {
-  sections: { header: ["home"], middle: ["notes", "sessions", "files", "workspace"], footer: ["help", "settings"] },
+  sections: {
+    header: ["search", "home"],
+    middle: ["notes", "sessions", "files", "workspace"],
+    footer: ["extensions", "help", "settings"],
+  },
   groups: {},
 };
 const labels = { header: "Project shortcuts", middle: "Project pages", footer: "Project tools" };
@@ -54,7 +62,7 @@ const navigationTarget = (x: number, y: number) => {
   return row ? { band, anchor: target?.dataset.navigationValue, relative, row } : undefined;
 };
 
-export type ProjectSection = "home" | "resources" | "files" | "workspace" | "settings";
+export type ProjectSection = "home" | "resources" | "files" | "workspace" | "settings" | "extensions";
 interface ProjectNavigationProps {
   section: ProjectSection;
   standaloneResource: string | null;
@@ -63,14 +71,26 @@ interface ProjectNavigationProps {
   onFiles: () => void;
   onWorkspace: () => void;
   onSettings: () => void;
+  onExtensions: () => void;
   onBrowse: () => void;
   onHelp: () => void;
   children: ReactNode;
 }
 
 export const ProjectNavigation = (props: ProjectNavigationProps) => {
-  const { section, standaloneResource, onHome, onChat, onFiles, onWorkspace, onSettings, onBrowse, onHelp, children } =
-    props;
+  const {
+    section,
+    standaloneResource,
+    onHome,
+    onChat,
+    onFiles,
+    onWorkspace,
+    onSettings,
+    onExtensions,
+    onBrowse,
+    onHelp,
+    children,
+  } = props;
   const [navigation, setNavigation] = useState<{ resource: string | null; open?: boolean }>({
     resource: standaloneResource,
   });
@@ -84,6 +104,8 @@ export const ProjectNavigation = (props: ProjectNavigationProps) => {
     open();
   };
   const actions: Record<string, () => void> = {
+    search: onBrowse,
+    extensions: () => openPage(onExtensions),
     home: () => openPage(onHome),
     notes: () => setDetailOpen(true),
     sessions: onChat,
@@ -240,7 +262,7 @@ export const ProjectNavigation = (props: ProjectNavigationProps) => {
       }}
       onSelect={(key) => actions[key]?.()}
       onReorder={(order, parent) => setLayout((current) => updateOrder(current, { section: band, parent }, order))}
-      resolveDropItem={resolveDropItem}
+      resolveDropItem={grouping ? undefined : resolveDropItem}
       reorderable={!grouping}
       flat
     />
@@ -249,12 +271,10 @@ export const ProjectNavigation = (props: ProjectNavigationProps) => {
   return (
     <WorkbenchNavigation
       label="Project navigation"
-      searchLabel="Search"
       backLabel="Back to project"
       detailLabel="Resources navigation"
       returnTo="notes"
       detailOpen={detailOpen}
-      onSearch={onBrowse}
       onBack={() => setDetailOpen(false)}
       header={tree("header")}
       primary={tree("middle")}
