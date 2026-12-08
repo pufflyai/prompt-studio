@@ -4,6 +4,8 @@ import { workspaceEvents } from "pstdio-api-contracts/extension-kernel";
 import type { AppBindings } from "../../../types";
 import { upgradeProjectExtensionHandler, upgradeProjectExtensionRoute } from "./upgrade-project-extension";
 
+const legacyGitRef = `https://github.com/pufflyai/prompt-studio@${"0".repeat(40)}#extensions/notes`;
+
 const requestUpgrade = async (input: {
   before?: "skills" | "hook" | "missing";
   enabledAfter?: boolean;
@@ -13,6 +15,7 @@ const requestUpgrade = async (input: {
   replacedDuringUpgrade?: boolean;
   sourceKind?: "git" | "registry" | "local_path";
   sourceRef?: string;
+  incompatibleSource?: boolean;
   workspaceGate?: Promise<void>;
   staleRuntime?: boolean;
   retryActivation?: boolean;
@@ -39,7 +42,7 @@ const requestUpgrade = async (input: {
     source_ref: input.sourceRef ?? null,
     source_hash: "hash",
     status: "loaded",
-    manifest_json: {},
+    manifest_json: input.incompatibleSource ? { enginesPstdio: "^0.0.9" } : {},
     last_loaded_at: null,
     last_error_json: null,
   };
@@ -238,7 +241,8 @@ test("still applies an upgrade when discovery only filled the installed source's
     await requestUpgrade({
       previousHashWasMissing: true,
       sourceKind: "git",
-      sourceRef: `https://github.com/pufflyai/prompt-studio@${"0".repeat(40)}#extensions/notes`,
+      sourceRef: legacyGitRef,
+      incompatibleSource: true,
     }),
   ).toBe(0);
 });
@@ -246,6 +250,17 @@ test("still applies an upgrade when discovery only filled the installed source's
 test("can reconcile an interrupted workspace upgrade of an older local installation with no hash", async () => {
   expect(
     await requestUpgrade({ alreadyRegistered: true, previousHashWasMissing: true, sourceKind: "local_path" }),
+  ).toBe(2);
+});
+
+test("can reconcile an interrupted compatible Git upgrade that kept the previous ref", async () => {
+  expect(
+    await requestUpgrade({
+      alreadyRegistered: true,
+      previousHashWasMissing: true,
+      sourceKind: "git",
+      sourceRef: legacyGitRef,
+    }),
   ).toBe(2);
 });
 
