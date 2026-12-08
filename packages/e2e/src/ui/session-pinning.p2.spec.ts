@@ -26,12 +26,17 @@ test("dragging into Pinned saves sessions across reloads", async ({ page, reques
   const drag = async (source: string, target: string) => {
     const from = (await row(source).boundingBox())!;
     const to = (await row(target).boundingBox())!;
-    const moved = page.waitForResponse("**/pstdio.session-browser.view.list.tree.onMove/execute");
+    const targetRow = nav
+      .locator('[data-tree-list-row="node"]')
+      .filter({ has: page.getByRole("option", { name: target, exact: true }) });
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
-    await page.mouse.up();
-    const response = await moved;
+    await expect(targetRow.locator("[data-tree-list-drop-indicator]")).toBeVisible();
+    const [response] = await Promise.all([
+      page.waitForResponse("**/pstdio.session-browser.view.list.tree.onMove/execute"),
+      page.mouse.up(),
+    ]);
     expect(response.ok()).toBe(true);
     expect(response.request().postDataJSON().params).toMatchObject({
       source: { label: source },
