@@ -109,6 +109,7 @@ test("chat measures against a live follow lock after stopping and returning near
   const stop = preview.getByRole("button", { name: "Stop following", exact: true });
   await batch.click();
   await expect(preview.getByText(/^Step 30\./)).toBeInViewport();
+  const narrowHeight = await viewport.evaluate((element) => element.clientHeight);
   await stop.click();
   await preview.getByRole("button", { name: "Follow latest", exact: true }).click();
   await resize.click();
@@ -132,8 +133,15 @@ test("chat measures against a live follow lock after stopping and returning near
   await batch.click();
   await expect(preview.getByRole("status").filter({ hasText: /^Responses:/ })).toHaveText("Responses: 58");
   await expect(latest).toBeVisible();
-  await expect(viewport.getByRole("separator", { name: "New messages" }).locator("..")).toContainText("Step 31.");
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
+
+  // The resize may leave the first unread row outside the virtual list's rendered range.
+  await expect.poll(() => viewport.evaluate((element) => element.clientHeight)).toBe(narrowHeight);
+  if ((await viewport.getByText(/^Step 31\./).count()) === 0) {
+    await viewport.evaluate((element) => element.scrollBy(0, 3 * element.clientHeight));
+  }
+  await expect(viewport.getByRole("separator", { name: "New messages" }).locator("..")).toContainText("Step 31.");
+  await expect(latest).toBeVisible();
   await latest.click();
   await expect(preview.getByText(/^Step 58\./)).toBeInViewport();
 });
