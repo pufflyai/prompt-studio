@@ -168,13 +168,17 @@ const runCompose = (
   hostPorts?: HostPorts,
   desktopMode = false,
   apiToken?: string,
+  preview = false,
 ) => {
   const result = spawnSync(
     "docker",
     ["compose", ...composeFiles(repoRoot, projectName), "-p", projectName, ...extraArgs],
     {
       cwd: repoRoot,
-      env: composeEnv(repoRoot, projectName, hostPorts, desktopMode, apiToken),
+      env: {
+        ...composeEnv(repoRoot, projectName, hostPorts, desktopMode, apiToken),
+        PSTDIO_ISOLATED_EXTENSION_PREVIEW: preview ? "1" : "0",
+      },
       stdio: "inherit",
     },
   );
@@ -311,7 +315,7 @@ const main = async () => {
   // The API listens on every container interface, so it needs a token. The desktop flow's runtime
   // creates its own; the Vite flow gets one per run, and the dashboard dev server holds it.
   const apiToken = desktopMode ? undefined : randomBytes(32).toString("base64url");
-  runCompose(projectName, repoRoot, ["up", "-d", "--build"], hostPorts, desktopMode, apiToken);
+  runCompose(projectName, repoRoot, ["up", "-d", "--build"], hostPorts, desktopMode, apiToken, Boolean(preview));
 
   const containerPorts = resolveContainerPorts(hostPorts, desktopMode);
   const apiPort = lookupHostPort(projectName, repoRoot, containerPorts.api, hostPorts, desktopMode);

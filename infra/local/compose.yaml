@@ -23,6 +23,7 @@ services:
       PSTDIO_HOME: ${HOST_PSTDIO_HOME:?HOST_PSTDIO_HOME is required}
       PSTDIO_ISOLATED_API_TOKEN: ${PSTDIO_ISOLATED_API_TOKEN:-}
       PSTDIO_DESKTOP_FLOW: ${PSTDIO_DESKTOP_FLOW:-0}
+      PSTDIO_ISOLATED_EXTENSION_PREVIEW: ${PSTDIO_ISOLATED_EXTENSION_PREVIEW:-0}
       # macOS keeps Claude Code login in the Keychain, which a Linux container cannot read.
       CLAUDE_CODE_OAUTH_TOKEN:
       ANTHROPIC_API_KEY:
@@ -81,7 +82,7 @@ services:
         }
 
         project_id="$$(read_project_id)"
-        if [ -z "$$project_id" ]; then
+        if [ -z "$$project_id" ] || [ "$$PSTDIO_ISOLATED_EXTENSION_PREVIEW" = "1" ]; then
           "$$pstdio_bin" projects create "$$(basename "$$PROJECT_ROOT")"
           project_id="$$(read_project_id)"
         fi
