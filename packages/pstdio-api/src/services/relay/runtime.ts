@@ -12,6 +12,7 @@ import type { RelayDeps } from "./deps";
 import { createDeviceCommandCaller } from "./device-command-call";
 import { startDeviceCommands } from "./device-commands";
 import { extensionOwnerContextKey, startRelayExtension } from "./extension-owner";
+import { retireFolderCopies } from "./folder-copy-retirement";
 import { startRelayPersonalHistory } from "./personal";
 import { projectOwnerProgress, readOwnerStatus } from "./project-owner-progress";
 import { createProjectSyncRetry } from "./project-sync-retry";
@@ -151,7 +152,8 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
   const coreDocuments = createWorkbenchConnections((config) => startCoreDocumentSync(core(config)));
   const coreOwners = [coreDocuments, publications, automations, activity, seen, personal];
   const commands = createWorkbenchConnections((config) => startDeviceCommands(core(config)));
-  const lifecycleOwners = [...coreOwners, commands];
+  const folderCopies = createWorkbenchConnections((config) => retireFolderCopies(core(config)));
+  const lifecycleOwners = [...coreOwners, commands, folderCopies];
   const stopConnection = (key: string, connection: ExtensionConnection) =>
     stopRelayConnection(connections, key, connection);
   let running: Promise<void> | undefined;
