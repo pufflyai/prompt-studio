@@ -265,7 +265,8 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
    */
   const publish = async (cursor: RecordStreamCursor, upload: AssetUploadMode) => {
     const uploaded = await uploadLatestState(input, files, cursor, upload).catch(async (error: unknown) => {
-      await store.discard?.();
+      // Releasing the staged state must never replace the upload error.
+      await Promise.resolve(store.discard?.()).catch(() => {});
       throw error;
     });
     if (!uploaded) await store.discard?.();
