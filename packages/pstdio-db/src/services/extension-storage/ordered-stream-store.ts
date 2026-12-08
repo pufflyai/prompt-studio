@@ -85,11 +85,26 @@ const draftCheckpoint = async (
   const epoch = found ? crypto.randomUUID() : row.epoch!;
   if (found) await rebaseOrderedProjection(journal, tx, owner, await resolver.reconcilePending(epoch));
   const whole = !found || orderedOwnerJoinedCloud(row);
-  if (!whole) founding.hold();
+  if (!whole) await founding.hold(tx);
   const stage = whole
     ? await stageOrderedCheckpoint(journal, tx, owner, epoch, found, resolver.probeDependency)
     : undefined;
   return { stage, epoch, root, published };
+};
+
+/** Tail admissions follow the checkpoint in relay order; unreadable frames stay set aside whole. */
+const withTailFrames = async (remote: Map<string, Uint8Array[]>, tail: (RecordFrame | null)[]) => {
+  const incoming = new Map(remote);
+  const rejectedFrames: number[] = [];
+  for (const [position, frame] of tail.entries()) {
+    if (!frame || !(await decodeOrderedStreamFrame(frame))) {
+      rejectedFrames.push(position);
+      continue;
+    }
+    for (const record of frame.records)
+      incoming.set(record.recordId, [...(incoming.get(record.recordId) ?? []), record.bytes]);
+  }
+  return { incoming, rejectedFrames };
 };
 
 export const createOrderedStreamStore = (db: DbClient, owner: StorageOwner, deps: RecordStreamDependencies) => {
@@ -222,17 +237,7 @@ export const createOrderedStreamStore = (db: DbClient, owner: StorageOwner, deps
       tail: (RecordFrame | null)[] = [],
     ) {
       founding.release();
-      // Tail admissions follow the checkpoint in relay order; unreadable frames stay set aside whole.
-      const incoming = new Map(remote);
-      const rejectedFrames: number[] = [];
-      for (const [position, frame] of tail.entries()) {
-        if (!frame || !(await decodeOrderedStreamFrame(frame))) {
-          rejectedFrames.push(position);
-          continue;
-        }
-        for (const record of frame.records)
-          incoming.set(record.recordId, [...(incoming.get(record.recordId) ?? []), record.bytes]);
-      }
+      const { incoming, rejectedFrames } = await withTailFrames(remote, tail);
       const result = await run((journal, tx) =>
         mergeIn(journal, tx, incoming, { ...cursor, skipped: cursor.skipped || rejectedFrames.length > 0 }),
       );
@@ -289,6 +294,10 @@ export const createOrderedStreamStore = (db: DbClient, owner: StorageOwner, deps
       });
       notify(saved.events, saved.recordIds);
       return saved.cursor;
+    },
+    async discard() {
+      staged = undefined;
+      founding.release();
     },
     hasRecords: () =>
       run(

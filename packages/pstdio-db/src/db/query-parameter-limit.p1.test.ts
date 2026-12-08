@@ -10,7 +10,7 @@ afterEach(async () => {
 });
 
 test("a statement with too many parameters fails without hiding projects from later reads", async () => {
-  const { db, close } = await createDb({ path: ":memory:" });
+  const { db, pglite, close } = await createDb({ path: ":memory:" });
   cleanup.push(close);
   const now = new Date().toISOString();
   await db.insert(projects).values({ id: "kept", name: "Kept", shorthand: "K", created_at: now, updated_at: now });
@@ -23,6 +23,10 @@ test("a statement with too many parameters fails without hiding projects from la
   ).rejects.toMatchObject({
     cause: expect.any(DatabaseParameterLimitError),
   });
+  const parts = ["select id from projects where id in (", ...ids.slice(1).map(() => ", "), ")"];
+  const strings = Object.assign(parts, { raw: parts }) as TemplateStringsArray;
+  await expect(pglite.sql(strings, ...ids)).rejects.toBeInstanceOf(DatabaseParameterLimitError);
+  await expect(pglite.transaction((tx) => tx.sql(strings, ...ids))).rejects.toBeInstanceOf(DatabaseParameterLimitError);
   expect((await db.select().from(projects)).map((project) => project.id)).toEqual(["kept"]);
   expect(
     await db

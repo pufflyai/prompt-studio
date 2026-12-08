@@ -1,3 +1,4 @@
+import { and, isNotNull, isNull, sql } from "drizzle-orm";
 import type { StorageOwner } from "pstdio-sync";
 import type { OrderedRecord } from "pstdio-sync/records";
 import type {
@@ -7,13 +8,14 @@ import type {
   RecordStreamCursor,
 } from "pstdio-sync/relay";
 import type { DbClient } from "../../db/connection.pglite";
+import { storage_ordered_operations as operations } from "../../db/schemas.pg";
 import { type indexOrderedCheckpoint, stageOrderedCheckpoint } from "./ordered-checkpoint";
 import { canonicalRecordPage, retainedCheckpointRecords } from "./ordered-checkpoint-records";
 import type { OrderedJournal } from "./ordered-journal";
 import { createOrderedReceiptResolver } from "./ordered-receipts-resolver";
 import { saveReceiptRoots } from "./ordered-receipts-state";
 import { holdLocalSettlement, localSettlementHeld, releaseLocalSettlement } from "./ordered-settlement-hold";
-import type { OrderedTransaction } from "./ordered-sql";
+import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 import { orderedOwnerJoinedCloud, readOrderedOwner, saveOrderedCursor } from "./ordered-stream-state";
 
 type Run = <T>(action: (journal: OrderedJournal, tx: OrderedTransaction) => Promise<T>) => Promise<T>;
@@ -82,6 +84,8 @@ export const createOrderedFounding = (
   index: () => ReturnType<typeof createOrderedReceiptIndex>,
 ) => {
   let hold: symbol | undefined;
+  // The last save pending at the hold; local sequences only grow, so later saves stay pending and upload after it.
+  let through = 0;
   const release = () => {
     if (hold) releaseLocalSettlement(db, owner, hold);
     hold = undefined;
@@ -98,8 +102,15 @@ export const createOrderedFounding = (
       hold = undefined;
     },
     /** Inside the staging transaction, so no save settles between the reconciled queue and the hold. */
-    hold: () => {
+    async hold(tx: OrderedTransaction) {
       hold = holdLocalSettlement(db, owner);
+      const [row] = await tx
+        .select({ last: sql<string | null>`max(${operations.local_sequence})` })
+        .from(operations)
+        .where(
+          and(orderedOwnerWhere(operations, owner), isNotNull(operations.envelope), isNull(operations.settled_epoch)),
+        );
+      through = Number(row?.last ?? 0);
     },
     async stage(epoch: string, root: OrderedIndexReference | null, published: OrderedIndexReference | null) {
       const token = hold;
@@ -108,7 +119,7 @@ export const createOrderedFounding = (
         return await run((journal, tx) => {
           const resolver = createOrderedReceiptResolver(journal, root, index(), published);
           // Another pass may have ended the hold and let saves settle between pages; read the base whole then.
-          const held = token && localSettlementHeld(db, owner, token) ? base : undefined;
+          const held = token && localSettlementHeld(db, owner, token) ? { ...base, through } : undefined;
           return stageOrderedCheckpoint(journal, tx, owner, epoch, true, resolver.probeDependency, held);
         });
       } catch (error) {

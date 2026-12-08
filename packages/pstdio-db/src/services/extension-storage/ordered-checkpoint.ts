@@ -73,7 +73,7 @@ const repairStagedAdmission = async (
 
 /**
  * Snapshot records and its newly included decisions are captured under one owner lock, before uploads.
- * A held founding owner can supply its base read in pages instead, since nothing changes it meanwhile.
+ * A held founding owner can supply its base read in pages instead, since no save settles meanwhile.
  */
 export const stageOrderedCheckpoint = async (
   journal: OrderedJournal,
@@ -82,7 +82,7 @@ export const stageOrderedCheckpoint = async (
   epoch: string,
   found: boolean,
   resolve?: (id: string, fingerprint: string, epoch: string) => Promise<OrderedDecision | undefined>,
-  base?: { records: Map<string, OrderedRecord>; receipts: OrderedReceipt[] },
+  base?: { records: Map<string, OrderedRecord>; receipts: OrderedReceipt[]; through: number },
 ) => {
   const row = await readOrderedOwner(tx, owner);
   const records = base?.records ?? (await checkpointCanonicalRecords(tx, owner));
@@ -92,6 +92,8 @@ export const stageOrderedCheckpoint = async (
   const native: { operation: OrderedOperation; state: "accepted" | "refused" }[] = [];
   let outbox = 0;
   for await (const { operation, sequence, requestFingerprint } of pendingOrderedOperations(journal)) {
+    // Saves queued during a held founding upload follow the published state instead of joining it.
+    if (base && sequence > base.through) break;
     if (!found)
       return {
         native,

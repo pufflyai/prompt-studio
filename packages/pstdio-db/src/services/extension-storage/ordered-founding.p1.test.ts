@@ -32,19 +32,23 @@ const peers = async () => {
       .values({ id: projectId, name: "Board", shorthand: "B", created_at: now, updated_at: now });
     const service = createDocumentStorageDBService(db);
     const records = service.open({ owner }).records;
+    const store = service.documents.recordStream(owner);
     const failures: unknown[] = [];
     const sync = createRecordStreamSync({
       space,
       documentId,
       relay: wire.relay,
-      store: service.documents.recordStream(owner),
+      store,
       quarantine: async (failure) => {
         failures.push(failure);
       },
     });
-    const pending = async () =>
-      (await db.select().from(storage_ordered_operations)).filter((row) => row.envelope && !row.settled_epoch);
-    return { db, records, sync, failures, pending };
+    const operations = () => db.select().from(storage_ordered_operations);
+    const pending = async () => (await operations()).filter((row) => row.envelope && !row.settled_epoch);
+    /** Operation ids this device holds, excluding seeds; adoption renames a resubmitted save `first-join:`. */
+    const operationIds = async () =>
+      (await operations()).map((row) => row.operation_id).filter((id) => !id.startsWith("seed-"));
+    return { db, records, store, sync, failures, pending, operationIds };
   };
   return { projectId, wire, first: await device(), second: await device() };
 };
@@ -95,8 +99,8 @@ test("founding a large owner keeps unrelated project reads answering and the pro
   const count = 20_000;
   await seed(first.records, count);
   const join = await whileReading(first.db, projectId, () => first.sync.synchronize());
-  // Before bounded founding, one owner transaction rewrote every record and held the database for seconds.
-  expect(join.longest).toBeLessThan(1_000);
+  // Before bounded founding, one owner transaction rewrote every record and held reads for about 1.9 s.
+  expect(join.longest).toBeLessThan(400);
   expect(join.listed.length).toBeGreaterThan(4);
   expect(join.listed.every(Boolean)).toBe(true);
   expect(await first.db.select().from(projects)).toHaveLength(1);
@@ -123,8 +127,11 @@ test("a save made while the founding state uploads follows it as its own pending
   // The founding pass sends the held save after its state, exactly once.
   expect(await first.pending()).toEqual([]);
   expect(wire.updates()).toHaveLength(1);
+  // The save keeps its own identity instead of being adopted as a new one.
+  expect(await first.operationIds()).toEqual(["during-upload"]);
   await second.sync.synchronize();
   expect((await second.records.read("card-1")).value).toEqual({ title: "Card 1", done: true });
+  expect(await second.operationIds()).toEqual(["during-upload"]);
   expect(await second.records.list()).toHaveLength(600);
   expect([...first.failures, ...second.failures]).toEqual([]);
 });
@@ -177,4 +184,85 @@ test("a founding interrupted after the relay accepted it adopts its own state wi
   expect((await second.records.read("card-3")).value).toEqual({ title: "Card 3", done: true });
   expect(await second.records.list()).toHaveLength(600);
   expect([...first.failures, ...second.failures]).toEqual([]);
+});
+
+test("saves made while a large founding state is staged upload after it under their own identity", async () => {
+  const { projectId, first, second } = await peers();
+  const count = 20_000;
+  await seed(first.records, count);
+  const staged: { found: boolean; outbox: number }[] = [];
+  const heldAtStaging = new Set<string>();
+  const settledAtStaging = new Set<string>();
+  const snapshot = first.store.snapshot;
+  first.store.snapshot = async (options) => {
+    const result = await snapshot(options);
+    staged.push({ found: result.found, outbox: result.outbox });
+    for (const row of await first.pending()) heldAtStaging.add(row.operation_id);
+    for (const id of await first.operationIds()) if (!heldAtStaging.has(id)) settledAtStaging.add(id);
+    return result;
+  };
+  let publishing = 0;
+  const published = first.store.published;
+  first.store.published = async (cursor, outbox) => {
+    const started = performance.now();
+    try {
+      return await published(cursor, outbox);
+    } finally {
+      publishing = Math.max(publishing, performance.now() - started);
+    }
+  };
+  // An agent keeps saving while the founding state is read in pages and uploaded.
+  let writes = 0;
+  let writing = true;
+  const writer = (async () => {
+    while (writing) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await first.records.commit({
+        operationId: `agent-${writes}`,
+        edits: [{ recordId: `card-${writes}`, set: { "/done": true } }],
+      });
+      writes++;
+    }
+  })();
+  const join = await whileReading(first.db, projectId, async () => {
+    try {
+      await first.sync.synchronize();
+    } finally {
+      writing = false;
+      await writer;
+    }
+  });
+  await first.sync.synchronize();
+  expect(writes).toBeGreaterThan(5);
+  // Before held saves were left out, the founding state carried them and publishing adopted every record.
+  expect(staged).toEqual([{ found: true, outbox: 0 }]);
+  expect(publishing).toBeLessThan(400);
+  expect(join.longest).toBeLessThan(400);
+  expect(join.listed.every(Boolean)).toBe(true);
+  expect(await first.pending()).toEqual([]);
+  const agents = (await first.operationIds()).filter((id) => id.startsWith("agent-"));
+  expect(await first.operationIds()).toEqual(agents);
+  await second.sync.synchronize();
+  // Saves settled before the founding read travel in its state; the held and later ones arrive as updates.
+  const uploaded = new Set(await second.operationIds());
+  expect(heldAtStaging.size).toBeGreaterThan(0);
+  expect(agents.filter((id) => !settledAtStaging.has(id) && !uploaded.has(id))).toEqual([]);
+  expect([...uploaded].filter((id) => settledAtStaging.has(id))).toEqual([]);
+  for (let index = 0; index < writes; index++)
+    expect((await second.records.read(`card-${index}`)).value).toEqual({ title: `Card ${index}`, done: true });
+  expect([...first.failures, ...second.failures]).toEqual([]);
+}, 120_000);
+
+test("a failed founding upload releases its hold so later saves settle locally again", async () => {
+  const { wire, first } = await peers();
+  await seed(first.records, 600);
+  const replace = wire.relay.replace;
+  wire.relay.replace = async () => {
+    throw new Error("Network unavailable");
+  };
+  await expect(first.sync.synchronize()).rejects.toThrow("Network unavailable");
+  wire.relay.replace = replace;
+  // A never-joined owner settles a save on commit unless a founding upload still holds settlement.
+  await first.records.commit({ operationId: "after-failure", edits: [{ recordId: "card-4", set: { "/done": true } }] });
+  expect(await first.pending()).toEqual([]);
 });
