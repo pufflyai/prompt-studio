@@ -242,10 +242,7 @@ const bootstrap = async () => {
       controller.setStartupAppearance(workbenchState.setStartupAppearance(value)),
     retryRuntime: () => (quitFlow.isQuitting() ? Promise.resolve() : runtimeRecovery.start()),
     openLogs: () => shell.showItemInFolder(resolveDefaultLogPath()),
-    revealInFinder: (path) => {
-      if (process.platform !== "darwin") throw new Error("Reveal in Finder is only available on macOS.");
-      shell.showItemInFolder(path);
-    },
+    revealInFinder: (path) => shell.showItemInFolder(path),
     copyDiagnostics: () => {
       const runtime = runtimeManager.lastDescriptor;
       clipboard.writeText(

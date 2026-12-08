@@ -1,5 +1,5 @@
 import { Box, Flex, Stack, useSlotRecipe } from "@chakra-ui/react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { useQueuedFollowUpComposer } from "./use-queued-follow-up-composer";
@@ -57,7 +57,7 @@ export interface ChatPanelComposerProps {
   queuedFollowUps: QueuedFollowUp[];
   streaming: boolean;
   workspaceHub?: ReactNode;
-  activity?: ReactNode;
+  workspaceActivityRef?: Ref<HTMLDivElement>;
 }
 
 export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
@@ -79,7 +79,7 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
     queuedComposer,
     queuedFollowUps,
     workspaceHub,
-    activity,
+    workspaceActivityRef,
   } = props;
   const styles = useSlotRecipe({ recipe: queuedFollowUpRecipe })();
   const composerStyles = useSlotRecipe({ recipe: chatComposerRecipe })({ workspace: hasWorkspaceHub });
@@ -91,14 +91,14 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
   return (
     <Stack css={composerStyles.root} data-workbench-composer="">
       <Box className="ps-chat-composer__workspace" css={composerStyles.workspace}>
-        {(workspaceHub || activity) && (
-          <Flex align="center" minW="0">
+        <Flex align="center" minW="0">
+          {workspaceHub && (
             <Box flex="1" minW="0">
               {workspaceHub}
             </Box>
-            {activity}
-          </Flex>
-        )}
+          )}
+          <Box ms="auto" ref={workspaceActivityRef} />
+        </Flex>
         {composerHeader}
         {composerFallback && readOnlyQueue && (
           <QueuedFollowUpList

@@ -69,7 +69,13 @@ test("failed reply fork stays beside its message without a conversation Retry fo
   const reply = preview.locator('[data-chat-message-id="completed-reply"]');
   await reply.hover();
   await reply.getByRole("button", { name: "Fork conversation", exact: true }).click();
-  await expect(reply.getByRole("alert")).toHaveText("This harness does not support forking conversations.");
+  await editor.hover();
+  const tray = reply.locator("[data-chat-message-action-panel]");
+  await expect(tray).toHaveCSS("opacity", "0");
+  await expect(tray.getByRole("alert")).toHaveCount(0);
+  const alert = reply.getByRole("alert");
+  await expect(alert).toHaveText("This harness does not support forking conversations.");
+  await expect(alert).toBeInViewport({ ratio: 0.9 });
   await expect(preview.getByRole("alert")).toHaveCount(1);
   await expect(preview.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
   await expect(editor).toHaveText("Keep my unsent draft");

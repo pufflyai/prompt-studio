@@ -1,5 +1,5 @@
 import { Box, Image, Spinner } from "@chakra-ui/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ResourceBadge } from "@/components/primitives/resource-badge";
 import { RichMessage } from "@/components/rich-text";
@@ -15,7 +15,9 @@ import { parseQuestionPrompt } from "../tool-rendering/question-prompt";
 import { Response } from "./ai-response";
 import { ChatQuestionBubble } from "./chat-question-bubble";
 import type { AlertPart, ChatMessagePart, ErrorPart, FilePart, SessionMessage, ToolPart } from "./message-types";
+import { isTimelineToolPart } from "./tool-invocation-parts";
 import { ToolInvocationTimeline, type ToolInvocationTimelineProps } from "./tool-invocation-timeline";
+import { getToolGroupActivity, ToolActivityContext } from "./working-activity";
 
 type ToolInvocationTimelineComponent = (props: ToolInvocationTimelineProps) => ReactNode;
 
@@ -25,10 +27,6 @@ export interface MessagePartsProps extends ChatLinkProps {
   hideQuestionForms?: boolean;
   toolInvocationTimeline?: ToolInvocationTimelineComponent;
 }
-
-const isToolPart = (part: ChatMessagePart): part is ToolPart => {
-  return part.type === "tool";
-};
 
 const filePartLabel = (part: FilePart) => part.filename ?? part.url.split("/").pop() ?? "attachment";
 
@@ -91,7 +89,7 @@ const collectToolInvocations = (parts: ChatMessagePart[], startIndex: number) =>
 
   while (lookahead < parts.length) {
     const nextPart = parts[lookahead];
-    if (!isToolPart(nextPart) || (nextPart.tool === "question" && parseQuestionPrompt(nextPart.state?.input))) break;
+    if (!isTimelineToolPart(nextPart)) break;
     invocations.push(nextPart);
     lookahead += 1;
   }
@@ -111,6 +109,7 @@ export function MessagePartsRenderer(props: MessagePartsProps) {
 function MessagePartsContent(props: MessagePartsProps) {
   const { message, streaming = false, hideQuestionForms = false, toolInvocationTimeline } = props;
   const linkHandler = useChatLinkHandler();
+  const activity = useContext(ToolActivityContext);
   const imageHistory = useChatImageHistory();
   const localImages = indexChatImageSources([message], linkHandler);
   const RenderToolInvocationTimeline = toolInvocationTimeline ?? ToolInvocationTimeline;
@@ -159,13 +158,14 @@ function MessagePartsContent(props: MessagePartsProps) {
         const { invocations, nextIndex } = collectToolInvocations(parts, partIndex);
         partIndex = nextIndex;
         nodes.push(
-          <Box key={key} width="full">
+          <Box key={key} width="full" pt="xs" data-chat-tool-invocations="">
             <RenderToolInvocationTimeline
               invocations={invocations}
               expansionKey={key}
               linkHandler={linkHandler}
               labeledBlocks
               hideQuestionForms={hideQuestionForms}
+              activity={getToolGroupActivity(activity, message.animationKey, nextIndex === parts.length - 1)}
             />
           </Box>,
         );

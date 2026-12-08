@@ -7,6 +7,7 @@ test("keeps the preceding tool call visible when a queued message is sent mid-tu
     "packages/ui/src/components/chat-ui/components/queued-conversation.canvas.tsx#InlineEditor",
   );
   const transcript = preview.getByRole("log");
+  await transcript.getByRole("button", { name: "Show tool details", exact: true }).click();
   const command = transcript.getByText("git status", { exact: true });
   await expect(command).toBeVisible();
 

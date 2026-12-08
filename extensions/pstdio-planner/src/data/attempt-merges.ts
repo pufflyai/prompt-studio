@@ -1,4 +1,4 @@
-import type { ExtensionContextBase, MergePayload } from "@pstdio/sdk/extensions";
+import type { ExtensionContextBase, JsonObject, MergePayload } from "@pstdio/sdk/extensions";
 import { actorFromSource } from "./attempt-actors";
 import { attemptId, selectedAttemptId } from "./attempt-identity";
 import { readTicketAttempts } from "./attempt-queries";
@@ -44,10 +44,15 @@ export const recordAttemptMerge = async (ctx: ExtensionContextBase, payload: Mer
   };
 };
 
-export const recordSubmittedMerge = async (ctx: ExtensionContextBase, attempt: AttemptRecord, commitSha: string) => {
+export const recordSubmittedMerge = async (
+  ctx: ExtensionContextBase,
+  attempt: AttemptRecord,
+  commitSha: string,
+  delivery: JsonObject = {},
+) => {
   const revision = attempt.revisions.at(-1);
   if (!revision) return;
-  await recordMergedRevision(ctx, attempt, revision, commitSha);
+  await recordMergedRevision(ctx, attempt, revision, commitSha, delivery);
 };
 
 const recordMergedRevision = async (
@@ -55,10 +60,11 @@ const recordMergedRevision = async (
   attempt: AttemptRecord,
   revision: AttemptRecord["revisions"][number],
   commitSha: string,
+  delivery: JsonObject = {},
 ) => {
   const id = `attempt-merged:${attempt.workspaceId}:${revision.headSha}:${commitSha}`;
   const events = attemptEventsCollection(ctx.storage);
-  await events.createIfAbsent(id, {
+  const created = await events.createIfAbsent(id, {
     id,
     createdAt: new Date().toISOString(),
     workspaceId: attempt.workspaceId,
@@ -71,6 +77,14 @@ const recordMergedRevision = async (
     reviewId: null,
     threadId: null,
     commitSha,
-    metadata: { headSha: revision.headSha },
+    metadata: { ...delivery, headSha: revision.headSha },
+  });
+  // Manual delivery can add proof to a receipt that another merge path recorded first.
+  if (created || Object.keys(delivery).length === 0) return;
+  const recorded = await events.get(id);
+  if (!recorded || Object.entries(delivery).every(([key, value]) => recorded.metadata[key] === value)) return;
+  await events.update(id, {
+    ...recorded,
+    metadata: { ...recorded.metadata, ...delivery, headSha: revision.headSha },
   });
 };

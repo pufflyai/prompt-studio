@@ -2,6 +2,7 @@ import { readdirSync, renameSync, rmdirSync, rmSync } from "node:fs";
 import { PGlite, type PGliteOptions, types } from "@electric-sql/pglite";
 import { admitPgliteWork } from "./database-admission";
 import { observePgliteQueries } from "./query-diagnostics";
+import { limitPgliteParameters } from "./query-parameter-limit";
 
 const serializeBytes = (value: unknown) => {
   if (value instanceof Uint8Array) return `\\x${Buffer.from(value).toString("hex")}`;
@@ -30,11 +31,11 @@ export const openPglite = async (dataDir: string, options: PGliteOptions = {}, o
     serializers: { [types.BYTEA]: serializeBytes, ...serializers },
   };
   if (dataDir === ":memory:")
-    return admitPgliteWork(observePgliteQueries(new PGlite({ ...runtimeOptions, loadDataDir })));
+    return admitPgliteWork(observePgliteQueries(limitPgliteParameters(new PGlite({ ...runtimeOptions, loadDataDir }))));
   // A nonempty directory may contain a damaged database. Never replace its files during startup.
   if (loadDataDir && readdirSync(dataDir).length === 0) {
     await restoreInitialDatabase(dataDir, loadDataDir);
     onImageRestored();
   }
-  return admitPgliteWork(observePgliteQueries(new PGlite(dataDir, runtimeOptions)));
+  return admitPgliteWork(observePgliteQueries(limitPgliteParameters(new PGlite(dataDir, runtimeOptions))));
 };

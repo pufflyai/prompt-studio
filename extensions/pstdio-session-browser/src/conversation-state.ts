@@ -21,6 +21,7 @@ export const conversationState = (
   const prefix = `queued-prompt-${sessionId}-`;
   const messages = input.filter((message) => !message.id.startsWith(prefix));
   const known = new Set(messages.map((message) => message.id));
+  const deliveredRequests = new Set(messages.map((message) => message.sender?.requestId));
   const handoffs = new Map<string, SessionMessage>();
   const queuedFollowUps: ChatQueuedRequest[] = [];
   for (const message of input) {
@@ -35,6 +36,8 @@ export const conversationState = (
       }
       continue;
     }
+    const requestId = message.sender?.requestId ?? `${sessionId}:${position}`;
+    if (deliveredRequests.has(requestId)) continue;
     queuedFollowUps.push({
       id: message.id,
       position,

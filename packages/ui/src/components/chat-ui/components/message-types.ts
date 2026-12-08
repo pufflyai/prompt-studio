@@ -26,6 +26,29 @@ export type ToolPart = {
   };
 };
 
+export const getToolPartStatus = (part: ToolPart) => {
+  const nativeStatus = part.state?.status;
+  switch (nativeStatus) {
+    case "error":
+    case "output-error":
+    case "output_error":
+      return "failed";
+    case "input-streaming":
+    case "input_streaming":
+    case "inProgress":
+    case "in_progress":
+    case "running":
+      return "running";
+    case "pending":
+    case "completed":
+    case "failed":
+    case "denied":
+      return nativeStatus;
+    default:
+      return part.status ?? nativeStatus;
+  }
+};
+
 export type StepStartPart = { type: "step-start"; snapshot?: string };
 
 export type StepFinishPart = {
@@ -174,8 +197,8 @@ const isActivityOnlyMessage = (message: SessionMessage) => {
 
 const isSettledToolPart = (part: ChatMessagePart) => {
   if (part.type !== "tool" || part.tool.toLowerCase() === "question") return false;
-  const status = part.status ?? part.state?.status;
-  return status === "completed" || status === "failed" || status === "denied" || status === "error";
+  const status = getToolPartStatus(part);
+  return status === "completed" || status === "failed" || status === "denied";
 };
 
 const settledToolActivity = (message: SessionMessage) => {

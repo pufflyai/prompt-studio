@@ -1,5 +1,5 @@
-import { Box, Button, Card, Timeline as ChakraTimeline, chakra, Image, Span, Stack, Text } from "@chakra-ui/react";
-import { ChevronUpIcon } from "lucide-react";
+import { Box, Button, Timeline as ChakraTimeline, chakra, Image, Stack, Text } from "@chakra-ui/react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { useContext, useState } from "react";
 import { DiffEditor } from "@/components/diff-viewer/lazy-diff-editor";
@@ -11,9 +11,11 @@ import { ChatLinkAnchor } from "../links/chat-link-anchor";
 import { ChatLinkProvider, useChatLinkHandler } from "../links/chat-link-context";
 import type { IconName } from "../utils/get-icon";
 import { ChatToolExpansionContext } from "./chat-tool-expansion";
+import { ShellCommandText } from "./shell-command-text";
 import { IndicatorView } from "./timeline-indicator";
 import { TitleInline } from "./timeline-title";
 import { QuestionFormBlockView, TodoListBlockView } from "./timeline-tool-blocks";
+import { getWorkingStatusProps, type WorkingActivity, WorkingElapsed, WorkingGlyph } from "./working-indicator";
 
 const Timeline = ChakraTimeline;
 
@@ -103,24 +105,24 @@ export type Block =
     };
 
 function CodeBlock({ code, language }: { code: string; language?: string }) {
+  const shell = language === "shell";
   return (
     <ScrollArea
-      background="bg.code"
-      color="fg.muted"
-      borderWidth="1px"
-      borderColor="border.subtle"
-      borderRadius="md"
-      showHorizontalScrollbar
-      showVerticalScrollbar={false}
+      background={shell ? "bg.subtle" : undefined}
+      borderRadius={shell ? "xs" : undefined}
+      color={shell ? "fg" : "fg.muted"}
+      maxH="64"
+      showHorizontalScrollbar={!shell}
     >
       <Box
         as="pre"
-        padding="sm"
-        textStyle="mono/XS"
-        whiteSpace="pre"
+        padding={shell ? "xs" : undefined}
+        textStyle="mono/S"
+        whiteSpace={shell ? "pre-wrap" : "pre"}
+        overflowWrap={shell ? "anywhere" : undefined}
         aria-label={language ? `${language} code block` : "code block"}
       >
-        <Box as="code">{code}</Box>
+        <Box as="code">{shell ? <ShellCommandText code={code} /> : code}</Box>
       </Box>
     </ScrollArea>
   );
@@ -130,46 +132,34 @@ function BlockView({ b, onOpenFile }: { b: Block; onOpenFile?: (filePath: string
   switch (b.type) {
     case "comment":
       return (
-        <Card.Root>
-          <Card.Body>{b.text}</Card.Body>
+        <Stack gap="xs" alignItems="start">
+          <Text textStyle="label/S/regular">{b.text}</Text>
           {b.reactions?.clap ? (
-            <Card.Footer>
-              <Button>👏 {b.reactions.clap}</Button>
-            </Card.Footer>
+            <Button size="xs" variant="ghost">
+              👏 {b.reactions.clap}
+            </Button>
           ) : null}
-        </Card.Root>
+        </Stack>
       );
     case "code":
-      return (
-        <Card.Root border="0" padding="0">
-          <Card.Body padding="0">
-            <CodeBlock language={b.language} code={b.code} />
-          </Card.Body>
-        </Card.Root>
-      );
+      return <CodeBlock language={b.language} code={b.code} />;
     case "diff":
       return (
-        <Card.Root border="0" padding="0">
-          <Card.Body padding="0">
-            <Box height="240px" minW="320px" overflow="hidden">
-              <DiffEditor
-                original={b.original}
-                modified={b.modified}
-                language={b.language}
-                sideBySide={b.sideBySide ?? false}
-                disableScroll={true}
-              />
-            </Box>
-          </Card.Body>
-        </Card.Root>
+        <Box height="240px" minW="320px" overflow="hidden">
+          <DiffEditor
+            original={b.original}
+            modified={b.modified}
+            language={b.language}
+            sideBySide={b.sideBySide ?? false}
+            disableScroll={true}
+          />
+        </Box>
       );
     case "text":
       return (
-        <Card.Root background="transparent">
-          <Card.Body padding="sm">
-            <Text textStyle="label/S/regular">{b.text}</Text>
-          </Card.Body>
-        </Card.Root>
+        <Text textStyle="label/S/regular" color="fg.muted">
+          {b.text}
+        </Text>
       );
     case "todo-list":
       return <TodoListBlockView items={b.items} />;
@@ -188,33 +178,36 @@ function BlockView({ b, onOpenFile }: { b: Block; onOpenFile?: (filePath: string
     case "image":
       if (!b.src.trim()) return null;
       return (
-        <Card.Root border="0" padding="0" background="transparent">
-          <Card.Body padding="0">
-            <ImageViewer images={[{ src: b.src, alt: b.alt }]}>
-              <chakra.button type="button" aria-label={`View ${b.alt || "image"}`} cursor="zoom-in" maxW="full">
-                <Image
-                  src={b.src}
-                  alt={b.alt}
-                  maxH="18rem"
-                  maxW="full"
-                  objectFit="contain"
-                  borderRadius="sm"
-                  borderWidth="1px"
-                  borderColor="border.subtle"
-                />
-              </chakra.button>
-            </ImageViewer>
-            {b.caption ? (
-              <Text mt="2xs" textStyle="label/XS/regular" color="fg.muted">
-                {b.caption}
-              </Text>
-            ) : null}
-          </Card.Body>
-        </Card.Root>
+        <Box>
+          <ImageViewer images={[{ src: b.src, alt: b.alt }]}>
+            <chakra.button type="button" aria-label={`View ${b.alt || "image"}`} cursor="zoom-in" maxW="full">
+              <Image
+                src={b.src}
+                alt={b.alt}
+                maxH="18rem"
+                maxW="full"
+                objectFit="contain"
+                borderRadius="sm"
+                borderWidth="1px"
+                borderColor="border.subtle"
+              />
+            </chakra.button>
+          </ImageViewer>
+          {b.caption ? (
+            <Text mt="2xs" textStyle="label/XS/regular" color="fg.muted">
+              {b.caption}
+            </Text>
+          ) : null}
+        </Box>
       );
     case "component":
       return <>{b.render({ onOpenFile })}</>;
   }
+}
+
+export interface TimelineActivity extends WorkingActivity {
+  label: string;
+  monospace?: boolean;
 }
 
 function TimelineItemRow({
@@ -225,6 +218,7 @@ function TimelineItemRow({
   hasBlocks,
   onToggle,
   onOpenFile,
+  activity,
 }: {
   item: Item;
   itemKey: string;
@@ -233,17 +227,19 @@ function TimelineItemRow({
   hasBlocks: boolean;
   onToggle: (key: string) => void;
   onOpenFile?: (filePath: string) => void;
+  activity?: TimelineActivity;
 }) {
   return (
-    <Timeline.Item gap="xs" key={itemKey}>
+    <Timeline.Item gap="xs" key={itemKey} data-chat-activity={activity ? "" : undefined}>
       <Timeline.Connector>
         <Timeline.Separator data-state={isOpen ? "open" : "closed"} />
-        <IndicatorView ind={item.indicator} />
+        {activity ? <WorkingGlyph /> : <IndicatorView ind={item.indicator} />}
       </Timeline.Connector>
-      <Timeline.Content h={isOpen ? "auto" : "20px"}>
+      <Timeline.Content>
         {item.title.length > 0 && (
           <Timeline.Title
             className="group"
+            textStyle="chat/body"
             fontWeight="normal"
             display="flex"
             alignItems="center"
@@ -253,43 +249,59 @@ function TimelineItemRow({
             cursor={canExpand ? "pointer" : "default"}
             onClick={canExpand ? () => onToggle(itemKey) : undefined}
           >
-            <Span display="flex" alignItems="center" gap="sm" flexWrap="nowrap" minW="0" width="full">
-              <Span display="flex" alignItems="center" gap="xs" flexWrap="nowrap" minW="0" flex="1" overflow="hidden">
-                {item.title.map((seg, i) => (
-                  <TitleInline key={i} seg={seg} isClickable={canExpand} onOpenFile={onOpenFile} />
-                ))}
-              </Span>
+            <Box display="flex" alignItems="center" gap="sm" flexWrap="nowrap" minW="0" width="full">
+              <Box
+                {...getWorkingStatusProps(activity)}
+                display="flex"
+                alignItems="center"
+                gap="xs"
+                minW="0"
+                overflow="hidden"
+              >
+                {activity ? (
+                  <TitleInline
+                    seg={{ kind: "text", text: activity.label, truncate: true, monospace: activity.monospace }}
+                    isClickable={canExpand}
+                  />
+                ) : (
+                  item.title.map((seg, i) => (
+                    <TitleInline key={i} seg={seg} isClickable={canExpand} onOpenFile={onOpenFile} />
+                  ))
+                )}
+              </Box>
+              {activity ? <WorkingElapsed startedAt={activity.startedAt} /> : null}
               {canExpand ? (
-                <Span
+                <chakra.button
+                  type="button"
                   display="inline-flex"
-                  alignItems="center"
-                  transition="transform 200ms ease, color 200ms ease"
-                  transform={isOpen ? "rotate(0deg)" : "rotate(-180deg)"}
-                  color="transparent"
+                  color="fg.muted"
                   flexShrink="0"
-                  _groupHover={{ color: "fg" }}
+                  cursor="pointer"
+                  _hover={{ color: "fg" }}
+                  focusVisibleRing="outside"
+                  aria-label={isOpen ? "Hide tool details" : "Show tool details"}
+                  aria-expanded={isOpen}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggle(itemKey);
+                  }}
                 >
-                  <ChevronUpIcon size={12} />
-                </Span>
+                  {isOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                </chakra.button>
               ) : null}
-            </Span>
+            </Box>
           </Timeline.Title>
         )}
         {hasBlocks ? (
           <Box display="grid" gridTemplateRows={isOpen ? "1fr" : "0fr"} transition="grid-template-rows 220ms ease">
             {isOpen ? (
-              <Box
-                overflow="hidden"
-                opacity={1}
-                transform="translateY(0)"
-                transition="opacity 200ms ease, transform 200ms ease"
-              >
+              <Stack gap="xs" pt="xs" minW="0">
                 {item.blocks!.map((block, i) => (
                   <Box key={i}>
                     <BlockView b={block} onOpenFile={onOpenFile} />
                   </Box>
                 ))}
-              </Box>
+              </Stack>
             ) : null}
           </Box>
         ) : null}
@@ -301,6 +313,7 @@ function TimelineItemRow({
 interface TimelineFromJSONProps extends ChatLinkProps {
   data: TimelineDoc;
   expansionKey?: string;
+  activity?: TimelineActivity;
 }
 
 export function TimelineFromJSON(props: TimelineFromJSONProps) {
@@ -353,6 +366,7 @@ function TimelineContent(props: TimelineFromJSONProps) {
             hasBlocks={hasBlocks}
             onToggle={toggle}
             onOpenFile={openFile}
+            activity={props.activity}
           />
         );
       })}

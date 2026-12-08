@@ -1,5 +1,6 @@
 import type { ResourceRef, WorkbenchModuleContext } from "@pstdio/workbench";
 import { getApiClient } from "@/lib/api";
+import { getDesktopFileBridge } from "@/lib/desktop-files-bridge";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import {
@@ -7,11 +8,6 @@ import {
   createDashboardWorkspaceOptions,
 } from "@/shared/workspaces/workspace-options";
 
-interface DesktopFiles {
-  getAppInfo(): Promise<{ platform: string }>;
-  revealInFinder(path: string): Promise<void>;
-}
-const desktop = () => (globalThis as typeof globalThis & { promptStudioDesktop?: DesktopFiles }).promptStudioDesktop;
 const canRevealKey = "workbench.desktop.canRevealFiles";
 interface HostWorkspaceServices {
   projectId: string | undefined;
@@ -77,7 +73,7 @@ export const registerWorkspaceHostActions = (ctx: WorkbenchModuleContext, resolv
     },
   );
   ctx.context.set(canRevealKey, false);
-  void desktop()
+  void getDesktopFileBridge()
     ?.getAppInfo()
     .then((info) => ctx.context.set(canRevealKey, info.platform === "darwin"))
     .catch(() => {});
@@ -93,7 +89,7 @@ export const registerWorkspaceHostActions = (ctx: WorkbenchModuleContext, resolv
         if (!invocation?.resource) throw new Error("Workspace is unavailable.");
         const resource = await resolveWorkspaceHostResource(ctx, invocation.resource);
         const entry = await getApiClient().workspaces.resolveEntry(resource.id!, args.path);
-        const adapter = desktop();
+        const adapter = getDesktopFileBridge();
         if (!adapter || (await adapter.getAppInfo()).platform !== "darwin")
           throw new Error("Reveal in Finder is unavailable.");
         await adapter.revealInFinder(entry.absolutePath);
