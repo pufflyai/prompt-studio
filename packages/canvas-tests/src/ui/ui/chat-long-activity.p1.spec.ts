@@ -47,3 +47,56 @@ test("long activity stays virtualized within one reply", async ({ page }) => {
   await preview.getByRole("button", { name: "Replay one message" }).click();
   await checkTranscript();
 });
+
+// A final-position assertion misses a blank frame while older rows are first measured.
+test("older activity stays visible and moves in scroll order on its first and second pass", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/src/components/chat-ui/components/chat-panel-long-activity.canvas.tsx#LongActivity",
+  );
+  const log = preview.getByRole("log");
+  const viewport = log.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const answer = log.getByText("The review is complete.", { exact: true });
+
+  for (const pass of ["first", "second"]) {
+    await expect(answer).toBeInViewport();
+    await expect
+      .poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+      .toBeLessThan(2);
+    await viewport.hover();
+    const sampling = await viewport.evaluateHandle((el) => {
+      const indices: (number | null)[] = [];
+      let frame = 0;
+      const sample = () => {
+        const { left, top, width, height } = el.getBoundingClientRect();
+        const node = el.ownerDocument.elementFromPoint(left + width / 2, top + height / 2);
+        const row = node?.closest<HTMLElement>("[data-chat-row-key]");
+        indices.push(row ? Number(row.dataset.index) : null);
+        frame = requestAnimationFrame(sample);
+      };
+      sample();
+      return () => {
+        cancelAnimationFrame(frame);
+        return indices;
+      };
+    });
+    for (let step = 0; step < 4; step++) {
+      const scrolled = await viewport.evaluateHandle((el) => ({
+        end: new Promise<void>((done) => el.addEventListener("scrollend", () => done(), { once: true })),
+      }));
+      await page.mouse.wheel(0, -510);
+      await scrolled.evaluate(async ({ end }) => {
+        await end;
+        await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      });
+      await scrolled.dispose();
+    }
+    const indices = await sampling.evaluate((stop) => stop());
+    await sampling.dispose();
+    expect(indices, pass).not.toContain(null);
+    const visited = indices.filter((index) => index !== null);
+    expect(visited.at(-1), pass).toBeLessThan(visited[0]);
+    expect(visited, pass).toEqual([...visited].sort((a, b) => b - a));
+    if (pass === "first") await log.getByRole("button", { name: "Scroll to latest message" }).click();
+  }
+});

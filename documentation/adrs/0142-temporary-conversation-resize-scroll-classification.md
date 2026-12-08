@@ -28,6 +28,8 @@ At the moment of an explicit stop, capture the viewport's current offset and bot
 
 The repository records the patch through Bun's supported dependency patch mechanism. The UI build bundles this one dependency so published UI consumers receive the repair as well; the package's other dependencies remain external. The hidden-panel restoration in ADR 0075 remains unchanged.
 
+An upward wheel over a rich-text viewport with no vertical overflow can scroll the surrounding conversation. The wheel handler walks past these fitted viewports so a concurrent row measurement cannot pull the reader back to the tail. Nested vertical scrollers and elements that contain overscroll keep their own wheel handling.
+
 ## Limitations
 
 The patch is bound to library version 1.1.3 and must be reviewed when that dependency changes. It adds one existing geometry getter read and one integer snapshot per scroll event, plus an integer increment per visible content observation or explicit intent command. Explicit following clears escaped intent before its first animation frame, so an older callback cannot cancel a newer follow request just before the conversation is hidden. The public root's children callback, `contextRef`, and custom `instance` props retain the library's implementation and shapes. Directly importing `useStickToBottomContext` from a separate copy of the dependency does not share the bundled provider. The UI neither exports nor documents that dependency hook; such direct imports couple consumers to an internal dependency.
