@@ -4,19 +4,27 @@ import type { Page } from "@playwright/test";
 export const observeSessionStream = async (page: Page) => {
   const network = await page.context().newCDPSession(page);
   const readers = new Map<string, (chunk: string) => void>();
+  const connections = new Map<string, string>();
   const delivering = new Map<string, string>();
   const retired = new Set<string>();
   let captureError: unknown;
   const observeFrame = (frame: string, requestId: string) => {
     const lines = frame.split("\n");
     const event = lines.find((line) => line.startsWith("event: "))?.slice(7);
-    if (event !== "chunk" && event !== "end" && event !== "error") return;
+    if (event !== "connected" && event !== "chunk" && event !== "end" && event !== "error") return;
     const data = lines.find((line) => line.startsWith("data: "))?.slice(6);
     if (!data) return;
-    const { subscription_id: id, data: payload } = JSON.parse(data) as {
-      subscription_id: string;
+    const {
+      connection_id: connectionId,
+      subscription_id: id,
+      data: payload,
+    } = JSON.parse(data) as {
+      connection_id?: string;
+      subscription_id?: string;
       data?: { code?: string; message?: string };
     };
+    if (event === "connected" && connectionId) connections.set(connectionId, requestId);
+    if (!id) return;
     if (event === "chunk") {
       delivering.set(id, requestId);
       return;
@@ -59,11 +67,16 @@ export const observeSessionStream = async (page: Page) => {
   network.on("Network.loadingFinished", forgetReader);
   network.on("Network.loadingFailed", forgetReader);
   await network.send("Network.enable");
+  const requestFor = (connectionId: string | undefined) => {
+    if (captureError) throw captureError;
+    const requestId = connectionId && connections.get(connectionId);
+    return requestId && readers.has(requestId) ? requestId : undefined;
+  };
   return {
-    isDelivering(id: string) {
-      if (captureError) throw captureError;
-      const requestId = delivering.get(id);
-      return requestId !== undefined && readers.has(requestId);
+    isOpen: (connectionId: string | undefined) => requestFor(connectionId) !== undefined,
+    isDelivering(connectionId: string, id: string) {
+      const requestId = requestFor(connectionId);
+      return requestId !== undefined && delivering.get(id) === requestId;
     },
     wasRetired(id: string) {
       if (captureError) throw captureError;
