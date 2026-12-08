@@ -8,6 +8,7 @@ import { attachTicketFileCommand } from "./attach-ticket-file";
 import { makeCommandArgs } from "./command-context.fixture";
 import { detachTicketFileCliCommand } from "./detach-ticket-file";
 import { listTicketFilesCommand } from "./list-ticket-files";
+import { pullTicketCommand } from "./pull-ticket";
 import { saveTicketCommand } from "./save-ticket";
 import { writeTicketCommand } from "./write-ticket";
 
@@ -83,4 +84,30 @@ test("an unknown attachment name changes nothing and points to list-ticket-files
     "Run list-ticket-files",
   );
   expect((await ticket()).attachments).toHaveLength(2);
+});
+
+test("repeating a detach by name does not remove a second attachment with the same stored name", async () => {
+  const { storage, args, shorthand, ticket } = await ticketWithTwoImages();
+  const { id: ticketId } = await ticket();
+  const files = storage.scope({ type: "resource", resource: { type: "ticket", id: ticketId } }).files;
+  const uploads = [];
+  for (const byte of [7, 8]) {
+    const blob = await files.put({ name: "shot.png", data: new Uint8Array([byte]), mimeType: "image/png" });
+    const ref = { ...blob, hash: blob.hash ?? String(byte) };
+    await attachTicketFileCommand.run(...makeCommandArgs({ storage, params: { ticketId, ref } }));
+    uploads.push(ref.id);
+  }
+  await pullTicketCommand.run(...args({ id: shorthand, force: true }));
+  expect(await listTicketFilesCommand.run(...args({ id: shorthand }))).toEqual(
+    expect.arrayContaining([expect.objectContaining({ file: "shot (2).png", storage: "yes", local: "yes" })]),
+  );
+
+  await detachTicketFileCliCommand.run(...args({ id: shorthand, file: "shot.png" }));
+  await expect(detachTicketFileCliCommand.run(...args({ id: shorthand, file: "shot.png" }))).rejects.toThrow(
+    "Run list-ticket-files",
+  );
+
+  expect((await ticket()).attachments?.filter(({ name }) => name === "shot.png").map(({ id }) => id)).toEqual([
+    uploads[1],
+  ]);
 });
