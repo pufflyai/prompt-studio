@@ -2,9 +2,46 @@ import { expect, test } from "bun:test";
 import { loadAttemptReadiness } from "../commands/attempt-readiness";
 import { stackSubmissionFixture } from "../commands/stack-submission.fixture";
 import { gitMergedHook, MERGE_COMPLETION_RECEIPTS } from "../hooks/git-merged";
+import { recordSubmittedMerge } from "./attempt-merges";
 import { attemptEventsCollection, attemptSelectionsCollection, putAttempt } from "./attempt-storage";
 import { ticketsCollection } from "./collections";
 import { withWriteGuard } from "./write-guard";
+
+test("recorded delivery keeps rebased metadata with the submitted revision", async () => {
+  const f = await stackSubmissionFixture();
+  try {
+    const submitted = await f.commit("submitted.txt");
+    const delivered = await f.commit("delivered.txt");
+    await recordSubmittedMerge(
+      f.ctx,
+      {
+        ...f.attempt,
+        revisions: [
+          {
+            revision: 1,
+            baseSha: f.base,
+            headSha: submitted,
+            changeRequestReportId: "merge-report",
+            submittedAt: new Date().toISOString(),
+            submittedBy: { type: "agent", id: "owner", displayName: "Owner" },
+            reviews: [],
+          },
+        ],
+      },
+      delivered,
+      { rebasedSha: delivered },
+    );
+    expect(await attemptEventsCollection(f.storage).list()).toContainEqual(
+      expect.objectContaining({
+        type: "attempt_merged",
+        commitSha: delivered,
+        metadata: { headSha: submitted, rebasedSha: delivered },
+      }),
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
 
 test("a recorded squash merge satisfies code dependencies only in targets containing it", async () => {
   const f = await stackSubmissionFixture();
