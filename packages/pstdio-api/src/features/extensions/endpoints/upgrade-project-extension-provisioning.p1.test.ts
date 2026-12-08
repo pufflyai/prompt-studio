@@ -16,6 +16,7 @@ const requestUpgrade = async (input: {
   staleRuntime?: boolean;
   retryActivation?: boolean;
   alreadyRegistered?: boolean;
+  discoveredLegacyHash?: boolean;
   missingRuntime?: boolean;
   repoOverride?: boolean;
   workspaceSetupFails?: boolean;
@@ -25,11 +26,6 @@ const requestUpgrade = async (input: {
   let upgraded = input.alreadyRegistered ?? false;
   let readinessChecks = 0;
   let availabilityChecks = 0;
-  let activation: { value: unknown } | null = input.alreadyRegistered
-    ? {
-        value: { operation: crypto.randomUUID(), stage: "preparing", source: "prior source", workspaceRefresh: true },
-      }
-    : null;
   const installedSource = {
     id: "source",
     install_name: "notes",
@@ -46,6 +42,22 @@ const requestUpgrade = async (input: {
     last_loaded_at: null,
     last_error_json: null,
   };
+  let activation: { value: unknown } | null = null;
+  if (input.alreadyRegistered || input.discoveredLegacyHash) {
+    activation = {
+      value: {
+        operation: crypto.randomUUID(),
+        stage: "preparing",
+        source: JSON.stringify([
+          installedSource.id,
+          installedSource.source_path,
+          input.discoveredLegacyHash ? null : "previous-hash",
+          installedSource.source_ref,
+        ]),
+        workspaceRefresh: true,
+      },
+    };
+  }
   const instance = {
     id: "instance",
     scope_id: "project",
@@ -168,7 +180,9 @@ const requestUpgrade = async (input: {
   expect(response.status).toBe(200);
   if (input.workspaceSetupFails) expect(activation).not.toBeNull();
   expect(availabilityChecks).toBe(input.replacedDuringUpgrade ? 1 : 0);
-  expect((await response.json()).extension.canUpgrade).toBe(input.replacedDuringUpgrade ?? false);
+  const result = await response.json();
+  expect(result.extension.canUpgrade).toBe(input.replacedDuringUpgrade ?? false);
+  if (input.discoveredLegacyHash) expect(result.changed).toBe(true);
   return provisions;
 };
 
@@ -216,6 +230,10 @@ test("reports a registered source that fails runtime activation and rechecks an 
 
 test("can reconcile an already registered release on the first request after a restart", async () => {
   expect(await requestUpgrade({ alreadyRegistered: true, sourceKind: "git" })).toBe(2);
+});
+
+test("still applies an upgrade when discovery only filled the installed source's missing hash", async () => {
+  expect(await requestUpgrade({ discoveredLegacyHash: true, sourceKind: "git" })).toBe(0);
 });
 
 test("keeps a registered recovery visible when a cold runtime could not load its source", async () => {
