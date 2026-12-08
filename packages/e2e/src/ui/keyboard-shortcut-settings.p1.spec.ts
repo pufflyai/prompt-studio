@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
+import { homePage } from "../helpers/home-loading";
 
 test("an edited direct shortcut opens Help after reload and can be restored", async ({ page, request }) => {
   const response = await request.post("/v1/projects", { data: folderProjectInput({ name: "Shortcut preferences" }) });
@@ -10,10 +11,11 @@ test("an edited direct shortcut opens Help after reload and can be restored", as
   });
   await page.goto(`/projects/${id}/`);
   const help = page.getByRole("button", { name: "Help", exact: true });
+  const closeRuntime = page.getByRole("button", { name: "Close Runtime", exact: true });
+  const closeShortcutSettings = page.getByRole("button", { name: "Close Keyboard shortcuts", exact: true });
   const focusHelp = async () => {
     // Closing the selected settings entry may reveal the Runtime entry that opened Settings.
-    const closeRuntime = page.getByRole("button", { name: "Close Runtime", exact: true });
-    await expect(help.or(closeRuntime)).toBeVisible();
+    await expect(help.or(closeRuntime).first()).toBeVisible();
     if (await closeRuntime.isVisible()) await closeRuntime.click();
     await expect(help).toBeVisible();
     await help.focus();
@@ -41,9 +43,12 @@ test("an edited direct shortcut opens Help after reload and can be restored", as
   await shortcut.fill("Alt+F9");
   await save.click();
   await expect(save).toHaveCount(0);
-  await page.getByRole("button", { name: "Close Keyboard shortcuts", exact: true }).click();
+  await closeShortcutSettings.click();
   await focusHelp();
   await page.reload();
+  // The project page boots with the restored layout, after the shell first renders Help.
+  await expect(homePage(page)).toBeVisible();
+  if (await closeShortcutSettings.isVisible()) await closeShortcutSettings.click();
   await focusHelp();
   const search = page.getByRole("textbox", { name: "Search keyboard shortcuts" });
   await page.keyboard.press("ControlOrMeta+/");
@@ -60,7 +65,7 @@ test("an edited direct shortcut opens Help after reload and can be restored", as
   await page.getByRole("button", { name: "Restore default", exact: true }).click();
   await save.click();
   await expect(save).toHaveCount(0);
-  await page.getByRole("button", { name: "Close Keyboard shortcuts", exact: true }).click();
+  await closeShortcutSettings.click();
   await focusHelp();
   await page.keyboard.press("ControlOrMeta+/");
   await expect(search).toBeVisible();
