@@ -88,7 +88,7 @@ export async function querySupervisorSettings(ctx: ExtensionContextBase): Promis
     {
       id: "instructions",
       name: "Standing instructions",
-      description: "What Hermes should do and what it must ask you about.",
+      description: "What Supervisor should do during project checks and Activity conversations.",
       type: "text",
       singleLine: false,
       defaultValue: supervision.instructions,
@@ -117,9 +117,8 @@ export async function querySupervisorSettings(ctx: ExtensionContextBase): Promis
     { id: "status", name: "Status", type: "readOnly", value: statusText(state) },
     {
       id: "allowedUsers",
-      name: "Who can talk to it",
-      description:
-        "Slack member IDs, separated by commas. Find yours in Slack: your profile → ⋯ → Copy member ID. Hermes ignores everyone else.",
+      name: "Allowed Slack members",
+      description: "Slack member IDs, separated by commas. Find yours in Slack: your profile → ⋯ → Copy member ID.",
       type: "text",
       singleLine: true,
 

@@ -1,6 +1,6 @@
 # Supervisor with Hermes
 
-Open **Project Planning → Supervisor** in Prompt Studio. The extension is discovered from `.pstdio/extensions/harness-hermes` in this repository. Local mode uses a Hermes installation already present on the device running the Prompt Studio API. Its Activity threads, scheduled checks and new Hermes sessions use the instance you select. A session remembers its instance when you change the project selection. **Runs on** in the session composer overrides the project selection for that session.
+Open **Project Planning → Supervisor** in Prompt Studio. The extension is discovered from `.pstdio/extensions/harness-hermes` in this repository. Local mode uses a Hermes installation already present on the device running the Prompt Studio API. If you previously added the draft as a user extension, select the repository copy in Extensions. Its Activity threads, scheduled checks and new Hermes sessions use the instance you select. A session remembers its instance when you change the project selection. **Runs on** in the session composer overrides the project selection for that session.
 
 | Instance | Project connection | Setup |
 | --- | --- | --- |

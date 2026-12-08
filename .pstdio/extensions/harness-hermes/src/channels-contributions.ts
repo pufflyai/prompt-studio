@@ -45,7 +45,9 @@ const hermesConfigSet = async (ctx: ExtensionContextBase, key: string, value: st
 async function prepareProfileForMessaging(ctx: ExtensionContextBase) {
   const workspace = await ctx.workspaces.getDefault();
   const root = workspace?.rootPath;
-  if (!root) throw new Error("Open this project in a local workspace before connecting Slack.");
+  if (!root || workspace?.executionKind === "remote") {
+    throw new Error("Open this project in a local workspace before connecting Slack.");
+  }
   await hermesConfigSet(ctx, "terminal.cwd", root);
   await hermesConfigSet(
     ctx,
