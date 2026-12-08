@@ -25,6 +25,7 @@ export const TeamProjectSharing = (props: TeamProjectSharingProps) => {
   const working = useRef(false);
   const [confirmation, setConfirmation] = useState<TeamMember>();
   const project = projects.data?.find(({ workbenchId }) => workbenchId === projectId);
+  if (confirmation && projects.data && !project?.userIds.includes(confirmation.userId)) setConfirmation(undefined);
   const reload = () => {
     projects.refresh();
     members.refresh();
