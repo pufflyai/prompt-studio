@@ -34,3 +34,10 @@ test("the CLI retains bounded waiting pages and an explicit continuation", async
   expect(next.tickets.map(({ id }) => id)).toEqual(["ticket-100"]);
   expect(next.nextOffset).toBeNull();
 }, 10_000);
+
+test("an explicit next-tickets scan finds launchable work after a waiting page", async () => {
+  const { ctx } = await waitingPage();
+  const scanned = await nextTicketsCommand.run(ctx, { limit: 1, scan: true });
+  expect(scanned.tickets.map(({ ticket }) => ticket)).toEqual(["T-101"]);
+  expect(scanned.waiting).toHaveLength(100);
+}, 10_000);
