@@ -2,9 +2,7 @@ import { posix } from "node:path";
 
 const dashboardSrc = "packages/pstdio-dashboard/src/";
 const productCode = /^(modules|shared|lib)(\/|$)/;
-const presentationCode =
-  /^workbench\/(?:(?:shell|renderers)(?:\/|$)|public\/(?:react|extensions|webview-runtime)(?:\.|$))/;
-const testSupport = /\.(?:p\d\.test|(?:test-)?fixture)\.tsx?$/;
+const testSupport = /\.(?:p\d\.test|(?:test-)?fixture)\.(?:[cm]?ts|tsx)$/;
 
 const resolveDashboardImport = (file: string, specifier: string) => {
   const path = specifier.replaceAll("\\", "/");
@@ -38,12 +36,14 @@ export const dashboardWorkbenchImportViolation = (file: string, specifier: strin
   if (source.startsWith("workbench/") && productCode.test(target)) {
     return `${file}: workbench must not import "${specifier}"`;
   }
-  if (isWorkbenchModelImplementation(source) && presentationCode.test(target)) {
+  const targetsWorkbench = target === "workbench" || target.startsWith("workbench/");
+  const targetsModel = target === "workbench/model" || target.startsWith("workbench/model/");
+  if (isWorkbenchModelImplementation(source) && targetsWorkbench && !targetsModel) {
     return `${file}: workbench core must not import "${specifier}"`;
   }
   if (
     source.startsWith("modules/") &&
-    target.startsWith("workbench/") &&
+    targetsWorkbench &&
     target !== "workbench/public" &&
     !target.startsWith("workbench/public/")
   ) {

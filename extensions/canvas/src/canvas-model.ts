@@ -3,7 +3,7 @@ import type { Point } from "./controller/geometry";
 import { selectFrameModules } from "./frames/module-graph";
 
 export interface FramePreview {
-  /** The canvas ID used to load this frame's preview assets. */
+  /** The canvas file, relative to the project root. */
   source: string;
   exportName: string;
   viewportHeight: number;
@@ -89,10 +89,7 @@ export const toCanvas = (manifest: CanvasBuildManifest, entry: CanvasEntry): Can
   };
 };
 
-export const findCanvasEntry = (manifest: CanvasBuildManifest, idOrSource: string | undefined) => {
-  if (!idOrSource) return;
-  return (
-    manifest.canvases.find((canvas) => canvas.id === idOrSource) ??
-    manifest.canvases.find((canvas) => "source" in canvas && canvas.source === idOrSource)
-  );
+export const findCanvas = (manifest: CanvasBuildManifest, id: string) => {
+  const entry = manifest.canvases.find((canvas) => canvas.id === id);
+  return entry && toCanvas(manifest, entry);
 };

@@ -159,7 +159,14 @@ export const RELATIVE_ESCAPE_ALLOWLIST = ["packages/pstdio/src/_embed-manifest.g
 export const FORBIDDEN_FOLDER_SPECIFIERS: Record<string, { folder: string; specifiers: string[]; rule: string }> = {
   "pstdio-dashboard": {
     folder: "src/workbench/model",
-    specifiers: ["@pstdio/ui", "@pstdio/ui-core", "@chakra-ui/react", "react", "react-dom"],
+    specifiers: [
+      "@pstdio/ui",
+      "@pstdio/ui-core",
+      "@chakra-ui/react",
+      "@pstdio/sdk/extensions/react",
+      "react",
+      "react-dom",
+    ],
     rule: "workbench core must not import",
   },
 };

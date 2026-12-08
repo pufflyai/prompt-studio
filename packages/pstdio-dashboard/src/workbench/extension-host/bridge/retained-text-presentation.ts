@@ -1,5 +1,5 @@
 import type { TextEditingSession } from "@pstdio/sdk/extensions";
-import type { NativeTextPresentation } from "./native-text-presentation";
+import type { NativeTextPresentation } from "../../model/registries/renderers/file-renderer-registry";
 
 /** Retained DOM can outlive admission. One queue owns release before any successor is constructed. */
 export const createRetainedTextPresentation = (connect: () => NativeTextPresentation) => {

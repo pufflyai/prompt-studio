@@ -120,5 +120,3 @@ export const createNativeTextPresentation = (input: NativeTextPresentationInput)
     },
   };
 };
-
-export type NativeTextPresentation = ReturnType<typeof createNativeTextPresentation>;

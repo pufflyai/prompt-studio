@@ -1,7 +1,7 @@
 import type { TextEditingSession } from "@pstdio/sdk/extensions";
 import { useEffect, useRef, useState } from "react";
-import type { NativeTextPresentation } from "../../extension-host/bridge/native-text-presentation";
 import { createRetainedTextPresentation } from "../../extension-host/bridge/retained-text-presentation";
+import type { NativeTextPresentation } from "../../model/registries/renderers/file-renderer-registry";
 
 const textConnectionErrorMessage = (error: unknown) => {
   if (typeof error === "string") return error;

@@ -12,25 +12,6 @@ const fixture = async () => {
   return ctx;
 };
 
-test("a moved canvas saves versions beside its source and keeps their selection under its original ID", async () => {
-  const manifest = testManifest();
-  const source = "src/components/foundations.canvas.tsx";
-  Object.assign(manifest.canvases[0], { source });
-  Object.assign(manifest.canvases[0].frames[0], { save: { file: "default.json", key: "values" } });
-  const { ctx } = await testContext(manifest);
-  await ctx.projectFiles!.writeText("src/components/default.json", '{"values":{"opacity":0.5}}');
-
-  await parameterCommands["parameters.save"].run(ctx, {
-    canvas: source,
-    frame: "Colors",
-    values: { opacity: 0.8 },
-    name: "Soft",
-  });
-  const result = await parameterCommands["parameters.versions"].run(ctx, { canvas, frame: "Colors" });
-  expect(result).toMatchObject({ file: "soft.json", restored: true });
-  expect(result.versions).toContainEqual({ file: "soft.json", name: "Soft", values: { opacity: 0.8 } });
-});
-
 test("only an explicit save changes the authored values, and new versions survive another read", async () => {
   const ctx = await fixture();
   await parameterCommands["parameters.save"].run(ctx, {

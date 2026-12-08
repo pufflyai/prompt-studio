@@ -1,6 +1,5 @@
-import type { QueryChangeEnvelope, QueryScope, TextFilePresentation } from "@pstdio/sdk/extensions";
+import type { QueryChangeEnvelope, QueryScope, TextEditingSession, TextFilePresentation } from "@pstdio/sdk/extensions";
 import type { NativeDocumentSource } from "pstdio-api-contracts";
-import type { NativeTextPresentation } from "../../../extension-host/bridge/native-text-presentation";
 import type { NativeDocumentSession } from "../../native-documents/native-document-session";
 import type { ContributionMetadata, RegisteredContributionMetadata } from "../../shared/contributions/metadata";
 import { byContributionPriority, normalizeContributionMetadata } from "../../shared/contributions/metadata";
@@ -49,6 +48,12 @@ export interface FileRendererRefreshEnvelope extends QueryChangeEnvelope {
 
 export interface FileRendererSaveResult {
   revision?: string;
+}
+
+export interface NativeTextPresentation {
+  open(): Promise<TextEditingSession>;
+  retry(): Promise<TextEditingSession>;
+  close(): Promise<void>;
 }
 
 export interface FileRendererContribution {

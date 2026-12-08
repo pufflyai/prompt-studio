@@ -71,9 +71,11 @@ test("Workbench model cannot import UI packages or their subpaths", () => {
       'import "react/jsx-runtime";',
       'import type { Ref } from "react";',
       'import "react-dom/server";',
+      'import "@pstdio/sdk/extensions/react";',
     ].join("\n"),
+    "workbench/model/runtime.mts": 'import "react";',
   });
-  expect(errors).toHaveLength(6);
+  expect(errors).toHaveLength(8);
   for (const specifier of [
     "@pstdio/ui",
     "@pstdio/ui-core/geometry",
@@ -81,11 +83,13 @@ test("Workbench model cannot import UI packages or their subpaths", () => {
     "react/jsx-runtime",
     "react",
     "react-dom/server",
+    "@pstdio/sdk/extensions/react",
   ]) {
     expect(errors).toContain(
       `${dashboard}/src/workbench/model/selection.ts: workbench core must not import "${specifier}"`,
     );
   }
+  expect(errors).toContain(`${dashboard}/src/workbench/model/runtime.mts: workbench core must not import "react"`);
 });
 
 test("Workbench model implementation keeps presentation in the shell and renderers", () => {
@@ -93,13 +97,18 @@ test("Workbench model implementation keeps presentation in the shell and rendere
     "workbench/model/selection.ts": [
       'import "../public/react";',
       'export * from "@/workbench/renderers/tree/tree-navigator";',
+      'import "../extension-host/contributions/kanban-renderer-contributions";',
       'import "./workbench-core";',
     ].join("\n"),
     "workbench/model/selection.p0.test.ts": 'import "../shell/keybindings/webview-keyboard-shortcuts";',
     "workbench/model/status.tsx": "export const Status = () => <span />;",
   });
-  expect(errors).toHaveLength(3);
-  for (const specifier of ["../public/react", "@/workbench/renderers/tree/tree-navigator"]) {
+  expect(errors).toHaveLength(4);
+  for (const specifier of [
+    "../public/react",
+    "@/workbench/renderers/tree/tree-navigator",
+    "../extension-host/contributions/kanban-renderer-contributions",
+  ]) {
     expect(errors).toContain(
       `${dashboard}/src/workbench/model/selection.ts: workbench core must not import "${specifier}"`,
     );
@@ -112,6 +121,7 @@ test("dashboard modules reach Workbench through its public entry points", () => 
     "modules/sessions/view.ts": [
       'import "@/workbench/public/index";',
       'import "../../workbench/public/react";',
+      'import "../../workbench.tsx";',
       'import "../../workbench";',
       'import "@/workbench/model/operations";',
       'export * from "../../workbench/shell/layout";',
@@ -119,8 +129,9 @@ test("dashboard modules reach Workbench through its public entry points", () => 
       'import "../../../src/workbench/persistence/state";',
     ].join("\n"),
   });
-  expect(errors).toHaveLength(4);
+  expect(errors).toHaveLength(5);
   for (const specifier of [
+    "../../workbench",
     "@/workbench/model/operations",
     "../../workbench/shell/layout",
     "@/workbench/extension-host/views",

@@ -246,7 +246,7 @@ const checkSpecifier = (specifier: string, context: FileContext, errors: string[
 
 const checkSourceImports = (pkg: WorkspacePackage, workspace: Workspace, errors: string[]) => {
   const pkgRoot = path.join(workspace.root, pkg.dir);
-  for (const file of collectFiles(pkgRoot, /\.(ts|tsx)$/)) {
+  for (const file of collectFiles(pkgRoot, /\.(?:[cm]?ts|tsx)$/)) {
     const relativeFile = path.relative(workspace.root, file).replaceAll("\\", "/");
     const source = readFileSync(file, "utf8");
     const workbenchFileViolation = dashboardWorkbenchFileViolation(relativeFile);

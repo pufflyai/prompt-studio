@@ -2,7 +2,7 @@ import { Flex, Text } from "@chakra-ui/react";
 import { LazyMarkdownEditor, preloadMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
-import type { NativeTextPresentation } from "../../extension-host/bridge/native-text-presentation";
+import type { NativeTextPresentation } from "../../model/registries/renderers/file-renderer-registry";
 import { participantColor } from "../../shell/shared/participant-color";
 import { FileRendererErrorNotice } from "./file-renderer-error-notice";
 import { FileRendererLoading } from "./file-renderer-loading";
