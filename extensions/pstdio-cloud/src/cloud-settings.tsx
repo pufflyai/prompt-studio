@@ -121,6 +121,12 @@ const ProjectSync = (props: {
               <SectionTitle icon="folder">{t("project.title", "This project")}</SectionTitle>
               <CloudLabel data={shown} online={online} />
             </HStack>
+            <Text textStyle="paragraph/S/regular" color="fg.muted">
+              {t(
+                "project.scope",
+                "Cloud syncs the project's .pstdio folder: notes, boards and other extension data. Other files in the project folder, such as source code, stay on each device.",
+              )}
+            </Text>
             {local && (
               <>
                 <Text textStyle="paragraph/S/regular" color="fg.muted">
