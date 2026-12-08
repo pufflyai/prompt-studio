@@ -5,9 +5,6 @@ const PROJECT_AFTER_API_MS = 5 * 60_000;
 const REJECTED_TOKEN_LIMIT = 30;
 const DOCKER_FAILURE_LIMIT = 5;
 
-export const isLinkedProject = (config: unknown, projectId: string) =>
-  typeof config === "object" && config !== null && "project_id" in config && config.project_id === projectId;
-
 type ProjectAnswer = { project?: { id: string; name: string }; status?: number };
 
 /** One request for the demo project; a container that is still booting answers nothing. */
@@ -36,7 +33,7 @@ export const waitForSeededProject = async (
   apiPort: number,
   token: () => string | undefined,
   monitor: { isContainerRunning: () => boolean; readContainerLogs: () => string },
-  projectLinked?: (id: string) => boolean,
+  seededProjectId?: () => string | undefined,
 ) => {
   const started = Date.now();
   let lastNotice = started;
@@ -56,8 +53,8 @@ export const waitForSeededProject = async (
   };
   while (running()) {
     const { project, status } = await askForProject(apiPort, token());
-    // A project is listed before its linked workspace has been initialized. The watcher needs the link.
-    if (project && (!projectLinked || (project.name === SEEDED_PROJECT_NAME && projectLinked(project.id)))) {
+    // A project is listed before its workspace and default extensions are initialized.
+    if (project && (!seededProjectId || (project.name === SEEDED_PROJECT_NAME && seededProjectId() === project.id))) {
       return project;
     }
     rejected = status === 401 || status === 403 ? rejected + 1 : 0;

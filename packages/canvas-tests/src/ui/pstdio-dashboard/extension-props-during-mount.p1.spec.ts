@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("host props committed during async mount reach the initialized guest", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/workbench/pending-extension-props.canvas.tsx#DuringMount",
+    "packages/pstdio-workbench/src/react/workbench/pending-extension-props.canvas.tsx#DuringMount",
   );
   const guest = preview.frameLocator('iframe[title="Pending props"]');
   await expect(guest.locator("#mounted")).toHaveText("pending");
@@ -21,7 +21,7 @@ test("host props committed during async mount reach the initialized guest", asyn
 test("replacing either guest URL releases the previous guest's registrations", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/workbench/pending-extension-props.canvas.tsx#DuringMount",
+    "packages/pstdio-workbench/src/react/workbench/pending-extension-props.canvas.tsx#DuringMount",
   );
   const guest = preview.frameLocator('iframe[title="Pending props"]');
   const disconnects = preview.getByTestId("guest-disconnects");

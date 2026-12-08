@@ -31,6 +31,7 @@ services:
       - -c
       - |
         set -e
+        rm -f /tmp/pstdio-isolated-ready
         PROJECT_ROOT=/workspace/project
         pstdio_bin=/home/bun/.local/bin/pstdio
         api_port=19841
@@ -88,6 +89,7 @@ services:
         curl -fsS "$${auth_header[@]}" -X PATCH "$$api_url/v1/projects/$$project_id" \
           -H 'content-type: application/json' \
           --data '{"default_agent_id":"pstdio.harness-codex.harness.codex"}' >/dev/null
+        printf '%s\n' "$$project_id" > /tmp/pstdio-isolated-ready
 
         if [ -n "$$dashboard_child" ]; then
           wait -n "$$api_child" "$$dashboard_child"

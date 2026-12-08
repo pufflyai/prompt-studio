@@ -4,7 +4,7 @@ import { openCanvasPreview } from "../preview";
 test("a keep-open tab action runs immediately and dismissal does not replay it", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/region/region-tab-actions.canvas.tsx#EditableTitleAndBoundResource",
+    "packages/pstdio-workbench/src/react/region/region-tab-actions.canvas.tsx#EditableTitleAndBoundResource",
   );
   await preview.getByRole("button", { name: "Note actions" }).click();
   const action = preview.getByRole("menuitem", { name: "Next revision" });
@@ -19,7 +19,7 @@ test("a keep-open tab action runs immediately and dismissal does not replay it",
 test("the keyboard tab menu reopens the latest closed tab in its own panel", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/region/region-tabs.canvas.tsx#MultipleItems",
+    "packages/pstdio-workbench/src/react/region/region-tabs.canvas.tsx#MultipleItems",
   );
   const firstSideTab = preview.getByRole("tab", { name: "side first" });
   const secondSideTab = preview.getByRole("tab", { name: "side second" });

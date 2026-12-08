@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("document notices stay below the scrolling editor without moving its first line", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/renderers/file/document-notice-footer.canvas.tsx#StickyFooter",
+    "packages/pstdio-workbench/src/react/renderers/file/document-notice-footer.canvas.tsx#StickyFooter",
   );
   const heading = preview.getByRole("heading", { name: "Project notes", exact: true });
   await expect(heading).toBeVisible();
@@ -41,7 +41,7 @@ test("document notices stay below the scrolling editor without moving its first 
 test("shared document opening failures stay at the bottom even without editor content", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/renderers/file/document-notice-footer.canvas.tsx#StickyFooter",
+    "packages/pstdio-workbench/src/react/renderers/file/document-notice-footer.canvas.tsx#StickyFooter",
   );
   await preview.getByRole("button", { name: "Open unavailable shared document", exact: true }).click();
   const retry = preview.getByRole("button", { name: "Retry", exact: true });

@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { archiveBuild, metafileInputs } from "./archive";
 import { bundleCanvases } from "./bundle";
 import { createPreviewFinder, discoverCanvases, listCanvasFiles } from "./discover";
-import { preserveCanvasIdentities } from "./identities";
+import { canvasSource, preserveCanvasIdentities } from "./identities";
 import { collectInputs, inputsUnchanged, readInputs } from "./inputs";
 import { lockOutput } from "./lock";
 import { type CanvasBuildManifest, DEFAULT_OUT, MANIFEST_FORMAT } from "./manifest";
@@ -42,8 +42,10 @@ export const isCurrent = async (root: string, manifest: CanvasBuildManifest) => 
   const files = await listCanvasFiles(root);
   const built = manifest.canvases;
   if (files.length !== built.length) return false;
-  for (const [index, file] of files.entries())
-    if (built[index]?.id !== file || built[index]?.preview !== findPreview(file)) return false;
+  for (const [index, file] of files.entries()) {
+    const canvas = built[index];
+    if (!canvas || canvasSource(canvas) !== file || canvas.preview !== findPreview(file)) return false;
+  }
   return inputsUnchanged(root, manifest.inputs);
 };
 
@@ -74,7 +76,7 @@ const build = async (root: string, out: string, previous: CanvasBuildManifest | 
   // The pause puts every earlier write before the cutoff.
   const startedAt = Date.now() + 1;
   await Bun.sleep(2);
-  const discovered = await discoverCanvases(root);
+  const discovered = await preserveCanvasIdentities(root, await discoverCanvases(root));
   const workdir = join(out, `.work-${randomUUID()}`);
   try {
     const { result, errors, failedFiles } = await bundleCanvases(root, workdir, join(workdir, "dist"), discovered);
@@ -86,7 +88,7 @@ const build = async (root: string, out: string, previous: CanvasBuildManifest | 
     const manifest: CanvasBuildManifest = {
       format: MANIFEST_FORMAT,
       builtAt: new Date().toISOString(),
-      canvases: await preserveCanvasIdentities(root, canvases),
+      canvases,
       frames: await archiveBuild({ root, out, staging: join(workdir, "dist"), metafile, canvases }),
       inputs: await readInputs(root, collectInputs(root, read, canvases, failedFiles), startedAt),
     };

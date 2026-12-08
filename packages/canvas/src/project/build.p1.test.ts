@@ -73,11 +73,11 @@ test("retains a moved Canvas identity while loading frames from the new source",
   const { built, manifest } = await buildCanvases({ root });
   expect(built).toBe(true);
   expect(manifest.canvases[0]).toMatchObject({
-    id: "src/button.canvas.tsx",
-    previousId: "original/button.canvas.tsx",
+    id: "original/button.canvas.tsx",
+    source: "src/button.canvas.tsx",
   });
-  expect(manifest.frames.sources["src/button.canvas.tsx"]).toBeDefined();
-  expect(manifest.frames.sources["original/button.canvas.tsx"]).toBeUndefined();
+  expect(manifest.frames.sources["original/button.canvas.tsx"]).toBeDefined();
+  expect(manifest.frames.sources["src/button.canvas.tsx"]).toBeUndefined();
   expect((await buildCanvases({ root })).built).toBe(false);
 });
 

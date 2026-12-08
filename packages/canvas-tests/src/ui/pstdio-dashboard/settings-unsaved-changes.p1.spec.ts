@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("settings preserve edits on Stay and guard both navigation and closing", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/settings/settings-consistency.canvas.tsx#Settings",
+    "packages/pstdio-workbench/src/react/settings/settings-consistency.canvas.tsx#Settings",
   );
   const limit = preview.getByRole("spinbutton", { name: "Maximum concurrent sessions" });
   await expect(limit).toHaveValue("4");
@@ -31,7 +31,7 @@ test("settings preserve edits on Stay and guard both navigation and closing", as
 test("concurrency toggle stages unlimited sessions and Reset restores the saved limit", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/settings/settings-consistency.canvas.tsx#Settings",
+    "packages/pstdio-workbench/src/react/settings/settings-consistency.canvas.tsx#Settings",
   );
   const toggle = preview.getByRole("checkbox", { name: "Limit concurrent sessions" });
   const limit = preview.getByRole("spinbutton", { name: "Maximum concurrent sessions" });
@@ -66,7 +66,7 @@ test("concurrency toggle stages unlimited sessions and Reset restores the saved 
 test("template header deletion requires confirmation and stays scoped to its page", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/settings/settings-consistency.canvas.tsx#Settings",
+    "packages/pstdio-workbench/src/react/settings/settings-consistency.canvas.tsx#Settings",
   );
   await preview.getByText("Bug fix", { exact: true }).click();
   const header = preview.locator("header").filter({ has: preview.getByRole("heading", { name: "Bug fix" }) });

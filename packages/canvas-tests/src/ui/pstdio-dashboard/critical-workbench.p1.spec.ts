@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("status details retain their state across closing and reopening", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/workbench/workbench-status-bar.canvas.tsx#DetailPopover",
+    "packages/pstdio-workbench/src/react/workbench/workbench-status-bar.canvas.tsx#DetailPopover",
   );
   const trigger = preview.getByRole("button", { name: "Activity", exact: true });
   await expect(preview.getByRole("button", { name: "Activity checked 0 times", includeHidden: true })).toHaveCount(0);
@@ -31,7 +31,7 @@ test("status details retain their state across closing and reopening", async ({ 
 test("switching projects starts project views fresh", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/workbench/project-switch.canvas.tsx#KeepsShellMounted",
+    "packages/pstdio-workbench/src/react/workbench/project-switch.canvas.tsx#KeepsShellMounted",
   );
   await expect(preview.getByText("Project A content", { exact: true })).toBeVisible();
   await preview.getByRole("button", { name: "Notes edited 0 times" }).click();
@@ -46,7 +46,7 @@ test("switching projects starts project views fresh", async ({ page }) => {
 test("resource previews share a tray and retain pinned tabs", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/examples/api/api.canvas.tsx#ResourceTabs",
+    "packages/pstdio-workbench/src/examples/api/api.canvas.tsx#ResourceTabs",
   );
   const header = preview.locator('[data-workbench-panel-header="secondary"]');
   await preview.getByRole("button", { name: "Preview Alpha" }).click();
@@ -73,7 +73,7 @@ test("resource previews share a tray and retain pinned tabs", async ({ page }) =
 test("floating Side Panel swaps resize handles for snap targets during a drag", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/region/panel-arrangement.canvas.tsx#DetachedSide",
+    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#DetachedSide",
   );
   const panel = preview.getByTestId("workbench-side-panel-floating");
   const header = panel.locator('[data-workbench-panel-header="side"]');
@@ -98,7 +98,7 @@ for (const movement of ["snap", "free"] as const) {
   test(`floating panel dropdowns create sessions in ${movement} mode`, async ({ page }) => {
     const preview = await openCanvasPreview(
       page,
-      "packages/pstdio-dashboard/src/workbench/canvases/react/region/panel-arrangement.canvas.tsx#DetachedSide",
+      "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#DetachedSide",
     );
     const panel = preview.getByTestId("workbench-side-panel-floating");
     const header = panel.locator('[data-workbench-panel-header="side"]');
@@ -128,7 +128,7 @@ for (const movement of ["snap", "free"] as const) {
 test("moving a panel preserves its draft", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/region/panel-arrangement.canvas.tsx#ClosedBottom",
+    "packages/pstdio-workbench/src/react/region/panel-arrangement.canvas.tsx#ClosedBottom",
   );
   const source = preview.locator('[data-workbench-panel="side"]:visible');
   const tab = source.getByRole("tab", { selected: true });
@@ -148,7 +148,7 @@ test("moving a panel preserves its draft", async ({ page }) => {
 test("moving Bottom into closed Side swaps the complete tray without losing drafts", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/region/whole-panel-placement.canvas.tsx#Interactive",
+    "packages/pstdio-workbench/src/react/region/whole-panel-placement.canvas.tsx#Interactive",
   );
   const original = preview.locator('[data-workbench-panel="side"]:visible');
   const tabs = original.getByRole("tab");
@@ -184,7 +184,7 @@ test("moving Bottom into closed Side swaps the complete tray without losing draf
 test("single Bottom tabs use tab destinations while Side is closed", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/region/whole-panel-placement.canvas.tsx#Interactive",
+    "packages/pstdio-workbench/src/react/region/whole-panel-placement.canvas.tsx#Interactive",
   );
   const original = preview.locator('[data-workbench-panel="side"]:visible');
   await original.getByRole("tab").first().click({ button: "right" });
@@ -217,7 +217,7 @@ test("single Bottom tabs use tab destinations while Side is closed", async ({ pa
 test("keyboard tab navigation restores focus and draft state", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/keybindings/keyboard.canvas.tsx#VisiblePanels",
+    "packages/pstdio-workbench/src/react/keybindings/keyboard.canvas.tsx#VisiblePanels",
   );
   await preview.getByRole("tab", { name: "PS-1", exact: true }).click();
   await preview.getByRole("textbox", { name: "Draft 1", exact: true }).fill("Retained keyboard draft");

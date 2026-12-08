@@ -1,7 +1,7 @@
 import { expect, type FrameLocator, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const prefix = "packages/pstdio-dashboard/src/workbench/canvases/react/workbench/multiple-workbenches.canvas.tsx#";
+const prefix = "packages/pstdio-workbench/src/react/workbench/multiple-workbenches.canvas.tsx#";
 // Host activation can arrive while a modal owns pointer input.
 const select = (preview: FrameLocator, name: string) =>
   preview

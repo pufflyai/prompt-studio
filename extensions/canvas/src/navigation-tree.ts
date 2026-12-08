@@ -1,6 +1,5 @@
 import type { CanvasEntry } from "@pstdio/canvas";
 import type { TreeNode } from "@pstdio/sdk/extensions";
-import { canvasIdentity } from "./canvas-model";
 import { canvasResource, canvasTarget } from "./navigation";
 
 // Titles such as "Design System/Components/Button" become nested folders, sorted by title.
@@ -21,13 +20,12 @@ export const canvasTree = (projectId: string, canvases: readonly CanvasEntry[]) 
       path = `${path}/${label}`;
       siblings = folder(siblings, path, label);
     }
-    const id = canvasIdentity(canvas);
     siblings.push({
-      id,
+      id: canvas.id,
       label: canvas.name,
       icon: canvasResource.icon,
-      target: canvasTarget(id, canvas.name, projectId),
-      resource: { type: canvasResource.id, id, label: canvas.name, projectId, extensionId: "pstdio.canvas" },
+      target: canvasTarget(canvas.id, canvas.name, projectId),
+      resource: { type: canvasResource.id, id: canvas.id, label: canvas.name, projectId, extensionId: "pstdio.canvas" },
     });
   }
   return roots;

@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("mount a public resource-list extension in the workbench", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/examples/onboarding/onboarding.canvas.tsx#ResourceList",
+    "packages/pstdio-workbench/src/examples/onboarding/onboarding.canvas.tsx#ResourceList",
   );
   await expect(preview.getByTestId("resource-list-renderer")).toBeVisible();
   await expect(preview.getByRole("option", { name: "Improve search", exact: true })).toBeVisible();

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
 const example =
-  "packages/pstdio-dashboard/src/workbench/canvases/react/renderers/file/shared-text-editors.canvas.tsx#LifecycleAndRecovery";
+  "packages/pstdio-workbench/src/react/renderers/file/shared-text-editors.canvas.tsx#LifecycleAndRecovery";
 
 // Critical: editable checklists must reflect a click immediately and keep Space from changing task state.
 test("a checklist click updates the focused editor and shared Markdown", async ({ page }) => {

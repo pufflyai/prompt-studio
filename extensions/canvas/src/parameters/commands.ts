@@ -1,6 +1,5 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { buildFiles, readBuild } from "../build-mount";
-import { canvasIdentity, findCanvasEntry } from "../canvas-model";
 import { parametersChanged } from "../events";
 import type { Values } from "./model";
 
@@ -14,14 +13,13 @@ const object = (value: unknown): Record<string, unknown> =>
 const target = async (ctx: CommandContext, input: { canvas: string; frame: string }) => {
   if (!ctx.projectFiles) throw new Error("Saving parameters needs a local project folder");
   const build = await readBuild(buildFiles(ctx));
-  const canvas = build.status === "ready" ? findCanvasEntry(build.manifest, input.canvas) : undefined;
-  if (!canvas) throw new Error("This frame does not have a parameter version file");
-  const frame = canvas.frames.find((entry) => entry.exportName === input.frame);
+  const canvas =
+    build.status === "ready" ? build.manifest.canvases.find((entry) => entry.id === input.canvas) : undefined;
+  const frame = canvas?.frames.find((entry) => entry.exportName === input.frame);
   const save = object(object(frame).save);
   const file = filename(save.file);
   const key = typeof save.key === "string" ? save.key : undefined;
-  const folder = canvas.id.includes("/") ? canvas.id.slice(0, canvas.id.lastIndexOf("/")) : "";
-  const selection = selectionKey({ ...input, canvas: canvasIdentity(canvas) });
+  const folder = input.canvas.includes("/") ? input.canvas.slice(0, input.canvas.lastIndexOf("/")) : "";
   const path = (name: string) => `${folder ? `${folder}/` : ""}${filename(name)}`;
   const read = async (name: string) => {
     const data = object(JSON.parse(await ctx.projectFiles!.readText(path(name))));
@@ -48,7 +46,7 @@ const target = async (ctx: CommandContext, input: { canvas: string; frame: strin
       throw new Error("This file is not a version of the frame's parameters");
     return version;
   };
-  return { files: ctx.projectFiles, file, key, path, folder, selection, read: readVersion };
+  return { files: ctx.projectFiles, file, key, path, folder, read: readVersion };
 };
 const frameParams = { canvas: params.text({ required: true }), frame: params.text({ required: true }) };
 export const selectionKey = (input: { canvas: string; frame: string }) => `${input.canvas}#${input.frame}`;
@@ -79,7 +77,7 @@ const versions = defineCommand({
         /* Other JSON files beside the canvas are not saved parameter versions. */
       }
     }
-    const selected = await ctx.storage.collection<string>("parameter-versions").get(source.selection);
+    const selected = await ctx.storage.collection<string>("parameter-versions").get(selectionKey(input));
     const restored = versions.some((version) => version.file === selected);
     return { file: restored ? selected! : source.file, restored, versions };
   },
@@ -164,7 +162,7 @@ const save = defineCommand({
     await source.files.writeText(source.path(file), `${JSON.stringify(saved, null, 2)}\n`);
     if (!source.key && input.name)
       await ctx.storage.collection<string>("parameter-version-names").put(source.path(file), input.name.trim());
-    await ctx.storage.collection<string>("parameter-versions").put(source.selection, file);
+    await ctx.storage.collection<string>("parameter-versions").put(selectionKey(input), file);
     await ctx.events.emit(parametersChanged, {});
     return { file, name: await displayName(ctx, source, file, data), values };
   },
@@ -177,7 +175,7 @@ const select = defineCommand({
   params: { ...frameParams, file: params.text({ required: true }) },
   async run(ctx, input) {
     const { source, data, values } = await checkedWrite(ctx, () => prepareSelect(ctx, input));
-    await ctx.storage.collection<string>("parameter-versions").put(source.selection, input.file);
+    await ctx.storage.collection<string>("parameter-versions").put(selectionKey(input), input.file);
     await ctx.events.emit(parametersChanged, {});
     return { file: input.file, name: await displayName(ctx, source, input.file, data), values };
   },
@@ -212,9 +210,9 @@ const remove = defineCommand({
     await source.files.delete(source.path(file));
     await ctx.storage.collection("parameter-version-names").delete(source.path(file));
     const selection = ctx.storage.collection<string>("parameter-versions");
-    const selected = await selection.get(source.selection);
+    const selected = await selection.get(selectionKey(input));
     const next = selected === file ? source.file : (selected ?? source.file);
-    if (selected === file) await selection.put(source.selection, next);
+    if (selected === file) await selection.put(selectionKey(input), next);
     await ctx.events.emit(parametersChanged, {});
     return { file: next };
   },

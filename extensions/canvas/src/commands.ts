@@ -1,6 +1,6 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { buildFiles, readBuild } from "./build-mount";
-import { canvasIdentity, findCanvas, findCanvasEntry, toCanvas } from "./canvas-model";
+import { findCanvas, toCanvas } from "./canvas-model";
 import { layoutChanged } from "./events";
 import { readFrameAssets } from "./frames/module-graph";
 import { loadLayout, saveLayout } from "./layout-store";
@@ -52,7 +52,7 @@ export const commands = {
       if (build.status !== "ready") return { status: build.status };
       const { manifest } = build;
       if (!manifest.canvases.length) return { status: "empty" as const };
-      const entry = findCanvasEntry(manifest, input.canvas) ?? manifest.canvases[0];
+      const entry = manifest.canvases.find((canvas) => canvas.id === input.canvas) ?? manifest.canvases[0];
       return { status: "ready" as const, canvas: entry && toCanvas(manifest, entry) };
     },
   }),
@@ -66,18 +66,14 @@ export const commands = {
       const canvases = build.status === "ready" ? build.manifest.canvases : [];
       return {
         status: build.status,
-        canvases: canvases.map((canvas) => {
-          const { name, group, frames, error } = canvas;
-          const id = canvasIdentity(canvas);
-          return {
-            id,
-            name,
-            group,
-            previewCount: frames.length,
-            ...(error ? { error } : {}),
-            href: canvasUrl(ctx.projectId, id),
-          };
-        }),
+        canvases: canvases.map(({ id, name, group, frames, error }) => ({
+          id,
+          name,
+          group,
+          previewCount: frames.length,
+          ...(error ? { error } : {}),
+          href: canvasUrl(ctx.projectId, id),
+        })),
       };
     },
   }),

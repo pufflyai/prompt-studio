@@ -6,7 +6,7 @@ test("a clipped breadcrumb reveals the full document name on hover", async ({ pa
   await page.clock.install();
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/breadcrumb/breadcrumb-document.canvas.tsx#ParentResourceAndDocument",
+    "packages/pstdio-workbench/src/react/breadcrumb/breadcrumb-document.canvas.tsx#ParentResourceAndDocument",
   );
   const name = "Quarterly planning brief";
   const label = preview.getByRole("navigation").getByText(name, { exact: true });

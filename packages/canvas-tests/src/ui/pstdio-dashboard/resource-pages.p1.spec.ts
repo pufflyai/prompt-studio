@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("a resource page moves into tabs and reopening brings the same live editor to Main", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/workbench/resource-pages.canvas.tsx#Interactive",
+    "packages/pstdio-workbench/src/react/workbench/resource-pages.canvas.tsx#Interactive",
   );
   const main = preview.locator('[data-workbench-panel="main"]');
   const side = preview.locator('[data-workbench-panel="side"]');
@@ -80,7 +80,7 @@ test("a resource page moves into tabs and reopening brings the same live editor 
 test("ordinary resource opens stay in the current tabbed page and Home has no tabs", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/workbench/resource-pages.canvas.tsx#Interactive",
+    "packages/pstdio-workbench/src/react/workbench/resource-pages.canvas.tsx#Interactive",
   );
   const main = preview.locator('[data-workbench-panel="main"]');
   const side = preview.locator('[data-workbench-panel="side"]');
@@ -118,7 +118,7 @@ test("ordinary resource opens stay in the current tabbed page and Home has no ta
 test("moving Home clears its navigation selection and New record then opens in a tab", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/workbench/resource-pages.canvas.tsx#Interactive",
+    "packages/pstdio-workbench/src/react/workbench/resource-pages.canvas.tsx#Interactive",
   );
   const main = preview.locator('[data-workbench-panel="main"]');
   const side = preview.locator('[data-workbench-panel="side"]');
@@ -147,7 +147,7 @@ test("moving Home clears its navigation selection and New record then opens in a
 test("Main dragging cannot create a closed auxiliary panel", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/workbench/resource-pages.canvas.tsx#Interactive",
+    "packages/pstdio-workbench/src/react/workbench/resource-pages.canvas.tsx#Interactive",
   );
   const main = preview.locator('[data-workbench-panel="main"]');
   const header = main.locator('[data-workbench-panel-header="main"]');
@@ -172,7 +172,7 @@ test("Main dragging cannot create a closed auxiliary panel", async ({ page }) =>
 test("resource links preview unpinned in Side while ordinary opens still use Main", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/workbench/resource-pages.canvas.tsx#Interactive",
+    "packages/pstdio-workbench/src/react/workbench/resource-pages.canvas.tsx#Interactive",
   );
   const main = preview.locator('[data-workbench-panel="main"]');
   const side = preview.locator('[data-workbench-panel="side"]');

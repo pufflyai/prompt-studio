@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("the nested navigation return stays between the header and scrolling items", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/renderers/tree/tree-mode-return.canvas.tsx#Project",
+    "packages/pstdio-workbench/src/react/renderers/tree/tree-mode-return.canvas.tsx#Project",
   );
   const back = preview.getByRole("button", { name: "Back to project", exact: true });
   const tree = preview.getByRole("region", { name: "Navigation" });

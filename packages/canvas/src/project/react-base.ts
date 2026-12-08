@@ -1,5 +1,6 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { canvasSource } from "./identities";
 import type { CanvasEntry } from "./manifest";
 
 // The React a folder resolves, when it resolves both `react` and `react-dom`.
@@ -23,7 +24,7 @@ const reactAt = (folder: string) => {
  */
 export const reactBase = (root: string, canvases: CanvasEntry[]) => {
   if (reactAt(root)) return root;
-  const found = canvases.flatMap((canvas) => reactAt(dirname(join(root, canvas.id))) ?? []);
+  const found = canvases.flatMap((canvas) => reactAt(dirname(join(root, canvasSource(canvas)))) ?? []);
   // Without any React, each canvas reports the missing package itself.
   if (!found.length) return root;
   const versions = [...new Set(found.map((entry) => entry.version))];

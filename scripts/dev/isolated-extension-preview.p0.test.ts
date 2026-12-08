@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveExtensionPreview } from "./isolated-extension-preview";
-import { isLinkedProject, waitForSeededProject } from "./isolated-project-startup";
+import { waitForSeededProject } from "./isolated-project-startup";
 
 test("the extension watcher uses the mounted checkout and binds external sources separately", () => {
   const temp = mkdtempSync(join(tmpdir(), "extension-preview-"));
@@ -28,14 +28,14 @@ test("the extension watcher uses the mounted checkout and binds external sources
   }
 });
 
-test("an extension preview waits for the seeded project's workspace link", async () => {
+test("an extension preview waits for the isolated stack to finish seeding", async () => {
   const project = { id: "seeded-project", name: "project" };
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     fetch: () => Response.json([project]),
   });
-  const workspaceLinks = [{ project_id: "stale-project" }, { project_id: project.id }];
+  const readinessMarkers = ["stale-project", project.id];
   const monitor = { isContainerRunning: () => true, readContainerLogs: () => "" };
   try {
     expect(
@@ -43,10 +43,10 @@ test("an extension preview waits for the seeded project's workspace link", async
         server.port!,
         () => undefined,
         monitor,
-        (id) => isLinkedProject(workspaceLinks.shift(), id),
+        () => readinessMarkers.shift(),
       ),
     ).toEqual(project);
-    expect(workspaceLinks).toHaveLength(0);
+    expect(readinessMarkers).toHaveLength(0);
   } finally {
     await server.stop(true);
   }

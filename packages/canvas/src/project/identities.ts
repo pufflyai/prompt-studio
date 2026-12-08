@@ -4,6 +4,8 @@ import type { CanvasEntry } from "./manifest";
 
 export const IDENTITY_CONFIG = ".canvas/ids.json";
 
+export const canvasSource = (canvas: CanvasEntry) => canvas.source ?? canvas.id;
+
 const isDirectoryPrefix = (value: unknown): value is string =>
   typeof value === "string" &&
   /^(?:[^/\\]+\/)+$/.test(value) &&
@@ -34,10 +36,13 @@ export const preserveCanvasIdentities = async (root: string, canvases: CanvasEnt
     const mapping = prefixes.find(([source]) => canvas.id.startsWith(source));
     if (!mapping) return canvas;
     const [source, previous] = mapping;
-    const previousId = previous + canvas.id.slice(source.length);
-    if (previousId === canvas.id) return canvas;
-    if (reserved.has(previousId)) throw new Error(`Duplicate Canvas identity in ${IDENTITY_CONFIG}: ${previousId}`);
-    reserved.add(previousId);
-    return { ...canvas, previousId };
+    const id = previous + canvas.id.slice(source.length);
+    if (id === canvas.id) return canvas;
+    if (reserved.has(id)) throw new Error(`Duplicate Canvas identity in ${IDENTITY_CONFIG}: ${id}`);
+    // Existing Canvas readers open parameter files relative to the identity.
+    if (canvas.frames.some((frame) => frame.save))
+      throw new Error(`Cannot retain the previous identity for ${canvas.id} with file-backed frame parameters`);
+    reserved.add(id);
+    return { ...canvas, id, source: canvas.id };
   });
 };

@@ -4,7 +4,7 @@ import { openCanvasPreview } from "../preview";
 test("the native page action bar aligns its controls to the trailing edge", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-dashboard/src/workbench/canvases/react/header/content-header.canvas.tsx#PageHeaderActions",
+    "packages/pstdio-workbench/src/react/header/content-header.canvas.tsx#PageHeaderActions",
   );
   const toolbar = preview.getByRole("toolbar", { name: "Header actions", exact: true });
   const action = toolbar.getByRole("button", { name: "Open Tools", exact: true });

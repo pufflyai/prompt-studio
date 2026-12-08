@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const canvas = "packages/pstdio-dashboard/src/workbench/canvases/react/renderers/chat/native-chat.canvas.tsx";
+const canvas = "packages/pstdio-workbench/src/react/renderers/chat/native-chat.canvas.tsx";
 
 test("a saved question and the draft stay editable during sign-in while submission waits", async ({ page }) => {
   const preview = await openCanvasPreview(page, `${canvas}#QuestionWhileAuthenticationLoads`);
