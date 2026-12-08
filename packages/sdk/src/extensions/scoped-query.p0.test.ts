@@ -1066,15 +1066,13 @@ test("invalidating a scoped query does not hash its key once per cached query", 
   });
   for (let index = 0; index < 200; index++) client.setQueryData(["unrelated", index], index);
   const root = createScopedQueryClient(scope, { client });
-  const failure = new Error("offline");
-  let reads = 0;
-  const query = root.query({ id: "cached", read: async () => (++reads === 2 ? Promise.reject(failure) : "value") });
+  const query = root.query({ id: "cached", read: async () => "value" });
   try {
     await query.read();
     hashes = 0;
     for (let index = 0; index < 20; index++) query.invalidate();
     query.cancel();
-    query.reportError(failure);
+    query.reportError(new Error("offline"));
     query.accept("accepted");
     // Lookups resolve the owner's own entry; scanning the cache would hash 200 keys per call.
     expect(hashes).toBeLessThan(50);
