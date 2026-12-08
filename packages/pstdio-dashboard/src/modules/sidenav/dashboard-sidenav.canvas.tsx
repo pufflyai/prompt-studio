@@ -322,15 +322,6 @@ export const OverflowWithPinnedChrome: Story = {
     />
   ),
 };
-// Aggregate collection: Workspaces is not duplicated in the resource region.
-export const WorkspacesView: Story = {
-  id: "dashboard-sidenav--workspaces-view",
-  render: () => <SidenavStory open={(workbench) => void openWorkspaceFixture(workbench)} />,
-};
-export const WorkspacesViewHover: Story = {
-  id: "dashboard-sidenav--workspaces-view-hover",
-  render: () => <SidenavStory open={(workbench) => void openWorkspaceFixture(workbench)} />,
-};
 // F17: a separator marks the boundary before the ticket's resource tree.
 export const TicketMode: Story = {
   id: "dashboard-sidenav--ticket-mode",

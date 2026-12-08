@@ -33,8 +33,10 @@ const scan = async (root: string, folder = ""): Promise<string[]> => {
 };
 
 /** Canvas files relative to the project root. Git-ignored files are skipped. */
-export const listCanvasFiles = async (root: string) =>
-  (listWithGit(root) ?? (await scan(root))).filter((path) => CANVAS_FILE.test(path)).sort();
+export const listCanvasFiles = async (root: string, fixture?: string) => {
+  const files = (listWithGit(root) ?? (await scan(root))).filter((path) => CANVAS_FILE.test(path));
+  return [...new Set(fixture ? [...files, fixture] : files)].sort();
+};
 
 /** The nearest `.canvas/preview.tsx` at or above the file's folder, relative to the project root. */
 export const createPreviewFinder = (root: string) => {
@@ -52,10 +54,10 @@ export const createPreviewFinder = (root: string) => {
   return (file: string) => find(dirname(resolve(root, file)));
 };
 
-export const discoverCanvases = async (root: string): Promise<CanvasEntry[]> => {
+export const discoverCanvases = async (root: string, fixture?: string): Promise<CanvasEntry[]> => {
   const findPreview = createPreviewFinder(root);
   return Promise.all(
-    (await listCanvasFiles(root)).map(async (id) => ({
+    (await listCanvasFiles(root, fixture)).map(async (id) => ({
       id,
       ...indexCanvasFile(id, await readFile(join(root, id), "utf8")),
       preview: findPreview(id),

@@ -26,10 +26,8 @@ its request identity. Status and sign-in progress use events, without polling.
 PS-1071 supplies the host/SDK prerequisite. Local development can link that SDK;
 production adoption requires its actual compatible published host and SDK.
 
-Design: `extensions/canvas/src/canvases/cloud.canvas.tsx`.
-
-Source/file details: `src/sync-activity.canvas.tsx` → `DownloadDetails`.
-It uses synthetic data and the production activity component. Details separate file
+The Cloud recovery browser check uses `src/sync-activity.fixture.tsx` with synthetic
+data and the production activity component. Details separate file
 transfers from internal records and allow retrying one source after cancellation drains.
 Source activity and scoped retry use the published SDK/UI pair
 `0.47.1-nightly.20261113030235` and require a host supporting extension API 0.4.1.

@@ -16,6 +16,8 @@ export interface CanvasBuildOptions {
   out?: string;
   /** Build even when no input changed. */
   force?: boolean;
+  /** Optional project-relative source for browser verification. */
+  fixture?: string;
 }
 
 /** Bun reports real paths, so a root reached through a symbolic link is resolved first. */
@@ -35,10 +37,10 @@ export const readManifest = async (out: string) => {
  * True when the canvas files, their preview files and every input of the last build are unchanged.
  * Cheap enough to poll: it lists files and reads modification times, but parses nothing.
  */
-export const isCurrent = async (root: string, manifest: CanvasBuildManifest) => {
+export const isCurrent = async (root: string, manifest: CanvasBuildManifest, fixture?: string) => {
   if (manifest.format !== MANIFEST_FORMAT) return false;
   const findPreview = createPreviewFinder(root);
-  const files = await listCanvasFiles(root);
+  const files = await listCanvasFiles(root, fixture);
   const built = manifest.canvases;
   if (files.length !== built.length) return false;
   for (const [index, file] of files.entries())
@@ -68,12 +70,12 @@ const writeManifest = async (out: string, manifest: CanvasBuildManifest) => {
   await rename(temporary, join(out, "manifest.json"));
 };
 
-const build = async (root: string, out: string, previous: CanvasBuildManifest | undefined) => {
+const build = async (root: string, out: string, previous: CanvasBuildManifest | undefined, fixture?: string) => {
   // Files saved from now on may be read before or after the change; they are recorded as unknown.
   // The pause puts every earlier write before the cutoff.
   const startedAt = Date.now() + 1;
   await Bun.sleep(2);
-  const discovered = await discoverCanvases(root);
+  const discovered = await discoverCanvases(root, fixture);
   const workdir = join(out, `.work-${randomUUID()}`);
   try {
     const { result, errors, failedFiles } = await bundleCanvases(root, workdir, join(workdir, "dist"), discovered);
@@ -106,8 +108,10 @@ export const buildCanvases = async (options: CanvasBuildOptions) => {
   try {
     await removeWorkFolders(out);
     const previous = await readManifest(out);
-    if (!options.force && previous && (await isCurrent(root, previous))) return { built: false, manifest: previous };
-    return { built: true, manifest: await build(root, out, previous) };
+    if (!options.force && previous && (await isCurrent(root, previous, options.fixture))) {
+      return { built: false, manifest: previous };
+    }
+    return { built: true, manifest: await build(root, out, previous, options.fixture) };
   } finally {
     await lock.release();
   }

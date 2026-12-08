@@ -3,7 +3,7 @@ import { openCanvasPreview } from "../preview";
 
 // Critical: pending project data and its newest transfers stay reachable, with no unexplained Retry.
 test("Cloud details lists pending project data and expands a source to its newest files first", async ({ page }) => {
-  const frame = await openCanvasPreview(page, "extensions/pstdio-cloud/src/sync-activity.canvas.tsx#DownloadDetails");
+  const frame = await openCanvasPreview(page, "extensions/pstdio-cloud/src/sync-activity.fixture.tsx#DownloadDetails");
   await expect(frame.getByRole("option", { name: /Project information/ })).toBeVisible();
   await expect(frame.getByRole("button", { name: /Retry/ })).toHaveCount(0);
   await frame.getByRole("button", { name: "Downloading", exact: true }).click();

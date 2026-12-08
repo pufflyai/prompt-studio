@@ -9,6 +9,7 @@ const USAGE = `Usage: pstdio-canvas <command> [--root <dir>] [--out <dir>]
 Commands:
   watch   Build the project's canvases, then rebuild whenever their files change.
   build   Build the project's canvases once. Add --force to build even when nothing changed.
+          Add --fixture <file> to include a project-relative browser verification fixture.
   list    Print the project's canvases as JSON.
 
 --root defaults to the current folder. --out defaults to .pstdio/extension-storage/pstdio.canvas/build,
@@ -37,7 +38,12 @@ export const runCli = async (args: string[]) => {
       return 0;
     case "build": {
       // Failed canvases are reported in the manifest; the build itself still succeeded.
-      const { built, manifest } = await buildCanvases({ root, out, force: args.includes("--force") });
+      const { built, manifest } = await buildCanvases({
+        root,
+        out,
+        force: args.includes("--force"),
+        fixture: option(args, "fixture"),
+      });
       report(manifest, built, relative(root, resolveOut(root, out)) || ".");
       return 0;
     }

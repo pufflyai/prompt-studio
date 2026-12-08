@@ -5,7 +5,17 @@ const run = async (command: string[]) => {
   if (await child.exited) process.exit(1);
 };
 const out = "__test-tmp__/canvas-verification/build";
-await run(["bun", "x", "--no-install", "pstdio-canvas", "build", "--out", out]);
+await run([
+  "bun",
+  "x",
+  "--no-install",
+  "pstdio-canvas",
+  "build",
+  "--out",
+  out,
+  "--fixture",
+  "extensions/pstdio-cloud/src/sync-activity.fixture.tsx",
+]);
 // The build succeeds when some canvases fail; verification must not pass with broken canvases.
 const manifest: { canvases: { id: string; error?: string }[] } = await Bun.file(`../../${out}/manifest.json`).json();
 const failed = manifest.canvases.filter((canvas) => canvas.error);
