@@ -109,6 +109,22 @@
       "project": ["*.ts", "src/**/*.{ts,tsx}", "scripts/**/*.ts", "bin/**/*.cjs"],
       "ignore": ["dist/**", "canvas-test-static/**"]
     },
+    "packages/ui-core": {
+      // The build has independent recipe entries and Canvas discovers the examples.
+      "entry": [
+        "build.ts",
+        "verify-package.ts",
+        "rolldown.types.config.ts",
+        "src/{index,components,theme,runtime,collection-action-bar,data-table,dashboard-renderer,kanban-renderer,timeline,calendar,icons,visualizations,rich-text,rich-text-view,canvas,code-editor,workflow,workbench,mermaid,styles.d.css}.{ts,tsx}",
+        "src/**/*.test.{ts,tsx}",
+        "examples/gallery/gallery-theme.ts",
+        "examples/**/*.test.{ts,tsx}",
+        "examples/**/*.canvas.tsx"
+      ],
+      "project": ["*.ts", "src/**/*.{ts,tsx}", "examples/**/*.{ts,tsx}"],
+      // The stylesheet imports the fonts and build.ts bundles their license files.
+      "ignoreDependencies": ["@fontsource/inter", "@fontsource/onest"]
+    },
     "packages/canvas": {
       "entry": [
         "bin/pstdio-canvas.ts",
@@ -131,7 +147,7 @@
       ],
       "project": ["playwright*.config.ts", "src/**/*.ts"],
       "ignore": ["playwright-report/**", "test-results/**"],
-      "ignoreDependencies": ["@pstdio/ui", "@pstdio/workbench", "pstdio-dashboard"]
+      "ignoreDependencies": ["@pstdio/ui", "@pstdio/ui-core", "@pstdio/workbench", "pstdio-dashboard"]
     },
     "packages/e2e": {
       "entry": [
