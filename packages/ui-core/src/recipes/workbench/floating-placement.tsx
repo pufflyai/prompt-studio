@@ -158,6 +158,7 @@ export const SidePanelBubble = ({
       title={`Open ${label}`}
       ref={placement.bubble}
       data-side-panel-bubble=""
+      data-dragging={left !== undefined || undefined}
       data-alignment={
         placement.preview?.surface === "bubble"
           ? (placement.preview.target ?? placement.alignment)
@@ -200,7 +201,8 @@ const bubbleStyle = {
   boxShadow: "var(--ui-shadow)",
   border: "1px solid var(--ui-border)",
   "&:is(:hover, :focus-visible, :active)": { borderColor: "var(--ui-ring)" },
-  cursor: "grab",
+  cursor: "pointer",
+  "&[data-dragging]": { cursor: "grabbing" },
   touchAction: "none",
   "&[data-alignment=left]": { left: 24, right: "auto" },
   "&[data-alignment=center]": { left: "50%", right: "auto", transform: "translateX(-50%)" },

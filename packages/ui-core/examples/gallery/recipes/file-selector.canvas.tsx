@@ -13,7 +13,7 @@ const Example = ({ theme }: { theme: CanvasTheme }) => {
         label="Attach a file"
         compact
         local={{ value: files, onChange: setFiles, multiple: true }}
-        workspace={{ paths: fixtureFiles, value: paths, onChange: setPaths }}
+        workspace={{ paths: [...fixtureFiles, "configuration/theme.ts"], value: paths, onChange: setPaths }}
       />
     </Gallery>
   );

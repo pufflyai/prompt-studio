@@ -61,6 +61,10 @@ test("the Files explorer and workspace diff browser share live file edits", asyn
   await expect(notes).toHaveAttribute("aria-expanded", "true");
   const search = main.getByRole("searchbox", { name: "Search files" });
   await search.fill("handoff");
+  await expect(notes).toHaveAttribute("aria-expanded", "true");
+  await notes.press("ArrowLeft");
+  await expect(notes).toHaveAttribute("aria-expanded", "false");
+  await notes.press("ArrowRight");
   await files.getByRole("treeitem", { name: "handoff.md", exact: true }).click();
   const editor = main.getByRole("textbox", { name: "Edit notes/handoff.md" });
   await editor.press("ControlOrMeta+a");
@@ -100,12 +104,13 @@ test("workspace navigation opens standalone pages and keeps real workspace views
 
   const notes = nav.getByRole("treeitem", { name: "Notes", exact: true });
   await notes.press("Enter");
-  await expect(main.getByRole("textbox", { name: "Release notes", exact: true })).toBeVisible();
-  await expect(main.getByRole("tablist")).toHaveCount(0);
+  await expect(main.getByRole("heading", { name: "Welcome to Prompt Studio", exact: true })).toBeVisible();
+  await expect(main.getByRole("tablist", { name: "Main panel tabs" })).toHaveCount(0);
   const back = nav.getByRole("button", { name: "Back to project" });
   await expect(back).toBeFocused();
   await back.press("Escape");
   await expect(notes).toBeFocused();
+  await expect(main.getByRole("heading", { name: "Welcome to Prompt Studio", exact: true })).toBeVisible();
 
   await nav.getByRole("treeitem", { name: "Workspaces", exact: true }).click();
   const workspace = main.getByRole("tablist", { name: "Workspace views" });
@@ -325,6 +330,7 @@ test("tabs take their new positions within a strip before release", async ({ pag
 test("resource breadcrumb actions move the live standalone page into Side", async ({ page }) => {
   const frame = await openCanvasPreview(page, workbench);
   await frame.getByRole("treeitem", { name: "Notes", exact: true }).click();
+  await frame.getByRole("treeitem", { name: "Release notes", exact: true }).click();
   const main = frame.getByRole("region", { name: "Main panel", exact: true });
   const path = main.getByRole("navigation", { name: "Page path" });
   await expect(path.locator('[aria-current="page"]')).toHaveText("Release notes", { useInnerText: true });

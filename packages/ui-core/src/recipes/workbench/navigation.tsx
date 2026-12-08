@@ -12,6 +12,10 @@ const layout = css({
   rowGap: "var(--pstdio-space-xs)",
   minBlockSize: 0,
   padding: "var(--pstdio-space-md)",
+  "&:has([data-navigation-dragging]) :is([data-navigation-section], [data-navigation-value] > [data-slot=tree-label])":
+    {
+      cursor: "grabbing",
+    },
   '& :is(header, footer) > [role="tree"]': { minBlockSize: "var(--pstdio-row-height)" },
   "& [data-navigation-command]": {
     inlineSize: "100%",

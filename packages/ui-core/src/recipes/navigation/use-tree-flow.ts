@@ -20,14 +20,15 @@ interface Draft {
 
 export interface TreeFlowOptions {
   onReorder?: (order: readonly string[]) => void;
-  onDropItem?: (value: string, point: { x: number; y: number }) => boolean;
+  /** Resolve a destination from current geometry. Only the returned callback may change the tree. */
+  resolveDropItem?: (value: string, point: { x: number; y: number }) => (() => void) | undefined;
 }
 
 export const useTreeFlow = (
   items: readonly string[],
   label: (id: string) => string,
   enabled: boolean,
-  { onReorder, onDropItem }: TreeFlowOptions = {},
+  { onReorder, resolveDropItem }: TreeFlowOptions = {},
 ) => {
   const [saved, setSaved] = useState(items);
   const [draft, setDraft] = useState<Draft>();
@@ -113,7 +114,7 @@ export const useTreeFlow = (
       },
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
         const host = list.current;
-        if (!host || !event.isPrimary || event.button !== 0 || (order.length < 2 && !onDropItem)) return;
+        if (!host || !event.isPrimary || event.button !== 0 || (order.length < 2 && !resolveDropItem)) return;
         const item = event.currentTarget;
         const row = rowFor(item);
         if (!(event.target instanceof Node) || !row.contains(event.target)) return;
@@ -135,7 +136,7 @@ export const useTreeFlow = (
           },
           onMove: ({ x, y }) => {
             preview?.move(x, y);
-            if (!inside(x, y)) return;
+            if (!inside(x, y) || resolveDropItem?.(key, { x, y })) return;
             const nodes = nodeList(host, order);
             const index = nodes.filter((node) => {
               if (keyOf(node) === key) return false;
@@ -152,9 +153,10 @@ export const useTreeFlow = (
             stop.current = null;
             if (!preview) return;
             preview.remove();
-            const moved = !canceled && onDropItem?.(key, { x: pointer.clientX, y: pointer.clientY });
+            const drop = canceled ? undefined : resolveDropItem?.(key, { x: pointer.clientX, y: pointer.clientY });
+            drop?.();
             if (next !== order) {
-              if (!moved && !canceled && inside(pointer.clientX, pointer.clientY)) commit(next, key);
+              if (!drop && !canceled && inside(pointer.clientX, pointer.clientY)) commit(next, key);
               else remember(nodeList(host, order), key);
             }
             setDraft(undefined);

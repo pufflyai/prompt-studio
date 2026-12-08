@@ -233,7 +233,6 @@ export const WorkbenchExample = ({
               <ProjectNavigation
                 section={section}
                 onHome={() => open("home", "main")}
-                onNotes={() => open("release", "main")}
                 onChat={openReview}
                 onFiles={() => open("files", "main")}
                 onWorkspace={() => open("workspace", "main")}

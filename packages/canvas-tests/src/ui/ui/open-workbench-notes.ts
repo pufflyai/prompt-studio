@@ -10,6 +10,7 @@ export const openWorkbenchNotes = async (page: Page) => {
     .getByRole("navigation", { name: "Project navigation" })
     .getByRole("treeitem", { name: "Notes", exact: true })
     .click();
+  await frame.getByRole("treeitem", { name: "Release notes", exact: true }).click();
   await frame.getByRole("treeitem", { name: "Release checklist", exact: true }).press("Shift+F10");
   await frame.getByRole("menuitem", { name: "Open as Main tab", exact: true }).click();
   await frame.getByRole("tab", { name: "Release notes", exact: true }).click();

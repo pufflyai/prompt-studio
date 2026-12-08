@@ -34,12 +34,13 @@ const boardCard = css({
   border: "var(--pstdio-border-width) solid var(--pstdio-border-subtle)",
   borderRadius: "calc(var(--ui-radius) * 1.5)",
   backgroundColor: "var(--ui-background)",
-  cursor: "grab",
+  cursor: "pointer",
   "&:hover, &[data-selected]": { borderColor: "var(--ui-ring)" },
-  "&[data-dragged]": { opacity: 0.6 },
+  "&[data-dragged]": { opacity: 0.6, cursor: "grabbing" },
 });
 
 const cardSelect = css({
+  cursor: "inherit",
   display: "grid",
   flex: "1 1 auto",
   justifyContent: "start",

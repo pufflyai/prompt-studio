@@ -98,8 +98,11 @@ const folders = (items: readonly TreeItemData[]): string[] =>
 export const FileBrowserTree = (props: FileBrowserTreeProps) => {
   const { paths, label, searchLabel, query, onQueryChange, selected, onSelect, flat, fileStatus } = props;
   const [expanded, setExpanded] = useState<string[]>(() => folders(treeFromPaths(paths)));
-  const matches = paths.filter((path) => path.toLowerCase().includes(query.trim().toLowerCase()));
+  const [searchExpansion, setSearchExpansion] = useState<{ query: string; folders: string[] }>();
+  const normalizedQuery = query.trim().toLowerCase();
+  const matches = paths.filter((path) => path.toLowerCase().includes(normalizedQuery));
   const items = flat ? matches.map((path) => ({ value: path, label: fileName(path) })) : treeFromPaths(matches);
+  const matchingFolders = searchExpansion?.query === normalizedQuery ? searchExpansion.folders : folders(items);
   const render = (node: TreeItemData) => (
     <TreeItem key={node.value} value={node.value} label={node.label} aria-label={node.label}>
       <TreeItemLabel>
@@ -124,7 +127,14 @@ export const FileBrowserTree = (props: FileBrowserTreeProps) => {
   return (
     <section aria-label={`${label} browser`} css={browserShape}>
       <WorkbenchToolbar bordered>
-        <SearchField label={searchLabel} value={query} onChange={onQueryChange} />
+        <SearchField
+          label={searchLabel}
+          value={query}
+          onChange={(value) => {
+            setSearchExpansion(undefined);
+            onQueryChange(value);
+          }}
+        />
       </WorkbenchToolbar>
       <WorkbenchScroll label={label}>
         {items.length > 0 ? (
@@ -134,9 +144,10 @@ export const FileBrowserTree = (props: FileBrowserTreeProps) => {
             data-flat
             items={items}
             value={selected}
-            expanded={query.trim() ? folders(items) : expanded}
+            expanded={normalizedQuery ? matchingFolders : expanded}
             onExpandedChange={(next) => {
-              if (!query.trim()) setExpanded(next);
+              if (normalizedQuery) setSearchExpansion({ query: normalizedQuery, folders: next });
+              else setExpanded(next);
             }}
             onValueChange={(path) => {
               if (path && matches.includes(path)) onSelect(path);

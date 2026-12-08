@@ -175,7 +175,7 @@ export const NotificationInbox = ({
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const refocusSearch = useRef(false);
-  const pendingFocus = useRef<number | null>(null);
+  const pendingFocus = useRef<{ index: number; row: HTMLButtonElement; menu?: Element | null }>(null);
   const search = query.trim().toLocaleLowerCase();
   const visible = groups
     .map((group) => ({
@@ -191,15 +191,27 @@ export const NotificationInbox = ({
     refocusSearch.current = false;
   }, [searchOpen]);
   useLayoutEffect(() => {
-    const index = pendingFocus.current;
-    if (index === null) return;
+    const pending = pendingFocus.current;
+    if (!pending) return;
+    const document = shell.current?.ownerDocument;
+    const active = document?.activeElement;
+    const inMenu = pending.menu && active?.closest('[data-slot="menu-content"]') === pending.menu;
+    const onRow = pending.row.closest("[data-inbox-row]")?.contains(active ?? null);
+    if (active !== document?.body && !inMenu && !onRow) {
+      pendingFocus.current = null;
+      return;
+    }
+    if (pending.row.isConnected) return;
     pendingFocus.current = null;
     const rows = shell.current?.querySelectorAll<HTMLButtonElement>(rowSelector);
-    const target = rows?.[Math.min(index, rows.length - 1)] ?? input.current ?? trigger.current;
+    const target = rows?.[Math.min(pending.index, rows.length - 1)] ?? input.current ?? trigger.current;
     target?.focus({ preventScroll: true });
   });
   const preserveFocus = (index: number) => {
-    pendingFocus.current = index;
+    const row = shell.current?.querySelectorAll<HTMLButtonElement>(rowSelector)[index];
+    if (!row) return;
+    const menu = row.ownerDocument.activeElement?.closest('[data-slot="menu-content"]');
+    pendingFocus.current = { index, row, menu };
   };
 
   return (

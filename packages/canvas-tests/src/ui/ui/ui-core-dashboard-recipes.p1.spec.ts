@@ -197,6 +197,11 @@ test("the file selector finds workspace files by path and accepts local files", 
   await trigger.click();
   const search = frame.getByRole("combobox", { name: "Search workspace files" });
   await expect(search).toBeFocused();
+  await search.fill("theme.ts");
+  const matches = frame.getByRole("option", { name: "theme.ts", exact: true });
+  await expect(matches).toHaveCount(2);
+  await expect(matches.first()).toHaveAccessibleDescription("packages/ui-core/src");
+  await expect(matches.last()).toHaveAccessibleDescription("configuration");
   await search.fill("packages/ui-core");
   await frame.getByRole("option", { name: "theme.ts" }).click();
   await expect(trigger).toBeFocused();

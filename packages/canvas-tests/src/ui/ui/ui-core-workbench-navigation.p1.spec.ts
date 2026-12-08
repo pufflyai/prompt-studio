@@ -5,19 +5,46 @@ import { workbench } from "./open-workbench-notes";
 test("project pages can be grouped and moved between all navigation sections", async ({ page }) => {
   const frame = await openCanvasPreview(page, workbench);
   const notes = frame.getByRole("treeitem", { name: "Notes", exact: true });
+  const projectPages = frame.getByRole("tree", { name: "Project pages" });
+  const name = projectPages.getByRole("textbox", { name: "Group name" });
   await notes.click({ button: "right" });
   await frame.getByRole("menuitem", { name: "New group" }).click();
-  await frame.getByRole("textbox", { name: "Group name" }).fill("Planning");
-  await frame.getByRole("button", { name: "Create group" }).click();
+  await expect(name).toBeFocused();
+  await expect(frame.getByRole("dialog")).toHaveCount(0);
+  await name.press("Escape");
+  await expect(notes).toBeFocused();
+  await notes.press("Shift+F10");
+  await frame.getByRole("menuitem", { name: "New group" }).click();
+  await expect(name).toBeFocused();
+  await name.fill("Planning");
+  await name.press("Enter");
   const group = frame.getByRole("treeitem", { name: "Planning", exact: true });
   await expect(group.getByRole("treeitem", { name: "Notes", exact: true })).toBeVisible();
+
+  const sessions = projectPages.getByRole("treeitem", { name: "Sessions", exact: true });
+  await sessions.press("Shift+F10");
+  await expect(frame.getByRole("menuitem", { name: "Move to group Planning" })).toBeVisible();
+  await frame.getByRole("menuitem", { name: "New group" }).click();
+  await name.fill("planning");
+  await name.press("Enter");
+  await expect(name).toHaveAccessibleDescription("A group with this name already exists.");
+  await expect(name).toBeFocused();
+  await name.press("Escape");
+  await expect(sessions).toBeFocused();
 
   const files = frame.getByRole("treeitem", { name: "Files", exact: true });
   const fileRow = (await files.locator('[data-slot="tree-label"]').boundingBox())!;
   const groupRow = (await group.locator(':scope > [data-slot="tree-label"]').boundingBox())!;
   await page.mouse.move(fileRow.x + fileRow.width / 2, fileRow.y + fileRow.height / 2);
   await page.mouse.down();
-  await page.mouse.move(groupRow.x + groupRow.width / 2, groupRow.y + groupRow.height * 0.6, { steps: 12 });
+  await page.mouse.move(groupRow.x + groupRow.width / 2, groupRow.y + groupRow.height * 0.4, { steps: 12 });
+  await group.evaluate(async (element) => {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const tree = element.closest('[role="tree"]');
+    await Promise.all(
+      tree?.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {})) ?? [],
+    );
+  });
   await page.mouse.up();
   await expect(group.getByRole("treeitem", { name: "Files", exact: true })).toBeVisible();
 
@@ -53,13 +80,18 @@ test("the Reorderable Pages example moves rows as the pointer passes them", asyn
   const tree = frame.getByRole("tree", { name: "Pinned pages" });
   const first = tree.getByRole("treeitem").first();
   const source = tree.getByRole("treeitem", { name: "Changelog" });
+  const row = source.locator('[data-slot="tree-label"]');
+  await expect(row).toHaveCSS("cursor", "pointer");
   const start = (await source.locator('[data-slot="tree-label"]').boundingBox())!;
   const end = (await first.locator('[data-slot="tree-label"]').boundingBox())!;
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
+  await expect(row).toHaveCSS("cursor", "pointer");
   await page.mouse.move(end.x + end.width / 2, end.y + 3, { steps: 10 });
+  await expect(row).toHaveCSS("cursor", "grabbing");
   await expect(first).toHaveAccessibleName("Changelog");
   await page.mouse.up();
+  await expect(row).toHaveCSS("cursor", "pointer");
   await source.press("Alt+ArrowDown");
   await expect(source).toBeFocused();
   await expect(first).toHaveAccessibleName("Overview");

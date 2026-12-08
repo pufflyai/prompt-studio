@@ -3,6 +3,7 @@ import { css } from "@emotion/react";
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/react/tree";
 import { ChevronDown } from "lucide-react";
 import { type ComponentProps, cloneElement, type ReactNode } from "react";
+import { TreeNameInput } from "../../components/tree-name-input";
 import { TreeRowMenu } from "../../components/tree-row-menu";
 import { type TreeFlowOptions, useTreeFlow } from "./use-tree-flow";
 
@@ -11,6 +12,7 @@ export interface NavigationItem {
   label: string;
   icon?: ReactNode;
   trailing?: ReactNode;
+  editing?: ComponentProps<typeof TreeNameInput>;
   children?: readonly NavigationItem[];
   actions?: ComponentProps<typeof TreeRowMenu>["actions"];
 }
@@ -20,13 +22,24 @@ interface LevelProps {
   reorderable: boolean;
   groupStarts?: readonly number[];
   onReorder?: (order: readonly string[], parent?: string) => void;
-  onDropItem?: TreeFlowOptions["onDropItem"];
+  resolveDropItem?: TreeFlowOptions["resolveDropItem"];
 }
 
 const treeStyle = css({
   "& [data-navigation-group-start]": { marginBlockStart: "var(--pstdio-space-lg)" },
-  "& [data-navigation-item] > [data-slot=tree-label]": { cursor: "grab", touchAction: "pan-y" },
+  "& [data-navigation-value] > [data-slot=tree-label]": { cursor: "pointer" },
+  "& [data-navigation-item] > [data-slot=tree-label]": { touchAction: "pan-y" },
+  "& [data-navigation-editing] > [data-slot=tree-label]": {
+    cursor: "default",
+    blockSize: "auto",
+    minBlockSize: "var(--pstdio-tree-row-height)",
+    paddingBlock: "var(--pstdio-space-2xs)",
+  },
   "& [data-navigation-dragging]": { opacity: 0.3 },
+  "&:has([data-navigation-dragging]), &:has([data-navigation-dragging]) [data-navigation-value] > [data-slot=tree-label]":
+    {
+      cursor: "grabbing",
+    },
   "& [data-navigation-trailing]": { marginInlineStart: "auto" },
 });
 
@@ -36,13 +49,13 @@ const TreeRows = ({
   groupStarts,
   flow,
   onReorder,
-  onDropItem,
+  resolveDropItem,
 }: LevelProps & { flow: ReturnType<typeof useTreeFlow> }) => {
   const entries = new Map(items.map((item) => [item.value, item]));
   return flow.order.map((value, index) => {
     const item = entries.get(value);
     if (!item) return null;
-    const { label, icon, trailing, children, actions } = item;
+    const { label, icon, trailing, editing, children, actions } = item;
     const trigger = (
       <TreeItem
         key={value}
@@ -50,6 +63,7 @@ const TreeRows = ({
         label={label}
         branch={Boolean(children)}
         data-navigation-value={value}
+        data-navigation-editing={Boolean(editing) || undefined}
         data-navigation-group-start={groupStarts?.includes(index) || undefined}
         {...flow.itemProps(value)}
         aria-keyshortcuts={
@@ -68,7 +82,7 @@ const TreeRows = ({
             </TreeItemIndicator>
           )}
           {icon}
-          <span>{label}</span>
+          {editing ? <TreeNameInput {...editing} /> : <span>{label}</span>}
           {trailing && <span data-navigation-trailing="">{trailing}</span>}
         </TreeItemLabel>
         {children && (
@@ -77,7 +91,7 @@ const TreeRows = ({
             items={children}
             reorderable={reorderable}
             onReorder={onReorder}
-            onDropItem={onDropItem}
+            resolveDropItem={resolveDropItem}
           />
         )}
       </>
@@ -103,14 +117,26 @@ const useLevel = (items: readonly NavigationItem[], reorderable: boolean, option
 const hasItem = (items: readonly NavigationItem[], value: string): boolean =>
   items.some((item) => item.value === value || (item.children && hasItem(item.children, value)));
 
-const NavigationBranch = ({ items, reorderable, parent, onReorder, onDropItem }: LevelProps & { parent: string }) => {
+const NavigationBranch = ({
+  items,
+  reorderable,
+  parent,
+  onReorder,
+  resolveDropItem,
+}: LevelProps & { parent: string }) => {
   const flow = useLevel(items, reorderable, {
     onReorder: onReorder && ((order) => onReorder(order, parent)),
-    onDropItem,
+    resolveDropItem,
   });
   return (
     <TreeGroup ref={flow.list}>
-      <TreeRows items={items} reorderable={reorderable} flow={flow} onReorder={onReorder} onDropItem={onDropItem} />
+      <TreeRows
+        items={items}
+        reorderable={reorderable}
+        flow={flow}
+        onReorder={onReorder}
+        resolveDropItem={resolveDropItem}
+      />
       <span role="status" data-slot="visually-hidden">
         {flow.announcement}
       </span>
@@ -139,9 +165,9 @@ export const NavigationTree = ({
   flat,
   groupStarts,
   onReorder,
-  onDropItem,
+  resolveDropItem,
 }: NavigationTreeProps) => {
-  const flow = useLevel(items, reorderable, { onReorder, onDropItem });
+  const flow = useLevel(items, reorderable, { onReorder, resolveDropItem });
   return (
     <>
       <Tree
@@ -162,7 +188,7 @@ export const NavigationTree = ({
           flow={flow}
           groupStarts={groupStarts}
           onReorder={onReorder}
-          onDropItem={onDropItem}
+          resolveDropItem={resolveDropItem}
         />
       </Tree>
       <span role="status" data-slot="visually-hidden">

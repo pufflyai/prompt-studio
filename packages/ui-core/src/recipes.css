@@ -509,7 +509,7 @@
   --pstdio-joined-radius: max(0px, calc(var(--pstdio-button-radius) - var(--pstdio-border-width)));
   border-radius: var(--pstdio-button-radius);
 
-  & > :is([data-slot="button"], [data-slot="toolbar-button"], [data-slot="menu-trigger"]) {
+  & > button {
     border-radius: 0;
 
     &:first-child {
@@ -517,7 +517,8 @@
       border-end-start-radius: var(--pstdio-joined-radius);
     }
 
-    &:last-child {
+    /* Tooltip content stays beside its trigger in the toolbar DOM. */
+    &:nth-last-child(1 of button) {
       border-start-end-radius: var(--pstdio-joined-radius);
       border-end-end-radius: var(--pstdio-joined-radius);
     }
@@ -532,13 +533,13 @@
   padding: 0;
   border: var(--pstdio-border-width) solid var(--ui-input);
 
-  & > [data-slot="toolbar-button"] {
+  & > button {
     block-size: var(--pstdio-control-height-compact);
     min-inline-size: var(--pstdio-control-height-compact);
     padding-inline: calc(var(--pstdio-control-padding) * 0.75);
     border-width: 0;
 
-    & + [data-slot="toolbar-button"] {
+    &:nth-child(n + 2 of button) {
       border-inline-start: var(--pstdio-border-width) solid var(--ui-input);
     }
 

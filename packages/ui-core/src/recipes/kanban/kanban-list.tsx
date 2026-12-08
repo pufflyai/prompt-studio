@@ -43,7 +43,7 @@ const selectRow = css({
 
 const draggableRow = css({
   position: "relative",
-  '&[draggable="true"] > button:first-of-type': { cursor: "grab" },
+  '&[draggable="true"] > button:first-of-type': { cursor: "pointer" },
   "&[data-dragged]": { opacity: 0.6 },
   "&[data-dragged] > button:first-of-type": { cursor: "grabbing" },
   "&[data-drop-edge]::after": {

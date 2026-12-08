@@ -1,8 +1,5 @@
 import { type NavigationItem, NavigationTree } from "@pstdio/ui-core/components";
 import { WorkbenchNavigation } from "@pstdio/ui-core/workbench";
-import { Button } from "@ui-sdk/react/button";
-import { Dialog, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
-import { Input } from "@ui-sdk/react/input";
 import {
   ArrowDown,
   ArrowUp,
@@ -17,7 +14,7 @@ import {
   Settings,
   Ungroup,
 } from "lucide-react";
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
   findPage,
   itemsAt,
@@ -60,7 +57,6 @@ export type ProjectSection = "home" | "resources" | "files" | "workspace" | "set
 interface ProjectNavigationProps {
   section: ProjectSection;
   onHome: () => void;
-  onNotes: () => void;
   onChat: () => void;
   onFiles: () => void;
   onWorkspace: () => void;
@@ -71,23 +67,26 @@ interface ProjectNavigationProps {
 }
 
 export const ProjectNavigation = (props: ProjectNavigationProps) => {
-  const { section, onHome, onNotes, onChat, onFiles, onWorkspace, onSettings, onBrowse, onHelp, children } = props;
+  const { section, onHome, onChat, onFiles, onWorkspace, onSettings, onBrowse, onHelp, children } = props;
+  const [detailOpen, setDetailOpen] = useState(false);
+  const openPage = (open: () => void) => {
+    setDetailOpen(false);
+    open();
+  };
   const actions: Record<string, () => void> = {
-    home: onHome,
-    notes: onNotes,
+    home: () => openPage(onHome),
+    notes: () => setDetailOpen(true),
     sessions: onChat,
-    files: onFiles,
-    workspace: onWorkspace,
+    files: () => openPage(onFiles),
+    workspace: () => openPage(onWorkspace),
     help: onHelp,
-    settings: onSettings,
+    settings: () => openPage(onSettings),
   };
   const [layout, setLayout] = useState(initial);
   const [expanded, setExpanded] = useState<string[]>([]);
-  const [grouping, setGrouping] = useState<string>();
-  const [name, setName] = useState("");
+  const [grouping, setGrouping] = useState<{ key: string; id: string }>();
   const focus = useRef<string>(null);
   const groupId = useRef(0);
-  const nameId = useId();
   useLayoutEffect(() => {
     if (!focus.current || grouping) return;
     document
@@ -104,10 +103,10 @@ export const ProjectNavigation = (props: ProjectNavigationProps) => {
     if (parent) openGroup(parent);
     setLayout((current) => movePage(current, key, { section: band, parent }, anchor, after));
   };
-  const makeGroup = (key: string, label: string) => {
+  const makeGroup = ({ key, id }: NonNullable<typeof grouping>, label: string) => {
+    if (!label) return;
     const source = findPage(layout, key);
     if (!source) return;
-    const id = `group-${++groupId.current}`;
     const removed = updateOrder(
       layout,
       source,
@@ -140,21 +139,19 @@ export const ProjectNavigation = (props: ProjectNavigationProps) => {
     );
   };
 
-  const onDropItem = (key: string, { x, y }: { x: number; y: number }) => {
+  const resolveDropItem = (key: string, { x, y }: { x: number; y: number }) => {
     const target = navigationTarget(x, y);
     const source = findPage(layout, key);
-    if (!target || !source || target.anchor === key) return false;
+    if (!target || !source || target.anchor === key) return;
     const { band, anchor, relative } = target;
     const group = anchor && layout.groups[anchor];
     if (group && !layout.groups[key] && relative > 0.25 && relative < 0.75) {
-      move(key, band, anchor);
-      return true;
+      return () => move(key, band, anchor);
     }
     const parent = anchor ? findPage(layout, anchor)?.parent : undefined;
-    if (source.section === band && source.parent === parent) return false;
-    if (parent && layout.groups[key]) return false;
-    move(key, band, parent, anchor, relative > 0.5);
-    return true;
+    if (source.section === band && source.parent === parent) return;
+    if (parent && layout.groups[key]) return;
+    return () => move(key, band, parent, anchor, relative > 0.5);
   };
 
   const item = (key: string, band: NavigationSection): NavigationItem => {
@@ -176,7 +173,7 @@ export const ProjectNavigation = (props: ProjectNavigationProps) => {
       const position = findPage(layout, id);
       if (position)
         menu.push({
-          label: `Move to ${destination.label}`,
+          label: `Move to group ${destination.label}`,
           icon: FolderInput,
           run: () => move(key, position.section, id),
         });
@@ -184,18 +181,41 @@ export const ProjectNavigation = (props: ProjectNavigationProps) => {
     menu.push({
       label: "New group",
       icon: FolderPlus,
-      run: () => {
-        setName("");
-        setGrouping(key);
-      },
+      run: () => requestAnimationFrame(() => setGrouping({ key, id: `group-${++groupId.current}` })),
     });
     return { ...pages[key], actions: menu };
+  };
+
+  const treeItems = (band: NavigationSection) => {
+    const rows = layout.sections[band].map((key) => item(key, band));
+    const source = grouping && findPage(layout, grouping.key);
+    if (!grouping || source?.section !== band) return rows;
+    const index = rows.findIndex(({ value }) => value === (source.parent ?? grouping.key));
+    rows.splice(index + 1, 0, {
+      value: grouping.id,
+      label: "New group",
+      icon: <FolderPlus aria-hidden="true" />,
+      editing: {
+        label: "Group name",
+        value: "New group",
+        validate: (label) =>
+          Object.values(layout.groups).some((group) => group.label.toLocaleLowerCase() === label.toLocaleLowerCase())
+            ? "A group with this name already exists."
+            : undefined,
+        onConfirm: (label) => makeGroup(grouping, label),
+        onCancel: (restore) => {
+          if (restore) focus.current = grouping.key;
+          setGrouping(undefined);
+        },
+      },
+    });
+    return rows;
   };
 
   const tree = (band: NavigationSection) => (
     <NavigationTree
       label={labels[band]}
-      items={layout.sections[band].map((key) => item(key, band))}
+      items={treeItems(band)}
       value={section}
       expanded={expanded}
       onExpandedChange={(next) => {
@@ -204,53 +224,26 @@ export const ProjectNavigation = (props: ProjectNavigationProps) => {
       }}
       onSelect={(key) => actions[key]?.()}
       onReorder={(order, parent) => setLayout((current) => updateOrder(current, { section: band, parent }, order))}
-      onDropItem={onDropItem}
-      reorderable
+      resolveDropItem={resolveDropItem}
+      reorderable={!grouping}
       flat
     />
   );
 
   return (
-    <>
-      <WorkbenchNavigation
-        label="Project navigation"
-        searchLabel="Search"
-        backLabel="Back to project"
-        detailLabel="Resources navigation"
-        returnTo="notes"
-        detailOpen={section === "resources"}
-        onSearch={onBrowse}
-        onBack={onHome}
-        header={tree("header")}
-        primary={tree("middle")}
-        detail={children}
-        footer={tree("footer")}
-      />
-      <Dialog
-        open={Boolean(grouping)}
-        onOpenChange={(open) => {
-          if (open || !grouping) return;
-          focus.current = grouping;
-          setGrouping(undefined);
-        }}
-      >
-        <DialogContent>
-          <DialogTitle>New navigation group</DialogTitle>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (grouping && name.trim()) makeGroup(grouping, name.trim());
-            }}
-          >
-            <label htmlFor={nameId}>Group name</label>
-            <Input id={nameId} value={name} onChange={(event) => setName(event.currentTarget.value)} />
-            <DialogClose>Cancel</DialogClose>
-            <Button type="submit" disabled={!name.trim()}>
-              Create group
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </>
+    <WorkbenchNavigation
+      label="Project navigation"
+      searchLabel="Search"
+      backLabel="Back to project"
+      detailLabel="Resources navigation"
+      returnTo="notes"
+      detailOpen={detailOpen}
+      onSearch={onBrowse}
+      onBack={() => setDetailOpen(false)}
+      header={tree("header")}
+      primary={tree("middle")}
+      detail={children}
+      footer={tree("footer")}
+    />
   );
 };

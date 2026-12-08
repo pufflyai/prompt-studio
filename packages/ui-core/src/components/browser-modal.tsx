@@ -89,6 +89,7 @@ export const BrowserModal = ({
                     key={item.id}
                     value={item.id}
                     label={item.label}
+                    aria-description={item.detail}
                     keywords={item.keywords ? [...item.keywords] : undefined}
                     disabled={item.disabled}
                     shortcut={item.shortcut}
