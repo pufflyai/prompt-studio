@@ -44,8 +44,8 @@
     "typecheck": "bun check",
     "lint": "bun run typecheck && biome check .",
     "format": "biome check --write .",
-    "test": "bun run --cwd ../pstdio-dashboard test",
-    "test:coverage": "bun run --cwd ../pstdio-dashboard test:coverage",
+    "test": "bun ../../scripts/test.ts --scope @pstdio/workbench && bun run --cwd ../pstdio-dashboard test",
+    "test:coverage": "bun ../../scripts/ci/run-bun-tests.ts --conditions production --coverage && bun run --cwd ../pstdio-dashboard test:coverage",
     "prepublishOnly": "bun run build"
   },
   "peerDependencies": {
