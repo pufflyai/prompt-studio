@@ -1,6 +1,9 @@
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
 import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
+import type { PerformanceCaptureSample } from "pstdio-api-contracts/performance-diagnostics";
+import { readPerformanceRecordings } from "pstdio-diagnostics";
 import { test } from "../testing/packaged-fixture";
 import {
   createPackagedHome,
@@ -23,10 +26,7 @@ import {
 } from "./packaged-performance-helpers";
 import { createPackagedProject, openPackagedProject } from "./packaged-project-helpers";
 
-// Renderer CPU budgets are benchmarks in packaged-renderer.p3.bench.ts.
-
-// Whole-case allowance includes cold project/tool preparation and owned cleanup (PS-1232).
-test.setTimeout(120_000);
+test.setTimeout(120_000); // The case allowance includes cold setup and cleanup (PS-1232).
 
 test("keeps performance measurements live when switching and closing project tabs", async () => {
   let app: PackagedApp | null = null;
@@ -285,10 +285,28 @@ test("shares the performance snapshot with people and agents until monitoring st
   try {
     ({ app } = await launchProject("Shared snapshot", { monitoring: true }));
 
-    // A person and an agent read the same local snapshot through their own interface.
-    // The first snapshot has no processes until monitoring takes its first sample.
+    // The recorder publishes after the native read and its backend probe complete.
+    const recordings = join(app.home, "electron-user-data", "performance-recordings");
     await expect
-      .poll(async () => (await readSnapshot(app!.page))?.processes.map((process) => process.role))
+      .poll(
+        () =>
+          readPerformanceRecordings(recordings).files.some(({ content }) =>
+            content
+              .split("\n")
+              .slice(0, -1)
+              .some((line) => {
+                const record = JSON.parse(line) as { kind: string; sample?: PerformanceCaptureSample };
+                return record.kind === "sample" && record.sample?.processes.some(({ role }) => role === "workbench");
+              }),
+          ),
+        { message: "The performance recorder did not publish its first workbench sample", timeout: 10_000 },
+      )
+      .toBe(true);
+
+    await expect
+      .poll(async () => (await readSnapshot(app!.page))?.processes.map(({ role }) => role), {
+        message: "The browser did not receive the collected workbench snapshot",
+      })
       .toContain("workbench");
     const agent = await runPackagedCli(app.home, ["performance"]);
     expect(agent.exitCode).toBe(0);
