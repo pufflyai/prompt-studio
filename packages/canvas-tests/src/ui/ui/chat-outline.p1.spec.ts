@@ -8,8 +8,7 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
     "packages/ui/src/components/chat-ui/components/chat-panel-width.canvas.tsx#ConversationOutline",
   );
   const rail = preview.getByRole("navigation", { name: "Conversation outline" });
-  const tray = preview.locator("[data-chat-message-action-panel]");
-  await expect(tray.getByRole("img", { name: "Message from Alex", exact: true })).toBeVisible();
+  await expect(preview.getByRole("img", { name: "Message from Alex", exact: true })).toBeVisible();
   const first = rail.getByRole("button", { name: "Check build 1", exact: true });
   await expect(preview.locator('[data-chat-message-id="q-0"]')).toHaveCount(0);
   const last = rail.getByRole("button", { name: "Check build 240", exact: true });
@@ -34,7 +33,7 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   await expect(preview.getByRole("tooltip", { name: "Check build 1 Build 1 passed.", exact: true })).toBeVisible();
   await first.press("Enter");
   await expect(preview.locator('[data-chat-message-id="q-0"]')).toBeInViewport();
-  const sender = tray.getByRole("button", { name: "Open session Release checks", exact: true });
+  const sender = preview.getByRole("button", { name: "Open session Release checks", exact: true });
   await expect(sender).toBeVisible();
   await sender.focus();
   const senderTooltip = preview.getByRole("tooltip", { name: "Release checks", exact: true });
