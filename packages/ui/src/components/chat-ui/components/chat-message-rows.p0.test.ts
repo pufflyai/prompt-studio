@@ -23,11 +23,15 @@ describe("chat rendering rows", () => {
     expect(rows[0]).toMatchObject({ type: "user", key: "user", endIndex: 5_000 });
     expect(rows[2_500]).toMatchObject({
       type: "response",
-      key: "response-2499",
+      messageIds: ["response-2499"],
       userIndex: 0,
       showAssistantActions: false,
     });
-    expect(rows.at(-1)).toMatchObject({ key: "response-4999", showAssistantActions: true, isActiveTurn: true });
+    expect(rows.at(-1)).toMatchObject({
+      messageIds: ["response-4999"],
+      showAssistantActions: true,
+      isActiveTurn: true,
+    });
     expect(getChatStickyRowIndex(rows, 2_500)).toBe(0);
   });
 
@@ -40,7 +44,7 @@ describe("chat rendering rows", () => {
         { userMessage: message("empty", "user"), responses: [] },
       ],
     );
-    expect(rows.map((row) => row.key)).toEqual(["leading", "first", "reply", "tool", "second", "last", "empty"]);
+    expect(rows.map((row) => row.message.id)).toEqual(["leading", "first", "reply", "tool", "second", "last", "empty"]);
     expect(rows[0]).toMatchObject({ userIndex: null, showAssistantActions: true, isActiveTurn: false });
     expect(rows[2]).toMatchObject({ showAssistantActions: false, isActiveTurn: false });
     expect(rows[5]).toMatchObject({ userIndex: 4, showAssistantActions: true, isActiveTurn: false });
@@ -78,7 +82,15 @@ test("counts repeated polling prompts and errors until the conversation moves on
       { userMessage: poll("later"), responses: [error("e")] },
     ],
   );
-  expect(rows.map((row) => row.key)).toEqual(["first", "a", "changed", "success", "Work completed", "later", "e"]);
+  expect(rows.map((row) => row.message.id)).toEqual([
+    "first",
+    "a",
+    "changed",
+    "success",
+    "Work completed",
+    "later",
+    "e",
+  ]);
   expect(rows[0]).toMatchObject({ messageIds: ["first", "retry"], endIndex: 2 });
   expect(rows[1]).toMatchObject({ messageIds: ["a", "b", "c", "d"], userIndex: 0 });
   expect(rows[6]).toMatchObject({ userIndex: 5, isActiveTurn: true });
@@ -199,6 +211,17 @@ test("keeps a replayed reply's row identity when recovery inserts and renumbers 
   );
   expect(rows[1].key).not.toBe(previous.key);
   expect(rows[3].key).toBe(previous.key);
+});
+
+test("keeps each continuation with its own reply when an earlier copy grows", () => {
+  const first = message("reply");
+  const second = { ...message("reply"), parts: Array.from({ length: 5 }, () => message("longer").parts[0]) };
+  const before = buildChatTranscript([first, second], false)
+    .rows.slice(1)
+    .map((row) => row.key);
+  const after = buildChatTranscript([{ ...first, parts: second.parts }, second], false).rows.map((row) => row.key);
+  expect(after.slice(2)).toEqual(before);
+  expect(new Set(after).size).toBe(after.length);
 });
 
 test("keeps consecutive tool calls together across virtual row boundaries", () => {
