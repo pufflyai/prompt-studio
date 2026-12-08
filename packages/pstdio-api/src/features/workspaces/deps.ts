@@ -43,3 +43,5 @@ export type WorkspacesRouteDeps = Pick<
   | "workspaceCapacityService"
   | "workspaceSessionService"
 > & { workspaceProviderRuntime?: WorkspaceProviderRuntime };
+
+export type WorkspaceMergeRouteDeps = WorkspacesRouteDeps & Pick<RouteDeps, "workspaceMergeReceipts">;
