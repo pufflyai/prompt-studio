@@ -10,9 +10,10 @@ test("an edited direct shortcut opens Help after reload and can be restored", as
   });
   await page.goto(`/projects/${id}/`);
   const help = page.getByRole("button", { name: "Help", exact: true });
+  const closeRuntime = page.getByRole("button", { name: "Close Runtime", exact: true });
+  const closeShortcutSettings = page.getByRole("button", { name: "Close Keyboard shortcuts", exact: true });
   const focusHelp = async () => {
     // Closing the selected settings entry may reveal the Runtime entry that opened Settings.
-    const closeRuntime = page.getByRole("button", { name: "Close Runtime", exact: true });
     await expect(help.or(closeRuntime)).toBeVisible();
     if (await closeRuntime.isVisible()) await closeRuntime.click();
     await expect(help).toBeVisible();
@@ -41,9 +42,12 @@ test("an edited direct shortcut opens Help after reload and can be restored", as
   await shortcut.fill("Alt+F9");
   await save.click();
   await expect(save).toHaveCount(0);
-  await page.getByRole("button", { name: "Close Keyboard shortcuts", exact: true }).click();
+  await closeShortcutSettings.click();
   await focusHelp();
   await page.reload();
+  // The workbench can restore the selected Settings entry after reload.
+  await expect(help.or(closeRuntime).or(closeShortcutSettings)).toBeVisible();
+  if (await closeShortcutSettings.isVisible()) await closeShortcutSettings.click();
   await focusHelp();
   const search = page.getByRole("textbox", { name: "Search keyboard shortcuts" });
   await page.keyboard.press("ControlOrMeta+/");
@@ -60,7 +64,7 @@ test("an edited direct shortcut opens Help after reload and can be restored", as
   await page.getByRole("button", { name: "Restore default", exact: true }).click();
   await save.click();
   await expect(save).toHaveCount(0);
-  await page.getByRole("button", { name: "Close Keyboard shortcuts", exact: true }).click();
+  await closeShortcutSettings.click();
   await focusHelp();
   await page.keyboard.press("ControlOrMeta+/");
   await expect(search).toBeVisible();
