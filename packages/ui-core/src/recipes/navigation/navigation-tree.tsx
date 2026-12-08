@@ -43,6 +43,7 @@ const treeStyle = css({
     paddingBlock: "var(--pstdio-space-2xs)",
   },
   "& [data-navigation-dragging]": { opacity: 0.3 },
+  "& [data-navigation-departing]": { blockSize: 0, minBlockSize: 0, overflow: "clip" },
   "&:has([data-navigation-dragging]), &:has([data-navigation-dragging]) [data-navigation-value] > [data-slot=tree-label]":
     {
       cursor: "grabbing",

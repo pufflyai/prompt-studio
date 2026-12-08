@@ -6,9 +6,16 @@ import { type NavigationItem, NavigationTree } from "../navigation/navigation-tr
 
 const directoryOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
 
+const ancestorFolders = (path: string) => {
+  const ancestry = [];
+  for (let folder = directoryOf(path); folder; folder = directoryOf(folder)) ancestry.push(folder);
+  return ancestry;
+};
+
 export interface MovableFileTreeProps {
   items: readonly TreeItemData[];
   paths: readonly string[];
+  directoryEntries: readonly string[];
   label: string;
   selected: string | null;
   expanded: string[];
@@ -20,13 +27,14 @@ export interface MovableFileTreeProps {
 const directoryPaths = (paths: readonly string[]) => {
   const directories = new Set<string>();
   for (const path of paths) {
-    for (let folder = directoryOf(path); folder; folder = directoryOf(folder)) directories.add(folder);
+    for (const folder of ancestorFolders(path)) directories.add(folder);
   }
   return directories;
 };
 
 export const MovableFileTree = ({
   paths,
+  directoryEntries,
   items,
   label,
   selected,
@@ -37,7 +45,7 @@ export const MovableFileTree = ({
 }: MovableFileTreeProps) => {
   const root = useRef<HTMLDivElement>(null);
   const focusPath = useRef<string>(null);
-  const folders = directoryPaths(paths);
+  const folders = directoryPaths([...paths, ...directoryEntries]);
   const destinationPath = (path: string, folder: string) => [folder, path.split("/").at(-1)].filter(Boolean).join("/");
   const canMove = (source: string, destination: string) =>
     paths.includes(source) && !paths.includes(destination) && !folders.has(destination);
@@ -51,9 +59,10 @@ export const MovableFileTree = ({
       ?.focus({ preventScroll: true });
   }, [paths]);
 
-  const move = (path: string, destination: string, folder: string) => {
+  const move = (path: string, destination: string) => {
     focusPath.current = destination;
-    if (folder && !expanded.includes(folder)) onExpandedChange([...expanded, folder]);
+    const collapsed = ancestorFolders(destination).filter((folder) => !expanded.includes(folder));
+    if (collapsed.length) onExpandedChange([...expanded, ...collapsed]);
     onMove(path, destination);
   };
   const dragTarget = (path: string, { x, y }: { x: number; y: number }) => {
@@ -72,7 +81,7 @@ export const MovableFileTree = ({
     return {
       target,
       placement: row ? placement : "end",
-      commit: () => move(path, destination, folder),
+      commit: () => move(path, destination),
     } as const;
   };
 
@@ -90,7 +99,7 @@ export const MovableFileTree = ({
             {
               label: folder ? `Move to folder ${folder}` : "Move to Files root",
               icon: FolderInput,
-              run: () => move(node.value, destination, folder),
+              run: () => move(node.value, destination),
             },
           ];
         }),

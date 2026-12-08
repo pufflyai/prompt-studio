@@ -17,6 +17,7 @@ interface WorkspacePageProps extends PageHistory {
   onTabChange: (tab: WorkspaceTab) => void;
   standalone: boolean;
   files: readonly FileBrowserEntry[];
+  directories: readonly string[];
   selectedFile: string;
   onSelectFile: (path: string) => void;
   selectedChange: string;
@@ -35,6 +36,7 @@ export const WorkspacePage = (props: WorkspacePageProps) => {
     onTabChange,
     standalone,
     files,
+    directories,
     selectedFile,
     onSelectFile,
     selectedChange,
@@ -46,6 +48,7 @@ export const WorkspacePage = (props: WorkspacePageProps) => {
   const explorer = (
     <FileEditor
       files={files}
+      directories={directories}
       selected={selectedFile}
       onSelect={onSelectFile}
       onEdit={onEditFile}

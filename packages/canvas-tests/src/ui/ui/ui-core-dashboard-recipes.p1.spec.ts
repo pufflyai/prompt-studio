@@ -176,6 +176,7 @@ test("the chat outline jumps back to an older prompt from the keyboard", async (
   await last.hover();
   await expect(frame.getByRole("tooltip")).toContainText("Compare the dark and light themes");
   await outline.press("Home");
+  await expect(frame.getByRole("tooltip")).toContainText("The release adds a shared Workbench");
   await outline.press("Enter");
   await expect(first).toHaveAttribute("aria-current", "location");
   await expect(frame.getByText("What is changing in the dashboard?", { exact: true }).first()).toBeInViewport();
@@ -196,6 +197,11 @@ test("the chat outline jumps back to an older prompt from the keyboard", async (
     .toBeLessThan(3);
   await expect(nearEnd).toHaveAttribute("aria-current", "location");
   await expect(last).not.toHaveAttribute("aria-current", "location");
+  await outline.evaluate((node) => {
+    const container = node.closest<HTMLElement>("[data-chat-outline]")?.parentElement?.parentElement;
+    if (container) container.style.inlineSize = "40rem";
+  });
+  await expect(outline).toBeHidden();
 });
 
 test("the file selector finds workspace files by path and accepts local files", async ({ page }) => {

@@ -18,7 +18,7 @@ interface ChatMessageListProps {
   label?: string;
   pendingLabel?: string;
   MessageContent?: ComponentType<{ message: ChatMessage }>;
-  outline?: boolean;
+  outline?: boolean | "compact";
   getMessageKey?: (message: ChatMessage, index: number) => string | number;
 }
 
@@ -97,7 +97,7 @@ export function ChatMessageList({
           minBlockSize: 0,
           minInlineSize: 0,
           position: "relative",
-          "@container (min-width: 22rem)": {
+          [`@container (min-width: ${outline === "compact" ? "22rem" : "52rem"})`]: {
             "& [data-chat-outline]": { display: "block" },
           },
           "@container (22rem <= width < 52rem)": {

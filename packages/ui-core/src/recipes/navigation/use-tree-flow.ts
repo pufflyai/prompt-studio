@@ -16,6 +16,9 @@ const rowMiddle = (item: HTMLElement, axis: "x" | "y") => {
   return bounds[axis] - shift(item, axis) + length / 2;
 };
 
+const samePoint = (from: { x: number; y: number } | undefined, to: { x: number; y: number }) =>
+  from && Math.abs(from.x - to.x) <= 1 && Math.abs(from.y - to.y) <= 1;
+
 const moveTo = (order: readonly string[], key: string, index: number) => {
   if (index < 0 || index >= order.length || order.indexOf(key) === index) return order;
   const next = order.filter((item) => item !== key);
@@ -146,12 +149,20 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
         let next: readonly string[] = order;
         let preview: DragPreview | undefined;
         let marker: TreeDrop | undefined;
+        let lastPoint: { x: number; y: number } | undefined;
+        const nested = Boolean(host.closest("[data-navigation-value]"));
         const mark = (drop?: TreeDrop) => {
           if (drop?.target !== marker?.target || drop?.placement !== marker?.placement) {
             marker?.target.removeAttribute("data-navigation-drop");
             if (drop) drop.target.dataset.navigationDrop = drop.placement;
           }
+          const departing = nested && drop && drop.placement !== "inside" && !host.contains(drop.target);
+          item.toggleAttribute("data-navigation-departing", Boolean(departing));
           marker = drop;
+        };
+        const dropAt = (point: { x: number; y: number }) => {
+          if (samePoint(lastPoint, point) && marker?.target.isConnected) return marker;
+          return resolveDropItem?.(key, point);
         };
         const inside = (x: number, y: number) => {
           const bounds = host.getBoundingClientRect();
@@ -166,7 +177,8 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
           },
           onMove: ({ x, y }) => {
             preview?.move(x, y);
-            const drop = resolveDropItem?.(key, { x, y });
+            lastPoint = { x, y };
+            const drop = resolveDropItem?.(key, lastPoint);
             mark(drop);
             if (!inside(x, y) || drop) return;
             const point = axis === "x" ? x : y;
@@ -185,7 +197,8 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
             stop.current = null;
             if (!preview) return;
             preview.remove();
-            const drop = canceled ? undefined : resolveDropItem?.(key, { x: pointer.clientX, y: pointer.clientY });
+            const point = { x: pointer.clientX, y: pointer.clientY };
+            const drop = canceled ? undefined : dropAt(point);
             mark();
             drop?.commit();
             if (next !== order) {

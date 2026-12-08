@@ -32,6 +32,7 @@ export const useWorkspaceFiles = (
   const currentPath = (path: string) => locations[path] ?? path;
   const fixtureFor = (path: string) => files.find((file) => currentPath(file.path) === path);
   return {
+    directories: ["notes", "src"],
     entries: files.map(({ path, baseline, resourceId, text }) => ({
       id: path,
       path: currentPath(path),

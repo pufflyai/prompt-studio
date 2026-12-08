@@ -98,7 +98,7 @@ export const ProjectChat = (props: ProjectChatProps) => {
       }
     >
       {messages.length > 0 ? (
-        <ChatMessageList messages={messages} />
+        <ChatMessageList messages={messages} outline="compact" />
       ) : (
         <EmptyState>
           <strong>No messages yet</strong>

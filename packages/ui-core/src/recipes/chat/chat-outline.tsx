@@ -18,6 +18,8 @@ export interface ChatOutlineProps {
 
 export const ChatOutline = ({ entries, active, onJump }: ChatOutlineProps) => {
   const [controller] = useState(createListboxController<ChatOutlineEntry>);
+  const [keyboardPreview, setKeyboardPreview] = useState<ChatOutlineEntry["id"]>();
+  const [hoverPreview, setHoverPreview] = useState<ChatOutlineEntry["id"]>();
   const scroller = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
   const pitch = height ? Math.max(4, Math.min(16, Math.floor(height / Math.max(1, entries.length)))) : 16;
@@ -60,10 +62,17 @@ export const ChatOutline = ({ entries, active, onJump }: ChatOutlineProps) => {
       activation="manual"
       virtualFocus
       keepInView={false}
-      onHighlight={(entry, { index }) => {
+      onHighlight={(entry, { index, event }) => {
         if (entry) list.scrollToIndex(index, { align: "auto" });
+        if (event?.type === "keydown") setKeyboardPreview(entry?.id);
       }}
+      onFocus={(event) => {
+        if (event.currentTarget.matches(":focus-visible")) setKeyboardPreview(controller.getHighlighted()?.id);
+      }}
+      onBlur={() => setKeyboardPreview(undefined)}
+      onPointerMove={() => setKeyboardPreview(undefined)}
       onKeyDown={(event) => {
+        if (event.key === "Escape") setKeyboardPreview(undefined);
         if (event.key !== "Enter" && event.key !== " ") return;
         const entry = controller.getHighlighted();
         if (entry && entry.id === active) onJump(entry);
@@ -95,7 +104,18 @@ export const ChatOutline = ({ entries, active, onJump }: ChatOutlineProps) => {
         {list.getVirtualItems().map((row) => {
           const entry = entries[row.index];
           return (
-            <Tooltip key={row.key} type="description" delay={0}>
+            <Tooltip
+              key={row.key}
+              type="description"
+              delay={0}
+              open={entry.id === (keyboardPreview ?? hoverPreview)}
+              onOpenChange={(open) => {
+                setHoverPreview((current) => {
+                  if (open) return entry.id;
+                  return current === entry.id ? undefined : current;
+                });
+              }}
+            >
               <TooltipTrigger
                 aria-label={entry.label}
                 render={

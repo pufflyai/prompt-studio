@@ -50,12 +50,14 @@ test("project pages can be grouped and moved between all navigation sections", a
   await expect(group.getByRole("treeitem", { name: "Files", exact: true })).toBeVisible();
 
   const inGroup = group.getByRole("treeitem", { name: "Files", exact: true });
+  const groupHeight = (await group.boundingBox())!.height;
   const groupedRow = (await inGroup.locator('[data-slot="tree-label"]').boundingBox())!;
   const sessionRow = (await sessions.locator('[data-slot="tree-label"]').boundingBox())!;
   await page.mouse.move(groupedRow.x + groupedRow.width / 2, groupedRow.y + groupedRow.height / 2);
   await page.mouse.down();
   await page.mouse.move(sessionRow.x + sessionRow.width / 2, sessionRow.y + 3, { steps: 10 });
   await expect(sessions).toHaveAttribute("data-navigation-drop", "before");
+  await expect.poll(async () => (await group.boundingBox())!.height).toBeLessThan(groupHeight);
   await expect.poll(async () => (await sessions.boundingBox())!.height).toBeGreaterThan(sessionRow.height);
   await page.mouse.up();
   await expect(inGroup).toHaveCount(0);
@@ -141,11 +143,11 @@ test("the navigation search uses the same row geometry as a project destination"
   const frame = await openCanvasPreview(page, workbench);
   const nav = frame.getByRole("navigation", { name: "Project navigation" });
   const search = nav.getByRole("button", { name: "Search", exact: true });
-  const home = nav.getByRole("treeitem", { name: "Home", exact: true }).locator('[data-slot="tree-label"]');
-  for (const property of ["height", "font-size", "padding-inline-start", "padding-inline-end"]) {
+  const files = nav.getByRole("treeitem", { name: "Files", exact: true }).locator('[data-slot="tree-label"]');
+  for (const property of ["height", "font-size", "padding-inline-start", "padding-inline-end", "color"]) {
     await expect(search).toHaveCSS(
       property,
-      await home.evaluate((node, property) => getComputedStyle(node).getPropertyValue(property), property),
+      await files.evaluate((node, property) => getComputedStyle(node).getPropertyValue(property), property),
     );
   }
 });
@@ -166,11 +168,23 @@ test("Files can be moved into a folder with the pointer and back with a keyboard
   await page.mouse.up();
   await expect(src.getByRole("treeitem", { name: "README.md", exact: true })).toBeFocused();
   await expect(frame.getByRole("textbox", { name: "Edit src/README.md", exact: true })).toBeVisible();
+  const search = frame.getByRole("searchbox", { name: "Search files" });
+  await search.fill("src/");
   await file.press("Shift+F10");
   await frame.getByRole("menuitem", { name: "Move to Files root" }).click();
-  await expect(file).toBeFocused();
-  await expect(src.getByRole("treeitem", { name: "README.md", exact: true })).toHaveCount(0);
+  await expect(search).toBeFocused();
+  await expect(file).toHaveCount(0);
   await expect(frame.getByRole("textbox", { name: "Edit README.md", exact: true })).toBeVisible();
+  await search.press("Escape");
+  await expect(file).toBeVisible();
+  const source = tree.getByRole("treeitem", { name: "workbench.ts", exact: true });
+  await source.press("Shift+F10");
+  await frame.getByRole("menuitem", { name: "Move to Files root" }).click();
+  await expect(src).toBeVisible();
+  await expect(src.getByRole("treeitem", { name: "workbench.ts", exact: true })).toHaveCount(0);
+  await source.press("Shift+F10");
+  await frame.getByRole("menuitem", { name: "Move to folder src", exact: true }).click();
+  await expect(src.getByRole("treeitem", { name: "workbench.ts", exact: true })).toBeFocused();
 });
 
 test("Workbench status widgets open popovers and reorder by pointer and keyboard", async ({ page }) => {

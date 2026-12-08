@@ -69,6 +69,7 @@ export const WorkspaceMain = (props: WorkspaceMainProps) => {
           standalone={section === "files"}
           editorTheme={editorTheme}
           files={files.entries}
+          directories={files.directories}
           selectedFile={selectedFile}
           onSelectFile={setSelectedFile}
           selectedChange={selectedChange}

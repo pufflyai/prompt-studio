@@ -11,7 +11,7 @@ import {
   treeFromPaths,
 } from "@ui-sdk/react/tree";
 import { ChevronDown, FileText, Folder } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { EmptyState } from "../../components/feedback";
 import { SearchField } from "../../components/search-field";
 
@@ -82,6 +82,7 @@ const browserShape = css({
 
 interface FileBrowserTreeProps {
   paths: readonly string[];
+  directories?: readonly string[];
   label: string;
   searchLabel: string;
   query: string;
@@ -98,12 +99,36 @@ const folders = (items: readonly TreeItemData[]): string[] =>
   items.flatMap((item) => (item.children ? [item.value, ...folders(item.children)] : []));
 
 export const FileBrowserTree = (props: FileBrowserTreeProps) => {
-  const { paths, label, searchLabel, query, onQueryChange, selected, onSelect, onMove, flat, fileStatus } = props;
-  const [expanded, setExpanded] = useState<string[]>(() => folders(treeFromPaths(paths)));
+  const {
+    paths,
+    directories = [],
+    label,
+    searchLabel,
+    query,
+    onQueryChange,
+    selected,
+    onSelect,
+    onMove,
+    flat,
+    fileStatus,
+  } = props;
+  const directoryEntries = directories.map((folder) => `${folder}/`);
+  const [expanded, setExpanded] = useState<string[]>(() => folders(treeFromPaths([...paths, ...directoryEntries])));
   const [searchExpansion, setSearchExpansion] = useState<{ query: string; folders: string[] }>();
   const normalizedQuery = query.trim().toLowerCase();
+  const search = useRef<HTMLInputElement>(null);
+  const focusSearchAfter = useRef<string>(null);
+  useLayoutEffect(() => {
+    const destination = focusSearchAfter.current;
+    if (!destination || !paths.includes(destination)) return;
+    focusSearchAfter.current = null;
+    search.current?.focus({ preventScroll: true });
+  }, [paths]);
   const matches = paths.filter((path) => path.toLowerCase().includes(normalizedQuery));
-  const items = flat ? matches.map((path) => ({ value: path, label: fileName(path) })) : treeFromPaths(matches);
+  const matchingDirectories = directoryEntries.filter((path) => path.toLowerCase().includes(normalizedQuery));
+  const items = flat
+    ? matches.map((path) => ({ value: path, label: fileName(path) }))
+    : treeFromPaths([...matches, ...matchingDirectories]);
   const matchingFolders = searchExpansion?.query === normalizedQuery ? searchExpansion.folders : folders(items);
   const visibleFolders = normalizedQuery ? matchingFolders : expanded;
   const changeExpansion = (next: string[]) => {
@@ -136,6 +161,7 @@ export const FileBrowserTree = (props: FileBrowserTreeProps) => {
       <WorkbenchToolbar bordered>
         <SearchField
           label={searchLabel}
+          inputRef={search}
           value={query}
           onChange={(value) => {
             setSearchExpansion(undefined);
@@ -147,13 +173,19 @@ export const FileBrowserTree = (props: FileBrowserTreeProps) => {
         {onMove && !flat && items.length > 0 && (
           <MovableFileTree
             paths={paths}
+            directoryEntries={directoryEntries}
             items={items}
             label={label}
             selected={selected}
             expanded={visibleFolders}
             onExpandedChange={changeExpansion}
             onSelect={onSelect}
-            onMove={onMove}
+            onMove={(source, destination) => {
+              if (normalizedQuery && !destination.toLowerCase().includes(normalizedQuery)) {
+                focusSearchAfter.current = destination;
+              }
+              onMove(source, destination);
+            }}
           />
         )}
         {(!onMove || flat) && items.length > 0 && (

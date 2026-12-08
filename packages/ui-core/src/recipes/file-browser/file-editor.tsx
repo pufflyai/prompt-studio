@@ -12,6 +12,7 @@ import { FileBrowserLayout, FileBrowserTree } from "./file-tree";
 
 interface FileEditorProps {
   files: readonly FileBrowserEntry[];
+  directories?: readonly string[];
   selected: string;
   onSelect: (path: string) => void;
   onEdit: (path: string, text: string) => void;
@@ -19,7 +20,7 @@ interface FileEditorProps {
   theme: MonacoThemeData;
 }
 
-export const FileEditor = ({ files, selected, onSelect, onEdit, onMove, theme }: FileEditorProps) => {
+export const FileEditor = ({ files, directories, selected, onSelect, onEdit, onMove, theme }: FileEditorProps) => {
   const [query, setQuery] = useState("");
   const available = files.filter(({ text }) => text !== undefined);
   const file = available.find(({ path }) => path === selected);
@@ -31,6 +32,7 @@ export const FileEditor = ({ files, selected, onSelect, onEdit, onMove, theme }:
       browser={
         <FileBrowserTree
           paths={available.map(({ path }) => path)}
+          directories={directories}
           label="Files"
           searchLabel="Search files"
           query={query}
