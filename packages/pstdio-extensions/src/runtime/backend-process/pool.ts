@@ -25,6 +25,7 @@ const RESTART_BUDGET = { failures: 3, windowMs: 60_000, cooldownMs: 30_000 };
 
 interface WorkerEntry {
   starting: Promise<BackendWorker>;
+  stopStarting?: () => Promise<void>;
   lastUsed: number;
   worker?: BackendWorker;
 }
@@ -94,23 +95,39 @@ export const createBackendWorkerPool = (
           `The extension backend stopped unexpectedly ${restartBudget.failures} times; it can start again in ${Math.ceil(wait / 1000)} s.`,
         ),
       );
-    const starting = startBackendWorker({ command: backendWorkerCommand(), ...start(key) });
-    const entry: WorkerEntry = { starting, lastUsed: now };
+    const options = start(key);
+    let stopStarting: (() => Promise<void>) | undefined;
+    const starting = startBackendWorker({
+      command: backendWorkerCommand(),
+      ...options,
+      onStarting(stop) {
+        stopStarting = stop;
+        options.onStarting?.(stop);
+      },
+    });
+    const entry: WorkerEntry = { starting, stopStarting, lastUsed: now };
     workers.set(key, entry);
     const forget = () => {
       if (workers.get(key) !== entry) return;
       workers.delete(key);
       recordFailure(key);
     };
-    void starting.then((worker) => {
-      entry.worker = worker;
-      return worker.closed.then(() => {
-        if (workers.get(key) !== entry) return;
-        // Join bounded cleanup even when the process has yet to report its raw exit.
-        trackCleanup(key, worker.stop());
+    void starting.then(
+      (worker) => {
+        entry.worker = worker;
+        return worker.closed.then(() => {
+          if (workers.get(key) !== entry) return;
+          // Join bounded cleanup even when the process has yet to report its raw exit.
+          trackCleanup(key, worker.stop());
+          forget();
+        });
+      },
+      () => {
+        // Startup can reject after its forced stop failed. Preserve that stop before forgetting it.
+        if (stopStarting) trackCleanup(key, stopStarting());
         forget();
-      });
-    }, forget);
+      },
+    );
     if (!sweep) {
       sweep = setInterval(retireIdle, Math.max(1, Math.min(idleMs, 60_000)));
       sweep.unref?.();
@@ -127,7 +144,7 @@ export const createBackendWorkerPool = (
       key,
       entry.starting.then(
         (running) => running.stop(),
-        () => {},
+        () => entry.stopStarting?.(),
       ),
     );
     return stopped(key);

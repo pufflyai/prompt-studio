@@ -317,3 +317,53 @@ test.skipIf(process.platform === "win32").each(stopOutcomes)(
     }
   },
 );
+
+test.skipIf(process.platform === "win32")("retirement preserves failed cleanup during startup", async () => {
+  const { root, revision } = await fixture();
+  const marker = join(root, "starting-pid");
+  const { entryPath } = await revision(
+    "hung-load",
+    `import { writeFileSync } from "node:fs";
+     writeFileSync(${JSON.stringify(marker)}, String(process.pid));
+     while (true);
+     export default {};`,
+  );
+  let stopStarting: (() => Promise<void>) | undefined;
+  const pool = createBackendWorkerPool(() => ({
+    entryPath,
+    env: createExtensionProcessEnvironment(),
+    onStarting(stop) {
+      stopStarting = stop;
+    },
+  }));
+  const starting = pool.acquire("same").catch((error: unknown) => error);
+  let pid = 0;
+  for (let attempt = 0; attempt < 100 && !pid; attempt++) {
+    pid = Number(
+      await Bun.file(marker)
+        .text()
+        .catch(() => ""),
+    );
+    if (!pid) await Bun.sleep(10);
+  }
+  expect(pid).toBeGreaterThan(0);
+  const nativeKill = process.kill.bind(process);
+  const holdCleanup = spyOn(process, "kill").mockImplementation((target, signal) => {
+    if (target === -pid && signal === "SIGKILL") return true;
+    return nativeKill(target, signal);
+  });
+  try {
+    const forced = stopStarting!().catch((error: unknown) => error);
+    const retirement = pool.retire("same").catch((error: unknown) => error);
+    expect(await starting).toMatchObject({ code: "backend_unavailable" });
+    const failure = await forced;
+    expect(failure).toBeInstanceOf(Error);
+    expect(isProcessAlive(pid)).toBe(true);
+    expect(await retirement).toBe(failure);
+    expect(await pool.retire("same").catch((error: unknown) => error)).toBe(failure);
+  } finally {
+    holdCleanup.mockRestore();
+    if (isProcessAlive(pid)) nativeKill(-pid, "SIGKILL");
+    await Promise.allSettled([starting, pool.close()]);
+  }
+});
