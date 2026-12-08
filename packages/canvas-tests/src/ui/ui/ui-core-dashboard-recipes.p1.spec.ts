@@ -34,12 +34,24 @@ test("parameter lookup stays keyboard accessible while async options arrive", as
   await expect(frame.getByText("Running Review changes")).toBeVisible();
 });
 
+test("leaving an unfinished lookup resets both the field and the results", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview("parameter-form", "Form"));
+  const model = frame.getByRole("combobox", { name: "Model" });
+  await model.fill("reas");
+  await expect(frame.getByRole("option", { name: "Reasoning" })).toBeVisible();
+  await model.press("Tab");
+  await expect(model).toHaveValue("");
+  await model.press("ArrowDown");
+  await expect(frame.getByRole("option", { name: "Standard" })).toBeVisible();
+});
+
 test("a failed parameter lookup offers a keyboard-reachable retry", async ({ page }) => {
   const frame = await openCanvasPreview(page, preview("parameter-form", "Form"));
   const model = frame.getByRole("combobox", { name: "Model" });
   await model.fill("offline");
   await expect(frame.getByRole("alert")).toContainText("Could not load options");
   await model.press("Tab");
+  await expect(model).toHaveValue("offline");
   const retry = frame.getByRole("button", { name: "Retry" });
   await expect(retry).toBeFocused();
   await retry.press("Enter");
@@ -74,12 +86,16 @@ test("the terminal reports a transport error and reconnects in place", async ({ 
   await frame.getByRole("button", { name: "Interrupt connection" }).click();
   await expect(frame.getByRole("alert")).toContainText("The connection was interrupted.");
   await frame.getByRole("button", { name: "Retry" }).click();
+  await expect(frame.locator(".xterm-helper-textarea")).toBeFocused();
   await expect(frame.getByRole("alert")).toHaveCount(0);
   await expect(frame.locator(".xterm-rows")).toContainText("Preview terminal");
+  await frame.getByRole("button", { name: "Run short command" }).click();
+  await expect(frame.getByText("Command completed")).toBeVisible();
 });
 
 test("a Kanban column requests its next provider page when scrolled", async ({ page }) => {
   const frame = await openCanvasPreview(page, preview("paged-collections", "WorkItems"));
+  await expect(frame.getByRole("row", { name: /In review 1 Alex/ })).toBeVisible();
   await frame.getByRole("tab", { name: "Board" }).click();
   const review = frame.getByRole("region", { name: "In review", exact: true });
   await expect(review.getByRole("button", { name: "In review 25", exact: true })).toHaveCount(0);

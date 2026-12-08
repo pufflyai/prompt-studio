@@ -36,21 +36,44 @@ const TerminalExample = ({ theme }: { theme: CanvasTheme }) => {
       };
     },
   }));
+  const [short, setShort] = useState(false);
+  const [exited, setExited] = useState(false);
+  const [shortBridge] = useState<TerminalBridge>(() => ({
+    async openSession(request) {
+      const session = await bridge.openSession(request);
+      let delivered = false;
+      return {
+        ...session,
+        onExit(listener) {
+          if (!delivered) {
+            delivered = true;
+            listener({ code: 0, signal: null });
+          }
+          return () => {};
+        },
+      };
+    },
+  }));
   return (
     <Gallery canvasTheme={theme} title="Terminal">
       <div>
         <Button onClick={() => setVisible((value) => !value)}>{visible ? "Hide terminal" : "Show terminal"}</Button>{" "}
-        <Button onClick={() => transport.dispatchEvent(new Event("interrupt"))}>Interrupt connection</Button>
+        <Button onClick={() => transport.dispatchEvent(new Event("interrupt"))}>Interrupt connection</Button>{" "}
+        <Button onClick={() => setShort(true)} disabled={short}>
+          Run short command
+        </Button>
       </div>
       <div hidden={!visible}>
         <Terminal
-          bridge={bridge}
+          bridge={short ? shortBridge : bridge}
           theme={terminalTheme(resolveGalleryTheme(theme))}
           autoFocus={false}
           label="Preview terminal"
           active={visible}
+          onSessionExit={() => setExited(true)}
         />
       </div>
+      {exited && <output>Command completed</output>}
     </Gallery>
   );
 };

@@ -27,7 +27,7 @@ const pageSize = 24;
 
 const Collection = ({ theme }: { theme: CanvasTheme }) => {
   const [items, setItems] = useState<KanbanItem<Stage>[]>(fixture);
-  const [limits, setLimits] = useState<Record<Stage, number>>({ review: pageSize, ready: pageSize });
+  const [limits, setLimits] = useState<Record<Stage, number>>({ review: 0, ready: 0 });
   const [loading, setLoading] = useState<Partial<Record<Stage, boolean>>>({});
   const [selected, setSelected] = useState<string>();
   const visible = stages.flatMap(({ id }) => items.filter((item) => item.stage === id).slice(0, limits[id]));
@@ -52,6 +52,7 @@ const Collection = ({ theme }: { theme: CanvasTheme }) => {
     const count = items.filter((item) => item.stage === stage).length;
     return {
       count,
+      cursor: String(limits[stage]),
       loading: loading[stage],
       onLoadMore:
         limits[stage] < count
@@ -80,6 +81,7 @@ const Collection = ({ theme }: { theme: CanvasTheme }) => {
             label="Work items"
             table={table}
             onLoadMore={next?.onLoadMore}
+            pageCursor={next?.cursor}
             loading={Boolean(loading.ready || loading.review)}
             onRowActivate={({ id }) => setSelected(id)}
             activeRowId={selected}

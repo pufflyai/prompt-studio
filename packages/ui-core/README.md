@@ -132,7 +132,7 @@ The Chat recipe uses a measured, virtualized transcript. Enable **Long conversat
 
 The dashboard recipe canvases exercise the public imports in **Recipes → Terminal**, **Collaborative Markdown**, **Parameter form**, **File changes**, **Paged collections**, **Code editor**, **Notification inbox**, and **Chat**. **Core Components → Component gallery** demonstrates the shared confirmation dialog.
 
-Pass `page` to a paged Kanban list and `stagePages` when the provider pages each stage independently. Supply the total count and the next-page action. `DataTable` uses the same end-of-results behavior through `onLoadMore`. The caller owns paging, filtering, saved views, and mutations.
+Pass `page` to a paged Kanban list and `stagePages` when the provider pages each stage independently. Supply the total count and the next-page action. Pass a new cursor when an empty page still has a continuation. `DataTable` uses the same end-of-results behavior through `onLoadMore`. The caller owns paging, filtering, saved views, and mutations.
 
 `DiffBrowser` accepts lightweight file summaries and a `loadDiff(file, signal)` callback. Give each changing summary a `revision` and provide its `kind` for binary or generated changes. The browser cancels obsolete loads when the active file changes.
 

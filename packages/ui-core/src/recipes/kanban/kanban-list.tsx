@@ -226,6 +226,7 @@ export const KanbanList = <S extends string>({
                     <PriorityGroups items={tasks} enabled={view.groupByPriority} renderRows={renderRows} />
                     {!page && stagePage && (
                       <CollectionEnd
+                        key={stagePage.cursor}
                         count={tasks.length}
                         loading={Boolean(stagePage.loading)}
                         onLoadMore={stagePage.onLoadMore}
@@ -241,6 +242,7 @@ export const KanbanList = <S extends string>({
           )}
           {page && (
             <CollectionEnd
+              key={page.cursor}
               count={view.items.length}
               loading={Boolean(page.loading)}
               onLoadMore={page.onLoadMore}

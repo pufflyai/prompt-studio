@@ -60,7 +60,11 @@ export const DiffRow = ({ line, side }: { line?: DiffLine; side?: "old" | "new" 
   <div data-kind={line?.kind} css={lineStyle}>
     <span aria-hidden="true">{side === "old" ? line?.oldNumber : (line?.newNumber ?? line?.oldNumber)}</span>
     <span aria-hidden="true">{line && linePrefix[line.kind]}</span>
-    <code>{line?.text || " "}</code>
+    <code>
+      {line?.kind === "added" && <span data-slot="visually-hidden">Added line {line.newNumber}: </span>}
+      {line?.kind === "removed" && <span data-slot="visually-hidden">Removed line {line.oldNumber}: </span>}
+      {line?.text || " "}
+    </code>
   </div>
 );
 

@@ -32,7 +32,7 @@ import {
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { Check, X } from "lucide-react";
-import { type ReactNode, useId, useRef } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { IconButtonTooltip } from "./components/icon-button";
 import { row, stack } from "./components/layout";
 import { ParamEditor } from "./recipes/param-editor/param-editor";
@@ -99,15 +99,17 @@ const LookupControl = ({
   field: Extract<ParameterDefinition, { kind: "lookup" }>;
   control: ParameterControlProps;
 }) => {
-  const results = useAsyncOptions(field.load, { immediate: true });
-  const input = useRef<HTMLInputElement>(null);
   const value =
     typeof control.value === "object" && control.value && !Array.isArray(control.value) ? control.value : null;
+  const results = useAsyncOptions(field.load, { immediate: true, query: value?.label ?? "" });
+  const input = useRef<HTMLInputElement>(null);
+  const [composingQuery, setComposingQuery] = useState<string>();
   return (
     <div css={stack}>
       <Combobox<ParameterOption>
         items={results.items.map((option) => ({ value: option, label: option.label, disabled: option.disabled }))}
         value={value}
+        query={composingQuery ?? results.query}
         itemToValue={(option) => option.value}
         itemToLabel={(option) => option.label}
         isItemEqualToValue={(option, selected) => option.value === selected.value}
@@ -117,9 +119,17 @@ const LookupControl = ({
         required={field.required}
         status={results.status}
         onQueryChange={(query, details) => {
-          if (details.reason !== "focus-out") results.setQuery(query, details);
+          if (details.reason === "focus-out" && results.status === "error") return;
+          setComposingQuery(details.composing ? query : undefined);
+          results.setQuery(query, details);
         }}
-        onValueChange={control.onChange}
+        onValueChange={(selected, details) => {
+          if (selected && results.status !== "idle") {
+            details.cancel();
+            return;
+          }
+          control.onChange(selected);
+        }}
         onLoadMore={results.hasMore && results.status === "idle" ? results.loadMore : undefined}
       >
         <ComboboxInput id={control.id} ref={input} />

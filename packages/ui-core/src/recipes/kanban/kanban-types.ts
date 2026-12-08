@@ -25,6 +25,7 @@ export interface KanbanPlacement {
 
 export interface KanbanPage {
   count?: number;
+  cursor?: string;
   loading?: boolean;
   onLoadMore?: () => void;
 }

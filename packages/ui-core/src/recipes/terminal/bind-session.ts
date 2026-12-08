@@ -10,45 +10,22 @@ export interface TerminalSink {
   onResize(handler: (size: { cols: number; rows: number }) => void): () => void;
 }
 
-export interface BindSessionOptions {
-  /** Forwarded to the session when the user types in the sink. */
-  onInput?: (data: string) => void;
-  /** Called once the session exits; useful for surfacing status. */
-  onExit?: (exit: { code: number | null; signal: string | null }) => void;
-  /** Called on transport errors. */
-  onError?: (error: { message: string }) => void;
-}
-
 /**
  * Wires a {@link TerminalSink} (typically xterm.js) to a
  * {@link TerminalSessionAdapter}. Returns a disposer that detaches every
  * subscription it created. The session itself is *not* killed — owning the
  * session lifecycle is the caller's responsibility.
  */
-export const bindSessionToSink = (
-  sink: TerminalSink,
-  session: TerminalSessionAdapter,
-  options: BindSessionOptions = {},
-) => {
-  const disposers: Array<() => void> = [];
-
-  disposers.push(session.onData((chunk) => sink.write(chunk)));
-
-  disposers.push(
+export const bindSessionToSink = (sink: TerminalSink, session: TerminalSessionAdapter, isOpen: () => boolean) => {
+  const disposers = [
+    session.onData((chunk) => sink.write(chunk)),
     sink.onInput((data) => {
-      session.write(data);
-      options.onInput?.(data);
+      if (isOpen()) session.write(data);
     }),
-  );
-
-  disposers.push(
     sink.onResize(({ cols, rows }) => {
-      session.resize(cols, rows);
+      if (isOpen()) session.resize(cols, rows);
     }),
-  );
-
-  if (options.onExit) disposers.push(session.onExit(options.onExit));
-  if (options.onError) disposers.push(session.onError(options.onError));
+  ];
 
   return () => {
     while (disposers.length > 0) {

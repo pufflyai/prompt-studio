@@ -153,6 +153,7 @@ export const KanbanBoard = <S extends string>({
                 )}
                 {page && (
                   <CollectionEnd
+                    key={page.cursor}
                     count={tasks.length}
                     loading={Boolean(page.loading)}
                     onLoadMore={page.onLoadMore}

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "../../components/feedback";
 import { bindSessionToSink, type TerminalSink } from "./bind-session";
 
-import type { TerminalBridge, TerminalSessionAdapter, TerminalSessionRequest } from "./types";
+import type { TerminalBridge, TerminalSessionRequest } from "./types";
 import { useTerminalSession } from "./use-terminal-session";
 
 const DEFAULT_FONT_FAMILY = '"JetBrains Mono", "Fira Code", Menlo, Consolas, monospace';
@@ -65,43 +65,6 @@ const fitTerminal = (fit: FitAddon | null, container: HTMLDivElement | null) => 
   if (container?.clientWidth && container.clientHeight) fit?.fit();
 };
 
-export const resizeSessionToTerminalGeometry = (
-  terminal: Pick<Xterm, "cols" | "rows">,
-  session: Pick<TerminalSessionAdapter, "resize">,
-) => {
-  session.resize(terminal.cols, terminal.rows);
-};
-
-export const bindTerminalSession = (
-  terminal: Pick<Xterm, "cols" | "rows">,
-  sink: TerminalSink,
-  session: TerminalSessionAdapter,
-  options: Pick<TerminalProps, "onSessionOpen" | "onSessionExit">,
-) => {
-  const unbind = bindSessionToSink(sink, session, {
-    onExit: options.onSessionExit,
-  });
-  resizeSessionToTerminalGeometry(terminal, session);
-  options.onSessionOpen?.(session.id);
-  return unbind;
-};
-
-export interface TerminalSessionCallbackRefs {
-  onSessionOpen: React.RefObject<TerminalProps["onSessionOpen"]>;
-  onSessionExit: React.RefObject<TerminalProps["onSessionExit"]>;
-}
-
-export const bindTerminalSessionWithCallbackRefs = (
-  terminal: Pick<Xterm, "cols" | "rows">,
-  sink: TerminalSink,
-  session: TerminalSessionAdapter,
-  callbackRefs: TerminalSessionCallbackRefs,
-) =>
-  bindTerminalSession(terminal, sink, session, {
-    onSessionOpen: (sessionId) => callbackRefs.onSessionOpen.current?.(sessionId),
-    onSessionExit: (exit) => callbackRefs.onSessionExit.current?.(exit),
-  });
-
 export interface TerminalProps {
   /** Bridge adapter the component opens its session through. */
   bridge: TerminalBridge;
@@ -153,6 +116,7 @@ export const Terminal = (props: TerminalProps) => {
     onSessionExit,
   } = props;
 
+  const surfaceRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const xtermRef = useRef<Xterm | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -251,12 +215,15 @@ export const Terminal = (props: TerminalProps) => {
     if (active) fitTerminal(fitRef.current, containerRef.current);
   }, [active, terminalReady, theme, fontFamily, fontSize]);
 
-  const { session, status, error } = useTerminalSession({
+  const { session, status, error, exit } = useTerminalSession({
     bridge,
     request: initialSessionRequestRef.current,
     killOnUnmount,
     attempt,
   });
+
+  const sessionIsOpen = useRef(false);
+  sessionIsOpen.current = status === "open";
 
   useEffect(() => {
     if (!terminalReady) return;
@@ -265,15 +232,18 @@ export const Terminal = (props: TerminalProps) => {
     if (!xterm || !sink || !session) return;
     fitTerminal(fitRef.current, containerRef.current);
     const animationFrame = window.requestAnimationFrame(() => fitTerminal(fitRef.current, containerRef.current));
-    const unbind = bindTerminalSessionWithCallbackRefs(xterm, sink, session, {
-      onSessionOpen: onSessionOpenRef,
-      onSessionExit: onSessionExitRef,
-    });
+    const unbind = bindSessionToSink(sink, session, () => sessionIsOpen.current);
+    if (sessionIsOpen.current) session.resize(xterm.cols, xterm.rows);
+    onSessionOpenRef.current?.(session.id);
     return () => {
       window.cancelAnimationFrame(animationFrame);
       unbind();
     };
   }, [session, terminalReady]);
+
+  useEffect(() => {
+    if (exit) onSessionExitRef.current?.(exit);
+  }, [exit]);
 
   useEffect(() => {
     if (!autoFocus || !active) return;
@@ -305,6 +275,8 @@ export const Terminal = (props: TerminalProps) => {
 
   return (
     <section
+      ref={surfaceRef}
+      tabIndex={-1}
       aria-label={label}
       className={className}
       style={{ backgroundColor: theme.background, ...style }}
@@ -321,7 +293,17 @@ export const Terminal = (props: TerminalProps) => {
           className="pstdio-terminal-notice"
           tone="error"
           role="alert"
-          end={<Button onClick={() => setAttempt((value) => value + 1)}>Retry</Button>}
+          end={
+            <Button
+              onClick={() => {
+                if (xtermRef.current) xtermRef.current.focus();
+                else surfaceRef.current?.focus();
+                setAttempt((value) => value + 1);
+              }}
+            >
+              Retry
+            </Button>
+          }
         >
           {openError.message}
         </Alert>

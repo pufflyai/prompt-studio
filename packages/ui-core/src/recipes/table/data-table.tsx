@@ -107,6 +107,7 @@ export interface DataTableProps<T extends RowData> {
   loading?: boolean;
   emptyMessage?: string;
   onLoadMore?: () => void;
+  pageCursor?: string;
   selectable?: boolean;
   selectionActions?: readonly DataTableSelectionAction<T>[];
   getRowLabel?: (row: T) => string;
@@ -139,6 +140,7 @@ export const DataTable = <T extends RowData>({
   loading = false,
   emptyMessage = "No matching rows.",
   onLoadMore,
+  pageCursor,
   selectable = false,
   selectionActions,
   getRowLabel,
@@ -156,7 +158,8 @@ export const DataTable = <T extends RowData>({
   const tableWidth = `calc(${table.getTotalSize()}px + var(--pstdio-row-height) * ${utilityCount})`;
   const rows = table.getRowModel().rows;
   const rowGroups = Object.entries(groups ?? { "": rows });
-  const showEmpty = rowGroups.every(([, group]) => !group?.length) || !columns.length;
+  const hasRows = rowGroups.some(([, group]) => Boolean(group?.length));
+  const showEmpty = !columns.length || (!hasRows && !loading && !onLoadMore);
   const visibleRows = rowGroups.flatMap(([group, entries]) =>
     collapsibleGroups && collapsed.has(group) ? [] : (entries ?? []),
   );
@@ -334,8 +337,9 @@ export const DataTable = <T extends RowData>({
                 })
               )}
             </table>
-            {!showEmpty && (onLoadMore || loading) && (
+            {columns.length > 0 && (onLoadMore || loading) && (
               <CollectionEnd
+                key={pageCursor}
                 loadingLabel="Loading more rows…"
                 count={rowNumberById.size}
                 loading={loading}
