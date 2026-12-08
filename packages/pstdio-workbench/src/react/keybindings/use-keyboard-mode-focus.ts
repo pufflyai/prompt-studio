@@ -2,6 +2,7 @@ import { useUiScope } from "@pstdio/ui";
 import { type RefObject, useEffect } from "react";
 import type { WorkbenchCore } from "../../core";
 import type { KeyboardState } from "../../core/controllers/keyboard/keyboard-controller";
+import { getWorkbenchFocusTarget } from "../focus/focus-target";
 
 const focusSelectedPresentation = (
   selected: Pick<KeyboardState, "selectedId" | "selectedRegion">,
@@ -14,24 +15,7 @@ const focusSelectedPresentation = (
     ? surface.querySelector<HTMLElement>(`[data-workbench-region="${selected.selectedRegion}"]`)
     : null;
   const root = instance ?? region;
-  const candidates = [
-    '[contenteditable="true"]',
-    "textarea",
-    "input",
-    "iframe",
-    "[autofocus]",
-    '[tabindex="0"]',
-    "button",
-  ];
-  const focus = candidates
-    .flatMap((selector) => [...(root?.querySelectorAll<HTMLElement>(selector) ?? [])])
-    .find(
-      (element) =>
-        element.getClientRects().length &&
-        getComputedStyle(element).visibility !== "hidden" &&
-        !element.matches(':disabled,[type="hidden"]'),
-    );
-  const target = focus ?? root;
+  const target = getWorkbenchFocusTarget(root) ?? root;
   target?.focus({ preventScroll: true });
   return Boolean(target && document.activeElement === target);
 };
