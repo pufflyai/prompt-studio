@@ -7,13 +7,13 @@ import {
   createLiveConnection,
 } from "pstdio-sync/relay";
 import { announceProjectCompositionChange } from "../../features/projects/project-composition";
-import { apiLogger } from "../../lib/logger";
 import type { RelayDeps } from "./deps";
 import { documentProgress } from "./document-progress";
 import { createNativeDocumentChannel } from "./native-document-channel";
 import { fetchNativeSyncSpaces } from "./native-relay-access";
 import { reconcileProjectInfo } from "./project-info-owner";
 import { createSyncQuarantine } from "./quarantine";
+import { createRelayFailureLog } from "./relay-failure-log";
 import { createResourceNumberSync } from "./resource-number-sync";
 import type { RelayWorkbench } from "./runtime";
 import { createSourceActivity } from "./source-activity";
@@ -69,6 +69,7 @@ export const startCoreDocumentSync = (input: {
     live: deps.nativeDocuments.live,
     channel,
   });
+  const logFailure = createRelayFailureLog();
   const connection = createDocumentRelayConnection({
     live: channel,
     origin: config.relayOrigin,
@@ -141,9 +142,9 @@ export const startCoreDocumentSync = (input: {
       );
       activity.complete();
     },
-    onError: () =>
-      apiLogger.warn(
-        { event: "relay.core-documents.reconnecting", workbenchId: config.workbenchId },
+    onError: (error) =>
+      logFailure(
+        { err: error, event: "relay.core-documents.reconnecting", workbenchId: config.workbenchId },
         "Core document sync will retry",
       ),
     onStatusChange: input.statusChanged,

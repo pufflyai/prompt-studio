@@ -17,6 +17,7 @@ import { createSharedArtifactMount } from "../shared-files/artifact-mount";
 import type { RelayDeps } from "./deps";
 import { createExtensionDocumentSync } from "./documents";
 import { traceRelayOwnerPhase } from "./record-stream-progress";
+import { createRelayFailureLog } from "./relay-failure-log";
 import type { RelayWorkbench } from "./runtime";
 
 type RelaySource = Awaited<ReturnType<ExtensionsRouteDeps["extensionService"]["listEnabledSourcesForProject"]>>[number];
@@ -287,6 +288,7 @@ export const startRelayExtension = async (input: {
     const [, documentKey] = JSON.parse(documentId) as [string, string];
     void projections.request({ owner, documentKey }).catch(() => {});
   });
+  const logFailure = createRelayFailureLog();
   try {
     connection = createDocumentRelayConnection({
       live: input.live,
@@ -305,7 +307,7 @@ export const startRelayExtension = async (input: {
         await traceRelayOwnerPhase(owner, "files-after", refreshFiles);
       },
       onError: (error) =>
-        apiLogger.warn(
+        logFailure(
           { err: error, event: "relay.reconnecting", workbenchId: owner.workbenchId, extensionId },
           "Relay connection will retry",
         ),
