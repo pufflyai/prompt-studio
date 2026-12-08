@@ -48,9 +48,9 @@ test("an operator sees each project's sizes and exactly what cleanup can retire,
       await run(sql`INSERT INTO relay_sync_projects ("projectKey", "accountId", "createdAt")
         VALUES (${key}, ${owner}, '2026-11-01')`);
     await run(sql`INSERT INTO relay_sync_documents ("projectKey", "documentId", "spaceOwner", "lastSequence")
-      VALUES (${known}, 'records', NULL, 2), (${known}, 'folder-copy', ${account}, 0),
+      VALUES (${known}, 'records', NULL, 2), (${known}, 'nested-blobs', ${account}, 0),
         (${unlabelled}, 'empty', NULL, 0), (${foreign}, 'records', NULL, 1)`);
-    // `records` keeps a chain through a live update and a blob through a covered one; `folder-copy`
+    // `records` keeps a chain through a live update and a blob through a covered one; `nested-blobs`
     // keeps its root through a replaced state.
     await blob(known, "root", 100, "completed", "2026-11-02", { children: ["child"] });
     await blob(known, "child", 50, "completed", "2026-11-02");
@@ -60,7 +60,7 @@ test("an operator sees each project's sizes and exactly what cleanup can retire,
     await update(known, "records", 2, ["settled"], "2026-11-06");
     await run(sql`INSERT INTO relay_sync_states ("projectKey", "documentId", "stateId", "baseStateId", through,
       "byteLength", summary, "objectKey", "blobIds", "deviceId", "createdAt", "replacedAt")
-      VALUES (${known}, 'folder-copy', 'state-1', NULL, 0, 20, 'summary', ${crypto.randomUUID()}, ARRAY['copy'],
+      VALUES (${known}, 'nested-blobs', 'state-1', NULL, 0, 20, 'summary', ${crypto.randomUUID()}, ARRAY['copy'],
         'laptop', '2026-11-03', '2026-11-04')`);
     // Left by uploads that never finished or were never published.
     await blob(known, "unfinished", 7, "open", "2026-11-01");
@@ -114,7 +114,7 @@ test("an operator sees each project's sizes and exactly what cleanup can retire,
       bytes: 20 + 20 + 7 + 1696 + 3,
     });
     expect(alpha.largestDocuments).toEqual([
-      { documentId: "folder-copy", space: "personal", bytes: 1020 },
+      { documentId: "nested-blobs", space: "personal", bytes: 1020 },
       { documentId: "records", space: "project", bytes: 150 },
     ]);
     const beta = report.projects.find((project) => project.projectKey === unlabelled)!;

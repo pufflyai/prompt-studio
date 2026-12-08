@@ -142,7 +142,7 @@ export const CloudProjectFolderField = (props: {
         </Button>
       </HStack>
       <Field.HelperText>
-        A new folder for the project's files. A folder copy from another device is restored there.
+        A new folder for the project's files. The project's git remote is cloned there, or it starts empty.
       </Field.HelperText>
       <Dialog.Root
         open={browsing}
