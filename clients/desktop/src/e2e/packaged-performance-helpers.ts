@@ -23,8 +23,7 @@ type MonitoringBridge = {
   promptStudioDesktop: { getPerformanceSnapshot: () => Promise<PerformanceSnapshot | null> };
 };
 
-// Prompt Studio Performance Monitoring measures exactly while it is loaded, so a test that
-// measures with monitoring off launches without it.
+// Performance Monitoring measures only while loaded, so tests for monitoring-off launch without it.
 export const launchProject = async (
   name: string,
   options: {
@@ -32,6 +31,7 @@ export const launchProject = async (
     webview?: boolean;
     harness?: boolean;
     extraExtension?: { installName: string; source: string };
+    homeReadyTimeoutMs?: number;
   } = {},
 ) => {
   const home = createPackagedHome();
@@ -51,7 +51,7 @@ export const launchProject = async (
   });
   const project = await createPackagedProject(app, name);
   await openPackagedProject(app.page, project);
-  await expect(homePage(app.page)).toBeVisible({ timeout: options.extraExtension ? 15_000 : 5_000 });
+  await expect(homePage(app.page)).toBeVisible({ timeout: options.homeReadyTimeoutMs });
   if (options.monitoring) await expect.poll(async () => (await readSnapshot(app.page)) !== null).toBe(true);
   return { app, project };
 };
