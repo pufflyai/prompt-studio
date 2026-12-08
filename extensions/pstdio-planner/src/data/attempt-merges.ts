@@ -64,7 +64,7 @@ const recordMergedRevision = async (
 ) => {
   const id = `attempt-merged:${attempt.workspaceId}:${revision.headSha}:${commitSha}`;
   const events = attemptEventsCollection(ctx.storage);
-  await events.createIfAbsent(id, {
+  const created = await events.createIfAbsent(id, {
     id,
     createdAt: new Date().toISOString(),
     workspaceId: attempt.workspaceId,
@@ -78,5 +78,13 @@ const recordMergedRevision = async (
     threadId: null,
     commitSha,
     metadata: { ...delivery, headSha: revision.headSha },
+  });
+  // Manual delivery can add proof to a receipt that another merge path recorded first.
+  if (created || Object.keys(delivery).length === 0) return;
+  const recorded = await events.get(id);
+  if (!recorded || Object.entries(delivery).every(([key, value]) => recorded.metadata[key] === value)) return;
+  await events.update(id, {
+    ...recorded,
+    metadata: { ...recorded.metadata, ...delivery, headSha: revision.headSha },
   });
 };

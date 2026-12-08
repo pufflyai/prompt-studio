@@ -7,37 +7,38 @@ import { attemptEventsCollection, attemptSelectionsCollection, putAttempt } from
 import { ticketsCollection } from "./collections";
 import { withWriteGuard } from "./write-guard";
 
-test("recorded delivery keeps rebased metadata with the submitted revision", async () => {
+test.each([
+  false,
+  true,
+])("recorded delivery keeps rebased metadata with the submitted revision (%s)", async (recorded) => {
   const f = await stackSubmissionFixture();
   try {
     const submitted = await f.commit("submitted.txt");
     const delivered = await f.commit("delivered.txt");
-    await recordSubmittedMerge(
-      f.ctx,
-      {
-        ...f.attempt,
-        revisions: [
-          {
-            revision: 1,
-            baseSha: f.base,
-            headSha: submitted,
-            changeRequestReportId: "merge-report",
-            submittedAt: new Date().toISOString(),
-            submittedBy: { type: "agent", id: "owner", displayName: "Owner" },
-            reviews: [],
-          },
-        ],
-      },
-      delivered,
-      { rebasedSha: delivered },
-    );
-    expect(await attemptEventsCollection(f.storage).list()).toContainEqual(
+    const attempt = {
+      ...f.attempt,
+      revisions: [
+        {
+          revision: 1,
+          baseSha: f.base,
+          headSha: submitted,
+          changeRequestReportId: "merge-report",
+          submittedAt: new Date().toISOString(),
+          submittedBy: { type: "agent" as const, id: "owner", displayName: "Owner" },
+          reviews: [],
+        },
+      ],
+    };
+    if (recorded) await recordSubmittedMerge(f.ctx, attempt, delivered);
+    await recordSubmittedMerge(f.ctx, attempt, delivered, { rebasedSha: delivered });
+    await recordSubmittedMerge(f.ctx, attempt, delivered);
+    expect(await attemptEventsCollection(f.storage).list()).toEqual([
       expect.objectContaining({
         type: "attempt_merged",
         commitSha: delivered,
         metadata: { headSha: submitted, rebasedSha: delivered },
       }),
-    );
+    ]);
   } finally {
     await f.cleanup();
   }
