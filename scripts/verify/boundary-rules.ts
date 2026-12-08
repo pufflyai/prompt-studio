@@ -80,7 +80,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-api-contracts",
     "pstdio-extensions",
     "pstdio-sync-contracts",
-    "pstdio-sync",
+    "pstdio-dashboard",
   ],
   "pstdio-dashboard": [
     "@pstdio/canvas",
@@ -88,7 +88,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "@pstdio/ui",
     "pstdio-api-contracts",
     "pstdio-extensions",
-    "@pstdio/workbench",
+    "pstdio-sync",
   ],
   // The testbench also declares the extensions its tests load from source,
   // so changing one marks the testbench as affected.
@@ -179,7 +179,11 @@ export const RELATIVE_ESCAPE_ALLOWLIST = ["packages/pstdio/src/_embed-manifest.g
 
 // Folders inside a package that must not reference a specifier, including subpaths and type imports.
 export const FORBIDDEN_FOLDER_SPECIFIERS: Record<string, { folder: string; specifiers: string[]; rule: string }> = {
-  "@pstdio/workbench": { folder: "src/core", specifiers: ["@pstdio/ui"], rule: "workbench core must not import" },
+  "pstdio-dashboard": {
+    folder: "src/workbench/model",
+    specifiers: ["@pstdio/ui"],
+    rule: "workbench core must not import",
+  },
 };
 
 // Private packages expose their internals through export entries. Each entry is a way

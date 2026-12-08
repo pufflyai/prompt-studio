@@ -1,6 +1,6 @@
 import { Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { RendererReadNotice } from "./renderer-read-notice";
+import { RendererReadNotice } from "pstdio-dashboard/workbench-source/renderers/renderer-read-notice.tsx";
 
 const meta = {
   title: "Product/Workbench/Views/Read failure",

@@ -1,7 +1,7 @@
 import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { useState } from "react";
-import { createWorkbench } from "../../../core";
 import { WorkbenchStory } from "../../../examples/workbench-story";
 
 const StructureLoading = () => {

@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import type { ExtensionSettingValueRecord } from "@pstdio/sdk/api";
-import { getWorkbenchOperations } from "@pstdio/workbench";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeCollections } from "@/lib/sync/collections";
+import { getWorkbenchOperations } from "@/workbench/public/index";
 import { getExtensionSettingOperations } from "./extension-setting-operations";
 import { createDashboardWebviewSettingsAdapter } from "./webview-service-adapters";
 

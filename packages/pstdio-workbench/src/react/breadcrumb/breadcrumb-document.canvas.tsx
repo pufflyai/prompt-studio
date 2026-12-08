@@ -1,9 +1,9 @@
 import { Box, Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchBreadcrumbView } from "pstdio-dashboard/workbench-source/shell/breadcrumb/breadcrumb-view.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { createWorkbench } from "../../core";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { WorkbenchBreadcrumbView } from "./breadcrumb-view";
 
 const DocumentBreadcrumb = () => {
   const [width, setWidth] = useState<"full" | "60" | "24" | "16">("full");

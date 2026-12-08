@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { createWorkbench, type WorkbenchModuleContext } from "@pstdio/workbench";
 import { getWriter } from "@/lib/sync/collections";
 import { publishExtensionEvent, publishExtensionEventReset } from "@/shared/extensions/extension-webview-broadcast";
+import { createWorkbench, type WorkbenchModuleContext } from "@/workbench/public/index";
 import { createResourceLinksService } from "./module";
 
 test("refreshes for owner data changes and ignores resolver command lifecycle events", () => {

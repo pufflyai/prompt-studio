@@ -2,8 +2,8 @@ import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ScopedPopover as Popover, Portal, Tooltip, UiScopeActivity } from "@pstdio/ui";
 import { KanbanRenderer } from "@pstdio/ui/kanban-renderer";
-import { createWorkbench, type WorkbenchCore } from "@pstdio/workbench";
-import { Workbench, WorkbenchThemeProvider } from "@pstdio/workbench/react";
+import { createWorkbench, type WorkbenchCore } from "pstdio-dashboard/workbench-source/public/index.ts";
+import { Workbench, WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { Activity, useState } from "react";
 
 const pageRef = (id: string) => ({ kind: "page", extensionId: "preview", id }) as const;

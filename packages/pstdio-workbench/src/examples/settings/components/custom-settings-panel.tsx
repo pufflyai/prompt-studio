@@ -1,7 +1,7 @@
 import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { ScrollArea, Switch } from "@pstdio/ui";
+import { WorkbenchIcon } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { useState } from "react";
-import { WorkbenchIcon } from "../../../react";
 
 // A contributor-owned custom settings view. The workbench renders it verbatim — it is
 // NOT schema-driven. Stands in for a mounted extension webview/view.

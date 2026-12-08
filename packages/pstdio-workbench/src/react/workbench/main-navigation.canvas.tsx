@@ -1,8 +1,8 @@
 import { Box } from "@chakra-ui/react";
+import { createArrangementWorkbench } from "pstdio-dashboard/workbench-source/shell/region/panel-arrangement-workbench.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
+import { Workbench } from "pstdio-dashboard/workbench-source/shell/workbench/workbench.tsx";
 import { useState } from "react";
-import { createArrangementWorkbench } from "../region/panel-arrangement-workbench";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { Workbench } from "./workbench";
 
 export default { title: "Product/Workbench/Main navigation", fullscreen: true };
 const Preview = (props: { bottom?: boolean; dark?: boolean }) => {

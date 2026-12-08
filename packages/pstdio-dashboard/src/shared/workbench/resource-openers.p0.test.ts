@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createWorkbench, type WorkbenchModuleContext } from "@pstdio/workbench";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import {
   clearCachedDashboardExtensionMetadata,
   emptyDashboardExtensionMetadata,
   setCachedDashboardExtensionMetadata,
 } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench, type WorkbenchModuleContext } from "@/workbench/public/index";
 import { configuredRelatedOpenings } from "./resource-openers";
 
 for (const changed of [false, true]) {

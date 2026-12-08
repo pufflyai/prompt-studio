@@ -1,14 +1,14 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ResourceActionMenu, WindowTitleBar } from "@pstdio/ui";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { RegionTabMenu } from "pstdio-dashboard/workbench-source/shell/region/region-tab-menu.tsx";
+import { WorkbenchTabWindowContext } from "pstdio-dashboard/workbench-source/shell/region/tab-window-context.ts";
+import { useTabContextMenu } from "pstdio-dashboard/workbench-source/shell/region/use-tab-context-menu.ts";
+import { useWorkbenchStore } from "pstdio-dashboard/workbench-source/shell/shared/use-workbench-store.ts";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
+import { Workbench } from "pstdio-dashboard/workbench-source/shell/workbench/workbench.tsx";
 import { useId, useState } from "react";
-import { createWorkbench } from "../../core";
-import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { Workbench } from "../workbench/workbench";
-import { RegionTabMenu } from "./region-tab-menu";
-import { WorkbenchTabWindowContext } from "./tab-window-context";
-import { useTabContextMenu } from "./use-tab-context-menu";
 
 const StaticTabActions = ({ desktop = false, standalone = false }: { desktop?: boolean; standalone?: boolean }) => {
   const triggerId = useId();

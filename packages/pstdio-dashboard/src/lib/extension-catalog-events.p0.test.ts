@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createScopedQueryClient, viewDataEvents } from "@pstdio/sdk/extensions";
-import { emptyWorkbenchExtensionMetadata } from "@pstdio/workbench/extensions";
 import { getProjectExtensionQueries } from "@/shared/extensions/project-extension-queries";
+import { emptyWorkbenchExtensionMetadata } from "@/workbench/public/extensions";
 import { subscribeExtensionCatalogChanges } from "./extension-catalog-events";
 import { createRuntimeCollections } from "./sync/collections";
 

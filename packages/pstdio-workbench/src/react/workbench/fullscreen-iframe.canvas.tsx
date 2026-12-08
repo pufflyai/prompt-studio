@@ -1,9 +1,9 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createFullscreenWorkbench } from "pstdio-dashboard/workbench-source/shell/workbench/fullscreen.fixture.tsx";
 import { ExtensionFrame } from "pstdio-extensions/bridge/host";
 import runtimeScript from "pstdio-extensions/bridge/webview-runtime.bundle.js?raw";
 import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
 import { WorkbenchStory } from "../../examples/workbench-story";
-import { createFullscreenWorkbench } from "./fullscreen.fixture";
 
 const runtimeUrl = URL.createObjectURL(
   new Blob([renderInlineExtensionRuntimeHtml(runtimeScript)], { type: "text/html" }),

@@ -1,7 +1,7 @@
-import { readWorkbenchContext, subscribeWorkbenchContext, type WorkbenchCore } from "@pstdio/workbench";
 import type { WorkbenchOrigin } from "pstdio-api-contracts";
 import { buildApiUrl } from "@/lib/api";
 import type { RuntimeCollections } from "@/lib/sync/collections";
+import { readWorkbenchContext, subscribeWorkbenchContext, type WorkbenchCore } from "@/workbench/public/index";
 
 const connections = new WeakMap<WorkbenchCore, { id: string; projectId: string; dispose(): void }>();
 

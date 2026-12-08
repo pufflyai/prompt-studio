@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
-import { createExtensionWebviewHostCapabilities } from "@pstdio/workbench/extensions";
 import { WEBVIEW_HOST_CAPABILITIES } from "pstdio-api-contracts/extension-kernel";
+import { createExtensionWebviewHostCapabilities } from "@/workbench/public/extensions";
+import { createWorkbench } from "@/workbench/public/index";
 import { createDashboardExtensionWebviewAdapters } from "./extension-webview-capabilities";
 
 test("dashboard adapters keep the shared capability contract without an owner", async () => {

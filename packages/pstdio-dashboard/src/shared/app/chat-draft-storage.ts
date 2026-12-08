@@ -1,5 +1,5 @@
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import { buildAbsoluteApiUrl } from "@/lib/api";
+import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import { resolveDashboardStorage } from "./dashboard-storage";
 
 let desktop: WorkbenchStorageLike | undefined;

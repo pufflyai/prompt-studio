@@ -1,6 +1,6 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createPolicyWorkbench } from "pstdio-dashboard/workbench-source/shell/region/panel-policy.fixture.tsx";
 import { WorkbenchStory } from "../../examples/workbench-story";
-import { createPolicyWorkbench } from "./panel-policy.fixture";
 
 const meta = {
   title: "Product/Workbench/Panels/Panel policy",

@@ -1,7 +1,7 @@
+import type { WorkbenchCore } from "pstdio-dashboard/workbench-source/model/index.ts";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import type { WorkbenchCore } from "../../core";
 import { kilnTracks, sampleKilnTrack } from "./kiln-animation";
 import { kilnObjects } from "./kiln-data";
 import { kilnStore } from "./kiln-state";

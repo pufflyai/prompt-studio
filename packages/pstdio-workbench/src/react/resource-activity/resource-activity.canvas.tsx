@@ -1,10 +1,10 @@
 import { Box } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { createMemoryActivity } from "@pstdio/sdk/testing";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import type { ResourceActivityBinding } from "pstdio-dashboard/workbench-source/model/registries/resources/resource-activity.ts";
+import { WorkbenchResourceActivity } from "pstdio-dashboard/workbench-source/shell/resource-activity/resource-activity.tsx";
 import { useState } from "react";
-import { createWorkbench } from "../../core";
-import type { ResourceActivityBinding } from "../../core/registries/resources/resource-activity";
-import { WorkbenchResourceActivity } from "./resource-activity";
 
 const resource: ResourceRef = { projectId: "canvas", extensionId: "canvas.tickets", type: "ticket", id: "PS-1" };
 const localUser = { type: "user" as const, id: "device:canvas-mac", name: "Sam Rivera" };

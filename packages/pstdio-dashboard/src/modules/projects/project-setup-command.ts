@@ -1,9 +1,9 @@
 import { workbenchCommands } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
 import { getApiClient } from "@/lib/api";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import type { ProjectSetupRequests } from "@/shared/projects/project-setup-requests";
 import { isProjectWorkspaceAttached } from "@/shared/workspaces/workspace-state";
+import type { WorkbenchModuleContext } from "@/workbench/public/index";
 
 export const registerProjectSetupCommand = (ctx: WorkbenchModuleContext, requests: ProjectSetupRequests) =>
   ctx.commands.registerCommand(

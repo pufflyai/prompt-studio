@@ -1,4 +1,4 @@
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
+import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 
 const createMemoryStorage = (): WorkbenchStorageLike => {
   const values = new Map<string, string>();

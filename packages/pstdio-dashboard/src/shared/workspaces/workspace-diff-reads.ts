@@ -1,4 +1,4 @@
-import { settleReadBatch } from "@pstdio/workbench";
+import { settleReadBatch } from "@/workbench/public/index";
 
 /** Refill each available slot while retaining the four-read bound and actual-child drain. */
 export const settleWorkspaceDiffReads = async <T>(

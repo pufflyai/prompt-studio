@@ -1,5 +1,5 @@
 import { Stack, Text } from "@chakra-ui/react";
-import { createWorkbench } from "../../../core";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 
 export const createPlaceholderWorkbench = () => {
   const workbench = createWorkbench();

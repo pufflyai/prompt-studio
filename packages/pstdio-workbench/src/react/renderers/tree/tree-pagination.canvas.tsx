@@ -1,9 +1,9 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createTreePaginationFixture } from "pstdio-dashboard/workbench-source/renderers/tree/tree-pagination.fixture.ts";
+import { WorkbenchTreeView } from "pstdio-dashboard/workbench-source/renderers/tree/tree-view.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import { createTreePaginationFixture } from "./tree-pagination.fixture";
-import { WorkbenchTreeView } from "./tree-view";
 
 const History = () => {
   const [, changed] = useState(0);

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import { createWorkbench } from "@/workbench/public/index";
 import { createProjectsModule } from "../module";
 import { getProjectCreation, projectCreationPresentation } from "./project-creation";
 

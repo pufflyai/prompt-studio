@@ -1,9 +1,9 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
+import { createWorkbench, type TreeNode } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchTreeView } from "pstdio-dashboard/workbench-source/renderers/tree/tree-view.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { createWorkbench, type TreeNode } from "../../../core";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import { WorkbenchTreeView } from "./tree-view";
 
 const createFixture = () => {
   const workbench = createWorkbench();

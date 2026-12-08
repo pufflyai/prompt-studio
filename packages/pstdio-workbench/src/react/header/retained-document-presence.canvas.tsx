@@ -1,13 +1,12 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { useState } from "react";
-
-import * as Y from "yjs";
-import { createWorkbench } from "../../core";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import type {
   NativeDocumentSession,
   NativeDocumentSessionSnapshot,
-} from "../../core/native-documents/native-document-session";
+} from "pstdio-dashboard/workbench-source/model/native-documents/native-document-session.ts";
+import { useState } from "react";
+import * as Y from "yjs";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const RetainedDocumentPresence = () => {

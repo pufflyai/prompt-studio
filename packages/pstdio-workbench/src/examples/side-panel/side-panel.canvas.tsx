@@ -1,8 +1,8 @@
 import { Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { SlidersHorizontal } from "lucide-react";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { type ReactNode, useState } from "react";
-import { createWorkbench } from "../../core";
 import { WorkbenchStory } from "../workbench-story";
 
 interface SidePanelStoryProps {

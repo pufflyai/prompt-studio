@@ -1,4 +1,4 @@
-import { createWorkbench } from "../../core";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { KilnNav, KilnStatus } from "./kiln-chrome";
 import { kilnPage } from "./kiln-data";
 import { KilnInspector } from "./kiln-inspector";

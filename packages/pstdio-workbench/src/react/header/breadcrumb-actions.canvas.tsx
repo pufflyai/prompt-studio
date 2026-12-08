@@ -1,8 +1,12 @@
 import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench, resourceContextMenuPath, workbenchBreadcrumbLocationMenuPath } from "../../core";
+import {
+  createWorkbench,
+  resourceContextMenuPath,
+  workbenchBreadcrumbLocationMenuPath,
+} from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { WorkbenchStory } from "../../examples/workbench-story";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 
 const boardPage = { kind: "page", extensionId: "preview", id: "board" } as const;
 const ticketPage = { kind: "page", extensionId: "preview", id: "ticket" } as const;

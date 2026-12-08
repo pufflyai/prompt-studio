@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
+import { createWorkbench } from "@/workbench/public/index";
 import { createHelpModule } from "./module";
 
 describe("createHelpModule", () => {

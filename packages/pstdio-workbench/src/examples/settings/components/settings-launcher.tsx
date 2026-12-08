@@ -1,6 +1,6 @@
 import { Button, Center, Stack, Text } from "@chakra-ui/react";
-import type { WorkbenchPanelRenderInput } from "../../../core";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID, WorkbenchIcon } from "../../../react";
+import type { WorkbenchPanelRenderInput } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID, WorkbenchIcon } from "pstdio-dashboard/workbench-source/public/react.ts";
 
 // The settings surface is a modal overlay; closing it leaves the main region empty.
 // This landing widget gives the lesson a way back in by re-running the built-in

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import type { TerminalWebSocketClientMessage } from "pstdio-api-contracts";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
+import { createWorkbench } from "@/workbench/public/index";
 import { createTerminalModule } from "./module";
 
 const nativeWebSocket = globalThis.WebSocket;

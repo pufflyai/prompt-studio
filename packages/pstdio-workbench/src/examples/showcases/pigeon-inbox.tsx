@@ -1,6 +1,6 @@
 import { Box, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import type { WorkbenchPanelRenderInput } from "../../core";
-import { WorkbenchIcon } from "../../react";
+import type { WorkbenchPanelRenderInput } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchIcon } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { pigeonThreads } from "./pigeon-data";
 import { selectPigeonThread } from "./pigeon-pages";
 import { pigeonStore } from "./pigeon-state";

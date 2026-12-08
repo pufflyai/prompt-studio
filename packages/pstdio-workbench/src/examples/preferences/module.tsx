@@ -7,8 +7,8 @@ import type {
   PreferenceValue,
   WorkbenchModuleContribution,
   WorkbenchPanelRenderInput,
-} from "@pstdio/workbench";
-import { useWorkbenchStore, WorkbenchIcon } from "@pstdio/workbench/react";
+} from "pstdio-dashboard/workbench-source/public/index.ts";
+import { useWorkbenchStore, WorkbenchIcon } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { useState } from "react";
 
 const preferencesWidgetId = "preferences.schemas";

@@ -1,13 +1,13 @@
 import { Box, Button, HStack, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { getWorkbenchOperations } from "pstdio-dashboard/workbench-source/model/registries/mutations/operations.ts";
+import { getWorkbenchQueries } from "pstdio-dashboard/workbench-source/model/workbench-queries.ts";
+import { WorkbenchActionErrors } from "pstdio-dashboard/workbench-source/shell/notifications/action-errors.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
+import { Workbench } from "pstdio-dashboard/workbench-source/shell/workbench/workbench.tsx";
+import { WorkbenchStatusBar } from "pstdio-dashboard/workbench-source/shell/workbench/workbench-panels.tsx";
 import { useRef, useState } from "react";
-import { createWorkbench } from "../../core";
-import { getWorkbenchOperations } from "../../core/registries/mutations/operations";
-import { getWorkbenchQueries } from "../../core/workbench-queries";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { Workbench } from "../workbench/workbench";
-import { WorkbenchStatusBar } from "../workbench/workbench-panels";
-import { WorkbenchActionErrors } from "./action-errors";
 
 const ErrorFeedback = (props: {
   errorCount?: number;

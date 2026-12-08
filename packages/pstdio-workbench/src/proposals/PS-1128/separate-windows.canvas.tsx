@@ -1,5 +1,5 @@
 import type { CanvasMeta } from "@pstdio/canvas";
-import { WorkbenchThemeProvider } from "../../react/theme/workbench-theme-provider";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { SeparateWindows, TabMenu } from "./separate-windows-previews";
 
 const meta = {

@@ -1,8 +1,8 @@
 import { Box, Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { WebviewEditingSession } from "@pstdio/sdk/extensions";
 import { ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { WorkbenchThemeProvider } from "../../react";
 import {
   createEditingSessionsFixture,
   type EditingDocument,

@@ -1,8 +1,8 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench, workbenchCommandPaletteMenuPath } from "../../core";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { WorkbenchCommandPalette } from "./command-palette";
+import { createWorkbench, workbenchCommandPaletteMenuPath } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchCommandPalette } from "pstdio-dashboard/workbench-source/shell/command-palette/command-palette.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 
 const createPaletteWorkbench = () => {
   const workbench = createWorkbench();

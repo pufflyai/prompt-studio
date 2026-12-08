@@ -1,5 +1,5 @@
-import type { WorkbenchCore } from "@pstdio/workbench";
-import type { CommandParamFieldProps } from "@pstdio/workbench/react";
+import type { WorkbenchCore } from "@/workbench/public/index";
+import type { CommandParamFieldProps } from "@/workbench/public/react";
 import { HarnessParamField } from "./harness-param-field";
 import { ResourceParamField } from "./resource-param-field";
 import { TemplateParamField } from "./template-param-field";

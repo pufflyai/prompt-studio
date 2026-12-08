@@ -1,13 +1,13 @@
 import { Box, Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { AlertMessage } from "@pstdio/ui";
+import { toActionBarSnapshot } from "pstdio-dashboard/workbench-source/extension-host/contributions/action-bar-snapshot.ts";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchActionBar } from "pstdio-dashboard/workbench-source/shell/action-bar/action-bar.tsx";
+import { ActionBarMenuButton } from "pstdio-dashboard/workbench-source/shell/action-bar/action-bar-menu.tsx";
+import { useWorkbenchStore } from "pstdio-dashboard/workbench-source/shell/shared/use-workbench-store.ts";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { createWorkbench } from "../../core";
-import { toActionBarSnapshot } from "../../extensions/contributions/action-bar-snapshot";
-import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { WorkbenchActionBar } from "./action-bar";
-import { ActionBarMenuButton } from "./action-bar-menu";
 
 export default {
   title: "Product/Workbench/Views/Action bar",

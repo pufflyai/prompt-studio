@@ -1,5 +1,5 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench, type WorkbenchModuleContribution } from "../../core";
+import { createWorkbench, type WorkbenchModuleContribution } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { ResourceTabsExample } from "../api/resource-tabs-example";
 import { createHostTerminalWorkbench } from "../host-terminal-story";
 import { createLayoutScopeExampleWorkbench } from "../layout-scope/module";

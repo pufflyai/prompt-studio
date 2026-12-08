@@ -4,6 +4,7 @@ import path from "node:path";
 // else (react, @pstdio/sdk, @pstdio/ui, chakra, zustand, …) stays external so the
 // consumer provides a single copy.
 const INLINE_PACKAGES = new Set([
+  "pstdio-dashboard",
   "pstdio-extensions",
   "pstdio-api-contracts",
   "pstdio-sync-contracts",

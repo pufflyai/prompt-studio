@@ -1,8 +1,8 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { Workbench, WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { useState } from "react";
-import { createWorkbench } from "../../core";
-import { Workbench, WorkbenchThemeProvider } from "../index";
 
 const createTablessWorkbench = (withMenu: boolean) => {
   const page = { extensionId: "preview", kind: "page" as const, id: "board" };

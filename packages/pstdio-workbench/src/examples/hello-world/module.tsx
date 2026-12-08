@@ -1,4 +1,7 @@
-import { headerTrailingMenuPath, type WorkbenchModuleContribution } from "../../core";
+import {
+  headerTrailingMenuPath,
+  type WorkbenchModuleContribution,
+} from "pstdio-dashboard/workbench-source/model/index.ts";
 
 const emptyMainViewId = "hello-world.empty-main";
 const welcomeWidgetId = "hello-world.welcome";

@@ -1,9 +1,9 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import type { Command, RegisteredCommand } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { CommandParamsDialog } from "pstdio-dashboard/workbench-source/shell/command-palette/command-params-dialog.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { type ComponentProps, useRef, useState } from "react";
-import type { Command, RegisteredCommand } from "../../core";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { CommandParamsDialog } from "./command-params-dialog";
 
 const registerCommand = (command: Command) =>
   ({

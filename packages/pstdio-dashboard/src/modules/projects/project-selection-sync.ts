@@ -1,4 +1,3 @@
-import { batchWorkbenchChanges, type WorkbenchModuleContext } from "@pstdio/workbench";
 import { isInitialCollectionsSyncComplete } from "@/lib/sync/collections";
 import type { SelectProjectInput } from "@/shared/app/commands";
 import {
@@ -9,6 +8,7 @@ import {
 import type { DashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { subscribeDashboardData } from "@/shared/sync/dashboard-rows";
+import { batchWorkbenchChanges, type WorkbenchModuleContext } from "@/workbench/public/index";
 import { createDashboardProjects, findDashboardProject } from "./data/project-data";
 
 export type DashboardProjectSelectionContext = {

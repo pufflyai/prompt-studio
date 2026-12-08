@@ -1,7 +1,7 @@
 import { Box, chakra, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import type { WorkbenchPanelRenderInput } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchIcon } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { useEffect, useRef, useState } from "react";
-import type { WorkbenchPanelRenderInput } from "../../core";
-import { WorkbenchIcon } from "../../react";
 import { createKilnScene } from "./kiln-scene";
 
 export const KilnViewport = (props: { input: WorkbenchPanelRenderInput }) => {

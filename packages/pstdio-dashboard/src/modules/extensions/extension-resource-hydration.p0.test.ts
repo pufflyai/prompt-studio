@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { emptyDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench } from "@/workbench/public/index";
 import { watchOpenExtensionResource } from "./extension-resource-sync";
 import { settle } from "./extension-resource-sync.fixture";
 

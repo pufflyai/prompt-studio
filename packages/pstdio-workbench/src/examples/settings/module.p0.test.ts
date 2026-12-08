@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createWorkbench, type WorkbenchCore } from "../../core";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "../../react";
-import { buildSettingsTreeBody } from "../../react/settings/settings-tree";
+import { createWorkbench, type WorkbenchCore } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "pstdio-dashboard/workbench-source/public/react.ts";
+import { buildSettingsTreeBody } from "pstdio-dashboard/workbench-source/shell/settings/settings-tree.ts";
 import { createSettingsModule } from "./module";
 
 const activeOverlayResource = (workbench: WorkbenchCore) => {

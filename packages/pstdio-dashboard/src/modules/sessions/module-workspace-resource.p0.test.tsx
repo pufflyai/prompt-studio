@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { createDashboardResource } from "@/shared/app/resources";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { treeViewSections } from "@/shared/workbench/workbench-view-test-helpers";
+import { createWorkbench } from "@/workbench/public/index";
 import { registerWorkspaceProviderViews, workspacePages } from "@/workspaces-provider.test-support";
 import { createSidenavModule } from "../sidenav/module";
 import { createWorkspacesModule } from "../workspaces/module";

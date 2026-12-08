@@ -1,11 +1,11 @@
 import type { Settings, UpdateSettingsInput } from "@pstdio/sdk/api";
+import { updateSettingsInputSchema } from "pstdio-api-contracts";
 import {
   classifyApiWrite,
   type OperationSourceCommand,
   operationSubject,
   type WorkbenchOperations,
-} from "@pstdio/workbench";
-import { updateSettingsInputSchema } from "pstdio-api-contracts";
+} from "@/workbench/public/index";
 
 interface SettingsOperationInput {
   operations: WorkbenchOperations;

@@ -1,10 +1,10 @@
 import { Box, Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createArrangementWorkbench } from "pstdio-dashboard/workbench-source/shell/region/panel-arrangement-workbench.tsx";
+import { createWorkbenchTerminalModule } from "pstdio-dashboard/workbench-source/shell/terminal/terminal-module.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { Activity, useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
-import { createWorkbenchTerminalModule } from "../terminal/terminal-module";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { createArrangementWorkbench } from "./panel-arrangement-workbench";
 
 const meta = {
   title: "Product/Workbench/Panels/Panel arrangement",

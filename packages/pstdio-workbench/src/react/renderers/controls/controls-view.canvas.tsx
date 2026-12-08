@@ -1,11 +1,11 @@
 import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ControlValueMap } from "@pstdio/sdk/extensions";
+import { createWorkbench, getWorkbenchRenderers } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchControlsView } from "pstdio-dashboard/workbench-source/renderers/controls/controls-view.tsx";
+import { SettingsPageContext } from "pstdio-dashboard/workbench-source/shell/settings/settings-page-context.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { createWorkbench, getWorkbenchRenderers } from "../../../core";
-import { SettingsPageContext } from "../../settings/settings-page-context";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import { WorkbenchControlsView } from "./controls-view";
 
 function ApplyControlsPreview() {
   const [fixture] = useState(() => {

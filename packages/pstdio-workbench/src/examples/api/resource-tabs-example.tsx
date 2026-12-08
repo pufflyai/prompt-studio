@@ -1,7 +1,12 @@
 import { Box, Button, Code, HStack, Stack, Text } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { createWorkbench, type ResourceRef, type WorkbenchCore, type WorkbenchPanelRegion } from "@pstdio/workbench";
-import { Workbench, WorkbenchThemeProvider } from "@pstdio/workbench/react";
+import {
+  createWorkbench,
+  type ResourceRef,
+  type WorkbenchCore,
+  type WorkbenchPanelRegion,
+} from "pstdio-dashboard/workbench-source/public/index.ts";
+import { Workbench, WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { useState } from "react";
 
 const documentPlacementId = "guide.document";

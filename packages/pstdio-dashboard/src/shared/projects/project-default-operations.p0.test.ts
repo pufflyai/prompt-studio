@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { getWorkbenchOperations } from "@pstdio/workbench";
+import { getWorkbenchOperations } from "@/workbench/public/index";
 import { createProjectDefaultOperations } from "./project-default-operations";
 
 test("settings and launch surfaces see the latest project default while writes and reads settle", async () => {

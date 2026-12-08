@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { createWorkbench, type WorkbenchCore } from "@pstdio/workbench";
 import type { ReactElement } from "react";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { emptyDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
 import { createExtensionsModule } from "./module";
 import { emptyAppearance, flushMicrotasks } from "./module-test-fixtures";
 

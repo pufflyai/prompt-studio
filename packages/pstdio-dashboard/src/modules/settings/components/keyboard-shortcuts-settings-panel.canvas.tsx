@@ -1,12 +1,12 @@
 import { Box } from "@chakra-ui/react";
-import { createWorkbench } from "@pstdio/workbench";
+import { useState } from "react";
+import { createWorkbench } from "@/workbench/public/index";
 import {
   createWorkbenchSettingsModule,
   WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
   Workbench,
   WorkbenchThemeProvider,
-} from "@pstdio/workbench/react";
-import { useState } from "react";
+} from "@/workbench/public/react";
 import { KeyboardShortcutsSettingsPanel } from "./keyboard-shortcuts-settings-panel";
 
 export default { title: "Product/Settings/Keyboard shortcuts", fullscreen: true };

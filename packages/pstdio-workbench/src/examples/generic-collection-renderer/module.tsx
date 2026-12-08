@@ -1,6 +1,6 @@
 import type { WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
-import type { WorkbenchModuleContribution } from "../../core";
-import { registerWorkbenchExtensionKanbanRenderers } from "../../extensions";
+import type { WorkbenchModuleContribution } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { registerWorkbenchExtensionKanbanRenderers } from "pstdio-dashboard/workbench-source/public/extensions.ts";
 
 const attributes = [
   {

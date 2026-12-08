@@ -1,10 +1,10 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { TreeList, type TreeListSection } from "@pstdio/ui";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { useRendererRead } from "pstdio-dashboard/workbench-source/renderers/use-renderer-read.ts";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { createWorkbench } from "../../core";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { useRendererRead } from "./use-renderer-read";
 
 const sections: TreeListSection[] = [
   {

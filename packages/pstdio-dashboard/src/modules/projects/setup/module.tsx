@@ -1,4 +1,3 @@
-import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "@pstdio/workbench";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
 import {
   getDashboardExtensionsReadyProjectId,
@@ -8,6 +7,7 @@ import {
   getCachedDashboardExtensionMetadata,
   subscribeDashboardExtensionMetadata,
 } from "@/shared/extensions/workbench-extension-contributions";
+import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "@/workbench/public/index";
 import type { ProjectSetupHandoff } from "./project-setup-handoff";
 
 const setupOverlayPrefix = "dashboard.project-opening.setup.";

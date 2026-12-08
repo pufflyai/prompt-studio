@@ -1,6 +1,6 @@
 import { Box, Input, Stack, Text } from "@chakra-ui/react";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { useState } from "react";
-import { createWorkbench } from "../../core";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 export default {

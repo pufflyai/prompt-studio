@@ -1,5 +1,5 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "../../core";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { createCanvasArtifactsBridgeDocument } from "../artifacts-webview/bridge-document.canvas-fixture";
 import { createArtifactsWebviewExampleModule } from "../artifacts-webview/module";
 import { createViewsWorkbench } from "../onboarding/core/views";

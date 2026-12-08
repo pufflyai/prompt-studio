@@ -1,13 +1,13 @@
 import type { WorkspaceProviderDescriptor } from "@pstdio/sdk/api";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
+import { Fragment } from "react";
 import {
   type CommandOptionState,
   CommandOptionStatus,
   CommandParamField,
   type CommandParamValue,
   listCommandParamEntries,
-} from "@pstdio/workbench/react";
-import { Fragment } from "react";
+} from "@/workbench/public/react";
 import { workspaceProviderParamSchema, workspaceProviderText } from "./workspace-provider-param-schema";
 
 interface WorkspaceProviderFieldsProps {

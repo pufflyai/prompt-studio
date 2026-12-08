@@ -1,7 +1,7 @@
 import { Box, Button, HStack, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { defaultThemePreferences, type ThemePreferenceOption, useThemePreference } from "@pstdio/ui";
-import { Workbench, WorkbenchThemeProvider } from "../react";
+import { Workbench, WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { createHostTerminalWorkbench } from "./host-terminal-story";
 
 const workbench = createHostTerminalWorkbench();

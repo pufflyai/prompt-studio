@@ -1,8 +1,8 @@
 import { ParamEditorRow, type SelectionParam } from "@pstdio/ui/param-editor";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { type CommandParamFieldProps, commandParamName, useWorkbenchStore } from "@pstdio/workbench/react";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
+import type { WorkbenchCore } from "@/workbench/public/index";
+import { type CommandParamFieldProps, commandParamName, useWorkbenchStore } from "@/workbench/public/react";
 import { buildResourceParamOptions, type ResourceParamOption } from "./resource-param-options";
 
 interface ResourceParamFieldProps extends CommandParamFieldProps {

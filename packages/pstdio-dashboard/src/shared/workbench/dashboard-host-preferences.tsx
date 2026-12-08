@@ -1,8 +1,8 @@
 import { useThemePreference } from "@pstdio/ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
 import { useEffect, useRef } from "react";
 import i18n from "@/i18n";
 import { setDashboardLocalePreference } from "@/i18n/config";
+import type { WorkbenchCore } from "@/workbench/public/index";
 
 export const DashboardHostPreferences = (props: { workbench: WorkbenchCore }) => {
   const { workbench } = props;

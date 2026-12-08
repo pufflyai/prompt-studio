@@ -1,4 +1,4 @@
-import { runUserAction, type WorkbenchCore } from "@pstdio/workbench";
+import { runUserAction, type WorkbenchCore } from "@/workbench/public/index";
 
 interface DesktopCommandsBridge {
   onCommand: (listener: (commandId: string) => void) => () => void;

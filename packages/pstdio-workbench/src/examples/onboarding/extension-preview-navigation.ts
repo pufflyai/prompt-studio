@@ -1,5 +1,5 @@
-import type { WorkbenchCore } from "../../core";
-import { createLevelNavigation } from "../../core";
+import type { WorkbenchCore } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { createLevelNavigation } from "pstdio-dashboard/workbench-source/model/index.ts";
 
 // The dashboard supplies this host navigation UI when an extension is installed.
 export const registerPreviewNavigation = (workbench: WorkbenchCore) => {

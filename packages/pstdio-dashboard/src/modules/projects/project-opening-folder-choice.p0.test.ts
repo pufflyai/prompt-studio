@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { getCollection, getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { publishExtensionEventReset } from "@/shared/extensions/extension-webview-broadcast";
 import { createProjectSetupRequests } from "@/shared/projects/project-setup-requests";
+import { createWorkbench } from "@/workbench/public/index";
 import { registerProjectOpening } from "./project-opening";
 
 const until = async (ready: () => boolean) => {

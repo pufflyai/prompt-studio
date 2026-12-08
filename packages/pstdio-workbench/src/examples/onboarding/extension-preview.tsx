@@ -1,8 +1,11 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { ExtensionDefinition, RendererCallback, ViewBody } from "@pstdio/sdk/extensions";
 import { normalizeKanbanViewDefaults, normalizeResourceListViewDefaults } from "pstdio-api-contracts";
-import { createWorkbench } from "../../core";
-import { emptyWorkbenchExtensionMetadata, registerWorkbenchExtensionContributions } from "../../extensions";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import {
+  emptyWorkbenchExtensionMetadata,
+  registerWorkbenchExtensionContributions,
+} from "pstdio-dashboard/workbench-source/public/extensions.ts";
 import { previewNavigationTarget, previewPage } from "./extension-preview-composition";
 import { registerPreviewNavigation } from "./extension-preview-navigation";
 

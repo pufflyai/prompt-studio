@@ -1,11 +1,11 @@
 import { Button } from "@chakra-ui/react";
 import type { ChatRendererSnapshot, ControlValue } from "@pstdio/sdk/extensions";
 import { AlertMessage } from "@pstdio/ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import type { NativeChatHostProps, NativeChatHostServices } from "@pstdio/workbench/extensions";
 import type { AgentInfo } from "pstdio-api-contracts";
 import type { ReactNode } from "react";
 import { openExtensionsPage } from "@/shared/workbench/page-navigation";
+import type { NativeChatHostProps, NativeChatHostServices } from "@/workbench/public/extensions";
+import type { WorkbenchCore } from "@/workbench/public/index";
 import { nativeHarnessReady } from "./native-harness-readiness";
 import { SessionHarnessSignIn } from "./session-harness-sign-in";
 import { SessionHarnessUnavailable } from "./session-harness-unavailable";

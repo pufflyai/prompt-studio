@@ -1,9 +1,9 @@
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createWorkbench, getWorkbenchRenderers } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchKanbanView } from "pstdio-dashboard/workbench-source/renderers/kanban/kanban-view.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { createWorkbench, getWorkbenchRenderers } from "../../../core";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import { WorkbenchKanbanView } from "./kanban-view";
 
 const DeferredMove = (props: { viewMode?: "board" | "list" }) => {
   const { viewMode = "board" } = props;

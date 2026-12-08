@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
-import { createWorkbench, workbenchCommandPaletteMenuPath } from "@pstdio/workbench";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey, selectDashboardProject } from "@/shared/app/project-context";
 import { createDashboardSessionResource } from "@/shared/app/resources";
 import { openSessionsPage } from "@/shared/workbench/page-navigation";
+import { createWorkbench, workbenchCommandPaletteMenuPath } from "@/workbench/public/index";
 import { registerWorkspaceProviderViews } from "@/workspaces-provider.test-support";
 import { createWorkspacesModule } from "../workspaces/module";
 import { createSessionsModule } from "./module";

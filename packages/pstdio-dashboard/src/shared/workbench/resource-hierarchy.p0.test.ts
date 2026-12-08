@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@pstdio/workbench";
+import { createWorkbench } from "@/workbench/public/index";
 import {
   dashboardResourceFromExtensionReference,
   dashboardResourceParent,

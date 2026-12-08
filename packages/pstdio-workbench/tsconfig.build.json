@@ -3,7 +3,7 @@
   "compilerOptions": {
     "rootDir": "..",
     "paths": {
-      "@/*": ["./src/*"],
+      "@/*": ["../pstdio-dashboard/src/*"],
       "@pstdio/workbench": ["./src/index.ts"],
       "@pstdio/workbench/react": ["./src/react/index.ts"],
       "pstdio-api-contracts": ["../pstdio-api-contracts/src/index.ts"],
@@ -18,6 +18,7 @@
   },
   "include": [
     "src",
+    "../pstdio-dashboard/src/workbench",
     "../pstdio-api-contracts/src",
     "../pstdio-sync-contracts/src/*.ts",
     "../pstdio-extensions/src/bridge"

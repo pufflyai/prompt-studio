@@ -1,5 +1,5 @@
-import type { WorkbenchModuleContribution } from "../../core";
-import { WorkbenchIcon } from "../../react";
+import type { WorkbenchModuleContribution } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchIcon } from "pstdio-dashboard/workbench-source/public/react.ts";
 
 const rendererId = "data-table-renderer.story.health";
 const themeColor = (light: string, dark: string) => ({ light, dark });

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { ResourceRef } from "@pstdio/workbench";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
+import type { ResourceRef } from "@/workbench/public/index";
 import { extensionId, openNoteWorkbench, projectId, settle } from "./extension-resource-sync.fixture";
 
 test("a closed viewer's pending refresh cannot overwrite the newer page resource", async () => {

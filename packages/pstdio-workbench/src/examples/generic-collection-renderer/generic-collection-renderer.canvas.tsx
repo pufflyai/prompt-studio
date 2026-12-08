@@ -1,5 +1,5 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "../../core";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { WorkbenchStory } from "../workbench-story";
 import { createGenericCollectionRendererModule } from "./module";
 

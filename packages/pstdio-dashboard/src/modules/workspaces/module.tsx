@@ -1,4 +1,3 @@
-import type { WorkbenchModuleContribution } from "@pstdio/workbench";
 import { subscribeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import {
@@ -7,6 +6,7 @@ import {
   openDashboardResource,
 } from "@/shared/workbench/resource-openers";
 import { createDashboardWorkspaces } from "@/shared/workspaces/dashboard-workspaces";
+import type { WorkbenchModuleContribution } from "@/workbench/public/index";
 import { registerWorkspaceHostActions } from "./workspace-host-actions";
 import { watchOpenWorkspaceResource } from "./workspace-resource-sync";
 

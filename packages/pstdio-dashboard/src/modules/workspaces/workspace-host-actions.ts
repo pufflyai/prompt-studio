@@ -1,4 +1,3 @@
-import type { ResourceRef, WorkbenchModuleContext } from "@pstdio/workbench";
 import { getApiClient } from "@/lib/api";
 import { getDesktopFileBridge } from "@/lib/desktop-files-bridge";
 import { dashboardCommandIds } from "@/shared/app/commands";
@@ -7,6 +6,7 @@ import {
   createDashboardWorkspaceOptionResource,
   createDashboardWorkspaceOptions,
 } from "@/shared/workspaces/workspace-options";
+import type { ResourceRef, WorkbenchModuleContext } from "@/workbench/public/index";
 
 const canRevealKey = "workbench.desktop.canRevealFiles";
 interface HostWorkspaceServices {

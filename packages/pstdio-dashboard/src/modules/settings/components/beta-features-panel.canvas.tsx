@@ -1,10 +1,10 @@
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "@pstdio/workbench";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID, Workbench } from "@pstdio/workbench/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { receiveSettings } from "@/shared/settings/synced-settings";
+import { createWorkbench } from "@/workbench/public/index";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID, Workbench } from "@/workbench/public/react";
 import { createSettingsModule } from "../module";
 import { BetaFeaturesContent } from "./beta-features-panel";
 

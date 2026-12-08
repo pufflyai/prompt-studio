@@ -1,4 +1,4 @@
-import { getSurface, type ResourceRef, type WorkbenchRegion } from "../../../core";
+import { getSurface, type ResourceRef, type WorkbenchRegion } from "pstdio-dashboard/workbench-source/model/index.ts";
 export const regionResourceKind = "workbench-region";
 export const regionLabels = {
   nav: "Nav (top chrome)",

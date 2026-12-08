@@ -1,4 +1,4 @@
-import { createWorkbench } from "../../core";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { PigeonComposer } from "./pigeon-composer";
 import { PigeonInbox } from "./pigeon-inbox";
 import { Folders, PigeonNav } from "./pigeon-navigation";

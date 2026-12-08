@@ -1,9 +1,9 @@
 import { Button, Center, Flex } from "@chakra-ui/react";
 import { EmptyState, WindowTabs, WindowTitleBar } from "@pstdio/ui";
-import { WorkbenchThemeProvider } from "@pstdio/workbench/react";
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import { Folder } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { WorkbenchThemeProvider } from "@/workbench/public/react";
+import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import { findDashboardProjectRow } from "../data/project-data";
 import type { DesktopProjectTabsController, DesktopProjectWorkbench } from "../desktop-project-tabs-controller";
 

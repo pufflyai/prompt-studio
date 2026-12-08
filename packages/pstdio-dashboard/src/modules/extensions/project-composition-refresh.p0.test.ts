@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { createWorkbench, type WorkbenchModuleContext } from "@pstdio/workbench";
 import { createDashboardSyncWriterProvider } from "@/lib/sync/sync-client";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
 import { configuredResourceOpener } from "@/shared/workbench/resource-openers";
+import { createWorkbench, type WorkbenchModuleContext } from "@/workbench/public/index";
 import { createExtensionsModule } from "./module";
 import { emptyAppearance, flushMicrotasks, metadata } from "./module-test-fixtures";
 

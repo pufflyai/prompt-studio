@@ -1,10 +1,13 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import {
+  createWorkbenchSettingsModule,
+  WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
+} from "pstdio-dashboard/workbench-source/shell/settings/settings-module.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
+import { Workbench } from "pstdio-dashboard/workbench-source/shell/workbench/workbench.tsx";
 import { useEffect, useState } from "react";
-import { createWorkbench } from "../../core";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { Workbench } from "../workbench/workbench";
-import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "./settings-module";
 
 const SettingsOverlayStory = () => {
   const [workbench] = useState(() => createWorkbench());

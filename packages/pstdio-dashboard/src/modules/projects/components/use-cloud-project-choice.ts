@@ -1,11 +1,11 @@
 import type { CloudProjectCatalogEntry, DeviceLogin, ProjectCopyAccount, ProjectSyncStatus } from "@pstdio/sdk/client";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import type { WorkbenchPanelRenderInput } from "@/workbench/public/react";
 import { cloudCopyDownloadAction, getCloudCopyDownloads } from "../data/cloud-copy-download";
 import { useCloudLocalRemoval } from "../data/cloud-local-removal";
 import { useCloudProjectDeletions } from "../data/cloud-project-deletion-operations";

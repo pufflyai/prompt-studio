@@ -1,4 +1,4 @@
-import type { ResourceRef, WorkbenchModuleContext } from "@pstdio/workbench";
+import type { ResourceRef, WorkbenchModuleContext } from "@/workbench/public/index";
 
 export const setResourceBreadcrumb = (ctx: WorkbenchModuleContext, resource: ResourceRef) => {
   const location = ctx.pages.store.getState().location;

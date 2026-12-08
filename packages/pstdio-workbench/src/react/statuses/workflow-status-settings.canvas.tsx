@@ -1,9 +1,9 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createWorkbench, type WorkflowStatus } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkflowStatusSettings } from "pstdio-dashboard/workbench-source/shell/statuses/workflow-status-settings.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useEffect, useState } from "react";
-import { createWorkbench, type WorkflowStatus } from "../../core";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { WorkflowStatusSettings } from "./workflow-status-settings";
 
 const ticketStatuses: WorkflowStatus[] = [
   {

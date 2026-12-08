@@ -1,6 +1,10 @@
 import type { ViewSort } from "@pstdio/sdk/extensions";
 import type { KanbanRendererSettings } from "@pstdio/ui/kanban-renderer";
-import { headerTrailingMenuPath, type WorkbenchModuleContext, type WorkbenchModuleContribution } from "../../core";
+import {
+  headerTrailingMenuPath,
+  type WorkbenchModuleContext,
+  type WorkbenchModuleContribution,
+} from "pstdio-dashboard/workbench-source/model/index.ts";
 import { AttributeEditor } from "./attribute-editor";
 import {
   kanbanRendererStoryEditorWidgetId,

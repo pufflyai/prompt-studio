@@ -9,13 +9,13 @@ import {
   createSerializedPromptState,
 } from "@pstdio/ui/chat-ui";
 import { HarnessModelMenu } from "@pstdio/ui/param-editor";
-import { createWorkbench } from "@pstdio/workbench";
-import type { CommandParamEntry, CommandParamValue } from "@pstdio/workbench/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { ExtensionIcon } from "@/shared/components/extension-icon";
 import { workspaceProvidersQueryKey } from "@/shared/workspaces/workspace-providers";
+import { createWorkbench } from "@/workbench/public/index";
+import type { CommandParamEntry, CommandParamValue } from "@/workbench/public/react";
 import { WorkspaceParamField } from "./workspace-param-field";
 
 const projectId = "project-1";

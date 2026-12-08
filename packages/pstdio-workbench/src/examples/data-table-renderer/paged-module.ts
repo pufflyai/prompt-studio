@@ -1,4 +1,4 @@
-import type { WorkbenchModuleContribution } from "../../core";
+import type { WorkbenchModuleContribution } from "pstdio-dashboard/workbench-source/model/index.ts";
 
 export const createPagedTableStoryModule = (discovered: boolean) =>
   ({

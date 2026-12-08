@@ -1,11 +1,11 @@
 import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { TreeList } from "@pstdio/ui";
+import { createWorkbench, getWorkbenchRenderers } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { useTreeSelection } from "pstdio-dashboard/workbench-source/renderers/tree/use-tree-selection.ts";
+import { useWorkbenchStore } from "pstdio-dashboard/workbench-source/shell/shared/use-workbench-store.ts";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { createWorkbench, getWorkbenchRenderers } from "../../../core";
-import { useWorkbenchStore } from "../../shared/use-workbench-store";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import { useTreeSelection } from "./use-tree-selection";
 
 const RevealNewNote = () => {
   const [workbench] = useState(() => {

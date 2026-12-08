@@ -1,12 +1,12 @@
-import type { Disposable, WorkbenchModuleContext } from "@pstdio/workbench";
+import { getRuntimeCollections } from "@/lib/sync/collections";
+import type { ResolvedWorkbenchExtensionMetadata } from "@/shared/extensions/extension-localization";
+import { emptyDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
 import {
   type createWorkbenchExtensionChatRendererOwners,
   type createWorkbenchExtensionTerminalRendererOwners,
   reconcileBridgeWebviewHostEventPublishers,
-} from "@pstdio/workbench/extensions";
-import { getRuntimeCollections } from "@/lib/sync/collections";
-import type { ResolvedWorkbenchExtensionMetadata } from "@/shared/extensions/extension-localization";
-import { emptyDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+} from "@/workbench/public/extensions";
+import type { Disposable, WorkbenchModuleContext } from "@/workbench/public/index";
 import type { ExecuteDashboardExtensionCommand } from "./extension-command-handler";
 import { omitExtensionMetadata, registerHealthyExtensions } from "./extension-contribution-isolation";
 import { disposeExtensionContributions, registerExtensionContributions } from "./extension-contribution-registration";

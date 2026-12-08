@@ -1,6 +1,6 @@
 import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "../../core";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const createPageWorkbench = (

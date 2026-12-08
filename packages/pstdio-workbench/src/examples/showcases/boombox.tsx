@@ -1,7 +1,11 @@
 import { Box, Grid, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
-import { createWorkbench, type WorkbenchCore, type WorkbenchPanelRenderInput } from "../../core";
-import { WorkbenchIcon } from "../../react";
+import {
+  createWorkbench,
+  type WorkbenchCore,
+  type WorkbenchPanelRenderInput,
+} from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchIcon } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { type BoomboxTrack, boomboxTracks } from "./boombox-data";
 import { BoomboxNav, BoomboxRail } from "./boombox-navigation";
 import { createShowcaseStore, usePageSelection, useShowcaseStore } from "./showcase-store";

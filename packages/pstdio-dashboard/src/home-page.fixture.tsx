@@ -1,4 +1,4 @@
-import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "@pstdio/workbench";
+import type { WorkbenchModuleContext, WorkbenchModuleContribution } from "@/workbench/public/index";
 export const dashboardHomePage = { kind: "page", extensionId: "pstdio.home", id: "home" } as const;
 
 import {

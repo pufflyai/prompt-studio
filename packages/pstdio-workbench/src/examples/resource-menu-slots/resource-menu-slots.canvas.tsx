@@ -1,5 +1,5 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { WorkbenchThemeProvider } from "../../react";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { ResourceMenuSlotsExample } from "./module";
 
 const meta = {

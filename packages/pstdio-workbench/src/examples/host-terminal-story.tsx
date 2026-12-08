@@ -1,11 +1,15 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import { createScriptedTerminalBridge } from "@pstdio/ui/terminal";
-import { createWorkbench, type WorkbenchCoreContributionContext, type WorkbenchLayout } from "../core";
+import {
+  createWorkbench,
+  type WorkbenchCoreContributionContext,
+  type WorkbenchLayout,
+} from "pstdio-dashboard/workbench-source/model/index.ts";
 import {
   createWorkbenchTerminalModule,
   openWorkbenchTerminal,
   WORKBENCH_TERMINAL_OPEN_COMMAND_ID,
-} from "../react/terminal/terminal-module";
+} from "pstdio-dashboard/workbench-source/shell/terminal/terminal-module.tsx";
 
 const notesWidgetId = "host-terminal-story.notes";
 const launcherWidgetId = "host-terminal-story.launcher";

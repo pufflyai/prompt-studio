@@ -1,6 +1,6 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import { FileRendererPathHeader } from "./file-renderer-path-header";
+import { FileRendererPathHeader } from "pstdio-dashboard/workbench-source/renderers/file/file-renderer-path-header.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 
 const meta = {
   title: "Product/Workbench/File editor/Save status",

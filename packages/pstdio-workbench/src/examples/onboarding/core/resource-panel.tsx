@@ -1,6 +1,10 @@
 import { Button, Code, HStack, Stack, Text } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { createWorkbench, type ResourceRef, type WorkbenchPanelRegion } from "../../../core";
+import {
+  createWorkbench,
+  type ResourceRef,
+  type WorkbenchPanelRegion,
+} from "pstdio-dashboard/workbench-source/model/index.ts";
 
 const guidePlacementId = "host.resource-guide";
 const openNextGuideCommandId = "host.resource-guide.open-next";

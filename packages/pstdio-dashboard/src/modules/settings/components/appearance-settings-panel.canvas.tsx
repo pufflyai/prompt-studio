@@ -1,8 +1,8 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { defaultThemePreferences, ThemePreferenceProvider } from "@pstdio/ui";
-import { createWorkbench } from "@pstdio/workbench";
-import { openRelatedResourcesPreference } from "@pstdio/workbench/react";
 import { useState } from "react";
+import { createWorkbench } from "@/workbench/public/index";
+import { openRelatedResourcesPreference } from "@/workbench/public/react";
 import { AppearanceSettingsPanel } from "./appearance-settings-panel";
 
 const themePreferences = [

@@ -1,6 +1,6 @@
-import { createWorkbenchStore, type WorkbenchCore } from "@pstdio/workbench";
 import { useEffect, useSyncExternalStore } from "react";
 import type { DesktopUpgradeNotice } from "@/lib/desktop-update-notices";
+import { createWorkbenchStore, type WorkbenchCore } from "@/workbench/public/index";
 import { DesktopUpgradeButton, DesktopUpgradeDialog } from "./components/desktop-upgrade";
 
 export const createDesktopUpgrade = (bridge: unknown) => {

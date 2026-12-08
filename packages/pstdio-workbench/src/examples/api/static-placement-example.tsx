@@ -1,6 +1,6 @@
 import { Box, Button, Code, Stack, Text } from "@chakra-ui/react";
-import { createWorkbench, type WorkbenchPanelRenderInput } from "@pstdio/workbench";
-import { Workbench, WorkbenchThemeProvider } from "@pstdio/workbench/react";
+import { createWorkbench, type WorkbenchPanelRenderInput } from "pstdio-dashboard/workbench-source/public/index.ts";
+import { Workbench, WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { useState } from "react";
 
 const placementId = "guide.static-placement";

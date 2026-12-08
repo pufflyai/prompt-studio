@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { PageRef } from "@pstdio/sdk/extensions";
-import { createWorkbench, type ResourceRef } from "@pstdio/workbench";
+import { createWorkbench, type ResourceRef } from "@/workbench/public/index";
 import { setResourceBreadcrumb, updateResourceBreadcrumbLabel } from "./resource-sync";
 
 const ticketsPage = {

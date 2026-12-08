@@ -6,8 +6,8 @@ import {
   type KanbanRendererSettings,
   NO_GROUPING,
 } from "@pstdio/ui/kanban-renderer";
-import { createWorkbench, type WorkbenchPanelRenderInput } from "../../core";
-import { WorkbenchIcon } from "../../react";
+import { createWorkbench, type WorkbenchPanelRenderInput } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchIcon } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { createShowcaseStore, initials, useShowcaseStore } from "./showcase-store";
 import { ziplineTheme } from "./themes";
 import { type IssueStatus, type ZiplineIssue, ziplineIssues } from "./zipline-data";

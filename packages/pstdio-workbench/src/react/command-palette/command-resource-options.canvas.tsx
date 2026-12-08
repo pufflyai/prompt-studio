@@ -1,8 +1,8 @@
 import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { CommandParamsDialog } from "pstdio-dashboard/workbench-source/shell/command-palette/command-params-dialog.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { CommandParamsDialog } from "./command-params-dialog";
 
 const ResourceOptionsExample = () => {
   const [resource, setResource] = useState<string | undefined>();

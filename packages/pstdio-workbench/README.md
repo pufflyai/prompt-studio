@@ -18,6 +18,8 @@ The root, storage, and webview-runtime entries load without React. The React and
 
 ## Ownership
 
+The dashboard owns the Workbench implementation in [its Workbench module](../pstdio-dashboard/src/workbench). This package builds and publishes the host integration entries from that source.
+
 `pageLocations` owns durable navigation. A page transition resolves the page, resource, contextual parent, and mode before publishing location, composition, breadcrumbs, and browser history.
 
 A page declares an optional resource constraint separately from Main presentation. `main.kind: "view"` presents its routed resource, with one or many instances. `main.kind: "panels"` presents peer Main panels and an empty view when none remain. `slots` holds page panels. The route continues to own context when a file or auxiliary inspector becomes active.

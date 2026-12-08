@@ -1,8 +1,8 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ScopedDialog as Dialog } from "@pstdio/ui";
+import { createKeyboardWorkbench } from "pstdio-dashboard/workbench-source/shell/keybindings/keyboard.fixture.tsx";
+import { WorkbenchKeyboardShortcutsPanel } from "pstdio-dashboard/workbench-source/shell/keybindings/keyboard-shortcuts-panel.tsx";
 import { WorkbenchStory } from "../../examples/workbench-story";
-import { createKeyboardWorkbench } from "./keyboard.fixture";
-import { WorkbenchKeyboardShortcutsPanel } from "./keyboard-shortcuts-panel";
 
 const meta = {
   title: "Product/Workbench/Keyboard/Keyboard",

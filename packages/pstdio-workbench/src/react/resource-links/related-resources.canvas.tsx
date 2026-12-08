@@ -1,9 +1,9 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { ResourceAnchorPage, ResourceRef } from "@pstdio/sdk/extensions";
 import { ScopedDialog as Dialog } from "@pstdio/ui";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { RelatedResources } from "./related-resources";
-import type { ResourceLinksService } from "./resource-links-types";
+import { RelatedResources } from "pstdio-dashboard/workbench-source/shell/resource-links/related-resources.tsx";
+import type { ResourceLinksService } from "pstdio-dashboard/workbench-source/shell/resource-links/resource-links-types.ts";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 
 const ticket: ResourceRef = {
   type: "session",

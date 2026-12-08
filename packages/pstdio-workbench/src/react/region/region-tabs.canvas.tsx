@@ -6,7 +6,7 @@ import {
   type WorkbenchPageSlot,
   workbenchPanelRegions,
   workbenchRegionTabLeadingMenuPath,
-} from "../../core";
+} from "pstdio-dashboard/workbench-source/model/index.ts";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const createPanelWorkbench = (

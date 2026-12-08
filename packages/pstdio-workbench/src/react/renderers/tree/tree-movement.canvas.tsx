@@ -1,10 +1,10 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createWorkbench, type TreeViewSection } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { previewTreeMove } from "pstdio-dashboard/workbench-source/renderers/tree/tree-move-preview.ts";
+import { WorkbenchTreeView } from "pstdio-dashboard/workbench-source/renderers/tree/tree-view.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { createWorkbench, type TreeViewSection } from "../../../core";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import { previewTreeMove } from "./tree-move-preview";
-import { WorkbenchTreeView } from "./tree-view";
 
 const createFixture = (changed: () => void) => {
   const workbench = createWorkbench();

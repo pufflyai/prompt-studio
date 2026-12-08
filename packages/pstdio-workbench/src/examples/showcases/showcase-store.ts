@@ -1,5 +1,5 @@
+import type { WorkbenchCore } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { useSyncExternalStore } from "react";
-import type { WorkbenchCore } from "../../core";
 
 export interface ShowcaseStore<State> {
   getState(): State;

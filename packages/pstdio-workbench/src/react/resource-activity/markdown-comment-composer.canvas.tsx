@@ -1,8 +1,11 @@
 import { HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
 import { MessageSquare } from "lucide-react";
+import {
+  MarkdownCommentComposer,
+  type PassageCommentDraft,
+} from "pstdio-dashboard/workbench-source/shell/resource-activity/markdown-comment-composer.tsx";
 import { useRef, useState } from "react";
-import { MarkdownCommentComposer, type PassageCommentDraft } from "./markdown-comment-composer";
 
 const quote = "fuller pipeline (with listening and demand)";
 const SelectionCommentExample = ({ failPost = false }: { failPost?: boolean }) => {

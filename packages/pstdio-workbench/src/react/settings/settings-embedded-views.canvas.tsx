@@ -1,12 +1,15 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { getBridgeWebviewHostEventPublisher } from "pstdio-dashboard/workbench-source/extension-host/bridge/bridge-webview-renderer.tsx";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import {
+  createWorkbenchSettingsModule,
+  WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
+} from "pstdio-dashboard/workbench-source/shell/settings/settings-module.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
+import { Workbench } from "pstdio-dashboard/workbench-source/shell/workbench/workbench.tsx";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
 import { useEffect, useState } from "react";
-import { createWorkbench } from "../../core";
-import { getBridgeWebviewHostEventPublisher } from "../../extensions/bridge/bridge-webview-renderer";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { Workbench } from "../workbench/workbench";
-import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "./settings-module";
 
 interface EventControlProps {
   title: string;

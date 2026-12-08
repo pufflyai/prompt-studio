@@ -1,8 +1,8 @@
 import type { UpdateSettingsInput } from "@pstdio/sdk/api";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@pstdio/workbench/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { getInstallationSettings } from "@/shared/settings/synced-settings";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 
 export const useSettings = () => {
   const settings = getInstallationSettings();

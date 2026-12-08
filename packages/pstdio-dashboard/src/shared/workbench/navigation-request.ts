@@ -1,5 +1,5 @@
-import type { Disposable, WorkbenchModuleContext } from "@pstdio/workbench";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
+import type { Disposable, WorkbenchModuleContext } from "@/workbench/public/index";
 
 const pending = new WeakMap<WorkbenchModuleContext["pageLocations"], () => void>();
 

@@ -1,5 +1,5 @@
 import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { WorkbenchIcon } from "../../react";
+import { WorkbenchIcon } from "pstdio-dashboard/workbench-source/public/react.ts";
 
 const workspaceItems = [
   { icon: "Inbox", label: "Inbox", count: "4" },

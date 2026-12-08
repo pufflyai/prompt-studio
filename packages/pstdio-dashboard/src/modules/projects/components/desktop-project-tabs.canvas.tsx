@@ -1,12 +1,12 @@
 import { Box, Center, Flex } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { EmptyState, WindowTabs, WindowTitleBar } from "@pstdio/ui";
-import { createWorkbench } from "@pstdio/workbench";
-import { WorkbenchThemeProvider } from "@pstdio/workbench/react";
 import { useState } from "react";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
+import { createWorkbench } from "@/workbench/public/index";
+import { WorkbenchThemeProvider } from "@/workbench/public/react";
 import { DesktopProjectTabsController } from "../desktop-project-tabs-controller";
 import { ProjectRecoveryMessage } from "./desktop-project-recovery";
 import { DesktopProjectTabs } from "./desktop-project-tabs";

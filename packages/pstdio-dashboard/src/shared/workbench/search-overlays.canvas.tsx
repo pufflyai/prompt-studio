@@ -1,6 +1,4 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "@pstdio/workbench";
-import { WorkbenchOverlayLayer } from "@pstdio/workbench/react";
 import { useEffect, useState } from "react";
 import { getCollection, getWriter } from "@/lib/sync/collections";
 import { createNotificationsModule } from "@/modules/notifications/module";
@@ -9,6 +7,8 @@ import { createProjectsModule } from "@/modules/projects/module";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { readSettings, receiveSettings } from "@/shared/settings/synced-settings";
+import { createWorkbench } from "@/workbench/public/index";
+import { WorkbenchOverlayLayer } from "@/workbench/public/react";
 
 interface SearchOverlayStoryProps {
   overlay: "Projects" | "Notifications";

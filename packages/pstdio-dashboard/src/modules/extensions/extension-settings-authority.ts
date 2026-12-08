@@ -1,5 +1,5 @@
-import { batchWorkbenchChanges, type WorkbenchModuleContext } from "@pstdio/workbench";
-import { WORKBENCH_SETTINGS_WIDGET_ID } from "@pstdio/workbench/react";
+import { batchWorkbenchChanges, type WorkbenchModuleContext } from "@/workbench/public/index";
+import { WORKBENCH_SETTINGS_WIDGET_ID } from "@/workbench/public/react";
 
 const eligible = (ctx: WorkbenchModuleContext, panel: ReturnType<WorkbenchModuleContext["settings"]["getPanel"]>) =>
   panel?.scope === "global" && panel.kind !== "collection" && !panel.parentPanelId && ctx.context.matches(panel.when);

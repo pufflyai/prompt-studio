@@ -1,5 +1,5 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
-import type { WorkbenchModuleContribution } from "../../core";
+import type { WorkbenchModuleContribution } from "pstdio-dashboard/workbench-source/model/index.ts";
 
 const PANEL_PLACEHOLDER_ID = "file-renderer.story.placeholder";
 const PANEL_PLACEHOLDER_RENDERER_ID = "file-renderer.story.placeholder.renderer";

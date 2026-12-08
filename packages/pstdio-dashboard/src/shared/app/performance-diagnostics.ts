@@ -1,6 +1,6 @@
 import type { ScopedQuery } from "@pstdio/sdk/extensions";
-import type { SettingsRegistry } from "@pstdio/workbench";
 import type { PerformanceDiagnosticsAdapter, PerformanceSnapshot } from "pstdio-api-contracts/performance-diagnostics";
+import type { SettingsRegistry } from "@/workbench/public/index";
 
 type Adapter = PerformanceDiagnosticsAdapter & { snapshotQuery?: ScopedQuery<PerformanceSnapshot | null> };
 const adapters = new WeakMap<SettingsRegistry, Adapter>();

@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { viewDataEvents } from "@pstdio/sdk/extensions";
-import { emptyWorkbenchExtensionMetadata } from "@pstdio/workbench/extensions";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { apiClientOptions } from "@/lib/api";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { releaseRuntimeCollections, retainRuntimeCollections } from "@/lib/sync/collections";
+import { emptyWorkbenchExtensionMetadata } from "@/workbench/public/extensions";
 import { getProjectExtensionQueries } from "./project-extension-queries";
 import { useExecuteExtensionCommand } from "./use-project-extensions";
 

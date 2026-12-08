@@ -1,4 +1,4 @@
-import { batchWorkbenchChanges, type WorkbenchModuleContext } from "@pstdio/workbench";
+import { batchWorkbenchChanges, type WorkbenchModuleContext } from "@/workbench/public/index";
 import type { DashboardProjectSelectionPersistence } from "./project-selection-persistence";
 
 export const dashboardSelectedProjectIdContextKey = "dashboard.project.id";

@@ -1,8 +1,8 @@
 import { Button, HStack, Stack } from "@chakra-ui/react";
 import { ListRow } from "@pstdio/ui";
+import { ResourceLinkProgress } from "pstdio-dashboard/workbench-source/shell/resource-links/resource-link-progress.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { ResourceLinkProgress } from "./resource-link-progress";
 
 export default { title: "Product/Workbench/Resource links/Link changes" };
 

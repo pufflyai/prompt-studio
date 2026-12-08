@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@pstdio/workbench";
-import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@pstdio/workbench/react";
 import { selectDashboardProject } from "@/shared/app/project-context";
+import { createWorkbench } from "@/workbench/public/index";
+import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { createExtensionSettingsRetirement } from "./extension-settings-authority";
 import { createExtensionsModule } from "./module";
 import { emptyAppearance, flushMicrotasks, metadata } from "./module-test-fixtures";

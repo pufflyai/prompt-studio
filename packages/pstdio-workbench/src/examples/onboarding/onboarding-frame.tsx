@@ -1,7 +1,11 @@
 import { Box } from "@chakra-ui/react";
+import type { WorkbenchCore } from "pstdio-dashboard/workbench-source/model/index.ts";
+import {
+  useWorkbenchThemePreferences,
+  Workbench,
+  WorkbenchThemeProvider,
+} from "pstdio-dashboard/workbench-source/public/react.ts";
 import { useState } from "react";
-import type { WorkbenchCore } from "../../core";
-import { useWorkbenchThemePreferences, Workbench, WorkbenchThemeProvider } from "../../react";
 
 interface OnboardingFrameProps {
   createWorkbench: () => WorkbenchCore;

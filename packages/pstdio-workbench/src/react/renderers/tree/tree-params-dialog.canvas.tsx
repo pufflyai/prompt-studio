@@ -1,12 +1,11 @@
 import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import type { TreeActionParamsRequest } from "pstdio-dashboard/workbench-source/renderers/tree/tree-actions.tsx";
+import { TreeParamsDialog } from "pstdio-dashboard/workbench-source/renderers/tree/tree-params-dialog.tsx";
+import { WorkbenchActionErrors } from "pstdio-dashboard/workbench-source/shell/notifications/action-errors.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useRef, useState } from "react";
-
-import { createWorkbench } from "../../../core";
-import { WorkbenchActionErrors } from "../../notifications/action-errors";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import type { TreeActionParamsRequest } from "./tree-actions";
-import { TreeParamsDialog } from "./tree-params-dialog";
 
 const PendingTreeRename = () => {
   const [workbench] = useState(() => createWorkbench());

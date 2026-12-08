@@ -1,10 +1,13 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import {
+  getBridgeWebviewHostEventPublisher,
+  renderBridgeWebviewFrame,
+} from "pstdio-dashboard/workbench-source/public/extensions.ts";
+import { Workbench, WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/public/react.ts";
 import runtimeScript from "pstdio-extensions/bridge/webview-runtime.bundle.js?raw";
 import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
 import { useEffect, useState } from "react";
-import { createWorkbench } from "../../core";
-import { getBridgeWebviewHostEventPublisher, renderBridgeWebviewFrame } from "../../extensions";
-import { Workbench, WorkbenchThemeProvider } from "../index";
 
 const runtimeUrl = URL.createObjectURL(
   new Blob([renderInlineExtensionRuntimeHtml(runtimeScript)], { type: "text/html" }),

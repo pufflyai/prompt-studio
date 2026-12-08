@@ -1,4 +1,4 @@
-import type { PreferenceSchemaContribution } from "../../core";
+import type { PreferenceSchemaContribution } from "pstdio-dashboard/workbench-source/model/index.ts";
 
 // Demo preference schema. Global (user) values apply everywhere; project values are
 // scoped to the active project. The workbench auto-renders these as a param editor.

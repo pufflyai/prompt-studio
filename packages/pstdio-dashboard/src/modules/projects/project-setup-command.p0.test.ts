@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { workbenchCommands } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@pstdio/workbench";
 import { getCollection, getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { createProjectSetupRequests } from "@/shared/projects/project-setup-requests";
+import { createWorkbench } from "@/workbench/public/index";
 import { registerProjectSetupCommand } from "./project-setup-command";
 
 const attachWorkspace = () => {

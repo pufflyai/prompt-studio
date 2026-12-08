@@ -1,6 +1,6 @@
 import { Badge, Box, Button, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
-import type { WorkbenchPanelRenderInput } from "../../core";
-import { WorkbenchIcon } from "../../react";
+import type { WorkbenchPanelRenderInput } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchIcon } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { type KilnObject, type KilnVector, kilnObjects } from "./kiln-data";
 import { kilnStore, toggleKilnVisibility, updateKilnVector } from "./kiln-state";
 import { usePageSelection, useShowcaseStore } from "./showcase-store";

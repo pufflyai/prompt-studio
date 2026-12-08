@@ -1,8 +1,8 @@
 import type { CanvasMeta } from "@pstdio/canvas";
 import { ScrollArea, TreeList } from "@pstdio/ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { useState } from "react";
-import { createWorkbench } from "../../core";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const createBrowser = () => {

@@ -1,5 +1,8 @@
-import type { WorkbenchModuleContribution } from "../../core";
-import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "../../react";
+import type { WorkbenchModuleContribution } from "pstdio-dashboard/workbench-source/model/index.ts";
+import {
+  createWorkbenchSettingsModule,
+  WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
+} from "pstdio-dashboard/workbench-source/public/react.ts";
 import { CustomSettingsPanel } from "./components/custom-settings-panel";
 import { SettingsLauncher } from "./components/settings-launcher";
 import { SnippetEditor } from "./components/snippet-editor";

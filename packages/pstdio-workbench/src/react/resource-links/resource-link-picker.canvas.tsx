@@ -1,6 +1,6 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { ResourceLinkPicker } from "./resource-link-picker";
+import { ResourceLinkPicker } from "pstdio-dashboard/workbench-source/shell/resource-links/resource-link-picker.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 
 const meta = {
   title: "Product/Workbench/Resource links/Resource link picker",

@@ -6,8 +6,11 @@ import {
   createWebviewClient,
   type GuestHost,
 } from "@pstdio/sdk/extensions";
-import { createExtensionWebviewHostCapabilities, createWebviewServiceQueryAdapter } from "@pstdio/workbench/extensions";
 import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import {
+  createExtensionWebviewHostCapabilities,
+  createWebviewServiceQueryAdapter,
+} from "@/workbench/public/extensions";
 import { createAccountQuerySources } from "./account-query-sources";
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));

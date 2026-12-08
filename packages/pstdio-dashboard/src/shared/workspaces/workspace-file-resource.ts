@@ -1,4 +1,4 @@
-import type { ResourceRef } from "@pstdio/workbench";
+import type { ResourceRef } from "@/workbench/public/index";
 
 export const workspaceFileResource = (resource: ResourceRef, path: string): ResourceRef => ({
   ...resource,

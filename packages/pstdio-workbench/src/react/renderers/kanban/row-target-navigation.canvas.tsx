@@ -1,10 +1,10 @@
 import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { renderBadgeListDisplay } from "@pstdio/ui/kanban-renderer";
+import { collectionBadgeTarget } from "pstdio-dashboard/workbench-source/extension-host/contributions/collection-badge-navigation.ts";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { useState } from "react";
-import { createWorkbench } from "../../../core";
 import { WorkbenchStory } from "../../../examples/workbench-story";
-import { collectionBadgeTarget } from "../../../extensions/contributions/collection-badge-navigation";
 
 const RowTargetNavigation = (props: { panel?: boolean }) => {
   const { panel } = props;

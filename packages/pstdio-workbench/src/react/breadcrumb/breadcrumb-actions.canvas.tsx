@@ -1,11 +1,11 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { runResourceMutation } from "pstdio-dashboard/workbench-source/extension-host/host/workbench-resource-mutation.ts";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchBreadcrumbView } from "pstdio-dashboard/workbench-source/shell/breadcrumb/breadcrumb-view.tsx";
+import { PaletteParamsDialog } from "pstdio-dashboard/workbench-source/shell/command-palette/palette-params-dialog.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useRef, useState } from "react";
-import { createWorkbench } from "../../core";
-import { runResourceMutation } from "../../extensions/host/workbench-resource-mutation";
-import { PaletteParamsDialog } from "../command-palette/palette-params-dialog";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { WorkbenchBreadcrumbView } from "./breadcrumb-view";
 
 const NoteBreadcrumb = (props: { optimistic?: boolean }) => {
   const { optimistic = false } = props;

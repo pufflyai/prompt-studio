@@ -1,8 +1,8 @@
 import { contributionRefId } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
 import { createElement } from "react";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import type { ResolvedWorkbenchExtensionMetadata } from "@/shared/extensions/extension-localization";
+import type { WorkbenchModuleContext } from "@/workbench/public/index";
 import { ExtensionActivityRailWidget } from "./components/extension-activity-rail";
 // The rail is dashboard chrome: it opens for modes with extension activity items
 // and leaves the region with them, so other modes render no empty rail.

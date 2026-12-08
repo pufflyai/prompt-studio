@@ -1,4 +1,4 @@
-import { type WorkbenchModuleContext, workbenchBreadcrumbLocationMenuPath } from "@pstdio/workbench";
+import { type WorkbenchModuleContext, workbenchBreadcrumbLocationMenuPath } from "@/workbench/public/index";
 
 const copyPageLinkCommandId = "dashboard.page.copyLink";
 const linkCopiedContextKey = "dashboard.page.linkCopied";

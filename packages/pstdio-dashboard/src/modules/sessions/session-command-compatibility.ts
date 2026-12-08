@@ -1,12 +1,12 @@
 import { contributionRefId, type PlacementIdentity, sessionBrowser, workbenchPanels } from "@pstdio/sdk/extensions";
+import { dashboardCommandIds } from "@/shared/app/commands";
+import { openSessionsPage } from "@/shared/workbench/page-navigation";
 import {
   type ResourceRef,
   type WorkbenchCommandExecutionContext,
   type WorkbenchModuleContext,
   workbenchCommandPaletteMenuPath,
-} from "@pstdio/workbench";
-import { dashboardCommandIds } from "@/shared/app/commands";
-import { openSessionsPage } from "@/shared/workbench/page-navigation";
+} from "@/workbench/public/index";
 
 interface LegacyArgs {
   workspace?: ResourceRef;

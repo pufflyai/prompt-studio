@@ -1,15 +1,14 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { StrictMode } from "react";
-
-import * as Y from "yjs";
 import type {
   NativeDocumentSession,
   NativeDocumentSessionSnapshot,
-} from "../../../core/native-documents/native-document-session";
-import { createWorkbenchPresence } from "../../../core/presence/workbench-presence";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import { NativeMarkdownFileEditor } from "./native-markdown-file-editor";
+} from "pstdio-dashboard/workbench-source/model/native-documents/native-document-session.ts";
+import { createWorkbenchPresence } from "pstdio-dashboard/workbench-source/model/presence/workbench-presence.ts";
+import { NativeMarkdownFileEditor } from "pstdio-dashboard/workbench-source/renderers/file/native-markdown-file-editor.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
+import { StrictMode } from "react";
+import * as Y from "yjs";
 
 const createStorySession = (offline = false): NativeDocumentSession => {
   const document = new Y.Doc();

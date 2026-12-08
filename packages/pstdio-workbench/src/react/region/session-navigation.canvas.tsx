@@ -3,8 +3,8 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { HostStorageProvider } from "@pstdio/ui";
 import { ChatPanel } from "@pstdio/ui/chat-ui";
 import { LazyMarkdownEditor } from "@pstdio/ui/rich-text";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { useState } from "react";
-import { createWorkbench } from "../../core";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const page = (id: string) => ({ kind: "page" as const, extensionId: "preview", id });

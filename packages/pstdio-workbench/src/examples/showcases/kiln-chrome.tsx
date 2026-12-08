@@ -1,6 +1,6 @@
 import { Box, HStack, Text } from "@chakra-ui/react";
-import type { WorkbenchCore } from "../../core";
-import { WorkbenchIcon } from "../../react";
+import type { WorkbenchCore } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchIcon } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { kilnObjects } from "./kiln-data";
 import { usePageSelection } from "./showcase-store";
 

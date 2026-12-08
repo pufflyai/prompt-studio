@@ -1,10 +1,14 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { TreeList } from "@pstdio/ui";
+import {
+  createWorkbench,
+  type ResourceRef,
+  type TreeViewSection,
+} from "pstdio-dashboard/workbench-source/model/index.ts";
+import { resolveTreeListSelection } from "pstdio-dashboard/workbench-source/renderers/tree/tree-list-adapter.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { createWorkbench, type ResourceRef, type TreeViewSection } from "../../../core";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import { resolveTreeListSelection } from "./tree-list-adapter";
 
 const ticketPage = { kind: "page", extensionId: "planner", id: "ticket" } as const;
 const workspacePage = { kind: "page", extensionId: "pstdio", id: "workspace" } as const;

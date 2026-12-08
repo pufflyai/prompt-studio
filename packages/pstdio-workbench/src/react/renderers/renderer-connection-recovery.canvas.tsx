@@ -1,10 +1,10 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { RendererReadNotice } from "pstdio-dashboard/workbench-source/renderers/renderer-read-notice.tsx";
+import { useRendererRead } from "pstdio-dashboard/workbench-source/renderers/use-renderer-read.ts";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { createWorkbench } from "../../core";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { RendererReadNotice } from "./renderer-read-notice";
-import { useRendererRead } from "./use-renderer-read";
 
 const ConnectionRecovery = () => {
   const [workbench] = useState(() => createWorkbench());

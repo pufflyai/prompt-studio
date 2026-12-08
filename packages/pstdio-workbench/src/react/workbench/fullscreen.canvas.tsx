@@ -1,6 +1,6 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createFullscreenWorkbench } from "pstdio-dashboard/workbench-source/shell/workbench/fullscreen.fixture.tsx";
 import { WorkbenchStory } from "../../examples/workbench-story";
-import { createFullscreenWorkbench } from "./fullscreen.fixture";
 
 const meta = {
   title: "Product/Workbench/Main fullscreen",

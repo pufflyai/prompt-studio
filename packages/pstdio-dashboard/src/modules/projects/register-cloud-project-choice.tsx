@@ -1,7 +1,7 @@
-import { standardResourceIcons, type WorkbenchModuleContext } from "@pstdio/workbench";
 import { getApiClient } from "@/lib/api";
 import { createDashboardResource } from "@/shared/app/resources";
 import { isProjectWorkspaceAttached } from "@/shared/workspaces/workspace-state";
+import { standardResourceIcons, type WorkbenchModuleContext } from "@/workbench/public/index";
 import { CloudProjectChoice } from "./components/cloud-project-choice";
 import { findDashboardProject, mergeCloudProjectCatalog } from "./data/project-data";
 

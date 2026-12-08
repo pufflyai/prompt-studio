@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createWorkbench, type WorkbenchModuleContext } from "@pstdio/workbench";
+import { createWorkbench, type WorkbenchModuleContext } from "@/workbench/public/index";
 import { searchLinkResources } from "./resource-link-search";
 
 test("finds a matching host resource beyond the first page", async () => {

@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { createWorkbench, getWorkbenchOperations } from "@pstdio/workbench";
 import {
   createWorkbenchWebviewHostAdapters,
   emptyWorkbenchExtensionMetadata,
   isWorkbenchWebviewReadCommand,
   registerWorkbenchExtensionContributions,
-} from "@pstdio/workbench/extensions";
+} from "@/workbench/public/extensions";
+import { createWorkbench, getWorkbenchOperations } from "@/workbench/public/index";
 import { createFrameCommandAdapters, executeWebviewCommand } from "./extension-webview-command";
 
 describe("executeWebviewCommand", () => {

@@ -1,5 +1,5 @@
-import type { WorkbenchPagePersistenceScopeInput } from "@pstdio/workbench";
-import { defaultPageResourceCodec } from "@pstdio/workbench";
+import type { WorkbenchPagePersistenceScopeInput } from "@/workbench/public/index";
+import { defaultPageResourceCodec } from "@/workbench/public/index";
 
 const modeOwnedRegions = [
   "nav",

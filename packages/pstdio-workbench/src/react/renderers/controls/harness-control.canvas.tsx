@@ -1,9 +1,9 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ParamEditor } from "@pstdio/ui/param-editor";
+import { HarnessControl } from "pstdio-dashboard/workbench-source/renderers/controls/harness-control.tsx";
+import type { CommandParamFieldProps } from "pstdio-dashboard/workbench-source/shell/command-palette/command-param-field.tsx";
 import { useState } from "react";
-import type { CommandParamFieldProps } from "../../command-palette/command-param-field";
-import { HarnessControl } from "./harness-control";
 
 const SampleHarnessField = (props: CommandParamFieldProps) => {
   const { value, disabled, onChange } = props;

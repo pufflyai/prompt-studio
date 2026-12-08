@@ -1,7 +1,7 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { createLevelNavigation, createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
 import { useState } from "react";
-import { createLevelNavigation, createWorkbench } from "../../../core";
 import { WorkbenchStory } from "../../../examples/workbench-story";
 
 const createFixture = () => {

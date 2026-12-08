@@ -2,10 +2,10 @@ import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { SessionMessage } from "@pstdio/sdk/extensions";
 import { AlertMessage, EmptyState } from "@pstdio/ui";
 import { ChatPanel } from "@pstdio/ui/chat-ui";
+import { createChatSession } from "pstdio-dashboard/workbench-source/extension-host/contributions/chat-session.ts";
+import type { NativeChatHostProps } from "pstdio-dashboard/workbench-source/renderers/chat/native-chat-host.ts";
+import { NativeChatView } from "pstdio-dashboard/workbench-source/renderers/chat/native-chat-view.tsx";
 import { useState } from "react";
-import { createChatSession } from "../../../extensions/contributions/chat-session";
-import type { NativeChatHostProps } from "./native-chat-host";
-import { NativeChatView } from "./native-chat-view";
 
 export default { title: "Renderers/Native chat", fullscreen: true };
 const composer = {

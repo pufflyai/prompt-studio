@@ -1,11 +1,11 @@
 import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchTreeView } from "pstdio-dashboard/workbench-source/renderers/tree/tree-view.tsx";
+import { WorkbenchConnectionProvider } from "pstdio-dashboard/workbench-source/renderers/workbench-connection-provider.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 import { useState } from "react";
-import { createWorkbench } from "../../../core";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import { WorkbenchConnectionProvider } from "../workbench-connection-provider";
-import { WorkbenchTreeView } from "./tree-view";
 
 const createFixture = (initialFailure?: Error) => {
   const workbench = createWorkbench();

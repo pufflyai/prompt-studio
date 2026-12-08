@@ -1,6 +1,6 @@
 import type { CanvasMeta } from "@pstdio/canvas";
-import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
-import { PreferenceSavePreview } from "./preference-save-preview";
+import { PreferenceSavePreview } from "pstdio-dashboard/workbench-source/renderers/settings/preference-save-preview.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 
 const themeStorage = { getItem: () => null, setItem: () => {} };
 export default {

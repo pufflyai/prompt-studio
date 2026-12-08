@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import {
   clearCachedDashboardExtensionMetadata,
   type DashboardExtensionMetadata,
   setCachedDashboardExtensionMetadata,
 } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench } from "@/workbench/public/index";
 import { metadata } from "../module-test-fixtures";
 import { resolveExtensionView } from "./extension-view-widget";
 

@@ -1,8 +1,8 @@
 import type { ExtensionSettingValueRecord } from "@pstdio/sdk/api";
 import type { Param, ParamValueMap } from "@pstdio/ui/param-editor";
-import type { CommandParamOption, CommandParamSchema } from "@pstdio/workbench";
-import type { CommandOptionState } from "@pstdio/workbench/react";
 import { resolveLocalizableString } from "@/shared/extensions/extension-localization";
+import type { CommandParamOption, CommandParamSchema } from "@/workbench/public/index";
+import type { CommandOptionState } from "@/workbench/public/react";
 
 const settingValue = (record: ExtensionSettingValueRecord) =>
   record.value !== undefined ? record.value : record.default;

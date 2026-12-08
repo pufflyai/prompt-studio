@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
-import { type CommandFilesParamValue, createCommandFilesParamValue } from "@pstdio/workbench/react";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import { createWorkbench } from "@/workbench/public/index";
+import { type CommandFilesParamValue, createCommandFilesParamValue } from "@/workbench/public/react";
 import { openSessionCommandResult, prepareExtensionCommandArgs } from "./extension-command-handler";
 
 const input = { projectId: "project-1", commandId: "extension.command.upload" };

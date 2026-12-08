@@ -325,8 +325,17 @@
       ],
       "project": [".canvas/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
       "ignore": ["dist/**", "canvas-test-static/**"],
-      // The build inlines private contracts and extensions (build-entries.ts); sync types also enter via tsconfig.build.json.
-      "ignoreDependencies": ["pstdio-sync-contracts", "rimless", "zod"]
+      // The published entries externalize runtime dependencies imported by the dashboard Workbench source.
+      // Sync types also enter via tsconfig.build.json.
+      "ignoreDependencies": [
+        "@dnd-kit/core",
+        "@tanstack/hotkeys",
+        "@tanstack/react-hotkeys",
+        "pstdio-sync-contracts",
+        "rimless",
+        "zod",
+        "zustand"
+      ]
     },
     "packages/ui": {
       "entry": [

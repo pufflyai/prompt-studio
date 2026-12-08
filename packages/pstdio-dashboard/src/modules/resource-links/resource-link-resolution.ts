@@ -1,11 +1,11 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
-import { toWorkbenchNavigationTarget } from "@pstdio/workbench/extensions";
 import { resourceLinkFallback, resourceLinkTarget } from "pstdio-api-contracts/extension-kernel";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { canonicalDashboardResource } from "@/shared/extensions/resource-identity";
+import { toWorkbenchNavigationTarget } from "@/workbench/public/extensions";
+import type { WorkbenchModuleContext } from "@/workbench/public/index";
 import { getResourceLinkAuthority } from "./resource-link-authority";
 
 export const resolveLinkedResources = async (

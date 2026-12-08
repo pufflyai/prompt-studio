@@ -1,12 +1,12 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { WindowTitleBar } from "@pstdio/ui";
-import { createWorkbench } from "../../core";
-import { createPolicyWorkbench } from "../region/panel-policy.fixture";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { FullscreenControls } from "./fullscreen-controls";
-import { Workbench } from "./workbench";
-import { WorkbenchPanelToggles } from "./workbench-panel-toggles";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { createPolicyWorkbench } from "pstdio-dashboard/workbench-source/shell/region/panel-policy.fixture.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
+import { FullscreenControls } from "pstdio-dashboard/workbench-source/shell/workbench/fullscreen-controls.tsx";
+import { Workbench } from "pstdio-dashboard/workbench-source/shell/workbench/workbench.tsx";
+import { WorkbenchPanelToggles } from "pstdio-dashboard/workbench-source/shell/workbench/workbench-panel-toggles.tsx";
 
 const meta = {
   title: "Product/Workbench/Title bar",

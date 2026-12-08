@@ -1,12 +1,16 @@
 import { type UseMenuReturn, VisuallyHidden } from "@chakra-ui/react";
 import { ScopedMenu as Menu, Portal, type ResourceContextAction, ResourceMenuItems, useUiScope } from "@pstdio/ui";
+import type {
+  WorkbenchCore,
+  WorkbenchTabMenuGroup,
+  WorkbenchWidgetPlacement,
+} from "pstdio-dashboard/workbench-source/model/index.ts";
+import { findPlacementByWidgetId } from "pstdio-dashboard/workbench-source/model/registries/layout/layout-operations.ts";
+import { useWorkbenchResourceActionResolver } from "pstdio-dashboard/workbench-source/shell/menus/resource-actions.tsx";
+import { createWorkbenchResourceMenu } from "pstdio-dashboard/workbench-source/shell/menus/resource-menu.ts";
+import { getPanelLabel } from "pstdio-dashboard/workbench-source/shell/region/panel-widget-open.ts";
+import { WorkbenchIcon } from "pstdio-dashboard/workbench-source/shell/shared/icon.tsx";
 import { useId, useRef } from "react";
-import type { WorkbenchCore, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../core";
-import { findPlacementByWidgetId } from "../../core/registries/layout/layout-operations";
-import { useWorkbenchResourceActionResolver } from "../../react/menus/resource-actions";
-import { createWorkbenchResourceMenu } from "../../react/menus/resource-menu";
-import { getPanelLabel } from "../../react/region/panel-widget-open";
-import { WorkbenchIcon } from "../../react/shared/icon";
 
 // PS-1128: the tab menu can move a tab into its own window or into another open window.
 export interface WindowTarget {

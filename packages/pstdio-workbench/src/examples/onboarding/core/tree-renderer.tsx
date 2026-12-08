@@ -1,6 +1,6 @@
 import { Stack, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
-import { createWorkbench, type WorkbenchCore } from "@pstdio/workbench";
+import { createWorkbench, type WorkbenchCore } from "pstdio-dashboard/workbench-source/public/index.ts";
 
 const navigationPages = [
   { id: "search", title: "Search", icon: "Search" },

@@ -4,7 +4,7 @@ import {
   type WorkbenchPanelRenderInput,
   workbenchCommandPaletteMenuPath,
   workbenchTopHeaderTrailingMenuPath,
-} from "@pstdio/workbench";
+} from "pstdio-dashboard/workbench-source/public/index.ts";
 
 const panelId = "host.command-guide";
 const placeholderViewId = "host.command-guide.placeholder";

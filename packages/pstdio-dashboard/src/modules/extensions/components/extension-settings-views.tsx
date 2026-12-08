@@ -1,7 +1,7 @@
 import { Box, Stack } from "@chakra-ui/react";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench";
-import { WorkbenchWidgetHost } from "@pstdio/workbench/react";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
+import type { WorkbenchPanelRenderInput } from "@/workbench/public/index";
+import { WorkbenchWidgetHost } from "@/workbench/public/react";
 
 interface ExtensionSettingsViewsProps {
   input: WorkbenchPanelRenderInput;

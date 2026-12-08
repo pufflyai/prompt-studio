@@ -1,9 +1,9 @@
-import type { WorkbenchModuleContribution } from "../../core";
+import type { WorkbenchModuleContribution } from "pstdio-dashboard/workbench-source/model/index.ts";
 import {
   createWorkbenchWebviewHostAdapters,
   getBridgeWebviewHostEventPublisher,
   renderBridgeWebviewFrame,
-} from "../../extensions";
+} from "pstdio-dashboard/workbench-source/public/extensions.ts";
 import type { ArtifactsBridgeDocumentAssets } from "./bridge-document";
 import { artifactsWebviewCapabilities } from "./bridge-document";
 

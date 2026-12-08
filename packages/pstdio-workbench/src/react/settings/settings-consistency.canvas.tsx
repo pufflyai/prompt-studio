@@ -1,6 +1,6 @@
 import type { CanvasMeta } from "@pstdio/canvas";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { SettingsPreview } from "./settings-preview";
+import { SettingsPreview } from "pstdio-dashboard/workbench-source/shell/settings/settings-preview.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 
 const themeStorage = { getItem: () => null, setItem: () => {} };
 export default {

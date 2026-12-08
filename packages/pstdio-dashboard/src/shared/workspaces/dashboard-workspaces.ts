@@ -1,5 +1,4 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type { DataTableRendererRow, ResourceRef } from "@pstdio/workbench";
 import type { SyncedRow } from "@/lib/sync/collections";
 import { createDashboardResource } from "@/shared/app/resources";
 import {
@@ -18,6 +17,7 @@ import {
   createDashboardWorkspaceCapabilityMetadata,
   supportsWorkspaceFiles,
 } from "@/shared/workspaces/workspace-options";
+import type { DataTableRendererRow, ResourceRef } from "@/workbench/public/index";
 import { workspaceIcon, workspaceKind } from "./workspace-kind";
 import { workspaceState } from "./workspace-state";
 export interface DashboardWorkspace {

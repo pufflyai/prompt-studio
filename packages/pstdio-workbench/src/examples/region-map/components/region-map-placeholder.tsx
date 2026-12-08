@@ -1,5 +1,5 @@
 import { Flex, HStack, Stack, Text } from "@chakra-ui/react";
-import type { WorkbenchRegion } from "../../../core";
+import type { WorkbenchRegion } from "pstdio-dashboard/workbench-source/model/index.ts";
 
 interface RegionMapPlaceholderProps {
   region: WorkbenchRegion;

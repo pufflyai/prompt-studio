@@ -2,9 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["bun", "node"],
-    "rootDir": "src",
+    "rootDir": "..",
     "paths": {
-      "@/*": ["./src/*"],
+      "@/*": ["../pstdio-dashboard/src/*"],
       "@pstdio/workbench": ["./src/index.ts"],
       "@pstdio/workbench/react": ["./src/react/index.ts"]
     }

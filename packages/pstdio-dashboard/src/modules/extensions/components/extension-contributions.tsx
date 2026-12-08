@@ -1,6 +1,5 @@
 import { Code, HStack, Icon, IconButton, Kbd, Stack, Text } from "@chakra-ui/react";
 import type { WorkbenchExtensionAutomationRecord } from "@pstdio/sdk/api";
-import type { WorkbenchCore } from "@pstdio/workbench";
 import type { LucideIcon } from "lucide-react";
 import {
   Bot,
@@ -23,6 +22,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type ExtensionStringResolver, resolveLocalizableString } from "@/shared/extensions/extension-localization";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
+import type { WorkbenchCore } from "@/workbench/public/index";
 import { ExtensionShortcutContributions } from "./extension-shortcut-contributions";
 
 export interface ContributionRecordRow {

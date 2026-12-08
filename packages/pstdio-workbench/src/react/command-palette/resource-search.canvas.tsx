@@ -1,7 +1,7 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "../../core";
-import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
-import { WorkbenchResourceSearch } from "./resource-search";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { WorkbenchResourceSearch } from "pstdio-dashboard/workbench-source/shell/command-palette/resource-search.tsx";
+import { WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/shell/theme/workbench-theme-provider.tsx";
 
 const workbench = createWorkbench();
 const meta = {

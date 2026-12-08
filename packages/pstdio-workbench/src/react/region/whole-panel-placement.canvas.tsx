@@ -1,9 +1,9 @@
 import { IconButton, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { getWorkbenchRenderers } from "pstdio-dashboard/workbench-source/model/index.ts";
+import { createArrangementWorkbench } from "pstdio-dashboard/workbench-source/shell/region/panel-arrangement-workbench.tsx";
 import { useState } from "react";
-import { getWorkbenchRenderers } from "../../core";
 import { WorkbenchStory } from "../../examples/workbench-story";
-import { createArrangementWorkbench } from "./panel-arrangement-workbench";
 
 const createPlacementWorkbench = (embeddedNavigation = false) => {
   const w = createArrangementWorkbench();

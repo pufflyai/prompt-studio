@@ -1,8 +1,8 @@
 import { HStack, IconButton } from "@chakra-ui/react";
 import { Tooltip } from "@pstdio/ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
 import { ChevronsUpDown } from "lucide-react";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import type { WorkbenchCore } from "@/workbench/public/index";
 import { ProjectCrumb, projectButtonInteraction } from "./project-crumb";
 
 export const ProjectHeader = ({ workbench }: { workbench: WorkbenchCore }) => {

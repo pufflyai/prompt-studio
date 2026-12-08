@@ -1,9 +1,9 @@
 import { Box, Button, Flex, Stack } from "@chakra-ui/react";
+import { createWorkbenchPresence } from "pstdio-dashboard/workbench-source/model/presence/workbench-presence.ts";
+import { FileRendererContentView } from "pstdio-dashboard/workbench-source/renderers/file/file-renderer-content.tsx";
+import { FileRendererErrorNotice } from "pstdio-dashboard/workbench-source/renderers/file/file-renderer-error-notice.tsx";
+import { PublicMarkdownFileEditor } from "pstdio-dashboard/workbench-source/renderers/file/public-markdown-file-editor.tsx";
 import { useRef, useState } from "react";
-import { createWorkbenchPresence } from "../../../core/presence/workbench-presence";
-import { FileRendererContentView } from "./file-renderer-content";
-import { FileRendererErrorNotice } from "./file-renderer-error-notice";
-import { PublicMarkdownFileEditor } from "./public-markdown-file-editor";
 
 const content = `# Project notes\n\n${Array.from({ length: 30 }, (_, index) => `Paragraph ${index + 1}. Keep the editor steady while a notice appears.`).join("\n\n")}\n\nLast paragraph.`;
 

@@ -1,13 +1,13 @@
 import { PstdioApiError } from "@pstdio/sdk/client";
+import { extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
+import { dashboardCommandIds } from "@/shared/app/commands";
+import { extensionInventorySubject } from "@/shared/extensions/use-extension-mutation";
 import {
   classifyApiWrite,
   type OperationRecovery,
   type ResourceRef,
   type WorkbenchOperations,
-} from "@pstdio/workbench";
-import { extensionUpgradeNeedsReviewCode } from "pstdio-api-contracts/extension-host";
-import { dashboardCommandIds } from "@/shared/app/commands";
-import { extensionInventorySubject } from "@/shared/extensions/use-extension-mutation";
+} from "@/workbench/public/index";
 import type { ExtensionActionState } from "./extension-action-feedback";
 import { defaultExtensionFilters, type ExtensionFilters } from "./extension-filters";
 

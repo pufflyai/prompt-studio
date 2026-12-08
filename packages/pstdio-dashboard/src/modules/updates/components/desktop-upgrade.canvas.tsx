@@ -1,7 +1,7 @@
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
-import { createWorkbench } from "@pstdio/workbench";
-import { Workbench } from "@pstdio/workbench/react";
 import { useEffect, useState } from "react";
+import { createWorkbench } from "@/workbench/public/index";
+import { Workbench } from "@/workbench/public/react";
 import { createDesktopUpgrade, DesktopUpgradeConfirmation } from "../desktop-upgrade";
 
 export default { title: "Product/Desktop/Upgrade", fullscreen: true };

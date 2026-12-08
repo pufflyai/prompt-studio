@@ -1,12 +1,12 @@
 import { commandRefId, contributionRefId, type ResourceRef } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
-import { toWorkbenchNavigationTarget } from "@pstdio/workbench/extensions";
 import { relatedResourceOpeningSchema } from "pstdio-api-contracts";
 import { getApiClient } from "@/lib/api";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { executeExtensionCommand } from "@/shared/extensions/api";
 import { canonicalDashboardResource } from "@/shared/extensions/resource-identity";
 import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { toWorkbenchNavigationTarget } from "@/workbench/public/extensions";
+import type { WorkbenchModuleContext } from "@/workbench/public/index";
 import { beginDashboardNavigation } from "./navigation-request";
 
 export const configuredResourceOpener = (ctx: WorkbenchModuleContext, resource: ResourceRef) => {

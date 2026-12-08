@@ -1,9 +1,9 @@
-import type { ResourceRef } from "@pstdio/workbench";
 import type { HarnessParams, Session } from "pstdio-api-contracts";
 import { getCollection, getIndexedRows, getRuntimeCollections, type SyncedRow } from "@/lib/sync/collections";
 import { createDashboardSessionResource } from "@/shared/app/resources";
 import { type DashboardRows, isDashboardProjectRow, isVisibleDashboardRow } from "@/shared/sync/dashboard-rows";
 import { type DashboardResourceAnchor, listResourceAnchors } from "@/shared/sync/resource-anchors";
+import type { ResourceRef } from "@/workbench/public/index";
 import { sessionDisplayStatus } from "./session-display-status";
 export interface DashboardSession {
   device?: Session["device"];

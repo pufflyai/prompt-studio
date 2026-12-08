@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { createWorkbench, type WorkbenchLayout } from "@pstdio/workbench";
-import { createWorkbenchTerminalModule, openWorkbenchTerminal } from "@pstdio/workbench/react";
 import { dashboardHomePage } from "@/home-page.fixture";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { resolveDashboardPersistenceScope } from "@/shared/workbench/dashboard-persistence-scope";
+import { createWorkbench, type WorkbenchLayout } from "@/workbench/public/index";
+import { createWorkbenchTerminalModule, openWorkbenchTerminal } from "@/workbench/public/react";
 import { createExtensionsModule } from "./module";
 import { emptyAppearance, flushMicrotasks, metadata } from "./module-test-fixtures";
 

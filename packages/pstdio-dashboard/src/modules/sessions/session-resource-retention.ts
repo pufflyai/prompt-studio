@@ -1,5 +1,5 @@
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
 import { getApiClient } from "@/lib/api";
+import type { WorkbenchModuleContext } from "@/workbench/public/index";
 
 export const registerSessionResourceRetention = (ctx: WorkbenchModuleContext) => {
   const retained = new Map<string, { close(): void }>();

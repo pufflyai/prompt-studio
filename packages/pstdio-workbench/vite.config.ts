@@ -6,7 +6,7 @@ import { entries, isExternal } from "./build-entries.ts";
 export default defineConfig({
   resolve: {
     alias: {
-      "@": path.resolve(import.meta.dirname, "src"),
+      "@": path.resolve(import.meta.dirname, "../pstdio-dashboard/src"),
     },
   },
   build: {

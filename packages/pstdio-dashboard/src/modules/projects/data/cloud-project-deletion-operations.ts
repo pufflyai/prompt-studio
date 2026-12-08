@@ -1,10 +1,10 @@
 import type { CloudProjectDeletion, ProjectCopyAccount, ProjectCopyDevice } from "@pstdio/sdk/client";
-import { classifyApiWrite, getWorkbenchOperations } from "@pstdio/workbench";
 import { useSyncExternalStore } from "react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
+import { classifyApiWrite, getWorkbenchOperations } from "@/workbench/public/index";
 
 import { cloudProjectDeletionKey } from "./project-catalog";
 import {

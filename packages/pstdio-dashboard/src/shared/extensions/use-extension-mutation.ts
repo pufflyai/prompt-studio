@@ -1,10 +1,10 @@
-import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@pstdio/workbench";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@/workbench/public/index";
 import { createProjectExtensionCache } from "./project-extension-cache";
 import { getProjectExtensionQueries } from "./project-extension-queries";
 
