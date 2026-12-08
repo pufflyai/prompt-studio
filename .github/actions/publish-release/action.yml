@@ -103,7 +103,7 @@ runs:
 
     - name: Inventory the current run's certified artifacts
       if: inputs.channel == 'stable' && steps.artifact_run.outputs.id == github.run_id
-      uses: ./.github/actions/list-artifact-inventory
+      uses: ./__test-tmp__/workflow-actions/.github/actions/list-artifact-inventory
       with:
         names: ${{ steps.artifact_names.outputs.names }}
         path: certified-artifacts.json
@@ -116,7 +116,7 @@ runs:
 
     - name: Download certified stable desktop artifacts by immutable ID
       if: inputs.channel == 'stable'
-      uses: ./.github/actions/download-artifact-by-id
+      uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
       with:
         artifact-ids: ${{ steps.certified.outputs.desktop_ids }}
         path: desktop-release
@@ -143,7 +143,7 @@ runs:
 
     - name: Download certified stable service images by immutable ID
       if: inputs.channel == 'stable'
-      uses: ./.github/actions/download-artifact-by-id
+      uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
       with:
         artifact-ids: ${{ steps.certified.outputs.service_ids }}
         path: service-images
@@ -175,7 +175,7 @@ runs:
         done
 
     - name: Inventory the current run's publication artifacts
-      uses: ./.github/actions/list-artifact-inventory
+      uses: ./__test-tmp__/workflow-actions/.github/actions/list-artifact-inventory
       with:
         names: ${{ steps.artifact_names.outputs.names }}
         path: published-artifacts.json

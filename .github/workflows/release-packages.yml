@@ -341,6 +341,32 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
+      - &release_artifact_actions
+        name: Check out the workflow's release actions for the older candidate rerun
+        if: github.run_attempt != '1' && needs.plan.outputs.commit != github.workflow_sha
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: __test-tmp__/workflow-actions
+          persist-credentials: false
+          sparse-checkout: |
+            /.github/actions/download-artifact-by-id/
+            !/.github/actions/download-artifact-by-id/*.test.ts
+            /.github/actions/list-artifact-inventory/
+            !/.github/actions/list-artifact-inventory/*.test.ts
+            /.github/actions/publish-release/
+          sparse-checkout-cone-mode: false
+      - &local_release_artifact_actions
+        name: Stage the release actions from the existing checkout
+        if: ${{ !(github.run_attempt != '1' && needs.plan.outputs.commit != github.workflow_sha) }}
+        shell: bash
+        run: |
+          actions=__test-tmp__/workflow-actions/.github/actions
+          mkdir -p "$actions"
+          for action in download-artifact-by-id list-artifact-inventory publish-release; do
+            if [[ -d .github/actions/$action ]]; then cp -R ".github/actions/$action" "$actions"; fi
+          done
+          rm -f "$actions"/{download-artifact-by-id,list-artifact-inventory}/*.test.ts
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
@@ -348,7 +374,7 @@ jobs:
         with:
           node-version: "26.7.0"
       - name: Download the native Apple Silicon CLI from this candidate
-        uses: ./.github/actions/download-artifact-by-id
+        uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
         with:
           artifact-ids: ${{ needs.release_mac_cli.outputs.artifact_id }}
           merge-multiple: true
@@ -493,10 +519,12 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
+      - *release_artifact_actions
+      - *local_release_artifact_actions
       - uses: actions/download-artifact@v4
         with:
           name: release-build-attempt-${{ needs.release_build.outputs.artifact_attempt }}
-      - uses: ./.github/actions/publish-release
+      - uses: ./__test-tmp__/workflow-actions/.github/actions/publish-release
         with:
           certificate-name: ${{ needs.production.outputs.certificate_name }}
           artifact-attempt: ${{ needs.release_build.outputs.artifact_attempt }}
@@ -556,11 +584,13 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
-      - uses: ./.github/actions/download-artifact-by-id
+      - *release_artifact_actions
+      - *local_release_artifact_actions
+      - uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
         with:
           artifact-ids: ${{ needs.release_build.outputs.build_artifact_id }}
           merge-multiple: true
-      - uses: ./.github/actions/publish-release
+      - uses: ./__test-tmp__/workflow-actions/.github/actions/publish-release
         with:
           artifact-attempt: ${{ needs.release_build.outputs.artifact_attempt }}
           commit: ${{ needs.plan.outputs.commit }}

@@ -90,6 +90,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.workflow == 'Test and Build') }}
 env:
   NX_DAEMON: "false"
+  PSTDIO_TEST_PLAN_ACTIONS_STAGED: "true"
+
 jobs:
   isolated_review:
     if: github.event_name == 'workflow_dispatch' && inputs.review
@@ -340,6 +342,28 @@ jobs:
         with:
           ref: ${{ inputs.source_sha || github.sha }}
           fetch-depth: 0
+      - &test_plan_actions
+        name: Check out the workflow's test plan actions for the older candidate rerun
+        if: github.run_attempt != '1' && inputs.profile == 'production' && (inputs.source_sha || github.sha) != github.workflow_sha
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: __test-tmp__/workflow-actions
+          persist-credentials: false
+          sparse-checkout: |
+            /.github/actions/run-test-plan/
+            /.github/actions/download-artifact-by-id/
+            !/.github/actions/download-artifact-by-id/*.test.ts
+          sparse-checkout-cone-mode: false
+      - &local_test_plan_actions
+        name: Stage the test plan actions from the existing checkout
+        if: ${{ !(github.run_attempt != '1' && inputs.profile == 'production' && (inputs.source_sha || github.sha) != github.workflow_sha) }}
+        shell: bash
+        run: |
+          actions=__test-tmp__/workflow-actions/.github/actions
+          mkdir -p "$actions"
+          cp -R .github/actions/{run-test-plan,download-artifact-by-id} "$actions"
+          rm -f "$actions"/download-artifact-by-id/*.test.ts
       - uses: oven-sh/setup-bun@v2
         if: ${{ !matrix.container }}
         with:
@@ -374,7 +398,7 @@ jobs:
         timeout-minutes: 3
         run: bunx playwright@1.60.0 install --with-deps
       - name: Check edited tests with their registered runners
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: edited-${{ strategy.job-index }}
@@ -407,6 +431,8 @@ jobs:
           ref: ${{ inputs.source_sha || github.sha }}
           fetch-depth: 0
           filter: blob:none
+      - *test_plan_actions
+      - *local_test_plan_actions
       - uses: actions/setup-node@v5
         with:
           node-version: "26.7.0"
@@ -421,7 +447,7 @@ jobs:
         run: bun scripts/ci/run-static-checks.ts
       - name: Test repository contracts
         if: ${{ !cancelled() }}
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: repository
@@ -475,6 +501,8 @@ jobs:
         with:
           fetch-depth: 1
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
@@ -491,7 +519,7 @@ jobs:
         run: bun run build -- ${{ matrix.lernaFilter }} --include-dependencies --no-bail
       - name: Collect independent lint, unit, and synchronization results
         if: ${{ !cancelled() }}
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: package-${{ matrix.shard }}
@@ -543,6 +571,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - uses: actions/setup-node@v5
         with:
           node-version: "26.7.0"
@@ -559,7 +589,7 @@ jobs:
           read -r -a filters <<< "$LERNA_FILTER"
           bun run build -- "${filters[@]}" --include-dependencies
       - name: Test selected isolated integration contracts
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: integrations-${{ matrix.priority }}-${{ matrix.shard }}
@@ -597,6 +627,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - uses: actions/setup-node@v5
         with:
           node-version: "26.7.0"
@@ -613,7 +645,7 @@ jobs:
           read -r -a filters <<< "$LERNA_FILTER"
           bun run build -- "${filters[@]}" --include-dependencies
       - name: Test selected Bun contracts
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: contracts-${{ matrix.priority }}-${{ matrix.shard }}
@@ -645,6 +677,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
@@ -663,7 +697,7 @@ jobs:
           CI_CHECK_COMMAND: bun run build -- --scope ${{ matrix.package }} --include-dependencies
         shell: bash
       - name: Test selected priority files
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: database-${{ matrix.package }}-${{ matrix.priority }}-${{ matrix.shard }}
@@ -740,6 +774,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - uses: actions/setup-node@v5
         with:
           node-version: "26.7.0"
@@ -753,7 +789,7 @@ jobs:
       - name: "[phase:build] Build native contract dependencies"
         run: bun run build -- --scope pstdio-api --scope pstdio-db --scope @pstdio/desktop --include-dependencies
       - name: "[phase:test] Check Windows native contracts"
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: windows-native-${{ matrix.group }}
@@ -794,6 +830,8 @@ jobs:
         with:
           ref: ${{ inputs.source_sha || github.sha }}
           fetch-depth: 0
+      - *test_plan_actions
+      - *local_test_plan_actions
       - uses: actions/setup-node@v5
         with:
           node-version: "26.7.0"
@@ -805,7 +843,7 @@ jobs:
       - name: "[phase:build] Build native Canvas preview harness"
         run: bun scripts/ci/run-ci-checks.ts --priority "$CI_PRIORITY" --observe-peers -- bun x --no-install lerna run build:previews --scope canvas-tests
       - name: Test selected component contracts
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: component-${{ matrix.package }}-${{ matrix.priority }}
@@ -838,6 +876,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
@@ -868,7 +908,7 @@ jobs:
       - name: "[phase:build] Build dashboard browser test dependencies"
         run: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
       - name: Test basic dashboard flows
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: smoke
@@ -925,6 +965,8 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
@@ -942,7 +984,7 @@ jobs:
           CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
         shell: bash
       - name: Test UI e2e
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: app-${{ matrix.priority }}-${{ matrix.shard }}
@@ -980,6 +1022,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - uses: actions/setup-node@v5
         with:
           node-version: "26.7.0"
@@ -996,7 +1040,7 @@ jobs:
           CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
         shell: bash
       - name: Test CLI e2e
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: cli
@@ -1032,6 +1076,8 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
@@ -1050,7 +1096,7 @@ jobs:
         shell: bash
       - name: Test Vite terminal e2e
         if: matrix.suite == 'vite'
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: packaged-${{ matrix.suite }}-${{ matrix.priority }}-${{ matrix.shard }}
@@ -1070,7 +1116,7 @@ jobs:
           DEBUG: pw:browser
           E2E_REQUIRE_WEBVIEW_BROWSERS: "1"
           GH_TOKEN: ${{ github.token }}
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: packaged-${{ matrix.suite }}-${{ matrix.priority }}-${{ matrix.shard }}
@@ -1106,6 +1152,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: "26.7.0"
@@ -1114,7 +1162,7 @@ jobs:
           bun-version-file: package.json
       - uses: ./.github/actions/setup-ci-cache
       - name: Run every registered Bun owner with its existing limits
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: quarantine-bun-${{ matrix.os }}
@@ -1145,6 +1193,8 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: "26.7.0"
@@ -1159,7 +1209,7 @@ jobs:
       - name: Install native Chromium
         run: bunx playwright@1.60.0 install chromium
       - name: Run every registered native UI case without retries
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: quarantine-ui-native
@@ -1197,6 +1247,8 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: "26.7.0"
@@ -1212,7 +1264,7 @@ jobs:
       - name: Run quarantined browser cases once
         env:
           E2E_REQUIRE_WEBVIEW_BROWSERS: "1"
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: quarantine-browser
@@ -1286,6 +1338,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.source_sha || github.sha }}
+      - *test_plan_actions
+      - *local_test_plan_actions
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -1302,7 +1356,7 @@ jobs:
           windows-dev-drive: ${{ matrix.platform == 'win32' }}
       - name: Test native DMG attachment cleanup
         if: needs.scope.outputs.production == 'true' && matrix.platform == 'darwin' && matrix.shard == 1
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: dmg-${{ matrix.target }}
@@ -1356,7 +1410,7 @@ jobs:
         uses: ./.github/actions/setup-windows-desktop-tests
       - name: Test source Electron
         if: needs.scope.outputs.production == 'true' && matrix.tests && matrix.shard == 1
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: electron-${{ matrix.target }}
@@ -1374,7 +1428,7 @@ jobs:
         if: matrix.packaged && !cancelled() && steps.desktop.outcome == 'success'
         env:
           DEBUG: pw:api,pw:browser
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: desktop-${{ matrix.target }}-${{ matrix.shard }}/${{ matrix.shards }}
@@ -1382,7 +1436,7 @@ jobs:
           display: "true"
       - name: Run quarantined packaged desktop cases
         if: matrix.packaged && matrix.shard == 1 && !cancelled() && steps.desktop.outcome == 'success'
-        uses: ./.github/actions/run-test-plan
+        uses: ./__test-tmp__/workflow-actions/.github/actions/run-test-plan
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: desktop-quarantine-${{ matrix.target }}
