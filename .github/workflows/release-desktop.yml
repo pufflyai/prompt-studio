@@ -36,7 +36,11 @@ on:
         type: string
         default: '["darwin-arm64","darwin-x64","linux-x64","win32-x64"]'
       extension_ref:
-        description: Git revision packaged apps install core extensions from (defaults to the tag)
+        description: Git revision used to bundle core extension sources (defaults to the tag)
+        required: false
+        type: string
+      release_channel:
+        description: Release channel used to select the runtime default from the release source
         required: false
         type: string
       harness_smoke:
@@ -174,6 +178,7 @@ jobs:
       # because older nightly tags are deleted.
       PSTDIO_PREBUILD_UPGRADE_TOOLS: ${{ (matrix.target == 'darwin-arm64' || matrix.target == 'linux-x64') && '1' || '0' }}
       PSTDIO_EXTENSION_RELEASE_REF: ${{ inputs.extension_ref || inputs.tag }}
+      PSTDIO_BUILD_RELEASE_CHANNEL: ${{ inputs.release_channel }}
     strategy:
       fail-fast: false
       matrix:

@@ -1,6 +1,7 @@
-import { lstat, mkdir, open, readFile, realpath, rename, rm, rmdir } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath, rm, rmdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
+import { writeDurableRecord } from "../../lib/durable-record";
 import { publishManagedFolder } from "./managed-folder-publish";
 
 const missing = (error: NodeJS.ErrnoException) => {
@@ -30,33 +31,8 @@ export const hasPendingFolderCreation = async (record: string) => (await readRec
 
 // The caller holds the per-project lease. A fixed private temporary name also
 // reclaims an interrupted small metadata write without accumulating files.
-const saveRecord = async (path: string, value: string) => {
-  const temporary = `${path}.pending`;
-  await rm(temporary, { force: true });
-  try {
-    const file = await open(temporary, "wx", 0o600);
-    try {
-      await file.writeFile(value);
-      await file.sync();
-    } finally {
-      await file.close();
-    }
-    await rename(temporary, path);
-    const committed = await open(
-      process.platform === "win32" ? path : dirname(path),
-      process.platform === "win32" ? "r+" : "r",
-    );
-    try {
-      await committed.sync();
-    } finally {
-      await committed.close();
-    }
-  } finally {
-    await rm(temporary, { force: true });
-  }
-};
 const saveReceipt = (record: string, value: Receipt) =>
-  saveRecord(creationReceiptPath(record), JSON.stringify(schema.parse(value)));
+  writeDurableRecord(creationReceiptPath(record), JSON.stringify(schema.parse(value)));
 const stagePath = (path: string, receipt: Receipt) => join(dirname(path), `.project-creation-${receipt.directory}`);
 const discardStage = async (path: string, record: string, receipt: Receipt) => {
   const stage = stagePath(path, receipt);
@@ -85,7 +61,7 @@ const existingFolder = async (path: string) => {
 const finishMarker = async (path: string, record: string, receipt: Receipt) => {
   if (!receipt.identity || (await managedDirectoryIdentity(path)) !== receipt.identity)
     throw new Error("The managed project directory changed during setup; its files were retained");
-  await saveRecord(record, receipt.identity);
+  await writeDurableRecord(record, receipt.identity);
   if ((await managedDirectoryIdentity(path)) !== receipt.identity)
     throw new Error("The managed project directory changed during setup; its files were retained");
   await rm(creationReceiptPath(record), { force: true });

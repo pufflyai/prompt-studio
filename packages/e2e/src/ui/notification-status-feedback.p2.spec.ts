@@ -23,12 +23,14 @@ test("dismissing a notification updates the inbox immediately and restores it on
     const notification = (await response.json()) as { id: string };
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${id}/`);
+    // Home can appear above Notifications while the project sidebar loads.
+    await expect(page.getByRole("option", { name: "Home", exact: true })).toBeVisible();
     await page.locator('[data-tree-list-node-id="dashboard.notifications.sidenav"]').click();
     const center = page
       .getByRole("dialog")
       .filter({ has: page.getByRole("textbox", { name: "Search notifications" }) });
     const item = center.getByText(title, { exact: true });
-    await expect(item).toBeVisible();
+    await expect(item, "Initial notification inbox must display the pending notification").toBeVisible();
     const statusPath = `**/notifications/${notification.id}/status`;
     const requestStarted = Promise.withResolvers<void>();
     const reject = Promise.withResolvers<void>();

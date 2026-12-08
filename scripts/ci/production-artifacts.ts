@@ -10,11 +10,12 @@ interface Artifact {
   digest: string;
   expired: boolean;
 }
+export const productionServiceNames = ["relay", "account-manager", "psx"] as const;
+
 export const productionArtifactNames = (attempt: number, channel: string) => [
   `release-build-attempt-${attempt}`,
   ...publishedDesktopTargets(channel).flatMap((target) => [`desktop-${target}`, `validation-app-${target}`]),
-  "service-container-relay",
-  "service-container-account-manager",
+  ...productionServiceNames.map((name) => `service-container-${name}`),
 ];
 
 export const selectProductionArtifacts = (listed: Artifact[], attempt: number, channel: string) => {

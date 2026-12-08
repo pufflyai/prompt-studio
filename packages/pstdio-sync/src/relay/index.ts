@@ -2,6 +2,7 @@ export { createRelayAccess, type RelayAccess } from "./access";
 export { createDeviceCommandChannel, DeviceCommandInputError } from "./device-commands";
 export { createDocumentRelayConnection } from "./document-connection";
 export { createDocumentRelay } from "./document-http";
+export { retireRelayDocument } from "./document-retirement";
 export { createDocumentSync, latestStateLimits } from "./document-sync";
 export {
   DocumentBlobsMissing,

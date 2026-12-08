@@ -8,6 +8,11 @@ export type FileNode = ArtifactFileNode;
 export const fileRecordId = (path: string) => storageRecordId(["artifact-file"], path);
 export const within = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 export const parentPath = (path: string) => posix.dirname(path);
+// Rebuildable or machine-specific entries stay on each device; syncing them would copy large, platform-bound trees.
+// Compared without case: Windows and macOS folders usually ignore it, so `Node_Modules` is the same folder.
+const localOnlyNames = new Set(["node_modules", ".git", ".ds_store", "thumbs.db"]);
+export const isLocalOnlyName = (name: string) => localOnlyNames.has(name.toLowerCase());
+export const isLocalOnlyPath = (path: string) => path.split("/").some(isLocalOnlyName);
 interface NodeRecord {
   recordId: string;
   value: unknown;
@@ -55,7 +60,7 @@ export const createFileTree = (roots: string[]) => {
     const all = nodeEntries(records);
     const live = new Map<string, { record: T; node: FileNode }>();
     for (const [path, entry] of [...all].sort(([a], [b]) => a.split("/").length - b.split("/").length)) {
-      if (!entry.record.exists || entry.record.deleted || implicit.has(path)) continue;
+      if (!entry.record.exists || entry.record.deleted || implicit.has(path) || isLocalOnlyPath(path)) continue;
       const parent = parentPath(path);
       const directory = live.get(parent)?.node;
       let identity = directory?.kind === "directory" ? directory.id : null;
@@ -73,6 +78,8 @@ export const createFileTree = (roots: string[]) => {
     assertWritable(path: string) {
       if (!path || roots.some((root) => within(root, path)))
         throw new Error("Declared artifact roots must remain directories");
+      if (isLocalOnlyPath(path))
+        throw new Error(`${path} is in a local-only folder (node_modules, .git) or is a system file and does not sync`);
     },
     assertDeletable(path: string) {
       if (roots.some((root) => within(root, path))) throw new Error("Declared artifact roots cannot be deleted");

@@ -124,20 +124,6 @@ export const loadExtensionSource = async (
   return loadAcceptedExtensionSource(sourcePath, load);
 };
 
-export const loadExtensionSourceRuntime = async (sourcePath: string) => {
-  const diagnostics: RuntimeExtensionDiagnostic[] = [];
-  const source = await loadExtensionPackage({ path: sourcePath, sourceKind: "local_path" }, diagnostics, {
-    immutableAssets: true,
-  });
-
-  if (!source) {
-    const first = diagnostics[0];
-    throw new Error(first?.message ?? `Failed to load extension at ${sourcePath}`);
-  }
-
-  return normalizeExtensionSources([source], diagnostics);
-};
-
 export const readExtensionSourceMetadata = (sourcePath: string) => {
   const { manifest, diagnostics } = readPackageManifestMetadata(sourcePath);
   if (!manifest) {

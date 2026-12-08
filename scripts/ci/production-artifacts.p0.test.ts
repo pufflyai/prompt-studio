@@ -9,6 +9,7 @@ const names = [
   "validation-app-darwin-arm64",
   "service-container-relay",
   "service-container-account-manager",
+  "service-container-psx",
 ];
 const listed = names.map((name, index) => ({
   id: 100 + index,

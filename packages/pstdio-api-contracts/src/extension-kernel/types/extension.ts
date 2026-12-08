@@ -72,6 +72,18 @@ export interface WorkspaceProviderMutationInput extends WorkspaceProviderResolve
   operationId: string;
 }
 
+export interface WorkspaceProviderMergedCheckoutInput extends WorkspaceProviderMutationInput {
+  /** Recheck the recorded merge and checkout immediately before removing its backing. */
+  authorizeRemoval(): Promise<{ state: "present"; ignoredPaths: string[] } | { state: "missing" }>;
+}
+
+export interface WorkspaceProviderMergedSourceInput extends WorkspaceProviderMutationInput {
+  sourceBranch: string;
+  sourceRevision: string;
+  targetRef: string;
+  mergeRevision: string;
+}
+
 export type WorkspaceProviderState =
   | "provisioning"
   | "ready"
@@ -213,6 +225,10 @@ export interface WorkspaceTypeProvider extends ContributionDefinition<"workspace
   resolve(ctx: ExtensionContextBase, input: WorkspaceProviderResolveInput): MaybePromise<WorkspaceProviderResult>;
   cancel?(ctx: ExtensionContextBase, input: WorkspaceProviderMutationInput): MaybePromise<WorkspaceProviderResult>;
   delete?(ctx: ExtensionContextBase, input: WorkspaceProviderMutationInput): MaybePromise<void>;
+  /** Remove only the checkout using non-forced deletion. */
+  removeMergedCheckout?(ctx: ExtensionContextBase, input: WorkspaceProviderMergedCheckoutInput): MaybePromise<void>;
+  /** In project context after workspace archival, remove the source backing if the verified merge still owns it. */
+  removeMergedSource?(ctx: ExtensionContextBase, input: WorkspaceProviderMergedSourceInput): MaybePromise<void>;
   /**
    * Runs `ctx.process.spawn` for a remote workspace. `ctx` is this provider's own context. The host
    * owns the returned handle and kills it when its caller's lifetime ends. Resolve `treeExited`

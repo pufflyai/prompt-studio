@@ -76,3 +76,9 @@ export const asExtension = <T>(
   run: () => T,
   kind: "command" | "event" = "command",
 ) => withRuntimeOperationOrigin({ kind, name, projectId, extensionId }, run);
+
+export const runAuthorizedInvocation = <T>(
+  authorize: import("./types").ExtensionInvocationAuthorization | undefined,
+  extensionId: string,
+  invoke: () => T | Promise<T>,
+) => (authorize ? authorize(extensionId, invoke) : invoke());

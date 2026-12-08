@@ -299,6 +299,7 @@ jobs:
       artifact_id: ${{ steps.archive.outputs.artifact-id }}
     env:
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       PSTDIO_PREBUILD_UPGRADE_TOOLS: "1"
     steps:
       - uses: actions/checkout@v5
@@ -330,6 +331,7 @@ jobs:
       build_artifact_id: ${{ steps.archive.outputs.artifact-id }}
     env:
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       PSTDIO_PREBUILD_UPGRADE_TOOLS: "1"
     steps:
       - uses: actions/checkout@v5
@@ -352,6 +354,15 @@ jobs:
         uses: ./.github/actions/build-release
         env:
           PSTDIO_NATIVE_MAC_CLI: ${{ runner.temp }}/native-mac-cli/pstdio
+      - name: Verify the selected stable registry catalog before certification
+        if: env.PSTDIO_BUILD_RELEASE_CHANNEL == 'stable' && hashFiles('scripts/build/baked-extension-release.ts') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref=$(bun -e 'import {bakedExtensionReleaseRef} from "./scripts/build/baked-extension-release.ts"; console.log(bakedExtensionReleaseRef(""));')
+          if [[ "$ref" == psx:* ]]; then
+            bun scripts/release/verify-psx-catalog.ts "${ref#psx:}"
+          fi
       - name: Record source and build identity
         id: identity
         env:
@@ -401,6 +412,7 @@ jobs:
       ref: ${{ needs.plan.outputs.commit }}
       targets: ${{ needs.plan.outputs.targets }}
       extension_ref: ${{ needs.plan.outputs.extension_ref }}
+      release_channel: ${{ needs.plan.outputs.channel }}
       harness_smoke: ${{ needs.plan.outputs.harness_smoke == 'true' }}
       harness_smoke_baseline: ${{ needs.plan.outputs.harness_smoke_baseline }}
     secrets:
@@ -467,6 +479,7 @@ jobs:
     env:
       NPM_CONFIG_PROVENANCE: true
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       DIST_TAG: ${{ needs.plan.outputs.channel == 'nightly' && 'nightly' || 'latest' }}
       PRERELEASE: ${{ needs.plan.outputs.channel == 'nightly' }}
       TAG: ${{ needs.plan.outputs.tag }}
@@ -529,6 +542,7 @@ jobs:
     env:
       NPM_CONFIG_PROVENANCE: true
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       DIST_TAG: ${{ needs.plan.outputs.channel == 'nightly' && 'nightly' || 'latest' }}
       PRERELEASE: ${{ needs.plan.outputs.channel == 'nightly' }}
       TAG: ${{ needs.plan.outputs.tag }}

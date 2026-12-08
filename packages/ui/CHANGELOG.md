@@ -1,5 +1,17 @@
 # @pstdio/ui
 
+## 0.51.0
+
+_2026-12-08_
+
+### Patch Changes
+
+- 51a4e71: Show either the running command or thinking on the live activity line, display command counts with expandable results that omit commands already shown in their titles, and reveal timestamps and message actions on hover or keyboard focus. Show workspace activity while reading older messages and mark new arrivals in the transcript.
+- 51a4e71: Show whether the agent is thinking, running tools, or responding. Give Codex tool activity readable labels and icons, and display native collaboration events in live and restored conversations.
+- 7929c2b: Resize data table columns from their dividers, reorder them by dragging headers, and select the active sort again to clear it.
+- 8528434: Use upstream editor and menu fixes and keep focused Canvas controls in view while overlays open.
+- 15526bb: Restore document focus after command navigation and keep context menus usable after closing a dialog.
+
 ## 0.50.1
 
 _2026-12-03_

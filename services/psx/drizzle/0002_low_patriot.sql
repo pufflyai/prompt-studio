@@ -1,0 +1,1 @@
+ALTER TABLE "extension_releases" ADD COLUMN "preview_sha256" text;

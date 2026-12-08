@@ -4,6 +4,7 @@ import { workbenchExtensionMetadataSchema } from "pstdio-api-contracts";
 import { ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppBindings, AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps, ExtensionWebviewMetadataDeps } from "../deps";
+import { runtimeStaleDiagnostic } from "../project-extension-runtime-snapshot";
 import { assembleWorkbenchMetadata } from "../workbench-metadata-assembly";
 
 const errorSchema = z.object({ error: z.string() });
@@ -37,7 +38,9 @@ export const getProjectExtensionUiHandler = (
       // The catalog describes all contributions. A webview's signed asset requests
       // prepare its output when that view opens, independently of native pages.
       const snapshot = await deps.extensionRuntimeCatalog.get(projectId);
-      return c.json(await assembleWorkbenchMetadata(deps, projectId, snapshot.runtime, snapshot.enabledSources), 200);
+      const metadata = await assembleWorkbenchMetadata(deps, projectId, snapshot.runtime, snapshot.enabledSources);
+      const stale = runtimeStaleDiagnostic(snapshot);
+      return c.json(stale ? { ...metadata, diagnostics: [...metadata.diagnostics, stale] } : metadata, 200);
     } catch (error) {
       if (error instanceof ProjectNotFoundError) return c.json({ error: error.message }, 404);
       throw error;

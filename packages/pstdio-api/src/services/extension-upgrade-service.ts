@@ -17,7 +17,6 @@ import { compatibilityError } from "../features/extensions/project-extension-ins
 import { expectedSourceCommit } from "../features/extensions/release-source-commit";
 import { isVerifiedSignedCatalog } from "../features/extensions/signed-catalog-cache";
 import type { BundledReleaseTarget, RegistryReleaseTarget } from "../features/extensions/warm-extension-release";
-import { createExtensionMarketplacePreview } from "./extension-marketplace-preview";
 import type { createExtensionService } from "./extension-service";
 import { createExtensionSourceInstaller } from "./extension-source-installer";
 import { parseExtensionSourceRef, resolveExtensionReleaseCommit } from "./extension-source-ref";
@@ -245,21 +244,6 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     if (registry.matches(source)) return registry.canUpgrade(source);
     return canUpgradeCatalogSource(source, selected, entry);
   };
-  const requireCatalogEntry = async (installName: string) => {
-    const entry = await catalogEntry(installName);
-    if (!entry) throw new ExtensionUpgradeUnavailableError(`No catalog entry for extension: ${installName}`);
-    catalogReleaseRef(entry);
-    return entry;
-  };
-
-  const prepareMarketplaceExtensionSource = createExtensionMarketplacePreview({
-    deps,
-    install,
-    registry,
-    requireCatalogEntry,
-    releaseRefFor: catalogReleaseRef,
-  });
-
   const installSource = createExtensionSourceInstaller({
     deps,
     install,
@@ -357,7 +341,6 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     getCatalog: catalog,
     enabled: true,
     installSource,
-    prepareMarketplaceExtensionSource,
     releaseRef: deps.release?.ref,
     registry: deps.release?.source === "registry" ? deps.release.ref.slice(4) : undefined,
     upgrade,

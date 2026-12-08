@@ -1,5 +1,35 @@
 # pstdio
 
+## 0.51.0
+
+_2026-12-08_
+
+### Minor Changes
+
+- 3aec455: Open projects and workbench tabs in separate desktop windows.
+- fc6277e: Remove Cloud folder copies, `.pstignore` and the `pst projects folder` commands. Cloud syncs project data and `.pstdio` files only, and leaves `node_modules`, `.git`, `.DS_Store` and `Thumbs.db` on each device. Opening a Cloud project on another computer now clones its git remote or starts an empty folder, which also works on Windows. If you relied on a folder copy, restore it with your current version before you update: this version can no longer read it and deletes its local cache. The SDK folder copy methods are deprecated and always reject.
+
+### Patch Changes
+
+- 2b4e41d: Keep loading board tickets after Archive all cannot be confirmed. A failed read after the archive no longer stops the board from loading the rest of its tickets until the window is reloaded.
+- 51a4e71: Show either the running command or thinking on the live activity line, display command counts with expandable results that omit commands already shown in their titles, and reveal timestamps and message actions on hover or keyboard focus. Show workspace activity while reading older messages and mark new arrivals in the transcript.
+- ea98695: Browse available extension contributions from published preview data without running the extension.
+- 6dfe4c4: Turn on Cloud sync for a project with a very large extension owner without freezing the app or losing the project. The first upload now reads records in short steps and no longer rewrites every record when Cloud accepts it, and a database statement that is too large fails on its own instead of hiding every project until restart.
+- 51a4e71: Show whether the agent is thinking, running tools, or responding. Give Codex tool activity readable labels and icons, and display native collaboration events in live and restored conversations.
+- 7929c2b: Resize data table columns from their dividers, reorder them by dragging headers, and select the active sort again to clear it.
+- dcb9205: Let conversation observers receive transcript and run updates across turns on the shared stream.
+- 8528434: Use upstream editor and menu fixes and keep focused Canvas controls in view while overlays open.
+- 15526bb: Restore document focus after command navigation and keep context menus usable after closing a dialog.
+- 0517964: Delete the data that Cloud folder copies left behind. On each start, Prompt Studio empties the signed-in account's old folder copy catalog in every project on the relay, so relay cleanup can remove the encrypted folder files, including `.env` files and `.git`. It also deletes the local catalog records on this device.
+- 9f82cb0: Move Extension Lab from the built-in catalog to the Prompt Studio repository’s local extensions.
+- c2384ff: Allow retained extension webviews to finish loading in the background when navigating to another page.
+- 8d69674: Reveal local chat file links outside the project in the system file browser.
+- 46de84d: Keep the workbench responsive when sessions change by invalidating scoped queries without scanning the whole query cache.
+- 8ced7fe: Start Claude Code, Codex, OpenCode and other programs that extensions bundle on Windows, even when Prompt Studio or the extension lives in a deeply nested folder.
+- 7ff7345: Show each submitted Claude goal once when opening its conversation.
+- 85c2f5e: Verify release-managed Git extensions against the packaged source commit and support operator-signed remote catalogs.
+- 7bba403: Report the exact commit when merging a workspace and keep cleanup and merge hook failures separate. The workspace provider removes verified merged checkouts without forcing deletion.
+
 ## 0.50.1
 
 _2026-12-03_

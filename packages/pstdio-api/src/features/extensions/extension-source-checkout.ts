@@ -5,7 +5,7 @@ import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { isPreparationHost } from "pstdio-extensions";
 import { createRegistryClient } from "pstdio-extensions/distribution";
 import { requireGitExecutable } from "pstdio-wt";
-import { prepareBundledExtensionSource } from "./bundled-extension-source";
+import { prepareBundledExtensionSource, readBundledExtensionSources } from "./bundled-extension-source";
 import {
   findExtensionCatalogEntry,
   type GitExtensionOrigin,
@@ -116,10 +116,21 @@ export const prepareNamedSource = async (
   explicitRef?: string,
   signal?: AbortSignal,
   hostReleaseRef?: string,
+  preferBundled = false,
 ) => {
   const entry = await findExtensionCatalogEntry(name);
   if (!entry) throw new Error(`No catalog entry for extension: ${name}`);
   if (!explicitRef && hostReleaseRef?.startsWith("psx:") && entry.origin.ref === "{hostRelease}" && entry.extensionId) {
+    if (preferBundled) {
+      const bundled = await readBundledExtensionSources();
+      if (bundled) {
+        const source = await prepareBundledExtensionSource(entry.origin, tempDir, bundled.ref, {
+          signal,
+          expected: expectedSourceCommit(entry.origin),
+        });
+        if (source) return toPreparedBundledSource(source, entry.origin, bundled.ref);
+      }
+    }
     const registry = createRegistryClient(hostReleaseRef.slice(4));
     const release = await registry.latest(entry.extensionId, EXTENSION_API_VERSION, signal);
     return registry.prepare(release, join(tempDir, "extension-source"), signal);
@@ -175,6 +186,7 @@ export const prepareReleaseExtensionSource = async (
 type SharedCheckoutOptions = {
   leaseId?: string;
   hostReleaseRef?: string;
+  preferBundled?: boolean;
   ref?: string;
   runCommand?: (command: string, args: string[], opts: CommandOptions) => Promise<CommandResult>;
   signal?: AbortSignal;
@@ -241,7 +253,14 @@ export const createSharedNamedSourceCheckout = async (
       prepareNamedSource: (name: string, _tempDir: string, ref?: string, signal?: AbortSignal) => {
         let source = prepared.get(name);
         if (!source) {
-          source = prepareNamedSource(name, join(tempDir, name), ref, signal, options.hostReleaseRef);
+          source = prepareNamedSource(
+            name,
+            join(tempDir, name),
+            ref,
+            signal,
+            options.hostReleaseRef,
+            options.preferBundled,
+          );
           prepared.set(name, source);
         }
         return source;
