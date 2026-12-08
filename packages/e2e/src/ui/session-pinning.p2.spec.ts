@@ -29,9 +29,14 @@ test("dragging into Pinned saves sessions across reloads", async ({ page, reques
     const targetRow = nav
       .locator('[data-tree-list-row="node"]')
       .filter({ has: page.getByRole("option", { name: target, exact: true }) });
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    const sourcePoint = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+    const targetPoint = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
+    await page.mouse.move(sourcePoint.x, sourcePoint.y);
     await page.mouse.down();
-    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+    await page.mouse.move(sourcePoint.x, sourcePoint.y + 8, { steps: 4 });
+    await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 12 });
+    // Native dragover may need a second pointer move over the drop target.
+    await page.mouse.move(targetPoint.x, targetPoint.y);
     await expect(targetRow.locator("[data-tree-list-drop-indicator]")).toBeVisible();
     const [response] = await Promise.all([
       page.waitForResponse("**/pstdio.session-browser.view.list.tree.onMove/execute"),
