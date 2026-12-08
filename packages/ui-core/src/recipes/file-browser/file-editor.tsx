@@ -15,10 +15,11 @@ interface FileEditorProps {
   selected: string;
   onSelect: (path: string) => void;
   onEdit: (path: string, text: string) => void;
+  onMove?: (path: string, destination: string) => void;
   theme: MonacoThemeData;
 }
 
-export const FileEditor = ({ files, selected, onSelect, onEdit, theme }: FileEditorProps) => {
+export const FileEditor = ({ files, selected, onSelect, onEdit, onMove, theme }: FileEditorProps) => {
   const [query, setQuery] = useState("");
   const available = files.filter(({ text }) => text !== undefined);
   const file = available.find(({ path }) => path === selected);
@@ -36,6 +37,7 @@ export const FileEditor = ({ files, selected, onSelect, onEdit, theme }: FileEdi
           onQueryChange={setQuery}
           selected={selected}
           onSelect={onSelect}
+          onMove={onMove}
         />
       }
     >
@@ -61,7 +63,7 @@ export const FileEditor = ({ files, selected, onSelect, onEdit, theme }: FileEdi
             />
           </WorkbenchToolbar>
           <CodeEditor
-            key={file.path}
+            key={file.id ?? file.path}
             label={`Edit ${file.path}`}
             language={file.language ?? "plaintext"}
             value={file.text}

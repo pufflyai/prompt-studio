@@ -16,6 +16,7 @@ import { EmptyState } from "../../components/feedback";
 import { SearchField } from "../../components/search-field";
 
 import { WorkbenchScroll, WorkbenchToolbar } from "../workbench/surfaces";
+import { MovableFileTree } from "./movable-file-tree";
 
 const columns = css({
   minInlineSize: 0,
@@ -87,6 +88,7 @@ interface FileBrowserTreeProps {
   onQueryChange: (value: string) => void;
   selected: string | null;
   onSelect: (path: string) => void;
+  onMove?: (path: string, destination: string) => void;
   flat?: boolean;
   fileStatus?: (path: string) => ReactNode;
 }
@@ -96,13 +98,18 @@ const folders = (items: readonly TreeItemData[]): string[] =>
   items.flatMap((item) => (item.children ? [item.value, ...folders(item.children)] : []));
 
 export const FileBrowserTree = (props: FileBrowserTreeProps) => {
-  const { paths, label, searchLabel, query, onQueryChange, selected, onSelect, flat, fileStatus } = props;
+  const { paths, label, searchLabel, query, onQueryChange, selected, onSelect, onMove, flat, fileStatus } = props;
   const [expanded, setExpanded] = useState<string[]>(() => folders(treeFromPaths(paths)));
   const [searchExpansion, setSearchExpansion] = useState<{ query: string; folders: string[] }>();
   const normalizedQuery = query.trim().toLowerCase();
   const matches = paths.filter((path) => path.toLowerCase().includes(normalizedQuery));
   const items = flat ? matches.map((path) => ({ value: path, label: fileName(path) })) : treeFromPaths(matches);
   const matchingFolders = searchExpansion?.query === normalizedQuery ? searchExpansion.folders : folders(items);
+  const visibleFolders = normalizedQuery ? matchingFolders : expanded;
+  const changeExpansion = (next: string[]) => {
+    if (normalizedQuery) setSearchExpansion({ query: normalizedQuery, folders: next });
+    else setExpanded(next);
+  };
   const render = (node: TreeItemData) => (
     <TreeItem key={node.value} value={node.value} label={node.label} aria-label={node.label}>
       <TreeItemLabel>
@@ -137,25 +144,35 @@ export const FileBrowserTree = (props: FileBrowserTreeProps) => {
         />
       </WorkbenchToolbar>
       <WorkbenchScroll label={label}>
-        {items.length > 0 ? (
+        {onMove && !flat && items.length > 0 && (
+          <MovableFileTree
+            paths={paths}
+            items={items}
+            label={label}
+            selected={selected}
+            expanded={visibleFolders}
+            onExpandedChange={changeExpansion}
+            onSelect={onSelect}
+            onMove={onMove}
+          />
+        )}
+        {(!onMove || flat) && items.length > 0 && (
           <Tree
             aria-label={label}
             className="pstdio-tree"
             data-flat
             items={items}
             value={selected}
-            expanded={normalizedQuery ? matchingFolders : expanded}
-            onExpandedChange={(next) => {
-              if (normalizedQuery) setSearchExpansion({ query: normalizedQuery, folders: next });
-              else setExpanded(next);
-            }}
+            expanded={visibleFolders}
+            onExpandedChange={changeExpansion}
             onValueChange={(path) => {
               if (path && matches.includes(path)) onSelect(path);
             }}
           >
             {items.map(render)}
           </Tree>
-        ) : (
+        )}
+        {items.length === 0 && (
           <EmptyState>{query.trim() ? "No matching files" : `No ${label.toLowerCase()}`}</EmptyState>
         )}
       </WorkbenchScroll>

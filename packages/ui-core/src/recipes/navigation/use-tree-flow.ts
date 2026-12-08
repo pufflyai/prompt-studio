@@ -4,7 +4,17 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useR
 const itemSelector = "[data-navigation-item]";
 const rowFor = (item: HTMLElement) => item.querySelector<HTMLElement>(':scope > [data-slot="tree-label"]') ?? item;
 const keyOf = (item: HTMLElement) => item.dataset.navigationItem ?? "";
-const shift = (item: HTMLElement) => Number.parseFloat(getComputedStyle(item).translate.split(" ")[1]) || 0;
+const shift = (item: HTMLElement, axis: "x" | "y") =>
+  Number.parseFloat(getComputedStyle(item).translate.split(" ")[axis === "x" ? 0 : 1]) || 0;
+
+const direction = (element: HTMLElement, axis: "x" | "y") =>
+  axis === "x" && getComputedStyle(element).direction === "rtl" ? -1 : 1;
+
+const rowMiddle = (item: HTMLElement, axis: "x" | "y") => {
+  const bounds = rowFor(item).getBoundingClientRect();
+  const length = axis === "x" ? bounds.width : bounds.height;
+  return bounds[axis] - shift(item, axis) + length / 2;
+};
 
 const moveTo = (order: readonly string[], key: string, index: number) => {
   if (index < 0 || index >= order.length || order.indexOf(key) === index) return order;
@@ -18,22 +28,29 @@ interface Draft {
   order: readonly string[];
 }
 
-export interface TreeFlowOptions {
-  onReorder?: (order: readonly string[]) => void;
-  /** Resolve a destination from current geometry. Only the returned callback may change the tree. */
-  resolveDropItem?: (value: string, point: { x: number; y: number }) => (() => void) | undefined;
+interface TreeDrop {
+  target: HTMLElement;
+  placement: "before" | "after" | "inside" | "end";
+  commit: () => void;
 }
 
-export const useTreeFlow = (
+export interface TreeFlowOptions {
+  onReorder?: (order: readonly string[]) => void;
+  axis?: "x" | "y";
+  /** Resolve the target from current geometry. Only commit may change the tree. */
+  resolveDropItem?: (value: string, point: { x: number; y: number }) => TreeDrop | undefined;
+}
+
+export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
   items: readonly string[],
   label: (id: string) => string,
   enabled: boolean,
-  { onReorder, resolveDropItem }: TreeFlowOptions = {},
+  { onReorder, resolveDropItem, axis = "y" }: TreeFlowOptions = {},
 ) => {
   const [saved, setSaved] = useState(items);
   const [draft, setDraft] = useState<Draft>();
   const [announcement, announce] = useState("");
-  const list = useRef<HTMLDivElement>(null);
+  const list = useRef<Host>(null);
   const stop = useRef<() => void>(null);
   const restoreFocus = useRef<HTMLElement>(null);
   const snapshot = useRef<Map<HTMLElement, number>>(null);
@@ -67,9 +84,12 @@ export const useTreeFlow = (
       animations.current.get(item)?.cancel();
       animations.current.delete(item);
       if (!item.isConnected) continue;
-      const delta = top - item.getBoundingClientRect().top;
+      const delta = top - item.getBoundingClientRect()[axis];
       if (Math.abs(delta) < 1) continue;
-      const animation = item.animate([{ translate: `0 ${delta}px` }, { translate: "0 0" }], { duration, easing });
+      const animation = item.animate(
+        [{ translate: axis === "x" ? `${delta}px 0` : `0 ${delta}px` }, { translate: "0 0" }],
+        { duration, easing },
+      );
       animations.current.set(item, animation);
       animation.onfinish = () => {
         if (animations.current.get(item) === animation) animations.current.delete(item);
@@ -79,7 +99,7 @@ export const useTreeFlow = (
 
   const remember = (nodes: readonly HTMLElement[], dragged?: string) => {
     snapshot.current = new Map(
-      nodes.filter((item) => keyOf(item) !== dragged).map((item) => [item, item.getBoundingClientRect().top]),
+      nodes.filter((item) => keyOf(item) !== dragged).map((item) => [item, item.getBoundingClientRect()[axis]]),
     );
     const focus = list.current?.ownerDocument.activeElement;
     if (focus instanceof HTMLElement && list.current?.contains(focus)) restoreFocus.current = focus;
@@ -102,11 +122,13 @@ export const useTreeFlow = (
       "data-navigation-item": key,
       "data-navigation-dragging": draft?.key === key || undefined,
       onKeyDownCapture: (event: KeyboardEvent<HTMLElement>) => {
-        if (!event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+        const [backward, forward] = axis === "x" ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
+        if (!event.altKey || (event.key !== backward && event.key !== forward)) return;
         if ((event.target as Element).closest(itemSelector) !== event.currentTarget || draft) return;
         event.preventDefault();
         event.stopPropagation();
-        const index = order.indexOf(key) + (event.key === "ArrowUp" ? -1 : 1);
+        const step = event.key === backward ? -1 : 1;
+        const index = order.indexOf(key) + direction(event.currentTarget, axis) * step;
         const next = moveTo(order, key, index);
         if (next === order || !list.current) return;
         remember(nodeList(list.current, order));
@@ -123,6 +145,14 @@ export const useTreeFlow = (
         const origin = { x: event.clientX, y: event.clientY };
         let next: readonly string[] = order;
         let preview: DragPreview | undefined;
+        let marker: TreeDrop | undefined;
+        const mark = (drop?: TreeDrop) => {
+          if (drop?.target !== marker?.target || drop?.placement !== marker?.placement) {
+            marker?.target.removeAttribute("data-navigation-drop");
+            if (drop) drop.target.dataset.navigationDrop = drop.placement;
+          }
+          marker = drop;
+        };
         const inside = (x: number, y: number) => {
           const bounds = host.getBoundingClientRect();
           return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
@@ -136,13 +166,15 @@ export const useTreeFlow = (
           },
           onMove: ({ x, y }) => {
             preview?.move(x, y);
-            if (!inside(x, y) || resolveDropItem?.(key, { x, y })) return;
+            const drop = resolveDropItem?.(key, { x, y });
+            mark(drop);
+            if (!inside(x, y) || drop) return;
+            const point = axis === "x" ? x : y;
+            const progression = direction(host, axis);
             const nodes = nodeList(host, order);
-            const index = nodes.filter((node) => {
-              if (keyOf(node) === key) return false;
-              const bounds = rowFor(node).getBoundingClientRect();
-              return y > bounds.top - shift(node) + bounds.height / 2;
-            }).length;
+            const index = nodes.filter(
+              (node) => keyOf(node) !== key && (point - rowMiddle(node, axis)) * progression > 0,
+            ).length;
             const reordered = moveTo(next, key, index);
             if (next === reordered) return;
             remember(nodes, key);
@@ -154,7 +186,8 @@ export const useTreeFlow = (
             if (!preview) return;
             preview.remove();
             const drop = canceled ? undefined : resolveDropItem?.(key, { x: pointer.clientX, y: pointer.clientY });
-            drop?.();
+            mark();
+            drop?.commit();
             if (next !== order) {
               if (!drop && !canceled && inside(pointer.clientX, pointer.clientY)) commit(next, key);
               else remember(nodeList(host, order), key);
@@ -165,6 +198,7 @@ export const useTreeFlow = (
         stop.current = () => {
           release();
           preview?.remove();
+          mark();
         };
       },
     };

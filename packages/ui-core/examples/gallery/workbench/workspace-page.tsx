@@ -22,6 +22,7 @@ interface WorkspacePageProps extends PageHistory {
   selectedChange: string;
   onSelectChange: (path: string) => void;
   onEditFile: (path: string, text: string) => void;
+  onMoveFile: (path: string, destination: string) => void;
   editorTheme: MonacoThemeData;
 }
 
@@ -39,10 +40,18 @@ export const WorkspacePage = (props: WorkspacePageProps) => {
     selectedChange,
     onSelectChange,
     onEditFile,
+    onMoveFile,
     editorTheme,
   } = props;
   const explorer = (
-    <FileEditor files={files} selected={selectedFile} onSelect={onSelectFile} onEdit={onEditFile} theme={editorTheme} />
+    <FileEditor
+      files={files}
+      selected={selectedFile}
+      onSelect={onSelectFile}
+      onEdit={onEditFile}
+      onMove={onMoveFile}
+      theme={editorTheme}
+    />
   );
 
   return (

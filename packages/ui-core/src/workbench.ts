@@ -18,6 +18,7 @@ export { WorkbenchNavigation } from "./recipes/workbench/navigation";
 export { Panel, type PanelProps } from "./recipes/workbench/panel";
 export { WorkbenchSettingsDialog } from "./recipes/workbench/settings-dialog";
 export { useStackedWorkbench, WorkbenchSectionSplit } from "./recipes/workbench/split";
+export { type StatusWidgetEntry, StatusWidgetStrip } from "./recipes/workbench/status-widget-strip";
 export {
   type PageHistory,
   ToolbarSpacer,

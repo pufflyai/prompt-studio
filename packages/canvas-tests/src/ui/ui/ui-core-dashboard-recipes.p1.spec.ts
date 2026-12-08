@@ -168,6 +168,13 @@ test("the chat outline jumps back to an older prompt from the keyboard", async (
   const first = outline.getByRole("option", { name: "What is changing in the dashboard?" });
   const last = outline.getByRole("option", { name: "What should I check next?" });
   await expect(last).toHaveAttribute("aria-current", "location");
+  const readingArea = frame.getByLabel("Conversation messages");
+  const rail = (await outline.boundingBox())!;
+  const reading = (await readingArea.boundingBox())!;
+  await expect.poll(async () => (await last.boundingBox())!.y).toBeGreaterThan(reading.y + reading.height / 3);
+  expect(rail.x).toBeLessThan(reading.x + reading.width / 3);
+  await last.hover();
+  await expect(frame.getByRole("tooltip")).toContainText("Compare the dark and light themes");
   await outline.press("Home");
   await outline.press("Enter");
   await expect(first).toHaveAttribute("aria-current", "location");

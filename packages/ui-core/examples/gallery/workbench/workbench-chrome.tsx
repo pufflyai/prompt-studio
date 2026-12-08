@@ -1,6 +1,7 @@
 import {
   Badge,
   BrowserModal,
+  Button,
   IconButtonTooltip,
   Menu,
   MenuContent,
@@ -9,9 +10,19 @@ import {
   MenuTrigger,
   NavigationTree,
 } from "@pstdio/ui-core/components";
-import { ToolbarSpacer, WorkbenchStatusBar } from "@pstdio/ui-core/workbench";
-import { FileText, ListTree, MessageSquare, Monitor, Plus, Terminal } from "lucide-react";
-import type { ReactElement, Ref } from "react";
+import { StatusWidgetStrip, ToolbarSpacer, WorkbenchStatusBar } from "@pstdio/ui-core/workbench";
+import {
+  CircleCheck,
+  FileText,
+  GitBranch,
+  ListTree,
+  MessageSquare,
+  Monitor,
+  Plus,
+  Terminal,
+  WifiOff,
+} from "lucide-react";
+import { type ReactElement, type Ref, useState } from "react";
 import { usePaneIcons } from "./use-pane-icons";
 import { type Pane, paneLabels, panes, type Resource, type ResourceKind } from "./workbench-model";
 
@@ -169,10 +180,46 @@ export const ResourceTree = ({
   );
 };
 
-export const WorkbenchStatus = () => (
-  <WorkbenchStatusBar>
-    <ToolbarSpacer />
-    <Monitor aria-hidden="true" />
-    <span>Local</span>
-  </WorkbenchStatusBar>
-);
+export const WorkbenchStatus = () => {
+  const [connected, setConnected] = useState(true);
+  return (
+    <WorkbenchStatusBar>
+      <ToolbarSpacer />
+      <StatusWidgetStrip
+        widgets={[
+          {
+            id: "branch",
+            label: "Branch",
+            value: "main",
+            icon: GitBranch,
+            tone: "info",
+            description: "Current preview branch.",
+          },
+          {
+            id: "checks",
+            label: "Checks",
+            value: "3 passed",
+            icon: CircleCheck,
+            tone: "success",
+            description: "Package build, Canvas previews, and browser validation passed.",
+          },
+          {
+            id: "connection",
+            label: "Workspace",
+            value: connected ? "Local" : "Offline",
+            icon: connected ? Monitor : WifiOff,
+            tone: connected ? "success" : "warning",
+            description: connected
+              ? "The preview is using the local workspace."
+              : "The preview workspace is disconnected.",
+            children: (
+              <Button onClick={() => setConnected((current) => !current)}>
+                {connected ? "Disconnect preview" : "Reconnect preview"}
+              </Button>
+            ),
+          },
+        ]}
+      />
+    </WorkbenchStatusBar>
+  );
+};

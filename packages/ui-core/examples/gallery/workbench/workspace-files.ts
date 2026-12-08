@@ -28,17 +28,28 @@ export const useWorkspaceFiles = (
   onEditResource: (id: string, text: string) => void,
 ) => {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [locations, setLocations] = useState<Record<string, string>>({});
+  const currentPath = (path: string) => locations[path] ?? path;
+  const fixtureFor = (path: string) => files.find((file) => currentPath(file.path) === path);
   return {
     entries: files.map(({ path, baseline, resourceId, text }) => ({
-      path,
+      id: path,
+      path: currentPath(path),
       language: path.endsWith(".ts") ? "typescript" : "markdown",
       baseline,
       text: resourceId ? resources.find(({ id }) => id === resourceId)?.text : (drafts[path] ?? text),
     })),
     onEdit: (path: string, text: string) => {
-      const fixture = files.find((file) => file.path === path);
-      if (fixture?.resourceId) onEditResource(fixture.resourceId, text);
-      else setDrafts((current) => ({ ...current, [path]: text }));
+      const fixture = fixtureFor(path);
+      if (!fixture) return;
+      if (fixture.resourceId) onEditResource(fixture.resourceId, text);
+      else setDrafts((current) => ({ ...current, [fixture.path]: text }));
+    },
+    onMove: (path: string, destination: string) => {
+      const fixture = fixtureFor(path);
+      if (!fixture || fixtureFor(destination)) return false;
+      setLocations((current) => ({ ...current, [fixture.path]: destination }));
+      return true;
     },
   };
 };

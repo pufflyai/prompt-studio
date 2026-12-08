@@ -45,8 +45,21 @@ test("project pages can be grouped and moved between all navigation sections", a
       tree?.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {})) ?? [],
     );
   });
+  await expect(group).toHaveAttribute("data-navigation-drop", "inside");
   await page.mouse.up();
   await expect(group.getByRole("treeitem", { name: "Files", exact: true })).toBeVisible();
+
+  const inGroup = group.getByRole("treeitem", { name: "Files", exact: true });
+  const groupedRow = (await inGroup.locator('[data-slot="tree-label"]').boundingBox())!;
+  const sessionRow = (await sessions.locator('[data-slot="tree-label"]').boundingBox())!;
+  await page.mouse.move(groupedRow.x + groupedRow.width / 2, groupedRow.y + groupedRow.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(sessionRow.x + sessionRow.width / 2, sessionRow.y + 3, { steps: 10 });
+  await expect(sessions).toHaveAttribute("data-navigation-drop", "before");
+  await expect.poll(async () => (await sessions.boundingBox())!.height).toBeGreaterThan(sessionRow.height);
+  await page.mouse.up();
+  await expect(inGroup).toHaveCount(0);
+  await expect(projectPages.getByRole("treeitem", { name: "Files", exact: true })).toBeVisible();
 
   const home = frame.getByRole("treeitem", { name: "Home", exact: true });
   const start = (await home.boundingBox())!;
@@ -122,4 +135,68 @@ test("Prompt Dark and Prompt Light apply the secondary panel surface and share t
     );
     await browser.getByRole("combobox").press("Escape");
   }
+});
+
+test("the navigation search uses the same row geometry as a project destination", async ({ page }) => {
+  const frame = await openCanvasPreview(page, workbench);
+  const nav = frame.getByRole("navigation", { name: "Project navigation" });
+  const search = nav.getByRole("button", { name: "Search", exact: true });
+  const home = nav.getByRole("treeitem", { name: "Home", exact: true }).locator('[data-slot="tree-label"]');
+  for (const property of ["height", "font-size", "padding-inline-start", "padding-inline-end"]) {
+    await expect(search).toHaveCSS(
+      property,
+      await home.evaluate((node, property) => getComputedStyle(node).getPropertyValue(property), property),
+    );
+  }
+});
+
+test("Files can be moved into a folder with the pointer and back with a keyboard menu", async ({ page }) => {
+  const frame = await openCanvasPreview(page, workbench);
+  await frame.getByRole("treeitem", { name: "Files", exact: true }).click();
+  const tree = frame.getByRole("tree", { name: "Files", exact: true });
+  const file = tree.getByRole("treeitem", { name: "README.md", exact: true });
+  await file.click();
+  const src = tree.getByRole("treeitem", { name: "src", exact: true });
+  const label = (await src.locator(':scope > [data-slot="tree-label"]').boundingBox())!;
+  const row = (await file.locator('[data-slot="tree-label"]').boundingBox())!;
+  await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(label.x + label.width / 2, label.y + label.height / 2, { steps: 10 });
+  await expect(src).toHaveAttribute("data-navigation-drop", "inside");
+  await page.mouse.up();
+  await expect(src.getByRole("treeitem", { name: "README.md", exact: true })).toBeFocused();
+  await expect(frame.getByRole("textbox", { name: "Edit src/README.md", exact: true })).toBeVisible();
+  await file.press("Shift+F10");
+  await frame.getByRole("menuitem", { name: "Move to Files root" }).click();
+  await expect(file).toBeFocused();
+  await expect(src.getByRole("treeitem", { name: "README.md", exact: true })).toHaveCount(0);
+  await expect(frame.getByRole("textbox", { name: "Edit README.md", exact: true })).toBeVisible();
+});
+
+test("Workbench status widgets open popovers and reorder by pointer and keyboard", async ({ page }) => {
+  const frame = await openCanvasPreview(page, workbench);
+  const widgets = frame.getByRole("group", { name: "Status widgets" });
+  const buttons = widgets.getByRole("button");
+  const branch = widgets.getByRole("button", { name: "Branch: main" });
+  const workspace = widgets.getByRole("button", { name: "Workspace: Local" });
+  await expect(buttons.first()).toHaveAccessibleName("Branch: main");
+  await workspace.click();
+  await frame.getByRole("button", { name: "Disconnect preview" }).click();
+  const offline = widgets.getByRole("button", { name: "Workspace: Offline" });
+  await expect(offline).toBeVisible();
+  await frame.getByRole("button", { name: "Close", exact: true }).click();
+  await offline.press("Alt+ArrowLeft");
+  await expect(offline).toBeFocused();
+  await expect(buttons.nth(1)).toHaveAccessibleName("Workspace: Offline");
+  await widgets.evaluate(async (element) => {
+    await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {})));
+  });
+  const source = (await offline.boundingBox())!;
+  const end = (await branch.boundingBox())!;
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 3, end.y + end.height / 2, { steps: 10 });
+  await expect(buttons.first()).toHaveAccessibleName("Workspace: Offline");
+  await page.mouse.up();
+  await expect(buttons.first()).toHaveAccessibleName("Workspace: Offline");
 });

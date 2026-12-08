@@ -11,7 +11,8 @@ test("long conversations keep mounted messages bounded while reading and sending
   expect(await rows.count()).toBeLessThan(40);
   const outline = frame.getByRole("listbox", { name: "Conversation outline" });
   await expect(outline).toBeVisible();
-  expect(await outline.getByRole("option").count()).toBeLessThan(40);
+  const bound = await outline.evaluate((node) => Math.ceil(node.clientHeight / 4) + 8);
+  await expect.poll(() => outline.getByRole("option").count()).toBeLessThanOrEqual(bound);
   await messages.evaluate((element) => {
     element.scrollTop = 0;
   });

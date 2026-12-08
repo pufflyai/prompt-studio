@@ -50,7 +50,8 @@ const navigationTarget = (x: number, y: number) => {
   const target = hit?.closest<HTMLElement>("[data-navigation-value]");
   const label = target?.querySelector(':scope > [data-slot="tree-label"]')?.getBoundingClientRect();
   const relative = label ? (y - label.top) / label.height : 1;
-  return { band, anchor: target?.dataset.navigationValue, relative };
+  const row = target ?? targetSection?.querySelector<HTMLElement>('[role="tree"]');
+  return row ? { band, anchor: target?.dataset.navigationValue, relative, row } : undefined;
 };
 
 export type ProjectSection = "home" | "resources" | "files" | "workspace" | "settings";
@@ -152,15 +153,21 @@ export const ProjectNavigation = (props: ProjectNavigationProps) => {
     const target = navigationTarget(x, y);
     const source = findPage(layout, key);
     if (!target || !source || target.anchor === key) return;
-    const { band, anchor, relative } = target;
+    const { band, anchor, relative, row } = target;
     const group = anchor && layout.groups[anchor];
     if (group && !layout.groups[key] && relative > 0.25 && relative < 0.75) {
-      return () => move(key, band, anchor);
+      return { target: row, placement: "inside" as const, commit: () => move(key, band, anchor) };
     }
     const parent = anchor ? findPage(layout, anchor)?.parent : undefined;
     if (source.section === band && source.parent === parent) return;
     if (parent && layout.groups[key]) return;
-    return () => move(key, band, parent, anchor, relative > 0.5);
+    const after = relative > 0.5;
+    const edge = after ? "after" : "before";
+    return {
+      target: row,
+      placement: anchor ? edge : "end",
+      commit: () => move(key, band, parent, anchor, after),
+    } as const;
   };
 
   const item = (key: string, band: NavigationSection): NavigationItem => {

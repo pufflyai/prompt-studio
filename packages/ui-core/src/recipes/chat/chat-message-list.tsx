@@ -9,7 +9,7 @@ import {
   ScrollAreaViewport,
 } from "@ui-sdk/react/scroll-area";
 import { type ComponentType, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChatOutline } from "./chat-outline";
+import { ChatOutline, type ChatOutlineEntry } from "./chat-outline";
 import { type ChatMessage, TranscriptItem } from "./chat-transcript";
 
 interface ChatMessageListProps {
@@ -38,12 +38,17 @@ export function ChatMessageList({
   const [activeTurn, setActiveTurn] = useState<number>();
   const entries = useMemo(() => {
     if (!outline) return [];
-    return messages.flatMap((message, index) => {
-      if (message.kind !== "user") return [];
-      const prompt = message.text.trim().replace(/\s+/g, " ");
-      const label = prompt.length > 100 ? `${prompt.slice(0, 100)}…` : prompt;
-      return [{ id: index, label: label || `Message ${index + 1}` }];
-    });
+    const turns: (ChatOutlineEntry & { id: number })[] = [];
+    for (const [index, message] of messages.entries()) {
+      if (message.kind === "user") {
+        const label = message.text.trim() || message.files?.[0]?.split("/").at(-1) || "Message";
+        turns.push({ id: index, label: label.slice(0, 240) });
+      } else if (message.kind === "assistant") {
+        const turn = turns.at(-1);
+        if (turn && !turn.reply) turn.reply = message.text.trim().slice(0, 240);
+      }
+    }
+    return turns;
   }, [messages, outline]);
   // The transcript is append-only. A pending row becomes the next assistant message at the same index.
   const count = messages.length + Number(pending);
@@ -90,10 +95,15 @@ export function ChatMessageList({
         css={{
           display: "grid",
           minBlockSize: 0,
-          gridTemplateColumns: "minmax(0, 1fr)",
+          minInlineSize: 0,
+          position: "relative",
           "@container (min-width: 22rem)": {
-            "&:has([data-chat-outline])": { gridTemplateColumns: "minmax(0, 1fr) auto" },
             "& [data-chat-outline]": { display: "block" },
+          },
+          "@container (22rem <= width < 52rem)": {
+            '&:has([data-chat-outline]) [data-slot="scroll-area-content"]': {
+              paddingInlineStart: "calc(var(--pstdio-space-xs) * 8)",
+            },
           },
         }}
       >
@@ -179,7 +189,18 @@ export function ChatMessageList({
           </span>
         </ScrollArea>
         {entries.length > 1 && (
-          <div data-chat-outline="" css={{ display: "none", paddingBlock: "var(--pstdio-space-md)", minBlockSize: 0 }}>
+          <div
+            data-chat-outline=""
+            css={{
+              display: "none",
+              position: "absolute",
+              zIndex: 2,
+              insetBlock: 0,
+              insetInlineStart: "var(--pstdio-space-xs)",
+              inlineSize: "calc(var(--pstdio-space-xs) * 9)",
+              pointerEvents: "none",
+            }}
+          >
             <ChatOutline
               entries={entries}
               active={activeTurn ?? entries.at(-1)?.id}

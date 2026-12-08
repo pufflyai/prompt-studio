@@ -74,6 +74,11 @@ export const WorkspaceMain = (props: WorkspaceMainProps) => {
           selectedChange={selectedChange}
           onSelectChange={setSelectedChange}
           onEditFile={files.onEdit}
+          onMoveFile={(path, destination) => {
+            if (!files.onMove(path, destination)) return;
+            if (selectedFile === path) setSelectedFile(destination);
+            if (selectedChange === path) setSelectedChange(destination);
+          }}
         />
       );
     case "resources":

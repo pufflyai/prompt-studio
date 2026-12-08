@@ -44,12 +44,26 @@ export interface StatusWidgetProps {
   description: string;
   tone: "info" | "success" | "warning";
   graph?: ReactNode;
+  keyShortcuts?: string;
   children?: ReactNode;
 }
 
-export const StatusWidget = ({ label, value, icon: Icon, description, tone, graph, children }: StatusWidgetProps) => (
+export const StatusWidget = ({
+  label,
+  value,
+  icon: Icon,
+  description,
+  tone,
+  graph,
+  children,
+  keyShortcuts,
+}: StatusWidgetProps) => (
   <Popover>
-    <PopoverTrigger css={[statusItem, widgetTrigger]} aria-label={`${label}: ${value}`}>
+    <PopoverTrigger
+      css={[statusItem, widgetTrigger]}
+      aria-label={`${label}: ${value}`}
+      aria-keyshortcuts={keyShortcuts}
+    >
       <Icon aria-hidden="true" css={{ color: `var(--pstdio-fg-${tone})` }} />
       {graph}
       <span>{value}</span>

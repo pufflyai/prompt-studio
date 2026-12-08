@@ -26,6 +26,13 @@ interface LevelProps {
 }
 
 const treeStyle = css({
+  '&[data-navigation-drop="end"]': { paddingBlockEnd: "var(--pstdio-tree-row-height)" },
+  '& [data-navigation-drop="inside"] > [data-slot="tree-label"]': {
+    backgroundColor: "var(--pstdio-surface-selected)",
+    boxShadow: "inset 0 0 0 var(--pstdio-focus-width) var(--pstdio-drop)",
+  },
+  '& [data-navigation-drop="before"]': { paddingBlockStart: "var(--pstdio-tree-row-height)" },
+  '& [data-navigation-drop="after"]': { paddingBlockEnd: "var(--pstdio-tree-row-height)" },
   "& [data-navigation-group-start]": { marginBlockStart: "var(--pstdio-space-lg)" },
   "& [data-navigation-value] > [data-slot=tree-label]": { cursor: "pointer" },
   "& [data-navigation-item] > [data-slot=tree-label]": { touchAction: "pan-y" },
@@ -41,6 +48,7 @@ const treeStyle = css({
       cursor: "grabbing",
     },
   "& [data-navigation-trailing]": { marginInlineStart: "auto" },
+  "& [data-navigation-label-text]": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
 });
 
 const TreeRows = ({
@@ -82,7 +90,7 @@ const TreeRows = ({
             </TreeItemIndicator>
           )}
           {icon}
-          {editing ? <TreeNameInput {...editing} /> : <span>{label}</span>}
+          {editing ? <TreeNameInput {...editing} /> : <span data-navigation-label-text="">{label}</span>}
           {trailing && <span data-navigation-trailing="">{trailing}</span>}
         </TreeItemLabel>
         {children && (
