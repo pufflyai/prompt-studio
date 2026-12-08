@@ -98,24 +98,27 @@ describe("Cloud status", () => {
       owningTeamName: "Studio",
       projectRelay: false,
       canManageProject: false,
-      canManageProjectAccess: true,
+      canReadTeamProjectAccess: true,
     });
     // The team list is missing while the manager is offline: progress stays visible and grants still apply.
     expect(cloudProjectAccount(owned, "project")).toMatchObject({ projectRelay: true, canManageProject: true });
     expect(cloudProjectAccount({ ...owned, teamProjects: {} }, "project")).toMatchObject({
       projectRelay: true,
       canManageProject: false,
-      canManageProjectAccess: false,
+      canReadTeamProjectAccess: false,
     });
     expect(cloudProjectAccount(account, "project")).toMatchObject({ projectRelay: true, canManageProject: true });
   });
 
-  test("an owner can manage project access while relay is disabled and they have no content grant", () => {
-    const team = { accountId: "team", name: "Studio", role: "owner" as const, features: { relay: false } };
+  test.each([
+    "owner",
+    "member",
+  ] as const)("a team %s can read project grants independently of the relay catalog", (role) => {
+    const team = { accountId: "team", name: "Studio", role, features: { relay: false } };
     const retained = { ...account, teamProjectOwners: { project: team.accountId }, teamAccounts: [team] };
     expect(cloudProjectAccount(retained, "project")).toMatchObject({
       canManageProject: false,
-      canManageProjectAccess: true,
+      canReadTeamProjectAccess: true,
     });
   });
 });

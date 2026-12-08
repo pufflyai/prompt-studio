@@ -145,27 +145,30 @@ test("members see managed policy read-only and retain project access and ownersh
   });
 });
 
-test("an owner can manage project access without relay or a content grant", async ({ page, request }) => {
-  const fixture = await teamSettingsFixture(page, request, { ownerUnassigned: true, teamRelay: false });
-  const cloud = page.frameLocator('iframe[title="Cloud"]');
-  const owner = cloud.getByRole("checkbox", { name: "Project access for Alex Morgan", exact: true });
-  const member = cloud.getByRole("checkbox", { name: "Project access for Riley Chen", exact: true });
-  await expect(owner).toBeVisible();
-  await expect(owner).not.toBeChecked();
-  await expect(member).toBeChecked();
-  await member.press("Space");
-  await cloud.getByRole("dialog").getByRole("button", { name: "Revoke access", exact: true }).click();
-  await expect(member).not.toBeChecked();
-  expect(fixture.writes).toEqual([
-    {
-      op: "setProjectAccess",
-      accountId: fixture.team.accountId,
-      workbenchId: fixture.projectId,
-      userId: "riley",
-      granted: false,
-    },
-  ]);
-});
+for (const role of ["owner", "member"] as const) {
+  test(`a team ${role} can manage project access while relay is disabled`, async ({ page, request }) => {
+    const ownerUnassigned = role === "owner";
+    const fixture = await teamSettingsFixture(page, request, { role, ownerUnassigned, teamRelay: false });
+    const cloud = page.frameLocator('iframe[title="Cloud"]');
+    const owner = cloud.getByRole("checkbox", { name: "Project access for Alex Morgan", exact: true });
+    const member = cloud.getByRole("checkbox", { name: "Project access for Riley Chen", exact: true });
+    await expect(owner).toBeChecked({ checked: !ownerUnassigned });
+    await expect(member).toBeChecked();
+    const otherMember = ownerUnassigned ? member : owner;
+    await otherMember.press("Space");
+    await cloud.getByRole("dialog").getByRole("button", { name: "Revoke access", exact: true }).click();
+    await expect(otherMember).not.toBeChecked();
+    expect(fixture.writes).toEqual([
+      {
+        op: "setProjectAccess",
+        accountId: fixture.team.accountId,
+        workbenchId: fixture.projectId,
+        userId: ownerUnassigned ? "riley" : "alex",
+        granted: false,
+      },
+    ]);
+  });
+}
 
 test("a lost invite acceptance response still selects the joined team", async ({ page, request }) => {
   const fixture = await teamSettingsFixture(page, request, {

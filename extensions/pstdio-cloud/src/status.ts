@@ -25,15 +25,14 @@ export const cloudProjectAccount = (account: AccountStatus | undefined, projectI
     : undefined;
   const owningTeam = account?.teamAccounts?.find((team) => team.accountId === owningTeamId);
   const projectRelay = owningTeam ? Boolean(owningTeam.features.relay) : account?.features?.relay;
-  const canManageProjectAccess =
-    owningTeam?.role === "owner" ||
-    Boolean(projectId && owningTeamId && account?.teamProjects?.[projectId] === owningTeamId);
+  const hasProjectGrant = Boolean(projectId && owningTeamId && account?.teamProjects?.[projectId] === owningTeamId);
   return {
     owningTeamId,
     owningTeamName: owningTeam?.name,
     projectRelay,
-    canManageProject: projectRelay && (!owningTeamId || canManageProjectAccess),
-    canManageProjectAccess,
+    canManageProject: projectRelay && (!owningTeamId || owningTeam?.role === "owner" || hasProjectGrant),
+    // The manager's project access list is authoritative even when Relay excludes the project.
+    canReadTeamProjectAccess: Boolean(owningTeam || hasProjectGrant),
   };
 };
 

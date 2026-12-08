@@ -40,6 +40,7 @@ export const teamSettingsFixture = async (
     role,
     features: { relay: options.teamRelay ?? true },
   };
+  const visibleInRelay = options.hasTeam !== false && !options.ownerUnassigned && team.features.relay;
   const account: AccountStatus = {
     login: {
       ...expected,
@@ -47,11 +48,11 @@ export const teamSettingsFixture = async (
       relayOrigin: "https://relay.example.test",
       email: `${expected.accountId}@example.test`,
     },
-    cloudProjects: options.hasTeam === false || options.ownerUnassigned ? [] : [projectId],
+    cloudProjects: visibleInRelay ? [projectId] : [],
     cloudProjectsLoaded: true,
     features: { relay: true },
     teamAccounts: options.hasTeam === false ? [] : [team],
-    teamProjects: options.hasTeam === false || options.ownerUnassigned ? {} : { [projectId]: team.accountId },
+    teamProjects: visibleInRelay ? { [projectId]: team.accountId } : {},
     teamProjectOwners: options.hasTeam === false ? {} : { [projectId]: team.accountId },
   };
   const members: TeamMember[] = [
@@ -72,7 +73,7 @@ export const teamSettingsFixture = async (
   let policy: TeamExtensionPolicy[] = options.required
     ? [{ extensionId: descriptor.extensionId, selectionId: descriptor.selectionId, required: descriptor }]
     : [];
-  let syncState = options.ownerUnassigned ? "local" : "synced";
+  let syncState = visibleInRelay ? "synced" : "local";
   let joined = false;
   let lostJoinResponses = options.lostJoinResponses ?? 1;
   const acceptInvite = (route: Route) => {

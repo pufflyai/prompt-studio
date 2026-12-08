@@ -116,7 +116,7 @@ const CloudProjectSettings = (props: {
   const [loadingName, setLoadingName] = useState(false);
   const [nameError, setNameError] = useState<string>();
   const { local, shown, syncing, error, clearError, sync, makeLocal } = useProjectSync(projectId, data, refresh);
-  const { account, canManageProject, canManageProjectAccess, owningTeamId, owningTeamName } = data;
+  const { account, canManageProject, canReadTeamProjectAccess, owningTeamId, owningTeamName } = data;
   const projectOwner = owningTeamId
     ? (owningTeamName ?? t("teams.teamProject", "Team project"))
     : t("teams.personal", "Personal");
@@ -170,7 +170,7 @@ const CloudProjectSettings = (props: {
                 </Button>
               </>
             )}
-            {canManageProjectAccess && owningTeamId && account.login && (
+            {canReadTeamProjectAccess && owningTeamId && account.login && (
               <TeamProjectSharing
                 key={JSON.stringify([projectId, owningTeamId, account.login.accountId])}
                 accountId={owningTeamId}

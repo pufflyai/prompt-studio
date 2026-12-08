@@ -120,7 +120,7 @@ const Popover = (props: { sync: ProjectSyncStatus; project?: CloudProjectState }
             owningTeamName: undefined,
             projectRelay: true,
             canManageProject: true,
-            canManageProjectAccess: false,
+            canReadTeamProjectAccess: false,
             sync,
             devices,
             project,

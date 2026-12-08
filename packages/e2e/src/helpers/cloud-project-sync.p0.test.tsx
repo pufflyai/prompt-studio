@@ -30,6 +30,7 @@ const cloudData = (sync: ProjectSyncStatus): CloudData => ({
   owningTeamName: undefined,
   projectRelay: true,
   canManageProject: true,
+  canReadTeamProjectAccess: false,
   sync,
   signingIn: false,
   devices: [],
