@@ -329,8 +329,11 @@ test("tabs take their new positions within a strip before release", async ({ pag
 
 test("resource breadcrumb actions move the live standalone page into Side", async ({ page }) => {
   const frame = await openCanvasPreview(page, workbench);
-  await frame.getByRole("treeitem", { name: "Notes", exact: true }).click();
-  await frame.getByRole("treeitem", { name: "Release notes", exact: true }).click();
+  const nav = frame.getByRole("navigation", { name: "Project navigation" });
+  await nav.getByRole("button", { name: "Search", exact: true }).click();
+  await frame.getByRole("option", { name: "Release notes", exact: true }).click();
+  await expect(nav.getByRole("tree", { name: "Workspace resources" })).toBeVisible();
+  await nav.getByRole("button", { name: "Back to project" }).click();
   const main = frame.getByRole("region", { name: "Main panel", exact: true });
   const path = main.getByRole("navigation", { name: "Page path" });
   await expect(path.locator('[aria-current="page"]')).toHaveText("Release notes", { useInnerText: true });

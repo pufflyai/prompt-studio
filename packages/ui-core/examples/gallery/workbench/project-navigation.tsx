@@ -56,6 +56,7 @@ const navigationTarget = (x: number, y: number) => {
 export type ProjectSection = "home" | "resources" | "files" | "workspace" | "settings";
 interface ProjectNavigationProps {
   section: ProjectSection;
+  standaloneResource: string | null;
   onHome: () => void;
   onChat: () => void;
   onFiles: () => void;
@@ -67,8 +68,16 @@ interface ProjectNavigationProps {
 }
 
 export const ProjectNavigation = (props: ProjectNavigationProps) => {
-  const { section, onHome, onChat, onFiles, onWorkspace, onSettings, onBrowse, onHelp, children } = props;
-  const [detailOpen, setDetailOpen] = useState(false);
+  const { section, standaloneResource, onHome, onChat, onFiles, onWorkspace, onSettings, onBrowse, onHelp, children } =
+    props;
+  const [navigation, setNavigation] = useState<{ resource: string | null; open?: boolean }>({
+    resource: standaloneResource,
+  });
+  if (navigation.resource !== standaloneResource) {
+    setNavigation({ resource: standaloneResource, open: navigation.open === true ? true : undefined });
+  }
+  const detailOpen = navigation.open ?? Boolean(standaloneResource);
+  const setDetailOpen = (open: boolean) => setNavigation({ resource: standaloneResource, open });
   const openPage = (open: () => void) => {
     setDetailOpen(false);
     open();

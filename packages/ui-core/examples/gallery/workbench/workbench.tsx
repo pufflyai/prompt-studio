@@ -232,6 +232,7 @@ export const WorkbenchExample = ({
             content: (
               <ProjectNavigation
                 section={section}
+                standaloneResource={section === "resources" && !layout.panes.main.tabs.length ? active : null}
                 onHome={() => open("home", "main")}
                 onChat={openReview}
                 onFiles={() => open("files", "main")}
