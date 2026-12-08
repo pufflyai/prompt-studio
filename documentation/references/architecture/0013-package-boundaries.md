@@ -161,8 +161,8 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 6. **Workbench**
    The private `pstdio-dashboard` Workbench module owns the core contracts, layout, renderers,
    persistence, and adapters for extension metadata. Dashboard modules import it through
-   `src/workbench/public/`. The boundary check rejects imports from `src/workbench/` into
-   the dashboard's `src/modules/`, `src/shared/`, and `src/lib/`. The Workbench model
+   `src/workbench/public/`. Dashboard-local imports from `src/workbench/` stay inside
+   that directory. The Workbench model
    depends on its own Workbench layer and uses plain TypeScript for implementation.
    The import check rejects `@pstdio/ui`, `@pstdio/ui-core`, `@chakra-ui/react`,
    `@pstdio/sdk/extensions/react`, `react`, and `react-dom`, including subpaths and

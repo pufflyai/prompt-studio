@@ -47,16 +47,20 @@ test("Workbench cannot depend on dashboard product modules, shared code, or libr
       'const load = () => import("@/lib/preferences");',
       'import "../../../src/lib/preferences";',
       'import "@/../src/shared/command-params";',
+      'import "../../workbench.tsx";',
+      'import "@/workbench";',
       'import "../model";',
     ].join("\n"),
   });
-  expect(errors).toHaveLength(5);
+  expect(errors).toHaveLength(7);
   for (const specifier of [
     "@/modules/sessions",
     "../../shared/command-params",
     "@/lib/preferences",
     "../../../src/lib/preferences",
     "@/../src/shared/command-params",
+    "../../workbench.tsx",
+    "@/workbench",
   ]) {
     expect(errors).toContain(`${dashboard}/src/workbench/shell/view.ts: workbench must not import "${specifier}"`);
   }
@@ -74,8 +78,9 @@ test("Workbench model cannot import UI packages or their subpaths", () => {
       'import "@pstdio/sdk/extensions/react";',
     ].join("\n"),
     "workbench/model/runtime.mts": 'import "react";',
+    "workbench/model/runtime.cts": 'const React = require("react");',
   });
-  expect(errors).toHaveLength(8);
+  expect(errors).toHaveLength(9);
   for (const specifier of [
     "@pstdio/ui",
     "@pstdio/ui-core/geometry",
@@ -90,6 +95,7 @@ test("Workbench model cannot import UI packages or their subpaths", () => {
     );
   }
   expect(errors).toContain(`${dashboard}/src/workbench/model/runtime.mts: workbench core must not import "react"`);
+  expect(errors).toContain(`${dashboard}/src/workbench/model/runtime.cts: workbench core must not import "react"`);
 });
 
 test("Workbench model implementation keeps presentation in the shell and renderers", () => {

@@ -1,7 +1,6 @@
 import { posix } from "node:path";
 
 const dashboardSrc = "packages/pstdio-dashboard/src/";
-const productCode = /^(modules|shared|lib)(\/|$)/;
 const testSupport = /\.(?:p\d\.test|(?:test-)?fixture)\.(?:[cm]?ts|tsx)$/;
 
 const resolveDashboardImport = (file: string, specifier: string) => {
@@ -33,7 +32,7 @@ export const dashboardWorkbenchImportViolation = (file: string, specifier: strin
   if (specifier === "pstdio-dashboard/testing" || /^testing(?:\.[jt]s)?$/.test(target)) {
     return `${file}: keep the dashboard test entry point out of source ("${specifier}")`;
   }
-  if (source.startsWith("workbench/") && productCode.test(target)) {
+  if (source.startsWith("workbench/") && resolved && !target.startsWith("workbench/")) {
     return `${file}: workbench must not import "${specifier}"`;
   }
   const targetsWorkbench = target === "workbench" || target.startsWith("workbench/");
