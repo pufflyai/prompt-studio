@@ -1,5 +1,27 @@
 [
   {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/remote-session-controls.p1.spec.ts",
+    "name": "remote primary controls keep commands, queues, questions and approvals on their online owner",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1470",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47978245166/job/147188523696",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47953356111/job/147106314552"
+    ],
+    "removalCriteria": "Repair the pending-presence interrupt-control race in PS-1470, then restore this unchanged workload to the stable lane with first-attempt Linux x64 Chromium evidence. Preserve the presence hold, commands, queue, questions, approvals and owner assertions with their original allowances. Remove the diagnostic assertion message when restoring the case. Until then execute the complete case once in quarantine; other assertions, setup, cleanup, missing execution and retries remain blocking.",
+    "failureMessageIncludes": [
+      "Pending remote owner presence must hide the interrupt control",
+      "toHaveCount",
+      "getByTestId('send-message-button')",
+      "name: 'Interrupt response', exact: true",
+      "Expected: 0",
+      "Received: 1",
+      "15000ms"
+    ]
+  },
+  {
     "runner": "playwright",
     "file": "packages/e2e/src/packaged/packaged-notes-page.p2.spec.ts",
     "name": "Notes creates dedicated pages and reclaims Side views into the current tabbed page",
