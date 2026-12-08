@@ -75,7 +75,7 @@ locals {
 # own path. Each keeps its own settings, secrets, database and database login.
 resource "digitalocean_app" "cloud" {
   spec {
-    name   = var.name
+    name   = coalesce(var.app_name, var.name)
     region = var.app_region
     domain {
       name = var.host

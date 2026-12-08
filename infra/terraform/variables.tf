@@ -1,6 +1,12 @@
-# Names every resource, for example "pstdio-production".
+# Names the cluster and defaults the app name, for example "pstdio-production".
 variable "name" {
   type = string
+}
+
+variable "app_name" {
+  description = "The App Platform name when it differs from the database cluster name."
+  type        = string
+  default     = null
 }
 
 variable "app_region" {
