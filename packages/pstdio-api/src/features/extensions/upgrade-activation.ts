@@ -4,6 +4,7 @@ import { apiLogger } from "../../lib/logger";
 import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { provisionProjectWorkspaces } from "../workspaces/provision-coordinator";
 import type { ExtensionsRouteDeps } from "./deps";
+import { compatibilityError } from "./project-extension-instance";
 import {
   ExtensionRuntimeLoadFailedError,
   type ProjectExtensionRuntimeSnapshot,
@@ -39,8 +40,13 @@ const isPending = (current: Instance, record?: ActivationRecord) => {
   const source = extensionSourceKey(installed);
   if (record.stage === "registered") return record.source === source;
   if (record.source === source) return false;
-  // A Git upgrade changes its pinned ref. Discovery can fill in a missing hash for the same ref.
-  if (installed.source_kind !== "git" || !parseExtensionSourceRef(installed.source_ref)) return true;
+  // Discovery can fill in a missing hash for an incompatible Git source. An upgrade registers a compatible manifest.
+  if (
+    installed.source_kind !== "git" ||
+    !parseExtensionSourceRef(installed.source_ref) ||
+    !compatibilityError(installed)
+  )
+    return true;
   return record.source !== extensionSourceKey({ ...installed, source_hash: null });
 };
 
