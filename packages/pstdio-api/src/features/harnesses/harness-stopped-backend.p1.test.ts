@@ -12,7 +12,6 @@ import {
   recordBackendStop,
   startBackendWorker,
 } from "pstdio-extensions";
-import { expectRejection } from "../../test-utils/expect-rejection";
 import { createHarnessRegistryLifecycle } from "./harness-registry-lifecycle";
 import { createTestHarnessRecord } from "./test-harness-registry";
 
@@ -52,15 +51,19 @@ const fixture = async () => {
   return { worker, invoke, waitUntilEntered, close };
 };
 
-const createLifecycle = () =>
-  createHarnessRegistryLifecycle((records) => createHarnessRegistry(records, () => ({}) as HarnessContext));
+const createLifecycle = (onCleanupError?: (error: unknown) => void) =>
+  createHarnessRegistryLifecycle(
+    (records) => createHarnessRegistry(records, () => ({}) as HarnessContext),
+    onCleanupError,
+  );
 
 test("a project gets its replacement harness when an upgrade stops the old worker during cleanup", async () => {
   const { worker, invoke, waitUntilEntered, close } = await fixture();
   try {
     const old = createTestHarnessRecord("worker", { provider: { dispose: () => invoke(worker, "hang") } });
     const replacement = createTestHarnessRecord("worker");
-    const lifecycle = createLifecycle();
+    const errors: unknown[] = [];
+    const lifecycle = createLifecycle((error) => errors.push(error));
     await (await lifecycle.get([old], "p1")).get(old.id)!.capabilities({ projectId: "p1" });
 
     const replacing = lifecycle.get([replacement], "p1");
@@ -72,26 +75,36 @@ test("a project gets its replacement harness when an upgrade stops the old worke
     const handle = (await replacing).get(replacement.id)!;
     await handle.capabilities({ projectId: "p1" });
     expect((await lifecycle.get([replacement], "p1")).get(replacement.id)).toBe(handle);
+    expect(errors).toEqual([]);
     await lifecycle.dispose();
   } finally {
     await close();
   }
 });
 
-test("an error the extension reports still blocks the replacement, even under the host error code", async () => {
+test("an error the extension reports is preserved even under the host error code", async () => {
   const { worker, invoke, close } = await fixture();
   try {
     const old = createTestHarnessRecord("worker", { provider: { dispose: () => invoke(worker, "fail") } });
-    const lifecycle = createLifecycle();
+    const errors: unknown[] = [];
+    const lifecycle = createLifecycle((error) => errors.push(error));
     await (await lifecycle.get([old], "p1")).get(old.id)!.capabilities({ projectId: "p1" });
-    await expectRejection(lifecycle.get([createTestHarnessRecord("worker")], "p1")).toThrow("cleanup failed");
-    await expectRejection(lifecycle.get([createTestHarnessRecord("worker")], "p1")).toThrow("cleanup failed");
+    const replacement = createTestHarnessRecord("worker");
+    const handle = (await lifecycle.get([replacement], "p1")).get(replacement.id)!;
+    await handle.capabilities({ projectId: "p1" });
+    expect(errors).toHaveLength(1);
+    const failure = errors[0] as AggregateError;
+    expect(failure.message).toBe("Harness worker cleanup failed.");
+    const providerFailure = (failure.errors[0] as AggregateError).errors[0] as Error;
+    expect(providerFailure.message).toBe("native cleanup failed");
+    expect((await lifecycle.get([replacement], "p1")).get(replacement.id)).toBe(handle);
+    await lifecycle.dispose();
   } finally {
     await close();
   }
 });
 
-test("a worker whose stop failed still blocks the replacement", async () => {
+test("a worker stop failure is reported while subsequent harness lookups recover", async () => {
   const { worker, invoke, waitUntilEntered, close } = await fixture();
   const stopFailure = new Error("The extension backend worker's process tree did not stop.");
   try {
@@ -103,16 +116,22 @@ test("a worker whose stop failed still blocks the replacement", async () => {
         },
       },
     });
-    const lifecycle = createLifecycle();
+    const errors: unknown[] = [];
+    const lifecycle = createLifecycle((error) => errors.push(error));
     await (await lifecycle.get([old], "p1")).get(old.id)!.capabilities({ projectId: "p1" });
-    const replacing = lifecycle.get([createTestHarnessRecord("worker")], "p1");
+    const replacement = createTestHarnessRecord("worker");
+    const replacing = lifecycle.get([replacement], "p1");
     replacing.catch(() => {});
     await waitUntilEntered();
     await worker.stop();
-    const failure = (await replacing.catch((error) => error)) as AggregateError;
+    const handle = (await replacing).get(replacement.id)!;
+    expect(errors).toHaveLength(1);
+    const failure = errors[0] as AggregateError;
     expect(failure.message).toBe("Harness worker cleanup failed.");
     expect((failure.errors[0] as AggregateError).errors).toEqual([stopFailure]);
-    await expectRejection(lifecycle.get([createTestHarnessRecord("worker")], "p1")).toThrow("cleanup failed");
+    await handle.capabilities({ projectId: "p1" });
+    expect((await lifecycle.get([replacement], "p1")).get(replacement.id)).toBe(handle);
+    await lifecycle.dispose();
   } finally {
     await close();
   }
