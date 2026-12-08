@@ -22,6 +22,14 @@ const askForProject = async (apiPort: number, token: string | undefined): Promis
   }
 };
 
+const selectSeededProject = (projects: Project[], seededProjectId?: () => string | undefined) => {
+  if (!projects.length) return undefined;
+  if (!seededProjectId) return projects.find((entry) => entry.name === SEEDED_PROJECT_NAME) ?? projects[0];
+  // A project is listed before its workspace and default extensions are initialized.
+  const id = seededProjectId();
+  return projects.find((entry) => entry.id === id);
+};
+
 // A cold start installs and validates every extension before the API answers, which can take
 // several minutes, so the wait has no fixed limit while the container runs and the API has not
 // answered. `token` is read on every attempt: the desktop runtime may replace a descriptor left
@@ -50,14 +58,8 @@ export const waitForSeededProject = async (
   };
   while (running()) {
     const { projects, status } = await askForProject(apiPort, token());
-    if (projects?.length) {
-      // A project is listed before its workspace and default extensions are initialized.
-      const id = seededProjectId?.();
-      const project = seededProjectId
-        ? projects.find((entry) => entry.id === id)
-        : (projects.find((entry) => entry.name === SEEDED_PROJECT_NAME) ?? projects[0]);
-      if (project) return project;
-    }
+    const project = selectSeededProject(projects ?? [], seededProjectId);
+    if (project) return project;
     rejected = status === 401 || status === 403 ? rejected + 1 : 0;
     if (rejected >= REJECTED_TOKEN_LIMIT)
       throw new Error(`The isolated API keeps rejecting its token (HTTP ${status}).`);
