@@ -115,6 +115,7 @@ const prepareDefaultCheckouts = async (
         prepareShared(names, {
           ...(ref ? { ref } : {}),
           hostReleaseRef: input.releaseRef,
+          ...(!ref && input.releaseRef?.startsWith("psx:") ? { preferBundled: true } : {}),
           ...(input.signal ? { signal: input.signal } : {}),
         }),
       ),

@@ -212,6 +212,36 @@ export type WorkspaceListItem = z.infer<typeof workspaceListItemSchema>;
 export type CreateWorkspaceInput = z.infer<typeof createWorkspaceInputSchema>;
 export type RenameWorkspaceInput = z.infer<typeof renameWorkspaceInputSchema>;
 export type RemoveWorktreeResponse = z.infer<typeof removeWorktreeResponseSchema>;
+const workspaceMergeSha = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/);
+export const mergeWorkspaceInputSchema = z
+  .object({
+    deleteAfter: z.boolean().optional(),
+    replayCommit: workspaceMergeSha.optional(),
+    cleanupCommit: workspaceMergeSha.optional(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      !(value.replayCommit && value.cleanupCommit) &&
+      (!value.deleteAfter || !(value.replayCommit || value.cleanupCommit)),
+    {
+      message: "Choose only one merge, replay, or cleanup operation.",
+    },
+  );
+export type MergeWorkspaceInput = z.infer<typeof mergeWorkspaceInputSchema>;
+const mergeEffectSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("skipped") }),
+  z.object({ status: z.literal("succeeded") }),
+  z.object({ status: z.literal("failed"), error: z.string(), replayable: z.boolean().optional() }),
+]);
+export const mergeWorkspaceResponseSchema = z.object({
+  repo: z.string(),
+  commitSha: z.string(),
+  sourceSha: z.string(),
+  cleanup: mergeEffectSchema,
+  event: mergeEffectSchema,
+});
+export type MergeWorkspaceResponse = z.infer<typeof mergeWorkspaceResponseSchema>;
 export type WorkspaceFileEntry = z.infer<typeof workspaceFileEntrySchema>;
 export type WorkspaceFilesResponse = z.infer<typeof workspaceFilesResponseSchema>;
 export type WorkspaceFileContent = z.infer<typeof workspaceFileContentSchema>;

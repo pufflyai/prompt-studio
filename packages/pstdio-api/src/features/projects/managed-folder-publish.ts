@@ -3,8 +3,8 @@ import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { join, toNamespacedPath } from "node:path";
 import { getSystemErrorName } from "node:util";
-import { supportsNativeRecovery } from "../../services/project-recovery/platform";
-import { publishRecoveryStaging } from "../../services/project-recovery/publish-posix";
+import { supportsNativeFolderPublish } from "./native-folder-platform";
+import { publishNativeFolder } from "./publish-posix";
 
 interface Publication {
   parent: string;
@@ -90,7 +90,7 @@ const publishMusl = async (input: Publication) => {
 export const publishManagedFolder = async (input: Publication) => {
   checkName(input.from);
   checkName(input.to);
-  if (supportsNativeRecovery()) return publishRecoveryStaging(input);
+  if (supportsNativeFolderPublish()) return publishNativeFolder(input);
   await checkParent(input);
   if (process.platform === "win32") return publishWindows(input);
   if (process.platform === "linux" && ["x64", "arm64"].includes(process.arch)) return publishMusl(input);

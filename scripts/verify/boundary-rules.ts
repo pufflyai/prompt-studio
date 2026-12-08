@@ -33,7 +33,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-benchmarks",
     "storage-scale-fixture",
   ],
-  "pstdio-scheduler": [],
   "pstdio-wt": ["pstdio-file-types"],
   "pstdio-storage": ["pstdio-paths", "pstdio-sync-contracts"],
   "@pstdio/sdk": ["pstdio-api-contracts", "pstdio-sync", "pstdio-sync-contracts"],
@@ -54,7 +53,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-extensions",
     "pstdio-logging",
     "pstdio-paths",
-    "pstdio-scheduler",
     "pstdio-storage",
     "pstdio-wt",
     "base-themes",
@@ -72,7 +70,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-api",
     "pstdio-logging",
     "pstdio-paths",
-    "pstdio-wt",
   ],
   "@pstdio/ui": ["@pstdio/canvas", "@pstdio/sdk", "pstdio-api-contracts", "pstdio-file-types", "pstdio-theme"],
   "@pstdio/workbench": [

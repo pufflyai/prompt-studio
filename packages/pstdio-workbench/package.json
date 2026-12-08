@@ -1,6 +1,6 @@
 {
   "name": "@pstdio/workbench",
-  "version": "0.50.1",
+  "version": "0.51.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/pufflyai/prompt-studio"
@@ -40,7 +40,7 @@
     }
   },
   "scripts": {
-    "build": "cross-env NODE_ENV=production vite build && rolldown -c rolldown.types.config.ts && bun ../../scripts/build/mark-dts-modules.ts dist && bun ../../scripts/release/stage-package.ts .",
+    "build": "bun exec \"NODE_ENV=production vite build\" && rolldown -c rolldown.types.config.ts && bun ../../scripts/build/mark-dts-modules.ts dist && bun ../../scripts/release/stage-package.ts .",
     "typecheck": "bun check",
     "lint": "bun run typecheck && biome check .",
     "format": "biome check --write .",
@@ -77,7 +77,6 @@
     "@types/three": "^0.185.4",
     "@vitejs/plugin-react": "^5.2.0",
     "babel-plugin-react-compiler": "^1.0.0",
-    "cross-env": "10.1.0",
     "pstdio-api-contracts": "workspace:*",
     "pstdio-extensions": "workspace:*",
     "pstdio-sync": "workspace:*",

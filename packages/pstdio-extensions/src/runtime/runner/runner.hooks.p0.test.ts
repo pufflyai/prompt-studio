@@ -72,6 +72,50 @@ describe("createCommandRunner: hooks and nesting", () => {
     expect(outcome.ok).toBe(true);
   });
 
+  test("an owner disabled during a lifecycle hook cannot enter the command body", async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let enabled = true;
+    let ran = false;
+    const runtime = buildRuntime({
+      commands: [
+        {
+          id: "run",
+          ref: { kind: "command", id: "run" },
+          title: "Run",
+          async run() {
+            ran = true;
+            return null;
+          },
+        },
+      ],
+      hooks: [
+        {
+          id: "hold",
+          ref: { kind: "hook", id: "hold" },
+          event: { kind: "event", id: "command.started:run" },
+          async run() {
+            entered.resolve();
+            await release.promise;
+          },
+        },
+      ],
+    });
+    const runner = createCommandRunner(runtime, {
+      buildEnvironment: () => stubEnvironment(makeStorage().api),
+      authorizeInvocation: async (_id, invoke) => {
+        if (!enabled) throw new Error("Extension is disabled");
+        return invoke();
+      },
+    });
+    const running = runner.execute({ commandId: "pstdio.lab.command.run", projectId: "p1" });
+    await entered.promise;
+    enabled = false;
+    release.resolve();
+    expect(await running).toMatchObject({ ok: false, reason: "Extension is disabled" });
+    expect(ran).toBe(false);
+  });
+
   test("nested command execution invokes middleware for the nested command", async () => {
     const order: string[] = [];
 

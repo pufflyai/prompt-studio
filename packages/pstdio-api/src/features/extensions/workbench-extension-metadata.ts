@@ -16,7 +16,7 @@ type ExtensionWebviewRecord = Extract<
 >["webview"];
 
 interface WebviewAssets {
-  urlIssuer: ExtensionWebviewUrlIssuer;
+  urlIssuer?: ExtensionWebviewUrlIssuer;
   installedExtensionIdsByExtensionId?: ExtensionIdMap;
   assetRevisionsByExtensionId?: AssetRevisionMap;
   webviewCacheRoot: string;
@@ -30,7 +30,8 @@ const createResolveWebview = (assets: WebviewAssets): ResolveWorkbenchExtensionW
     // Assets are built and served per installed source. An extension that is not installed
     // yet (a marketplace preview) still lists its views, but has nothing to serve.
     const installedExtensionId = assets.installedExtensionIdsByExtensionId?.get(extensionId);
-    if (!installedExtensionId) return { ...webview, runtimeUrl: "", moduleUrl: "" } as ExtensionWebviewRecord;
+    if (!installedExtensionId || !assets.urlIssuer)
+      return { ...webview, runtimeUrl: "", moduleUrl: "" } as ExtensionWebviewRecord;
 
     const { distDir } = resolveManagedWebviewPaths({
       installedExtensionId,
@@ -53,7 +54,7 @@ const createResolveWebview = (assets: WebviewAssets): ResolveWorkbenchExtensionW
 
 export interface BuildWorkbenchExtensionMetadataInput {
   runtime: ExtensionRuntime;
-  webviewUrlIssuer: ExtensionWebviewUrlIssuer;
+  webviewUrlIssuer?: ExtensionWebviewUrlIssuer;
   extensionInstanceIdsByExtensionId?: ExtensionIdMap;
   /** Maps an extensionId to its installed source row; webview asset URLs and build caches belong to that row. */
   installedExtensionIdsByExtensionId?: ExtensionIdMap;

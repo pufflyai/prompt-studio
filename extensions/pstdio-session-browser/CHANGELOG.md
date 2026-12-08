@@ -1,5 +1,13 @@
 # pstdio-session-browser
 
+## 0.6.1
+
+_2026-12-08_
+
+### Patch Changes
+
+- 51a4e71: Keep conversation updates live across follow-ups while native command controls and workspace details load independently.
+
 ## 0.6.0
 
 _2026-12-03_

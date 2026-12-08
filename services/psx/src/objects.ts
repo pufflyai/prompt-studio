@@ -16,7 +16,7 @@ export const createPackageObjects = async (config: PackageObjectConfig, createBu
   });
   if (createBucket) await client.send(new CreateBucketCommand({ Bucket: config.bucket }));
   return {
-    put: async (key: string, bytes: Uint8Array) => {
+    put: async (key: string, bytes: Uint8Array, contentType = "application/gzip") => {
       // Release keys include the server-computed content hash. Concurrent writes
       // to one key therefore contain identical bytes; PostgreSQL owns version immutability.
       await client.send(
@@ -24,7 +24,7 @@ export const createPackageObjects = async (config: PackageObjectConfig, createBu
           Bucket: config.bucket,
           Key: key,
           Body: bytes,
-          ContentType: "application/gzip",
+          ContentType: contentType,
         }),
       );
     },

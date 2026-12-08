@@ -291,6 +291,8 @@ Normative sections consolidated; old delivery observations and procedural rollou
 
 Not carried as independent requirements: PRD: Restore project files without a Git host; Current behavior and cause; PRD reconciliation and delivery.
 
+Retired on 2026-12-07: RB 10.A.8–RB 10.A.14. Prompt Studio no longer copies or restores project folders. Cloud sync covers project data only (RB 9.A.54).
+
 ## documentation/requirements/platform/0014-local-first-sync.md
 
 R1–R60 and refined decisions retained as proposed intent; implementation evidence remains separate.
@@ -363,7 +365,9 @@ R1–R60 and refined decisions retained as proposed intent; implementation evide
 
 Not carried as independent requirements: Historical architecture comparison and superseded relay design.
 
-The recovery evidence reconciliation in #2123 changes no normative intent. Its distinction between historical 5 GiB results and current worker implementation remains in [the workload reference](../references/performance/0008-folder-recovery-workload.md). Extension execution safety, platform capability and the notes-stream-specific workload remain acceptance work; this migration does not qualify them.
+Retired on 2026-12-07: RB 9.A.56–RB 9.A.58, with the folder copy feature they described. RB 9.A.54, RB 9.A.61, RB 9.A.62 and RB 9.A.65 no longer describe folder copies.
+
+The recovery evidence reconciliation in #2123 changes no normative intent. Its folder workload reference was removed with the folder copy feature. Extension execution safety, platform capability and the notes-stream-specific workload remain acceptance work; this migration does not qualify them.
 
 ## documentation/guidance/0001-mission.md
 
@@ -439,7 +443,7 @@ Not carried as independent requirements: Illustrative architecture, external com
 ## Reconciliation boundaries
 
 - Cloud R2 and its refined decisions govern the intended ordered-save and explicitly declared text model. Older guarded-save and retained-conflict plans remain proposed for review; they do not override the current public API contract.
-- Cloud R53 owns recovery-point cadence and capacity fallback. Folder recovery under `.pstignore` is a separate proposed outcome; existing record recovery is not proof of it.
+- Cloud R53 owns recovery-point cadence and capacity fallback. The separate folder recovery outcome under `.pstignore` was removed on 2026-12-07.
 - Browser and shared timeline entries remain proposed. Their illustrative architecture and unvalidated previews are not accepted platform APIs.
 - Guidance keeps contributor procedures. Product policy formerly in mission, design, performance and engineering storage/API sections now lives in the book.
 - Legacy guidance references `001.S.R`, product design rules `002.S.R`, resource targets `003.S.R`, and engineering sections 6/7 map through the section headings above. Cite RB identities for new product decisions.
@@ -469,4 +473,4 @@ RB 6.A.1 carries the newer runtime-snapshot read-freshness clause from main: rea
 
 ## Resumed main integration — 2026-11-17
 
-The resumed branch preserves the current upstream guidance and PRD intent, including the approved three-platform frozen budgets, opt-in folder captures, stale-device save fencing, bounded offline saves, skill-browser placement and harness-specific model recall. Existing proposed intent remains proposed; this integration does not infer released or verified behavior. Original 5 GiB folder qualification remains in the performance reference and ticket evidence rather than becoming a second requirements authority. Contributor procedures from current main remain in guidance.
+The resumed branch preserves the current upstream guidance and PRD intent, including the approved three-platform frozen budgets, opt-in folder captures, stale-device save fencing, bounded offline saves, skill-browser placement and harness-specific model recall. Existing proposed intent remains proposed; this integration does not infer released or verified behavior. Original 5 GiB folder qualification remains in ticket evidence rather than becoming a second requirements authority. Folder captures were later removed (2026-12-07). Contributor procedures from current main remain in guidance.

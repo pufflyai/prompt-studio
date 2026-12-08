@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import { accountEvents } from "pstdio-api-contracts/extension-kernel";
 import type { AppConfig } from "../../app-config";
 import type { RouteDeps } from "../../features/deps";
@@ -9,8 +11,6 @@ import { evictProjectCopy, summarizeProjectCopyCleanup } from "../../features/pr
 import { recoverCloudProject } from "../../features/projects/cloud-project-recovery";
 import { openProject } from "../../features/projects/open-project";
 import { apiLogger } from "../../lib/logger";
-import { collectLegacyProjectRecovery } from "../project-recovery/legacy-project-cache";
-import { removeProjectFolderRecovery } from "../project-recovery/project-paths";
 import { connectAppRelay } from "../relay/runtime";
 import { createNativeAccount, nativeAccountFile } from "./native-account";
 import { createProjectSyncEvents } from "./project-sync-events";
@@ -27,6 +27,8 @@ export const createAppAccount = (
     environment,
     projects,
   });
+  // Folder copies were removed; their encrypted caches from earlier versions would otherwise stay on disk.
+  void rm(join(config.storage.root, "folder-recovery"), { recursive: true, force: true }).catch(() => {});
   let stopEvents = () => {};
   let stopRecovery = async () => {};
   let stopAccount = () => {};
@@ -133,8 +135,6 @@ export const createAppAccount = (
               );
               const queued = await app.deps.sessionService.list(id, { status: "queued", includeArchived: true });
               for (const session of [...active, ...queued]) await app.deps.sessionService.cancel(session.id);
-              await collectLegacyProjectRecovery(app.deps, copy);
-              await removeProjectFolderRecovery(app.deps.projectRecovery.root, id);
               await app.deps.personalHistoryService.logs.removeProject({
                 ...copy,
                 accountId: copy.userId ?? copy.accountId,
@@ -157,7 +157,6 @@ export const createAppAccount = (
             (connection, signal, created) => recoverCloudProject(app.deps, connection, signal, created),
             relay.retry,
             relay.call,
-            relay.folders,
             app.deps.extensionStorageService.cloudReturn,
           );
           const { environmentId } = await environment.get();

@@ -14,7 +14,14 @@ import type { RunnerState } from "./context";
 import { lifecycleEventId } from "./dispatch";
 import { createEnvironmentCache, environmentFailedOutcome, withNotices } from "./environment";
 import { findCommand, findPrivateHandler, middlewaresFor, serializeError } from "./internals";
-import { admitInvocation, asExtension, holdsAdmission, overloadedOutcome, withAdmission } from "./invocation-admission";
+import {
+  admitInvocation,
+  asExtension,
+  holdsAdmission,
+  overloadedOutcome,
+  runAuthorizedInvocation,
+  withAdmission,
+} from "./invocation-admission";
 import { type MiddlewareChainResult, runMiddlewareChain } from "./middleware";
 import { createInvocationScope, type InvocationScope } from "./scope";
 import type { CommandRunnerEnvironment, InternalExecuteInput } from "./types";
@@ -96,6 +103,7 @@ const runExtensionCommand = async (
 
   if (input.onChunk && !record.stream)
     return { ok: false, status: "error", code: "command_not_streamable", reason: "Command does not declare a stream." };
+  const lifecycleOrigin = { ...input, signal: input.onChunk ? scope.signal : undefined };
   const writer = createCommandStreamWriter(input.onChunk, scope.signal);
   scope.register(writer.close);
   const notices: CommandNotice[] = [];
@@ -149,7 +157,7 @@ const runExtensionCommand = async (
     );
 
   const requestedPayload = buildRequestPayload(record, initialInvocation, invocationId, input.projectId, input.source);
-  await state.dispatcher.dispatch(lifecycleEventId("requested", record.id), requestedPayload, input);
+  await state.dispatcher.dispatch(lifecycleEventId("requested", record.id), requestedPayload, lifecycleOrigin);
 
   let middlewareResult: MiddlewareChainResult;
   try {
@@ -157,6 +165,7 @@ const runExtensionCommand = async (
       middlewaresFor(state.runtime, record.id),
       initialInvocation,
       buildMiddlewareCtx,
+      state.deps.authorizeInvocation,
     );
   } catch (err) {
     return withNotices(environmentFailedOutcome(err), notices);
@@ -164,7 +173,7 @@ const runExtensionCommand = async (
 
   if (middlewareResult.status === "reject") {
     const rejectedPayload = { ...requestedPayload, ...middlewareResult.rejection };
-    await state.dispatcher.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, input);
+    await state.dispatcher.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, lifecycleOrigin);
     return withNotices(
       {
         ok: false,
@@ -185,7 +194,7 @@ const runExtensionCommand = async (
       code: "invalid_params",
       reason: validation.reason,
     };
-    await state.dispatcher.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, input);
+    await state.dispatcher.dispatch(lifecycleEventId("rejected", record.id), rejectedPayload, lifecycleOrigin);
     return withNotices({ ok: false, status: "rejected", code: "invalid_params", reason: validation.reason }, notices);
   }
 
@@ -195,15 +204,16 @@ const runExtensionCommand = async (
     resource: finalInvocation.resource,
   };
 
-  await state.dispatcher.dispatch(lifecycleEventId("started", record.id), startedPayload, input);
+  await state.dispatcher.dispatch(lifecycleEventId("started", record.id), startedPayload, lifecycleOrigin);
 
   const start = Date.now();
   try {
     if (input.signal?.aborted) throw input.signal.reason;
     const ctx = { ...buildCommandCtx(finalInvocation), stream: writer };
-    const value = await asExtension(record.extensionId, record.id, input.projectId, () =>
-      record.run(ctx, finalInvocation.params),
-    );
+    const value = await runAuthorizedInvocation(state.deps.authorizeInvocation, record.extensionId, () => {
+      scope.signal.throwIfAborted();
+      return asExtension(record.extensionId, record.id, input.projectId, () => record.run(ctx, finalInvocation.params));
+    });
     if (streamCancelled(input, scope)) throw scope.signal.reason;
     const elapsedMs = Date.now() - start;
     await state.dispatcher.dispatch(
@@ -213,7 +223,7 @@ const runExtensionCommand = async (
         result: value,
         elapsedMs,
       },
-      input,
+      lifecycleOrigin,
     );
     return withNotices({ ok: true, status: "success", value }, notices);
   } catch (err) {
@@ -222,7 +232,7 @@ const runExtensionCommand = async (
       await state.dispatcher.dispatch(
         lifecycleEventId("rejected", record.id),
         { ...startedPayload, ...rejection },
-        input,
+        lifecycleOrigin,
       );
       return withNotices({ ...rejection, ok: false, status: "rejected" }, notices);
     }
@@ -236,7 +246,7 @@ const runExtensionCommand = async (
         error: structuredClone(error),
         elapsedMs,
       },
-      input,
+      lifecycleOrigin,
     );
     return withNotices(
       {
@@ -302,9 +312,10 @@ const executePrivateHandler = async (
       input.navigationScope,
     );
     ctx.activity = env.activityForInvocation?.(input.source) ?? ctx.activity;
-    const value = await asExtension(handler.extensionId, handler.id, input.projectId, () =>
-      handler.handler(ctx, params),
-    );
+    const value = await runAuthorizedInvocation(state.deps.authorizeInvocation, handler.extensionId, () => {
+      scope.signal.throwIfAborted();
+      return asExtension(handler.extensionId, handler.id, input.projectId, () => handler.handler(ctx, params));
+    });
     validateCollectionQueryResult(handler.collectionQuery, params, value);
     const elapsedMs = Date.now() - start;
     await state.dispatcher.dispatch(

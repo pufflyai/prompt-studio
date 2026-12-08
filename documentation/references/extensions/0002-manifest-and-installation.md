@@ -99,6 +99,11 @@ for this host.
 
 ## Installing And Updating
 
+First-party releases can publish a data-only Contributions preview alongside
+the package. The preview describes the compatible release and is tied to its
+package digest. The extension catalog card remains available when a release
+has no preview.
+
 Installs and updates are explicit. Source that appears in the extensions root is never adopted on its own.
 
 Team owners can require a frozen package through **Settings → Managed extensions**. The host installs

@@ -1,34 +1,30 @@
-# Temporary native filesystem operations for folder recovery
+# Temporary native filesystem operations for managed folder publication
 
 Proposed: 2026-11-05
-Status: Proposed. Implementation and platform qualification are in progress.
+Status: Proposed. Amended 2026-12-07: folder capture and restore were removed with the folder copy feature. The native no-replace rename remains only for publishing managed project folders ([ADR 0159](0159-temporary-managed-folder-publication.md)). Platform qualification is in progress.
 
 ## Decision
 
-Keep recovery traversal and publication in a small core filesystem adapter. Open each child relative to a held directory handle, inspect links without following them, and enumerate that same directory object. Recheck identities and content metadata before publishing a capture. Restore writes stay inside its owned staging directory, then publish beside it with an atomic operation that refuses an existing destination.
+Publish a managed project folder by renaming a verified staging folder beside the destination with an atomic operation that refuses an existing destination. The rename runs relative to a held parent directory, after checking that parent's identity.
 
-Use POSIX directory descriptors and Windows directory handles. Keep native declarations and structure layouts in separate platform files. These functions own and close their handles; no native pointer, descriptor or project path crosses the public SDK. Ordinary file bytes use bounded asynchronous reads.
+Keep native declarations in a small private core adapter: [publish-posix.ts](../../packages/pstdio-api/src/features/projects/publish-posix.ts) and [native-folder-platform.ts](../../packages/pstdio-api/src/features/projects/native-folder-platform.ts). These functions own and close their handles; no native pointer, descriptor or project path crosses the public SDK.
+
+Folder capture and restore, with their directory-relative traversal, link inspection and Windows directory handles, were removed on 2026-12-07. Prompt Studio no longer copies or restores project folders.
 
 ## External limitation
 
-The ideal interface is a supported Bun filesystem API for directory-relative access and atomic publication without replacement. The current Node-compatible filesystem API does not expose that complete contract. A path check followed by a path-based operation does not hold the checked object through a concurrent rename or link change. Ordinary rename can replace an existing empty destination.
+The ideal interface is a supported Bun filesystem API for atomic publication without replacement. The current Node-compatible filesystem API does not expose that contract. A path check followed by an ordinary rename can replace an existing empty destination created in between.
 
-TypeScript-only core code therefore uses the existing repository's Bun FFI mechanism for the missing operating-system calls. It does not add a compiler toolchain or shell-command fallback. [Bun documents FFI's experimental status](https://bun.com/docs/runtime/ffi), so platform and packaged qualification are required before recovery is advertised.
+TypeScript-only core code therefore uses the existing repository's Bun FFI mechanism for the missing operating-system calls. It does not add a compiler toolchain or shell-command fallback. [Bun documents FFI's experimental status](https://bun.com/docs/runtime/ffi), so platform and packaged qualification are required.
 
 ## Platform contracts
 
-POSIX traversal opens children relative to a directory descriptor and refuses link traversal. Directory enumeration consumes a duplicated readable descriptor, preserving the original handle's owner. Link text is read without opening its target.
-
-Recovery no longer creates files in the source folder. PS-1130 removed starter-policy seeding: a folder is copied only when it already has a root `.pstignore`, so the earlier staged-file-plus-`linkat` publication of a starter policy, and the source journal's enrollment flag, are gone. Native `openat` is used only for access to existing entries; the prototype's Apple ARM64 variadic `openat` creation shim stays removed.
-
-Restore publication renames the verified staging folder beside the destination relative to the held parent directory, after checking that parent's identity. macOS uses `renameatx_np` with `RENAME_EXCL`; Linux uses `renameat2` with `RENAME_NOREPLACE`, which needs glibc 2.28 or later and a filesystem that supports the flag. Either refusal leaves restoration incomplete. Staging writes create every entry exclusively below directories the restore made itself, so no write passes through a restored link.
-
-On Windows, [NtCreateFile](https://learn.microsoft.com/windows/win32/api/winternl/nf-winternl-ntcreatefile) supplies directory-relative opens and reparse-point access. [NtQueryDirectoryFile](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntquerydirectoryfile) enumerates a held handle. [FILE_RENAME_INFORMATION](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information) supplies the refusal-to-replace publication contract. Native errors leave the operation incomplete; no weaker fallback is allowed.
+macOS uses `renameatx_np` with `RENAME_EXCL`. Linux uses `renameat2` with `RENAME_NOREPLACE`, which needs glibc 2.28 or later and a filesystem that supports the flag. Either refusal leaves publication incomplete. Musl Linux and Windows use the separate adapters in ADR 0159.
 
 ## Limitations
 
-Unsupported native calls, filesystems, entry types or metadata block completion with an actionable error. They never become exclusions. Qualification must include actual macOS, Linux and Windows behavior, directory/link replacement, destination races, cancellation and packaged binaries. It must also prove that a large file does not block record sync or another account. A local pass does not complete those gates.
+Unsupported native calls or filesystems block publication with an actionable error. There is no weaker fallback. Qualification must include actual macOS and Linux behavior, destination races and packaged binaries. A local pass does not complete those gates.
 
 ## Removal
 
-Replace the adapter when supported Bun or Node APIs provide held-directory traversal, link-safe access and atomic no-replace publication on every supported platform. Run the same adversarial filesystem and packaged tests before removing the native calls. Do not replace them with separate checks and ordinary rename.
+Replace the adapter when supported Bun or Node APIs provide atomic no-replace publication on every supported platform. Run the same filesystem and packaged tests before removing the native calls. Do not replace them with separate checks and ordinary rename.

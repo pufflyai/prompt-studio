@@ -39,6 +39,7 @@ test("remote primary controls keep commands, queues, questions and approvals on 
       main
         .getByTestId("send-message-button")
         .and(main.getByRole("button", { name: "Interrupt response", exact: true })),
+      "Pending remote owner presence must hide the interrupt control",
     ).toHaveCount(0);
   } finally {
     await request.post(`${fixture.origin}/fixture/action`, { data: { action: "release-presence" } });

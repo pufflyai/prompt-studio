@@ -12,7 +12,7 @@ import { commandRefId } from "@pstdio/sdk/extensions";
 import { queryChangeEnvelopeSchema, resolveEventReferenceId } from "pstdio-api-contracts";
 import type { ExtensionRuntime, NormalizedExtension } from "../../types/runtime";
 import { canonicalRuntimeId } from "../contribution-aliases";
-import { asExtension } from "./invocation-admission";
+import { asExtension, runAuthorizedInvocation } from "./invocation-admission";
 import { createInvocationScope, type InvocationScope } from "./scope";
 import type { BuildEnvironmentInput, CommandRunnerHostDeps } from "./types";
 
@@ -33,7 +33,9 @@ export interface EventDispatcher {
   ): Promise<EventDeliveryResult>;
 }
 
-type EventOrigin = Pick<BuildEnvironmentInput, "projectId" | "workspaceDir" | "workspaceId">;
+type EventOrigin = Pick<BuildEnvironmentInput, "projectId" | "workspaceDir" | "workspaceId"> & {
+  signal?: AbortSignal;
+};
 
 export interface DispatcherDeps {
   runtime: ExtensionRuntime;
@@ -71,8 +73,9 @@ export const createEventDispatcher = (input: DispatcherDeps): EventDispatcher =>
 
       // One delivery owns the host resources its handler creates.
       const logger = input.deps.createLogger?.(sub.extensionId) ?? input.logger;
-      const scope = createInvocationScope({ logger });
+      const scope = createInvocationScope({ logger, parent: origin.signal });
       try {
+        scope.signal.throwIfAborted();
         const ctx = await input.buildEventContext(
           {
             ...origin,
@@ -84,7 +87,11 @@ export const createEventDispatcher = (input: DispatcherDeps): EventDispatcher =>
           scope,
         );
 
-        await asExtension(sub.extensionId, eventId, origin.projectId, () => sub.handler(ctx, payload), "event");
+        scope.signal.throwIfAborted();
+        await runAuthorizedInvocation(input.deps.authorizeInvocation, sub.extensionId, () => {
+          scope.signal.throwIfAborted();
+          return asExtension(sub.extensionId, eventId, origin.projectId, () => sub.handler(ctx, payload), "event");
+        });
         delivered += 1;
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -106,5 +113,10 @@ export const createEventDispatcher = (input: DispatcherDeps): EventDispatcher =>
     return diagnostics.length > 0 ? { delivered, diagnostics } : { delivered };
   };
 
-  return { dispatch };
+  return {
+    dispatch: (eventId, payload, origin, refresh) => {
+      const invoke = (signal?: AbortSignal) => dispatch(eventId, payload, { ...origin, signal }, refresh);
+      return input.deps.guardInvocation ? input.deps.guardInvocation(origin.signal, invoke) : invoke(origin.signal);
+    },
+  };
 };

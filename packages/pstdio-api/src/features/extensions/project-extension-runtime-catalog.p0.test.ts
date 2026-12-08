@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { loadExtensionSources } from "pstdio-extensions";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
+import { runWithSelectedRuntimeSnapshot } from "./project-runtime-execution";
 
 const tempDirs: string[] = [];
 
@@ -80,6 +81,23 @@ describe("project extension runtime catalog", () => {
     expect(first.stale).toBeNull();
     expect(harness.loaderCalls).toHaveLength(1);
     expect(harness.loadStarts).toHaveLength(1);
+  });
+
+  test("a webview-only refresh keeps a selected provider generation usable", async () => {
+    const dir = makeSourceDir();
+    const { catalog, loadStarts } = createHarness({ sourcesByProject: () => [sourceRow(dir)] });
+
+    expect(catalog.readPublishedSnapshot("p1")).toBeNull();
+    expect(loadStarts).toHaveLength(0);
+    const original = await catalog.ensureReady("p1");
+    expect(catalog.readPublishedSnapshot("p1")).toBe(original);
+
+    catalog.invalidate({ projectId: "p1", reason: "webviews_built" });
+    expect(await catalog.ensureReady("p1")).not.toBe(original);
+    expect(await runWithSelectedRuntimeSnapshot(original, async () => "ready")).toBe("ready");
+
+    catalog.invalidate({ projectId: "p1", reason: "enablement_changed" });
+    await expect(runWithSelectedRuntimeSnapshot(original, async () => "ready")).rejects.toThrow("invalidated");
   });
 
   test("publishes frozen snapshot data", async () => {

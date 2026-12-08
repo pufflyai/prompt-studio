@@ -108,7 +108,7 @@ export const inspectRelayAccount = async (
           min("retirableAt") AS "retirableFrom", max("retirableAt") AS "retirableUntil"
         FROM orphans GROUP BY "projectKey"`);
       // A document's own updates and states plus the blobs they list directly; their subtrees are not
-      // walked, so a folder copy shows its manifest roots here and its chunks in the project's blob totals.
+      // walked, so a document with nested blobs shows its roots here and their children in the project's blob totals.
       const largest = await tx.execute<{
         projectKey: string;
         documentId: string;

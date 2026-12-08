@@ -9,7 +9,6 @@ import type { WorkspaceProviderRuntime } from "../../features/workspaces/workspa
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { historyNamespace } from "../personal-history/log-files";
-import { projectRecoveryRoot } from "../project-recovery/project-paths";
 import { nativeAccountFile } from "./native-account";
 import { createNativeStore } from "./native-store";
 import { createProjectCopyStore } from "./project-copy-store";
@@ -296,9 +295,6 @@ test("removing a local copy preserves its source folder and stays removed after 
       file_kind: "attachment",
       data: Buffer.from("Only on this device"),
     });
-    const cache = projectRecoveryRoot(host.deps.projectRecovery.root, id);
-    await mkdir(cache, { recursive: true });
-    await writeFile(join(cache, "retained-copy"), "Local recovery");
     const historyPath = join(storageRoot, "personal-history", historyNamespace({ ...login, projectId: id }));
     await host.deps.personalHistoryService.logs.append(historyNamespace({ ...login, projectId: id }), "session", [
       "log",
@@ -358,7 +354,7 @@ test("removing a local copy preserves its source folder and stays removed after 
     await writer;
     expect((await removing).status).toBe(200);
     expect(await host.deps.projectService.get(id)).toBeNull();
-    for (const path of [attachment.storage_path, cache, historyPath])
+    for (const path of [attachment.storage_path, historyPath])
       await expectRejection(lstat(path)).toMatchObject({ code: "ENOENT" });
     expect(await readFile(sourceFile, "utf8")).toBe("Keep the original source.");
     await secondDevice.deps.accountService.refresh();
