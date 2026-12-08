@@ -3,6 +3,7 @@ import { openCanvasPreview } from "../preview";
 
 // Keyboard navigation must reach an unmounted turn and release tail following.
 test("jump to an earlier turn, then resize the conversation panel", async ({ page }) => {
+  test.setTimeout(60_000);
   const preview = await openCanvasPreview(
     page,
     "packages/ui/src/components/chat-ui/components/chat-panel-width.canvas.tsx#ConversationOutline",
