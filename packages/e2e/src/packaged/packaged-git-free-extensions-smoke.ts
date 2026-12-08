@@ -72,8 +72,9 @@ const expectExistingRemoteRecovery = async (input: {
       status === "conflict" ? [{ path, kind: "incoming" }] : [],
     ),
   });
-  expect(applied.status).toBe(200);
-  expect(await applied.json()).toMatchObject({
+  const appliedBody = await applied.text();
+  expect(applied.status, appliedBody).toBe(200);
+  expect(JSON.parse(appliedBody)).toMatchObject({
     upgrade: {
       changed: true,
       extension: { extensionId: "pstdio.remote-workspaces", status: "loaded", canUpgrade: false },
