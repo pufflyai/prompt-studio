@@ -75,7 +75,13 @@ export const CollaborativeMarkdown = ({
   useLayoutEffect(() => {
     const editor = createMarkdownTextDocument(document, () => {
       const field = input.current;
-      if (field && field.ownerDocument.activeElement === field)
+      // React may batch several remote updates before replacing the visible source.
+      if (
+        !pendingSelection.current &&
+        field &&
+        field.ownerDocument.activeElement === field &&
+        field.value === editor.text.toString()
+      )
         pendingSelection.current = encodeSelection(field, editor.text);
     });
     binding.current = editor;
@@ -103,6 +109,7 @@ export const CollaborativeMarkdown = ({
   const publishSelection = (field: HTMLTextAreaElement) => {
     const text = binding.current?.text;
     if (!text || composing.current) return;
+    pendingSelection.current = null;
     const { selectionStart: start, selectionEnd: end, value } = field;
     onSelectionChange?.(encodeSelection(field, text));
     onSourceSelection?.({ start, end, text: value.slice(start, end) });

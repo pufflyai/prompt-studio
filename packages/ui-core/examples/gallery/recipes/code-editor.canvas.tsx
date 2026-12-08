@@ -1,8 +1,9 @@
 import type { CanvasFrame, CanvasMeta, CanvasTheme } from "@pstdio/canvas";
-import { CodeEditor, configureMonacoWorkers } from "@pstdio/ui-core/code-editor";
+import { CodeEditor, type CodeSourcePosition, configureMonacoWorkers } from "@pstdio/ui-core/code-editor";
 import editorWorker from "@pstdio/ui-core/monaco-workers/editor.worker.js?url";
 import typescriptWorker from "@pstdio/ui-core/monaco-workers/ts.worker.js?url";
 import { createMonacoTheme } from "@pstdio/ui-core/theme";
+import { Button } from "@ui-sdk/react/button";
 import { useMemo, useState } from "react";
 import { Gallery } from "../gallery-frame";
 import { resolveGalleryTheme } from "../gallery-theme";
@@ -31,6 +32,7 @@ const TypeScriptExample = ({
   lineNumbers: boolean;
 }) => {
   const [value, setValue] = useState(source);
+  const [position, setPosition] = useState<CodeSourcePosition>();
   const editorTheme = useMemo(() => {
     const resolved = resolveGalleryTheme(theme);
     const colors = Object.fromEntries(
@@ -47,15 +49,20 @@ const TypeScriptExample = ({
     });
   }, [theme]);
   return (
-    <CodeEditor
-      label="Release notes TypeScript source"
-      language="typescript"
-      value={value}
-      onChange={setValue}
-      readOnly={readOnly}
-      lineNumbers={lineNumbers}
-      theme={editorTheme}
-    />
+    <>
+      <Button onClick={() => setPosition({ line: 6, column: 17, endColumn: 29 })}>Jump to releaseNotes</Button>
+      <CodeEditor
+        label="Release notes TypeScript source"
+        language="typescript"
+        fileName="release-notes.ts"
+        position={position}
+        value={value}
+        onChange={setValue}
+        readOnly={readOnly}
+        lineNumbers={lineNumbers}
+        theme={editorTheme}
+      />
+    </>
   );
 };
 

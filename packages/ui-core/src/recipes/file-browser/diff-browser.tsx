@@ -10,13 +10,13 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@ui-sdk/react/menu";
-import { diffLines } from "diff";
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Alert, EmptyState } from "../../components/feedback";
 import { Badge, stack } from "../../components/layout";
 
 import { ToolbarSpacer, WorkbenchScroll, WorkbenchToolbar } from "../workbench/surfaces";
+import { type DiffLine, DiffRow, fileDiff, SideBySideDiff } from "./diff-lines";
 import type { FileBrowserEntry } from "./file-entry";
 import { FileBrowserLayout, FileBrowserTree } from "./file-tree";
 
@@ -40,34 +40,10 @@ const fileChange = (file: DiffBrowserFile): FileChange => {
   if (file.baseline === undefined) return "Added";
   return file.text === undefined ? "Deleted" : "Modified";
 };
-type Kind = "context" | "added" | "removed";
-interface DiffLine {
-  kind: Kind;
-  text: string;
-  oldNumber?: number;
-  newNumber?: number;
-}
-
-const fileDiff = (file: FileBrowserEntry) => {
-  let oldNumber = 0;
-  let newNumber = 0;
-  const lines = diffLines(file.baseline ?? "", file.text ?? "").flatMap((chunk) => {
-    const existing: Kind = chunk.removed ? "removed" : "context";
-    const kind: Kind = chunk.added ? "added" : existing;
-    return chunk.value
-      .replace(/\n$/, "")
-      .split("\n")
-      .map(
-        (text): DiffLine => ({
-          kind,
-          text,
-          oldNumber: chunk.added ? undefined : ++oldNumber,
-          newNumber: chunk.removed ? undefined : ++newNumber,
-        }),
-      );
-  });
-  return lines;
-};
+const inlineLineCount = (contents: DiffContents) =>
+  [contents.baseline, contents.text].reduce((total, text) => total + (text?.split("\n").length ?? 0), 0);
+const needsConfirmation = ({ kind, additions, deletions }: DiffBrowserFile) =>
+  kind === "generated" || (additions ?? 0) + (deletions ?? 0) > lineLimit;
 
 const diffBody = css({
   display: "grid",
@@ -76,101 +52,22 @@ const diffBody = css({
   minInlineSize: 0,
   minBlockSize: 0,
 });
-const lineStyle = css({
-  display: "grid",
-  gridTemplateColumns: "minmax(3ch, max-content) 2ch minmax(0, 1fr)",
-  gap: "var(--pstdio-space-xs)",
-  paddingInline: "var(--pstdio-space-sm)",
-  fontFamily: "var(--ui-font-mono)",
-  fontSize: "var(--pstdio-font-small)",
-  minBlockSize: "1.5em",
-  "&[data-kind=added]": { background: "var(--pstdio-bg-success)", color: "var(--pstdio-fg-success)" },
-  "&[data-kind=removed]": { background: "var(--pstdio-bg-error)", color: "var(--pstdio-fg-error)" },
-  "& > code": {
-    color: "inherit",
-    fontSize: "inherit",
-    padding: 0,
-    background: "transparent",
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
-  },
-  "& > span:first-of-type": { color: "var(--ui-muted-foreground)", textAlign: "end", userSelect: "none" },
-});
-
-const linePrefix = { context: " ", added: "+", removed: "−" };
-
-const DiffRow = ({ line, side }: { line?: DiffLine; side?: "old" | "new" }) => (
-  <div data-kind={line?.kind} css={lineStyle}>
-    <span aria-hidden="true">{side === "old" ? line?.oldNumber : (line?.newNumber ?? line?.oldNumber)}</span>
-    <span aria-hidden="true">{line && linePrefix[line.kind]}</span>
-    <code>{line?.text || " "}</code>
-  </div>
-);
-
-const compareRows = (lines: readonly DiffLine[]) => {
-  const rows: { old?: DiffLine; modified?: DiffLine }[] = [];
-  let removed: DiffLine[] = [];
-  let added: DiffLine[] = [];
-  const appendChange = () => {
-    for (let index = 0; index < Math.max(removed.length, added.length); index++) {
-      rows.push({ old: removed[index], modified: added[index] });
-    }
-    removed = [];
-    added = [];
-  };
-  for (const line of lines) {
-    if (line.kind === "removed") removed.push(line);
-    else if (line.kind === "added") added.push(line);
-    else {
-      appendChange();
-      rows.push({ old: line, modified: line });
-    }
-  }
-  appendChange();
-  return rows;
-};
-
-const comparison = css({
-  inlineSize: "100%",
-  borderCollapse: "collapse",
-  tableLayout: "fixed",
-  "& :is(th, td)": { padding: 0, textAlign: "start", verticalAlign: "top" },
-  "& :is(th, td) + :is(th, td)": { borderInlineStart: "var(--pstdio-border-width) solid var(--pstdio-border-subtle)" },
-});
-
-const SideBySideDiff = ({ lines }: { lines: readonly DiffLine[] }) => (
-  <table aria-label="Side-by-side diff" css={comparison}>
-    <thead>
-      <tr>
-        <th scope="col">
-          <WorkbenchToolbar bordered>Original file</WorkbenchToolbar>
-        </th>
-        <th scope="col">
-          <WorkbenchToolbar bordered>Modified file</WorkbenchToolbar>
-        </th>
-      </tr>
-    </thead>
-    <tbody>
-      {compareRows(lines).map(({ old, modified }, index) => (
-        <tr key={index}>
-          <td>
-            <DiffRow line={old} side="old" />
-          </td>
-          <td>
-            <DiffRow line={modified} side="new" />
-          </td>
-        </tr>
-      ))}
-    </tbody>
-  </table>
-);
-
-const DiffDetails = ({ file, split, loadDiff }: { file: DiffBrowserFile; split: boolean; loadDiff?: LoadDiff }) => {
+const DiffDetails = ({
+  file,
+  split,
+  loadDiff,
+  inlineLines,
+}: {
+  file: DiffBrowserFile;
+  split: boolean;
+  loadDiff?: LoadDiff;
+  inlineLines?: DiffLine[];
+}) => {
   const [optedIn, setOptedIn] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<DiffContents>();
   const [error, setError] = useState<string>();
-  const requiresOptIn = file.kind === "generated" || (file.additions ?? 0) + (file.deletions ?? 0) > lineLimit;
+  const requiresOptIn = needsConfirmation(file);
   const needsLoad = Boolean(loadDiff) && file.baseline === undefined && file.text === undefined;
   const enabled = needsLoad && file.kind !== "binary" && (!requiresOptIn || optedIn);
   const request = useEffectEvent((signal: AbortSignal) => loadDiff?.(file, signal));
@@ -193,10 +90,7 @@ const DiffDetails = ({ file, split, loadDiff }: { file: DiffBrowserFile; split: 
 
   if (file.kind === "binary") return <EmptyState>Binary file changed</EmptyState>;
   const contents = needsLoad ? loaded : file;
-  const sourceLineCount = contents
-    ? [contents.baseline, contents.text].reduce((total, text) => total + (text?.split("\n").length ?? 0), 0)
-    : 0;
-  if (!optedIn && (requiresOptIn || sourceLineCount > lineLimit * 2)) {
+  if (!optedIn && (requiresOptIn || (contents && inlineLineCount(contents) > lineLimit * 2))) {
     return (
       <EmptyState>
         <span>{file.kind === "generated" ? "Generated file changed" : "Large file change"}</span>
@@ -229,7 +123,7 @@ const DiffDetails = ({ file, split, loadDiff }: { file: DiffBrowserFile; split: 
         Loading changes…
       </div>
     );
-  const lines = fileDiff({ ...contents, path: file.path });
+  const lines = inlineLines ?? fileDiff(contents);
   return (
     <section aria-label={`Diff for ${file.path}`}>
       {split ? <SideBySideDiff lines={lines} /> : lines.map((line, index) => <DiffRow key={index} line={line} />)}
@@ -253,6 +147,16 @@ export const DiffBrowser = ({ files, selected, onSelect, loadDiff }: DiffBrowser
   const needle = query.trim().toLowerCase();
   const matches = changes.filter(({ path }) => path.toLowerCase().includes(needle));
   const active = matches.find(({ path }) => path === selected) ?? matches[0];
+  const inlineLines =
+    active &&
+    !active.kind &&
+    !needsConfirmation(active) &&
+    inlineLineCount(active) > 0 &&
+    inlineLineCount(active) <= lineLimit * 2
+      ? fileDiff(active)
+      : undefined;
+  const additions = active?.additions ?? inlineLines?.filter(({ kind }) => kind === "added").length;
+  const deletions = active?.deletions ?? inlineLines?.filter(({ kind }) => kind === "removed").length;
   return (
     <FileBrowserLayout
       label="changed files browser"
@@ -322,14 +226,14 @@ export const DiffBrowser = ({ files, selected, onSelect, loadDiff }: DiffBrowser
           {active && (
             <>
               <Badge tone="outline">{fileChange(active)}</Badge>
-              {active.additions !== undefined && (
-                <span title={`${active.additions} lines added`} css={{ color: "var(--pstdio-fg-success)" }}>
-                  +{active.additions}
+              {additions !== undefined && (
+                <span title={`${additions} lines added`} css={{ color: "var(--pstdio-fg-success)" }}>
+                  +{additions}
                 </span>
               )}
-              {active.deletions !== undefined && (
-                <span title={`${active.deletions} lines removed`} css={{ color: "var(--pstdio-fg-error)" }}>
-                  −{active.deletions}
+              {deletions !== undefined && (
+                <span title={`${deletions} lines removed`} css={{ color: "var(--pstdio-fg-error)" }}>
+                  −{deletions}
                 </span>
               )}
             </>
@@ -342,6 +246,7 @@ export const DiffBrowser = ({ files, selected, onSelect, loadDiff }: DiffBrowser
               file={active}
               split={layout === "split"}
               loadDiff={loadDiff}
+              inlineLines={inlineLines}
             />
           ) : (
             <EmptyState>{needle ? "No matching changes" : "No workspace changes"}</EmptyState>

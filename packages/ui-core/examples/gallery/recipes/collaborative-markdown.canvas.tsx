@@ -1,6 +1,7 @@
 /** @jsxImportSource @emotion/react */
 import type { CanvasFrame, CanvasMeta, CanvasTheme } from "@pstdio/canvas";
 import { CollaborativeMarkdown, type MarkdownSelection } from "@pstdio/ui-core/collaborative-markdown";
+import { Button } from "@ui-sdk/react/button";
 import { useEffect, useState } from "react";
 import * as Y from "yjs";
 import { Gallery } from "../gallery-frame";
@@ -19,6 +20,17 @@ const Example = ({ theme, readOnly }: { theme: CanvasTheme; readOnly: boolean })
   }, []);
   return (
     <Gallery canvasTheme={theme} title="Collaborative Markdown">
+      {document && (
+        <Button
+          onClick={() => {
+            const shared = document.getText("content");
+            shared.insert(0, "Draft\n\n");
+            shared.insert(0, "# Review\n\n");
+          }}
+        >
+          Insert peer notes
+        </Button>
+      )}
       {document && (
         <div
           css={{

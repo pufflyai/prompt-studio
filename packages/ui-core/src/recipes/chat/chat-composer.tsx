@@ -91,6 +91,38 @@ export const ChatComposer = ({
     }
   };
 
+  const messageField = (
+    <Textarea
+      ref={composer}
+      aria-label="Message"
+      rows={1}
+      placeholder="Reply to the agent..."
+      value={draft}
+      css={{
+        width: "100%",
+        border: 0,
+        background: "transparent",
+        padding: "var(--ui-spacing)",
+        minHeight: "var(--pstdio-control-height-compact)",
+        maxHeight: "10rem",
+        fieldSizing: "content",
+        resize: "none",
+        boxShadow: "none",
+        font: "inherit",
+        "&:focus-visible": { outline: "none" },
+      }}
+      onChange={(event) => {
+        draftVersion.current += 1;
+        onDraftChange(event.currentTarget.value);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        void submit();
+      }}
+    />
+  );
+
   return (
     <div css={[chatContent, { paddingBlockEnd: "var(--pstdio-space-md)" }]}>
       <div
@@ -105,6 +137,8 @@ export const ChatComposer = ({
           css={editor}
           onSubmit={(event) => {
             event.preventDefault();
+            const { submitter } = event.nativeEvent as SubmitEvent;
+            if (submitter && submitter === submitter.ownerDocument.activeElement) composer.current?.focus();
             void submit();
           }}
         >
@@ -151,60 +185,36 @@ export const ChatComposer = ({
               ))}
             </ul>
           )}
-          <Textarea
-            ref={composer}
-            aria-label="Message"
-            rows={1}
-            placeholder="Reply to the agent..."
-            value={draft}
-            css={{
-              width: "100%",
-              border: 0,
-              background: "transparent",
-              padding: "var(--ui-spacing)",
-              minHeight: "var(--pstdio-control-height-compact)",
-              maxHeight: "10rem",
-              fieldSizing: "content",
-              resize: "none",
-              boxShadow: "none",
-              font: "inherit",
-              "&:focus-visible": { outline: "none" },
-            }}
-            onChange={(event) => {
-              draftVersion.current += 1;
-              onDraftChange(event.currentTarget.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              void submit();
-            }}
-          />
-          {allowLocalFiles && (
+          {allowLocalFiles ? (
             <FileInput value={uploads} onValueChange={setUploads} multiple>
-              <FileInputDropzone css={row}>
-                <IconButtonTooltip label="Upload files">
-                  <FileInputTrigger type="button" aria-label="Upload files" className="pstdio-action-quiet">
-                    <Upload aria-hidden="true" />
-                  </FileInputTrigger>
-                </IconButtonTooltip>
-                <FileInputList css={row}>
-                  <FileInputItem
-                    css={row}
-                    render={(props, { file }) => (
-                      <div {...props}>
-                        {file.name}
-                        <IconButtonTooltip label={`Remove ${file.name}`}>
-                          <FileInputItemRemove className="pstdio-action-quiet">
-                            <X aria-hidden="true" />
-                          </FileInputItemRemove>
-                        </IconButtonTooltip>
-                      </div>
-                    )}
-                  />
-                </FileInputList>
+              <FileInputDropzone css={{ display: "grid", gap: "var(--ui-spacing)" }}>
+                {messageField}
+                <div css={row}>
+                  <IconButtonTooltip label="Upload files">
+                    <FileInputTrigger type="button" aria-label="Upload files" className="pstdio-action-quiet">
+                      <Upload aria-hidden="true" />
+                    </FileInputTrigger>
+                  </IconButtonTooltip>
+                  <FileInputList css={row}>
+                    <FileInputItem
+                      css={row}
+                      render={(props, { file }) => (
+                        <div {...props}>
+                          {file.name}
+                          <IconButtonTooltip label={`Remove ${file.name}`}>
+                            <FileInputItemRemove className="pstdio-action-quiet">
+                              <X aria-hidden="true" />
+                            </FileInputItemRemove>
+                          </IconButtonTooltip>
+                        </div>
+                      )}
+                    />
+                  </FileInputList>
+                </div>
               </FileInputDropzone>
             </FileInput>
+          ) : (
+            messageField
           )}
           <div css={[row, { flexWrap: "nowrap", justifyContent: "space-between" }]}>
             <div css={[row, { flexWrap: "nowrap", gap: "var(--ui-spacing)", minInlineSize: 0, overflowX: "auto" }]}>

@@ -1,9 +1,18 @@
 import { lazy, Suspense } from "react";
 import type { MonacoThemeData } from "./theme";
 
+export interface CodeSourcePosition {
+  line: number;
+  column?: number;
+  endLine?: number;
+  endColumn?: number;
+}
+
 export interface CodeEditorProps {
   label: string;
   language: string;
+  fileName?: string;
+  position?: CodeSourcePosition;
   value: string;
   onChange: (value: string) => void;
   theme?: MonacoThemeData;

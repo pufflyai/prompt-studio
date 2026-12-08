@@ -8,7 +8,7 @@ import { Gallery } from "../gallery-frame";
 import { resolveGalleryTheme } from "../gallery-theme";
 
 const TerminalExample = ({ theme }: { theme: CanvasTheme }) => {
-  const [unavailable, setUnavailable] = useState(false);
+  const [transport] = useState(() => new EventTarget());
   const [visible, setVisible] = useState(true);
   const [bridge] = useState<TerminalBridge>(() => ({
     async openSession() {
@@ -28,26 +28,23 @@ const TerminalExample = ({ theme }: { theme: CanvasTheme }) => {
           return () => output.delete(listener);
         },
         onExit: () => () => {},
-        onError: () => () => {},
+        onError(listener) {
+          const fail = () => listener({ message: "The connection was interrupted." });
+          transport.addEventListener("interrupt", fail);
+          return () => transport.removeEventListener("interrupt", fail);
+        },
       };
-    },
-  }));
-  const [offline] = useState<TerminalBridge>(() => ({
-    openSession: async () => {
-      throw new Error("The connection is unavailable.");
     },
   }));
   return (
     <Gallery canvasTheme={theme} title="Terminal">
       <div>
         <Button onClick={() => setVisible((value) => !value)}>{visible ? "Hide terminal" : "Show terminal"}</Button>{" "}
-        <Button onClick={() => setUnavailable((value) => !value)}>
-          {unavailable ? "Restore connection" : "Disconnect"}
-        </Button>
+        <Button onClick={() => transport.dispatchEvent(new Event("interrupt"))}>Interrupt connection</Button>
       </div>
       <div hidden={!visible}>
         <Terminal
-          bridge={unavailable ? offline : bridge}
+          bridge={bridge}
           theme={terminalTheme(resolveGalleryTheme(theme))}
           autoFocus={false}
           label="Preview terminal"

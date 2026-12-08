@@ -8,7 +8,12 @@ test("the collaborative document preserves peer edits and renders the shared sou
   const frame = await openCanvasPreview(page, preview("collaborative-markdown", "Document"));
   const alex = frame.getByRole("textbox", { name: "Alex's editor" });
   const sam = frame.getByRole("textbox", { name: "Sam's editor" });
-  await alex.press("End");
+  await alex.focus();
+  await alex.evaluate((node: HTMLTextAreaElement) => {
+    const end = node.value.indexOf("\n");
+    node.setSelectionRange(end, end);
+  });
+  await frame.getByRole("button", { name: "Insert peer notes" }).evaluate((node: HTMLButtonElement) => node.click());
   await alex.pressSequentially(" today");
   await expect(sam).toHaveValue(/Launch notes today/);
   const peer = frame.getByRole("region", { name: "Sam's editor" });
@@ -27,6 +32,18 @@ test("parameter lookup stays keyboard accessible while async options arrive", as
   await expect(model).toHaveValue("Reasoning");
   await frame.getByRole("button", { name: "Run" }).click();
   await expect(frame.getByText("Running Review changes")).toBeVisible();
+});
+
+test("a failed parameter lookup offers a keyboard-reachable retry", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview("parameter-form", "Form"));
+  const model = frame.getByRole("combobox", { name: "Model" });
+  await model.fill("offline");
+  await expect(frame.getByRole("alert")).toContainText("Could not load options");
+  await model.press("Tab");
+  const retry = frame.getByRole("button", { name: "Retry" });
+  await expect(retry).toBeFocused();
+  await retry.press("Enter");
+  await expect(model).toBeFocused();
 });
 
 test("the diff browser defers generated content until requested", async ({ page }) => {
@@ -48,5 +65,47 @@ test("a failed chat submission leaves the draft and the upload in place", async 
   await input.press("Enter");
   await expect(frame.getByRole("alert")).toContainText("The agent is offline");
   await expect(input).toHaveValue("offline");
-  await expect(frame.getByText("notes.txt", { exact: true })).toBeVisible();
+  await expect(frame.getByRole("button", { name: "Remove notes.txt" })).toBeVisible();
+});
+
+test("the terminal reports a transport error and reconnects in place", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview("terminal", "Session"));
+  await expect(frame.locator(".xterm-rows")).toContainText("Preview terminal");
+  await frame.getByRole("button", { name: "Interrupt connection" }).click();
+  await expect(frame.getByRole("alert")).toContainText("The connection was interrupted.");
+  await frame.getByRole("button", { name: "Retry" }).click();
+  await expect(frame.getByRole("alert")).toHaveCount(0);
+  await expect(frame.locator(".xterm-rows")).toContainText("Preview terminal");
+});
+
+test("a Kanban column requests its next provider page when scrolled", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview("paged-collections", "WorkItems"));
+  await frame.getByRole("tab", { name: "Board" }).click();
+  const review = frame.getByRole("region", { name: "In review", exact: true });
+  await expect(review.getByRole("button", { name: "In review 25", exact: true })).toHaveCount(0);
+  await review.locator('[data-slot="scroll-area-viewport"]').evaluate((node) => {
+    node.scrollTop = node.scrollHeight;
+  });
+  await expect(review.getByRole("button", { name: "In review 25", exact: true })).toBeAttached();
+});
+
+test("Monaco starts its packaged worker and reveals a source position", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview("code-editor", "TypeScript"));
+  await expect(frame.locator(".monaco-editor")).toBeVisible();
+  await expect.poll(() => page.workers().length).toBeGreaterThan(0);
+  await frame.getByRole("button", { name: "Jump to releaseNotes" }).click();
+  await expect(frame.locator(".selected-text").first()).toBeVisible();
+});
+
+test("notifications can be searched and dismissed with focus returned to search", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview("notification-inbox", "Inbox"));
+  const search = frame.getByRole("searchbox", { name: "Search notifications" });
+  await search.fill("changes");
+  await expect(frame.getByRole("button", { name: "Build complete", exact: false })).toHaveCount(0);
+  await frame.getByRole("button", { name: "Dismiss Changes need review" }).click();
+  await expect(search).toBeFocused();
+  await expect(frame.getByText("No matching notifications")).toBeVisible();
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(frame.getByRole("button", { name: "Open preview" })).toBeVisible();
 });

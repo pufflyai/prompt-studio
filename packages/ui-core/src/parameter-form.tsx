@@ -32,10 +32,19 @@ import {
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { Check, X } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import { IconButtonTooltip } from "./components/icon-button";
 import { row, stack } from "./components/layout";
 import { ParamEditor } from "./recipes/param-editor/param-editor";
+
+const optionLabel = {
+  display: "block",
+  flex: "1 1 auto",
+  minInlineSize: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+} as const;
 
 export interface ParameterOption {
   value: string;
@@ -91,46 +100,62 @@ const LookupControl = ({
   control: ParameterControlProps;
 }) => {
   const results = useAsyncOptions(field.load, { immediate: true });
+  const input = useRef<HTMLInputElement>(null);
   const value =
     typeof control.value === "object" && control.value && !Array.isArray(control.value) ? control.value : null;
   return (
-    <Combobox<ParameterOption>
-      items={results.items.map((option) => ({ value: option, label: option.label, disabled: option.disabled }))}
-      value={value}
-      itemToValue={(option) => option.value}
-      itemToLabel={(option) => option.label}
-      isItemEqualToValue={(option, selected) => option.value === selected.value}
-      filter={false}
-      autoHighlight="always"
-      disabled={control.disabled}
-      required={field.required}
-      status={results.status}
-      onQueryChange={results.setQuery}
-      onValueChange={control.onChange}
-      onLoadMore={results.hasMore && results.status === "idle" ? results.loadMore : undefined}
-    >
-      <ComboboxInput id={control.id} />
-      <ComboboxContent>
-        <ComboboxList>
-          {results.items.map((option) => (
-            <ComboboxItem key={option.value} value={option} disabled={option.disabled}>
-              {option.label}
-              <ComboboxItemIndicator>
-                <Check aria-hidden="true" />
-              </ComboboxItemIndicator>
-            </ComboboxItem>
-          ))}
-        </ComboboxList>
-        {results.status === "loading" && <ComboboxStatus>Loading options…</ComboboxStatus>}
-        {results.status === "idle" && <ComboboxEmpty>No matching options</ComboboxEmpty>}
-        {results.status === "error" && (
-          <div css={row}>
-            <ComboboxStatus>Could not load options</ComboboxStatus>
-            <Button onClick={results.reload}>Retry</Button>
-          </div>
-        )}
-      </ComboboxContent>
-    </Combobox>
+    <div css={stack}>
+      <Combobox<ParameterOption>
+        items={results.items.map((option) => ({ value: option, label: option.label, disabled: option.disabled }))}
+        value={value}
+        itemToValue={(option) => option.value}
+        itemToLabel={(option) => option.label}
+        isItemEqualToValue={(option, selected) => option.value === selected.value}
+        filter={false}
+        autoHighlight="always"
+        disabled={control.disabled}
+        required={field.required}
+        status={results.status}
+        onQueryChange={(query, details) => {
+          if (details.reason !== "focus-out") results.setQuery(query, details);
+        }}
+        onValueChange={control.onChange}
+        onLoadMore={results.hasMore && results.status === "idle" ? results.loadMore : undefined}
+      >
+        <ComboboxInput id={control.id} ref={input} />
+        <ComboboxContent>
+          <ComboboxList>
+            {results.items.map((option) => (
+              <ComboboxItem key={option.value} value={option} disabled={option.disabled}>
+                <span css={optionLabel} title={option.label}>
+                  {option.label}
+                </span>
+                <ComboboxItemIndicator>
+                  <Check aria-hidden="true" />
+                </ComboboxItemIndicator>
+              </ComboboxItem>
+            ))}
+          </ComboboxList>
+          {results.status === "loading" && <ComboboxStatus>Loading options…</ComboboxStatus>}
+          {results.status === "idle" && <ComboboxEmpty>No matching options</ComboboxEmpty>}
+        </ComboboxContent>
+      </Combobox>
+      {results.status === "error" && (
+        <div css={row}>
+          <span role="alert">Could not load options</span>
+          <Button
+            type="button"
+            disabled={control.disabled}
+            onClick={() => {
+              input.current?.focus();
+              results.reload();
+            }}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -174,13 +199,15 @@ const ParameterControl = ({
     case "select":
       return (
         <Select value={text || null} disabled={disabled} required={field.required} onValueChange={onChange}>
-          <SelectTrigger id={id}>
-            <SelectValue placeholder="Select an option" />
+          <SelectTrigger id={id} css={{ minInlineSize: 0, maxInlineSize: "100%" }}>
+            <SelectValue css={optionLabel} placeholder="Select an option" />
           </SelectTrigger>
           <SelectContent>
             {field.options.map((option) => (
               <SelectItem key={option.value} value={option.value} label={option.label} disabled={option.disabled}>
-                {option.label}
+                <span css={optionLabel} title={option.label}>
+                  {option.label}
+                </span>
                 <SelectItemIndicator>
                   <Check aria-hidden="true" />
                 </SelectItemIndicator>

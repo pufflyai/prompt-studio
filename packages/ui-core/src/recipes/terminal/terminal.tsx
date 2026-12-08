@@ -301,7 +301,7 @@ export const Terminal = (props: TerminalProps) => {
 
   if (initializationError) throw initializationError;
   const opening = status === "idle" || status === "opening" || (status === "open" && !terminalReady);
-  const openError = session ? undefined : (error ?? undefined);
+  const openError = status === "error" ? error : null;
 
   return (
     <section

@@ -130,7 +130,7 @@ Open **Workbench** for Default workspace and five standalone examples in `exampl
 
 The Chat recipe uses a measured, virtualized transcript. Enable **Long conversation** in the frame editor to exercise a history of 240 build checks. Sending a prompt jumps to the latest turn. Scrolling back through history keeps the reading position when a reply arrives.
 
-The dashboard recipe canvases exercise the public imports in **Recipes → Terminal**, **Collaborative Markdown**, **Parameter form**, **File changes**, **Paged collections**, **Code editor**, and **Chat**.
+The dashboard recipe canvases exercise the public imports in **Recipes → Terminal**, **Collaborative Markdown**, **Parameter form**, **File changes**, **Paged collections**, **Code editor**, **Notification inbox**, and **Chat**. **Core Components → Component gallery** demonstrates the shared confirmation dialog.
 
 Pass `page` to a paged Kanban list and `stagePages` when the provider pages each stage independently. Supply the total count and the next-page action. `DataTable` uses the same end-of-results behavior through `onLoadMore`. The caller owns paging, filtering, saved views, and mutations.
 

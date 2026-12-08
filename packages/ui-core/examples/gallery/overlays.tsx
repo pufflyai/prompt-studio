@@ -1,10 +1,6 @@
 /** @jsxImportSource @emotion/react */
 import {
   AlertDialog,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
   AlertDialogTrigger,
   Combobox,
   ComboboxContent,
@@ -15,6 +11,7 @@ import {
   ComboboxLabel,
   ComboboxList,
   ComboboxTrigger,
+  ConfirmationContent,
   IconButtonTooltip,
   Menu,
   MenuContent,
@@ -46,16 +43,13 @@ const DeletePrompt = () => {
       <AlertDialogTrigger data-variant="destructive" disabled={removed}>
         <Trash2 aria-hidden="true" /> Delete draft
       </AlertDialogTrigger>
-      <AlertDialogContent css={stack}>
-        <AlertDialogTitle>Delete the draft?</AlertDialogTitle>
-        <AlertDialogDescription>The draft will be removed from this preview.</AlertDialogDescription>
-        <div css={row}>
-          <AlertDialogClose>Cancel</AlertDialogClose>
-          <AlertDialogClose data-variant="destructive" onClick={() => setRemoved(true)}>
-            Delete
-          </AlertDialogClose>
-        </div>
-      </AlertDialogContent>
+      <ConfirmationContent
+        title="Delete the draft?"
+        description="The draft will be removed from this preview."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => setRemoved(true)}
+      />
       <p role="status">{removed ? "Draft deleted." : ""}</p>
     </AlertDialog>
   );

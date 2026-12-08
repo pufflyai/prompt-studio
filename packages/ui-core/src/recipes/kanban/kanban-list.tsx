@@ -73,6 +73,12 @@ export const KanbanList = <S extends string>({
   ...view
 }: KanbanViewProps<S> & { grouped: boolean; manualOrder?: boolean }) => {
   const { ItemDetails, page, stagePages } = view;
+  const hasPendingStage =
+    grouped &&
+    view.stages.some(({ id }) => {
+      const stage = stagePages?.[id];
+      return stage?.loading || stage?.onLoadMore;
+    });
   const [dragged, setDragged] = useState<KanbanItem<S>>();
   const [placement, setPlacement] = useState<KanbanPlacement>();
   const [dropGroup, setDropGroup] = useState<S>();
@@ -230,7 +236,7 @@ export const KanbanList = <S extends string>({
                 </Collapsible>
               );
             })}
-          {!view.items.length && !page?.loading && !page?.onLoadMore && !(grouped && stagePages) && (
+          {!view.items.length && !page?.loading && !page?.onLoadMore && !hasPendingStage && (
             <EmptyState css={muted}>No tasks match.</EmptyState>
           )}
           {page && (

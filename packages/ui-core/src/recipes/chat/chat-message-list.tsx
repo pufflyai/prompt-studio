@@ -37,7 +37,10 @@ export function ChatMessageList({
     count,
     getItemKey: (index) => {
       const message = messages[index];
-      return message && getMessageKey ? getMessageKey(message, index) : index;
+      if (!getMessageKey) return index;
+      if (!message) return "pending";
+      const key = getMessageKey(message, index);
+      return `${typeof key}:${String(key)}`;
     },
     getScrollElement: () => viewport,
     estimateSize: () => 72,

@@ -24,6 +24,19 @@ const fields: ParameterDefinition[] = [
       return models.filter(({ label }) => label.toLowerCase().includes(query.toLowerCase()));
     },
   },
+  {
+    id: "policy",
+    label: "Policy",
+    kind: "select",
+    options: [
+      { value: "standard", label: "Standard review" },
+      {
+        value: "detailed",
+        label:
+          "Check accessibility, keyboard focus, contrast, document order, and every supported interaction in the narrow dashboard layout",
+      },
+    ],
+  },
   { id: "parallel", label: "Parallel runs", kind: "number", min: 1, max: 8 },
   { id: "review", label: "Require review", kind: "boolean" },
   { id: "context", label: "Context files", kind: "files", multiple: true },

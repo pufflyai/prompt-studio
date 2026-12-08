@@ -5,9 +5,30 @@ import { useEffect, useState } from "react";
 import { SampleSessionControls, WorkspaceBar } from "./chat-session-controls";
 import { conversation, fixtureFiles } from "./chat-transcript";
 
+interface PreviewPrompt {
+  kind: "user";
+  text: string;
+  files: string[];
+}
+
+interface PreviewSession {
+  messages: ChatMessage[];
+  active?: PreviewPrompt;
+  queued: PreviewPrompt[];
+}
+
+const advance = (session: PreviewSession, reply?: string): PreviewSession => {
+  const [active, ...queued] = session.queued;
+  const messages = [...session.messages];
+  if (reply) messages.push({ kind: "assistant", text: reply });
+  if (active) messages.push(active);
+  return { messages, active, queued };
+};
+
 export const Chat = ({ longHistory = false }: { longHistory?: boolean }) => {
-  const [messages, setMessages] = useState<ChatMessage[]>(() =>
-    longHistory
+  const [session, setSession] = useState<PreviewSession>(() => ({
+    queued: [],
+    messages: longHistory
       ? [
           ...Array.from({ length: 240 }, (_, index): ChatMessage[] => [
             { kind: "user", text: `Check build ${index + 1}` },
@@ -16,27 +37,24 @@ export const Chat = ({ longHistory = false }: { longHistory?: boolean }) => {
           ...conversation,
         ]
       : conversation,
-  );
+  }));
   const [draft, setDraft] = useState("Summarize the remaining risks");
-  const [pending, setPending] = useState(false);
   const [request, setRequest] = useState(false);
-  const [queued, setQueued] = useState(false);
+  const { active, queued, messages } = session;
+  const pending = Boolean(active);
   useEffect(() => {
-    if (!pending) return;
+    if (!active) return;
     const timer = window.setTimeout(() => {
-      setMessages((items) => [
-        ...items,
-        {
-          kind: "assistant",
-          text: "**Preview response**\n\nCheck keyboard focus and contrast in each theme before publishing. The release-note edits are ready for a final pass.",
-        },
-      ]);
-      setPending(false);
+      setSession((current) =>
+        advance(
+          current,
+          "**Preview response**\n\nCheck keyboard focus and contrast in each theme before publishing. The release-note edits are ready for a final pass.",
+        ),
+      );
       setRequest(true);
-      setQueued(false);
     }, 750);
     return () => window.clearTimeout(timer);
-  }, [pending]);
+  }, [active]);
 
   return (
     <article
@@ -62,18 +80,21 @@ export const Chat = ({ longHistory = false }: { longHistory?: boolean }) => {
               { value: "decline", label: "Decline" },
             ]}
             onRespond={(action) => {
-              setMessages((items) => [
-                ...items,
-                {
-                  kind: "assistant",
-                  text: action === "approve" ? "Approved for publication." : "Publication declined.",
-                },
-              ]);
+              setSession((current) => ({
+                ...current,
+                messages: [
+                  ...current.messages,
+                  {
+                    kind: "assistant",
+                    text: action === "approve" ? "Approved for publication." : "Publication declined.",
+                  },
+                ],
+              }));
               setRequest(false);
             }}
           />
         )}
-        {queued && <output>Follow-up queued</output>}
+        {queued.length > 0 && <output>{queued.length} queued</output>}
         <ChatComposer
           draft={draft}
           onDraftChange={setDraft}
@@ -84,15 +105,15 @@ export const Chat = ({ longHistory = false }: { longHistory?: boolean }) => {
           pending={pending}
           allowLocalFiles
           allowQueue
-          onStop={() => setPending(false)}
+          onStop={() => setSession((current) => advance(current))}
           onSend={(text, files, uploads) => {
             if (text === "offline") throw new Error("The agent is offline. Try again.");
-            setMessages((items) => [
-              ...items,
-              { kind: "user", text, files: [...files, ...uploads.map(({ name }) => name)] },
-            ]);
-            if (pending) setQueued(true);
-            setPending(true);
+            const prompt: PreviewPrompt = { kind: "user", text, files: [...files, ...uploads.map(({ name }) => name)] };
+            setSession((current) =>
+              current.active
+                ? { ...current, queued: [...current.queued, prompt] }
+                : { ...current, active: prompt, messages: [...current.messages, prompt] },
+            );
           }}
         />
       </div>

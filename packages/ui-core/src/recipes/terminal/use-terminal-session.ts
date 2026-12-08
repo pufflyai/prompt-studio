@@ -71,9 +71,13 @@ export const useTerminalSession = ({
     setState({ session: null, status: "opening", exit: null, error: null });
     const requestSnapshot = readTerminalSessionRequestKey(requestKey);
 
-    bridge
-      .openSession(requestSnapshot)
+    // Strict Mode can clean up a probe mount before a real session has any owner.
+    void Promise.resolve()
+      .then(async () => {
+        if (!cancelled) return bridge.openSession(requestSnapshot);
+      })
       .then((session) => {
+        if (!session) return;
         if (cancelled) {
           if (killOnUnmount) void Promise.resolve(session.kill()).catch(() => {});
           return;
