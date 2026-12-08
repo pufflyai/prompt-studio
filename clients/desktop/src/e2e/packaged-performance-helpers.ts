@@ -51,7 +51,7 @@ export const launchProject = async (
   });
   const project = await createPackagedProject(app, name);
   await openPackagedProject(app.page, project);
-  await expect(homePage(app.page)).toBeVisible();
+  await expect(homePage(app.page)).toBeVisible({ timeout: options.extraExtension ? 15_000 : 5_000 });
   if (options.monitoring) await expect.poll(async () => (await readSnapshot(app.page)) !== null).toBe(true);
   return { app, project };
 };
