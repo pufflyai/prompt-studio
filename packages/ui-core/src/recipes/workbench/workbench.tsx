@@ -350,6 +350,7 @@ export const Workbench = ({
 };
 
 const layoutStyle = {
+  "--pstdio-workbench-content-background": "transparent",
   position: "relative",
   isolation: "isolate",
   display: "grid",

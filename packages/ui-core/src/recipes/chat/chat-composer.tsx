@@ -23,6 +23,7 @@ const editor = css({
   borderRadius: "var(--ui-radius)",
   backgroundColor: "var(--ui-background)",
   gap: "var(--ui-spacing)",
+  "[data-core-workbench] &": { border: "var(--pstdio-border-width) solid var(--pstdio-border-subtle)" },
   "&:focus-within": {
     outline: "var(--pstdio-focus-width) solid var(--ui-ring)",
     outlineOffset: "var(--pstdio-focus-inset)",
@@ -163,7 +164,7 @@ export const ChatComposer = ({
       <div
         css={{
           borderRadius: "var(--ui-radius)",
-          backgroundColor: "var(--pstdio-sidebar-background)",
+          backgroundColor: "var(--pstdio-workbench-content-background, var(--pstdio-sidebar-background))",
           padding: "var(--ui-spacing)",
         }}
       >

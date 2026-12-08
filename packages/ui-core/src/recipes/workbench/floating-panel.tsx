@@ -195,7 +195,7 @@ const frameStyle = {
   zIndex: 4,
   insetInlineEnd: "var(--pstdio-space-md)",
   insetBlockEnd: "var(--pstdio-space-md)",
-  background: "var(--pstdio-panel-background)",
+  background: "var(--pstdio-editor-background)",
   borderRadius: "var(--ui-radius)",
   boxShadow: "var(--ui-shadow)",
   "&[data-attach-edge]": { outline: "var(--pstdio-focus-width) solid var(--pstdio-fg-info)" },

@@ -75,7 +75,7 @@ const browserShape = css({
   blockSize: "100%",
   minInlineSize: 0,
   minBlockSize: 0,
-  background: "var(--pstdio-sidebar-background)",
+  background: "var(--pstdio-workbench-content-background, var(--pstdio-sidebar-background))",
   "& .pstdio-search-field": { flex: 1, minInlineSize: 0 },
   '& [data-slot="tree"]': { background: "transparent", border: 0, borderRadius: 0 },
   '& [data-slot="tree-label"]': { minInlineSize: 0, display: "flex", alignItems: "center" },

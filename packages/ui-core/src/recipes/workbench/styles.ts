@@ -63,9 +63,6 @@ export const split = css({
 });
 
 export const panel = css(frame, {
-  "&:where([data-workbench-pane=side], [data-workbench-pane=bottom])": {
-    backgroundColor: "var(--pstdio-panel-background)",
-  },
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   gridTemplateRows: "minmax(0, 1fr)",
