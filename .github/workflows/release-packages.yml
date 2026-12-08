@@ -354,7 +354,6 @@ jobs:
             !/.github/actions/download-artifact-by-id/*.test.ts
             /.github/actions/list-artifact-inventory/
             !/.github/actions/list-artifact-inventory/*.test.ts
-            /.github/actions/publish-release/
           sparse-checkout-cone-mode: false
       - &local_release_artifact_actions
         name: Stage the release actions from the existing checkout
@@ -363,10 +362,8 @@ jobs:
         run: |
           actions=__test-tmp__/workflow-actions/.github/actions
           mkdir -p "$actions"
-          for action in download-artifact-by-id list-artifact-inventory publish-release; do
-            if [[ -d .github/actions/$action ]]; then cp -R ".github/actions/$action" "$actions"; fi
-          done
-          rm -f "$actions"/{download-artifact-by-id,list-artifact-inventory}/*.test.ts
+          cp -R .github/actions/download-artifact-by-id "$actions"
+          rm -f "$actions"/download-artifact-by-id/*.test.ts
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
@@ -520,7 +517,21 @@ jobs:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
       - *release_artifact_actions
-      - *local_release_artifact_actions
+      - &publication_action
+        name: Stage the candidate's publication action
+        shell: bash
+        env:
+          PIN_ARTIFACT_TRANSPORT: ${{ github.run_attempt != '1' && needs.plan.outputs.commit != github.workflow_sha }}
+        run: |
+          actions=__test-tmp__/workflow-actions/.github/actions
+          mkdir -p "$actions/publish-release"
+          source=.github/actions/publish-release/action.yml
+          target="$actions/publish-release/action.yml"
+          if [[ "$PIN_ARTIFACT_TRANSPORT" == "true" ]]; then
+            sed -E 's#^(    - uses: |      uses: )\./\.github/actions/(download-artifact-by-id|list-artifact-inventory)$#\1./__test-tmp__/workflow-actions/.github/actions/\2#' "$source" > "$target"
+          else
+            cp "$source" "$target"
+          fi
       - uses: actions/download-artifact@v4
         with:
           name: release-build-attempt-${{ needs.release_build.outputs.artifact_attempt }}
@@ -586,6 +597,7 @@ jobs:
           fetch-depth: 0
       - *release_artifact_actions
       - *local_release_artifact_actions
+      - *publication_action
       - uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
         with:
           artifact-ids: ${{ needs.release_build.outputs.build_artifact_id }}
