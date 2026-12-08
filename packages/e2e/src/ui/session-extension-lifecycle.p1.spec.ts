@@ -87,6 +87,34 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     ]);
     const allWatches = () => [...watches.values()].flat();
     const deleted: string[] = [];
+    const terminated = new Set<string>();
+    const streams = new Map<string, string>();
+    const network = await page.context().newCDPSession(page);
+    const receive = (requestId: string, data: string) => {
+      const blocks = `${streams.get(requestId) ?? ""}${Buffer.from(data, "base64").toString("utf8")}`.split("\n\n");
+      streams.set(requestId, blocks.pop() ?? "");
+      for (const block of blocks) {
+        if (!/^event: (?:end|error)$/m.test(block)) continue;
+        const payload = JSON.parse(
+          block
+            .split("\n")
+            .find((line) => line.startsWith("data: "))!
+            .slice(6),
+        );
+        terminated.add(payload.subscription_id);
+      }
+    };
+    network.on("Network.responseReceived", async ({ requestId, response }) => {
+      if (new URL(response.url).pathname !== "/v1/session-stream" || !response.mimeType.includes("text/event-stream"))
+        return;
+      streams.set(requestId, "");
+      const { bufferedData } = await network.send("Network.streamResourceContent", { requestId });
+      receive(requestId, bufferedData);
+    });
+    network.on("Network.dataReceived", ({ requestId, data }) => {
+      if (data && streams.has(requestId)) receive(requestId, data);
+    });
+    await network.send("Network.enable");
     let stops = 0;
     const budget = await observeEventConnectionBudget(page);
     page.on("request", (sent) => {
@@ -135,18 +163,21 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     };
     await projectNavigation();
     await expect(page.getByRole("option", { name: "Sessions", exact: true })).toHaveCount(1);
+    expect(allWatches().some((id) => terminated.has(id))).toBe(false);
     const disabled = await request.patch(`/v1/projects/${project.id}/extensions/${provider.id}`, {
       data: { enabled: false },
     });
     expect(disabled.ok()).toBe(true);
     await expect(page.getByRole("option", { name: "Sessions", exact: true })).toHaveCount(0);
     await expect(page.getByTestId("content-editable").filter({ visible: true })).toHaveCount(0);
-    // Disabling the provider releases every observer it owned, in Main and in Side.
-    await expect.poll(() => allWatches().every((id) => deleted.includes(id))).toBe(true);
+    // Index replacement can terminate a stream before the client disposes its view.
+    // Prove every Main/Side observer ends, through either terminal delivery or DELETE.
+    await expect.poll(() => allWatches().every((id) => deleted.includes(id) || terminated.has(id))).toBe(true);
     // Core owns saved resource membership across inactive pages and provider disablement.
     // The held agent's one shared hold remains until its retained resource is explicitly removed.
     expect(holds.get(heldId)).toHaveLength(1);
     expect(deleted).not.toContain(holds.get(heldId)![0]!);
+    expect(terminated.has(holds.get(heldId)![0]!)).toBe(false);
     expect(stops).toBe(0);
     expect(await readSession()).toMatchObject({
       id: heldId,
@@ -195,6 +226,7 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     expect(new Set(allWatches()).size).toBe(4);
     expect(holds.get(heldId)).toHaveLength(1);
     expect(deleted).not.toContain(holds.get(heldId)![0]!);
+    expect(terminated.has(holds.get(heldId)![0]!)).toBe(false);
     expect(stops).toBe(0);
     expect(await readSession()).toMatchObject({
       id: heldId,

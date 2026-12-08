@@ -1,5 +1,52 @@
 [
   {
+    "runner": "packaged-desktop",
+    "file": "clients/desktop/src/e2e/upgrade/packaged-upgrade-budget.p1.spec.ts",
+    "name": "local-storage > completes the upgrade, opens the project and persists an edit within the upgrade budget",
+    "platforms": [
+      "darwin"
+    ],
+    "arch": "arm64",
+    "owner": "PS-1430",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48025673554/job/147372452179",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48020649451/job/147332642997",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48042575605/job/147395421901",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48042575605/job/147395421901"
+    ],
+    "removalCriteria": "Diagnose the intermittent local-storage database rebuild/index phase on hosted Apple Silicon, then restore stable execution after a cause repair and first-attempt Darwin arm64 evidence. The unchanged spec, local-storage fixture, packaged launch/project helpers, upgrade limits, database rebuild and index code passed dry-run candidate cd6312a377c4a37c74f2e7eda0bb4cd235df92fa. In candidate a595a291a9dba92f836df5c332a1d80ea0242570, launch/open/save/read completed in 58926.705 ms against the original 40000 ms budget. Runtime database_opened rose from 8293 to 43000 ms and database_index_nodes from 10306 to 51463 ms before extension activation; this profile installs no default extensions. Preserve the local-storage fixture, complete launch/open/save/read workload, all assertions, 40000 ms budget and every execution allowance. Missing, skipped, retried, incomplete, setup or differently failing execution remains blocking. History remains in the stable lane.",
+    "failureMessageIncludes": [
+      "expect(received).toBeLessThanOrEqual(expected)",
+      "Expected: <= 40000",
+      "Received:"
+    ]
+  },
+  {
+    "runner": "packaged-desktop",
+    "file": "clients/desktop/src/e2e/packaged-performance-monitoring.p2.spec.ts",
+    "name": "a local extension control highlights workbench renders and releases the canvas",
+    "platforms": [
+      "darwin"
+    ],
+    "arch": "arm64",
+    "owner": "PS-477",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48025673554/job/147372452179",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48020649451/job/147332642997",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48042575605/job/147395421901",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48042575605/job/147395421901"
+    ],
+    "removalCriteria": "Repair the intermittent initial Home readiness failure owned by PS-477, then restore this unchanged render-highlighting case with first-attempt Darwin arm64 evidence. The test, packaged launch/project helpers, Home extension, monitoring implementation, renderer, runtime source collection and webview artifact preparation are unchanged between passing candidate cd6312a377c4a37c74f2e7eda0bb4cd235df92fa and failing candidate a595a291a9dba92f836df5c332a1d80ea0242570. The catalog refactor extracted the same initial read/normalize/index sequence; its new pause/replacement logic does not run with no previous generation. Retained runtime logs show cold webview artifact preparation still in flight at the original 5000 ms Home assertion. Preserve the cold project launch, local extension control, frame observation, render highlighting pixels, canvas release assertions, original case allowance and cleanup. Match only the initial Home assertion at launchProject; later highlights or canvas assertions, fixture/setup errors, cleanup errors, skipped cases, retries, incomplete or missing reports remain blocking.",
+    "failureMessageIncludes": [
+      "toBeVisible() failed",
+      "locator('iframe[title=\"Home\"]').contentFrame().getByTestId('start-page')",
+      "Timeout: 5000ms",
+      "Error: element(s) not found",
+      "packaged-performance-helpers.ts:54:36",
+      "packaged-performance-monitoring.p2.spec.ts:88:16"
+    ]
+  },
+  {
     "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/notification-status-feedback.p2.spec.ts",
     "name": "dismissing a notification updates the inbox immediately and restores it on rejection",
