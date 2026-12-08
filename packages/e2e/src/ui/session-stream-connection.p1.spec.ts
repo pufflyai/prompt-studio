@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
 import { expect, type Request, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
@@ -143,8 +145,21 @@ test("reuses one shared connection while switching observed sessions", async ({ 
     await expect.poll(() => retained).toEqual([sessions[0]!.id, sessions[1]!.id]);
     await sidenav.getByRole("option", { name: "Session A", exact: true }).click();
     await expect(page.getByRole("log").getByText(/^Fake Agent: completed "Session A/)).toBeVisible();
+    await expect(page.getByRole("log").locator("[data-chat-activity]").getByRole("status")).toBeVisible();
     await expect.poll(() => subscribed).toEqual([sessions[0]!.id, sessions[1]!.id, sessions[0]!.id]);
     await expect.poll(() => retained).toEqual([sessions[0]!.id, sessions[1]!.id, sessions[0]!.id]);
+
+    const firstSession = `${apiBase}/v1/sessions/${sessions[0]!.id}`;
+    const { cwd } = await (await request.get(firstSession)).json();
+    writeFileSync(join(cwd, ".fake-hold-release"), "");
+    await expect.poll(async () => (await (await request.get(firstSession)).json()).status).toBe("completed");
+    const next = await request.post(`${firstSession}/follow-up`, {
+      data: { prompt: "Keep the same conversation watch" },
+    });
+    await expect(next).toBeOK();
+    await expect(
+      page.getByRole("log").getByText('Fake Agent: follow-up "Keep the same conversation watch"'),
+    ).toBeVisible();
 
     try {
       expect(watchConnections).toEqual([connection, connection, connection]);

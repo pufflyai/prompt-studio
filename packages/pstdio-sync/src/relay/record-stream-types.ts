@@ -87,6 +87,8 @@ export interface RecordStreamStore {
     blobIds?: string[];
     receiptRoot?: OrderedIndexReference | null;
   }>;
+  /** Drops a snapshot that failed or lost its upload before `published`. */
+  discard?(): Promise<void>;
   /** Saves the cursor after a latest-state upload and drops the outbox entries it covered. */
   published(cursor: RecordStreamCursor, outbox: number): Promise<RecordStreamCursor> | Promise<void>;
   hasRecords(): Promise<boolean>;

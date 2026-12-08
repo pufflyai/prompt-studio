@@ -49,6 +49,66 @@ const projectWorkbench = () => {
   return workbench;
 };
 
+test("absolute chat file links outside a local workspace reveal the file on this device", async () => {
+  const workbench = projectWorkbench();
+  const revealed: string[] = [];
+  const errors: string[] = [];
+  const options = {
+    workbench,
+    projectId,
+    workspace: workspace("workspace-a"),
+    origin: "http://local",
+    revealInFileManager: async (path: string) => {
+      revealed.push(path);
+    },
+    onError: (message: string) => errors.push(message),
+  };
+  const handler = createSessionLinkHandler(options);
+  try {
+    const candidate = { source: "file:///repo/workspace-a-sibling/Local%20report.md#L12", origin: "markdown" as const };
+    expect(await handler.resolveResource!(candidate)).toEqual({ href: null });
+    expect(await handler.resolveResource!({ ...candidate, origin: "inline-code" })).toBeNull();
+    expect(revealed).toEqual([]);
+    await handler.open(candidate);
+    expect({ revealed, errors }).toEqual({ revealed: ["/repo/workspace-a-sibling/Local report.md"], errors: [] });
+
+    for (const workspacePath of ["C:\\repo\\workspace-a", "\\\\server\\share\\workspace-a"]) {
+      const windows = createSessionLinkHandler({ ...options, workspace: { ...options.workspace, workspacePath } });
+      await windows.open({ source: "D:\\Reports\\Local report.md:12:3", origin: "markdown" });
+    }
+    expect(revealed.slice(1)).toEqual(["D:/Reports/Local report.md", "D:/Reports/Local report.md"]);
+    expect(errors).toEqual([]);
+  } finally {
+    await workbench.dispose();
+  }
+});
+
+test("chat links to outside paths keep their error without access to the local file manager", async () => {
+  const workbench = projectWorkbench();
+  const revealed: string[] = [];
+  const errors: string[] = [];
+  const local = workspace("workspace-a");
+  const options = { workbench, projectId, origin: "http://local", onError: (message: string) => errors.push(message) };
+  const candidate = { source: "/repo/other/report.md", origin: "markdown" as const };
+  try {
+    await createSessionLinkHandler({ ...options, workspace: local }).open(candidate);
+    await createSessionLinkHandler({
+      ...options,
+      workspace: { ...local, device: { ownerId: "owner", id: "another-device", name: "Another device" } },
+      revealInFileManager: async (path) => {
+        revealed.push(path);
+      },
+    }).open(candidate);
+    expect(revealed).toEqual([]);
+    expect(errors).toEqual([
+      "/repo/other/report.md: This path is outside the session workspace.",
+      "/repo/other/report.md: This path is outside the session workspace.",
+    ]);
+  } finally {
+    await workbench.dispose();
+  }
+});
+
 test("a pending chat file opening yields to a newer resource opening", async () => {
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();

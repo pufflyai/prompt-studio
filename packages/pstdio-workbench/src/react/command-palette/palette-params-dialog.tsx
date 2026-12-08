@@ -55,6 +55,7 @@ export const PaletteParamsDialog = (props: PaletteParamsDialogProps) => {
       ) : null}
       {!creation && !resourceParam ? (
         <CommandParamsDialog
+          workbench={workbench}
           request={request}
           renderParamField={renderParamField}
           executeOptionCommand={(id, args, signal) =>

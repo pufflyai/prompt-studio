@@ -53,8 +53,6 @@ export const ChatMessageListResponse = (props: ChatMessageListResponseProps) => 
           <MessageActionPanel
             message={message}
             showActions={showActions}
-            alwaysVisible={from === "user"}
-            copyAlwaysVisible={from !== "user"}
             onForkMessage={streaming ? undefined : onForkMessage}
             forkDisabledReason={forkDisabledReason}
           />
@@ -85,10 +83,10 @@ export const StickyMessageToggle = (props: StickyMessageToggleProps) => {
 
   return (
     <Flex css={styles.footer}>
-      {actionPanel}
       <Button size="2xs" variant="outline" pointerEvents="auto" onClick={onClick}>
         {label}
       </Button>
+      {actionPanel}
     </Flex>
   );
 };

@@ -1,4 +1,5 @@
 import type { Block, Item } from "../components/timeline";
+import { formatElapsed } from "../utils/format-elapsed";
 import {
   buildBaseTitle,
   buildFileLinkSegment,
@@ -11,7 +12,8 @@ import {
   parseSkillContentBlock,
   prependErrorBlock,
 } from "./shared";
-import type { ToolRenderer } from "./types";
+import { getToolDescription } from "./tool-description";
+import type { ToolRenderer, ToolRenderOptions } from "./types";
 
 export const renderRead: ToolRenderer = (invocation) => {
   const input = getInputObject(invocation);
@@ -38,13 +40,21 @@ export const renderRead: ToolRenderer = (invocation) => {
   } satisfies Item;
 };
 
-const renderCommand = (invocation: Parameters<ToolRenderer>[0], label: string) => {
+const renderCommand = (invocation: Parameters<ToolRenderer>[0], label: string, options?: ToolRenderOptions) => {
   const input = getInputObject(invocation);
   const output = getOutputObject(invocation);
   const command = getStringValue(input?.command) ?? undefined;
 
-  const title = buildBaseTitle(invocation, command, label, "monospace");
-  const blocks: Block[] = command ? [{ type: "code", language: "shell", code: command }] : [];
+  const commandInGroupTitle = options?.commandInGroupTitle === invocation;
+  const description = getToolDescription(invocation);
+  const summary = description === command ? undefined : description;
+  const title = summary
+    ? buildBaseTitle(invocation, undefined, summary)
+    : buildBaseTitle(invocation, commandInGroupTitle ? undefined : command, label, "monospace");
+  const blocks: Block[] = [];
+  if (command && summary && !commandInGroupTitle) {
+    blocks.push({ type: "code", language: "shell", code: command });
+  }
 
   const outputText = getOutputText(invocation);
   if (outputText) {
@@ -67,9 +77,9 @@ const renderCommand = (invocation: Parameters<ToolRenderer>[0], label: string) =
   } satisfies Item;
 };
 
-export const renderBash: ToolRenderer = (invocation) => renderCommand(invocation, "Run command");
+export const renderBash: ToolRenderer = (invocation, options) => renderCommand(invocation, "Run command", options);
 
-export const renderShell: ToolRenderer = (invocation) => renderCommand(invocation, "Shell");
+export const renderShell: ToolRenderer = (invocation, options) => renderCommand(invocation, "Shell", options);
 
 export const renderGrep: ToolRenderer = (invocation) => {
   const input = getInputObject(invocation);
@@ -126,5 +136,15 @@ export const renderSkill: ToolRenderer = (invocation) => {
     indicator: buildIndicator(invocation),
     title,
     blocks: prependErrorBlock(invocation, blocks),
+  } satisfies Item;
+};
+
+export const renderTimer: ToolRenderer = (invocation) => {
+  const duration = getInputObject(invocation)?.durationMs;
+  const time = typeof duration === "number" && Number.isFinite(duration) ? formatElapsed(duration / 1000) : undefined;
+  return {
+    indicator: buildIndicator(invocation),
+    title: buildBaseTitle(invocation, time),
+    blocks: prependErrorBlock(invocation, []),
   } satisfies Item;
 };

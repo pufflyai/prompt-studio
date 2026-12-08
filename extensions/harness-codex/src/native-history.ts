@@ -27,7 +27,6 @@ export const nativeItemMessage = (item: ThreadItem, turnId: string) => {
     return { id, role: "assistant" as const, parts: [{ type: "text" as const, text: item.text }] };
   const adapted = toThreadItem(item);
   if (!adapted) return null;
-  if (item.type === "imageView") adapted.status = "completed";
   return itemToMessage(adapted, `codex-${turnId}`);
 };
 
@@ -65,7 +64,11 @@ export const recoverNativeHistory = (input: Pick<HarnessRecoveryInput, "knownMes
       const saved = known.parts.find(
         (candidate): candidate is ToolPart => candidate.type === "tool" && candidate.callId === part.callId,
       );
-      if (saved?.state?.output !== undefined) return saved;
+      if (saved?.state?.output !== undefined) {
+        const input =
+          part.tool === "shell" ? (part.state?.input as { commandActions?: unknown } | undefined) : undefined;
+        return Array.isArray(input?.commandActions) ? { ...saved, state: { ...saved.state, input } } : saved;
+      }
       return part;
     });
     messages[position] = { ...message, ...known, parts: [...parts, ...files] };

@@ -31,6 +31,7 @@ const recipe = defineSlotRecipe({
         content: {
           "--chat-message-bg": "{colors.bg.subtle}",
           bg: "var(--chat-message-bg)",
+          gap: "2xs",
           px: "xs",
           py: "xs",
           width: "full",
@@ -46,6 +47,10 @@ const recipe = defineSlotRecipe({
         content: {
           width: "full",
           px: "xs",
+          "&:has(> [data-chat-tool-invocations])": {
+            gap: "0",
+            "& > :not([data-chat-tool-invocations]) + *": { mt: "sm" },
+          },
           "& [data-chat-response] [data-lexical-editor] > .rich-text__p:first-child": { mt: "xs!" },
         },
       },
