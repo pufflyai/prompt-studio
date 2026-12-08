@@ -10,13 +10,12 @@
       "https://github.com/pufflyai/prompt-studio/actions/runs/48002806829/job/147271600768",
       "https://github.com/pufflyai/prompt-studio/actions/runs/47978245166/job/147188523620"
     ],
-    "removalCriteria": "Diagnose and repair the intermittent initial inbox-opening failure in PS-1472, then restore this unchanged case to stable execution with first-attempt Linux x64 Chromium evidence. Passing candidate c35c2c36adfe597778cc74869a73740e0bfa1f24 and failing candidate dd8eb7d7146783443687df6165679475c072b57f differ only in another case's quarantine registration and diagnostic message; this test, fixture and all covered product code are unchanged. Preserve optimistic dismissal, rejection recovery, persistence, every assertion, workload and original allowances. Execute the complete case once in quarantine; later assertions, setup, cleanup, differently failing cases, retries and missing or incomplete execution remain blocking.",
+    "removalCriteria": "Diagnose and repair the intermittent initial inbox-opening failure in PS-1472, then restore this unchanged case to stable execution with first-attempt Linux x64 Chromium evidence. Passing candidate c35c2c36adfe597778cc74869a73740e0bfa1f24 and failing candidate dd8eb7d7146783443687df6165679475c072b57f differ only in another case's quarantine registration and diagnostic message; this test, fixture and all covered product code are unchanged. Preserve optimistic dismissal, rejection recovery, persistence, every assertion, workload and original allowances. Remove the initial assertion diagnostic message when restoring stable execution. Execute the complete case once in quarantine; later assertions, setup, cleanup, differently failing cases, retries and missing or incomplete execution remain blocking.",
     "failureMessageIncludes": [
-      "expect(locator).toBeVisible() failed",
+      "Initial notification inbox must display the pending notification",
       "getByRole('dialog').filter({ has: getByRole('textbox', { name: 'Search notifications' }) }).getByText('Review pending work', { exact: true })",
       "Timeout: 15000ms",
-      "element(s) not found",
-      "notification-status-feedback.p2.spec.ts:31:24"
+      "element(s) not found"
     ]
   },
   {

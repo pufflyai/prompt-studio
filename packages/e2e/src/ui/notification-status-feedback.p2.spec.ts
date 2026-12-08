@@ -28,7 +28,7 @@ test("dismissing a notification updates the inbox immediately and restores it on
       .getByRole("dialog")
       .filter({ has: page.getByRole("textbox", { name: "Search notifications" }) });
     const item = center.getByText(title, { exact: true });
-    await expect(item).toBeVisible();
+    await expect(item, "Initial notification inbox must display the pending notification").toBeVisible();
     const statusPath = `**/notifications/${notification.id}/status`;
     const requestStarted = Promise.withResolvers<void>();
     const reject = Promise.withResolvers<void>();
