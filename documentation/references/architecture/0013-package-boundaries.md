@@ -3,12 +3,13 @@
 Prompt Studio keeps package ownership explicit so shared packages do not absorb
 app, runtime, or packaging concerns. The source of truth for mechanical rules is
 `scripts/verify/verify-boundaries.ts`, with the layer map and rule tables in
-`scripts/verify/boundary-rules.ts`; update this document with any intentional
-layer-map change.
+`scripts/verify/boundary-rules.ts`. Update this document with any intentional
+layer-map change. Private packages use explicit export subpaths and have a
+per-package export limit.
 
 Cross-package native editor integration tests live in `packages/e2e`. They may
-start the real `pstdio-api/app` host and use the dashboard Workbench session
-API. The workbench package itself does not depend on the API host.
+start the real `pstdio-api/app` host and use the Workbench session helpers
+from `pstdio-dashboard/testing`.
 
 ## Bundled presentation ownership
 
@@ -159,9 +160,11 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 
 6. **Workbench**
    The private `pstdio-dashboard` Workbench module owns the core contracts, layout, renderers,
-   persistence, and adapters for extension metadata. Its model must not import `@pstdio/ui`,
-   including type-only imports. The private dashboard export `./workbench-source/*` serves
-   in-repository test fixtures.
+   persistence, and adapters for extension metadata. Dashboard modules import it through
+   `src/workbench/public/`. The boundary check rejects imports from `src/workbench/` into
+   the dashboard's `src/modules/`, `src/shared/`, and `src/lib/`. It also rejects imports
+   from the Workbench model into `@pstdio/ui`, `@pstdio/ui-core`, `@chakra-ui/react`, or
+   `react`, including subpaths and type-only imports. See [RB 1.A.3 and RB 1.A.4](../../requirement-book/book.json).
 
 7. **Product apps and tests**
    `pstdio-dashboard`, extensions, clients, and
@@ -180,7 +183,7 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 
    `e2e` declares the extensions and `workbench-fixture` it installs at runtime,
    and the `pstdio-dashboard` it builds and serves, as development dependencies. It
-   does not import them. The declarations let the
+   imports named test helpers from `pstdio-dashboard/testing`. The declarations let the
    package graph treat a change to one of them as an e2e change. A scoped pull
    request then only lints the e2e package. The e2e jobs run in the full CI stage
    on `main`, or on a pull request labeled `ci:full`; see

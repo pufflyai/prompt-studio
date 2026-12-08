@@ -159,14 +159,13 @@ export const RELATIVE_ESCAPE_ALLOWLIST = ["packages/pstdio/src/_embed-manifest.g
 export const FORBIDDEN_FOLDER_SPECIFIERS: Record<string, { folder: string; specifiers: string[]; rule: string }> = {
   "pstdio-dashboard": {
     folder: "src/workbench/model",
-    specifiers: ["@pstdio/ui"],
+    specifiers: ["@pstdio/ui", "@pstdio/ui-core", "@chakra-ui/react", "react"],
     rule: "workbench core must not import",
   },
 };
 
-// Private packages expose their internals through export entries. Each entry is a way
-// around the package's own API. Keep each limit exact; adding an owned module needs
-// an explicit architecture change, and removing an entry lowers its limit.
+// Each private export names one explicit entry point. Keep package limits exact.
+// Adding an owned module needs an architecture change. Removing an entry lowers the limit.
 export const DEFAULT_PRIVATE_EXPORT_LIMIT = 2;
 export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
   // These are ownership boundaries, not file-level escape hatches.

@@ -10,16 +10,14 @@ import {
   createExtensionWebviewHostCapabilities,
   createWebviewCommandQueryAdapter,
   createWebviewServiceQueryAdapter,
-} from "pstdio-dashboard/workbench-source/public/extensions.ts";
+  type ExtensionWebviewHostAdapters,
+} from "pstdio-dashboard/testing";
 import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
 
 /** Exercise consumers through the real host owner, with independent disposable guest frames. */
 export const createRetainedExtensionQueryFixture = (input: {
   extensionId: string;
-  adapters?(
-    events: ReturnType<typeof createHostEventPublisher>,
-    projectId: string,
-  ): import("pstdio-dashboard/workbench-source/public/extensions.ts").ExtensionWebviewHostAdapters;
+  adapters?(events: ReturnType<typeof createHostEventPublisher>, projectId: string): ExtensionWebviewHostAdapters;
   account?: {
     source(definition: WebviewAccountQuery): ScopedQuery<unknown>;
     sources(projectId: string): readonly { source: WebviewAccountQuery; query: ScopedQuery<unknown> }[];

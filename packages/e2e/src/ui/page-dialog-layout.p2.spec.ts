@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { WorkbenchCore } from "pstdio-dashboard/workbench-source/public/index.ts";
+import type { WorkbenchCore } from "pstdio-dashboard/testing";
 import { expect, test } from "../scripts/session-test";
 import { createResourceActionsProject, prepareResourceActionsDashboard } from "./helpers/resource-actions";
 

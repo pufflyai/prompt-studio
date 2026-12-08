@@ -58,7 +58,6 @@
     "ws": "^8.21.3"
   },
   "exports": {
-    "./testing": "./src/testing.ts",
-    "./workbench-source/*": "./src/workbench/*"
+    "./testing": "./src/testing.ts"
   }
 }
