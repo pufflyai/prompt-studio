@@ -87,12 +87,26 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
       [mainId, []],
     ]);
     const allWatches = () => [...watches.values()].flat();
-    const deleted: string[] = [];
+    const admitted = new Map<string, string>();
+    const deleted = new Set<string>();
     let stops = 0;
     const budget = await observeEventConnectionBudget(page);
     const stream = await observeSessionStream(page);
-    const ended = (id: string) => deleted.includes(id) || stream.wasRetired(id);
-    const isLive = (id: string) => !deleted.includes(id) && stream.isDelivering(id);
+    const ended = (id: string) => deleted.has(`${admitted.get(id)}/${id}`) || stream.wasRetired(id);
+    const shareLiveConnection = (ids: string[]) => {
+      const connection = admitted.get(ids[0]!);
+      return (
+        connection !== undefined &&
+        ids.every((id) => admitted.get(id) === connection && !ended(id) && stream.isDelivering(connection, id))
+      );
+    };
+    const expectHeldInterest = () => {
+      const interests = holds.get(heldId!)!;
+      expect(interests).toHaveLength(1);
+      const id = interests[0]!;
+      expect(stream.isOpen(admitted.get(id))).toBe(true);
+      expect(ended(id)).toBe(false);
+    };
     page.on("request", (sent) => {
       const path = new URL(sent.url()).pathname;
       if (path.endsWith("/subscriptions") && sent.method() === "POST") {
@@ -101,8 +115,18 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
           watches.get(body.command.body.resource?.id)?.push(body.subscription_id);
         holds.get(body.retain_session_id)?.push(body.subscription_id);
       }
-      if (sent.method() === "DELETE" && path.includes("/session-stream/")) deleted.push(path.split("/").at(-1)!);
       if (path.endsWith("chat.onAction/execute") && sent.postDataJSON()?.params?.action?.type === "stop") stops++;
+    });
+    page.on("response", (response) => {
+      if (response.status() !== 204) return;
+      const match = /^\/v1\/session-stream\/([^/]+)\/subscriptions(?:\/([^/]+))?$/.exec(
+        new URL(response.url()).pathname,
+      );
+      if (!match) return;
+      const [, connection, id] = match;
+      const request = response.request();
+      if (request.method() === "POST") admitted.set(request.postDataJSON().subscription_id, connection!);
+      if (request.method() === "DELETE") deleted.add(`${connection}/${id}`);
     });
     await prepareResourceActionsDashboard(page, project.id);
     const conversationPath = `/projects/${project.id}/extensions/pstdio.session-browser/conversation`;
@@ -140,7 +164,7 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     await projectNavigation();
     await expect(page.getByRole("option", { name: "Sessions", exact: true })).toHaveCount(1);
     const openWatches = allWatches();
-    await expect.poll(() => openWatches.every(isLive)).toBe(true);
+    await expect.poll(() => shareLiveConnection(openWatches)).toBe(true);
     const disabled = await request.patch(`/v1/projects/${project.id}/extensions/${provider.id}`, {
       data: { enabled: false },
     });
@@ -151,8 +175,7 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     await expect.poll(() => openWatches.every(ended)).toBe(true);
     // Core owns saved resource membership across inactive pages and provider disablement.
     // The held agent's one shared hold remains until its retained resource is explicitly removed.
-    expect(holds.get(heldId)).toHaveLength(1);
-    expect(ended(holds.get(heldId)![0]!)).toBe(false);
+    expectHeldInterest();
     expect(stops).toBe(0);
     expect(await readSession()).toMatchObject({
       id: heldId,
@@ -200,9 +223,8 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     await expect.poll(() => watches.get(mainId!)!.length).toBe(2);
     expect(new Set(allWatches()).size).toBe(4);
     const restoredWatches = [...watches.values()].map((ids) => ids[1]!);
-    await expect.poll(() => restoredWatches.every(isLive)).toBe(true);
-    expect(holds.get(heldId)).toHaveLength(1);
-    expect(ended(holds.get(heldId)![0]!)).toBe(false);
+    await expect.poll(() => shareLiveConnection(restoredWatches)).toBe(true);
+    expectHeldInterest();
     expect(stops).toBe(0);
     expect(await readSession()).toMatchObject({
       id: heldId,
@@ -210,8 +232,11 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
       agent_session_id: before.agent_session_id,
     });
     // The same held harness continues after presentation is restored, then exits normally.
+    const sideSend = side.getByTestId("send-message-button").filter({ visible: true });
+    await expect(sideSend).toHaveAttribute("aria-label", "Queue message");
     writeFileSync(join(before.cwd, ".fake-hold-release"), "release");
     await expect.poll(async () => (await readSession()).status).toBe("completed");
+    await expect(sideSend).toHaveAttribute("aria-label", "Send message");
     expect((await readSession()).agent_session_id).toBe(before.agent_session_id);
     // Remove the completed test resources while this project/client are still active.
     // Project teardown can close the whole transport instead of deleting each interest.
