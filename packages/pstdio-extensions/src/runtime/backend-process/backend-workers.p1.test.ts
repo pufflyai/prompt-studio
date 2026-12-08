@@ -75,6 +75,32 @@ test("a different folder keeps its shared worker when the first folder adopts a 
   expect(await waitForBackendStop(stale)).toBe(false);
 });
 
+test("each upgraded folder observes the shared worker stop after the last folder upgrades", async () => {
+  const { root, revision } = await fixture();
+  const shared = await revision("shared");
+  const firstPath = join(root, "first");
+  const secondPath = join(root, "second");
+  const first = await loadBackendDefinition(firstPath, shared);
+  const second = await loadBackendDefinition(secondPath, shared);
+  expect(await next(first)).toBe(1);
+  expect(await next(second)).toBe(2);
+  const oldWorker = await second.acquire();
+  const replacement = await revision("replacement");
+  const firstReplacement = await loadBackendDefinition(firstPath, replacement);
+  expect(await next(firstReplacement)).toBe(1);
+  const stillShared = await first.acquire().catch((error) => error);
+  expect(await waitForBackendStop(stillShared)).toBe(false);
+
+  const secondReplacement = await loadBackendDefinition(secondPath, replacement);
+  expect(await next(secondReplacement)).toBe(2);
+  await oldWorker.exited;
+  for (const previous of [first, second]) {
+    const stale = await previous.acquire().catch((error) => error);
+    expect(stale).toMatchObject({ code: "backend_unavailable" });
+    expect(await waitForBackendStop(stale)).toBe(true);
+  }
+});
+
 test("reloading unchanged source starts it fresh without restarting a worker another folder uses", async () => {
   const { root, revision } = await fixture();
   const shared = await revision("shared");
