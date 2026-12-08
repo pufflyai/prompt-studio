@@ -128,13 +128,50 @@ test("members see managed policy read-only and retain project access and ownersh
   await fixture.open("Team");
   await team.getByRole("button", { name: "Team actions", exact: true }).click();
   await team.getByRole("button", { name: "Accept ownership", exact: true }).click();
+  await expect(team.getByRole("button", { name: "Invite member", exact: true })).toBeVisible();
   expect(fixture.writes[1]).toEqual({
     op: "answerOwnership",
     accountId: fixture.team.accountId,
     offerId: "ownership-offer",
     decision: "accept",
   });
-  await expect(team.getByRole("button", { name: "Invite member", exact: true })).toBeVisible();
+});
+
+test("an owner can manage another member's project access without a content grant", async ({ page, request }) => {
+  const fixture = await teamSettingsFixture(page, request, { ownerUnassigned: true });
+  const cloud = page.frameLocator('iframe[title="Cloud"]');
+  const owner = cloud.getByRole("checkbox", { name: "Project access for Alex Morgan", exact: true });
+  const member = cloud.getByRole("checkbox", { name: "Project access for Riley Chen", exact: true });
+  await expect(owner).toBeVisible();
+  await expect(owner).not.toBeChecked();
+  await expect(member).toBeChecked();
+  await member.press("Space");
+  await cloud.getByRole("dialog").getByRole("button", { name: "Revoke access", exact: true }).click();
+  await expect(member).not.toBeChecked();
+  expect(fixture.writes).toEqual([
+    {
+      op: "setProjectAccess",
+      accountId: fixture.team.accountId,
+      workbenchId: fixture.projectId,
+      userId: "riley",
+      granted: false,
+    },
+  ]);
+});
+
+test("a lost invite acceptance response still selects the joined team", async ({ page, request }) => {
+  const fixture = await teamSettingsFixture(page, request, {
+    joinWithLostResponse: { accountId: "new-team", name: "New Team", role: "member", features: { relay: true } },
+  });
+  const settings = await fixture.open("Team");
+  await expect(settings.getByRole("button", { name: "Choose team: Studio Team", exact: true })).toBeVisible();
+  await settings.getByRole("button", { name: "Join team", exact: true }).click();
+  const dialog = settings.getByRole("dialog", { name: "Join team", exact: true });
+  await dialog.getByRole("textbox", { name: "Invite code", exact: true }).fill("a".repeat(43));
+  await dialog.getByRole("button", { name: "Check code", exact: true }).click();
+  await dialog.getByRole("button", { name: "Join team", exact: true }).click();
+  await expect(settings.getByRole("button", { name: "Choose team: New Team", exact: true })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
 });
 
 test("editing an invite code while inspection is pending cannot approve a different team", async ({
@@ -178,6 +215,7 @@ test("editing an invite code while inspection is pending cannot approve a differ
     await expect(dialog.getByText("Second team", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Signed in as riley@example.test", { exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "Join team", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
     expect(fixture.writes).toEqual([{ op: "acceptInviteCode", code: second }]);
     expect(fixture.account.teamProjects).toEqual({});
   } finally {

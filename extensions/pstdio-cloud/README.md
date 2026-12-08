@@ -22,9 +22,10 @@ leaving a team.
 In **Settings → Managed extensions**, the owner selects an installed tool from the
 current project. Its verified package becomes required in every authorized team
 project and on newly joined devices. Members see the policy read-only. Clear the
-checkbox to restore ordinary control while keeping the tool installed. Use **Update
-from this project** to select a newly prepared source revision. Team policy applies
-to the team's projects; personal projects remain independent.
+checkbox to restore ordinary control while keeping the tool installed. To update a
+required tool, install the replacement in a personal project, then use **Update from
+this project** in its Managed extensions settings. Team policy applies to the team's
+projects; personal projects remain independent.
 
 These settings require host extension API 0.6.0 and its supporting published SDK.
 Production presentation states are in `src/team-settings.canvas.tsx`; the Canvas uses

@@ -15,6 +15,8 @@ interface TeamSettingsFixtureOptions {
   role?: "owner" | "member";
   hasTeam?: boolean;
   required?: boolean;
+  ownerUnassigned?: boolean;
+  joinWithLostResponse?: TeamAccount;
   ownership?: TeamOwnershipOffer;
   inspect?: (code: string) => Promise<TeamInvitationView>;
 }
@@ -38,11 +40,11 @@ export const teamSettingsFixture = async (
       relayOrigin: "https://relay.example.test",
       email: `${expected.accountId}@example.test`,
     },
-    cloudProjects: options.hasTeam === false ? [] : [projectId],
+    cloudProjects: options.hasTeam === false || options.ownerUnassigned ? [] : [projectId],
     cloudProjectsLoaded: true,
     features: { relay: true },
     teamAccounts: options.hasTeam === false ? [] : [team],
-    teamProjects: options.hasTeam === false ? {} : { [projectId]: team.accountId },
+    teamProjects: options.hasTeam === false || options.ownerUnassigned ? {} : { [projectId]: team.accountId },
     teamProjectOwners: options.hasTeam === false ? {} : { [projectId]: team.accountId },
   };
   const members: TeamMember[] = [
@@ -50,7 +52,7 @@ export const teamSettingsFixture = async (
     { userId: "riley", name: "Riley Chen", role: "member" },
   ];
   const writes: TeamMembershipWrite[] = [];
-  const grants = ["alex", "riley"];
+  const grants = options.ownerUnassigned ? ["riley"] : ["alex", "riley"];
   let offer: TeamOwnershipOffer | null = options.ownership ?? null;
   let codes: { id: string; expiresAt: string }[] = [];
   const descriptor = {
@@ -63,7 +65,8 @@ export const teamSettingsFixture = async (
   let policy: TeamExtensionPolicy[] = options.required
     ? [{ extensionId: descriptor.extensionId, selectionId: descriptor.selectionId, required: descriptor }]
     : [];
-  let syncState = "synced";
+  let syncState = options.ownerUnassigned ? "local" : "synced";
+  let joined = false;
   await page.route("**/v1/account", (route) => route.fulfill({ json: account }));
   await page.route("**/v1/account/devices*", (route) => route.fulfill({ json: [] }));
   await page.route(`**/v1/account/projects/${projectId}/sync*`, (route) => {
@@ -100,6 +103,14 @@ export const teamSettingsFixture = async (
         break;
       case "inspectInviteCode":
         expect(route.request().url()).not.toContain(input.code);
+        if (options.joinWithLostResponse) {
+          result = {
+            state: joined ? "joined" : "pending",
+            teamName: options.joinWithLostResponse.name,
+            signedInEmail: account.login?.email,
+          };
+          break;
+        }
         result = options.inspect
           ? await options.inspect(input.code)
           : { state: "pending", teamName: team.name, signedInEmail: account.login?.email };
@@ -148,6 +159,15 @@ export const teamSettingsFixture = async (
         break;
       }
       case "acceptInviteCode":
+        if (options.joinWithLostResponse) {
+          if (!joined) {
+            account.teamAccounts?.push(options.joinWithLostResponse);
+            joined = true;
+            return route.abort("connectionreset");
+          }
+          result = { state: "joined", accountId: options.joinWithLostResponse.accountId };
+          break;
+        }
         account.teamAccounts = [team];
         result = { state: "joined", accountId: team.accountId };
         break;

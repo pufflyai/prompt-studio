@@ -11,7 +11,7 @@ interface TeamEnrollmentProps {
   mode: "create" | "join";
   login: DeviceLogin;
   created: (team: TeamAccount) => void;
-  joined: (accountId?: string) => void;
+  joined: (accountId: string) => void;
   close: () => void;
 }
 

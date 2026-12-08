@@ -183,6 +183,11 @@ export const ManagedExtensionRows = (props: {
                       {t("managed.updateFromProject", "Update from this project")}
                     </Button>
                   )}
+                  {owner && !row.source && row.decision?.required && (
+                    <Text color="fg.muted" textStyle="label/S/regular">
+                      {t("managed.prepareUpdate", "To update, install the new version in a personal project first.")}
+                    </Text>
+                  )}
                 </Stack>
               </HStack>
             </Table.Cell>

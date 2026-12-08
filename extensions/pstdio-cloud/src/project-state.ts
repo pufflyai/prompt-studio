@@ -9,7 +9,7 @@ export const cloudCommands = {
       if (!ctx.extensions) throw new Error("This host does not support extension management.");
       const { extensions } = await ctx.extensions.list();
       return extensions
-        .filter((extension) => extension.enabled && extension.status === "loaded")
+        .filter((extension) => extension.enabled && extension.status === "loaded" && !extension.choiceRestriction)
         .map((extension) => ({
           instanceId: extension.id,
           extensionId: extension.extensionId,

@@ -124,7 +124,7 @@ const SignedInTeamSettings = (props: SignedInTeamSettingsProps) => {
             refresh();
           }}
           joined={(accountId) => {
-            if (accountId) select(accountId);
+            select(accountId);
             setEnrollment(undefined);
             refresh();
           }}

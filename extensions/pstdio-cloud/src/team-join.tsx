@@ -8,7 +8,7 @@ import { CloudError } from "./cloud-error";
 interface TeamJoinProps {
   login: DeviceLogin;
   close: () => void;
-  joined: (accountId?: string) => void;
+  joined: (accountId: string) => void;
 }
 
 export const TeamJoin = (props: TeamJoinProps) => {
@@ -20,6 +20,7 @@ export const TeamJoin = (props: TeamJoinProps) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const view = inspection?.code === code.trim() ? inspection.view : undefined;
+  const identity = view?.signedInEmail ?? login.email;
   const inspect = (code: string) => client.account.readTeamMembership({ op: "inspectInviteCode", code }, expected);
   const run = async (accept = false) => {
     if (busy || (accept && view?.state !== "pending")) return;
@@ -32,15 +33,16 @@ export const TeamJoin = (props: TeamJoinProps) => {
         setInspection({ code: submitted, view: current });
         return;
       }
-      const result = await client.account
-        .writeTeamMembership({ op: "acceptInviteCode", code: submitted }, expected)
-        .catch(async (cause: unknown) => {
-          const current = await inspect(submitted);
-          setInspection({ code: submitted, view: current });
-          if (current.state === "joined") return undefined;
-          throw cause;
-        });
-      joined(result?.accountId);
+      const acceptCode = () =>
+        client.account.writeTeamMembership({ op: "acceptInviteCode", code: submitted }, expected);
+      const result = await acceptCode().catch(async (cause: unknown) => {
+        const current = await inspect(submitted);
+        setInspection({ code: submitted, view: current });
+        if (current.state !== "joined") throw cause;
+        // The manager returns the same membership on repeat acceptance by this account.
+        return acceptCode();
+      });
+      joined(result.accountId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -97,9 +99,9 @@ export const TeamJoin = (props: TeamJoinProps) => {
         <Stack gap="sm">
           {view.teamName && <Text textStyle="label/M/medium">{view.teamName}</Text>}
           <Text>
-            {t("join.identity", "Signed in as {{identity}}", {
-              identity: view.signedInEmail ?? login.email ?? login.accountId,
-            })}
+            {identity
+              ? t("join.identity", "Signed in as {{identity}}", { identity })
+              : t("join.currentAccount", "Using the Cloud account signed in on this device.")}
           </Text>
           <Text role="status" color="fg.muted">
             {states[view.state]}

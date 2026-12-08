@@ -170,7 +170,7 @@ const CloudProjectSettings = (props: {
                 </Button>
               </>
             )}
-            {!local && canManageProject && owningTeamId && account.login && (
+            {canManageProject && owningTeamId && account.login && (
               <TeamProjectSharing
                 key={JSON.stringify([projectId, owningTeamId, account.login.accountId])}
                 accountId={owningTeamId}
