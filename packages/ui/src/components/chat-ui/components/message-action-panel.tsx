@@ -1,16 +1,16 @@
-import { Box, HStack, IconButton, Text } from "@chakra-ui/react";
+import { HStack, IconButton } from "@chakra-ui/react";
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AlertMessage } from "@/components/primitives/alert";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { MessageForkAction } from "./message-fork-action";
 import { hasVisibleMessageSender, MessageSender } from "./message-sender";
+import { getMessageTimestampLabel, MessageTimestamp } from "./message-timestamp";
 import type { ChatMessagePart, SessionMessage } from "./message-types";
 
 interface MessageActionPanelProps {
   message: SessionMessage;
   showActions?: boolean;
-  alwaysVisible?: boolean;
-  copyAlwaysVisible?: boolean;
   onForkMessage?: (messageId: string) => void | Promise<void>;
   forkDisabledReason?: string;
 }
@@ -27,33 +27,9 @@ export const getMessageCopyText = (message: SessionMessage) => {
     .join("\n\n");
 };
 
-export const getMessageTimestampLabel = (message: SessionMessage, locale?: string, timeZone?: string) => {
-  if (message.delivery === "unsent") return "Not sent";
-  if (!message.createdAt) return "";
-
-  return new Intl.DateTimeFormat(locale, {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone,
-  }).format(new Date(message.createdAt));
-};
-
-export const MessageActionPanel = (props: MessageActionPanelProps) => {
-  const {
-    message,
-    showActions = true,
-    alwaysVisible = false,
-    copyAlwaysVisible = alwaysVisible,
-    onForkMessage,
-    forkDisabledReason,
-  } = props;
+const CopyMessageAction = ({ copyText }: { copyText: string }) => {
   const [isCopied, setIsCopied] = useState(false);
   const copyResetTimeoutRef = useRef<number | null>(null);
-  const hasSender = hasVisibleMessageSender(message.sender);
-  const trayVisible = alwaysVisible || hasSender;
-  const { copyText, timestampLabel } = showActions
-    ? { copyText: getMessageCopyText(message), timestampLabel: getMessageTimestampLabel(message) }
-    : { copyText: "", timestampLabel: "" };
 
   useEffect(() => {
     return () => {
@@ -78,61 +54,70 @@ export const MessageActionPanel = (props: MessageActionPanelProps) => {
     }
   };
 
-  if (!hasSender && !copyText && !timestampLabel) return null;
-
   return (
-    <HStack
-      data-chat-message-action-panel="true"
-      gap="2xs"
-      minH="6"
-      opacity={trayVisible ? "1" : "0"}
-      pointerEvents={trayVisible ? "auto" : "none"}
-      transition="opacity 120ms ease"
-      css={messageActionPanelHoverStyles}
-    >
-      <MessageSender sender={message.sender} />
-      {timestampLabel ? (
-        <Text textStyle="label/XS/regular" color="fg.muted">
-          {timestampLabel}
-        </Text>
+    <Tooltip content={isCopied ? "Copied" : "Copy message"}>
+      <IconButton aria-label={isCopied ? "Copied" : "Copy message"} variant="ghost" size="2xs" onClick={copyMessage}>
+        {isCopied ? <Check size={12} /> : <Copy size={12} />}
+      </IconButton>
+    </Tooltip>
+  );
+};
+
+export const MessageActionPanel = (props: MessageActionPanelProps) => {
+  const { message, showActions = true, onForkMessage, forkDisabledReason } = props;
+  const [forkError, setForkError] = useState<string>();
+  const hasSender = hasVisibleMessageSender(message.sender);
+  const copyText = showActions ? getMessageCopyText(message) : "";
+  const timestampLabel = showActions ? getMessageTimestampLabel(message) : "";
+  const unsent = message.delivery === "unsent";
+  const showTray = copyText || (timestampLabel && !unsent);
+  if (!hasSender && !copyText && !timestampLabel) return null;
+  return (
+    <>
+      <HStack gap="xs" justify={message.role === "user" ? "end" : "start"} minH="6">
+        <MessageSender sender={message.sender} />
+        {unsent && timestampLabel ? <MessageTimestamp message={message} /> : null}
+        {showTray ? (
+          <HStack
+            data-chat-message-action-panel="true"
+            gap="2xs"
+            opacity="0"
+            pointerEvents="none"
+            transition="opacity 120ms ease"
+            css={messageActionPanelHoverStyles}
+          >
+            {!unsent && timestampLabel ? <MessageTimestamp message={message} /> : null}
+            {copyText ? <CopyMessageAction copyText={copyText} /> : null}
+            {copyText && message.role === "assistant" && onForkMessage ? (
+              <MessageForkAction
+                messageId={message.id}
+                onForkMessage={onForkMessage}
+                disabledReason={forkDisabledReason}
+                onErrorChange={setForkError}
+              />
+            ) : null}
+          </HStack>
+        ) : null}
+      </HStack>
+      {forkError ? (
+        <AlertMessage compact status="error" title={forkError} onClose={() => setForkError(undefined)} />
       ) : null}
-      {copyText ? (
-        <Box
-          opacity={copyAlwaysVisible ? "1" : "0"}
-          pointerEvents={copyAlwaysVisible ? "auto" : "none"}
-          transition="opacity 120ms ease"
-          css={messageActionPanelHoverStyles}
-        >
-          <Tooltip content={isCopied ? "Copied" : "Copy message"}>
-            <IconButton
-              aria-label={isCopied ? "Copied" : "Copy message"}
-              variant="ghost"
-              size="2xs"
-              onClick={copyMessage}
-            >
-              {isCopied ? <Check size={12} /> : <Copy size={12} />}
-            </IconButton>
-          </Tooltip>
-        </Box>
-      ) : null}
-      {copyText && message.role === "assistant" && onForkMessage ? (
-        <MessageForkAction messageId={message.id} onForkMessage={onForkMessage} disabledReason={forkDisabledReason} />
-      ) : null}
-    </HStack>
+    </>
   );
 };
 
 const messageActionPanelHoverStyles = {
-  "[data-chat-message-with-actions]:hover &, [data-chat-message-with-actions]:focus-within &": {
+  "[data-chat-message-with-actions]:hover &, [data-chat-message-with-actions]:has(:focus-visible) &": {
     opacity: 1,
     pointerEvents: "auto",
   },
-  ".ai-message__root:hover &, .ai-message__root:focus-within &": {
+  ".ai-message__root:hover &, .ai-message__root:has(:focus-visible) &": {
     opacity: 1,
     pointerEvents: "auto",
   },
-  "[data-scope='ai-message'][data-part='root']:hover &, [data-scope='ai-message'][data-part='root']:focus-within &": {
-    opacity: 1,
-    pointerEvents: "auto",
-  },
+  "[data-scope='ai-message'][data-part='root']:hover &, [data-scope='ai-message'][data-part='root']:has(:focus-visible) &":
+    {
+      opacity: 1,
+      pointerEvents: "auto",
+    },
 };

@@ -4,6 +4,7 @@ import { sessionLogger } from "../../lib/logger";
 export interface SessionEventSink {
   readonly aborted: boolean;
   onAbort(listener: () => void): void;
+  offAbort?(listener: () => void): void;
   sleep(ms: number): Promise<unknown>;
   write(event: string, data: unknown): Promise<void>;
 }
@@ -39,6 +40,7 @@ export const createSessionStreamConnections = () => {
           return controller.signal.aborted;
         },
         onAbort: (listener) => controller.signal.addEventListener("abort", listener, { once: true }),
+        offAbort: (listener) => controller.signal.removeEventListener("abort", listener),
         sleep: (ms) => Bun.sleep(ms),
         write: async (event, data) => {
           if (controller.signal.aborted) return;

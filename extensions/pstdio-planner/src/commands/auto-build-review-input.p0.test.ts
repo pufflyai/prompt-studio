@@ -18,17 +18,18 @@ test.each([
 ])("a paused implementation with open review input is reported as stuck (%s)", async (status) => {
   const { ctx, ticket } = await fixture();
   const task = await ticket("Waiting for a decision");
-  const attempt = await runAttemptCommand.run(ctx, { ticket: task.id });
+  const attempt = await autoBuildDispatchCommand.run(ctx, { ticket: task.id, revision: "test" });
+  if (attempt.decision !== "started") throw new Error("Expected a dispatched attempt");
   ctx.sessions.get = async (id) => ({ type: "session", id, title: "Implementation", status }) as never;
   ctx.sessions.query = sessionQuery(async () =>
     status === "awaiting_input"
-      ? [{ id: attempt.session.id, title: "Implementation", status, anchors_json: [{ type: "ticket", id: task.id }] }]
+      ? [{ id: attempt.sessionId, title: "Implementation", status, anchors_json: [{ type: "ticket", id: task.id }] }]
       : [],
   );
   await requestReviewCommand.run(ctx, {
     ticket: task.id,
-    workspaceId: attempt.workspace.id,
-    sessionId: attempt.session.id,
+    workspaceId: attempt.workspaceId,
+    sessionId: attempt.sessionId,
     title: "Confirm",
     instructions: "Choose scope",
     request: { kind: "task" },

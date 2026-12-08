@@ -52,14 +52,20 @@ export const cancelSessionControls = (entry: ActiveSession | null | undefined) =
   entry.questionService.dispose();
 };
 
+type OwnerChange = "replaced" | "harness-attached";
+
 export const IDLE_TURN_PATH = "/idle_turn";
 
 // In-memory registry of active sessions (EventStore + channels + harness session per session)
 export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) => unknown } = {}) => {
   const sessions = new Map<string, ActiveSession>();
   const listeners = new Set<(id: string, patch?: JsonPatch) => void>();
+  const ownerListeners = new Map<string, Set<(change: OwnerChange) => void>>();
   const changed = (id: string, patch?: JsonPatch) => {
     for (const listener of listeners) listener(id, patch);
+  };
+  const ownerChanged = (id: string, change: OwnerChange = "replaced") => {
+    for (const listener of ownerListeners.get(id) ?? []) listener(change);
   };
 
   const create = (
@@ -121,6 +127,7 @@ export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) =
       ready.resolve(entry.conversation);
     };
     sessions.set(sessionId, entry);
+    ownerChanged(sessionId);
     if (initialize) {
       void Promise.resolve()
         .then(() => initialize(existing))
@@ -134,6 +141,7 @@ export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) =
           if (sessions.get(sessionId) === entry) {
             if (existing) sessions.set(sessionId, existing);
             else sessions.delete(sessionId);
+            ownerChanged(sessionId);
           }
           eventStore.close();
           approvalService.dispose();
@@ -152,7 +160,9 @@ export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) =
     const entry = sessions.get(sessionId);
     if (!entry || entry !== expected) return false;
     entry.session = session;
-    return !entry.cancellationRequested;
+    if (entry.cancellationRequested) return false;
+    ownerChanged(sessionId, "harness-attached");
+    return true;
   };
   const markCancellationRequested = (sessionId: string) => {
     const entry = sessions.get(sessionId);
@@ -169,6 +179,7 @@ export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) =
     entry.approvalService.dispose();
     entry.questionService.dispose();
     sessions.delete(sessionId);
+    ownerChanged(sessionId);
   };
 
   return {
@@ -195,6 +206,15 @@ export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) =
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
+      };
+    },
+    watchOwner(id: string, listener: (change: OwnerChange) => void) {
+      const current = ownerListeners.get(id) ?? new Set();
+      current.add(listener);
+      ownerListeners.set(id, current);
+      return () => {
+        current.delete(listener);
+        if (!current.size && ownerListeners.get(id) === current) ownerListeners.delete(id);
       };
     },
   };

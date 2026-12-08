@@ -9,6 +9,7 @@ import type { SessionEventSink } from "../session-stream-connections";
 // occurrence when a user queues the same prompt more than once.
 export const createStreamQueuePublisher = (id: string, deps: SessionsRouteDeps, sink: SessionEventSink) => {
   let userIds = new Set<string>();
+  let closed = false;
   const send = async () => {
     let data: SessionQueuedMessagesResponse | { error: string };
     try {
@@ -23,14 +24,14 @@ export const createStreamQueuePublisher = (id: string, deps: SessionsRouteDeps, 
     } catch {
       data = { error: "Could not refresh queued messages" };
     }
-    await sink.write("queued_messages", data);
+    if (!closed) await sink.write("queued_messages", data);
   };
   // One snapshot at a time. Changes during a send trigger one more send, read after them,
   // so the last snapshot sent is current and a burst of changes costs at most two reads.
   let sending: Promise<void> | undefined;
   let changed = false;
   const sendChanges = async () => {
-    while (changed) {
+    while (changed && !closed) {
       changed = false;
       await send().catch((error) => {
         sessionLogger.error(
@@ -42,6 +43,7 @@ export const createStreamQueuePublisher = (id: string, deps: SessionsRouteDeps, 
     sending = undefined;
   };
   const publish = () => {
+    if (closed) return sending;
     changed = true;
     sending ??= sendChanges();
     return sending;
@@ -52,6 +54,7 @@ export const createStreamQueuePublisher = (id: string, deps: SessionsRouteDeps, 
     if (event.table === "sessions" && (event.data as { id?: string }).id === id) void publish();
   });
   return {
+    publish,
     async snapshot(messages: SessionMessage[]) {
       userIds = new Set(messages.filter((message) => message.role === "user").map((message) => message.id));
       await publish();
@@ -66,9 +69,10 @@ export const createStreamQueuePublisher = (id: string, deps: SessionsRouteDeps, 
       for (const message of users) userIds.add(message.id);
       if (added) await publish();
     },
-    async close() {
+    close() {
+      closed = true;
       unsubscribe();
-      await sending;
+      return sending;
     },
   };
 };

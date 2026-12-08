@@ -1,7 +1,7 @@
 import { type CommandContext, defineCommand, l10n, params, type ViewFilterGroup } from "@pstdio/sdk/extensions";
 import { readAutoBuildFilter } from "../data/auto-build-filter";
 import { readAutoBuildMode, saveAutoBuildMode } from "../data/auto-build-mode";
-import { readPendingAutoBuildRequests } from "../data/auto-build-ownership";
+import { readAutoBuildOwnership, readPendingAutoBuildRequests } from "../data/auto-build-ownership";
 import { readAutoBuildSupervisor } from "../data/auto-build-supervisor";
 import { ticketsCollection } from "../data/collections";
 import { withWriteGuard } from "../data/write-guard";
@@ -28,15 +28,18 @@ export const readAutoBuildCommand = defineCommand({
   async run(ctx, input) {
     const mode = await readAutoBuildMode(ctx);
     const state = await readAutoBuildSupervisor(ctx);
-    const [supervisor, { sessions }, capacity, runs] = await Promise.all([
+    const [supervisor, { sessions }, ownership, capacity, runs] = await Promise.all([
       state.sessionId ? ctx.sessions.get(state.sessionId) : null,
       readAutoBuildAssignments(ctx),
+      readAutoBuildOwnership(ctx, state.sessionId),
       readImplementationCapacity(ctx),
       ctx.automation.list({ commandId: `${ctx.extensionId}.command.auto-build`, limit: 1, order: "newest" }),
     ]);
     const latest = runs[0];
     const running = latest?.status === "queued" || latest?.status === "running";
-    const ticketSessions = sessions.filter(({ id }) => id !== state.sessionId);
+    // Ticket links alone do not make a session Auto Build's: manual implementations and reviews share
+    // ticket workspaces. They still count toward shared capacity, but are not listed or watched here.
+    const ticketSessions = sessions.filter(({ id }) => id !== state.sessionId && ownership.sessionIds.has(id));
     const inspect = mode.enabled && !running && capacity.running === 0 && !isLiveSession(supervisor);
     // Completion reads only ticket statuses. Git readiness checks wait until no startup or work is active.
     const work =
@@ -53,6 +56,7 @@ export const readAutoBuildCommand = defineCommand({
       mode.state === "stopped" ? undefined : state.sessionId,
       work?.requestSelection,
       input.requestOffset,
+      ownership,
     );
     const reviewRequests = await Promise.all(
       pendingRequests.requests.map(async (request) => {

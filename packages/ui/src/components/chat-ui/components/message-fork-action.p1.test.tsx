@@ -10,7 +10,6 @@ test("an agent reply exposes a keyboard action and explains why its fork is unav
     <ChakraProvider value={psTheme}>
       <MessageActionPanel
         message={{ id: "earlier-reply", role: "assistant", parts: [{ type: "text", text: "First approach" }] }}
-        alwaysVisible
         onForkMessage={async () => {}}
         forkDisabledReason="Fork unavailable."
       />
