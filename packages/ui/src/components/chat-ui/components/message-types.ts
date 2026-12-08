@@ -244,7 +244,9 @@ export const mergeReasoningToolOnlyMessages = (messages: SessionMessage[]) => {
 export const projectChatMessages = (messages: SessionMessage[], options: { streaming?: boolean } = {}) => {
   const normalized: SessionMessage[] = [];
   const activityAnchors = new Map<SessionMessage, string>();
+  const turnsWithHiddenTrailingTools = new Set<number>();
   let activityBuffer: SessionMessage[] = [];
+  let turnIndex = -1;
 
   const clearActivityBuffer = () => {
     activityBuffer = [];
@@ -254,6 +256,9 @@ export const projectChatMessages = (messages: SessionMessage[], options: { strea
     const activity = includeIncomplete ? activityBuffer : activityBuffer.flatMap(settledToolActivity);
     const trailing = mergeBufferedActivity(activity);
     if (trailing) normalized.push(trailing);
+    else if (activityBuffer.some((message) => message.parts.some((part) => part.type === "tool"))) {
+      turnsWithHiddenTrailingTools.add(turnIndex);
+    }
     clearActivityBuffer();
   };
 
@@ -268,6 +273,7 @@ export const projectChatMessages = (messages: SessionMessage[], options: { strea
     if (displayMessage.role === "user") {
       flushTrailingActivity(Boolean(options.streaming));
       normalized.push(displayMessage);
+      turnIndex++;
       continue;
     }
 
@@ -293,7 +299,7 @@ export const projectChatMessages = (messages: SessionMessage[], options: { strea
 
   flushTrailingActivity(Boolean(options.streaming));
 
-  return { messages: normalized, activityAnchors };
+  return { messages: normalized, activityAnchors, turnsWithHiddenTrailingTools };
 };
 
 export const normalizeChatMessagesForDisplay = (messages: SessionMessage[], options: { streaming?: boolean } = {}) =>

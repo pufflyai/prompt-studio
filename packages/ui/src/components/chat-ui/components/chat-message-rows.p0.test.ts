@@ -69,6 +69,20 @@ describe("chat rendering rows", () => {
     expect(rows.at(-1)).toMatchObject({ showAssistantActions: true, isActiveTurn: true });
     expect(getChatStickyRowIndex(rows, 1)).toBeNull();
   });
+
+  test("keeps actions hidden before incomplete tools when a turn stops", () => {
+    const tool: SessionMessage = {
+      id: "tool",
+      role: "tool",
+      parts: [{ type: "tool", tool: "read", status: "running" }],
+    };
+    const messages = [message("early"), message("user", "user"), message("update"), tool, message("next", "user")];
+    const { rows } = buildChatTranscript(messages, false);
+
+    expect(rows.map((row) => row.message.id)).toEqual(["early", "user", "update", "next"]);
+    expect(rows[0]).toMatchObject({ showAssistantActions: true });
+    expect(rows[2]).toMatchObject({ showAssistantActions: false });
+  });
 });
 
 test("counts repeated polling prompts and errors until the conversation moves on", () => {

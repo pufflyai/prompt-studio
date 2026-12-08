@@ -83,7 +83,7 @@ export const buildChatMessageRows = (
   leadingResponses: SessionMessage[],
   groups: MessageGroup[],
   streaming = false,
-  activityAnchors?: ReadonlyMap<SessionMessage, string>,
+  projection?: Pick<ReturnType<typeof projectChatMessages>, "activityAnchors" | "turnsWithHiddenTrailingTools">,
 ) => {
   const rows: ChatMessageRow[] = [];
   const occurrences = new Map<string, number>();
@@ -96,11 +96,18 @@ export const buildChatMessageRows = (
       : key;
   };
 
-  const appendResponses = (responses: SessionMessage[], userIndex: number | null, isActiveTurn: boolean) => {
-    const actionIndex = getAssistantMessageActionIndex(responses);
+  const appendResponses = (
+    responses: SessionMessage[],
+    userIndex: number | null,
+    turnIndex: number,
+    isActiveTurn: boolean,
+  ) => {
+    const actionIndex = projection?.turnsWithHiddenTrailingTools.has(turnIndex)
+      ? null
+      : getAssistantMessageActionIndex(responses);
     const turnKey = userIndex === null ? undefined : rows[userIndex].key;
     const keys = responses.map((message) =>
-      sourceRowKey(activityAnchors?.get(message) ?? message.animationKey ?? message.id, turnKey),
+      sourceRowKey(projection?.activityAnchors.get(message) ?? message.animationKey ?? message.id, turnKey),
     );
     const copyCounts = new Map<string, number>();
     for (const key of keys) copyCounts.set(key, (copyCounts.get(key) ?? 0) + 1);
@@ -136,7 +143,7 @@ export const buildChatMessageRows = (
     }
   };
 
-  appendResponses(leadingResponses, null, groups.length === 0);
+  appendResponses(leadingResponses, null, -1, groups.length === 0);
   for (let index = 0; index < groups.length; index++) {
     const group = groups[index];
     const userIndex = rows.length;
@@ -159,7 +166,7 @@ export const buildChatMessageRows = (
     rows.push(userRow);
     const responses =
       last === index ? group.responses : groups.slice(index, last + 1).flatMap((turn) => turn.responses);
-    appendResponses(responses, userIndex, last === groups.length - 1);
+    appendResponses(responses, userIndex, last, last === groups.length - 1);
     userRow.endIndex = rows.length - 1;
     index = last;
   }
@@ -172,7 +179,7 @@ export const buildChatTranscript = (messages: SessionMessage[], streaming: boole
   const { groups, leadingResponses } = groupMessagesByTurn(display.messages);
   return {
     messages: display.messages,
-    rows: buildChatMessageRows(leadingResponses, groups, streaming, display.activityAnchors),
+    rows: buildChatMessageRows(leadingResponses, groups, streaming, display),
   };
 };
 
