@@ -87,6 +87,81 @@ test("extensions read conversation snapshots and stream live messages without ow
   handle.deps.sessionService.store.remove(session.id);
 });
 
+test("one conversation observation follows two runs while its queue read is pending", async () => {
+  const { project, session } = await fixture();
+  const { deps } = handle;
+  const service = deps.sessionService;
+  await service.transitionStatus(session.id, "completed");
+  const releaseQueue = Promise.withResolvers<void>();
+  const queueReading = Promise.withResolvers<void>();
+  const api = createSessionsApi(
+    {
+      ...deps,
+      sessionQueueEntriesService: {
+        ...deps.sessionQueueEntriesService,
+        async listUndispatchedBySession(id) {
+          queueReading.resolve();
+          await releaseQueue.promise;
+          return deps.sessionQueueEntriesService.listUndispatchedBySession(id);
+        },
+      },
+    },
+    { projectId: project.id, project: { ...project, shorthand: "SC" } },
+  );
+  const controller = new AbortController();
+  const idle = Promise.withResolvers<void>();
+  const replies = new Map(["first", "second"].map((id) => [id, Promise.withResolvers<void>()]));
+  const completed = Promise.withResolvers<void>();
+  let receivedFirst = false;
+  const options = { signal: controller.signal, follow: true };
+  const watching = api.stream(
+    session.id,
+    (event) => {
+      if (event.event !== "patch") return;
+      const { path, value } = event.data;
+      if (path === "/session_status" && receivedFirst && (value as { status: string }).status === "completed") {
+        completed.resolve();
+      }
+      if (path === "/messages") idle.resolve();
+      if (!/^\/messages(?:\/\d+)?$/.test(path)) return;
+      for (const message of Array.isArray(value) ? value : [value]) {
+        const id = (message as { id?: string } | null)?.id;
+        if (!id) continue;
+        if (id === "first") receivedFirst = true;
+        replies.get(id)?.resolve();
+      }
+    },
+    options,
+  );
+  const receive = (promise: Promise<void>) =>
+    Promise.race([promise.then(() => "received"), watching.then(() => "closed")]);
+  const run = async (id: string) => {
+    await service.resume(session.id);
+    const entry = service.store.create(session.id, inertSessionChannelHooks, async () => []);
+    const conversation = await entry.conversationReady;
+    conversation.push({
+      op: "add",
+      path: "/messages/0",
+      value: { id, role: "assistant", parts: [{ type: "text", text: id }] },
+    });
+    expect(await receive(replies.get(id)!.promise)).toBe("received");
+  };
+  try {
+    await queueReading.promise;
+    expect(await receive(idle.promise)).toBe("received");
+    await run("first");
+    service.store.remove(session.id);
+    await service.transitionStatus(session.id, "completed");
+    expect(await receive(completed.promise)).toBe("received");
+    await run("second");
+  } finally {
+    controller.abort();
+    releaseQueue.resolve();
+    await watching;
+    service.store.remove(session.id);
+  }
+});
+
 test("extensions resolve pending tool approvals", async () => {
   const { api, session } = await fixture();
   const entry = handle.deps.sessionService.store.create(session.id, inertSessionChannelHooks);

@@ -3,6 +3,7 @@ import type { ChatLinkHandler } from "@pstdio/ui/chat-ui";
 import type { WorkbenchCore } from "@pstdio/workbench";
 import type { NativeChatHostProps } from "@pstdio/workbench/extensions";
 import { useState } from "react";
+import { getDesktopFileBridge } from "@/lib/desktop-files-bridge";
 import { asSyncedRows, eq, getCollection, useLiveQuery } from "@/lib/sync/collections";
 import { buildDashboardWorkspaceOptionsFromRows } from "@/shared/workspaces/workspace-options";
 import { composeNativeChatLinks } from "./native-chat-links";
@@ -35,6 +36,7 @@ export const useSessionLinks = (
     projectId,
     workspace,
     origin: window.location.origin,
+    revealInFileManager: getDesktopFileBridge()?.revealInFinder,
     ...source,
     onError: (message, fallback) => setError({ message, fallback }),
   });

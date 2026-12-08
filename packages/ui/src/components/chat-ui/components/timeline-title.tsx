@@ -1,6 +1,7 @@
 import { Avatar, Link, Span } from "@chakra-ui/react";
 import type { MouseEvent } from "react";
 import { DiffBubble } from "@/components/diff-viewer/diff-bubble";
+import { Tooltip } from "@/components/primitives/tooltip";
 import { ChatLinkAnchor } from "../links/chat-link-anchor";
 import { useChatLinkHandler } from "../links/chat-link-context";
 import type { TitleSegment } from "./timeline";
@@ -113,10 +114,14 @@ function TextTitleSegment({
   seg: Extract<TitleSegment, { kind: "text" }>;
   isClickable?: boolean;
 }) {
-  return (
+  const command = seg.truncate && seg.monospace;
+  const label = (
     <Span
       fontWeight={seg.bold ? "medium" : undefined}
       textStyle={seg.monospace ? "mono/XS" : undefined}
+      title={seg.truncate && !command ? seg.text : undefined}
+      tabIndex={command ? 0 : undefined}
+      focusVisibleRing={command ? "inside" : undefined}
       color="fg.muted"
       minW={seg.truncate ? "0" : undefined}
       overflow={seg.truncate ? "hidden" : undefined}
@@ -128,6 +133,16 @@ function TextTitleSegment({
     >
       {seg.text}
     </Span>
+  );
+  return command ? (
+    <Tooltip
+      content={seg.text}
+      contentProps={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", textStyle: "mono/XS" }}
+    >
+      {label}
+    </Tooltip>
+  ) : (
+    label
   );
 }
 

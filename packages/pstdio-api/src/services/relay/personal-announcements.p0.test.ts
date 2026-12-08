@@ -86,6 +86,18 @@ test("head-only synchronization skips visible history scans; edits, removal, ide
     announcements.clear();
     await announcements.announce();
     expect(scans).toBe(5);
+
+    const seq = eventBus.seq;
+    let changes = 0;
+    const unwatch = service.watchVisibleIndex(identity.projectId, () => changes++);
+    try {
+      await store.patchRecords("queues", device, [{ id: "session-0", requests: [] }]);
+      await announcements.announce();
+      expect(changes).toBe(1);
+      expect(eventBus.seq).toBe(seq);
+    } finally {
+      unwatch();
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -73,5 +73,10 @@
   "activity.context": "Leer el contexto de actividad",
   "activity.migrate": "Mover los resultados históricos a la actividad de la tarea",
   "navigation.projectPlanning": "Planificación del proyecto",
-  "settingsPanels.timeline.title": "Hitos"
+  "settingsPanels.timeline.title": "Hitos",
+  "commands.recordDelivery.title": "Registrar entrega local",
+  "commands.recordDelivery.ticket": "Tarea",
+  "commands.recordDelivery.rebasedSha": "Revisión rebasada",
+  "commands.recordDelivery.mergeSha": "Commit de fusión",
+  "commands.recordDelivery.target": "Rama de destino"
 }

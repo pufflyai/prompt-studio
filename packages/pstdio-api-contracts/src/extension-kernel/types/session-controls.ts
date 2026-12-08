@@ -14,7 +14,7 @@ import type {
 import type { ExtensionHarnessInput, ExtensionSession } from "./sessions";
 
 export type ExtensionSessionStreamEvent =
-  | { event: "ready"; data: { sessionId: string } }
+  | { event: "ready"; data: { sessionId: string; observation?: { remote: boolean; harnessId: string | null } } }
   | { event: "patch"; data: JsonPatch }
   | { event: "approval_request"; data: ApprovalRequest }
   | { event: "queued_messages"; data: SessionQueuedMessagesResponse | { error: string } }
@@ -49,11 +49,12 @@ export interface ExtensionSessionControlsApi {
   ): Promise<{ supported: boolean; disabledReason: string | null }>;
   getConversationSources(sessionId: string): Promise<SessionConversationSources>;
   getQueuedMessages(sessionId: string): Promise<SessionQueuedMessagesResponse>;
-  /** Streams a snapshot, live patches, approvals, and queue changes until the run ends or the signal aborts. */
+  /** Streams a snapshot, live patches, approvals, and queue changes until the run ends or the signal aborts.
+   * With follow enabled, the observation spans turns. /session_status patches carry the status and start time. */
   stream(
     sessionId: string,
     onEvent: (event: ExtensionSessionStreamEvent) => void | Promise<void>,
-    options?: { signal?: AbortSignal },
+    options?: { signal?: AbortSignal; follow?: boolean },
   ): Promise<void>;
   /** Keep idle harness resources until close() or the invoking command ends. */
   retainResources(sessionId: string): Promise<{ close(): void }>;

@@ -17,12 +17,13 @@ export const classifyCodexTool = (toolName: string) => {
 
 const toToolStatus = (item: CodexThreadItem): ToolPartStatus => {
   if (item.status === "completed") return item.exit_code == null || item.exit_code === 0 ? "completed" : "failed";
-  if (item.status === "failed") return "failed";
+  if (item.status === "failed" || item.status === "interrupted") return "failed";
   return "pending";
 };
 
 const toolMessage = (item: CodexThreadItem, id: string, tool: string, input: unknown): SessionMessage => {
   const status = toToolStatus(item);
+  const errorText = item.status === "interrupted" ? "Tool interrupted" : "Tool execution failed";
   const part: ToolPart = {
     type: "tool",
     tool,
@@ -34,7 +35,7 @@ const toolMessage = (item: CodexThreadItem, id: string, tool: string, input: unk
       output: item.output ?? item.aggregated_output,
       metadata: item.metadata,
       resultSummary: item.resultSummary,
-      errorText: status === "failed" ? "Tool execution failed" : undefined,
+      errorText: status === "failed" ? errorText : undefined,
     },
   };
   return { id, role: "assistant", parts: [normalizeToolResult(part)] };
@@ -56,7 +57,7 @@ export const itemToMessage = (item: CodexThreadItem, idPrefix: string): SessionM
   }
 
   if (item.type === "command_execution") {
-    return toolMessage(item, id, "shell", { command: item.command });
+    return toolMessage(item, id, "shell", item.input ?? { command: item.command });
   }
 
   if (item.type === "question") return toolMessage(item, id, "question", item.input);

@@ -73,5 +73,10 @@
   "activity.context": "读取活动上下文",
   "activity.migrate": "将历史结果移至工单活动",
   "navigation.projectPlanning": "项目规划",
-  "settingsPanels.timeline.title": "里程碑"
+  "settingsPanels.timeline.title": "里程碑",
+  "commands.recordDelivery.title": "记录本地交付",
+  "commands.recordDelivery.ticket": "工单",
+  "commands.recordDelivery.rebasedSha": "变基后的修订",
+  "commands.recordDelivery.mergeSha": "合并提交",
+  "commands.recordDelivery.target": "目标分支"
 }
