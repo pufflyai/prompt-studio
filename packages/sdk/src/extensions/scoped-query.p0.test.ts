@@ -1051,3 +1051,37 @@ test("refreshing observed data awaits optional work without retaining a closed v
     root.dispose();
   }
 });
+
+test("invalidating a scoped query does not hash its key once per cached query", async () => {
+  let hashes = 0;
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: {
+        queryKeyHashFn: (key) => {
+          hashes++;
+          return JSON.stringify(key);
+        },
+      },
+    },
+  });
+  for (let index = 0; index < 200; index++) client.setQueryData(["unrelated", index], index);
+  const root = createScopedQueryClient(scope, { client });
+  const failure = new Error("offline");
+  let reads = 0;
+  const query = root.query({ id: "cached", read: async () => (++reads === 2 ? Promise.reject(failure) : "value") });
+  try {
+    await query.read();
+    hashes = 0;
+    for (let index = 0; index < 20; index++) query.invalidate();
+    query.cancel();
+    query.reportError(failure);
+    query.accept("accepted");
+    // Lookups resolve the owner's own entry; scanning the cache would hash 200 keys per call.
+    expect(hashes).toBeLessThan(50);
+    expect(client.getQueryCache().find({ queryKey: query.key, exact: true })?.state.isInvalidated).toBe(false);
+    query.invalidate();
+    expect(client.getQueryCache().find({ queryKey: query.key, exact: true })?.state.isInvalidated).toBe(true);
+  } finally {
+    root.dispose();
+  }
+});

@@ -1,9 +1,17 @@
-import { CancelledError, isCancelledError, type QueryClient, type QueryKey, QueryObserver } from "@tanstack/query-core";
+import {
+  CancelledError,
+  isCancelledError,
+  notifyManager,
+  type QueryClient,
+  type QueryKey,
+  QueryObserver,
+} from "@tanstack/query-core";
 import { runQueryCleanup } from "./query-cleanup";
 import { createQueryReadScheduler } from "./query-read-scheduler";
 import { createQueryReadSignals } from "./query-read-signals";
 import { createQueryReadYield } from "./query-read-yield";
 import type { ScopedQuery, ScopedQueryDescriptor } from "./scoped-query";
+import { createQueryEntry, type QueryEntry } from "./scoped-query-entry";
 import { createQueryLedger } from "./scoped-query-ledger";
 import { createQueryPublication } from "./scoped-query-publication";
 import { runScopedQueryRead } from "./scoped-query-read-cycle";
@@ -16,9 +24,11 @@ const refreshMembership = <T>(owner: Pick<ScopedQuery<T>, "read" | "invalidate">
   return owner.read(signal);
 };
 
-const cancelQueryRequest = (client: QueryClient, queryKey: QueryKey) => {
-  void client.cancelQueries({ queryKey, exact: true }, { revert: false, silent: true });
-  client.getQueryCache().find({ queryKey, exact: true })?.setState({ fetchStatus: "idle" });
+const cancelQueryRequest = (entry: QueryEntry) => {
+  const query = entry();
+  if (!query) return;
+  void notifyManager.batch(() => query.cancel({ revert: false, silent: true }));
+  query.setState({ fetchStatus: "idle" });
 };
 
 export const createQueryOwner = <T>(
@@ -28,6 +38,7 @@ export const createQueryOwner = <T>(
   retire: () => void,
 ) => {
   const ledger = createQueryLedger<T>();
+  const entry = createQueryEntry(client, queryKey);
   let disposed = false;
   let running: Promise<T> | undefined;
   let stopEvents: (() => void) | undefined;
@@ -64,6 +75,7 @@ export const createQueryOwner = <T>(
   const publication = createQueryPublication({
     client,
     queryKey,
+    entry,
     observer,
     ledger,
     disposed: () => disposed,
@@ -75,7 +87,7 @@ export const createQueryOwner = <T>(
     },
   });
   const { publish } = publication;
-  const cancelRequest = () => cancelQueryRequest(client, queryKey);
+  const cancelRequest = () => cancelQueryRequest(entry);
 
   const read = (automatic = false) => {
     if (disposed) return Promise.reject(new Error("Query owner is disposed"));
@@ -109,7 +121,7 @@ export const createQueryOwner = <T>(
     if (sourceDetached) invalidate();
     void runScopedQueryRead({
       client,
-      queryKey,
+      entry,
       options,
       ledger,
       assertOpen,
@@ -122,7 +134,7 @@ export const createQueryOwner = <T>(
   const invalidate = () => {
     if (disposed) return;
     ledger.invalidate();
-    void client.invalidateQueries({ queryKey, exact: true, refetchType: "none" });
+    notifyManager.batch(() => entry()?.invalidate());
     runQueryCleanup([
       ...invalidationListeners.values(),
       () => {
