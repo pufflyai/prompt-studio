@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { publishChannelInbox } from "./channel-inbox";
@@ -113,7 +113,7 @@ test("keeps exchanges written by the old mirror hook when switching to the repo-
       home,
     ),
   ).rejects.toThrow("Activity temporarily unavailable");
-  await writeExchange("old hook still running");
+  await appendFile(legacyInbox, `invalid record\n${JSON.stringify({ message: "old hook still running" })}\n`);
   expect(
     await publishChannelInbox(
       profile,
@@ -128,4 +128,19 @@ test("keeps exchanges written by the old mirror hook when switching to the repo-
     attempts[0]!.id,
   ]);
   expect(attempts.filter(({ message }) => message === "old hook still running")).toHaveLength(1);
+});
+
+test("waits for the old gateway to finish writing a legacy line", async () => {
+  const legacyInbox = join(profileHome(profile, home), "pstdio", "channel-inbox.jsonl");
+  const record = JSON.stringify({ message: "A partial write" });
+  await Bun.write(legacyInbox, record.slice(0, 9));
+  const messages: string[] = [];
+  const publish = async ({ message }: { message: string }) => {
+    messages.push(message);
+  };
+  expect(await publishChannelInbox(profile, publish, home)).toBe(0);
+  await appendFile(legacyInbox, `${record.slice(9)}\n`);
+  expect(await publishChannelInbox(profile, publish, home)).toBe(1);
+  expect(await publishChannelInbox(profile, publish, home)).toBe(0);
+  expect(messages).toEqual(["A partial write"]);
 });

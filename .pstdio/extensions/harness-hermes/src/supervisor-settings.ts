@@ -30,7 +30,6 @@ async function hermesSettings(target: HermesTarget, profile?: string): Promise<C
   return {
     id: "hermes",
     title: "Hermes",
-    description: setup,
     params: [
       {
         id: "target",
@@ -46,6 +45,14 @@ async function hermesSettings(target: HermesTarget, profile?: string): Promise<C
             { id: "model", name: "Provider and model", type: "readOnly", value: model || "Choose in Hermes" } as const,
           ]
         : []),
+      {
+        id: "hermesSetup",
+        name: "How to connect",
+        type: "text",
+        readOnly: true,
+        singleLine: false,
+        defaultValue: setup,
+      },
     ],
   };
 }
@@ -162,7 +169,7 @@ export async function querySupervisorSettings(ctx: ExtensionContextBase): Promis
         id: "slack",
         title: "Slack",
         description:
-          "Talk to this project’s Supervisor from Slack. Hermes stores the tokens in the local project profile.",
+          "Talk to this project’s Supervisor from Slack. Replies appear in Activity. The local Hermes profile stores the tokens.",
         params,
       },
       ...(state.configured
@@ -171,9 +178,21 @@ export async function querySupervisorSettings(ctx: ExtensionContextBase): Promis
             {
               id: "manifest",
               title: "Create the Slack app",
-              description: `Create a Slack app from the manifest at https://api.slack.com/apps and install it to your workspace. Generate an app-level token with connections:write. Create the profile with pst pstdio.harness-hermes channels prepare, then run hermes -p ${profile} gateway setup. Add the bot token (xoxb-) and app token (xapp-) there. Enter at least one member ID here then turn on Connect Slack on save and save. Invite the app to any private channel you use.`,
               collapsible: true,
+              defaultCollapsed: true,
               params: [
+                {
+                  id: "slackSetup",
+                  name: "Setup steps",
+                  type: "text",
+                  readOnly: true,
+                  singleLine: false,
+                  defaultValue: [
+                    "1. Create a Slack app from the manifest at https://api.slack.com/apps and install it. Generate an app-level token with connections:write.",
+                    `2. Run pst pstdio.harness-hermes channels prepare, then hermes -p ${profile} gateway setup. Enter the bot token (xoxb-) and app token (xapp-) in Hermes.`,
+                    "3. Enter at least one member ID, turn on Connect Slack on save, and save. Invite the app to any private channel you use.",
+                  ].join("\n\n"),
+                },
                 {
                   id: "manifest",
                   name: "App manifest",

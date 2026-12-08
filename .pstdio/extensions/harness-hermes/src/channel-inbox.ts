@@ -1,5 +1,6 @@
-import { access, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
+import { open, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { inboxPath, profileHome, SLACK_KEYS, slackCall } from "./channels";
 import { hermesHome, readEnvFile } from "./profile";
 
@@ -22,16 +23,6 @@ export interface ChannelMessage {
   message: string;
   response: string;
   at: string;
-}
-
-async function claimLegacyInbox(path: string, directory: string) {
-  try {
-    await access(path);
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    await rename(path, join(directory, `${Date.now()}-legacy-${crypto.randomUUID()}.jsonl`));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
 }
 
 function slackNames(botToken?: string) {
@@ -69,13 +60,52 @@ async function channelMessage(
   };
 }
 
-function parseInboxRecord(raw: string, tolerateTornLine: boolean): Record<string, string> | undefined {
-  if (!raw.trim()) return undefined;
+function parseLegacyRecord(line: string): Record<string, string> | undefined {
   try {
-    return JSON.parse(raw);
-  } catch (error) {
-    // The draft's append-only inbox could contain a torn final line.
-    if (!tolerateTornLine) throw error;
+    const parsed: unknown = JSON.parse(line);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, string>;
+  } catch {
+    // The draft hook wrote JSON Lines. Skip malformed complete lines while keeping valid ones.
+  }
+}
+
+async function readLegacyInbox(path: string, deliver: (id: string, record: Record<string, string>) => Promise<void>) {
+  const legacy = await open(path, "r").catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  });
+  if (!legacy) return;
+  try {
+    const { dev, ino, size } = await legacy.stat();
+    const identity = `${dev}:${ino}`;
+    const cursor = `${path}.cursor`;
+    const saved = await readFile(cursor, "utf8").catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return "";
+      throw error;
+    });
+    const [previousIdentity, previousOffset] = saved.split("\n");
+    const start = Number(previousOffset);
+    let offset =
+      previousIdentity === identity && Number.isSafeInteger(start) && start >= 0 && start <= size ? start : 0;
+    if (offset >= size) return;
+    const decoder = new StringDecoder("utf8");
+    let partial = "";
+    for await (const chunk of legacy.createReadStream({ start: offset, end: size - 1, autoClose: false })) {
+      const lines = (partial + decoder.write(chunk)).split("\n");
+      partial = lines.pop() ?? "";
+      for (const line of lines) {
+        const record = parseLegacyRecord(line);
+        if (record) await deliver(`legacy:${identity}:${offset}`, record);
+        offset += Buffer.byteLength(line) + 1;
+      }
+    }
+    // The legacy gateway can keep appending through an open descriptor. Leave its file in place
+    // and acknowledge only complete lines, so in-flight writes stay readable on the next pass.
+    const tmp = `${cursor}.${crypto.randomUUID()}`;
+    await writeFile(tmp, `${identity}\n${offset}`, { mode: 0o600 });
+    await rename(tmp, cursor);
+  } finally {
+    await legacy.close();
   }
 }
 
@@ -87,7 +117,6 @@ export async function publishChannelInbox(
 ) {
   const path = inboxPath(profile, home);
   const directory = `${path}.pending`;
-  await claimLegacyInbox(path, directory);
   const files = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return [];
     throw error;
@@ -96,22 +125,19 @@ export async function publishChannelInbox(
   const botToken = env.get(SLACK_KEYS.botToken);
   const nameOf = slackNames(botToken);
   let published = 0;
-  for (const name of files.filter((entry) => /\.jsonl?$/.test(entry)).sort()) {
+  const deliver = async (id: string, record: Record<string, string>) => {
+    await publish(await channelMessage(id, record, nameOf));
+    published++;
+  };
+  await readLegacyInbox(path, deliver);
+  for (const name of files.filter((entry) => entry.endsWith(".json")).sort()) {
     const pending = join(directory, name);
     const text = await readFile(pending, "utf8").catch((error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return undefined;
       throw error;
     });
     if (text === undefined) continue;
-    const legacy = name.endsWith(".jsonl");
-    const records = legacy ? text.split("\n") : [text];
-    for (const [index, raw] of records.entries()) {
-      const record = parseInboxRecord(raw, legacy && index === records.length - 1);
-      if (!record) continue;
-      const id = legacy ? `${name}:${index}` : name.slice(0, -5);
-      await publish(await channelMessage(id, record, nameOf));
-      published++;
-    }
+    await deliver(name.slice(0, -5), JSON.parse(text));
     await rm(pending, { force: true });
   }
   return published;

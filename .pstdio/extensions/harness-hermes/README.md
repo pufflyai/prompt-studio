@@ -21,7 +21,7 @@ Without an explicit local connection, Supervisor looks for an existing local Her
 
 For a remote Hermes gateway, configure Slack on that server. The bundled Prompt Studio Cloud template only connects to its configured model endpoint. See [Hermes Slack setup](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/slack).
 
-If the earlier draft cloned a profile, review the profile’s memory, identity, skills and plugins before allowing Slack users to interact with it. To start with a clean profile, stop its gateway, back up the old profile directory outside Hermes’s `profiles` directory, then run `channels prepare` and repeat Slack setup. Saving **Connect Slack on save** installs the current Activity mirror hook.
+If the earlier draft cloned a profile, review the profile’s memory, identity, skills and plugins before allowing Slack users to interact with it. To start with a clean profile, stop its gateway, move the original profile directory out of Hermes’s `profiles` directory and keep it as a backup, then run `channels prepare` and repeat Slack setup. Saving **Connect Slack on save** installs the current Activity mirror hook.
 
 ## Cloud deployment
 
