@@ -119,7 +119,8 @@ const LookupControl = ({
         required={field.required}
         status={results.status}
         onQueryChange={(query, details) => {
-          if (details.reason === "focus-out" && results.status === "error") return;
+          if (results.status === "error" && (details.reason === "focus-out" || details.reason === "outside-press"))
+            return;
           setComposingQuery(details.composing ? query : undefined);
           results.setQuery(query, details);
         }}

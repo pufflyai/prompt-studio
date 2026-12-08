@@ -37,6 +37,7 @@ const TerminalExample = ({ theme }: { theme: CanvasTheme }) => {
     },
   }));
   const [short, setShort] = useState(false);
+  const [shortLifecycle, setShortLifecycle] = useState<string[]>([]);
   const [exited, setExited] = useState(false);
   const [shortBridge] = useState<TerminalBridge>(() => ({
     async openSession(request) {
@@ -65,15 +66,22 @@ const TerminalExample = ({ theme }: { theme: CanvasTheme }) => {
       </div>
       <div hidden={!visible}>
         <Terminal
+          key={short ? "short" : "interactive"}
           bridge={short ? shortBridge : bridge}
           theme={terminalTheme(resolveGalleryTheme(theme))}
           autoFocus={false}
           label="Preview terminal"
           active={visible}
-          onSessionExit={() => setExited(true)}
+          onSessionOpen={() => {
+            if (short) setShortLifecycle((steps) => [...steps, "Opened"]);
+          }}
+          onSessionExit={() => {
+            setExited(true);
+            if (short) setShortLifecycle((steps) => [...steps, "Completed"]);
+          }}
         />
       </div>
-      {exited && <output>Command completed</output>}
+      {exited && <output>Command completed. {shortLifecycle.join(" → ")}</output>}
     </Gallery>
   );
 };

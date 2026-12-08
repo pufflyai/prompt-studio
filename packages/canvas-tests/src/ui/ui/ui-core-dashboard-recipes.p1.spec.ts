@@ -58,6 +58,17 @@ test("a failed parameter lookup offers a keyboard-reachable retry", async ({ pag
   await expect(model).toBeFocused();
 });
 
+test("a pointer retry works while the lookup popup is open", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview("parameter-form", "Form"));
+  const model = frame.getByRole("combobox", { name: "Model" });
+  await model.fill("offline");
+  await expect(frame.getByRole("alert")).toBeVisible();
+  await expect(model).toHaveAttribute("aria-expanded", "true");
+  await frame.getByRole("button", { name: "Retry" }).click();
+  await expect(model).toBeFocused();
+  await expect(model).toHaveValue("offline");
+});
+
 test("the diff browser defers generated content until requested", async ({ page }) => {
   const frame = await openCanvasPreview(page, preview("diff-browser", "Changes"));
   await expect(frame.getByText("Ready for review.")).toBeVisible();
@@ -90,7 +101,7 @@ test("the terminal reports a transport error and reconnects in place", async ({ 
   await expect(frame.getByRole("alert")).toHaveCount(0);
   await expect(frame.locator(".xterm-rows")).toContainText("Preview terminal");
   await frame.getByRole("button", { name: "Run short command" }).click();
-  await expect(frame.getByText("Command completed")).toBeVisible();
+  await expect(frame.getByText("Command completed. Opened → Completed")).toBeVisible();
 });
 
 test("a Kanban column requests its next provider page when scrolled", async ({ page }) => {

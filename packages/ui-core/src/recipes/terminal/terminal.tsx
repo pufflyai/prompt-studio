@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "../../components/feedback";
 import { bindSessionToSink, type TerminalSink } from "./bind-session";
 
-import type { TerminalBridge, TerminalSessionRequest } from "./types";
+import type { TerminalBridge, TerminalSessionAdapter, TerminalSessionExit, TerminalSessionRequest } from "./types";
 import { useTerminalSession } from "./use-terminal-session";
 
 const DEFAULT_FONT_FAMILY = '"JetBrains Mono", "Fira Code", Menlo, Consolas, monospace';
@@ -234,16 +234,28 @@ export const Terminal = (props: TerminalProps) => {
     const animationFrame = window.requestAnimationFrame(() => fitTerminal(fitRef.current, containerRef.current));
     const unbind = bindSessionToSink(sink, session, () => sessionIsOpen.current);
     if (sessionIsOpen.current) session.resize(xterm.cols, xterm.rows);
-    onSessionOpenRef.current?.(session.id);
     return () => {
       window.cancelAnimationFrame(animationFrame);
       unbind();
     };
   }, [session, terminalReady]);
 
+  const reported = useRef<{ session: TerminalSessionAdapter | null; exit: TerminalSessionExit | null }>({
+    session: null,
+    exit: null,
+  });
   useEffect(() => {
-    if (exit) onSessionExitRef.current?.(exit);
-  }, [exit]);
+    const previous = reported.current;
+    if (session !== previous.session) {
+      previous.session = session;
+      previous.exit = null;
+      if (session) onSessionOpenRef.current?.(session.id);
+    }
+    if (exit && exit !== previous.exit) {
+      previous.exit = exit;
+      onSessionExitRef.current?.(exit);
+    }
+  }, [session, exit]);
 
   useEffect(() => {
     if (!autoFocus || !active) return;
