@@ -313,3 +313,18 @@ test("chat stays stopped when a visible content shrink brings the tail near the 
   await latest.click();
   await expect(preview.getByText(/^Step 58\./)).toBeInViewport();
 });
+
+test("zooming over message text preserves following the latest response", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
+  );
+  const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
+  await batch.click();
+  const response = preview.getByText(/^Step 30\./);
+  await expect(response).toBeInViewport();
+  // Chromium sends Ctrl+wheel for pinch-to-zoom without scrolling the transcript.
+  await response.dispatchEvent("wheel", { ctrlKey: true, deltaY: -10 });
+  await batch.click();
+  await expect(preview.getByText(/^Step 58\./)).toBeInViewport();
+});
