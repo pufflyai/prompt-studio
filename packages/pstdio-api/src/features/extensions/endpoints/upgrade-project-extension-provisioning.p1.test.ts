@@ -11,12 +11,13 @@ const requestUpgrade = async (input: {
   enabled?: boolean;
   changed?: boolean;
   replacedDuringUpgrade?: boolean;
-  sourceKind?: "git" | "registry";
+  sourceKind?: "git" | "registry" | "local_path";
+  sourceRef?: string;
   workspaceGate?: Promise<void>;
   staleRuntime?: boolean;
   retryActivation?: boolean;
   alreadyRegistered?: boolean;
-  discoveredLegacyHash?: boolean;
+  previousHashWasMissing?: boolean;
   missingRuntime?: boolean;
   repoOverride?: boolean;
   workspaceSetupFails?: boolean;
@@ -35,7 +36,7 @@ const requestUpgrade = async (input: {
     version: "2.0.0",
     source_path: "/extensions/notes",
     source_kind: input.sourceKind ?? "registry",
-    source_ref: null,
+    source_ref: input.sourceRef ?? null,
     source_hash: "hash",
     status: "loaded",
     manifest_json: {},
@@ -43,7 +44,7 @@ const requestUpgrade = async (input: {
     last_error_json: null,
   };
   let activation: { value: unknown } | null = null;
-  if (input.alreadyRegistered || input.discoveredLegacyHash) {
+  if (input.alreadyRegistered || input.previousHashWasMissing) {
     activation = {
       value: {
         operation: crypto.randomUUID(),
@@ -51,7 +52,7 @@ const requestUpgrade = async (input: {
         source: JSON.stringify([
           installedSource.id,
           installedSource.source_path,
-          input.discoveredLegacyHash ? null : "previous-hash",
+          input.previousHashWasMissing ? null : "previous-hash",
           installedSource.source_ref,
         ]),
         workspaceRefresh: true,
@@ -182,7 +183,7 @@ const requestUpgrade = async (input: {
   expect(availabilityChecks).toBe(input.replacedDuringUpgrade ? 1 : 0);
   const result = await response.json();
   expect(result.extension.canUpgrade).toBe(input.replacedDuringUpgrade ?? false);
-  if (input.discoveredLegacyHash) expect(result.changed).toBe(true);
+  if (input.previousHashWasMissing && !input.alreadyRegistered) expect(result.changed).toBe(true);
   return provisions;
 };
 
@@ -233,7 +234,19 @@ test("can reconcile an already registered release on the first request after a r
 });
 
 test("still applies an upgrade when discovery only filled the installed source's missing hash", async () => {
-  expect(await requestUpgrade({ discoveredLegacyHash: true, sourceKind: "git" })).toBe(0);
+  expect(
+    await requestUpgrade({
+      previousHashWasMissing: true,
+      sourceKind: "git",
+      sourceRef: `https://github.com/pufflyai/prompt-studio@${"0".repeat(40)}#extensions/notes`,
+    }),
+  ).toBe(0);
+});
+
+test("can reconcile an interrupted workspace upgrade of an older local installation with no hash", async () => {
+  expect(
+    await requestUpgrade({ alreadyRegistered: true, previousHashWasMissing: true, sourceKind: "local_path" }),
+  ).toBe(2);
 });
 
 test("keeps a registered recovery visible when a cold runtime could not load its source", async () => {

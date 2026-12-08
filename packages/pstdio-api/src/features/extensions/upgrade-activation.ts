@@ -1,6 +1,7 @@
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { z } from "zod";
 import { apiLogger } from "../../lib/logger";
+import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { provisionProjectWorkspaces } from "../workspaces/provision-coordinator";
 import type { ExtensionsRouteDeps } from "./deps";
 import {
@@ -34,11 +35,13 @@ const parseRecord = (record: unknown) => activationRecord.safeParse(record).data
 
 const isPending = (current: Instance, record?: ActivationRecord) => {
   if (!current.instance.enabled || !record || refreshing.has(record.operation)) return false;
-  const source = extensionSourceKey(current.installedSource);
+  const installed = current.installedSource;
+  const source = extensionSourceKey(installed);
   if (record.stage === "registered") return record.source === source;
-  // Discovery can fill a legacy registration's missing hash without installing a release.
-  const sourceWithoutHash = extensionSourceKey({ ...current.installedSource, source_hash: null });
-  return record.source !== source && record.source !== sourceWithoutHash;
+  if (record.source === source) return false;
+  // A Git upgrade changes its pinned ref. Discovery can fill in a missing hash for the same ref.
+  if (installed.source_kind !== "git" || !parseExtensionSourceRef(installed.source_ref)) return true;
+  return record.source !== extensionSourceKey({ ...installed, source_hash: null });
 };
 
 export const pendingUpgradeActivation = async (deps: ExtensionsRouteDeps, projectId: string, current: Instance) => {
