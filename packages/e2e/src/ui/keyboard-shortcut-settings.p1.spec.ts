@@ -14,7 +14,7 @@ test("an edited direct shortcut opens Help after reload and can be restored", as
   const closeShortcutSettings = page.getByRole("button", { name: "Close Keyboard shortcuts", exact: true });
   const focusHelp = async () => {
     // Closing the selected settings entry may reveal the Runtime entry that opened Settings.
-    await expect(help.or(closeRuntime)).toBeVisible();
+    await expect(help.or(closeRuntime).first()).toBeVisible();
     if (await closeRuntime.isVisible()) await closeRuntime.click();
     await expect(help).toBeVisible();
     await help.focus();
@@ -46,7 +46,7 @@ test("an edited direct shortcut opens Help after reload and can be restored", as
   await focusHelp();
   await page.reload();
   // The workbench can restore the selected Settings entry after reload.
-  await expect(help.or(closeRuntime).or(closeShortcutSettings)).toBeVisible();
+  await expect(help.or(closeRuntime).or(closeShortcutSettings).first()).toBeVisible();
   if (await closeShortcutSettings.isVisible()) await closeShortcutSettings.click();
   await focusHelp();
   const search = page.getByRole("textbox", { name: "Search keyboard shortcuts" });
