@@ -11,6 +11,7 @@ import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { indexNodeFilesFor } from "./index-node-files";
 import { createOrderedCanonicalBatch } from "./ordered-canonical-batch";
 import { indexOrderedCheckpoint, stageOrderedCheckpoint } from "./ordered-checkpoint";
+import { createOrderedFounding } from "./ordered-founding";
 import { type OrderedJournal, withOrderedOwner } from "./ordered-journal";
 import { createDisplacedSaves } from "./ordered-move-reauthor";
 import { applyOrderedNativeAdmission } from "./ordered-native-apply";
@@ -28,7 +29,7 @@ import { recordOrderedReplaced } from "./ordered-return-review";
 import { type OrderedTransaction, orderedOwnerWhere } from "./ordered-sql";
 import { applyOrderedStreamFrame, decodeOrderedStreamFrame } from "./ordered-stream-frames";
 import { readOrderedPending } from "./ordered-stream-pending";
-import { orderedCursor, readOrderedOwner, saveOrderedCursor } from "./ordered-stream-state";
+import { orderedCursor, orderedOwnerJoinedCloud, readOrderedOwner, saveOrderedCursor } from "./ordered-stream-state";
 import { createRecordStreamReferences, type RecordStreamDependencies } from "./record-stream-references";
 import type { NumberChange } from "./resource-number-repair";
 import { hasRetainedRecords } from "./retained-records";
@@ -65,6 +66,30 @@ const collectSavedReceiptNodes = async (db: DbClient, owner: StorageOwner) => {
 const notifyChanges = (deps: RecordStreamDependencies, events: NumberChange[] = [], recordIds?: readonly string[]) => {
   if (!recordIds || recordIds.length) deps.changed(recordIds);
   deps.numbersChanged?.(combineNumberEvents(events));
+};
+
+/** Reconciles the queue, then stages a whole checkpoint or holds a first founding to stage it in pages. */
+const draftCheckpoint = async (
+  journal: OrderedJournal,
+  tx: OrderedTransaction,
+  owner: StorageOwner,
+  index: ReturnType<typeof createOrderedReceiptIndex>,
+  founding: ReturnType<typeof createOrderedFounding>,
+  found?: boolean,
+) => {
+  founding.release();
+  const row = await readOrderedOwner(tx, owner);
+  found ??= !orderedCursor(row).joined;
+  const { root, published } = receiptRoots(row.receipt_root);
+  const resolver = createOrderedReceiptResolver(journal, root, index, published);
+  const epoch = found ? crypto.randomUUID() : row.epoch!;
+  if (found) await rebaseOrderedProjection(journal, tx, owner, await resolver.reconcilePending(epoch));
+  const whole = !found || orderedOwnerJoinedCloud(row);
+  if (!whole) founding.hold();
+  const stage = whole
+    ? await stageOrderedCheckpoint(journal, tx, owner, epoch, found, resolver.probeDependency)
+    : undefined;
+  return { stage, epoch, root, published };
 };
 
 export const createOrderedStreamStore = (db: DbClient, owner: StorageOwner, deps: RecordStreamDependencies) => {
@@ -123,6 +148,7 @@ export const createOrderedStreamStore = (db: DbClient, owner: StorageOwner, deps
     root?: OrderedIndexReference | null,
   ) => applyOrderedNativeAdmission({ journal, tx, owner, admission, epoch, root, index: receiptIndex() });
   let staged: Awaited<ReturnType<typeof indexOrderedCheckpoint>> | undefined;
+  const founding = createOrderedFounding(db, owner, run, receiptIndex);
   return {
     recordFormat: "ordered" as const,
     references,
@@ -136,7 +162,10 @@ export const createOrderedStreamStore = (db: DbClient, owner: StorageOwner, deps
       index = createOrderedReceiptIndex({ space, blobs: cache.blobs });
       connected = relay;
     },
-    open: () => run(async (_journal, tx) => orderedCursor(await readOrderedOwner(tx, owner))),
+    open: () => {
+      founding.reset();
+      return run(async (_journal, tx) => orderedCursor(await readOrderedOwner(tx, owner)));
+    },
     /** A state whose receipts this device lacks covers saves its canonical records do not reflect. */
     coversReceipts: (root: OrderedIndexReference | null) =>
       run((journal, tx) => coversOrderedReceipts(journal, tx, owner, receiptIndex(), root)),
@@ -192,6 +221,7 @@ export const createOrderedStreamStore = (db: DbClient, owner: StorageOwner, deps
       cursor: RecordStreamCursor,
       tail: (RecordFrame | null)[] = [],
     ) {
+      founding.release();
       // Tail admissions follow the checkpoint in relay order; unreadable frames stay set aside whole.
       const incoming = new Map(remote);
       const rejectedFrames: number[] = [];
@@ -217,29 +247,23 @@ export const createOrderedStreamStore = (db: DbClient, owner: StorageOwner, deps
         await journal.deliveredSequences(included, epoch);
       }),
     async snapshot(options?: { found: boolean; relayEmpty?: boolean }) {
-      const draft = await run(async (journal, tx) => {
-        const row = await readOrderedOwner(tx, owner);
-        const found = options?.found ?? !orderedCursor(row).joined;
-        const { root, published } = receiptRoots(row.receipt_root);
-        const resolver = createOrderedReceiptResolver(journal, root, receiptIndex(), published);
-        const epoch = found ? crypto.randomUUID() : row.epoch!;
-        if (found) await rebaseOrderedProjection(journal, tx, owner, await resolver.reconcilePending(epoch));
-        return {
-          stage: await stageOrderedCheckpoint(journal, tx, owner, epoch, found, resolver.probeDependency),
-          root,
-        };
-      });
-      if (draft.stage.found && draft.root) {
+      const draft = await run((journal, tx) =>
+        draftCheckpoint(journal, tx, owner, receiptIndex(), founding, options?.found),
+      );
+      const stage = draft.stage ?? (await founding.stage(draft.epoch, draft.root, draft.published));
+      if (stage.found && draft.root) {
         if (!options?.relayEmpty) throw new Error("Rebuilding a receipt graph requires confirmed relay loss");
         await cache!.replay(draft.root);
       }
-      staged = await indexOrderedCheckpoint(draft.stage, receiptIndex(), draft.root);
+      staged = await indexOrderedCheckpoint(stage, receiptIndex(), draft.root);
       return staged;
     },
     async published(cursor: RecordStreamCursor, _outbox: number) {
       if (!staged) throw new Error("No staged checkpoint");
       const snapshot = staged;
       staged = undefined;
+      const own = await founding.publish(snapshot, cursor);
+      if (own) return own;
       const saved = await run(async (journal, tx) => {
         const current = await readOrderedOwner(tx, owner);
         if (!snapshot.found && current.epoch === snapshot.epoch && current.after > snapshot.base.after) {
