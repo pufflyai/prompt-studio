@@ -304,17 +304,14 @@ export interface MessageGroup {
   responses: SessionMessage[];
 }
 
-export const getAssistantMessageActionTargetId = (messages: SessionMessage[], streaming = false) => {
-  const lastMessage = streaming
-    ? messages.at(-1)
-    : messages.findLast(
-        (message) =>
-          message.role !== "assistant" || message.parts.length === 0 || !message.parts.every(isSettledToolPart),
-      );
+export const getAssistantMessageActionIndex = (messages: SessionMessage[]) => {
+  const lastMessage = messages.at(-1);
   if (lastMessage?.role !== "assistant") return null;
 
-  const hasVisibleText = lastMessage.parts.some((part) => part.type === "text" && isVisibleText(part));
-  return hasVisibleText ? lastMessage.id : null;
+  const lastTextOrTool = lastMessage.parts.findLast(
+    (part) => part.type === "tool" || (part.type === "text" && isVisibleText(part)),
+  );
+  return lastTextOrTool?.type === "text" ? messages.length - 1 : null;
 };
 
 // Groups messages into turns: each group starts with a user message

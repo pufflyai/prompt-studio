@@ -1,5 +1,5 @@
 import {
-  getAssistantMessageActionTargetId,
+  getAssistantMessageActionIndex,
   groupMessagesByTurn,
   type MessageGroup,
   projectChatMessages,
@@ -97,7 +97,7 @@ export const buildChatMessageRows = (
   };
 
   const appendResponses = (responses: SessionMessage[], userIndex: number | null, isActiveTurn: boolean) => {
-    const actionId = getAssistantMessageActionTargetId(responses, streaming && isActiveTurn);
+    const actionIndex = getAssistantMessageActionIndex(responses);
     const turnKey = userIndex === null ? undefined : rows[userIndex].key;
     const keys = responses.map((message) =>
       sourceRowKey(activityAnchors?.get(message) ?? message.animationKey ?? message.id, turnKey),
@@ -121,7 +121,7 @@ export const buildChatMessageRows = (
         previous.messageIds.push(message.id);
         continue;
       }
-      const isActionTarget = message.id === actionId;
+      const isActionTarget = index === actionIndex;
       appendResponseRows(rows, {
         type: "response",
         // A newly ambiguous reply must not inherit measurements from the previously unambiguous row.
