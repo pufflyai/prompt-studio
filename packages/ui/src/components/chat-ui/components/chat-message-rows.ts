@@ -31,6 +31,7 @@ export type ChatMessageRow = {
 
 // Small response rows keep rich editors and tool views outside the viewport unmounted.
 const MAX_RESPONSE_PARTS_PER_ROW = 4;
+const ROW_KEY_PREFIX = "chat-row:";
 
 export const isChatMessageContinuation = (row: ChatMessageRow) =>
   row.type === "response" && row.partRange !== undefined && row.partRange.end < row.message.parts.length;
@@ -75,7 +76,7 @@ export const buildChatMessageRows = (
   leadingResponses: SessionMessage[],
   groups: MessageGroup[],
   streaming = false,
-  activityAnchors?: ReadonlyMap<string, string>,
+  activityAnchors?: ReadonlyMap<SessionMessage, string>,
 ) => {
   const rows: ChatMessageRow[] = [];
 
@@ -101,7 +102,7 @@ export const buildChatMessageRows = (
       const isActionTarget = message.id === actionId;
       appendResponseRows(rows, {
         type: "response",
-        key: activityAnchors?.get(message.id) ?? message.animationKey ?? message.id,
+        key: activityAnchors?.get(message) ?? message.animationKey ?? message.id,
         message,
         messageIds: [message.id],
         userIndex,
@@ -127,7 +128,7 @@ export const buildChatMessageRows = (
       last++;
     const userRow: ChatMessageRow = {
       type: "user",
-      key: group.userMessage.id,
+      key: group.userMessage.animationKey ?? group.userMessage.id,
       message: group.userMessage,
       messageIds: groups.slice(index, last + 1).map((turn) => turn.userMessage.id),
       endIndex: userIndex,
@@ -138,6 +139,16 @@ export const buildChatMessageRows = (
     appendResponses(responses, userIndex, last === groups.length - 1);
     userRow.endIndex = rows.length - 1;
     index = last;
+  }
+
+  // Saved history can replay source IDs. React and the measurement cache need one key per row.
+  const occurrences = new Map<string, number>();
+  for (const row of rows) {
+    const occurrence = occurrences.get(row.key) ?? 0;
+    occurrences.set(row.key, occurrence + 1);
+    if (occurrence > 0 || row.key.startsWith(ROW_KEY_PREFIX)) {
+      row.key = ROW_KEY_PREFIX + JSON.stringify([row.key, occurrence]);
+    }
   }
   return rows;
 };
