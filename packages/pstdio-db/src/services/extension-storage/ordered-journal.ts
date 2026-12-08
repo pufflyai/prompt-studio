@@ -24,6 +24,7 @@ import { recordOperationReceipt } from "./ordered-receipt-values";
 import { createOrderedReceiptCache } from "./ordered-receipts-cache";
 import { finishOrderedRecordWrites } from "./ordered-record-publication";
 import { readOrderedSaveOutcome } from "./ordered-save-outcome";
+import { localSettlementHeld } from "./ordered-settlement-hold";
 import {
   decodeOrderedJson as decode,
   encodeOrderedJson as encode,
@@ -149,7 +150,7 @@ const queueOrderedOperation = async (
 };
 
 /** All calls run inside the same project/owner lock as their projection and relay cursor. */
-export const createOrderedJournal = (tx: Transaction, owner: StorageOwner) => {
+export const createOrderedJournal = (tx: Transaction, owner: StorageOwner, settlementHeld = false) => {
   const operationWhere = (id: string) => and(ownerWhere(operations, owner), eq(operations.operation_id, id));
   const cold = new Map<string, Promise<RetainedOperation | undefined>>();
   // Journal methods never write private authorship pages. Maintenance and backup
@@ -185,6 +186,8 @@ export const createOrderedJournal = (tx: Transaction, owner: StorageOwner) => {
   const queueWithStatus = (input: OrderedOperation, requestFingerprint: string) =>
     queueOrderedOperation(tx, owner, input, requestFingerprint, operation, retained);
   return {
+    /** A founding upload is in flight; its owner's saves stay pending until it is published. */
+    settlementHeld,
     authoredOutcome: (id: string) => readOrderedSaveOutcome(tx, owner, id),
     knownDependency: dependencies.known,
     cachedDecision,
@@ -354,7 +357,7 @@ export const withOrderedOwner = async <T>(
     // The marker's ensure path creates the owner inside this project lock and
     // transaction. A separate pre-transaction ensure repeats that same lookup.
     await lockRecordOwner(tx, owner);
-    const result = await run(createOrderedJournal(tx, owner), tx);
+    const result = await run(createOrderedJournal(tx, owner, localSettlementHeld(db, owner)), tx);
     await finishOrderedRecordWrites(tx, owner);
     return result;
   });
