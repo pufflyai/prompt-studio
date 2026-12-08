@@ -12,6 +12,7 @@ import {
   deserializeBackendError,
   type HostToWorkerMessage,
   parseWorkerMessage,
+  recordBackendStop,
   type SerializedBackendError,
   serializeBackendError,
   type WorkerToHostMessage,
@@ -150,7 +151,7 @@ export const startBackendWorker = async (options: BackendWorkerOptions): Promise
 
   const closed = Promise.withResolvers<void>();
   const fail = (error: BackendUnavailableError) => {
-    stopped ??= error;
+    stopped ??= recordBackendStop(error, () => stop(false));
     closed.resolve();
     ready.reject(error);
     loaded.reject(error);
