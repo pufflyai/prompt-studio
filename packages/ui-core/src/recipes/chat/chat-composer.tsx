@@ -1,9 +1,18 @@
 /** @jsxImportSource @emotion/react */
 import { css } from "@emotion/react";
+import {
+  FileInput,
+  FileInputDropzone,
+  FileInputItem,
+  FileInputItemRemove,
+  FileInputList,
+  FileInputTrigger,
+} from "@ui-sdk/react/file-input";
 import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/react/menu";
 import { Textarea } from "@ui-sdk/react/textarea";
-import { ArrowUp, FileText, Paperclip, Pause, X } from "lucide-react";
+import { ArrowUp, FileText, Paperclip, Pause, Upload, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
+import { Alert } from "../../components/feedback";
 import { IconButton, IconButtonTooltip } from "../../components/icon-button";
 import { row } from "../../components/layout";
 import { fileName } from "./chat-transcript";
@@ -35,6 +44,8 @@ export const ChatComposer = ({
   initialFiles = [],
   availableFiles = [],
   pending = false,
+  allowLocalFiles = false,
+  allowQueue = false,
   workspaceControls,
   sessionControls,
   onSend,
@@ -45,20 +56,39 @@ export const ChatComposer = ({
   initialFiles?: string[];
   availableFiles?: readonly string[];
   pending?: boolean;
+  allowLocalFiles?: boolean;
+  allowQueue?: boolean;
   workspaceControls?: ReactNode;
   sessionControls?: ReactNode;
-  onSend: (text: string, files: string[]) => void;
+  onSend: (text: string, files: string[], uploads: File[]) => unknown;
   onStop?: () => void;
 }) => {
   const [files, setFiles] = useState(initialFiles);
+  const [uploads, setUploads] = useState<File[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string>();
   const composer = useRef<HTMLTextAreaElement>(null);
-  const submit = () => {
-    const text = draft.trim();
-    if (!text || pending) return;
-    onSend(text, files);
-    onDraftChange("");
-    setFiles([]);
-    composer.current?.focus();
+  const submission = useRef(false);
+  const draftVersion = useRef(0);
+  const canSend = Boolean(draft.trim() || files.length || uploads.length) && (!pending || allowQueue);
+
+  const submit = async () => {
+    if (!canSend || submission.current) return;
+    const version = draftVersion.current;
+    submission.current = true;
+    setSubmitting(true);
+    setError(undefined);
+    try {
+      await onSend(draft.trim(), files, uploads);
+      if (version === draftVersion.current) onDraftChange("");
+      setFiles((current) => current.filter((file) => !files.includes(file)));
+      setUploads((current) => current.filter((file) => !uploads.includes(file)));
+    } catch (reason) {
+      setError(reason instanceof Error && reason.message ? reason.message : "Could not send message. Try again.");
+    } finally {
+      submission.current = false;
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -75,9 +105,22 @@ export const ChatComposer = ({
           css={editor}
           onSubmit={(event) => {
             event.preventDefault();
-            submit();
+            void submit();
           }}
         >
+          {error && (
+            <Alert
+              tone="error"
+              role="alert"
+              end={
+                <IconButton aria-label="Dismiss error" onClick={() => setError(undefined)}>
+                  <X aria-hidden="true" />
+                </IconButton>
+              }
+            >
+              {error}
+            </Alert>
+          )}
           {!!files.length && (
             <ul aria-label="Draft attachments" css={[row, { padding: 0, margin: 0, listStyle: "none" }]}>
               {files.map((file) => (
@@ -127,61 +170,99 @@ export const ChatComposer = ({
               font: "inherit",
               "&:focus-visible": { outline: "none" },
             }}
-            onChange={(event) => onDraftChange(event.currentTarget.value)}
+            onChange={(event) => {
+              draftVersion.current += 1;
+              onDraftChange(event.currentTarget.value);
+            }}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
               event.preventDefault();
-              submit();
+              void submit();
             }}
           />
+          {allowLocalFiles && (
+            <FileInput value={uploads} onValueChange={setUploads} multiple>
+              <FileInputDropzone css={row}>
+                <IconButtonTooltip label="Upload files">
+                  <FileInputTrigger type="button" aria-label="Upload files" className="pstdio-action-quiet">
+                    <Upload aria-hidden="true" />
+                  </FileInputTrigger>
+                </IconButtonTooltip>
+                <FileInputList css={row}>
+                  <FileInputItem
+                    css={row}
+                    render={(props, { file }) => (
+                      <div {...props}>
+                        {file.name}
+                        <IconButtonTooltip label={`Remove ${file.name}`}>
+                          <FileInputItemRemove className="pstdio-action-quiet">
+                            <X aria-hidden="true" />
+                          </FileInputItemRemove>
+                        </IconButtonTooltip>
+                      </div>
+                    )}
+                  />
+                </FileInputList>
+              </FileInputDropzone>
+            </FileInput>
+          )}
           <div css={[row, { flexWrap: "nowrap", justifyContent: "space-between" }]}>
             <div css={[row, { flexWrap: "nowrap", gap: "var(--ui-spacing)", minInlineSize: 0, overflowX: "auto" }]}>
-              <Menu>
-                <IconButtonTooltip label="Attach a file">
-                  <MenuTrigger className="pstdio-action-quiet" css={iconAction}>
-                    <Paperclip aria-hidden="true" />
-                  </MenuTrigger>
-                </IconButtonTooltip>
-                <MenuContent>
-                  {availableFiles
-                    .filter((file) => !files.includes(file))
-                    .map((file) => (
-                      <AttachmentChoice key={file} file={file} onChoose={() => setFiles((items) => [...items, file])} />
-                    ))}
-                  {files.length === availableFiles.length && (
-                    <span css={{ display: "block", padding: "var(--ui-spacing)" }}>No more files to attach</span>
-                  )}
-                </MenuContent>
-              </Menu>
+              {availableFiles.length > 0 && (
+                <Menu>
+                  <IconButtonTooltip label="Attach a file">
+                    <MenuTrigger className="pstdio-action-quiet" css={iconAction}>
+                      <Paperclip aria-hidden="true" />
+                    </MenuTrigger>
+                  </IconButtonTooltip>
+                  <MenuContent>
+                    {availableFiles
+                      .filter((file) => !files.includes(file))
+                      .map((file) => (
+                        <AttachmentChoice
+                          key={file}
+                          file={file}
+                          onChoose={() => setFiles((items) => [...items, file])}
+                        />
+                      ))}
+                    {files.length === availableFiles.length && (
+                      <span css={{ display: "block", padding: "var(--ui-spacing)" }}>No more files to attach</span>
+                    )}
+                  </MenuContent>
+                </Menu>
+              )}
               {sessionControls}
             </div>
-            {pending ? (
-              <IconButton
-                type="button"
-                aria-label="Stop"
-                className="pstdio-action-quiet"
-                css={iconAction}
-                onClick={onStop}
-              >
-                <Pause data-pstdio-icon="base" fill="currentColor" aria-hidden="true" />
-              </IconButton>
-            ) : (
-              <IconButton
-                type="submit"
-                data-variant="solid"
-                aria-label="Send"
-                css={{
-                  minInlineSize: "var(--pstdio-space-2xl)",
-                  blockSize: "var(--pstdio-space-2xl)",
-                  padding: 0,
-                  flexShrink: 0,
-                  "&:disabled": { backgroundColor: "var(--ui-muted)", color: "var(--pstdio-fg-disabled)" },
-                }}
-                disabled={!draft.trim()}
-              >
-                <ArrowUp data-pstdio-icon="base" aria-hidden="true" />
-              </IconButton>
-            )}
+            <div css={row}>
+              {pending && onStop && (
+                <IconButton
+                  type="button"
+                  aria-label="Stop"
+                  className="pstdio-action-quiet"
+                  css={iconAction}
+                  onClick={onStop}
+                >
+                  <Pause data-pstdio-icon="base" fill="currentColor" aria-hidden="true" />
+                </IconButton>
+              )}
+              {(!pending || allowQueue) && (
+                <IconButton
+                  type="submit"
+                  data-variant="solid"
+                  aria-label={pending ? "Queue message" : "Send"}
+                  css={{
+                    minInlineSize: "var(--pstdio-space-2xl)",
+                    blockSize: "var(--pstdio-space-2xl)",
+                    padding: 0,
+                    flexShrink: 0,
+                    "&:disabled": { backgroundColor: "var(--ui-muted)", color: "var(--pstdio-fg-disabled)" },
+                  }}
+                  disabled={!canSend || submitting}
+                >
+                  <ArrowUp data-pstdio-icon="base" aria-hidden="true" />
+                </IconButton>
+              )}
+            </div>
           </div>
         </form>
       </div>

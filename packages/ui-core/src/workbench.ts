@@ -1,4 +1,9 @@
-export { DiffBrowser } from "./recipes/file-browser/diff-browser";
+export {
+  DiffBrowser,
+  type DiffBrowserFile,
+  type DiffBrowserProps,
+  type FileChange,
+} from "./recipes/file-browser/diff-browser";
 export { FileEditor } from "./recipes/file-browser/file-editor";
 export type { FileBrowserEntry } from "./recipes/file-browser/file-entry";
 export { FileBrowserLayout, FileBrowserTree } from "./recipes/file-browser/file-tree";

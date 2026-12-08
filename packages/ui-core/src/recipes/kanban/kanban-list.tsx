@@ -11,6 +11,8 @@ import {
 } from "@ui-sdk/react/scroll-area";
 import { ChevronRight } from "lucide-react";
 import { type DragEvent, useState } from "react";
+import { CollectionEnd } from "../../components/collection-end";
+import { EmptyState } from "../../components/feedback";
 import { muted, row } from "../../components/layout";
 import { signalColor } from "../../components/status-label";
 import { GroupLabel, groupHeader, itemTitle, MoveMenu, PriorityGroups, Properties } from "./kanban-parts";
@@ -70,6 +72,7 @@ export const KanbanList = <S extends string>({
   manualOrder = true,
   ...view
 }: KanbanViewProps<S> & { grouped: boolean; manualOrder?: boolean }) => {
+  const { ItemDetails, page, stagePages } = view;
   const [dragged, setDragged] = useState<KanbanItem<S>>();
   const [placement, setPlacement] = useState<KanbanPlacement>();
   const [dropGroup, setDropGroup] = useState<S>();
@@ -155,6 +158,7 @@ export const KanbanList = <S extends string>({
                 )}
                 <span css={itemTitle}>{item.title}</span>
               </span>
+              {ItemDetails && <ItemDetails item={item} />}
               <Properties item={item} showPriority={view.showPriority} showOwner={view.showOwner} />
             </Button>
             <MoveMenu item={item} stages={view.stages} onMove={view.onMove} />
@@ -175,7 +179,8 @@ export const KanbanList = <S extends string>({
           {grouped &&
             view.stages.map((stage) => {
               const tasks = view.items.filter((item) => item.stage === stage.id);
-              if (!tasks.length && !dragged) return null;
+              const stagePage = stagePages?.[stage.id];
+              if (!tasks.length && !dragged && !stagePage?.loading && !stagePage?.onLoadMore) return null;
               return (
                 <Collapsible key={stage.id} defaultOpen>
                   <CollapsibleTrigger
@@ -209,18 +214,32 @@ export const KanbanList = <S extends string>({
                     }}
                   >
                     <ChevronRight aria-hidden="true" data-pstdio-icon="base" css={muted} />
-                    <GroupLabel stage={stage} count={tasks.length} />
+                    <GroupLabel stage={stage} count={stagePage?.count ?? tasks.length} />
                   </CollapsibleTrigger>
                   <CollapsiblePanel>
                     <PriorityGroups items={tasks} enabled={view.groupByPriority} renderRows={renderRows} />
+                    {!page && stagePage && (
+                      <CollectionEnd
+                        count={tasks.length}
+                        loading={Boolean(stagePage.loading)}
+                        onLoadMore={stagePage.onLoadMore}
+                        loadingLabel="Loading more tasks…"
+                      />
+                    )}
                   </CollapsiblePanel>
                 </Collapsible>
               );
             })}
-          {!view.items.length && (
-            <p role="status" css={[muted, { padding: "var(--pstdio-space-xl)" }]}>
-              No tasks match.
-            </p>
+          {!view.items.length && !page?.loading && !page?.onLoadMore && !(grouped && stagePages) && (
+            <EmptyState css={muted}>No tasks match.</EmptyState>
+          )}
+          {page && (
+            <CollectionEnd
+              count={view.items.length}
+              loading={Boolean(page.loading)}
+              onLoadMore={page.onLoadMore}
+              loadingLabel="Loading more tasks…"
+            />
           )}
         </ScrollAreaContent>
       </ScrollAreaViewport>

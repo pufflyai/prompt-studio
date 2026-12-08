@@ -41,3 +41,22 @@ for (const family of ["inter", "onest"]) {
 const facade = await Bun.file(join(source, "index.ts")).text();
 await Bun.write(join(dist, "index.js"), new Bun.Transpiler({ loader: "ts" }).transformSync(facade));
 await Bun.write(join(dist, "styles.d.css.ts"), Bun.file(join(source, "styles.d.css.ts")));
+
+const xtermStyles = Bun.file(join(import.meta.dir, "node_modules/@xterm/xterm/css/xterm.css"));
+const terminalStyles = Bun.file(join(source, "recipes/terminal/terminal.css"));
+await Bun.write(join(dist, "terminal.css"), `${await xtermStyles.text()}\n${await terminalStyles.text()}`);
+
+const monacoWorkers = [
+  "editor/editor.worker.js",
+  "language/typescript/ts.worker.js",
+  "language/json/json.worker.js",
+  "language/css/css.worker.js",
+  "language/html/html.worker.js",
+];
+await Bun.build({
+  entrypoints: monacoWorkers.map((entry) => Bun.resolveSync(`monaco-editor/esm/vs/${entry}`, import.meta.dir)),
+  outdir: join(dist, "monaco-workers"),
+  naming: "[name].[ext]",
+  target: "browser",
+  minify: true,
+});

@@ -189,7 +189,7 @@ export const DEFAULT_PRIVATE_EXPORT_LIMIT = 2;
 export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
   // These are ownership boundaries, not file-level escape hatches.
   // Core controls, styles, independent recipes, and the gallery theme preset.
-  "@pstdio/ui-core": 23,
+  "@pstdio/ui-core": 32,
   // Operator API, token verification and isolated service fixtures.
   "pstdio-account-manager": 3,
   // Root, records, text, relay, encryption, presence and append-only logs.

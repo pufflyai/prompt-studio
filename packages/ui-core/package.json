@@ -102,7 +102,28 @@
     "./code-editor": {
       "types": "./dist/code-editor.d.ts",
       "import": "./dist/code-editor.js"
-    }
+    },
+    "./terminal": {
+      "types": "./dist/terminal.d.ts",
+      "import": "./dist/terminal.js"
+    },
+    "./parameter-form": {
+      "types": "./dist/parameter-form.d.ts",
+      "import": "./dist/parameter-form.js"
+    },
+    "./collaborative-markdown": {
+      "types": "./dist/collaborative-markdown.d.ts",
+      "import": "./dist/collaborative-markdown.js"
+    },
+    "./terminal.css": {
+      "types": "./dist/styles.d.css.ts",
+      "default": "./dist/terminal.css"
+    },
+    "./monaco-workers/editor.worker.js": "./dist/monaco-workers/editor.worker.js",
+    "./monaco-workers/ts.worker.js": "./dist/monaco-workers/ts.worker.js",
+    "./monaco-workers/json.worker.js": "./dist/monaco-workers/json.worker.js",
+    "./monaco-workers/css.worker.js": "./dist/monaco-workers/css.worker.js",
+    "./monaco-workers/html.worker.js": "./dist/monaco-workers/html.worker.js"
   },
   "scripts": {
     "build": "bun build.ts && rolldown -c rolldown.types.config.ts && bun ../../scripts/build/mark-dts-modules.ts dist && bun ../../scripts/release/stage-package.ts . && bun verify-package.ts",
@@ -128,7 +149,11 @@
     "mermaid": "11.16.1",
     "@ui-sdk/core": "0.1.0-beta.24",
     "react-dom": ">=19.2.0",
-    "monaco-editor": "^0.55.1"
+    "monaco-editor": "^0.55.1",
+    "@xterm/xterm": "^5.5.0",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/addon-web-links": "^0.11.0",
+    "yjs": "^13.6.29"
   },
   "peerDependenciesMeta": {
     "@ui-sdk/react": {
@@ -184,6 +209,18 @@
     },
     "monaco-editor": {
       "optional": true
+    },
+    "@xterm/xterm": {
+      "optional": true
+    },
+    "@xterm/addon-fit": {
+      "optional": true
+    },
+    "@xterm/addon-web-links": {
+      "optional": true
+    },
+    "yjs": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -218,7 +255,11 @@
     "@tanstack/charts": "1.2.1",
     "monaco-editor": "^0.55.1",
     "@types/three": "^0.185.4",
-    "three": "^0.185.1"
+    "three": "^0.185.1",
+    "@xterm/xterm": "^5.5.0",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/addon-web-links": "^0.11.0",
+    "yjs": "^13.6.29"
   },
   "dependencies": {
     "diff": "8.0.3",

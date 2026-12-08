@@ -8,7 +8,7 @@ import {
   ScrollAreaThumb,
   ScrollAreaViewport,
 } from "@ui-sdk/react/scroll-area";
-import { useLayoutEffect, useState } from "react";
+import { type ComponentType, useLayoutEffect, useRef, useState } from "react";
 import { type ChatMessage, TranscriptItem } from "./chat-transcript";
 
 interface ChatMessageListProps {
@@ -16,6 +16,8 @@ interface ChatMessageListProps {
   pending?: boolean;
   label?: string;
   pendingLabel?: string;
+  MessageContent?: ComponentType<{ message: ChatMessage }>;
+  getMessageKey?: (message: ChatMessage, index: number) => string | number;
 }
 
 export function ChatMessageList({
@@ -23,13 +25,20 @@ export function ChatMessageList({
   pending = false,
   label = "Conversation messages",
   pendingLabel = "Preparing a response…",
+  MessageContent,
+  getMessageKey,
 }: ChatMessageListProps) {
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
-  const [expanded, setExpanded] = useState(() => new Set<number>());
+  const [expanded, setExpanded] = useState(() => new Set<string | number | bigint>());
+  const pinned = useRef(true);
   // The transcript is append-only. A pending row becomes the next assistant message at the same index.
   const count = messages.length + Number(pending);
   const list = useVirtualizer<HTMLDivElement, HTMLLIElement>({
     count,
+    getItemKey: (index) => {
+      const message = messages[index];
+      return message && getMessageKey ? getMessageKey(message, index) : index;
+    },
     getScrollElement: () => viewport,
     estimateSize: () => 72,
     initialOffset: () => Math.max(0, count * 72 - (viewport?.clientHeight ?? 0)),
@@ -52,9 +61,20 @@ export function ChatMessageList({
 
   const last = messages.at(-1);
   const reply = last?.kind === "assistant" ? last.text : "";
+  useLayoutEffect(() => {
+    if (reply && viewport && pinned.current) list.scrollToEnd();
+  }, [reply, list, viewport]);
   return (
     <ScrollArea css={{ border: 0, borderRadius: 0, minBlockSize: 0 }}>
-      <ScrollAreaViewport ref={setViewport} aria-label={label} css={{ blockSize: "100%" }}>
+      <ScrollAreaViewport
+        ref={setViewport}
+        aria-label={label}
+        css={{ blockSize: "100%" }}
+        onScroll={(event) => {
+          const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+          pinned.current = scrollHeight - scrollTop - clientHeight <= 8;
+        }}
+      >
         <ScrollAreaContent css={{ padding: "var(--pstdio-space-md) 0 0" }}>
           <ol
             aria-label="Messages"
@@ -88,22 +108,22 @@ export function ChatMessageList({
                     overflowWrap: "anywhere",
                   }}
                 >
-                  {message ? (
+                  {message && MessageContent && <MessageContent message={message} />}
+                  {message && !MessageContent && (
                     <TranscriptItem
                       message={message}
-                      expanded={expanded.has(item.index)}
+                      expanded={expanded.has(item.key)}
                       onExpand={(open) =>
                         setExpanded((current) => {
                           const next = new Set(current);
-                          if (open) next.add(item.index);
-                          else next.delete(item.index);
+                          if (open) next.add(item.key);
+                          else next.delete(item.key);
                           return next;
                         })
                       }
                     />
-                  ) : (
-                    <span css={{ color: "var(--ui-muted-foreground)" }}>{pendingLabel}</span>
                   )}
+                  {!message && <span css={{ color: "var(--ui-muted-foreground)" }}>{pendingLabel}</span>}
                 </li>
               );
             })}

@@ -2,7 +2,10 @@
 import { css } from "@emotion/react";
 import { Button } from "@ui-sdk/react/button";
 import { useState } from "react";
+import { CollectionEnd } from "../../components/collection-end";
+import { EmptyState } from "../../components/feedback";
 import { muted } from "../../components/layout";
+import { WorkbenchScroll } from "../workbench/surfaces";
 import { GroupLabel, groupHeader, MoveMenu, PriorityGroups, Properties } from "./kanban-parts";
 import type { KanbanItem, KanbanViewProps } from "./kanban-types";
 
@@ -62,6 +65,8 @@ export const KanbanBoard = <S extends string>({
   showPriority,
   showOwner,
   groupByPriority,
+  stagePages,
+  ItemDetails,
   onSelect,
   onMove,
 }: KanbanViewProps<S>) => {
@@ -74,6 +79,7 @@ export const KanbanBoard = <S extends string>({
   return (
     <section aria-label="Kanban board" css={[boardColumns, { "--pstdio-board-columns": stages.length }]}>
       {stages.map((stage) => {
+        const page = stagePages?.[stage.id];
         const tasks = items.filter((item) => item.stage === stage.id);
         return (
           <section
@@ -96,51 +102,65 @@ export const KanbanBoard = <S extends string>({
             }}
           >
             <header css={groupHeader}>
-              <GroupLabel stage={stage} count={tasks.length} />
+              <GroupLabel stage={stage} count={page?.count ?? tasks.length} />
             </header>
-            <div
-              css={{
-                display: "grid",
-                gap: "var(--pstdio-space-sm)",
-                padding: "0 var(--pstdio-space-md) var(--pstdio-space-md)",
-              }}
+            <WorkbenchScroll
+              label={`${stage.label} cards`}
+              css={{ blockSize: "auto", maxBlockSize: "var(--pstdio-list-max-height)" }}
             >
-              <PriorityGroups
-                items={tasks}
-                enabled={groupByPriority}
-                renderRows={(group) =>
-                  group.map((item) => (
-                    <article
-                      key={item.id}
-                      css={boardCard}
-                      data-selected={selected === item.id || undefined}
-                      data-dragged={dragged?.id === item.id || undefined}
-                      draggable
-                      onDragStart={(event) => {
-                        event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("text/plain", item.id);
-                        setDragged(item);
-                      }}
-                      onDragEnd={clearDrag}
-                    >
-                      <Button
-                        css={cardSelect}
-                        aria-current={selected === item.id || undefined}
-                        aria-label={item.title}
-                        onClick={() => onSelect(item.id)}
+              <div
+                css={{
+                  display: "grid",
+                  gap: "var(--pstdio-space-sm)",
+                  padding: "0 var(--pstdio-space-md) var(--pstdio-space-md)",
+                }}
+              >
+                <PriorityGroups
+                  items={tasks}
+                  enabled={groupByPriority}
+                  renderRows={(group) =>
+                    group.map((item) => (
+                      <article
+                        key={item.id}
+                        css={boardCard}
+                        data-selected={selected === item.id || undefined}
+                        data-dragged={dragged?.id === item.id || undefined}
+                        draggable
+                        onDragStart={(event) => {
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData("text/plain", item.id);
+                          setDragged(item);
+                        }}
+                        onDragEnd={clearDrag}
                       >
-                        {item.title}
-                        <Properties item={item} showPriority={showPriority} showOwner={showOwner} />
-                      </Button>
-                      <MoveMenu item={item} stages={stages} onMove={onMove} />
-                    </article>
-                  ))
-                }
-              />
-              {!tasks.length && (
-                <p css={[muted, { padding: "var(--pstdio-space-sm)", textAlign: "center" }]}>No matching cards</p>
-              )}
-            </div>
+                        <Button
+                          css={cardSelect}
+                          aria-current={selected === item.id || undefined}
+                          aria-label={item.title}
+                          onClick={() => onSelect(item.id)}
+                        >
+                          {item.title}
+                          {ItemDetails && <ItemDetails item={item} />}
+                          <Properties item={item} showPriority={showPriority} showOwner={showOwner} />
+                        </Button>
+                        <MoveMenu item={item} stages={stages} onMove={onMove} />
+                      </article>
+                    ))
+                  }
+                />
+                {!tasks.length && !page?.loading && !page?.onLoadMore && (
+                  <EmptyState css={muted}>No matching cards</EmptyState>
+                )}
+                {page && (
+                  <CollectionEnd
+                    count={tasks.length}
+                    loading={Boolean(page.loading)}
+                    onLoadMore={page.onLoadMore}
+                    loadingLabel="Loading more cards…"
+                  />
+                )}
+              </div>
+            </WorkbenchScroll>
           </section>
         );
       })}

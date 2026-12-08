@@ -1,0 +1,17 @@
+.pstdio-terminal {
+  position: absolute;
+  inset: 0;
+  padding: var(--pstdio-space-xs);
+}
+
+.pstdio-terminal .xterm-viewport {
+  scrollbar-width: thin;
+  scrollbar-color: var(--pstdio-scrollbar-thumb) transparent;
+}
+
+.pstdio-terminal-notice {
+  position: absolute;
+  inset-inline: var(--pstdio-space-md);
+  inset-block-start: var(--pstdio-space-md);
+  margin: 0;
+}

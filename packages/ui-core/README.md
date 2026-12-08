@@ -20,7 +20,10 @@ Shared components, theme conversion, and document styles for Prompt Studio UI. T
 | `@pstdio/ui-core/visualizations` | Use themed TanStack charts and dependency Gantt charts. |
 | `@pstdio/ui-core/mermaid` | Render an isolated, themed Mermaid diagram. |
 | `@pstdio/ui-core/rich-text` | Edit a Markdown document with Lexical and format a selection in the action bubble. |
-| `@pstdio/ui-core/code-editor` | Edit source with Monaco, with configurable language, line numbers, theme, and read-only mode. |
+| `@pstdio/ui-core/code-editor` | Edit source with Monaco and configure workers for the document. |
+| `@pstdio/ui-core/collaborative-markdown` | Edit a shared Yjs Markdown document, track participant selections, navigate headings, and preview the result. |
+| `@pstdio/ui-core/parameter-form` | Render schema-driven fields, including file input and paged async options. |
+| `@pstdio/ui-core/terminal` and `/terminal.css` | Bind xterm to a caller-provided session and apply concrete colors. |
 | `@pstdio/ui-core/rich-text-view` | Render Markdown with headings, code, lists, and GFM tables. |
 | `@pstdio/ui-core/icons` | Use themeable UI glyphs and resolve file names against an icon theme. |
 | `@pstdio/ui-core/styles.css` | Load the foundation, fonts, and all recipe styles in the owning document. |
@@ -126,3 +129,11 @@ Open **Workbench** for Default workspace and five standalone examples in `exampl
 
 
 The Chat recipe uses a measured, virtualized transcript. Enable **Long conversation** in the frame editor to exercise a history of 240 build checks. Sending a prompt jumps to the latest turn. Scrolling back through history keeps the reading position when a reply arrives.
+
+The dashboard recipe canvases exercise the public imports in **Recipes → Terminal**, **Collaborative Markdown**, **Parameter form**, **File changes**, **Paged collections**, **Code editor**, and **Chat**.
+
+Pass `page` to a paged Kanban list and `stagePages` when the provider pages each stage independently. Supply the total count and the next-page action. `DataTable` uses the same end-of-results behavior through `onLoadMore`. The caller owns paging, filtering, saved views, and mutations.
+
+`DiffBrowser` accepts lightweight file summaries and a `loadDiff(file, signal)` callback. Give each changing summary a `revision` and provide its `kind` for binary or generated changes. The browser cancels obsolete loads when the active file changes.
+
+Before mounting Monaco, import the worker URLs from `@pstdio/ui-core/monaco-workers/` with the host's asset loader and pass them to `configureMonacoWorkers`. Return a module Worker for the requested language label. The generic `editor.worker.js` handles labels without a language service. Use `ts.worker.js` for JavaScript and TypeScript, `json.worker.js` for JSON, `css.worker.js` for CSS variants, and `html.worker.js` for HTML variants.

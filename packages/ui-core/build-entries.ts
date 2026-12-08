@@ -19,5 +19,8 @@ export const entries = [
   "workflow.tsx",
   "workbench.ts",
   "mermaid.tsx",
+  "terminal.ts",
+  "parameter-form.tsx",
+  "collaborative-markdown.tsx",
 ];
 export const external = [...Object.keys(manifest.peerDependencies), ...Object.keys(manifest.dependencies)];

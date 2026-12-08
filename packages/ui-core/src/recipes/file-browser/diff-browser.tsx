@@ -1,5 +1,6 @@
 /** @jsxImportSource @emotion/react */
 import { css } from "@emotion/react";
+import { Button } from "@ui-sdk/react/button";
 import {
   Menu,
   MenuCheckboxItem,
@@ -11,15 +12,34 @@ import {
 } from "@ui-sdk/react/menu";
 import { diffLines } from "diff";
 import { SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
-import { EmptyState } from "../../components/feedback";
-import { Badge } from "../../components/layout";
+import { useEffect, useEffectEvent, useState } from "react";
+import { Alert, EmptyState } from "../../components/feedback";
+import { Badge, stack } from "../../components/layout";
 
 import { ToolbarSpacer, WorkbenchScroll, WorkbenchToolbar } from "../workbench/surfaces";
 import type { FileBrowserEntry } from "./file-entry";
 import { FileBrowserLayout, FileBrowserTree } from "./file-tree";
 
-type Change = "Added" | "Deleted" | "Modified";
+export type FileChange = "Added" | "Deleted" | "Modified";
+
+export interface DiffBrowserFile extends FileBrowserEntry {
+  change?: FileChange;
+  kind?: "binary" | "generated";
+  additions?: number;
+  deletions?: number;
+  revision?: string;
+}
+
+type DiffContents = Pick<FileBrowserEntry, "baseline" | "text">;
+type LoadDiff = (file: DiffBrowserFile, signal: AbortSignal) => Promise<DiffContents>;
+
+const lineLimit = 1000;
+
+const fileChange = (file: DiffBrowserFile): FileChange => {
+  if (file.change) return file.change;
+  if (file.baseline === undefined) return "Added";
+  return file.text === undefined ? "Deleted" : "Modified";
+};
 type Kind = "context" | "added" | "removed";
 interface DiffLine {
   kind: Kind;
@@ -46,11 +66,7 @@ const fileDiff = (file: FileBrowserEntry) => {
         }),
       );
   });
-  const existing: Change = file.text === undefined ? "Deleted" : "Modified";
-  const change: Change = file.baseline === undefined ? "Added" : existing;
-  const additions = lines.filter(({ kind }) => kind === "added").length;
-  const deletions = lines.filter(({ kind }) => kind === "removed").length;
-  return { path: file.path, change, lines, additions, deletions };
+  return lines;
 };
 
 const diffBody = css({
@@ -149,18 +165,91 @@ const SideBySideDiff = ({ lines }: { lines: readonly DiffLine[] }) => (
   </table>
 );
 
-interface DiffBrowserProps {
-  files: readonly FileBrowserEntry[];
+const DiffDetails = ({ file, split, loadDiff }: { file: DiffBrowserFile; split: boolean; loadDiff?: LoadDiff }) => {
+  const [optedIn, setOptedIn] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<DiffContents>();
+  const [error, setError] = useState<string>();
+  const requiresOptIn = file.kind === "generated" || (file.additions ?? 0) + (file.deletions ?? 0) > lineLimit;
+  const needsLoad = Boolean(loadDiff) && file.baseline === undefined && file.text === undefined;
+  const enabled = needsLoad && file.kind !== "binary" && (!requiresOptIn || optedIn);
+  const request = useEffectEvent((signal: AbortSignal) => loadDiff?.(file, signal));
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly invalidates the current request.
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    void Promise.resolve()
+      .then(() => request(controller.signal))
+      .then((contents) => {
+        if (!controller.signal.aborted) setLoaded(contents);
+      })
+      .catch((reason: unknown) => {
+        if (!controller.signal.aborted)
+          setError(reason instanceof Error ? reason.message : "Could not load the changes.");
+      });
+    return () => controller.abort();
+  }, [enabled, attempt]);
+
+  if (file.kind === "binary") return <EmptyState>Binary file changed</EmptyState>;
+  const contents = needsLoad ? loaded : file;
+  const sourceLineCount = contents
+    ? [contents.baseline, contents.text].reduce((total, text) => total + (text?.split("\n").length ?? 0), 0)
+    : 0;
+  if (!optedIn && (requiresOptIn || sourceLineCount > lineLimit * 2)) {
+    return (
+      <EmptyState>
+        <span>{file.kind === "generated" ? "Generated file changed" : "Large file change"}</span>
+        <Button onClick={() => setOptedIn(true)}>Show changes</Button>
+      </EmptyState>
+    );
+  }
+  if (error)
+    return (
+      <Alert
+        role="alert"
+        tone="error"
+        end={
+          <Button
+            onClick={() => {
+              setError(undefined);
+              setAttempt((value) => value + 1);
+            }}
+          >
+            Retry
+          </Button>
+        }
+      >
+        {error}
+      </Alert>
+    );
+  if (!contents)
+    return (
+      <div css={stack} role="status">
+        Loading changes…
+      </div>
+    );
+  const lines = fileDiff({ ...contents, path: file.path });
+  return (
+    <section aria-label={`Diff for ${file.path}`}>
+      {split ? <SideBySideDiff lines={lines} /> : lines.map((line, index) => <DiffRow key={index} line={line} />)}
+    </section>
+  );
+};
+
+export interface DiffBrowserProps {
+  files: readonly DiffBrowserFile[];
   selected: string;
   onSelect: (path: string) => void;
+  loadDiff?: LoadDiff;
 }
 
-export const DiffBrowser = ({ files, selected, onSelect }: DiffBrowserProps) => {
+export const DiffBrowser = ({ files, selected, onSelect, loadDiff }: DiffBrowserProps) => {
   const [query, setQuery] = useState("");
   const [showFiles, setShowFiles] = useState(true);
   const [layout, setLayout] = useState("unified");
   const [fileLayout, setFileLayout] = useState("tree");
-  const changes = files.filter(({ baseline, text }) => baseline !== text).map(fileDiff);
+  const changes = files.filter(({ baseline, text, change }) => Boolean(change) || baseline !== text);
   const needle = query.trim().toLowerCase();
   const matches = changes.filter(({ path }) => path.toLowerCase().includes(needle));
   const active = matches.find(({ path }) => path === selected) ?? matches[0];
@@ -180,7 +269,8 @@ export const DiffBrowser = ({ files, selected, onSelect }: DiffBrowserProps) => 
             onQueryChange={setQuery}
             flat={fileLayout === "list"}
             fileStatus={(path) => {
-              const change = changes.find((file) => file.path === path)?.change;
+              const file = changes.find((file) => file.path === path);
+              const change = file && fileChange(file);
               return (
                 change && (
                   <Badge tone="outline" aria-label={change} css={{ marginInlineStart: "auto" }}>
@@ -231,25 +321,28 @@ export const DiffBrowser = ({ files, selected, onSelect }: DiffBrowserProps) => 
           <ToolbarSpacer />
           {active && (
             <>
-              <Badge tone="outline">{active.change}</Badge>
-              <span title={`${active.additions} lines added`} css={{ color: "var(--pstdio-fg-success)" }}>
-                +{active.additions}
-              </span>
-              <span title={`${active.deletions} lines removed`} css={{ color: "var(--pstdio-fg-error)" }}>
-                −{active.deletions}
-              </span>
+              <Badge tone="outline">{fileChange(active)}</Badge>
+              {active.additions !== undefined && (
+                <span title={`${active.additions} lines added`} css={{ color: "var(--pstdio-fg-success)" }}>
+                  +{active.additions}
+                </span>
+              )}
+              {active.deletions !== undefined && (
+                <span title={`${active.deletions} lines removed`} css={{ color: "var(--pstdio-fg-error)" }}>
+                  −{active.deletions}
+                </span>
+              )}
             </>
           )}
         </WorkbenchToolbar>
         <WorkbenchScroll label="Workspace changes">
           {active ? (
-            <section aria-label={`Diff for ${active.path}`}>
-              {layout === "split" ? (
-                <SideBySideDiff lines={active.lines} />
-              ) : (
-                active.lines.map((line, index) => <DiffRow key={index} line={line} />)
-              )}
-            </section>
+            <DiffDetails
+              key={JSON.stringify([active.path, active.revision])}
+              file={active}
+              split={layout === "split"}
+              loadDiff={loadDiff}
+            />
           ) : (
             <EmptyState>{needle ? "No matching changes" : "No workspace changes"}</EmptyState>
           )}

@@ -1,9 +1,16 @@
 import type { CanvasFrame, CanvasMeta, CanvasTheme } from "@pstdio/canvas";
-import { CodeEditor } from "@pstdio/ui-core/code-editor";
+import { CodeEditor, configureMonacoWorkers } from "@pstdio/ui-core/code-editor";
+import editorWorker from "@pstdio/ui-core/monaco-workers/editor.worker.js?url";
+import typescriptWorker from "@pstdio/ui-core/monaco-workers/ts.worker.js?url";
 import { createMonacoTheme } from "@pstdio/ui-core/theme";
 import { useMemo, useState } from "react";
 import { Gallery } from "../gallery-frame";
 import { resolveGalleryTheme } from "../gallery-theme";
+
+configureMonacoWorkers(
+  (label) =>
+    new Worker(label === "typescript" || label === "javascript" ? typescriptWorker : editorWorker, { type: "module" }),
+);
 
 const source = `type Release = {
   version: string;

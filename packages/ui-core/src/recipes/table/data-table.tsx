@@ -11,9 +11,10 @@ import {
 } from "@ui-sdk/react/scroll-area";
 import { Check, type LucideIcon, Minus } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { CollectionEnd } from "../../components/collection-end";
 import { muted } from "../../components/layout";
 import { useColumnDrag } from "./data-table-column-drag";
-import { DataTableEndOfRows, DataTableHeaderCell } from "./data-table-controls";
+import { DataTableHeaderCell } from "./data-table-controls";
 import { DataTableGroupHeader, DataTableRowActions, DataTableSelection } from "./data-table-row-controls";
 
 const rowHeights = {
@@ -334,7 +335,12 @@ export const DataTable = <T extends RowData>({
               )}
             </table>
             {!showEmpty && (onLoadMore || loading) && (
-              <DataTableEndOfRows count={rowNumberById.size} loading={loading} onLoadMore={onLoadMore} />
+              <CollectionEnd
+                loadingLabel="Loading more rows…"
+                count={rowNumberById.size}
+                loading={loading}
+                onLoadMore={onLoadMore}
+              />
             )}
             {selected.length > 0 && (
               <DataTableSelection

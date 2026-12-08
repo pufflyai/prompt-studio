@@ -1,6 +1,6 @@
 /** @jsxImportSource @emotion/react */
 
-import { ChatComposer, type ChatMessage, ChatMessageList } from "@pstdio/ui-core/components";
+import { ChatComposer, type ChatMessage, ChatMessageList, ChatRequest } from "@pstdio/ui-core/components";
 import { useEffect, useState } from "react";
 import { SampleSessionControls, WorkspaceBar } from "./chat-session-controls";
 import { conversation, fixtureFiles } from "./chat-transcript";
@@ -19,6 +19,8 @@ export const Chat = ({ longHistory = false }: { longHistory?: boolean }) => {
   );
   const [draft, setDraft] = useState("Summarize the remaining risks");
   const [pending, setPending] = useState(false);
+  const [request, setRequest] = useState(false);
+  const [queued, setQueued] = useState(false);
   useEffect(() => {
     if (!pending) return;
     const timer = window.setTimeout(() => {
@@ -30,6 +32,8 @@ export const Chat = ({ longHistory = false }: { longHistory?: boolean }) => {
         },
       ]);
       setPending(false);
+      setRequest(true);
+      setQueued(false);
     }, 750);
     return () => window.clearTimeout(timer);
   }, [pending]);
@@ -49,20 +53,49 @@ export const Chat = ({ longHistory = false }: { longHistory?: boolean }) => {
       }}
     >
       <ChatMessageList messages={messages} pending={pending} pendingLabel="Preparing a preview response…" />
-      <ChatComposer
-        draft={draft}
-        onDraftChange={setDraft}
-        initialFiles={[fixtureFiles[0]]}
-        availableFiles={fixtureFiles}
-        sessionControls={<SampleSessionControls />}
-        workspaceControls={<WorkspaceBar />}
-        pending={pending}
-        onStop={() => setPending(false)}
-        onSend={(text, files) => {
-          setMessages((items) => [...items, { kind: "user", text, files }]);
-          setPending(true);
-        }}
-      />
+      <div>
+        {request && (
+          <ChatRequest
+            title="Publish the release notes?"
+            actions={[
+              { value: "approve", label: "Approve" },
+              { value: "decline", label: "Decline" },
+            ]}
+            onRespond={(action) => {
+              setMessages((items) => [
+                ...items,
+                {
+                  kind: "assistant",
+                  text: action === "approve" ? "Approved for publication." : "Publication declined.",
+                },
+              ]);
+              setRequest(false);
+            }}
+          />
+        )}
+        {queued && <output>Follow-up queued</output>}
+        <ChatComposer
+          draft={draft}
+          onDraftChange={setDraft}
+          initialFiles={[fixtureFiles[0]]}
+          availableFiles={fixtureFiles}
+          sessionControls={<SampleSessionControls />}
+          workspaceControls={<WorkspaceBar />}
+          pending={pending}
+          allowLocalFiles
+          allowQueue
+          onStop={() => setPending(false)}
+          onSend={(text, files, uploads) => {
+            if (text === "offline") throw new Error("The agent is offline. Try again.");
+            setMessages((items) => [
+              ...items,
+              { kind: "user", text, files: [...files, ...uploads.map(({ name }) => name)] },
+            ]);
+            if (pending) setQueued(true);
+            setPending(true);
+          }}
+        />
+      </div>
     </article>
   );
 };

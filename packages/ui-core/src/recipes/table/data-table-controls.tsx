@@ -21,7 +21,6 @@ import {
   ListX,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useRef } from "react";
 import { IconButtonTooltip } from "../../components/icon-button";
 import type { useColumnDrag } from "./data-table-column-drag";
 
@@ -229,52 +228,5 @@ export const DataTableHeaderCell = <T extends RowData>({
       </div>
       {leaf && column.getCanResize() && <ColumnResize header={header} table={table} label={label} />}
     </th>
-  );
-};
-
-const endBoundary = css({ position: "relative" });
-const endMarker = css({
-  position: "absolute",
-  insetInlineStart: 0,
-  insetBlockEnd: 0,
-  width: "var(--pstdio-space-xs)",
-  blockSize: "var(--pstdio-row-height)",
-  pointerEvents: "none",
-});
-
-export const DataTableEndOfRows = ({
-  count,
-  loading,
-  onLoadMore,
-}: {
-  count: number;
-  loading: boolean;
-  onLoadMore?: () => void;
-}) => {
-  const marker = useRef<HTMLDivElement>(null);
-  const canLoad = Boolean(onLoadMore);
-  const loadMore = useEffectEvent(() => onLoadMore?.());
-
-  useEffect(() => {
-    const target = marker.current;
-    const root = target?.closest('[data-slot="scroll-area-viewport"]');
-    if (!count || !target || !root || loading || !canLoad) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        observer.disconnect();
-        loadMore();
-      },
-      { root },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [canLoad, count, loading]);
-
-  return (
-    <div css={endBoundary}>
-      <div ref={marker} css={endMarker} aria-hidden="true" />
-      {loading && <div role="status">Loading more rows…</div>}
-    </div>
   );
 };

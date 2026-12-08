@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
 import type { Signal } from "../../components/status-label";
 
 export interface KanbanStage<S extends string = string> {
@@ -22,6 +23,12 @@ export interface KanbanPlacement {
   edge: "before" | "after";
 }
 
+export interface KanbanPage {
+  count?: number;
+  loading?: boolean;
+  onLoadMore?: () => void;
+}
+
 export interface KanbanViewProps<S extends string = string> {
   stages: readonly KanbanStage<S>[];
   items: KanbanItem<S>[];
@@ -29,6 +36,9 @@ export interface KanbanViewProps<S extends string = string> {
   showPriority?: boolean;
   showOwner?: boolean;
   groupByPriority?: boolean;
+  page?: KanbanPage;
+  stagePages?: Readonly<Partial<Record<S, KanbanPage>>>;
+  ItemDetails?: ComponentType<{ item: KanbanItem<S> }>;
   onSelect: (id: string) => void;
   onMove: (id: string, stage: S, placement?: KanbanPlacement) => void;
 }
