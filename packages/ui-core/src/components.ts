@@ -88,6 +88,7 @@ export { ChatComposer, ComposerToolbar } from "./recipes/chat/chat-composer";
 export { ChatMessageList } from "./recipes/chat/chat-message-list";
 export type { ChatSender } from "./recipes/chat/chat-message-meta";
 export { ChatOutline, type ChatOutlineEntry, type ChatOutlineProps } from "./recipes/chat/chat-outline";
+export { ChatQueue, type QueuedChatMessage } from "./recipes/chat/chat-queue";
 export { ChatRequest, type ChatRequestAction, type ChatRequestProps } from "./recipes/chat/chat-request";
 export type { ChatMessage } from "./recipes/chat/chat-transcript";
 export { type ModelOption, ModelSelector, type ModelSelectorProps } from "./recipes/chat/model-selector";

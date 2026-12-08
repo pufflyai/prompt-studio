@@ -37,6 +37,7 @@ const fields: ParameterDefinition[] = [
       },
     ],
   },
+  { id: "date", label: "Run date", kind: "date", min: "2026-07-01", max: "2027-01-31" },
   { id: "parallel", label: "Parallel runs", kind: "number", min: 1, max: 8 },
   { id: "token", label: "Access token", kind: "password" },
   { id: "review", label: "Require review", kind: "boolean" },
@@ -45,14 +46,19 @@ const fields: ParameterDefinition[] = [
 ];
 
 const Example = ({ theme }: { theme: CanvasTheme }) => {
-  const [values, setValues] = useState<ParameterValues>({ title: "Review changes", parallel: 2, review: true });
+  const [values, setValues] = useState<ParameterValues>({
+    title: "Review changes",
+    parallel: 2,
+    review: true,
+    date: "2026-12-08",
+  });
   const [saved, setSaved] = useState("");
   return (
     <Gallery canvasTheme={theme} title="Parameters">
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          setSaved(String(values.title));
+          setSaved([values.title, values.date].filter(Boolean).join(" · "));
         }}
       >
         <ParameterFields

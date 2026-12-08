@@ -36,6 +36,7 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { IconButtonTooltip } from "./components/icon-button";
 import { row, stack } from "./components/layout";
 import { FileSelector } from "./recipes/file-browser/file-selector";
+import { DatePickerControl } from "./recipes/param-editor/date-picker-control";
 import { ParamEditor } from "./recipes/param-editor/param-editor";
 
 const optionLabel = {
@@ -65,6 +66,7 @@ export type ParameterDefinition = ParameterBase &
   (
     | { kind: "text" | "multiline" | "password" | "boolean" | "readonly" }
     | { kind: "number"; min?: number; max?: number; step?: number }
+    | { kind: "date"; min?: string; max?: string }
     | { kind: "select"; options: readonly ParameterOption[] }
     | {
         kind: "lookup";
@@ -199,6 +201,18 @@ const ParameterControl = ({
       );
     case "multiline":
       return <Textarea {...common} value={text} onChange={(event) => onChange(event.currentTarget.value)} />;
+    case "date":
+      return (
+        <DatePickerControl
+          inputId={id}
+          value={text || null}
+          disabled={disabled}
+          required={field.required}
+          min={field.min}
+          max={field.max}
+          onValueChange={onChange}
+        />
+      );
     case "number":
       return (
         <NumberInput

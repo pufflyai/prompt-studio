@@ -50,6 +50,7 @@ export const conversation = (now: number): ChatMessage[] => [
   {
     kind: "assistant",
     text: "Done. The handoff includes both checks, and the workspace changes are ready to review.",
+    sender: { type: "session", id: "accessibility-review", name: "Accessibility review" },
     createdAt: now - 60_000,
   },
 ];

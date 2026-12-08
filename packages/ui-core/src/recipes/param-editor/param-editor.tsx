@@ -1,6 +1,7 @@
 import { Field, FieldGroup, FieldLabel } from "@ui-sdk/react/field";
 import { type ComponentProps, type ReactNode, useId } from "react";
 import { ColorEditor } from "../../components/color-editor";
+import { DatePickerControl } from "./date-picker-control";
 
 export const ParamEditor = ({ children }: { children: ReactNode }) => (
   <div className="pstdio-param-editor">{children}</div>
@@ -41,6 +42,18 @@ export const ParamEditorColorField = (props: Omit<ComponentProps<typeof ColorEdi
   return (
     <ParamEditorField label={props.label} controlId={id}>
       <ColorEditor {...props} inputId={id} />
+    </ParamEditorField>
+  );
+};
+
+export const ParamEditorDateField = ({
+  label,
+  ...props
+}: Omit<ComponentProps<typeof DatePickerControl>, "inputId"> & { label: string }) => {
+  const id = useId();
+  return (
+    <ParamEditorField label={label} controlId={id}>
+      <DatePickerControl {...props} inputId={id} />
     </ParamEditorField>
   );
 };

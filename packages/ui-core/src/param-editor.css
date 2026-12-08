@@ -56,7 +56,8 @@
       [data-slot="select-trigger"],
       [data-slot="color-picker"],
       [data-slot="number-input"],
-      [data-slot="password-input"]
+      [data-slot="password-input"],
+      [data-slot="date-picker"]
     ) {
     inline-size: 100%;
     min-inline-size: 0;

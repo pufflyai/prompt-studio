@@ -9,34 +9,23 @@ import {
   underLoadSnapshot,
 } from "./performance-snapshot.fixtures";
 
-const meta = {
-  title: "Extensions/Performance/Status meter",
-  component: PerformanceMeter,
-  args: { snapshot: backendSnapshot },
-  decorators: [
-    (Story) => (
-      <Box layerStyle="statusBarItem" h="6" bg="bg.subtle" display="inline-flex">
-        <Story />
-      </Box>
-    ),
-  ],
-} satisfies CanvasMeta<typeof PerformanceMeter>;
-export default meta;
-type Story = CanvasFrame<typeof meta>;
-export const Backend: Story = { id: "extensions-performance-meter--backend" };
-export const Reconnecting: Story = {
-  id: "extensions-performance-meter--reconnecting",
-  args: { snapshot: reconnectingSnapshot },
+const snapshots = {
+  "Backend CPU and memory": backendSnapshot,
+  Reconnecting: reconnectingSnapshot,
+  "Frame rate only": smoothSnapshot,
+  "High CPU": underLoadSnapshot,
+  "Browser tab": browserSnapshot,
 };
-export const FrameRateOnly: Story = {
-  id: "extensions-performance-meter--frame-rate-only",
-  args: { snapshot: smoothSnapshot },
-};
-export const SustainedCpu: Story = {
-  id: "extensions-performance-meter--sustained-cpu",
-  args: { snapshot: underLoadSnapshot },
-};
-export const BrowserTab: Story = {
-  id: "extensions-performance-meter--browser-tab",
-  args: { snapshot: browserSnapshot },
-};
+
+export default { title: "Extensions/Performance/Status meter" } satisfies CanvasMeta;
+export const Backend = {
+  id: "extensions-performance-meter--backend",
+  name: "Status meter",
+  args: { reading: "Backend CPU and memory" },
+  controls: { reading: { type: "select", options: Object.keys(snapshots).map((value) => ({ value, label: value })) } },
+  render: ({ reading }) => (
+    <Box layerStyle="statusBarItem" h="6" bg="bg.subtle" display="inline-flex">
+      <PerformanceMeter snapshot={snapshots[reading]} />
+    </Box>
+  ),
+} satisfies CanvasFrame<{ reading: keyof typeof snapshots }>;

@@ -48,10 +48,32 @@ const speed: SessionParameter = {
   ],
 };
 
-export const SampleModelControls = ({ loading, disabled }: { loading?: boolean; disabled?: boolean }) => {
-  const [harness, setHarness] = useState<keyof typeof models>("codex");
-  const [model, setModel] = useState(models.codex[0].value);
-  const [overrides, setOverrides] = useState<Record<string, boolean | string>>({});
+export interface SampleModelSettings {
+  harness: keyof typeof models;
+  model: string;
+  overrides: Record<string, boolean | string>;
+}
+
+export const defaultModelSettings: SampleModelSettings = {
+  harness: "codex",
+  model: models.codex[0].value,
+  overrides: {},
+};
+
+export const SampleModelControls = ({
+  loading,
+  disabled,
+  value,
+  onChange,
+}: {
+  loading?: boolean;
+  disabled?: boolean;
+  value?: SampleModelSettings;
+  onChange?: (settings: SampleModelSettings) => void;
+}) => {
+  const [uncontrolled, setUncontrolled] = useState(defaultModelSettings);
+  const { harness, model, overrides } = value ?? uncontrolled;
+  const setSettings = onChange ?? setUncontrolled;
 
   return (
     <>
@@ -64,16 +86,14 @@ export const SampleModelControls = ({ loading, disabled }: { loading?: boolean; 
         disabled={disabled}
         onHarnessChange={(next) => {
           if (next !== "codex" && next !== "claude") return;
-          setHarness(next);
-          setModel(models[next][0].value);
-          setOverrides({});
+          setSettings({ harness: next, model: models[next][0].value, overrides: {} });
         }}
-        onModelChange={setModel}
+        onModelChange={(model) => setSettings({ harness, model, overrides })}
       />
       <SessionParameters
         parameters={harness === "codex" ? [effort, speed] : [effort]}
         overrides={overrides}
-        onChange={setOverrides}
+        onChange={(overrides) => setSettings({ harness, model, overrides })}
         disabled={disabled}
       />
     </>

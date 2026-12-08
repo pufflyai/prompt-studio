@@ -29,7 +29,10 @@ const meta = {
 } satisfies CanvasMeta<typeof OnboardingPreview>;
 export default meta;
 type Story = CanvasFrame<typeof meta>;
-export const Harnesses: Story = { id: "onboarding-setup--harnesses" };
+export const Harnesses: Story = {
+  id: "onboarding-setup--harnesses",
+  description: "Continue to review the tools for each selected work area before installing them.",
+};
 export const PendingSave: Story = {
   id: "onboarding-setup--pending-save",
   description: "Continue or Finish freezes choices and Back until the submitted selection is accepted.",
@@ -57,24 +60,13 @@ export const InstalledHarness: Story = {
 };
 export const InstalledWork: Story = {
   id: "onboarding-setup--installed-work",
+  description: "Continue to see the installed Planner, Reports, and Artifacts tools.",
   args: {
     info: {
       ...info,
       installedExtensions: [...info.installedExtensions, "pstdio.planner", "pstdio.reports", "pstdio.artifacts"],
     },
   },
-};
-
-export const CompactInstalledWork: Story = {
-  ...InstalledWork,
-  id: "onboarding-setup--compact-installed-work",
-  description: "Continue to see compact installed tool rows in the narrower onboarding form.",
-};
-
-export const CompactExtensionsToInstall: Story = {
-  id: "onboarding-setup--compact-extensions-to-install",
-  description:
-    "Continue to see Home, Onboarding, Themes and Skills already installed, with Workspaces and Terminal selected for Coding.",
 };
 
 export const Planning: Story = {

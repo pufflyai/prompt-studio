@@ -13,23 +13,16 @@ type Story = CanvasFrame<typeof meta>;
 const attributes = JSON.parse(JSON.stringify(buildTicketAttributes([])), (_key, value) =>
   isLocalizedString(value) ? value.default : value,
 ) as AttributeDescriptor[];
-const archiveFilterStory = (state: "active" | "archived") =>
-  ({
-    args: {
-      storageKey: `preview-ticket-archive-${state}`,
-      attributes,
-      rows: [
-        { id: "active", title: "Active ticket", attributes: { archived: "active" } },
-        { id: "archived", title: "Archived ticket", attributes: { archived: "archived" } },
-      ],
-      defaultSettings: { viewMode: "list", columnGrouping: "none" },
-    },
-  }) satisfies Story;
-export const Active = {
+export const Active: Story = {
   id: "extensions-planner-ticket-archive-filter--active",
-  ...archiveFilterStory("active"),
-};
-export const Archived = {
-  id: "extensions-planner-ticket-archive-filter--archived",
-  ...archiveFilterStory("archived"),
+  description: "Use the Ticket filter to switch between the active and archived tickets.",
+  args: {
+    storageKey: "preview-ticket-archive-active",
+    attributes,
+    rows: [
+      { id: "active", title: "Active ticket", attributes: { archived: "active" } },
+      { id: "archived", title: "Archived ticket", attributes: { archived: "archived" } },
+    ],
+    defaultSettings: { viewMode: "list", columnGrouping: "none" },
+  },
 };

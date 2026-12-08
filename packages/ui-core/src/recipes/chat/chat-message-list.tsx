@@ -24,6 +24,7 @@ import { type ChatMessage, TranscriptItem } from "./chat-transcript";
 interface ChatMessageListProps {
   messages: readonly ChatMessage[];
   pending?: boolean;
+  showPendingPlaceholder?: boolean;
   label?: string;
   className?: string;
   pendingLabel?: string;
@@ -100,6 +101,7 @@ const JumpToLatest = () => (
 export function ChatMessageList({
   messages,
   pending = false,
+  showPendingPlaceholder = pending,
   label = "Conversation messages",
   className,
   pendingLabel = "Preparing a response…",
@@ -142,7 +144,7 @@ export function ChatMessageList({
     [MessageContent, promptForRow],
   );
   // The transcript is append-only. A pending row becomes the next assistant message at the same index.
-  const count = messages.length + Number(pending);
+  const count = messages.length + Number(showPendingPlaceholder);
   const list = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count,
     getItemKey: (index) => {
@@ -311,7 +313,7 @@ export function ChatMessageList({
           </ScrollAreaScrollbar>
           <JumpToLatest />
           <span role="status" data-slot="visually-hidden">
-            {pending ? pendingLabel : reply}
+            {showPendingPlaceholder ? pendingLabel : !pending && reply}
           </span>
         </ScrollArea>
         {entries.length > 1 && (

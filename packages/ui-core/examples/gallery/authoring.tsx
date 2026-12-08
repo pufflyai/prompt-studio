@@ -7,6 +7,7 @@ import {
   Input,
   ParamEditor,
   ParamEditorColorField,
+  ParamEditorDateField,
   ParamEditorField,
   ParamEditorGroup,
   SegmentedControl,
@@ -53,6 +54,7 @@ const MultiChoice = ({
 
 const ParameterEditor = () => {
   const [temperature, setTemperature] = useState(0.4);
+  const [releaseDate, setReleaseDate] = useState<string | null>("2026-07-01");
   return (
     <Sample title="Parameter editor" wide>
       <ParamEditor>
@@ -76,9 +78,7 @@ const ParameterEditor = () => {
           </ParamEditorField>
         </ParamEditorGroup>
         <ParamEditorGroup label="Publication">
-          <ParamEditorField label="Release date">
-            <Input type="date" defaultValue="2026-07-01" />
-          </ParamEditorField>
+          <ParamEditorDateField label="Release date" value={releaseDate} onValueChange={setReleaseDate} />
           <ParamEditorColorField label="Accent color" defaultValue="#0C8CE9" />
           <Choice label="Review state" values={["Review", "Draft", "Approved"]} inline />
           <ParamEditorField label="Seed" layout="stacked">
@@ -94,7 +94,10 @@ const ControlAuthoring = () => {
   const [anchor, setAnchor] = useState<AnchorPosition>("center");
   return (
     <Sample title="Control authoring" wide>
-      <AnchorGrid value={anchor} onValueChange={setAnchor} />
+      <div css={row}>
+        <span>Anchor</span>
+        <AnchorGrid value={anchor} onValueChange={setAnchor} />
+      </div>
       <div css={row}>
         <NumericExample label="X offset" initial={0} min={-100} />
         <NumericExample label="Y offset" initial={0} min={-100} />

@@ -1,17 +1,13 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { BackgroundMenu } from "./background-menu";
 
-const meta: CanvasMeta<typeof BackgroundMenu> = {
-  title: "Extensions/Planner/Timeline/Create menu",
-  component: BackgroundMenu,
-};
-export default meta;
-type Story = CanvasFrame<typeof meta>;
-export const TicketAndGate: Story = {
+export default { title: "Extensions/Planner/Timeline/Create menu" } satisfies CanvasMeta;
+export const TicketAndGate = {
   id: "extensions-planner-timeline-create-menu--ticket-and-gate",
-  args: { context: { x: 160, y: 160 }, onCreate: () => {}, onClose: () => {} },
-};
-export const AwayFromOrigin: Story = {
-  id: "extensions-planner-timeline-create-menu--away-from-origin",
-  args: { context: { x: 480, y: 320 }, onCreate: () => {}, onClose: () => {} },
-};
+  args: { x: 160, y: 160 },
+  controls: {
+    x: { type: "number", min: 0, max: 480, step: 10, label: "Horizontal anchor" },
+    y: { type: "number", min: 0, max: 320, step: 10, label: "Vertical anchor" },
+  },
+  render: ({ x, y }) => <BackgroundMenu key={`${x}:${y}`} context={{ x, y }} onCreate={() => {}} onClose={() => {}} />,
+} satisfies CanvasFrame<{ x: number; y: number }>;
