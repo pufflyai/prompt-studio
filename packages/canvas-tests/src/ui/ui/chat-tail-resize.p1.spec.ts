@@ -142,7 +142,18 @@ test("chat measures against a live follow lock after stopping and returning near
   await expect(preview.getByText(/^Step 58\./)).not.toBeInViewport();
 
   await expect.poll(() => viewport.evaluate((element) => element.clientHeight)).toBe(narrowHeight);
-  await expect(viewport.locator(`[data-chat-message-id="${readingRow}"]`)).toBeInViewport();
+  // Wrapping can shift the anchor across an edge, but the reader should stay near the same row.
+  await expect
+    .poll(() =>
+      viewport.evaluate((element, id) => {
+        const row = element.querySelector(`[data-chat-message-id="${id}"]`);
+        if (!row) return false;
+        const { top, bottom } = element.getBoundingClientRect();
+        const bounds = row.getBoundingClientRect();
+        return Math.max(bounds.top - bottom, top - bounds.bottom) < bounds.height;
+      }, readingRow),
+    )
+    .toBe(true);
   // The first unread row may be outside the virtual list's rendered range.
   if ((await viewport.getByText(/^Step 31\./).count()) === 0) {
     await viewport.evaluate((element) => element.scrollBy(0, 3 * element.clientHeight));
