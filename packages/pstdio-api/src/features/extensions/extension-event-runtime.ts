@@ -12,6 +12,12 @@ import { createCommandEnvironment } from "./command-environment";
 import type { ExtensionsRouteDeps } from "./deps";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
 import { createExtensionLogger } from "./extension-logger";
+import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
+import {
+  authorizeRuntimeInvocation,
+  runtimeInvocationGuard,
+  runWithRuntimeSnapshot,
+} from "./project-runtime-execution";
 
 export type ExtensionEventDeps = ExtensionsRouteDeps;
 type WorkspaceMergeContext = {
@@ -103,17 +109,19 @@ const dispatchExtensionEvent = async <TPayload extends Struct>(
   projectId: string,
   event: EventRef<TPayload> | string,
   payload: TPayload,
+  snapshot: ProjectExtensionRuntimeSnapshot,
   workspaceSnapshot?: WorkspaceSnapshot,
   refresh?: Omit<QueryChangeEnvelope, "projectId">,
   options: { broadcast?: boolean } = {},
 ) => {
   const eventId = eventIdFor(event);
-  const snapshot = await deps.extensionRuntimeCatalog.get(projectId);
   const context = await resolveEventContext(deps, projectId, payload, workspaceSnapshot);
   if (eventId === gitEvents.merged.id && !(workspaceSnapshot && "kind" in workspaceSnapshot))
     delete context.trustedPayload.sourceCommitSha;
   let initialDispatch = true;
   const runner = createCommandRunner(snapshot.runtime, {
+    guardInvocation: runtimeInvocationGuard(snapshot),
+    authorizeInvocation: authorizeRuntimeInvocation(snapshot),
     createLogger: createExtensionLogger,
     onWillDispatchEvent: (eventId, refresh) => {
       if (!initialDispatch || options.broadcast !== false)
@@ -151,7 +159,13 @@ export const fireExtensionEvent = <TPayload extends Struct>(
   refresh?: Omit<QueryChangeEnvelope, "projectId">,
   options?: { broadcast?: boolean },
 ) => {
-  const dispatch = () => dispatchExtensionEvent(deps, projectId, event, payload, workspaceSnapshot, refresh, options);
+  const dispatch = () =>
+    runWithRuntimeSnapshot(
+      () => deps.extensionRuntimeCatalog.get(projectId),
+      {},
+      (snapshot) =>
+        dispatchExtensionEvent(deps, projectId, event, payload, snapshot, workspaceSnapshot, refresh, options),
+    );
   return deps.projectService?.work?.run(projectId, dispatch) ?? dispatch();
 };
 

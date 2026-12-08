@@ -14,6 +14,11 @@ import {
 import { apiLogger } from "../../lib/logger";
 import { createCommandEnvironment } from "../extensions/command-environment";
 import { resolveEnabledSourceForRecord } from "../extensions/project-extension-runtime-snapshot";
+import {
+  authorizeRuntimeInvocation,
+  runtimeInvocationGuard,
+  runWithSelectedRuntimeSnapshot,
+} from "../extensions/project-runtime-execution";
 import type { WorkspacesRouteDeps } from "./deps";
 import { createWorkspaceProviderDirectory } from "./workspace-provider-directory";
 import { legacyGitProviderId, runtimeProviderId, worktreeProviderId } from "./workspace-provider-identity";
@@ -23,6 +28,7 @@ export interface WorkspaceProviderHandle {
   context: ExtensionContextBase;
   provider: WorkspaceTypeProvider;
   contextForScope?(scope: InvocationScope, processEnvironment?: Record<string, string>): Promise<ExtensionContextBase>;
+  runWithSnapshot?<T>(invoke: () => Promise<T>): Promise<T>;
   normalizeParams?(schema: ParamObjectSchema): ParamObjectSchema;
 }
 
@@ -34,14 +40,18 @@ export interface WorkspaceProviderRuntime {
 }
 
 // Provider callbacks are extension code, so their database work is scheduled as that extension's.
-const attributeProvider = (provider: WorkspaceTypeProvider, origin: { projectId: string; extensionId: string }) =>
+const attributeProvider = (
+  provider: WorkspaceTypeProvider,
+  origin: { projectId: string; extensionId: string },
+  authorize: ReturnType<typeof authorizeRuntimeInvocation>,
+) =>
   Object.fromEntries(
     Object.entries(provider).map(([key, value]) => [
       key,
       typeof value === "function"
         ? (...args: unknown[]) =>
             withRuntimeOperationOrigin({ kind: "command", name: `workspace-provider.${key}`, ...origin }, () =>
-              value.apply(provider, args),
+              authorize(origin.extensionId, () => value.apply(provider, args)),
             )
         : value,
     ]),
@@ -74,6 +84,8 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
     )?.installedSource;
 
     const runner = createCommandRunner(snapshot.runtime, {
+      guardInvocation: runtimeInvocationGuard(snapshot),
+      authorizeInvocation: authorizeRuntimeInvocation(snapshot),
       logger: providerLogger,
       buildEnvironment: (environmentInput) =>
         createCommandEnvironment(deps, snapshot.enabledSources, {
@@ -123,7 +135,12 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
     return {
       context: await buildContext(),
       contextForScope: buildContext,
-      provider: attributeProvider(record.provider, { projectId: input.projectId, extensionId: record.extensionId }),
+      runWithSnapshot: (invoke) => runWithSelectedRuntimeSnapshot(snapshot, invoke),
+      provider: attributeProvider(
+        record.provider,
+        { projectId: input.projectId, extensionId: record.extensionId },
+        authorizeRuntimeInvocation(snapshot),
+      ),
       normalizeParams: (schema) => {
         const diagnostics: ExtensionRuntime["diagnostics"] = [];
         const params = normalizeParamOptions(schema, record, {
@@ -194,20 +211,23 @@ export const runWorkspaceProviderOperation = async <T>(
     resourceSignal?: AbortSignal;
   } = {},
 ) => {
-  let scope: InvocationScope | undefined;
-  try {
-    return await runWorkspaceProviderCall(async (signal) => {
-      scope = createInvocationScope({
-        logger: providerLogger,
-        parent: options.resourceSignal ? AbortSignal.any([signal, options.resourceSignal]) : signal,
-      });
-      const context = handle.contextForScope
-        ? await handle.contextForScope(scope, options.processEnvironment)
-        : handle.context;
-      scope.signal.throwIfAborted();
-      return call(context, scope.signal);
-    }, options);
-  } finally {
-    await scope?.close();
-  }
+  const invoke = async () => {
+    let scope: InvocationScope | undefined;
+    try {
+      return await runWorkspaceProviderCall(async (signal) => {
+        scope = createInvocationScope({
+          logger: providerLogger,
+          parent: options.resourceSignal ? AbortSignal.any([signal, options.resourceSignal]) : signal,
+        });
+        const context = handle.contextForScope
+          ? await handle.contextForScope(scope, options.processEnvironment)
+          : handle.context;
+        scope.signal.throwIfAborted();
+        return call(context, scope.signal);
+      }, options);
+    } finally {
+      await scope?.close();
+    }
+  };
+  return handle.runWithSnapshot ? handle.runWithSnapshot(invoke) : invoke();
 };
