@@ -101,13 +101,22 @@ const LookupControl = ({
 }) => {
   const value =
     typeof control.value === "object" && control.value && !Array.isArray(control.value) ? control.value : null;
-  const results = useAsyncOptions(field.load, { immediate: true, query: value?.label ?? "" });
+  const results = useAsyncOptions(
+    async (query, context) => {
+      const response = await field.load(query, context);
+      const page = Array.isArray(response) ? { items: response } : response;
+      return { items: page.items.map((option) => ({ option, query })), hasMore: page.hasMore };
+    },
+    { immediate: true, query: value?.label ?? "" },
+  );
+  // The SDK keeps the last page while loading. Only present options for the current search.
+  const options = results.items.filter(({ query }) => query === results.query).map(({ option }) => option);
   const input = useRef<HTMLInputElement>(null);
   const [composingQuery, setComposingQuery] = useState<string>();
   return (
     <div css={stack}>
       <Combobox<ParameterOption>
-        items={results.items.map((option) => ({ value: option, label: option.label, disabled: option.disabled }))}
+        items={options.map((option) => ({ value: option, label: option.label, disabled: option.disabled }))}
         value={value}
         query={composingQuery ?? results.query}
         itemToValue={(option) => option.value}
@@ -124,19 +133,13 @@ const LookupControl = ({
           setComposingQuery(details.composing ? query : undefined);
           results.setQuery(query, details);
         }}
-        onValueChange={(selected, details) => {
-          if (selected && results.status !== "idle") {
-            details.cancel();
-            return;
-          }
-          control.onChange(selected);
-        }}
+        onValueChange={control.onChange}
         onLoadMore={results.hasMore && results.status === "idle" ? results.loadMore : undefined}
       >
         <ComboboxInput id={control.id} ref={input} />
         <ComboboxContent>
           <ComboboxList>
-            {results.items.map((option) => (
+            {options.map((option) => (
               <ComboboxItem key={option.value} value={option} disabled={option.disabled}>
                 <span css={optionLabel} title={option.label}>
                   {option.label}

@@ -28,6 +28,7 @@ test("parameter lookup stays keyboard accessible while async options arrive", as
   const model = frame.getByRole("combobox", { name: "Model" });
   await model.fill("reas");
   await expect(frame.getByRole("option", { name: "Reasoning" })).toBeVisible();
+  await expect(frame.getByRole("listbox")).not.toHaveAttribute("aria-busy", "true");
   await model.press("Enter");
   await expect(model).toHaveValue("Reasoning");
   await frame.getByRole("button", { name: "Run" }).click();
