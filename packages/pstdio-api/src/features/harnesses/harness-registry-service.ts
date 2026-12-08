@@ -64,9 +64,11 @@ export const resolveHarnessName = (handle: Pick<HarnessHandle, "label" | "localI
 export const toAvailabilityInfo = (detection: {
   available: boolean;
   reason?: string;
-}): { type: AgentAvailabilityType; reason?: string } => ({
+  inconclusive?: boolean;
+}): { type: AgentAvailabilityType; reason?: string; inconclusive?: true } => ({
   type: detection.available ? "INSTALLED" : "NOT_FOUND",
   ...(detection.reason ? { reason: detection.reason } : {}),
+  ...(!detection.available && detection.inconclusive ? { inconclusive: true as const } : {}),
 });
 
 const unavailableConnection = async () => {

@@ -52,6 +52,8 @@ export const agentInfoSchema = z.object({
     type: agentAvailabilityTypeSchema,
     /** Why the harness cannot run, such as a missing or too-old CLI. */
     reason: z.string().optional(),
+    /** The probe got no answer (slow or restarting backend), so NOT_FOUND is not confirmed. */
+    inconclusive: z.boolean().optional(),
   }),
   /** Present when the harness declares skill directories. */
   skills: agentSkillsLayoutSchema.optional(),

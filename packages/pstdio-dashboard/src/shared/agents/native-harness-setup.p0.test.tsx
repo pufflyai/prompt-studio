@@ -63,16 +63,23 @@ test("an active response stays clear of missing-harness setup after a catalog re
   expect(unavailable(setup(false, [], { harnessId: "claude" }, { streaming: true }))).toBe(false);
 });
 
-test("a failed availability probe does not tell users to enable a registered harness", () => {
-  const claude = {
-    id: "claude",
-    name: "Claude",
-    availability: { type: "NOT_FOUND", reason: "The availability check took too long." },
-    supportsModels: true,
-  };
-  expect(unavailable(setup(false, [claude], { harnessId: claude.id }))).toBe(false);
+const claude = (availability: Record<string, unknown>) => ({
+  id: "claude",
+  name: "Claude",
+  availability,
+  supportsModels: true,
 });
 
-test("a cached empty catalog is not treated as missing while a new check is in flight", () => {
+test("an unanswered availability probe keeps the warning hidden", () => {
+  const slow = claude({ type: "NOT_FOUND", reason: "The availability check took too long.", inconclusive: true });
+  expect(unavailable(setup(false, [slow], { harnessId: "claude" }))).toBe(false);
+});
+
+test("a harness whose CLI is not installed shows the warning", () => {
+  const missing = claude({ type: "NOT_FOUND", reason: "claude was not found on PATH." });
+  expect(unavailable(setup(false, [missing], { harnessId: "claude" }))).toBe(true);
+});
+
+test("a cached empty catalog is not treated as missing while this mount rechecks it", () => {
   expect(unavailable(setup(false, [], undefined, { refreshing: true }))).toBe(false);
 });

@@ -93,7 +93,7 @@ test("detection identifies a provider error without recording the thrown value",
     }),
     probe.context,
   );
-  expect(detection.available).toBe(false);
+  expect(detection).toMatchObject({ available: false, inconclusive: true });
   expect(probe.entries.at(-1)?.metadata).toMatchObject({
     event: "harness.detection.failed",
     harness_id: "probe",
@@ -113,7 +113,7 @@ test("detection identifies its own deadline while the provider is still pending"
     probe.provider(() => pending),
     probe.context,
   );
-  expect(detection.available).toBe(false);
+  expect(detection).toMatchObject({ available: false, inconclusive: true });
   expect(probe.entries.at(-1)?.metadata).toMatchObject({
     event: "harness.detection.failed",
     failure: "deadline",
@@ -240,7 +240,7 @@ test("detection reports a harness whose extension worker did not start without p
     },
   );
   const detected = await detectHarness(probe.provider(detect), probe.context);
-  expect(detected).toMatchObject({ available: false });
+  expect(detected).toMatchObject({ available: false, inconclusive: true });
   expect(probed).toBe(false);
   expect(probe.entries.at(-1)?.metadata).toMatchObject({ failure: "worker_start" });
 });

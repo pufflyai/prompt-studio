@@ -23,7 +23,8 @@ const NativeHarnessSetup = (props: {
   workbench: WorkbenchCore;
 }) => {
   const { account, agent, workbench } = props;
-  if (!agent) return <SessionHarnessUnavailable onReviewExtensions={() => openExtensionsPage(workbench)} />;
+  if (agent?.availability.type !== "INSTALLED")
+    return <SessionHarnessUnavailable onReviewExtensions={() => openExtensionsPage(workbench)} />;
   if (account.authenticationError)
     return (
       <AlertMessage
@@ -48,7 +49,7 @@ export const useNativeHarnessAccount = (props: {
 }): NativeChatHostServices["account"] => {
   const { workbench, projectId, binding, value, readOnly, session } = props;
   const harness = readHarness(value);
-  const { data: agents = [], isSuccess: agentsChecked, isFetching: checkingAgents } = useAgents(projectId);
+  const { data: agents = [], isSuccess: agentsChecked, isFetching, isFetchedAfterMount } = useAgents(projectId);
   const agent =
     binding && !readOnly && !binding.remote ? agents.find((agent) => agent.id === harness.harnessId) : undefined;
   const account = useHarnessAccount(agent, { projectId, model: harness.model });
@@ -65,15 +66,20 @@ export const useNativeHarnessAccount = (props: {
     });
   if (!binding) return undefined;
   const selectionPending = Boolean(props.initializing || (!harness.harnessId && agents.length));
-  // A registered harness may return an inconclusive availability probe.
-  const missingHarness = !agent && !checkingAgents && !props.streaming;
+  // Absence is shown only when confirmed: not mid-response, not from a cached catalog this mount is still
+  // rechecking, and not from a probe a slow or restarting backend left unanswered.
+  const confirmedUnavailable =
+    !props.streaming &&
+    !(isFetching && !isFetchedAfterMount) &&
+    agent?.availability.type !== "INSTALLED" &&
+    !agent?.availability.inconclusive;
   const needsAuthentication =
     agent?.availability.type === "INSTALLED" &&
     (account.authenticationError || (account.checked && account.authentication?.status === "signed_out"));
   let setup: ReactNode;
   if (!binding.remote && !readOnly) {
     if (account.progress) setup = account.progress;
-    else if (!selectionPending && agentsChecked && (missingHarness || needsAuthentication))
+    else if (!selectionPending && agentsChecked && (confirmedUnavailable || needsAuthentication))
       setup = <NativeHarnessSetup account={account} agent={agent} workbench={workbench} />;
   }
   return {
