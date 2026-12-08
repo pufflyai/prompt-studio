@@ -3,7 +3,6 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TEST_TIMEOUT } from "../cli/timeouts";
-import { runTestCommand } from "../scripts/run-test-command";
 import { buildBinary, PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
@@ -51,11 +50,19 @@ describe("npm entrypoint (bin/pstdio.cjs via node)", () => {
   test(
     "runs --version through the node entrypoint",
     async () => {
-      const { stdout } = await runTestCommand("node", [entrypoint, "--version"], {
+      // The wrapper relays its stdio to the native binary. Use files to avoid inherited Bun output pipes on Windows.
+      const stdout = Bun.file(join(sandbox, "stdout"));
+      const stderr = Bun.file(join(sandbox, "stderr"));
+      const child = Bun.spawn(["node", entrypoint, "--version"], {
         cwd: sandbox,
+        stdin: "ignore",
+        stdout,
+        stderr,
         timeout: TEST_TIMEOUT,
       });
-      expect(stdout.trim()).toMatch(/\d+\.\d+\.\d+/);
+      const exitCode = await child.exited;
+      expect(exitCode, `Node entrypoint exited with ${child.signalCode ?? exitCode}\n${await stderr.text()}`).toBe(0);
+      expect((await stdout.text()).trim()).toMatch(/\d+\.\d+\.\d+/);
     },
     PACKAGED_TEST_TIMEOUT,
   );
