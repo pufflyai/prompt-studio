@@ -35,7 +35,10 @@ const parseRecord = (record: unknown) => activationRecord.safeParse(record).data
 const isPending = (current: Instance, record?: ActivationRecord) => {
   if (!current.instance.enabled || !record || refreshing.has(record.operation)) return false;
   const source = extensionSourceKey(current.installedSource);
-  return record.stage === "registered" ? record.source === source : record.source !== source;
+  if (record.stage === "registered") return record.source === source;
+  // Discovery can fill a legacy registration's missing hash without installing a release.
+  const sourceWithoutHash = extensionSourceKey({ ...current.installedSource, source_hash: null });
+  return record.source !== source && record.source !== sourceWithoutHash;
 };
 
 export const pendingUpgradeActivation = async (deps: ExtensionsRouteDeps, projectId: string, current: Instance) => {
