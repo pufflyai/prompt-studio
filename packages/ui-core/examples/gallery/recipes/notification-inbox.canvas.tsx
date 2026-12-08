@@ -1,6 +1,7 @@
 import type { CanvasFrame, CanvasMeta, CanvasTheme } from "@pstdio/canvas";
-import { NotificationInbox, type NotificationInboxItem } from "@pstdio/ui-core/components";
+import { IconButtonTooltip, NotificationInbox, type NotificationInboxItem } from "@pstdio/ui-core/components";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@ui-sdk/react/dialog";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { Gallery } from "../gallery-frame";
 
@@ -40,7 +41,14 @@ const Example = ({ theme }: { theme: CanvasTheme }) => {
       <Dialog defaultOpen>
         <DialogTrigger>Notifications</DialogTrigger>
         <DialogContent style={{ inlineSize: "min(25rem, calc(100vw - 2rem))" }}>
-          <DialogTitle>Notifications</DialogTitle>
+          <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <DialogTitle>Notifications</DialogTitle>
+            <IconButtonTooltip label="Close notifications">
+              <DialogClose className="pstdio-action-quiet">
+                <X aria-hidden="true" />
+              </DialogClose>
+            </IconButtonTooltip>
+          </header>
           <NotificationInbox
             groups={[
               { id: "attention", label: "Needs attention", items: items.filter((item) => item.priority) },
@@ -57,7 +65,6 @@ const Example = ({ theme }: { theme: CanvasTheme }) => {
             }}
           />
           {status && <output>{status}</output>}
-          <DialogClose>Close</DialogClose>
         </DialogContent>
       </Dialog>
     </Gallery>

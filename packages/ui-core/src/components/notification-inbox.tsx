@@ -64,6 +64,7 @@ const NotificationRow = ({
   onUnreadChange,
   onDismiss,
 }: RowActions & { item: NotificationInboxItem }) => {
+  const metadata = [item.context, item.time, item.priority].filter(Boolean).join(" · ");
   const hasActions = (onAction && item.actions?.length) || onUnreadChange || onDismiss;
   const details = (
     <span
@@ -73,7 +74,7 @@ const NotificationRow = ({
         {item.title}
       </span>
       {item.description && <span css={muted}>{item.description}</span>}
-      {(item.context || item.time) && <span css={muted}>{[item.context, item.time].filter(Boolean).join(" · ")}</span>}
+      {metadata && <span css={muted}>{metadata}</span>}
     </span>
   );
   return (
@@ -101,7 +102,7 @@ const NotificationRow = ({
       {onOpen ? (
         <ListRowButton
           data-notification-focus=""
-          aria-label={item.unread ? `${item.title}, unread` : item.title}
+          aria-label={[item.title, item.priority, item.unread ? "unread" : undefined].filter(Boolean).join(", ")}
           css={{ padding: "var(--pstdio-space-xs) var(--pstdio-space-sm)", "&:hover": { background: "transparent" } }}
           onClick={() => {
             if (item.unread) onUnreadChange?.(item, false);
@@ -119,7 +120,11 @@ const NotificationRow = ({
       {hasActions && (
         <Menu>
           <IconButtonTooltip label={`Actions for ${item.title}`}>
-            <MenuTrigger data-notification-focus={onOpen ? undefined : ""} data-variant="ghost" data-size="xs">
+            <MenuTrigger
+              data-notification-focus={onOpen ? undefined : ""}
+              className="pstdio-action-quiet"
+              data-size="xs"
+            >
               <Ellipsis aria-hidden="true" />
             </MenuTrigger>
           </IconButtonTooltip>

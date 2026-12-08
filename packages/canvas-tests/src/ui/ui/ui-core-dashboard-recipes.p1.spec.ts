@@ -128,6 +128,7 @@ test("Monaco starts its packaged worker and reveals a source position", async ({
 test("notifications can be searched and dismissed with focus returned to search", async ({ page }) => {
   const frame = await openCanvasPreview(page, preview("notification-inbox", "Inbox"));
   const trigger = frame.getByRole("button", { name: "Search notifications" });
+  await expect(frame.getByRole("button", { name: "Changes need review, High, unread" })).toContainText("High");
   const search = frame.getByRole("searchbox", { name: "Search notifications" });
   await expect(search).toHaveCount(0);
   await trigger.click();
@@ -171,9 +172,23 @@ test("the chat outline jumps back to an older prompt from the keyboard", async (
   await outline.press("Enter");
   await expect(first).toHaveAttribute("aria-current", "location");
   await expect(frame.getByText("What is changing in the dashboard?", { exact: true }).first()).toBeInViewport();
+  const transcript = frame.getByLabel("Conversation messages");
+  await transcript.evaluate((node) => {
+    node.scrollTop = 15;
+  });
+  await expect.poll(() => transcript.evaluate((node) => node.scrollTop)).toBe(15);
+  await outline.press("Enter");
+  await expect.poll(() => transcript.evaluate((node) => node.scrollTop)).toBe(0);
   await outline.press("ArrowDown");
   const next = outline.getByRole("option", { name: "Check how the navigator behaves." });
   await expect(outline).toHaveAttribute("aria-activedescendant", (await next.getAttribute("id"))!);
+  const nearEnd = outline.getByRole("option", { name: "How do I attach the release notes?" });
+  await nearEnd.click();
+  await expect
+    .poll(() => transcript.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop))
+    .toBeLessThan(3);
+  await expect(nearEnd).toHaveAttribute("aria-current", "location");
+  await expect(last).not.toHaveAttribute("aria-current", "location");
 });
 
 test("the file selector finds workspace files by path and accepts local files", async ({ page }) => {

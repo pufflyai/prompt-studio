@@ -63,19 +63,19 @@ export const WorkbenchNavigation = ({
   detail,
   footer,
 }: Props) => {
-  const home = useRef<HTMLElement>(null);
+  const navigationRoot = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   useLayoutEffect(() => {
     if (detailOpen) {
       // Only move focus from navigation, leaving editor and tab activation alone.
-      const document = home.current?.ownerDocument;
+      const document = navigationRoot.current?.ownerDocument;
       const focus = document?.activeElement;
-      if (focus === document?.body || home.current?.contains(focus ?? null))
+      if (focus === document?.body || navigationRoot.current?.contains(focus ?? null))
         back.current?.focus({ preventScroll: true });
     } else if (returning.current) {
       returning.current = false;
-      home.current
+      navigationRoot.current
         ?.querySelector<HTMLElement>(`[data-navigation-value="${CSS.escape(returnTo)}"]`)
         ?.focus({ preventScroll: true });
     }
@@ -86,7 +86,7 @@ export const WorkbenchNavigation = ({
   };
   return (
     <Panel navigation aria-label={label}>
-      <div css={layout}>
+      <div ref={navigationRoot} css={layout}>
         <header
           data-panel-handle=""
           data-navigation-section="header"
@@ -105,7 +105,6 @@ export const WorkbenchNavigation = ({
         <div css={viewport} data-navigation-section="middle" data-subnavigation={detailOpen ? "active" : undefined}>
           <div className="pstdio-nested-navigation-track">
             <section
-              ref={home}
               css={{ gridTemplateRows: "minmax(0, 1fr)" }}
               className="pstdio-nested-navigation-page"
               inert={detailOpen}

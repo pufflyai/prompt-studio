@@ -1,7 +1,7 @@
 /** @jsxImportSource @emotion/react */
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Listbox, ListboxItem } from "@ui-sdk/react/listbox";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { createListboxController, Listbox, ListboxItem } from "@ui-sdk/react/listbox";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { IconButtonTooltip } from "../../components/icon-button";
 
 export interface ChatOutlineEntry {
@@ -16,6 +16,7 @@ export interface ChatOutlineProps {
 }
 
 export const ChatOutline = ({ entries, active, onJump }: ChatOutlineProps) => {
+  const [controller] = useState(createListboxController<ChatOutlineEntry>);
   const scroller = useRef<HTMLDivElement>(null);
   const items = useMemo(() => entries.map((entry) => ({ value: entry, label: entry.label })), [entries]);
   const activeIndex = entries.findIndex(({ id }) => id === active);
@@ -36,6 +37,7 @@ export const ChatOutline = ({ entries, active, onJump }: ChatOutlineProps) => {
   return (
     <Listbox<ChatOutlineEntry>
       ref={scroller}
+      controller={controller}
       aria-label="Conversation outline"
       items={items}
       itemToValue={({ id }) => `${typeof id}:${id}`}
@@ -45,6 +47,11 @@ export const ChatOutline = ({ entries, active, onJump }: ChatOutlineProps) => {
       keepInView={false}
       onHighlight={(entry, { index }) => {
         if (entry) list.scrollToIndex(index, { align: "auto" });
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const entry = controller.getHighlighted();
+        if (entry && entry.id === active) onJump(entry);
       }}
       onValueChange={(entry) => {
         if (entry) onJump(entry);

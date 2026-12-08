@@ -34,6 +34,7 @@ export function ChatMessageList({
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const [expanded, setExpanded] = useState(() => new Set<string | number | bigint>());
   const pinned = useRef(true);
+  const outlineJump = useRef<number>(null);
   const [activeTurn, setActiveTurn] = useState<number>();
   const entries = useMemo(() => {
     if (!outline) return [];
@@ -72,7 +73,10 @@ export function ChatMessageList({
     if (viewport) list.scrollToEnd();
   }, [viewport, list]);
   useLayoutEffect(() => {
-    if (pending) list.scrollToEnd();
+    if (!pending) return;
+    outlineJump.current = null;
+    setActiveTurn(undefined);
+    list.scrollToEnd();
   }, [pending, list]);
 
   const last = messages.at(-1);
@@ -102,6 +106,12 @@ export function ChatMessageList({
               const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
               pinned.current = scrollHeight - scrollTop - clientHeight <= 8;
               if (!entries.length) return;
+              const jump = outlineJump.current;
+              if (jump !== null) {
+                const offset = list.getOffsetForIndex(jump, "start")?.[0];
+                if (offset !== undefined && Math.abs(scrollTop - offset) < 2) return;
+                outlineJump.current = null;
+              }
               const index = pinned.current ? messages.length - 1 : list.getVirtualItemForOffset(scrollTop + 1)?.index;
               setActiveTurn(entries.findLast(({ id }) => id <= (index ?? 0))?.id ?? entries[0].id);
             }}
@@ -175,6 +185,7 @@ export function ChatMessageList({
               active={activeTurn ?? entries.at(-1)?.id}
               onJump={({ id }) => {
                 if (typeof id !== "number") return;
+                outlineJump.current = id;
                 list.scrollToIndex(id, { align: "start" });
                 setActiveTurn(id);
               }}

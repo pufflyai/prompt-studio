@@ -12,6 +12,15 @@ test("project pages can be grouped and moved between all navigation sections", a
   const group = frame.getByRole("treeitem", { name: "Planning", exact: true });
   await expect(group.getByRole("treeitem", { name: "Notes", exact: true })).toBeVisible();
 
+  const files = frame.getByRole("treeitem", { name: "Files", exact: true });
+  const fileRow = (await files.locator('[data-slot="tree-label"]').boundingBox())!;
+  const groupRow = (await group.locator(':scope > [data-slot="tree-label"]').boundingBox())!;
+  await page.mouse.move(fileRow.x + fileRow.width / 2, fileRow.y + fileRow.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(groupRow.x + groupRow.width / 2, groupRow.y + groupRow.height * 0.6, { steps: 12 });
+  await page.mouse.up();
+  await expect(group.getByRole("treeitem", { name: "Files", exact: true })).toBeVisible();
+
   const home = frame.getByRole("treeitem", { name: "Home", exact: true });
   const start = (await home.boundingBox())!;
   const end = (await frame.locator('[data-navigation-section="footer"]').boundingBox())!;
@@ -28,6 +37,12 @@ test("project pages can be grouped and moved between all navigation sections", a
   await expect(
     frame.getByRole("tree", { name: "Project shortcuts" }).getByRole("treeitem", { name: "Planning" }),
   ).toBeVisible();
+
+  await notes.press("Enter");
+  const back = frame.getByRole("button", { name: "Back to project" });
+  await expect(back).toBeFocused();
+  await back.press("Escape");
+  await expect(notes).toBeFocused();
 });
 
 test("the Reorderable Pages example moves rows as the pointer passes them", async ({ page }) => {
