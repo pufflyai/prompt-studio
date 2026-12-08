@@ -85,12 +85,12 @@ test("keeps performance measurements live when switching and closing project tab
 test("a local extension control highlights workbench renders and releases the canvas", async () => {
   let app: PackagedApp | null = null;
   try {
+    const source = fileURLToPath(new URL("../../../../packages/e2e/src/fixtures/render-highlights", import.meta.url));
     ({ app } = await launchProject("Workbench highlights", {
       monitoring: true,
-      extraExtension: {
-        installName: "render-highlights",
-        source: fileURLToPath(new URL("../../../../packages/e2e/src/fixtures/render-highlights", import.meta.url)),
-      },
+      extraExtension: { installName: "render-highlights", source },
+      // Cold fixture setup prepares the render-highlights guest alongside Home.
+      homeReadyTimeoutMs: 15_000,
     }));
     const toggle = app.page.frameLocator('iframe[title="Render highlight control"]').getByRole("button", {
       name: "Highlight workbench renders",
