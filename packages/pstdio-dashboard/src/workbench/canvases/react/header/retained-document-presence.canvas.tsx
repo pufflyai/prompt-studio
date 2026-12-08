@@ -1,12 +1,12 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
+import * as Y from "yjs";
 import { createWorkbench } from "../../../model/index";
 import type {
   NativeDocumentSession,
   NativeDocumentSessionSnapshot,
 } from "../../../model/native-documents/native-document-session";
-import { useState } from "react";
-import * as Y from "yjs";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const RetainedDocumentPresence = () => {

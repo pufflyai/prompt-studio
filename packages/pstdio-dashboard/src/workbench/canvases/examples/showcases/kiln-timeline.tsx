@@ -1,7 +1,7 @@
 import { Box, Button, chakra, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
+import { useEffect } from "react";
 import type { WorkbenchCore } from "../../../model/index";
 import { WorkbenchIcon } from "../../../public/react";
-import { useEffect } from "react";
 import { kilnFrameCount, kilnFrameRate, kilnTracks } from "./kiln-animation";
 import { kilnObjects } from "./kiln-data";
 import { kilnStore } from "./kiln-state";

@@ -1,4 +1,5 @@
 import { Box, Button, Code, HStack, Stack, Text } from "@chakra-ui/react";
+import { useState } from "react";
 import {
   createWorkbench,
   type LayoutPersistenceAdapter,
@@ -8,7 +9,6 @@ import {
   type WorkbenchModuleContribution,
 } from "../../../model/index";
 import { useWorkbenchStore } from "../../../public/react";
-import { useState } from "react";
 
 const PANEL_WIDGET_ID = "layout-scope.example.panel";
 const SECONDARY_WIDGET_ID = "layout-scope.example.secondary";

@@ -2,6 +2,7 @@ import { Box, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { workbenchSlots } from "@pstdio/sdk/extensions";
+import { useEffect, useState } from "react";
 import { registerWorkbenchExtensionContributions } from "../../../extension-host/host/workbench-extension-host";
 import { createWorkbench } from "../../../model/index";
 import {
@@ -10,7 +11,6 @@ import {
 } from "../../../shell/settings/settings-module";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../shell/workbench/workbench";
-import { useEffect, useState } from "react";
 
 const metadata: WorkbenchExtensionMetadata = {
   extensions: [

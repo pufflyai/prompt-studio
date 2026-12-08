@@ -1,12 +1,8 @@
 import { Box } from "@chakra-ui/react";
 import type { ThemePreference } from "@pstdio/ui";
-import type { WorkbenchCore } from "../../model/index";
-import {
-  useWorkbenchThemePreferences,
-  Workbench,
-  WorkbenchThemeProvider,
-} from "../../public/react";
 import type { ReactNode } from "react";
+import type { WorkbenchCore } from "../../model/index";
+import { useWorkbenchThemePreferences, Workbench, WorkbenchThemeProvider } from "../../public/react";
 
 export interface WorkbenchStoryProps {
   initialThemePreference?: ThemePreference;

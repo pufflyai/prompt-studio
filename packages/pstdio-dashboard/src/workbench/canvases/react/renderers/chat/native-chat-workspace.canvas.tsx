@@ -1,7 +1,7 @@
 import { Button, Stack } from "@chakra-ui/react";
 import type { ChatRendererSnapshot } from "@pstdio/sdk/extensions";
-import { NativeChatWorkspace } from "../../../../renderers/chat/native-chat-workspace";
 import { useState } from "react";
+import { NativeChatWorkspace } from "../../../../renderers/chat/native-chat-workspace";
 
 export default { title: "Renderers/Native chat workspace" };
 

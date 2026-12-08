@@ -1,8 +1,8 @@
 import { Box } from "@chakra-ui/react";
+import { useState } from "react";
 import { createArrangementWorkbench } from "../../../shell/region/panel-arrangement-workbench";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../shell/workbench/workbench";
-import { useState } from "react";
 
 export default { title: "Product/Workbench/Main navigation", fullscreen: true };
 const Preview = (props: { bottom?: boolean; dark?: boolean }) => {

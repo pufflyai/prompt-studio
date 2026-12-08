@@ -1,8 +1,8 @@
 import { Button, HStack, Stack, Tabs, Text } from "@chakra-ui/react";
 import { ListRow } from "@pstdio/ui";
 import { FileText, LoaderCircle, MessageCircle, Ticket } from "lucide-react";
-import { ResourceActivityDot as ActivityDot } from "../../../shell/resource-changes/activity-dot";
 import { useState } from "react";
+import { ResourceActivityDot as ActivityDot } from "../../../shell/resource-changes/activity-dot";
 
 export default { title: "Resources/Changed since last seen" };
 

@@ -1,5 +1,6 @@
 import { Box, Button, Code, HStack, Stack, Text } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
+import { useState } from "react";
 import {
   createWorkbench,
   type ResourceRef,
@@ -7,7 +8,6 @@ import {
   type WorkbenchPanelRegion,
 } from "../../../public/index";
 import { Workbench, WorkbenchThemeProvider } from "../../../public/react";
-import { useState } from "react";
 
 const documentPlacementId = "guide.document";
 const inspectorPlacementId = "guide.branch-inspector";

@@ -4,10 +4,10 @@ import {
   type GuestHost,
   type WebviewEditingChange,
 } from "@pstdio/sdk/extensions";
-import { createWorkbenchWebviewHostCapabilities } from "../../../extension-host/bridge/webview-host-capabilities";
-import { createWorkbench } from "../../../model/index";
 import { createHostCapabilityGate } from "pstdio-extensions/bridge/contract";
 import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
+import { createWorkbenchWebviewHostCapabilities } from "../../../extension-host/bridge/webview-host-capabilities";
+import { createWorkbench } from "../../../model/index";
 
 const initialDocument = { title: "Original title", position: { x: 0, y: 0 } };
 export type EditingDocument = typeof initialDocument;

@@ -1,10 +1,6 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import {
-  createWorkbench,
-  resourceContextMenuPath,
-  workbenchTopHeaderTrailingMenuPath,
-} from "../../../model/index";
+import { createWorkbench, resourceContextMenuPath, workbenchTopHeaderTrailingMenuPath } from "../../../model/index";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { WorkbenchStory } from "../../examples/workbench-story";
 

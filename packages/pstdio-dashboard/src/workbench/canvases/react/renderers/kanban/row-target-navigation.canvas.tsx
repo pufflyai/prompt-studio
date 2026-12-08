@@ -1,9 +1,9 @@
 import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { renderBadgeListDisplay } from "@pstdio/ui/kanban-renderer";
+import { useState } from "react";
 import { collectionBadgeTarget } from "../../../../extension-host/contributions/collection-badge-navigation";
 import { createWorkbench } from "../../../../model/index";
-import { useState } from "react";
 import { WorkbenchStory } from "../../../examples/workbench-story";
 
 const RowTargetNavigation = (props: { panel?: boolean }) => {

@@ -1,7 +1,7 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import { usePageParams } from "../../../renderers/use-page-params";
-import { useState } from "react";
 
 const IndependentViewerQuery = () => {
   const [{ workbench, placement }] = useState(() => {

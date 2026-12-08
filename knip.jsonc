@@ -131,7 +131,7 @@
       ],
       "project": ["playwright*.config.ts", "src/**/*.ts"],
       "ignore": ["playwright-report/**", "test-results/**"],
-      "ignoreDependencies": ["@pstdio/ui", "@pstdio/workbench", "pstdio-dashboard"]
+      "ignoreDependencies": ["@pstdio/ui", "pstdio-dashboard"]
     },
     "packages/e2e": {
       "entry": [
@@ -254,6 +254,8 @@
     },
     "packages/pstdio-dashboard": {
       "entry": [
+        "scripts/build-workbench-browser-fixtures.ts",
+        "scripts/workbench-browser-fixtures.tsx",
         "src/workbench/canvases/.canvas/**/*.{ts,tsx}",
         "src/workbench/canvases/react/settings/settings-lifetime*.fixture.{ts,tsx}",
         "src/workbench/**/*.typecheck.ts",

@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const source = "packages/pstdio-dashboard/src/workbench/canvases/react/region/session-navigation.canvas.tsx#Interactive";
+const source =
+  "packages/pstdio-dashboard/src/workbench/canvases/react/region/session-navigation.canvas.tsx#Interactive";
 // Critical: empty navigation and single-view pages must remain usable drag destinations.
 test("a header entry moves into an empty body and opens a side tab by dragging", async ({ page }) => {
   const preview = await openCanvasPreview(page, source);

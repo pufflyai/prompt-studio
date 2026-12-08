@@ -1,5 +1,7 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import { useEffect, useState } from "react";
 import { getBridgeWebviewHostEventPublisher } from "../../../extension-host/bridge/bridge-webview-renderer";
 import { createWorkbench } from "../../../model/index";
 import {
@@ -8,8 +10,6 @@ import {
 } from "../../../shell/settings/settings-module";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../shell/workbench/workbench";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
-import { useEffect, useState } from "react";
 
 interface EventControlProps {
   title: string;

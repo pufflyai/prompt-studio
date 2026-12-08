@@ -1,6 +1,7 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ResourceActionMenu, WindowTitleBar } from "@pstdio/ui";
+import { useId, useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import { RegionTabMenu } from "../../../shell/region/region-tab-menu";
 import { WorkbenchTabWindowContext } from "../../../shell/region/tab-window-context";
@@ -8,7 +9,6 @@ import { useTabContextMenu } from "../../../shell/region/use-tab-context-menu";
 import { useWorkbenchStore } from "../../../shell/shared/use-workbench-store";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../shell/workbench/workbench";
-import { useId, useState } from "react";
 
 const StaticTabActions = ({ desktop = false, standalone = false }: { desktop?: boolean; standalone?: boolean }) => {
   const triggerId = useId();

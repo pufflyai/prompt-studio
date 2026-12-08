@@ -1,9 +1,9 @@
 import { Box, Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Activity, useState } from "react";
 import { createArrangementWorkbench } from "../../../shell/region/panel-arrangement-workbench";
 import { createWorkbenchTerminalModule } from "../../../shell/terminal/terminal-module";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
-import { Activity, useState } from "react";
 import { WorkbenchStory } from "../../examples/workbench-story";
 
 const meta = {

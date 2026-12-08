@@ -1,16 +1,12 @@
 import { Box, Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { Header } from "@pstdio/ui";
+import { useState } from "react";
 import { toActionBarSnapshot } from "../../../extension-host/contributions/action-bar-snapshot";
 import { openOwnedViewMenu } from "../../../model/controllers/panel-menus/open-view-menu";
 import { createWorkbench, type WorkbenchPanelRenderInput } from "../../../model/index";
-import {
-  Workbench,
-  WorkbenchPanelToggles,
-  WorkbenchThemeProvider,
-} from "../../../public/react";
+import { Workbench, WorkbenchPanelToggles, WorkbenchThemeProvider } from "../../../public/react";
 import { WorkbenchActionBar } from "../../../shell/action-bar/action-bar";
-import { useState } from "react";
 
 const tool = { kind: "page", extensionId: "preview", id: "tool" } as const;
 const collection = { kind: "page", extensionId: "preview", id: "collection" } as const;

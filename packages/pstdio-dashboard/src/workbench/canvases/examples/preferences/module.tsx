@@ -1,5 +1,6 @@
 import { Badge, Box, Button, Code, Grid, HStack, Stack, Text } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
+import { useState } from "react";
 import type {
   PreferencePropertySchema,
   PreferenceSchemaContribution,
@@ -9,7 +10,6 @@ import type {
   WorkbenchPanelRenderInput,
 } from "../../../public/index";
 import { useWorkbenchStore, WorkbenchIcon } from "../../../public/react";
-import { useState } from "react";
 
 const preferencesWidgetId = "preferences.schemas";
 const densityPreferenceName = "preferences.example.editorDensity";

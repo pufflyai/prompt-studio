@@ -1,10 +1,10 @@
 import { Box, Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { type ComponentProps, useEffect, useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import { useWorkbenchStore } from "../../../shell/shared/use-workbench-store";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { WorkbenchStatusBar } from "../../../shell/workbench/workbench-panels";
-import { type ComponentProps, useEffect, useState } from "react";
 
 const workbench = createWorkbench();
 const registerItem = (input: { id: string; label: string; order: number; slot: "leading" | "trailing" }) => {

@@ -1,10 +1,10 @@
 import { Box } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { createMemoryActivity } from "@pstdio/sdk/testing";
+import { useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import type { ResourceActivityBinding } from "../../../model/registries/resources/resource-activity";
 import { WorkbenchResourceActivity } from "../../../shell/resource-activity/resource-activity";
-import { useState } from "react";
 
 const resource: ResourceRef = { projectId: "canvas", extensionId: "canvas.tickets", type: "ticket", id: "PS-1" };
 const localUser = { type: "user" as const, id: "device:canvas-mac", name: "Sam Rivera" };

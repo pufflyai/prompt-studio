@@ -1,13 +1,13 @@
 import { Box, Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { AlertMessage } from "@pstdio/ui";
+import { useState } from "react";
 import { toActionBarSnapshot } from "../../../extension-host/contributions/action-bar-snapshot";
 import { createWorkbench } from "../../../model/index";
 import { WorkbenchActionBar } from "../../../shell/action-bar/action-bar";
 import { ActionBarMenuButton } from "../../../shell/action-bar/action-bar-menu";
 import { useWorkbenchStore } from "../../../shell/shared/use-workbench-store";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
-import { useState } from "react";
 
 export default {
   title: "Product/Workbench/Views/Action bar",

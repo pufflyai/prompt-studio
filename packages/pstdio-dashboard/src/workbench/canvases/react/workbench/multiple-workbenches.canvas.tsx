@@ -12,16 +12,12 @@ import {
 } from "@pstdio/ui";
 import { ColorInput } from "@pstdio/ui/param-editor";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
-import {
-  createWorkbench,
-  createWorkbenchStore,
-  type WorkbenchCore,
-} from "../../../model/index";
+import { useEffect, useState } from "react";
+import { createWorkbench, createWorkbenchStore, type WorkbenchCore } from "../../../model/index";
 import { createLocalStorageWorkbenchPersistence } from "../../../public/storage";
 import { useWorkbenchStore } from "../../../shell/shared/use-workbench-store";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../shell/workbench/workbench";
-import { useEffect, useState } from "react";
 
 const Editor = (props: {
   name: string;

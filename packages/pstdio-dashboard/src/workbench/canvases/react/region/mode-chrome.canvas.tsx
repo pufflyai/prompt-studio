@@ -1,9 +1,9 @@
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import { ModeChromeView } from "../../../shell/region/mode-chrome";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
-import { useState } from "react";
 
 const Counter = (props: { title: string }) => {
   const { title } = props;

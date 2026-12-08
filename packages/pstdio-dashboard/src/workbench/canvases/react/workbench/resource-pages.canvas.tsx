@@ -1,8 +1,8 @@
 import { Box, Button, Flex, HStack } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
 import { createResourcePagesWorkbench } from "../../../shell/workbench/resource-pages.fixture";
 import { Workbench } from "../../../shell/workbench/workbench";
-import { useState } from "react";
 
 export default {
   title: "Product/Workbench/Panels/Movable resource pages",

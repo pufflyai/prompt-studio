@@ -1,7 +1,4 @@
-import {
-  headerTrailingMenuPath,
-  type WorkbenchModuleContribution,
-} from "../../../model/index";
+import { headerTrailingMenuPath, type WorkbenchModuleContribution } from "../../../model/index";
 
 const emptyMainViewId = "hello-world.empty-main";
 const welcomeWidgetId = "hello-world.welcome";

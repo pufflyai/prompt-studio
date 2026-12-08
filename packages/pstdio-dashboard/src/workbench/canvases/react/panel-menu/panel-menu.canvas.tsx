@@ -1,8 +1,8 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import { Workbench, WorkbenchThemeProvider } from "../../../public/react";
-import { useState } from "react";
 
 interface MenuWorkbenchOptions {
   closed?: readonly ("left" | "right")[];

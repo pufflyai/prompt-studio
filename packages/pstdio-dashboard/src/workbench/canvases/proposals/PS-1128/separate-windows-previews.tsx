@@ -1,15 +1,10 @@
 import { Box, Flex, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
-import {
-  createWorkbench,
-  type ResourceRef,
-  type WorkbenchCore,
-  type WorkbenchRegion,
-} from "../../../model/index";
+import { useEffect, useId, useRef, useState } from "react";
+import { createWorkbench, type ResourceRef, type WorkbenchCore, type WorkbenchRegion } from "../../../model/index";
 import { useTabContextMenu } from "../../../shell/region/use-tab-context-menu";
 import { WorkbenchIcon } from "../../../shell/shared/icon";
 import { Workbench } from "../../../shell/workbench/workbench";
-import { useEffect, useId, useRef, useState } from "react";
 import { RegionTabMenu } from "./region-tab-menu";
 
 // PS-1128: each window is a full workbench for the same project. Moving a tab closes it in

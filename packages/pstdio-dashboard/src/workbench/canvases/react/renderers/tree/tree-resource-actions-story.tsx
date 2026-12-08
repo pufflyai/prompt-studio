@@ -1,12 +1,12 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
+import { useState } from "react";
 import {
   createWorkbench,
   type ResourceRef,
   resourceContextMenuPath,
   type TreeViewSection,
 } from "../../../../model/index";
-import { useState } from "react";
 import { WorkbenchStory } from "../../../examples/workbench-story";
 
 export const createTreeResourceActionsWorkbench = (region: "sidenav" | "main") => {

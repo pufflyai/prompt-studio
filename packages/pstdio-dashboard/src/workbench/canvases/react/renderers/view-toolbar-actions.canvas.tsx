@@ -1,10 +1,10 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import type { ViewToolbarAction } from "../../../model/registries/renderers/view-toolbar-action";
 import { ViewToolbarActions } from "../../../renderers/view-toolbar-actions";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
-import { useState } from "react";
 
 const actions: ViewToolbarAction[] = [
   { id: "run", label: "Run experiment", presentation: "primary" },

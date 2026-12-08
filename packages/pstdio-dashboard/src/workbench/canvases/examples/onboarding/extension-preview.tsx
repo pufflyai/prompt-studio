@@ -2,10 +2,7 @@ import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { ExtensionDefinition, RendererCallback, ViewBody } from "@pstdio/sdk/extensions";
 import { normalizeKanbanViewDefaults, normalizeResourceListViewDefaults } from "pstdio-api-contracts";
 import { createWorkbench } from "../../../model/index";
-import {
-  emptyWorkbenchExtensionMetadata,
-  registerWorkbenchExtensionContributions,
-} from "../../../public/extensions";
+import { emptyWorkbenchExtensionMetadata, registerWorkbenchExtensionContributions } from "../../../public/extensions";
 import { previewNavigationTarget, previewPage } from "./extension-preview-composition";
 import { registerPreviewNavigation } from "./extension-preview-navigation";
 

@@ -1,5 +1,6 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useEffect, useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import {
   createWorkbenchSettingsModule,
@@ -7,7 +8,6 @@ import {
 } from "../../../shell/settings/settings-module";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../shell/workbench/workbench";
-import { useEffect, useState } from "react";
 
 const registerFixture = (workbench: ReturnType<typeof createWorkbench>) => {
   const collections = { skills: Promise.withResolvers<string[]>(), templates: Promise.withResolvers<string[]>() };

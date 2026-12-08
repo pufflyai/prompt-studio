@@ -1,10 +1,6 @@
 import { Box, Button, HStack, Stack } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type {
-  WorkbenchModuleContribution,
-  WorkbenchPanelRenderInput,
-  WorkbenchRegion,
-} from "../../../model/index";
+import type { WorkbenchModuleContribution, WorkbenchPanelRenderInput, WorkbenchRegion } from "../../../model/index";
 import type { WorkbenchOverlayWidgetConfig } from "../../../public/react";
 import { RegionMapPlaceholder } from "./components/region-map-placeholder";
 import {

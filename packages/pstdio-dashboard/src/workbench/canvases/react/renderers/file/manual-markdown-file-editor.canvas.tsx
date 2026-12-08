@@ -1,9 +1,9 @@
 import { Box, Button, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
 import { createWorkbench, getWorkbenchRenderers } from "../../../../model/index";
 import { WorkbenchFileRendererView } from "../../../../renderers/file/file-renderer-view";
 import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-provider";
-import { useState } from "react";
 
 const ManualMarkdownFile = () => {
   const [saved, setSaved] = useState({ count: 0, content: "" });

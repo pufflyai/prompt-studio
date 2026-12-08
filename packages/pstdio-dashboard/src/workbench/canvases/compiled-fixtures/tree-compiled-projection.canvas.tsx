@@ -1,9 +1,8 @@
 import { Button, HStack, Stack } from "@chakra-ui/react";
-import { createWorkbench, type TreeViewSection } from "pstdio-dashboard/workbench-source/public/index.ts";
-import { WorkbenchThemeProvider, WorkbenchTreeView } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { type ComponentType, useEffect, useState } from "react";
+import { createWorkbench, type TreeViewSection } from "../../public/index.ts";
+import { WorkbenchThemeProvider, WorkbenchTreeView } from "../../public/react.ts";
 
-// Import the public build so this preview exercises the production React compiler.
 const createHistory = () => {
   const workbench = createWorkbench();
   const root = Promise.withResolvers<TreeViewSection[]>();
@@ -66,7 +65,7 @@ const History = () => {
 const meta = {
   title: "Product/Workbench/Navigation/Tree/Compiled history updates",
   component: History,
-  description: "Accepted roots, continuation pages and refreshed rows through the public production build.",
+  description: "Accepted roots, continuation pages and refreshed rows through the dashboard Workbench renderer.",
   decorators: [
     (Story: ComponentType) => (
       <WorkbenchThemeProvider>

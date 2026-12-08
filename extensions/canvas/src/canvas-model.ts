@@ -55,10 +55,11 @@ const canvasRevision = (manifest: CanvasBuildManifest, id: string) => {
   return fingerprint([...new Set(files)].sort().join("\n"));
 };
 
-export const canvasIdentity = (canvas: CanvasEntry) => canvas.previousId ?? canvas.id;
+export const canvasIdentity = (canvas: CanvasEntry) =>
+  "previousId" in canvas && typeof canvas.previousId === "string" ? canvas.previousId : canvas.id;
 
 export const findCanvasEntry = (manifest: CanvasBuildManifest, id: string | undefined) =>
-  id === undefined ? undefined : manifest.canvases.find((canvas) => canvas.id === id || canvas.previousId === id);
+  id === undefined ? undefined : manifest.canvases.find((canvas) => canvas.id === id || canvasIdentity(canvas) === id);
 
 export const toCanvas = (manifest: CanvasBuildManifest, entry: CanvasEntry): CanvasDefinition => {
   const revision = entry.error ? "" : canvasRevision(manifest, entry.id);

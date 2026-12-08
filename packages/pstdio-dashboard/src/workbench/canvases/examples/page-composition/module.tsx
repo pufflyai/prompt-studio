@@ -1,12 +1,8 @@
 import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
-import {
-  createWorkbench,
-  type WorkbenchCore,
-  type WorkbenchPanelRenderInput,
-} from "../../../public/index";
-import { Workbench, WorkbenchThemeProvider } from "../../../public/react";
 import { useState } from "react";
+import { createWorkbench, type WorkbenchCore, type WorkbenchPanelRenderInput } from "../../../public/index";
+import { Workbench, WorkbenchThemeProvider } from "../../../public/react";
 
 const sessionPage: PageRef = { extensionId: "pstdio.preview", kind: "page", id: "session" };
 const labPage: PageRef = { extensionId: "pstdio.preview", kind: "page", id: "lab" };

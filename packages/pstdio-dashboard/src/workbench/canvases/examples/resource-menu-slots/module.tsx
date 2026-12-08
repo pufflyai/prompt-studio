@@ -1,9 +1,6 @@
 import { Badge, Box, HStack, Stack, Text } from "@chakra-ui/react";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import {
-  buildWorkbenchExtensionMenuRegistrations,
-  emptyWorkbenchExtensionMetadata,
-} from "../../../public/extensions";
+import { buildWorkbenchExtensionMenuRegistrations, emptyWorkbenchExtensionMetadata } from "../../../public/extensions";
 
 const resourceKinds = [
   { id: "note", label: "Note", slotId: "note.headerPrimary" },

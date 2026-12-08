@@ -16,7 +16,7 @@ export const canvasResources = defineCommandPaletteResource({
       items: canvases
         .filter((canvas) => {
           const frames = canvas.frames.map((frame) => `${frame.name} ${frame.exportName}`).join(" ");
-          const text = `${canvas.title} ${canvas.id} ${canvas.previousId ?? ""} ${frames}`.toLowerCase();
+          const text = `${canvas.title} ${canvas.id} ${canvasIdentity(canvas)} ${frames}`.toLowerCase();
           return words.every((word) => text.includes(word));
         })
         .slice(0, input.limit)

@@ -92,7 +92,7 @@ The host delivers only events matching the view's project. Projectless events re
 
 Development and installed consumers both load built SDK entries. Repository development builds this package before starting the source CLI. Builds stage release files under `.publish` through the shared release script. Package verification installs those same staged artifacts into a temporary directory outside the monorepo and checks every entry point.
 
-Host authors should use the [workbench guide](https://github.com/pufflyai/prompt-studio/blob/main/documentation/references/workbench/0001-overview.md). Extension authors should use this SDK and public UI packages.
+Host authors should use the [workbench guide](https://github.com/pufflyai/prompt-studio/blob/main/packages/pstdio-workbench/README.md). Extension authors should use this SDK and public UI packages.
 
 ## Workspace contracts
 

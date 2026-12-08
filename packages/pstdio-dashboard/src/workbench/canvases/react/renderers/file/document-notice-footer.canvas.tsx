@@ -1,9 +1,9 @@
 import { Box, Button, Flex, Stack } from "@chakra-ui/react";
+import { useRef, useState } from "react";
 import { createWorkbenchPresence } from "../../../../model/presence/workbench-presence";
 import { FileRendererContentView } from "../../../../renderers/file/file-renderer-content";
 import { FileRendererErrorNotice } from "../../../../renderers/file/file-renderer-error-notice";
 import { PublicMarkdownFileEditor } from "../../../../renderers/file/public-markdown-file-editor";
-import { useRef, useState } from "react";
 
 const content = `# Project notes\n\n${Array.from({ length: 30 }, (_, index) => `Paragraph ${index + 1}. Keep the editor steady while a notice appears.`).join("\n\n")}\n\nLast paragraph.`;
 

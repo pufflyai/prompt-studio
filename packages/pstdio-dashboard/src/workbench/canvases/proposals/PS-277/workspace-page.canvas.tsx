@@ -1,8 +1,8 @@
 import { Box, Flex, HStack, IconButton, Input, Stack, Tabs, Text, Textarea } from "@chakra-ui/react";
 import type { CanvasMeta } from "@pstdio/canvas";
 import { Breadcrumb, Header, ScopedPopover as Popover, Portal, Tooltip, TreeList } from "@pstdio/ui";
-import { WorkbenchIcon } from "../../../shell/shared/icon";
 import { useRef, useState } from "react";
+import { WorkbenchIcon } from "../../../shell/shared/icon";
 
 const paths = ["README.md", "src/index.ts", "src/app.tsx", "package.json"];
 const initialCode = "export const ready = true;\n";

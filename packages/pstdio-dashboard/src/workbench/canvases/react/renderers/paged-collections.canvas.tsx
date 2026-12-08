@@ -1,10 +1,10 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import type { CollectionPageRequest } from "@pstdio/sdk/extensions";
+import { useState } from "react";
 import { createWorkbench, type DataTableRendererQueryContext } from "../../../model/index";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../shell/workbench/workbench";
-import { useState } from "react";
 
 const sortDirection = (input: DataTableRendererQueryContext) => (input.sorts[0]?.direction === "desc" ? -1 : 1);
 const pageOffset = (page: CollectionPageRequest) => (page.cursor === undefined ? page.offset : Number(page.cursor));

@@ -5,6 +5,9 @@ const PROJECT_AFTER_API_MS = 5 * 60_000;
 const REJECTED_TOKEN_LIMIT = 30;
 const DOCKER_FAILURE_LIMIT = 5;
 
+export const isLinkedProject = (config: unknown, projectId: string) =>
+  typeof config === "object" && config !== null && "project_id" in config && config.project_id === projectId;
+
 type ProjectAnswer = { project?: { id: string; name: string }; status?: number };
 
 /** One request for the demo project; a container that is still booting answers nothing. */
@@ -33,6 +36,7 @@ export const waitForSeededProject = async (
   apiPort: number,
   token: () => string | undefined,
   monitor: { isContainerRunning: () => boolean; readContainerLogs: () => string },
+  projectLinked?: (id: string) => boolean,
 ) => {
   const started = Date.now();
   let lastNotice = started;
@@ -52,14 +56,17 @@ export const waitForSeededProject = async (
   };
   while (running()) {
     const { project, status } = await askForProject(apiPort, token());
-    if (project) return project;
+    // A project is listed before its linked workspace has been initialized. The watcher needs the link.
+    if (project && (!projectLinked || (project.name === SEEDED_PROJECT_NAME && projectLinked(project.id)))) {
+      return project;
+    }
     rejected = status === 401 || status === 403 ? rejected + 1 : 0;
     if (rejected >= REJECTED_TOKEN_LIMIT)
       throw new Error(`The isolated API keeps rejecting its token (HTTP ${status}).`);
     if (status === 200) answeredAt ??= Date.now();
     if (answeredAt !== undefined && Date.now() - answeredAt > PROJECT_AFTER_API_MS)
       throw new Error(
-        `The isolated API answered, but no project appeared within ${PROJECT_AFTER_API_MS / 60_000} minutes.\n${monitor.readContainerLogs()}`,
+        `The isolated API answered, but the seeded project was not ready within ${PROJECT_AFTER_API_MS / 60_000} minutes.\n${monitor.readContainerLogs()}`,
       );
     if (Date.now() - lastNotice >= STILL_WAITING_EVERY_MS) {
       lastNotice = Date.now();

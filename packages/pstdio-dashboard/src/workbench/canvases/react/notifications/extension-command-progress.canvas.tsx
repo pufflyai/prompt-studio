@@ -1,7 +1,7 @@
 import { Button, HStack, Stack } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
-import { OperationProgressIndicator } from "../../../shell/notifications/operation-recovery";
 import { useState } from "react";
+import { OperationProgressIndicator } from "../../../shell/notifications/operation-recovery";
 
 export default { title: "Workbench/Feedback/Extension command progress" };
 

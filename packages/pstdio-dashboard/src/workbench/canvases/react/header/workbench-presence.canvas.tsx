@@ -1,9 +1,9 @@
 import { Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useEffect, useRef, useState } from "react";
 import { createWorkbench, type Disposable } from "../../../model/index";
 import { WorkbenchNavChrome } from "../../../shell/header/workbench-nav-chrome";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
-import { useEffect, useRef, useState } from "react";
 
 const OpenTabPresence = () => {
   const first = useRef<Disposable | undefined>(undefined);

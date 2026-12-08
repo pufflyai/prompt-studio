@@ -1,11 +1,11 @@
 import { Box, Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
 import { createWorkbench, getWorkbenchRenderers } from "../../../model/index";
 import { WorkbenchControlsView } from "../../../renderers/controls/controls-view";
 import { WorkbenchFileRendererView } from "../../../renderers/file/file-renderer-view";
 import { WorkbenchKanbanView } from "../../../renderers/kanban/kanban-view";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
-import { useState } from "react";
 
 const ControlsRebinding = () => {
   const [fixture] = useState(() => {

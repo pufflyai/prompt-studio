@@ -1,10 +1,6 @@
 import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { PageRef } from "@pstdio/sdk/extensions";
-import {
-  createWorkbench,
-  type WorkbenchCore,
-  type WorkbenchPanelRenderInput,
-} from "../../../../public/index";
+import { createWorkbench, type WorkbenchCore, type WorkbenchPanelRenderInput } from "../../../../public/index";
 
 const pageRef = (id: string): PageRef => ({ extensionId: "host", kind: "page", id });
 const overviewPage = pageRef("overview");

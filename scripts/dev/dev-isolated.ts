@@ -11,7 +11,7 @@ import { join, posix, resolve } from "node:path";
 import { readRuntimeToken, waitForRuntimeDescriptor } from "./desktop-runtime-startup";
 import { resolveExtensionPreview, watchExtensionPreview } from "./isolated-extension-preview";
 import { resolveCredentialMounts, writeCredentialComposeFile, writeExtraCaContext } from "./isolated-host-files";
-import { waitForSeededProject } from "./isolated-project-startup";
+import { isLinkedProject, waitForSeededProject } from "./isolated-project-startup";
 import { resolveIsolatedUser } from "./isolated-user";
 import { seedLargeProject } from "./seed-large-project";
 import { resolveWorkingTreeDefaultExtensions } from "./working-tree-extensions";
@@ -235,6 +235,19 @@ const createComposeServiceMonitor = (
     encoding: "utf8" as const,
   };
   return {
+    isProjectLinked: (projectId: string) => {
+      const result = spawnSync(
+        "docker",
+        [...args, "exec", "-T", SERVICE, "cat", "/workspace/project/.pstdio/config.json"],
+        options,
+      );
+      if (result.status !== 0) return false;
+      try {
+        return isLinkedProject(JSON.parse(result.stdout), projectId);
+      } catch {
+        return false;
+      }
+    },
     isContainerRunning: () => {
       const result = spawnSync("docker", [...args, "ps", "--status", "running", "--quiet", SERVICE], options);
       if (result.status !== 0) throw new Error(`docker compose ps failed: ${result.stderr.trim()}`);
@@ -316,6 +329,7 @@ const main = async () => {
     apiPort,
     () => (token = desktopMode ? (readRuntimeToken(pstdioHome) ?? token) : apiToken),
     monitor,
+    preview ? monitor.isProjectLinked : undefined,
   );
   const dashboardUrl = resolveIsolatedDashboardUrl(port);
   writeFileSync(

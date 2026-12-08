@@ -1,10 +1,6 @@
 import { Box, Button, Stack, Text } from "@chakra-ui/react";
 import { createScriptedTerminalBridge } from "@pstdio/ui/terminal";
-import {
-  createWorkbench,
-  type WorkbenchCoreContributionContext,
-  type WorkbenchLayout,
-} from "../../model/index";
+import { createWorkbench, type WorkbenchCoreContributionContext, type WorkbenchLayout } from "../../model/index";
 import {
   createWorkbenchTerminalModule,
   openWorkbenchTerminal,

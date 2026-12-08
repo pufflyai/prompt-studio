@@ -1,8 +1,5 @@
 import type { WorkbenchModuleContribution } from "../../../model/index";
-import {
-  createWorkbenchSettingsModule,
-  WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
-} from "../../../public/react";
+import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "../../../public/react";
 import { CustomSettingsPanel } from "./components/custom-settings-panel";
 import { SettingsLauncher } from "./components/settings-launcher";
 import { SnippetEditor } from "./components/snippet-editor";

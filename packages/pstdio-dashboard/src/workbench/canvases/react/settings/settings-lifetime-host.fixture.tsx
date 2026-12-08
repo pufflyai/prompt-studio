@@ -1,14 +1,14 @@
-import { createWorkbench } from "../../../public/index";
+import type { PerformanceDiagnosticsAdapter } from "pstdio-api-contracts/performance-diagnostics";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
 import { getBridgeWebviewHostEventPublisher, renderBridgeWebviewFrame } from "../../../public/extensions";
+import { createWorkbench } from "../../../public/index";
 import {
   createWorkbenchSettingsModule,
   WORKBENCH_SETTINGS_OPEN_COMMAND_ID,
   Workbench,
   WorkbenchThemeProvider,
 } from "../../../public/react";
-import type { PerformanceDiagnosticsAdapter } from "pstdio-api-contracts/performance-diagnostics";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
 
 const workbench = createWorkbench();
 const stats = { retained: 0, released: 0, subscriptions: 0 };

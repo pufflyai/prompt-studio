@@ -1,10 +1,10 @@
 import { Box, Button, Flex, HStack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
 import { createWorkbench, type WorkbenchCore } from "../../../model/index";
 import { useWorkbenchStore } from "../../../shell/shared/use-workbench-store";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { Workbench } from "../../../shell/workbench/workbench";
-import { useState } from "react";
 
 const projects = [
   { id: "project-a", name: "Project A" },

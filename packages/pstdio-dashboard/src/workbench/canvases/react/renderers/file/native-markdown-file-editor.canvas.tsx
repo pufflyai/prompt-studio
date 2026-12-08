@@ -1,5 +1,7 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { StrictMode } from "react";
+import * as Y from "yjs";
 import type {
   NativeDocumentSession,
   NativeDocumentSessionSnapshot,
@@ -7,8 +9,6 @@ import type {
 import { createWorkbenchPresence } from "../../../../model/presence/workbench-presence";
 import { NativeMarkdownFileEditor } from "../../../../renderers/file/native-markdown-file-editor";
 import { WorkbenchThemeProvider } from "../../../../shell/theme/workbench-theme-provider";
-import { StrictMode } from "react";
-import * as Y from "yjs";
 
 const createStorySession = (offline = false): NativeDocumentSession => {
   const document = new Y.Doc();

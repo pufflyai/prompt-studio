@@ -1,9 +1,9 @@
 import { Box, Button, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import { WorkbenchBreadcrumbView } from "../../../shell/breadcrumb/breadcrumb-view";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
-import { useState } from "react";
 
 const DocumentBreadcrumb = () => {
   const [width, setWidth] = useState<"full" | "60" | "24" | "16">("full");

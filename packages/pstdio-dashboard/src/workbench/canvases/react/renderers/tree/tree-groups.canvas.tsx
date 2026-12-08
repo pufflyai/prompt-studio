@@ -1,8 +1,8 @@
 import { Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { HostStorageProvider } from "@pstdio/ui";
-import { createWorkbench } from "../../../../model/index";
 import { useState } from "react";
+import { createWorkbench } from "../../../../model/index";
 import { WorkbenchStory } from "../../../examples/workbench-story";
 
 const TreeGroups = (props: { counts?: boolean; chrome?: boolean }) => {

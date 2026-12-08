@@ -1,11 +1,11 @@
 import { Button, Input, Stack, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useId, useState } from "react";
 import { createWorkbench, resourceContextMenuPath } from "../../../model/index";
 import { PaletteParamsDialog } from "../../../shell/command-palette/palette-params-dialog";
 import { RegionTabMenu } from "../../../shell/region/region-tab-menu";
 import { useTabContextMenu } from "../../../shell/region/use-tab-context-menu";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
-import { useId, useState } from "react";
 
 const NoteTabActions = () => {
   const [result, setResult] = useState("No action run");

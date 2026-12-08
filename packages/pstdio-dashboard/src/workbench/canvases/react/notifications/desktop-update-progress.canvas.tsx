@@ -1,8 +1,8 @@
 import { Button, HStack, Stack } from "@chakra-ui/react";
+import { useState } from "react";
 import { createWorkbench } from "../../../model/index";
 import { WorkbenchThemeProvider } from "../../../shell/theme/workbench-theme-provider";
 import { WorkbenchStatusBar } from "../../../shell/workbench/workbench-panels";
-import { useState } from "react";
 
 export default { title: "Workbench/Feedback/Desktop update progress" };
 
