@@ -117,16 +117,22 @@ a broken release.
 ## Validate delivery
 
 ~~~bash
+bun run build -- --scope pstdio-dashboard --scope pstdio-api --include-dependencies
+bun run --cwd scripts build:host
 bun run --cwd services/psx test:integration
-PSTDIO_PSX_REAL_SERVICE=1 bun run --cwd packages/e2e test:packaged:cli src/packaged/packaged-independent-extensions-smoke.p2.test.ts src/packaged/packaged-prebuilt-extension-upgrade.p1.test.ts
-PSTDIO_PSX_REAL_SERVICE=1 bun run --cwd packages/e2e test:packaged:browser src/packaged/packaged-independent-extensions.p2.spec.ts
+E2E_PSX_REAL_SERVICE=1 bun run --cwd packages/e2e test:packaged:cli src/packaged/packaged-independent-extensions-smoke.p2.test.ts src/packaged/packaged-prebuilt-extension-upgrade.p1.test.ts
+./dist/pstdio extensions install-browser
+E2E_PSX_REAL_SERVICE=1 bun run --cwd packages/e2e test:packaged:browser src/packaged/packaged-independent-extensions.p2.spec.ts
 ~~~
 
 The packaged smoke packs a Notes fixture with the compiled CLI, installs it,
 publishes a newer version, upgrades it and runs its full-ID command. The host
 binary and version stay unchanged. Its portable HTTP fixture checks the host
-contract; PSTDIO_PSX_REAL_SERVICE=1 runs that scenario against the production
-PSX image with isolated PostgreSQL and S3.
+contract; E2E_PSX_REAL_SERVICE=1 runs that scenario against the production
+PSX image with isolated PostgreSQL and S3. The `E2E_` options survive the
+unit-test preload, which removes runtime `PSTDIO_` settings. Set
+`E2E_PSX_TEST_IMAGE` to reuse a verified service image; otherwise the fixture
+builds it from the checkout.
 
 Before stable hosts switch, seed the registry with Release Extensions from
 main and verify catalog coverage against the intended host checkout:
