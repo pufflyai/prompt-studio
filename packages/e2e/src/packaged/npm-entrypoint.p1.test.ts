@@ -61,8 +61,12 @@ describe("npm entrypoint (bin/pstdio.cjs via node)", () => {
         timeout: TEST_TIMEOUT,
       });
       const exitCode = await child.exited;
-      expect(exitCode, `Node entrypoint exited with ${child.signalCode ?? exitCode}\n${await stderr.text()}`).toBe(0);
-      expect((await stdout.text()).trim()).toMatch(/\d+\.\d+\.\d+/);
+      const output = await stdout.text();
+      expect(
+        exitCode,
+        `Node entrypoint exited with ${child.signalCode ?? exitCode}\n${output}\n${await stderr.text()}`,
+      ).toBe(0);
+      expect(output.trim()).toMatch(/\d+\.\d+\.\d+/);
     },
     PACKAGED_TEST_TIMEOUT,
   );
