@@ -67,15 +67,27 @@ const answer = defineCommand({
           .slice(-12)
           .map((row) => ({ author: row.author, body: row.body.slice(0, 1500) }))
       : [];
-    const body = await askHermes(ctx, {
-      conversation: `activity-${thread}`,
-      message: entry.body,
-      instructions: [
-        await projectSummary(ctx),
-        previous.length ? `Earlier messages in this thread: ${JSON.stringify(previous)}` : "",
-      ].join("\n"),
-      signal: ctx.signal,
-    });
+    let body: string;
+    try {
+      body = await askHermes(ctx, {
+        conversation: `activity-${thread}`,
+        message: entry.body,
+        instructions: [
+          await projectSummary(ctx),
+          previous.length ? `Earlier messages in this thread: ${JSON.stringify(previous)}` : "",
+        ].join("\n"),
+        signal: ctx.signal,
+      });
+    } catch (error) {
+      await ctx.activity.publish(resource, {
+        key: `answer-error:${entryId}:${ctx.invocationId}`,
+        kind: "comment",
+        replyToId: thread,
+        body: "Hermes could not answer. Check the selected Hermes connection in Project Settings → Supervisor, then try again.",
+      });
+      await ctx.events.emit(hermesChanged, {});
+      throw error;
+    }
     await ctx.activity.publish(resource, { key: `answer:${entryId}`, kind: "comment", replyToId: thread, body });
     await ctx.events.emit(hermesChanged, {});
   },

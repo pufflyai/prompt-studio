@@ -1,4 +1,4 @@
-import { access, chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type HermesProcessOptions, startHermesProcess } from "./process";
 import { hermesHome, readEnvFile } from "./profile";
@@ -234,7 +234,7 @@ export async function installMirrorHook(profile: string, home = hermesHome()) {
   );
   await writeFile(
     join(dir, "handler.py"),
-    `import json, os, time
+    `import json, os, time, uuid
 
 INBOX = ${JSON.stringify(inboxPath(profile, home))}
 
@@ -244,11 +244,16 @@ def handle(event_type, context):
     # (messaging platforms, scheduled jobs, pushed events) is mirrored to the project's Activity.
     if platform in ("", "api_server", "local", "cli"):
         return
-    os.makedirs(os.path.dirname(INBOX), exist_ok=True)
+    pending = INBOX + ".pending"
+    os.makedirs(pending, mode=0o700, exist_ok=True)
     record = {key: context.get(key) or "" for key in ("platform", "user_id", "chat_id", "thread_id", "chat_type", "session_id", "message", "response")}
     record["at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    with open(INBOX, "a", encoding="utf-8") as inbox:
-        inbox.write(json.dumps(record) + "\\n")
+    name = str(time.time_ns()) + "-" + uuid.uuid4().hex
+    temporary = os.path.join(pending, "." + name)
+    fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as inbox:
+        json.dump(record, inbox)
+    os.replace(temporary, os.path.join(pending, name + ".json"))
 `,
   );
 }
@@ -261,6 +266,7 @@ export const plainMessage = (text: string) =>
     .trim();
 
 export interface ChannelMessage {
+  id: string;
   platform: string;
   userId: string;
   userName: string;
@@ -273,17 +279,18 @@ export interface ChannelMessage {
   at: string;
 }
 
-/** Take every recorded exchange and empty the inbox. Lines are moved aside first so none are lost. */
-export async function drainChannelInbox(profile: string, home = hermesHome()): Promise<ChannelMessage[]> {
+/** Acknowledge each local exchange after Activity accepts it. Concurrent retries use the same event id. */
+export async function publishChannelInbox(
+  profile: string,
+  publish: (message: ChannelMessage) => Promise<void>,
+  home = hermesHome(),
+) {
   const path = inboxPath(profile, home);
-  const claimed = `${path}.${Date.now()}.draining`;
-  try {
-    await rename(path, claimed);
-  } catch {
-    return [];
-  }
-  const text = await readFile(claimed, "utf8").catch(() => "");
-  await rm(claimed, { force: true });
+  const directory = `${path}.pending`;
+  const files = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
   const env = await readEnvFile(envPath(profile, home));
   const botToken = env.get(SLACK_KEYS.botToken);
   const names = new Map<string, string>();
@@ -298,28 +305,32 @@ export async function drainChannelInbox(profile: string, home = hermesHome()): P
     }
     return names.get(userId)!;
   };
-  const messages: ChannelMessage[] = [];
-  for (const line of text.split("\n")) {
-    if (!line.trim()) continue;
-    try {
-      const record = JSON.parse(line) as Record<string, string>;
-      messages.push({
-        platform: record.platform ?? "",
-        userId: record.user_id ?? "",
-        userName: await nameOf(record.platform ?? "", record.user_id ?? ""),
-        chatId: record.chat_id ?? "",
-        ...(record.thread_id ? { threadId: record.thread_id } : {}),
-        ...(record.chat_type ? { chatType: record.chat_type } : {}),
-        hermesSessionId: record.session_id ?? "",
-        message: plainMessage(record.message ?? ""),
-        response: record.response ?? "",
-        at: record.at ?? new Date().toISOString(),
-      });
-    } catch {
-      // A torn line carries nothing usable.
-    }
+  let published = 0;
+  for (const name of files.filter((entry) => entry.endsWith(".json")).sort()) {
+    const pending = join(directory, name);
+    const text = await readFile(pending, "utf8").catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return undefined;
+      throw error;
+    });
+    if (text === undefined) continue;
+    const record = JSON.parse(text) as Record<string, string>;
+    await publish({
+      id: name.slice(0, -5),
+      platform: record.platform ?? "",
+      userId: record.user_id ?? "",
+      userName: await nameOf(record.platform ?? "", record.user_id ?? ""),
+      chatId: record.chat_id ?? "",
+      ...(record.thread_id ? { threadId: record.thread_id } : {}),
+      ...(record.chat_type ? { chatType: record.chat_type } : {}),
+      hermesSessionId: record.session_id ?? "",
+      message: plainMessage(record.message ?? ""),
+      response: record.response ?? "",
+      at: record.at ?? "",
+    });
+    await rm(pending, { force: true });
+    published++;
   }
-  return messages;
+  return published;
 }
 
 export const SLACK_APP_MANIFEST = `display_information:
@@ -349,6 +360,8 @@ settings:
   event_subscriptions:
     bot_events:
       - app_mention
+      - message.channels
+      - message.groups
       - message.im
   interactivity:
     is_enabled: true

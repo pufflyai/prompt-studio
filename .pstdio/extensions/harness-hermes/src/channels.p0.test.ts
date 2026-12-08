@@ -1,8 +1,10 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { profileHome, removeSlackChannel, saveSlackChannel, updateEnvFile } from "./channels";
+import { profileHome, publishChannelInbox, removeSlackChannel, saveSlackChannel, updateEnvFile } from "./channels";
+
+import { ensureProfile } from "./profile";
 
 const home = await mkdtemp(join(tmpdir(), "pstdio-supervisor-slack-"));
 const profile = "project-profile";
@@ -50,4 +52,47 @@ test("connects a Slack profile only after verifying credentials and preparing it
   );
   await removeSlackChannel(profile, home);
   expect((await readFile(envPath, "utf8")).trim().replace(/\n+/g, "\n")).toBe("API_SERVER_KEY=fixture");
+});
+
+test("retries an unacknowledged inbox exchange and distinguishes turns recorded in the same second", async () => {
+  const inbox = join(profileHome(profile, home), "pstdio", "channel-inbox.jsonl.pending");
+  await mkdir(inbox, { recursive: true });
+  const record = JSON.stringify({ platform: "slack", session_id: "session", at: "2026-12-08T10:00:00Z" });
+  await Bun.write(join(inbox, "turn-1.json"), record);
+  await Bun.write(join(inbox, "turn-2.json"), record);
+  const attempts: string[] = [];
+  await expect(
+    publishChannelInbox(
+      profile,
+      async ({ id }) => {
+        attempts.push(id);
+        if (id === "turn-2") throw new Error("Activity temporarily unavailable");
+      },
+      home,
+    ),
+  ).rejects.toThrow("Activity temporarily unavailable");
+  expect(
+    await publishChannelInbox(
+      profile,
+      async ({ id }) => {
+        attempts.push(id);
+      },
+      home,
+    ),
+  ).toBe(1);
+  expect(attempts).toEqual(["turn-1", "turn-2", "turn-2"]);
+  expect(await publishChannelInbox(profile, async () => {}, home)).toBe(0);
+});
+
+test("preparing a Slack project creates a profile without copying the operator's data", async () => {
+  const commands: string[][] = [];
+  await ensureProfile(
+    profile,
+    (args) => {
+      commands.push(args);
+      return { exited: Promise.resolve({ code: 0 }), diagnostics: () => "" };
+    },
+    home,
+  );
+  expect(commands).toEqual([["profile", "create", profile, "--no-alias"]]);
 });

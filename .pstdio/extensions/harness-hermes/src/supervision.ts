@@ -31,7 +31,7 @@ export async function saveSupervision(ctx: ExtensionContextBase, config: Config)
 
 const planner = commandRef.forExtension({ publisher: "pstdio", name: "planner" });
 export const nextTickets = planner<
-  { limit: number },
+  { limit: number; scan?: boolean },
   {
     enabled: boolean;
     tickets: Array<{ ticket: string; title: string; action: string }>;
@@ -41,7 +41,7 @@ export const nextTickets = planner<
 >("next-tickets");
 const dispatch = planner<
   { ticket: string; expectedAction: string; requireAutoBuildOff: boolean },
-  { decision: string }
+  { decision: string; reason?: string }
 >("dispatch");
 function samePolicy(previous: Config, current: Config) {
   return (
@@ -74,17 +74,12 @@ async function dispatchIfCurrent(
   ticket: string,
   expectedAction: string,
 ) {
-  const [current, board] = await Promise.all([
-    readSupervision(ctx),
-    ctx.commands.execute(nextTickets, { params: { limit: 20 } }),
-  ]);
-  if ((await projectTarget(ctx)) !== target || !samePolicy(config, current) || !board.ok || board.value.enabled)
-    return { paused: true } as const;
-  if (!board.value.tickets.some((row) => row.ticket === ticket && row.action === expectedAction))
-    return { paused: false } as const;
+  const current = await readSupervision(ctx);
+  if ((await projectTarget(ctx)) !== target || !samePolicy(config, current)) return { paused: true } as const;
   const result = await ctx.commands.execute(dispatch, {
     params: { ticket, expectedAction, requireAutoBuildOff: true },
   });
+  if (result.ok && result.value.reason === "auto-build-active") return { paused: true } as const;
   return {
     paused: false,
     outcome: `${ticket} ${result.ok ? result.value.decision : (result.reason ?? "failed")}`,
@@ -94,7 +89,7 @@ async function checkProject(ctx: CommandContext, reason = "Project check") {
   const target = await projectTarget(ctx);
   const config = await readSupervision(ctx);
   if (!config.enabled) return { state: "off" };
-  const next = await ctx.commands.execute(nextTickets, { params: { limit: 20 } });
+  const next = await ctx.commands.execute(nextTickets, { params: { limit: 20, scan: true } });
   if (!next.ok) throw new Error(next.reason ?? "Could not read the project's Planner.");
   if (next.value.enabled) return { state: "paused", reason: "Planner Auto Build is active" };
   const { capacity, tickets, waiting } = next.value;

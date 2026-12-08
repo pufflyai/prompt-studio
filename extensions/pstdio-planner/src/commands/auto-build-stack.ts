@@ -8,10 +8,15 @@ export async function resumeStackRepair(
   ctx: CommandContext,
   workspaceId: string,
   beforeDispatch: (head?: string) => Promise<void>,
+  requireMergedDependencies?: boolean,
 ) {
   const attempt = await readAttempt(ctx.storage, workspaceId);
-  const repair = attempt ? await readStackRepair(ctx, attempt, await readAutoBuildMode(ctx)) : null;
-  if (!attempt || !repair) return { decision: "wait" as const, reason: "ticket-not-ready" };
+  if (!attempt) return { decision: "wait" as const, reason: "ticket-not-ready" };
+  const policy = {
+    requireMergedDependencies: requireMergedDependencies ?? (await readAutoBuildMode(ctx)).requireMergedDependencies,
+  };
+  const repair = await readStackRepair(ctx, attempt, policy);
+  if (!repair) return { decision: "wait" as const, reason: "ticket-not-ready" };
   await beforeDispatch(repair.base.headSha);
   await ctx.sessions.followup({
     sessionId: attempt.implementationSessionId,

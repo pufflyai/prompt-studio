@@ -10,17 +10,14 @@ export const hermesProfile = (projectId?: string) =>
 export const hermesHome = (env: Record<string, string | undefined> = process.env) =>
   env.HERMES_HOME || join(env.HOME || homedir(), ".hermes");
 
-/**
- * Hermes refuses `-p <profile>` until the profile exists. Clone the user's active profile so the project
- * starts with their model, keys and logins (shared, not copied), then keeps its own memory and skills.
- */
+/** Start with an empty project profile so Slack users cannot inherit the operator's memories or skills. */
 export async function ensureProfile(
   profile: string,
   run: (args: string[]) => { exited: Promise<{ code: number | null }>; diagnostics(): string },
   home = hermesHome(),
 ) {
   if (existsSync(join(home, "profiles", profile))) return;
-  const created = run(["profile", "create", profile, "--clone", "--no-alias"]);
+  const created = run(["profile", "create", profile, "--no-alias"]);
   const { code } = await created.exited;
   if (code !== 0 && !existsSync(join(home, "profiles", profile)))
     throw new Error(`Could not create the Hermes profile ${profile}. ${created.diagnostics()}`);

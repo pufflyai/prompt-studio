@@ -1,5 +1,5 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { type ChannelMessage, drainChannelInbox } from "./channels";
+import { type ChannelMessage, publishChannelInbox } from "./channels";
 import { hermesResource } from "./page/resource";
 import { hermesProfile } from "./profile";
 
@@ -28,22 +28,21 @@ const headline = (message: ChannelMessage) => {
  * events) becomes an Activity entry with Hermes's answer in its thread.
  */
 export async function publishHermesExchanges(ctx: Ctx) {
-  const messages = await drainChannelInbox(hermesProfile(ctx.projectId));
   const resource = hermesResource(ctx);
-  for (const message of messages) {
-    if (!message.message.trim() && !message.response.trim()) continue;
+  const published = await publishChannelInbox(hermesProfile(ctx.projectId), async (message) => {
+    if (!message.message.trim() && !message.response.trim()) return;
     const entry = await ctx.activity.publish(resource, {
-      key: `hermes:${message.hermesSessionId}:${message.at}`,
+      key: `hermes:${message.id}`,
       kind: "comment",
       body: headline(message),
     });
-    if (!message.response.trim()) continue;
+    if (!message.response.trim()) return;
     await ctx.activity.publish(resource, {
-      key: `hermes-reply:${message.hermesSessionId}:${message.at}`,
+      key: `hermes-reply:${message.id}`,
       kind: "comment",
       body: clip(message.response, 1500),
       replyToId: entry.id,
     });
-  }
-  return { published: messages.length };
+  });
+  return { published };
 }

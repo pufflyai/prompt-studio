@@ -56,7 +56,7 @@ export async function dispatchNext(
     );
   }
   if (candidate.action === "update-stack" && candidate.workspaceId)
-    return resumeStackRepair(ctx, candidate.workspaceId, beforeDispatch);
+    return resumeStackRepair(ctx, candidate.workspaceId, beforeDispatch, await requireMergedDependencies());
   if (candidate.action === "recover-workspace") {
     if (input.workspaceId) throw new Error("Recovery creates a fresh managed workspace. Omit workspace-id.");
     const previous = await readAttempt(ctx.storage, candidate.workspaceId!);

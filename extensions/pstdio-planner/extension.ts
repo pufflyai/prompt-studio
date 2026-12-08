@@ -121,7 +121,7 @@ export default defineExtension({
       "automation.requireMergedDependencies": {
         type: "boolean",
         scope: "project",
-        default: false,
+        default: undefined,
         title: "Require merged dependencies",
         description: "Dispatch a ticket only after the pull requests of the tickets it depends on are merged.",
       },

@@ -1,5 +1,6 @@
 import type { ControlParam, ControlsQueryResult, ControlValueMap, ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { saveWorkflowStatusSelections } from "../commands/workflow-statuses";
+import { readAutoBuildMode } from "../data/auto-build-mode";
 import { readImplementationTargets } from "../data/implementation-targets";
 import { readWorkflowStatuses } from "../data/workflow-statuses";
 
@@ -64,17 +65,20 @@ const automationFields = [
   { id: "implementation.adversarialReview", name: "Adversarial review", type: "boolean", fallback: true },
   { id: "implementation.openPr", name: "Open pull requests", type: "boolean", fallback: true },
   { id: "implementation.defaultTargetBranch", name: "Target branch", type: "text", fallback: "" },
+  { id: "automation.requireMergedDependencies", name: "Require merged dependencies", type: "boolean", fallback: false },
   { id: "automation.maxInProgress", name: "Maximum in-progress tickets", type: "number", fallback: 2 },
 ] as const;
 export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
   const workflow = workflowSettingsControls(await readWorkflowStatuses(ctx));
   const settings = await ctx.settings.all();
+  const legacyMergeRequirement = (await readAutoBuildMode(ctx)).requireMergedDependencies;
   const targets = await readImplementationTargets(ctx);
   const values: ControlValueMap = {};
   const params: ControlParam[] = automationFields.map((field) => {
     const stored = settings[field.id];
     if (field.type === "boolean") {
-      const value = typeof stored === "boolean" ? stored : field.fallback;
+      const fallback = field.id === "automation.requireMergedDependencies" ? legacyMergeRequirement : field.fallback;
+      const value = typeof stored === "boolean" ? stored : fallback;
       values[field.id] = value;
       return { id: field.id, name: field.name, type: "boolean", defaultValue: value };
     }
@@ -104,12 +108,12 @@ export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
       {
         id: "automation",
         title: "Automation",
-        params: params.filter((field) => field.id === "automation.maxInProgress"),
+        params: params.filter((field) => field.id.startsWith("automation.")),
       },
       {
         id: "implementation",
         title: "Implementation",
-        params: params.filter((field) => field.id !== "automation.maxInProgress"),
+        params: params.filter((field) => !field.id.startsWith("automation.")),
       },
       ...workflow.groups,
     ],

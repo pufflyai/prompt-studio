@@ -14,12 +14,12 @@ Without an explicit local connection, Supervisor looks for an existing local Her
 
 ## Slack setup
 
-1. Open **Project Settings → Supervisor** with the local project profile selected. Run `pst pstdio.harness-hermes channels prepare` from the project to create the profile using the existing Hermes installation.
+1. Open **Project Settings → Supervisor** with the local project profile selected. Run `pst pstdio.harness-hermes channels prepare` from the project to create a clean profile using the existing Hermes installation. Choose its provider and model with `hermes -p <local-profile> model`.
 2. Copy the manifest under **Create the Slack app**, create an app from it at [Slack apps](https://api.slack.com/apps), and install it to your workspace. Create an app-level token with `connections:write`.
 3. Run `hermes -p <local-profile> gateway setup` and select Slack. Enter the bot token and app-level token in Hermes. The tokens stay in the profile on the API host.
 4. Return to **Supervisor** settings, enter the allowed member IDs and optional updates channel ID, then turn on **Connect Slack on save** and save. For a private channel, invite the app from Slack. You can DM the bot or mention it in a channel it belongs to.
 
-For remote or cloud Hermes, configure Slack on the selected gateway. See [Hermes Slack setup](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/slack).
+For a remote Hermes gateway, configure Slack on that server. The bundled Prompt Studio Cloud template only connects to its configured model endpoint. See [Hermes Slack setup](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/slack).
 
 ## Cloud deployment
 

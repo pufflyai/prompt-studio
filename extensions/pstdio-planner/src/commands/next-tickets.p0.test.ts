@@ -5,6 +5,7 @@ import { tagsCollection } from "../data/collections";
 import { seedDefaultTags } from "../data/seed";
 import { putTicket, ticketsCollection } from "../data/ticket-context.fixture";
 import { fixture } from "./auto-build.fixture";
+import { waitingPage } from "./auto-build-candidate-pages.fixture";
 import { autoBuildDispatchCommand } from "./auto-build-dispatch";
 import { configureAutoBuildCommand } from "./auto-build-mode";
 import { nextTicketsCommand } from "./next-tickets";
@@ -102,6 +103,16 @@ test.each([
   });
 });
 
+test("an explicit scan finds launchable work after a waiting page", async () => {
+  const { ctx } = await waitingPage();
+  const first = await nextTicketsCommand.run(ctx, { limit: 1 });
+  expect(first.tickets).toEqual([]);
+  expect(first.nextOffset).toBe(100);
+  const scanned = await nextTicketsCommand.run(ctx, { limit: 1, scan: true });
+  expect(scanned.tickets.map(({ ticket }) => ticket)).toEqual(["T-101"]);
+  expect(scanned.waiting).toHaveLength(100);
+});
+
 test("next tickets query selects a tag and explains its waiting dependencies", async () => {
   const { ctx, ticket } = await trackFixture();
   const ready = await ticket("Owner layout");
@@ -131,6 +142,9 @@ test("next tickets keeps submitted stacks available across track boundaries unti
   });
   await configureAutoBuildCommand.run(result.ctx, { enabled: false, requireMergedDependencies: true });
   expect((await nextTicketsCommand.run(result.ctx, { tags: ["Workbench"] })).tickets).toHaveLength(0);
+  const settings = await result.ctx.settings.all();
+  result.ctx.settings.all = async () => ({ ...settings, "automation.requireMergedDependencies": false });
+  expect((await nextTicketsCommand.run(result.ctx, { tags: ["Workbench"] })).tickets).toHaveLength(1);
 });
 
 test("next tickets offers a combined base for independent submitted branches", async () => {

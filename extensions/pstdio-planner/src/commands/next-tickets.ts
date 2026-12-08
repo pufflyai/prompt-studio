@@ -153,6 +153,7 @@ export const nextTicketsCommand = defineCommand({
     parent: params.text(),
     base: params.text({ label: "Root target branch" }),
     limit: params.number(),
+    scan: params.boolean({ label: "Continue across pages until the result limit is reached" }),
     offset: params.number(),
     revision: params.text(),
   },

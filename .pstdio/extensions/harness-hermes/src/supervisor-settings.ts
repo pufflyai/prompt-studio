@@ -19,9 +19,13 @@ async function readProfileModel(profile: string) {
 }
 
 async function hermesSettings(target: HermesTarget, profile?: string): Promise<ControlGroup> {
-  const setup = profile
-    ? `Use an existing Hermes installation on the API host. Enable its API server with API_SERVER_ENABLED=true in the host Hermes .env file. Use hermes -p ${profile} model to choose the project provider and model after creating the profile.`
-    : "Configure the gateway URL and API key in Project Settings → Connections. Choose its provider, model and messaging channels on that gateway.";
+  let setup =
+    "Configure the gateway URL and API key in Project Settings → Connections. Choose its provider, model and messaging channels on that gateway.";
+  if (target === "cloud")
+    setup =
+      "Configure the PocketCoder controller in Project Settings → Connections. The Cloud template defines the model endpoint.";
+  if (profile)
+    setup = `Use an existing Hermes installation on the API host. Enable its API server with API_SERVER_ENABLED=true in the host Hermes .env file. Use hermes -p ${profile} model to choose the project provider and model after creating the profile.`;
   const model = profile ? await readProfileModel(profile) : undefined;
   return {
     id: "hermes",
