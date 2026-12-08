@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
+import { homePage } from "../helpers/home-loading";
 
 test("an edited direct shortcut opens Help after reload and can be restored", async ({ page, request }) => {
   const response = await request.post("/v1/projects", { data: folderProjectInput({ name: "Shortcut preferences" }) });
@@ -45,8 +46,8 @@ test("an edited direct shortcut opens Help after reload and can be restored", as
   await closeShortcutSettings.click();
   await focusHelp();
   await page.reload();
-  // The workbench can restore the selected Settings entry after reload.
-  await expect(help.or(closeRuntime).or(closeShortcutSettings).first()).toBeVisible();
+  // The project page boots with the restored layout, after the shell first renders Help.
+  await expect(homePage(page)).toBeVisible();
   if (await closeShortcutSettings.isVisible()) await closeShortcutSettings.click();
   await focusHelp();
   const search = page.getByRole("textbox", { name: "Search keyboard shortcuts" });
