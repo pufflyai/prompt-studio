@@ -34,10 +34,13 @@ const openWorkspace = async (page: import("@playwright/test").Page, workspaceNam
     .first();
   await expect(workspaceRow).toBeVisible({ timeout: 30_000 });
   await workspaceRow.click();
-  // A workspace opens as a tabbed page, which shows its tabs instead of a breadcrumb.
   await expect(page).toHaveURL(/\/workspace\?resource=/);
+  const breadcrumb = page
+    .locator('[data-workbench-panel-header="main"]')
+    .getByRole("navigation", { name: "breadcrumb" });
+  await expect(breadcrumb).toContainText(workspaceName);
   await expect(
-    page.locator('[data-workbench-panel-header="main"]').getByRole("tab", { name: "Files", exact: true }),
+    page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { name: "Files", exact: true }),
   ).toBeVisible();
 };
 
@@ -411,5 +414,69 @@ test("disabling the installed Terminal removes its action and re-enabling opens 
     await expect(rows).toContainText("TERMINAL_REENABLED");
   } finally {
     await request.delete(`${apiBase}/v1/projects/${project.id}`);
+  }
+});
+
+const openHomeTerminal = async (page: import("@playwright/test").Page, marker: string) => {
+  await showSecondaryPanel(page);
+  await page.locator('[data-workbench-panel-header="secondary"]').getByRole("button", { name: "Add panel" }).click();
+  await page.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
+  const terminalInput = page.getByRole("textbox", { name: "Terminal input" });
+  await expect(terminalInput).toBeFocused();
+  await terminalInput.pressSequentially(`echo ${marker}`);
+  await terminalInput.press("Enter");
+  await expect(page.locator(".xterm:visible .xterm-rows")).toContainText(marker);
+};
+
+const expectTerminalAnswers = async (page: import("@playwright/test").Page, previous: string, marker: string) => {
+  const rows = page.locator(".xterm:visible .xterm-rows");
+  await expect(rows).toContainText(previous);
+  await page.locator(".xterm:visible").click();
+  await page.keyboard.type(`echo ${marker}`);
+  await page.keyboard.press("Enter");
+  await expect(rows).toContainText(marker);
+};
+
+// A hidden React Activity disposes the xterm but keeps component state; the returning xterm must rebind its session.
+test("keeps a terminal connected after another desktop project tab was shown", async ({ page, request }) => {
+  const projects = await Promise.all(
+    ["Desktop terminal return", "Desktop other project"].map(async (name) => {
+      const created = await request.post(`${apiBase}/v1/projects`, { data: folderProjectInput({ name }) });
+      expect(created.ok()).toBe(true);
+      return (await created.json()) as { id: string; name: string };
+    }),
+  );
+  const [first, second] = projects;
+  const projectTab = (name: string) => page.getByRole("tab", { name, exact: true });
+
+  try {
+    await prepareDashboard(page, first.id);
+    await page.addInitScript(
+      (projectIds) => {
+        if (window.top !== window) return;
+        Object.assign(window, {
+          promptStudioDesktop: {
+            getAppInfo: async () => ({ platform: "darwin" }),
+            getProjectTabs: async () => ({ projectIds }),
+            setProjectTabs: async () => undefined,
+            getWorkbenchState: async () => ({ values: {} }),
+            setWorkbenchItem: async () => undefined,
+          },
+        });
+      },
+      [first.id, second.id],
+    );
+    await page.goto(`/projects/${first.id}`);
+    await expect(projectTab(first.name)).toHaveAttribute("aria-selected", "true");
+    await expect(homePage(page)).toBeVisible();
+    await openHomeTerminal(page, "__desktop_terminal__");
+
+    await projectTab(second.name).click();
+    await expect(projectTab(second.name)).toHaveAttribute("aria-selected", "true");
+    await projectTab(first.name).click();
+    await expect(projectTab(first.name)).toHaveAttribute("aria-selected", "true");
+    await expectTerminalAnswers(page, "__desktop_terminal__", "__desktop_terminal_back__");
+  } finally {
+    await Promise.all(projects.map((project) => request.delete(`${apiBase}/v1/projects/${project.id}`)));
   }
 });

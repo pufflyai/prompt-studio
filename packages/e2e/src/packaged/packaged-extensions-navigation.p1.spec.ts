@@ -1,5 +1,7 @@
 import { type ChildProcess, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,13 +10,20 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { stopPendingTestProcesses } from "../scripts/pending-test-processes";
 import { type Browser, chromium, expect, test } from "../scripts/playwright-test";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
-import { buildBinary } from "./packaged-helpers";
+import { buildBinary, runPackagedAsync } from "./packaged-helpers";
 import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 
 test.afterEach(stopPendingTestProcesses);
 test.beforeAll(() => {
   if (!process.env.E2E_PACKAGED_BINARY_PATH) buildBinary();
 });
+
+const commands = Array.from({ length: 50 }, (_, index) => ({
+  id: `command-${index}`,
+  ref: { kind: "command", id: `command-${index}` },
+  title: `Example command ${index}`,
+  run: "() => null",
+}));
 
 const createRepository = (root: string) => {
   const repo = join(root, "repository");
@@ -30,15 +39,11 @@ const createRepository = (root: string) => {
       engines: { pstdio: `^${EXTENSION_API_VERSION}` },
     }),
   );
-  const commands = Array.from({ length: 50 }, (_, index) => ({
-    id: `command-${index}`,
-    ref: { kind: "command", id: `command-${index}` },
-    title: `Example command ${index}`,
-    run: "() => null",
-  }));
   writeFileSync(
     join(repo, "tool/extension.ts"),
-    `export default ${JSON.stringify({ commands }).replaceAll('"() => null"', "() => null")};`,
+    `import { writeFileSync } from "node:fs";
+    writeFileSync(${JSON.stringify(join(root, "fixture-entry-imported"))}, "");
+    export default ${JSON.stringify({ commands }).replaceAll('"() => null"', "() => null")};`,
   );
   for (const args of [
     ["init", "-q"],
@@ -51,13 +56,96 @@ const createRepository = (root: string) => {
   return repo;
 };
 
+const startPreviewRegistry = async (repo: string, root: string) => {
+  const path = await runPackagedAsync(["extensions", "pack", join(repo, "tool"), "--out-dir", root], root, {
+    PSTDIO_HOME: root,
+  });
+  const archive = readFileSync(path.trim());
+  const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
+  const sourceSha256 = sha256(archive);
+  const preview = JSON.stringify({
+    schemaVersion: 1,
+    extensionId: "acme.tool",
+    version: "1.0.0",
+    sourceSha256,
+    contributions: {
+      groups: [
+        {
+          key: "commands",
+          rows: commands.map(({ id, title }) => ({ id: `acme.tool.command.${id}`, title })),
+        },
+      ],
+      shortcuts: [],
+    },
+  });
+  const digest = sha256(preview);
+  const requests: string[] = [];
+  const server = createServer((request, response) => {
+    const path = request.url ?? "";
+    requests.push(path);
+    if (path === "/api/acme/tool/versions") {
+      response.setHeader("content-type", "application/json");
+      response.end(
+        JSON.stringify({
+          versions: [
+            {
+              id: "acme.tool",
+              version: "1.0.0",
+              enginesPstdio: `^${EXTENSION_API_VERSION}`,
+              sha256: sourceSha256,
+              withdrawn: false,
+              preview: { schemaVersion: 1, sha256: digest },
+            },
+          ],
+        }),
+      );
+    } else if (path === `/api/acme/tool/1.0.0/preview/${digest}`) {
+      response.setHeader("content-type", "application/json");
+      response.end(preview);
+    } else if (path === "/api/acme/tool/1.0.0/file") {
+      response.end(archive);
+    } else {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Missing registry fixture address");
+  return {
+    origin: `http://127.0.0.1:${address.port}`,
+    requests,
+    close: async () => {
+      const closed = new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+      server.closeAllConnections();
+      await closed;
+    },
+  };
+};
+
+const extensionsRuntime = (root: string, catalog: string, registry: string) =>
+  startPackagedServe(root, {
+    PSTDIO_DEFAULT_EXTENSIONS: "[]",
+    PSTDIO_EXTENSION_CATALOG: catalog,
+    PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry}`,
+  });
+
+const expectMetadataOnly = (requests: string[], root: string) => {
+  expect(requests.some((path) => path.startsWith("/api/acme/tool/1.0.0/preview/"))).toBe(true);
+  expect(requests.some((path) => path.endsWith("/file"))).toBe(false);
+  expect(existsSync(join(root, "fixture-entry-imported"))).toBe(false);
+};
+
 // Route identity and fixed controls must survive browsing long extension lists and contribution details.
 test("extension pages keep headers reachable and restore nested navigation", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "packaged-extension-pages-")));
   let child: ChildProcess | undefined;
   let browser: Browser | undefined;
+  let registry: Awaited<ReturnType<typeof startPreviewRegistry>> | undefined;
   try {
     const repo = createRepository(root);
+    registry = await startPreviewRegistry(repo, root);
     const longId = `acme.${"extension-".repeat(40)}tools`;
     const longName = `Example ${"long extension name ".repeat(40)}tools`;
     const catalog = join(root, "catalog.json");
@@ -71,14 +159,16 @@ test("extension pages keep headers reachable and restore nested navigation", asy
           displayName: index === 1 ? longName : `Example tool ${index}`,
           description: "Example extension",
           default: false,
-          origin: { kind: "git", url: pathToFileURL(repo).href, ref: "HEAD", path: "tool" },
+          origin: {
+            kind: "git",
+            url: pathToFileURL(repo).href,
+            ref: index === 0 ? "{hostRelease}" : "HEAD",
+            path: "tool",
+          },
         })),
       }),
     );
-    const runtime = await startPackagedServe(root, {
-      PSTDIO_DEFAULT_EXTENSIONS: "[]",
-      PSTDIO_EXTENSION_CATALOG: catalog,
-    });
+    const runtime = await extensionsRuntime(root, catalog, registry.origin);
     child = runtime.child;
     mkdirSync(join(root, "project"));
     const created = await fetch(`${runtime.baseUrl}/v1/projects`, {
@@ -127,10 +217,15 @@ test("extension pages keep headers reachable and restore nested navigation", asy
       }),
     ).toBe(true);
     const rowIdentity = (await longRow.getByText(longName, { exact: true }).boundingBox())!;
-    expect(rowIdentity.x + rowIdentity.width).toBeLessThanOrEqual((await rowAction.boundingBox())!.x);
+    const actionBounds = (await rowAction.boundingBox())!;
+    // The row may wrap in a narrow pane. The identity still must not cover the action.
+    expect(
+      rowIdentity.x + rowIdentity.width <= actionBounds.x || rowIdentity.y + rowIdentity.height <= actionBounds.y,
+    ).toBe(true);
     await longRow.click();
     const longDetail = availableDetail;
     await expect(longDetail.getByText(longId, { exact: true })).toBeVisible();
+    await expect(longDetail.getByText(/Contribution preview is unavailable/)).toBeVisible();
     const detailIdentity = (await longDetail.getByText(longId, { exact: true }).boundingBox())!;
     expect(detailIdentity.x + detailIdentity.width).toBeLessThanOrEqual(
       (await longDetail.getByTestId("available-extension-install").boundingBox())!.x,
@@ -183,9 +278,12 @@ test("extension pages keep headers reachable and restore nested navigation", asy
     await parent.click();
     await expect(page).toHaveURL(listUrl);
     await row.click();
+    expectMetadataOnly(registry.requests, root);
     await availableDetail.getByTestId("available-extension-install").click();
     const installedDetail = page.getByTestId("extension-detail").filter({ visible: true });
     await expect(installedDetail).toBeVisible();
+    expect(registry.requests).toContain("/api/acme/tool/1.0.0/file");
+    expect(existsSync(join(root, "fixture-entry-imported"))).toBe(true);
     await parent.click();
     await expect(page).toHaveURL(listUrl);
     const installed = page
@@ -231,6 +329,7 @@ test("extension pages keep headers reachable and restore nested navigation", asy
   } finally {
     await browser?.close();
     if (child) await stopProcess(child);
+    await registry?.close();
     rmSync(root, { force: true, recursive: true });
   }
 });

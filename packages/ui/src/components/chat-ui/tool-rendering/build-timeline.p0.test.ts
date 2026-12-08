@@ -14,10 +14,26 @@ describe("buildTimelineDocFromInvocations", () => {
     const doc = buildTimelineDocFromInvocations(getToolInvocations());
 
     expect(doc.items[0]?.title).toContainEqual({ kind: "text", text: "Read file", bold: true });
-    expect(doc.items[2]?.title).toContainEqual({ kind: "text", text: "Run command", bold: true });
+    expect(doc.items[2]?.title).toContainEqual({
+      kind: "text",
+      text: "Add mustache dependency to pstdio-api",
+      bold: true,
+    });
     expect(doc.items[4]?.title).toContainEqual({ kind: "text", text: "Load skill", bold: true });
     expect(doc.items[0]?.blocks).toEqual([]);
     expect(doc.items[2]?.blocks).toContainEqual(expect.objectContaining({ type: "code", language: "text" }));
+  });
+
+  test("uses a supplied command description as the row title and keeps the command in its details", () => {
+    const doc = buildTimelineDocFromInvocations([
+      {
+        type: "tool",
+        tool: "shell",
+        state: { input: { command: "rg --files packages", description: "List package files" }, output: "packages/ui" },
+      },
+    ]);
+    expect(doc.items[0]?.title).toEqual([{ kind: "text", text: "List package files", bold: true }]);
+    expect(doc.items[0]?.blocks).toContainEqual({ type: "code", language: "shell", code: "rg --files packages" });
   });
 
   test("renders Edit tool output as a linked diff", () => {
@@ -136,4 +152,36 @@ describe("buildTimelineDocFromInvocations", () => {
 
     expect(doc.items).toEqual([]);
   });
+});
+
+test.each([
+  ["clock.sleep", "Wait", "clock"],
+  ["collaboration.spawnAgent", "Start agent", "agents"],
+  ["collaboration.interacted", "Contact agent", "message"],
+  ["collaboration.wait", "Wait for agents", "agents"],
+  ["view_image", "View image", "image"],
+  ["cua_repl.js", "Use browser", "browser"],
+  ["web_search", "Search the web", "browser"],
+  ["codex_apps.github.search_prs", "Find pull requests", "pull_request"],
+])("presents %s with a readable action and an icon", (tool, label, icon) => {
+  const { items } = buildTimelineDocFromInvocations([{ type: "tool", tool, status: "pending" }]);
+  expect(items[0]).toMatchObject({
+    indicator: { type: "icon", icon },
+    title: [
+      { kind: "text", text: label },
+      { kind: "text", text: "running" },
+    ],
+  });
+});
+
+test("shows how long a timer will wait without a raw input block", () => {
+  const { items } = buildTimelineDocFromInvocations([
+    { type: "tool", tool: "clock.sleep", status: "pending", state: { input: { durationMs: 65_000 } } },
+  ]);
+  expect(items[0].title).toEqual([
+    { kind: "text", text: "Wait", bold: true },
+    { kind: "text", text: "1m 05s", muted: true },
+    { kind: "text", text: "running", muted: true },
+  ]);
+  expect(items[0].blocks).toEqual([]);
 });

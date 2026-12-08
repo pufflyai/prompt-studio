@@ -8,9 +8,7 @@ import {
   providers,
   readQuotaOverview,
   readQuotaStatus,
-  STALE_MS,
   sameReading,
-  UNAVAILABLE_STALE_MS,
 } from "./quotas";
 import type { ProviderQuotas } from "./shared";
 
@@ -53,12 +51,12 @@ test("reset countdown", () => {
   expect(formatResetIn(undefined, now)).toBeUndefined();
 });
 
-test("available readings are reused for five minutes, readings without data for one", () => {
-  expect(isFresh(claude, now)).toBe(true);
-  expect(isFresh(claude, now + STALE_MS)).toBe(false);
-  const empty = { ...claude, status: "unavailable" as const, limits: [], checkedAt: new Date(now).toISOString() };
-  expect(isFresh(empty, now + UNAVAILABLE_STALE_MS - 1)).toBe(true);
-  expect(isFresh(empty, now + UNAVAILABLE_STALE_MS)).toBe(false);
+test("quota readings expire after one minute, including readings without data", () => {
+  const empty = { ...claude, status: "unavailable" as const, limits: [] };
+  expect(isFresh(claude, now - 1)).toBe(true);
+  expect(isFresh(claude, now)).toBe(false);
+  expect(isFresh(empty, now - 1)).toBe(true);
+  expect(isFresh(empty, now)).toBe(false);
   expect(isFresh(undefined, now)).toBe(false);
 });
 
@@ -125,7 +123,11 @@ test("severity turns orange when on pace to run out, red when well before the re
 });
 
 test("a reading is stale once any of its windows has reset", () => {
-  const reset = { ...claude, limits: [{ ...claude.limits[0]!, resetsAt: new Date(now - 1_000).toISOString() }] };
+  const reset = {
+    ...claude,
+    checkedAt: new Date(now - 10_000).toISOString(),
+    limits: [{ ...claude.limits[0]!, resetsAt: new Date(now - 1_000).toISOString() }],
+  };
   expect(isFresh(reset, now)).toBe(false);
 });
 

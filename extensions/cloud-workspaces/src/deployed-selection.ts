@@ -59,52 +59,6 @@ async function queueSelection(ctx: CommandContext, rowIds: string[], remove: boo
   return { rowIds: ids, runId: run.id };
 }
 
-export const stopDeployedMachines = defineCommand({
-  id: "deployed.machines-stop-selected",
-  title: l10n("cloud-workspaces.stop-selected-machines", "Stop selected machines"),
-  mutating: true,
-  params: {
-    rowIds: params.list({ label: l10n("cloud-workspaces.selected-machines", "Selected machines"), required: true }),
-    confirmed: params.boolean({ label: l10n("cloud-workspaces.confirm-stop", "Confirm stop"), default: false }),
-  },
-  confirmation: {
-    kind: "delete",
-    confirmedParam: "confirmed",
-    description: l10n(
-      "cloud-workspaces.this-stops-the-selected-machines-and-any-apps-or-tests-running-inside-them",
-      "This stops the selected machines and any apps or tests running inside them.",
-    ),
-    buttonLabel: l10n("cloud-workspaces.stop-selected", "Stop selected"),
-  },
-  async run(ctx, { rowIds, confirmed }) {
-    if (!confirmed) throw new Error("Confirm that you want to stop the selected machines.");
-    return queueSelection(ctx, rowIds, false);
-  },
-});
-
-export const deleteDeployedMachines = defineCommand({
-  id: "deployed.machines-delete-selected",
-  title: l10n("cloud-workspaces.delete-selected-machines", "Delete selected machines"),
-  mutating: true,
-  params: {
-    rowIds: params.list({ label: l10n("cloud-workspaces.selected-machines", "Selected machines"), required: true }),
-    confirmed: params.boolean({ label: l10n("cloud-workspaces.confirm-delete", "Confirm delete"), default: false }),
-  },
-  confirmation: {
-    kind: "delete",
-    confirmedParam: "confirmed",
-    description: l10n(
-      "cloud-workspaces.this-stops-the-selected-machines-and-removes-their-rows-from-cloud-workspaces",
-      "This stops the selected machines and removes their rows from Cloud Workspaces.",
-    ),
-    buttonLabel: l10n("cloud-workspaces.delete-selected", "Delete selected"),
-  },
-  async run(ctx, { rowIds, confirmed }) {
-    if (!confirmed) throw new Error("Confirm that you want to delete the selected machines.");
-    return queueSelection(ctx, rowIds, true);
-  },
-});
-
 export const deleteDeployedMachine = defineCommand({
   id: "deployed.machine-delete",
   title: l10n("cloud-workspaces.delete-machine", "Delete machine"),
@@ -129,9 +83,4 @@ export const deleteDeployedMachine = defineCommand({
   },
 });
 
-export const deployedSelectionCommands = [
-  deployedSelectionWorker,
-  stopDeployedMachines,
-  deleteDeployedMachines,
-  deleteDeployedMachine,
-];
+export const deployedSelectionCommands = [deployedSelectionWorker, deleteDeployedMachine];

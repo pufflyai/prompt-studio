@@ -131,15 +131,12 @@ test("a provider without a surface root keeps popup choices inside its dialog", 
     await choice.focus();
     await expect(choice).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(draft).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(draft).toHaveValue("Keep my provider draft");
-    await expect(popup).toBeVisible();
   } finally {
     await resumeAnimationFrames.evaluate((resume) => resume());
     await resumeAnimationFrames.dispose();
   }
-  await expect(popup).toBeVisible();
-  await choice.press("Escape");
   await expect(popup).toBeHidden();
   await expect(trigger).toBeFocused();
   await expect(dialog).toBeVisible();

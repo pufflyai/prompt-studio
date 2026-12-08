@@ -1,6 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
+import { existsSync } from "node:fs";
 import * as fsPromises from "node:fs/promises";
-import { mkdir, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createArtifactMountWriteLedger } from "../../features/extensions/artifact-mount-watch/write-ledger";
 import { expectRejection } from "../../test-utils/expect-rejection";
@@ -334,4 +335,49 @@ test("shared projection preserves an outside parent change during placement look
   }
   expect(edited).toBe(true);
   expect(ledger.dropEchoes([folder, child], options)).toEqual([folder]);
+});
+
+test("dependency and version-control folders stay on this device instead of syncing", async () => {
+  const f = await fixture();
+  const mount = f.mount();
+  await mount.writeText("keep.md", "synced");
+  for (const path of ["node_modules/pkg/index.js", ".git/HEAD", "nested/node_modules/dep.js", ".DS_Store"]) {
+    await mkdir(dirname(f.pathFor(`documents/${path}`)), { recursive: true });
+    await writeFile(f.pathFor(`documents/${path}`), "local only");
+  }
+  await f.mount().refresh();
+  const ids = (await f.storage.records.list()).filter((record) => !record.deleted).map((record) => record.recordId);
+  expect(ids).toContain(f.recordId("documents/keep.md"));
+  expect(ids).toContain(f.recordId("documents/nested"));
+  expect(ids.filter((id) => /node_modules|\.git|\.DS_Store/.test(id))).toEqual([]);
+  await expectRejection(mount.writeText("node_modules/pkg/index.js", "synced")).toThrow("does not sync");
+  await expectRejection(mount.writeText("Node_Modules/pkg/index.js", "synced")).toThrow("does not sync");
+  expect(await mount.exists("node_modules/pkg/index.js")).toBe(false);
+  // A synced folder with local-only entries inside can still be deleted.
+  await mount.writeText("sales/q3.json", "{}");
+  await writeFile(f.pathFor("documents/sales/.DS_Store"), "finder");
+  await mkdir(f.pathFor("documents/sales/node_modules/dep"), { recursive: true });
+  await mount.refresh();
+  await mount.delete("sales");
+  expect(await mount.exists("sales")).toBe(false);
+  expect(existsSync(f.pathFor("documents/sales"))).toBe(false);
+  // Git history may exist only on this device, so its folder moves to a local folder instead of being deleted,
+  // also when the `.git` sits below the deleted folder.
+  await mount.writeText("proj/code/readme.md", "synced");
+  await mkdir(f.pathFor("documents/proj/code/.git"), { recursive: true });
+  await mkdir(f.pathFor("documents/proj/code/node_modules/dep"), { recursive: true });
+  await writeFile(f.pathFor("documents/proj/code/.git/HEAD"), "ref: refs/heads/main");
+  await mount.refresh();
+  await mount.delete("proj");
+  expect(existsSync(f.pathFor("documents/proj"))).toBe(false);
+  const kept = f.pathFor(".publishers/pstdio-shared-files/kept");
+  const [copy] = await readdir(kept);
+  expect(copy).toMatch(/-code-[0-9a-f]{8}$/);
+  expect(await readdir(join(kept, copy!))).toEqual([".git"]);
+  expect(await readFile(join(kept, copy!, ".git/HEAD"), "utf8")).toBe("ref: refs/heads/main");
+  // The path is free again, so a file can take it.
+  await mount.writeText("proj", "now a file");
+  expect(await mount.readText("proj")).toBe("now a file");
+  await mount.refresh();
+  expect(await mount.exists("proj/code")).toBe(false);
 });

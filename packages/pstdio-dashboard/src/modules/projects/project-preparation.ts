@@ -2,7 +2,7 @@ interface ProjectPreparationInput {
   selected(): string | undefined;
   ready(projectId: string): boolean;
   status(projectId: string): Promise<{ state: string; offlineReady: boolean }>;
-  open(projectId: string): Promise<unknown>;
+  open(projectId: string, status: { state: string; offlineReady: boolean }): Promise<unknown>;
   failed(error: unknown): void;
 }
 
@@ -30,7 +30,7 @@ export const createProjectPreparation = (input: ProjectPreparationInput) => {
           if (!current() || input.ready(projectId)) return;
           if (!status) continue;
           if (status.state === "local" || status.offlineReady) {
-            await input.open(projectId);
+            await input.open(projectId, status);
             return;
           }
         } while (request.dirty && current());

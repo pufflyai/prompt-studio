@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test";
 import type { ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
 import { makeCommandContext } from "@pstdio/sdk/testing";
-import { stopAllEnvironments, stopEnvironmentCommand } from "./commands";
+import { listEnvironmentsCommand, stopEnvironmentCommand } from "./commands";
 import type { Environment } from "./environments";
 import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
-import { environmentsView } from "./workbench";
 
 const environment = (id: string, purpose: string, project = "owned", state = "ready"): Environment => ({
   id,
@@ -19,7 +18,7 @@ const environment = (id: string, purpose: string, project = "owned", state = "re
   metadata: { purpose, pstdio_project_id: project },
 });
 
-test.each(["view", "cli", "toolbar"])("project preview environments remain manageable through %s", async (surface) => {
+test("project preview environments remain listable and stoppable from the CLI", async () => {
   const stopped: string[] = [];
   const request: ExtensionConnectionsApi["request"] = async <TBody>(
     _id: string,
@@ -54,13 +53,8 @@ test.each(["view", "cli", "toolbar"])("project preview environments remain manag
       settings: { all: async () => ({ templateVersion: "1", storageBucket: "fixture", signerAccount: "fixture" }) },
     },
   });
-  if (surface === "view") {
-    const table = await environmentsView.body.query(ctx);
-    expect(table.rows.map((row) => row.id)).toEqual(["tests", "preview"]);
-    expect(stopped).toEqual([]);
-  } else {
-    if (surface === "cli") await stopEnvironmentCommand.run(ctx, { all: true });
-    else expect(await stopAllEnvironments.run(ctx, {})).toEqual({ stopped: 2 });
-    expect(stopped).toEqual(["/v1/workspaces/tests/cancel", "/v1/workspaces/preview/cancel"]);
-  }
+  expect((await listEnvironmentsCommand.run(ctx, {})).map((row) => row.id)).toEqual(["tests", "preview"]);
+  expect(stopped).toEqual([]);
+  await stopEnvironmentCommand.run(ctx, { all: true });
+  expect(stopped).toEqual(["/v1/workspaces/tests/cancel", "/v1/workspaces/preview/cancel"]);
 });

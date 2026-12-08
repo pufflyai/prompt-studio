@@ -1,10 +1,15 @@
 import type { ExtensionLoggerApi, JsonObject, Localizable } from "pstdio-api-contracts/extension-kernel";
 import { createCommandRunner, type RuntimeScheduleRecord } from "pstdio-extensions";
-import type { RunContext } from "pstdio-scheduler";
 import { createCommandEnvironment } from "../command-environment";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createExtensionLogger } from "../extension-logger";
 import type { ProjectExtensionRuntimeSnapshot } from "../project-extension-runtime-snapshot";
+import {
+  authorizeRuntimeInvocation,
+  runtimeInvocationGuard,
+  runWithRuntimeSnapshot,
+} from "../project-runtime-execution";
+import type { RunContext } from "../scheduler";
 
 const scheduleTitle = (title: Localizable<string>) =>
   typeof title === "string" ? title : (title.default ?? title.$l10n);
@@ -38,21 +43,6 @@ export const executeScheduledCommand = async (input: {
 }) => {
   const { deps, snapshot, schedule, ctx } = input;
   const projectId = snapshot.project.id;
-  const runner = createCommandRunner(snapshot.runtime, {
-    logger: input.extensionLogger,
-    createLogger: input.extensionLogger ? () => input.extensionLogger! : createExtensionLogger,
-    buildEnvironment: (ids) =>
-      createCommandEnvironment(deps, snapshot.enabledSources, {
-        artifactMounts: snapshot.runtime.artifactMounts,
-        extensionId: ids.extensionId,
-        name: ids.name,
-        project: snapshot.project,
-        projectId: ids.projectId,
-        workspaceDir: ids.workspaceDir,
-        workspaceId: ids.workspaceId,
-        settings: snapshot.runtime.settings,
-      }),
-  });
   const resolveWorkspace = () =>
     input.workspaceId ? deps.workspaceService.get(input.workspaceId) : deps.workspaceService.getDefault(projectId);
   const workspace = await resolveWorkspace();
@@ -74,29 +64,58 @@ export const executeScheduledCommand = async (input: {
   const preparedIdentity = executionIdentity(workspace);
   if (input.workspaceId && !workspace) throw new Error("Scheduled workspace no longer exists.");
   if (workspace && workspace.project_id !== projectId) throw new Error("Workspace does not belong to this project.");
-  const execute = async (signal?: AbortSignal) => {
-    const outcome = await runner.execute({
-      signal,
-      commandId: schedule.commandId,
-      projectId,
-      params: (schedule.params ?? {}) as JsonObject,
-      workspaceId: workspace?.id,
-      workspaceDir: workspace?.execution_kind === "local" ? (workspace.root_path ?? undefined) : undefined,
-      source: "schedule",
-      metadata: {
-        reason: ctx.reason,
-        runId: ctx.runId,
-        scheduleId: schedule.id,
-        scheduleTitle: scheduleTitle(schedule.title),
-        scheduledFor: ctx.scheduledFor.toISOString(),
+  const execute = (signal?: AbortSignal) =>
+    runWithRuntimeSnapshot(
+      () => deps.extensionRuntimeCatalog.get(projectId),
+      { signal },
+      async (latest, dispatchSignal) => {
+        if (
+          !scheduleInputsCurrent(snapshot, latest, schedule) ||
+          executionIdentity(await resolveWorkspace()) !== preparedIdentity
+        )
+          return false;
+        const runner = createCommandRunner(latest.runtime, {
+          guardInvocation: runtimeInvocationGuard(latest),
+          authorizeInvocation: authorizeRuntimeInvocation(latest),
+          logger: input.extensionLogger,
+          createLogger: input.extensionLogger ? () => input.extensionLogger! : createExtensionLogger,
+          buildEnvironment: (ids) =>
+            createCommandEnvironment(deps, latest.enabledSources, {
+              artifactMounts: latest.runtime.artifactMounts,
+              extensionId: ids.extensionId,
+              name: ids.name,
+              project: latest.project,
+              projectId: ids.projectId,
+              workspaceDir: ids.workspaceDir,
+              workspaceId: ids.workspaceId,
+              settings: latest.runtime.settings,
+            }),
+        });
+        const outcome = await authorizeRuntimeInvocation(latest)(schedule.extensionId, () =>
+          runner.execute({
+            signal: dispatchSignal,
+            commandId: schedule.commandId,
+            projectId,
+            params: (schedule.params ?? {}) as JsonObject,
+            workspaceId: workspace?.id,
+            workspaceDir: workspace?.execution_kind === "local" ? (workspace.root_path ?? undefined) : undefined,
+            source: "schedule",
+            metadata: {
+              reason: ctx.reason,
+              runId: ctx.runId,
+              scheduleId: schedule.id,
+              scheduleTitle: scheduleTitle(schedule.title),
+              scheduledFor: ctx.scheduledFor.toISOString(),
+            },
+          }),
+        );
+        if (!outcome.ok)
+          throw new Error(
+            `Extension schedule command "${schedule.commandId}" failed: ${outcome.reason ?? outcome.status ?? "unknown error"}`,
+          );
+        return true;
       },
-    });
-    if (!outcome.ok)
-      throw new Error(
-        `Extension schedule command "${schedule.commandId}" failed: ${outcome.reason ?? outcome.status ?? "unknown error"}`,
-      );
-    return true;
-  };
+    );
   return input.dispatch(
     () => deps.projectService?.work?.run(projectId, execute, undefined, { cancelOnFreeze: true }) ?? execute(),
     async () => executionIdentity(await resolveWorkspace()) === preparedIdentity,

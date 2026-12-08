@@ -8,6 +8,7 @@
   "navigation.workspaces": "Espaces de travail",
   "navigation.sessions": "Sessions",
   "timeline.page.title": "Chronologie du projet",
+  "timeline.settings.read.title": "Consulter les jalons",
   "timeline.actions.title": "Actions de la chronologie",
   "timeline.view.title": "Chronologie du projet",
   "timeline.gate.checkLaunch.title": "Vérifier le lancement de la revue",
@@ -99,5 +100,11 @@
   "navigation.notes": "Notes",
   "navigation.reports": "Rapports",
   "navigation.pullRequests": "Demandes de fusion",
-  "navigation.artifacts": "Artefacts"
+  "navigation.artifacts": "Artefacts",
+  "settingsPanels.timeline.title": "Jalons",
+  "commands.recordDelivery.title": "Enregistrer une livraison locale",
+  "commands.recordDelivery.ticket": "Tâche",
+  "commands.recordDelivery.rebasedSha": "Révision rebasée",
+  "commands.recordDelivery.mergeSha": "Commit de fusion",
+  "commands.recordDelivery.target": "Branche cible"
 }

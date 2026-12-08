@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { acceptPreparedRevision, prepareExtensionRevision } from "pstdio-extensions";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { createTestHarnessRegistry } from "../../harnesses/test-harness-registry";
@@ -52,19 +53,27 @@ describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
       version: "1.0.0",
     });
     const loaded = await loadExtensionSource(sourcePath);
-    const installExtensionSource = mock(async () => ({
-      check: { errorCount: 0 },
-      installName: "pstdio-planner",
-      manifest: { ...loaded.manifest, version: "2.0.0" },
-      metadata: { ...loaded.metadata, version: "2.0.0" },
-      source: {
-        kind: "named" as const,
-        name: "pstdio-planner",
-        ref: `https://github.com/pufflyai/prompt-studio@${"f".repeat(40)}#extensions/pstdio-planner`,
-      },
-      sourceHash: "new-hash",
-      targetPath: sourcePath,
-    })).mockImplementationOnce(async () => {
+    const installExtensionSource = mock(async () => {
+      const manifestPath = join(sourcePath, "package.json");
+      const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+      writeFileSync(manifestPath, JSON.stringify({ ...manifest, version: "2.0.0" }));
+      const preparedRevision = await prepareExtensionRevision(sourcePath);
+      await acceptPreparedRevision(sourcePath, preparedRevision);
+      return {
+        check: { errorCount: 0 },
+        installName: "pstdio-planner",
+        manifest: { ...loaded.manifest, version: "2.0.0" },
+        metadata: { ...loaded.metadata, version: "2.0.0" },
+        source: {
+          kind: "named" as const,
+          name: "pstdio-planner",
+          ref: `https://github.com/pufflyai/prompt-studio@${"f".repeat(40)}#extensions/pstdio-planner`,
+        },
+        sourceHash: hashExtensionSource(sourcePath),
+        targetPath: sourcePath,
+        preparedRevision,
+      };
+    }).mockImplementationOnce(async () => {
       throw new ExtensionUpgradeNeedsReviewError();
     });
 
@@ -120,6 +129,16 @@ describe("POST /v1/projects/:projectId/extensions/:instanceId/upgrade", () => {
       expectedIdentity: loaded.metadata.id,
       installedSourcePath: sourcePath,
       hostReleaseRef: "f".repeat(40),
+      ref: "f".repeat(40),
+      originSource: {
+        kind: "release",
+        origin: {
+          kind: "git",
+          url: "https://github.com/pufflyai/prompt-studio",
+          path: "extensions/pstdio-planner",
+          ref: "{hostRelease}",
+        },
+      },
       installName: "pstdio-planner",
       reuseInstalledDependencies: true,
       upgradeFromVersion: "1.0.0",

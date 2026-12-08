@@ -11,7 +11,7 @@ import type { ExtensionService } from "./extension-upgrade-service";
 
 export type UpgradeInstance = NonNullable<Awaited<ReturnType<ExtensionService["getProjectExtensionInstance"]>>>;
 export const findLocalProvider = async (
-  catalog: Promise<ExtensionCatalog>,
+  catalog: () => Promise<ExtensionCatalog>,
   service: ExtensionService,
   projectId: string,
   current: UpgradeInstance,
@@ -19,7 +19,7 @@ export const findLocalProvider = async (
   if (current.instance.enabled && current.installedSource.source_kind === "local_path") {
     // Older hosts rediscovered catalog installs as local paths. The normal install
     // still verifies their exact original working tree before replacing any files.
-    if (isManagedCatalogSource(current.installedSource, await catalog)) return undefined;
+    if (isManagedCatalogSource(current.installedSource, await catalog())) return undefined;
     return current;
   }
   if (current.instance.enabled !== false) return undefined;
@@ -49,12 +49,14 @@ export const legacyCatalogFingerprint = (
 export const localUpgradeFingerprint = async (
   current: UpgradeInstance,
   local: UpgradeInstance | undefined,
-  catalog: Promise<ExtensionCatalog>,
+  catalog: () => Promise<ExtensionCatalog>,
   home?: string,
 ) => {
   const fingerprint =
-    !local || local.instance.id === current.instance.id
-      ? legacyCatalogFingerprint(current.installedSource, await catalog, home)
+    current.installedSource.source_kind === "local_path" &&
+    !current.installedSource.source_ref &&
+    (!local || local.instance.id === current.instance.id)
+      ? legacyCatalogFingerprint(current.installedSource, await catalog(), home)
       : undefined;
   if (local && !fingerprint)
     throw new ExtensionUpgradeNeedsReviewError(

@@ -36,7 +36,6 @@ export const createProjectSyncRetry =
   (input: {
     refresh(): Promise<void>;
     owners: Record<string, { get(id: string): Source | undefined }>;
-    folders: { get(id: string): Pick<Source, "retry" | "status" | "prepareRetry"> | undefined };
     extensions: Map<string, Source & { owner: { workbenchId: string; extensionId: string } }>;
   }) =>
   async (projectId: string, sourceId?: string | { failedOnly: true }, requireCurrent?: () => Promise<void>) => {
@@ -52,14 +51,12 @@ export const createProjectSyncRetry =
     if (sourceId) {
       const owners = [
         ...Object.values(input.owners).map((owners) => owners.get(projectId)),
-        input.folders.get(projectId),
         ...[...input.extensions.values()].filter((owner) => owner.owner.workbenchId === projectId),
       ].filter((owner) => owner !== undefined);
       return retryFailedSources(owners, requireCurrent);
     }
     const retries = [
       ...Object.values(input.owners).map((owners) => owners.get(projectId)?.retry()),
-      input.folders.get(projectId)?.retry(),
       ...[...input.extensions.values()]
         .filter((owner) => owner.owner.workbenchId === projectId)
         .map((owner) => owner.retry()),

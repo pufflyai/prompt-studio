@@ -36,7 +36,11 @@ on:
         type: string
         default: '["darwin-arm64","darwin-x64","linux-x64","win32-x64"]'
       extension_ref:
-        description: Git revision packaged apps install core extensions from (defaults to the tag)
+        description: Git revision used to bundle core extension sources (defaults to the tag)
+        required: false
+        type: string
+      release_channel:
+        description: Release channel used to select the runtime default from the release source
         required: false
         type: string
       harness_smoke:
@@ -174,6 +178,7 @@ jobs:
       # because older nightly tags are deleted.
       PSTDIO_PREBUILD_UPGRADE_TOOLS: ${{ (matrix.target == 'darwin-arm64' || matrix.target == 'linux-x64') && '1' || '0' }}
       PSTDIO_EXTENSION_RELEASE_REF: ${{ inputs.extension_ref || inputs.tag }}
+      PSTDIO_BUILD_RELEASE_CHANNEL: ${{ inputs.release_channel }}
     strategy:
       fail-fast: false
       matrix:
@@ -444,6 +449,21 @@ jobs:
             clients/desktop/test-results/packaged
           if-no-files-found: warn
 
+      - name: Prepare locked harness package downloads
+        if: env.PSTDIO_PREBUILD_UPGRADE_TOOLS == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          staging=$(mktemp -d "$RUNNER_TEMP/pstdio-harness-packages.XXXXXX")
+          trap 'rm -rf -- "$staging"' EXIT
+          for harness in harness-codex harness-claude-code harness-open-code; do
+            source="extensions/$harness"
+            if [[ ! -f "$source/bun.lock" ]]; then continue; fi
+            mkdir "$staging/$harness"
+            cp "$source/package.json" "$source/bun.lock" "$staging/$harness/"
+            (cd "$staging/$harness" && bun install --frozen-lockfile --ignore-scripts --production)
+          done
+
       - name: Verify native harnesses on the first launch of an upgraded profile
         shell: bash
         env:
@@ -477,6 +497,8 @@ jobs:
           chmod +x "$baseline_dir/$asset"
           set -- "$candidate" "$baseline_dir/$asset"
           if [[ "$FRESH_HARNESS_SMOKE" != true ]]; then set -- "$@" --upgrade-only; fi
+          # Borrow the job's downloaded packages. Each profile still installs its own pinned CLIs on demand.
+          export E2E_BUN_CACHE_DIR="$(bun pm cache)"
           unset GH_TOKEN
           bun run --cwd __test-tmp__/native-installer/packages/e2e test:packaged:harnesses "$@"
 

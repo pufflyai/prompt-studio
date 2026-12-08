@@ -20,6 +20,7 @@ interface PlanHeaderProps {
   search: string;
   onSearchChange: (value: string) => void;
   resultLabel: string;
+  groupTags?: { id: string; name: string }[];
 }
 
 export function PlanHeader(props: PlanHeaderProps) {
@@ -54,7 +55,9 @@ export function PlanHeader(props: PlanHeaderProps) {
       search={search}
       onSearchChange={onSearchChange}
       searchResultLabel={resultLabel}
-      displayControl={<TimelineDisplayMenu storageKey={data.storageKey} attributes={data.attributes} />}
+      displayControl={
+        <TimelineDisplayMenu storageKey={data.storageKey} attributes={data.attributes} groupTags={props.groupTags} />
+      }
     />
   );
 }

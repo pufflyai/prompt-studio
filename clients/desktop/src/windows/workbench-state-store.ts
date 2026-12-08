@@ -16,6 +16,16 @@ const BACKGROUND_COLOR = /^(#[\da-f]{3,8}|rgba?\([\d\s.,%/]+\))$/i;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
+const parseRecord = (raw: string | undefined): Record<string, unknown> => {
+  try {
+    const value: unknown = JSON.parse(raw ?? "{}");
+    if (isRecord(value)) return value;
+  } catch {
+    // Unreadable state has the same fallback as missing state.
+  }
+  return {};
+};
+
 const stringValues = (value: unknown): Record<string, string> => {
   if (!isRecord(value)) return {};
   return Object.fromEntries(
@@ -83,10 +93,19 @@ export class DesktopWorkbenchStateStore {
     return this.#startupAppearance;
   }
 
-  setItem(key: string, value: string | null) {
+  setItem(key: string, value: string | null, changedProperty?: string) {
+    if (value !== null && changedProperty !== undefined) {
+      const incoming = parseRecord(value);
+      if (!Object.hasOwn(incoming, changedProperty)) throw new Error("Missing workbench preference value");
+      value = JSON.stringify({
+        ...parseRecord(this.#values[key]),
+        [changedProperty]: incoming[changedProperty],
+      });
+    }
     if (value === null) delete this.#values[key];
     else this.#values[key] = value;
     this.#scheduleFlush();
+    return value;
   }
 
   setStartupAppearance(value: unknown) {

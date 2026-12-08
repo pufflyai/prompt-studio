@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { ExtensionConnectionsApi, NavigationTarget } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { openDeployedMachine } from "./deployed-machine";
-import { deployedMachinesView } from "./deployed-workbench";
+import { listDeployedMachines } from "./deployed-machines-commands";
+import { dismissedDeployedMachineKey } from "./deployed-selection";
 import type { ControllerMachine } from "./machines";
 
 function fixture(state: ControllerMachine["state"], preview: boolean) {
@@ -45,8 +46,7 @@ function fixture(state: ControllerMachine["state"], preview: boolean) {
     },
   });
   const row = async () => {
-    if (deployedMachinesView.body.kind !== "dataTable") throw new Error("Expected deployed machines table");
-    const result = await deployedMachinesView.body.query(ctx);
+    const result = await listDeployedMachines.run(ctx, {});
     return result.rows[0]?.resource;
   };
   const open = async () => {
@@ -59,9 +59,13 @@ function fixture(state: ControllerMachine["state"], preview: boolean) {
       extensionId: ctx.extensionId,
       projectId: ctx.projectId,
     });
+    expect(target.parent).toMatchObject({
+      page: { id: "deployed", extensionId: ctx.extensionId },
+      resource: { type: "deployed-instance", label: "Deployed PocketCoder" },
+    });
     return target.resource;
   };
-  return { machine, row, open };
+  return { ctx, machine, row, open };
 }
 
 test.each([
@@ -85,4 +89,11 @@ test("opening a machine uses its current state instead of stale table availabili
   const resource = await f.open();
   expect(resource.metadata?.canStop === true).toBe(false);
   expect(resource.metadata?.canOpenPreview === true).toBe(false);
+});
+
+test("the machine list leaves out workspaces removed from Cloud Workspaces", async () => {
+  const f = fixture("canceled", false);
+  expect(await f.row()).toBeDefined();
+  await f.ctx.storage.set(dismissedDeployedMachineKey(f.machine.id), true);
+  expect(await f.row()).toBeUndefined();
 });

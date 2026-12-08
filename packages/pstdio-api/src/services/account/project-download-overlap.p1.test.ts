@@ -1,76 +1,15 @@
 import { expect, test } from "bun:test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { openPublishedCatalog, publishedOwner } from "../../features/extensions/publication/catalog";
 import { packExtension } from "../../features/extensions/publication/package";
 import { createTestExtensionSource } from "../../features/extensions/test-utils/create-test-extension-source";
-import { recoveryJournalKey } from "../project-recovery/journal";
-import { recoverySourceId } from "../project-recovery/local-source";
-import { projectRecoveryRoot } from "../project-recovery/project-paths";
 import { createDownloadSourcesFixture, until } from "./project-download-sources.fixture";
 
 const finish = (source: Awaited<ReturnType<typeof createDownloadSourcesFixture>>["traffic"]["core"]) => {
   source.hold = false;
   source.finish.resolve();
 };
-
-test("Download retries a known folder relay failure even when the local journal cannot be read", async () => {
-  let entered = false;
-  const release = Promise.withResolvers<void>();
-  const fixture = await createDownloadSourcesFixture({
-    failedFolder: true,
-    afterStatus: async () => {
-      entered = true;
-      await release.promise;
-    },
-  });
-  try {
-    await fixture.host.deps.accountService.refresh();
-    expect(await until(async () => Boolean((await fixture.folder.status()).error))).toBe(true);
-    const path = join(fixture.root, "journal-folder");
-    await mkdir(path);
-    const workspace = await fixture.host.deps.workspaceService.ensureDefault({
-      project_id: fixture.id,
-      root_path: path,
-      name: "Journal source",
-    });
-    await fixture.host.deps.workspaceService.updateProviderProjection(workspace.id, {
-      execution_kind: "local",
-      provider_state: "ready",
-    });
-    const directory = join(projectRecoveryRoot(fixture.host.deps.projectRecovery.root, fixture.id), "sources");
-    await mkdir(directory, { recursive: true });
-    const key = recoveryJournalKey([
-      fixture.id,
-      fixture.config.accountId,
-      fixture.config.environmentId,
-      recoverySourceId(workspace.id, path),
-    ]);
-    await writeFile(join(directory, `${key}.json`), "Unreadable journal JSON");
-    expect(await fixture.folder.folder()).toMatchObject({
-      capture: { state: "needs-attention", error: { code: "failed" } },
-    });
-    const reads = fixture.traffic.folder.reads;
-    expect((await fixture.download()).status).toBe(202);
-    expect(await until(() => entered)).toBe(true);
-    fixture.traffic.folder.error = undefined;
-    fixture.traffic.activity.error = undefined;
-    release.resolve();
-    expect(await until(() => fixture.selections === 1)).toBe(true);
-    // Selection happens before the relay's automatic backoff; the unreadable journal is not treated as healthy.
-    expect(fixture.folderRetries).toBe(1);
-    expect(await until(() => fixture.traffic.folder.holding)).toBe(true);
-    expect(fixture.traffic.folder.reads).toBe(reads + 1);
-    expect(fixture.traffic.core.cancelled).toBe(0);
-    expect(await fixture.canDownload()).toBe(false);
-    expect(await fixture.folder.folder()).toMatchObject({
-      capture: { state: "needs-attention", error: { code: "failed" } },
-    });
-  } finally {
-    release.resolve();
-    await fixture.close();
-  }
-});
 
 test("Download retains an Activity restart queued offline after its failure was selected", async () => {
   let entered = false;
@@ -90,12 +29,8 @@ test("Download retains an Activity restart queued offline after its failure was 
     await fixture.host.deps.accountService.refresh();
     expect(await until(async () => Boolean((await fixture.activity.status()).error))).toBe(true);
     finish(fixture.traffic.core);
-    finish(fixture.traffic.folder);
     expect(
       await until(async () => (await fixture.core.status()).downloaded && !(await fixture.core.status()).busy),
-    ).toBe(true);
-    expect(
-      await until(async () => (await fixture.folder.status()).downloaded && !(await fixture.folder.status()).busy),
     ).toBe(true);
     expect((await fixture.download()).status).toBe(202);
     expect(await until(() => entered)).toBe(true);
@@ -157,7 +92,6 @@ test.each([
     fixture.traffic.activity.error = undefined;
     finish(fixture.traffic.activity);
     finish(fixture.traffic.core);
-    finish(fixture.traffic.folder);
     expect(
       await until(
         async () =>
@@ -268,7 +202,6 @@ test("whole-project HTTP Retry replaces a stalled restarted native Activity pass
     expect(fixture.traffic.activity.cancelled).toBeGreaterThan(cancelled);
     finish(fixture.traffic.activity);
     finish(fixture.traffic.core);
-    finish(fixture.traffic.folder);
     expect(
       await until(async () => (await fixture.activity.status()).downloaded && !(await fixture.activity.status()).busy),
     ).toBe(true);

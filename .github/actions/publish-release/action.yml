@@ -192,6 +192,34 @@ runs:
         bun scripts/ci/production-artifacts.ts published-artifacts.json
         bun -e 'await Bun.write("production-published-candidate.json", JSON.stringify({...await Bun.file("production-candidate.json").json(),...await Bun.file("production-build-identity.json").json()}))'
 
+    - name: Login to GHCR
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
+
+    # GHCR starts a new package private. Create its namespace without publishing
+    # a release tag, and stop before npm until the anonymous pull succeeds.
+    - name: Check that the PSX package permits anonymous pulls
+      env:
+        VERSION: ${{ inputs.version }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        anonymous_config=$(mktemp -d)
+        trap 'rm -rf "$anonymous_config"' EXIT
+        image="ghcr.io/$GITHUB_REPOSITORY/psx"
+        if ! docker --config "$anonymous_config" manifest inspect "$image:bootstrap" >/dev/null 2>&1; then
+          docker load --input service-images/psx.tar
+          docker tag "$image:$VERSION" "$image:bootstrap"
+          docker push "$image:bootstrap"
+          if ! docker --config "$anonymous_config" manifest inspect "$image:bootstrap" >/dev/null; then
+            echo "::error::Make the PSX GHCR package public in its package settings, then rerun the release. No npm or desktop release was published."
+            exit 1
+          fi
+        fi
+
     - name: Publish platform packages
       shell: bash
       run: bun run --cwd scripts release:platforms:publish "$DIST_TAG"
@@ -201,20 +229,13 @@ runs:
       shell: bash
       run: bunx changeset publish --tag "$DIST_TAG" --no-git-tag
 
-    - name: Login to GHCR
-      uses: docker/login-action@v3
-      with:
-        registry: ghcr.io
-        username: ${{ github.actor }}
-        password: ${{ github.token }}
-
     - name: Publish verified service images
       env:
         VERSION: ${{ inputs.version }}
       shell: bash
       run: |
         set -euo pipefail
-        for service in relay account-manager; do
+        for service in relay account-manager psx; do
           docker load --input "service-images/$service.tar"
           docker push "ghcr.io/$GITHUB_REPOSITORY/$service:$VERSION"
         done
@@ -228,7 +249,7 @@ runs:
       run: |
         set -euo pipefail
         docker logout ghcr.io
-        for service in relay account-manager; do
+        for service in relay account-manager psx; do
           if ! docker manifest inspect "ghcr.io/$GITHUB_REPOSITORY/$service:$VERSION" > /dev/null; then
             echo "::error::ghcr.io/$GITHUB_REPOSITORY/$service is private. In its package settings, choose Danger Zone > Change visibility > Public, then re-run this job."
             exit 1

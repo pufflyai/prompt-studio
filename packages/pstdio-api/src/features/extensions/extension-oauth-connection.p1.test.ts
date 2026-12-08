@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createTestCronDriver } from "pstdio-scheduler/testing";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import { createExtensionScheduler } from "./extension-scheduler";
+import { createTestCronDriver } from "./scheduler/testing";
 
 const expectRedactedLog = (logPath: string) => {
   const log = readFileSync(logPath, "utf8");
@@ -57,6 +57,15 @@ const writeOAuthFixture = (root: string, providerUrl: URL) => {
   };`,
   );
   return sourcePath;
+};
+
+const denyConsent = async (call: (path: string, method?: string) => Promise<Response> | Response, oauth: string) => {
+  const { authorizationUrl } = await (await call(oauth, "POST")).json();
+  const consent = await fetch(authorizationUrl, { redirect: "manual" });
+  const callback = new URL(consent.headers.get("location")!);
+  callback.searchParams.delete("code");
+  callback.searchParams.set("error", "access_denied");
+  expect((await call(callback.toString())).status).toBe(400);
 };
 
 test("browser consent enables a named REST connection and a restarted host refreshes it once", async () => {
@@ -177,6 +186,8 @@ test("browser consent enables a named REST connection and a restarted host refre
     const oauth = `/v1/projects/${projectId}/extension-connections/pstdio.oauth-fixture/crm/oauth`;
     expect((await app.app.request(oauth, { method: "POST" })).status).toBe(401);
     expect(await (await call(oauth)).json()).toEqual({ status: "disconnected" });
+    await denyConsent(call, oauth);
+    expect(await (await call(oauth)).json()).toEqual({ status: "disconnected", authorizationFailed: true });
     const start = await call(oauth, "POST");
     expect(start.status).toBe(200);
     const { authorizationUrl } = await start.json();
@@ -222,7 +233,9 @@ test("browser consent enables a named REST connection and a restarted host refre
     expect(refreshes).toBe(2);
     await read();
     expect(refreshes).toBe(2);
-    expect(await (await call(oauth)).json()).toMatchObject({ status: "reconnect_required" });
+    expect(await (await call(oauth)).json()).toEqual({ status: "reconnect_required" });
+    await denyConsent(call, oauth);
+    expect(await (await call(oauth)).json()).toEqual({ status: "reconnect_required", authorizationFailed: true });
     expect((await call(oauth, "DELETE")).status).toBe(204);
     expect(await (await call(oauth)).json()).toEqual({ status: "disconnected" });
 

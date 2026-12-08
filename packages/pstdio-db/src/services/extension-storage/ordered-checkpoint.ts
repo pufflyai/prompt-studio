@@ -1,5 +1,5 @@
 import type { StorageOwner } from "pstdio-sync";
-import type { OrderedDecision, OrderedOperation } from "pstdio-sync/records";
+import type { OrderedDecision, OrderedOperation, OrderedRecord } from "pstdio-sync/records";
 import { applyOrderedNativeOperation } from "pstdio-sync/records";
 import type { createOrderedReceiptIndex, OrderedIndexReference } from "pstdio-sync/relay";
 import { encodeOrderedEntry, type OrderedReceipt } from "pstdio-sync/relay";
@@ -71,7 +71,10 @@ const repairStagedAdmission = async (
   }
 };
 
-/** Snapshot records and its newly included decisions are captured under one owner lock, before uploads. */
+/**
+ * Snapshot records and its newly included decisions are captured under one owner lock, before uploads.
+ * A held founding owner can supply its base read in pages instead, since no save settles meanwhile.
+ */
 export const stageOrderedCheckpoint = async (
   journal: OrderedJournal,
   tx: OrderedTransaction,
@@ -79,15 +82,18 @@ export const stageOrderedCheckpoint = async (
   epoch: string,
   found: boolean,
   resolve?: (id: string, fingerprint: string, epoch: string) => Promise<OrderedDecision | undefined>,
+  base?: { records: Map<string, OrderedRecord>; receipts: OrderedReceipt[]; through: number },
 ) => {
   const row = await readOrderedOwner(tx, owner);
-  const records = await checkpointCanonicalRecords(tx, owner);
+  const records = base?.records ?? (await checkpointCanonicalRecords(tx, owner));
   const numbers = createStagedNumberRepair(owner, records);
-  const receipts = await dirtyOrderedReceipts(journal);
+  const receipts = base?.receipts ?? (await dirtyOrderedReceipts(journal));
   const decisions = new Map<string, OrderedDecision>();
   const native: { operation: OrderedOperation; state: "accepted" | "refused" }[] = [];
   let outbox = 0;
   for await (const { operation, sequence, requestFingerprint } of pendingOrderedOperations(journal)) {
+    // Saves queued during a held founding upload follow the published state instead of joining it.
+    if (base && sequence > base.through) break;
     if (!found)
       return {
         native,
@@ -98,6 +104,7 @@ export const stageOrderedCheckpoint = async (
         outbox: sequence,
         receipts,
         base: orderedCursor(row),
+        localEpoch: row.epoch,
       };
     const ready = await stagedDependencies(journal, operation, epoch, decisions, resolve);
     if (!ready) continue;
@@ -139,6 +146,7 @@ export const stageOrderedCheckpoint = async (
     outbox,
     receipts,
     base: orderedCursor(row),
+    localEpoch: row.epoch,
   };
 };
 

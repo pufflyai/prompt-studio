@@ -1,5 +1,26 @@
 # pstdio-session-browser
 
+## 0.6.1
+
+_2026-12-08_
+
+### Patch Changes
+
+- 51a4e71: Keep conversation updates live across follow-ups while native command controls and workspace details load independently.
+
+## 0.6.0
+
+_2026-12-03_
+
+### Minor Changes
+
+- 6a283e3: Move quota readings and history from Sessions into an expandable Agent Quotas status-bar popover. The readout follows the harness of the active session and stays stable as harnesses switch. The popover opens on the current harness and can show all harnesses with the current one first, or chart one harness at a time.
+
+### Patch Changes
+
+- 06966e0: Label the chat interrupt button consistently across conversations.
+- 9be4dd8: Conversations stay readable while Cloud is still syncing another device's session, instead of showing "Could not refresh conversation".
+
 ## 0.5.0
 
 _2026-11-30_

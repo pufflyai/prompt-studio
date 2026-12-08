@@ -42,7 +42,7 @@ import type {
 /** Current host extension API version. `engines.pstdio` declares caret ranges, such as `^0.1.0`. */
 // Stays on 0.x until the API is settled, so a breaking change moves the minor. The version moves at
 // most one step per release; the manifest reference has the change levels.
-export const EXTENSION_API_VERSION = "0.6.2";
+export const EXTENSION_API_VERSION = "0.6.4";
 
 type SchemaParams<TSchema extends ParamObjectSchema | undefined> = TSchema extends ParamObjectSchema
   ? ParamsOf<TSchema>
@@ -70,6 +70,18 @@ export interface WorkspaceProviderResolveInput {
 
 export interface WorkspaceProviderMutationInput extends WorkspaceProviderResolveInput {
   operationId: string;
+}
+
+export interface WorkspaceProviderMergedCheckoutInput extends WorkspaceProviderMutationInput {
+  /** Recheck the recorded merge and checkout immediately before removing its backing. */
+  authorizeRemoval(): Promise<{ state: "present"; ignoredPaths: string[] } | { state: "missing" }>;
+}
+
+export interface WorkspaceProviderMergedSourceInput extends WorkspaceProviderMutationInput {
+  sourceBranch: string;
+  sourceRevision: string;
+  targetRef: string;
+  mergeRevision: string;
 }
 
 export type WorkspaceProviderState =
@@ -161,6 +173,8 @@ export interface CommandDefinition<
   };
   /** Records CLI invocations of this command as mutations. */
   mutating?: true;
+  /** Declares a read eligible to run while its webview is retained. */
+  readOnly?: true;
   stream?: CommandStreamDeclaration<TChunk>;
   run: CommandRunHandler<SchemaParams<TSchema>, TResult, TSettings, TChunk>;
 }
@@ -211,6 +225,10 @@ export interface WorkspaceTypeProvider extends ContributionDefinition<"workspace
   resolve(ctx: ExtensionContextBase, input: WorkspaceProviderResolveInput): MaybePromise<WorkspaceProviderResult>;
   cancel?(ctx: ExtensionContextBase, input: WorkspaceProviderMutationInput): MaybePromise<WorkspaceProviderResult>;
   delete?(ctx: ExtensionContextBase, input: WorkspaceProviderMutationInput): MaybePromise<void>;
+  /** Remove only the checkout using non-forced deletion. */
+  removeMergedCheckout?(ctx: ExtensionContextBase, input: WorkspaceProviderMergedCheckoutInput): MaybePromise<void>;
+  /** In project context after workspace archival, remove the source backing if the verified merge still owns it. */
+  removeMergedSource?(ctx: ExtensionContextBase, input: WorkspaceProviderMergedSourceInput): MaybePromise<void>;
   /**
    * Runs `ctx.process.spawn` for a remote workspace. `ctx` is this provider's own context. The host
    * owns the returned handle and kills it when its caller's lifetime ends. Resolve `treeExited`

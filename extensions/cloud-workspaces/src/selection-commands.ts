@@ -1,6 +1,4 @@
 import { type CommandContext, defineCommand, type Localizable, l10n, params } from "@pstdio/sdk/extensions";
-import { createInstanceCommands } from "./instance-commands";
-import { createRemoveInstance } from "./instance-removal";
 import { instancesFor } from "./instances";
 import { templateTarget } from "./lab-navigation";
 import { createMachineCommands } from "./machine-commands";
@@ -39,8 +37,6 @@ const rowIdsParam = {
 const rowIdParam = { rowId: params.text({ label: l10n("cloud-workspaces.row", "Row"), required: true }) };
 
 export function createSelectionCommands(getInstances = instancesFor) {
-  const { startInstance, stopInstance } = createInstanceCommands(getInstances);
-  const removeInstance = createRemoveInstance(getInstances);
   const { deleteMachine } = createMachineCommands(getInstances);
   const retire = async (ctx: CommandContext, rowId: string) => {
     const { instance, name, version } = templateRow(rowId);
@@ -58,21 +54,6 @@ export function createSelectionCommands(getInstances = instancesFor) {
       },
     });
   return {
-    startSelected: selected(
-      "instances.start-selected",
-      l10n("cloud-workspaces.start-instances", "Start instances"),
-      (ctx, instanceId) => startInstance.run(ctx, { instanceId }),
-    ),
-    stopSelected: selected(
-      "instances.stop-selected",
-      l10n("cloud-workspaces.stop-instances", "Stop instances"),
-      (ctx, instanceId) => stopInstance.run(ctx, { instanceId }),
-    ),
-    removeSelected: selected(
-      "instances.remove-selected",
-      l10n("cloud-workspaces.remove-instances", "Remove instances"),
-      (ctx, instanceId) => removeInstance.run(ctx, { instanceId }),
-    ),
     deleteSelectedMachines: selected(
       "machines.delete-selected",
       l10n("cloud-workspaces.delete-machines", "Delete machines"),

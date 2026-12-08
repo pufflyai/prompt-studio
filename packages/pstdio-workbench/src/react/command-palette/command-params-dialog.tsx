@@ -9,7 +9,8 @@ import {
   UnresolvedSubmissionError,
 } from "@pstdio/ui";
 import { Fragment, useRef, useState } from "react";
-import type { Command, RegisteredMenuItem, WorkbenchCommandExecutionContext } from "../../core";
+import type { Command, RegisteredMenuItem, WorkbenchCommandExecutionContext, WorkbenchCore } from "../../core";
+import { useCommandDialogFocus } from "./command-dialog-focus";
 import type { ExecuteOptionCommand } from "./command-option-resolver";
 import { CommandOptionStatus } from "./command-option-status";
 import {
@@ -38,6 +39,7 @@ export interface CommandParamsRequest {
 export type { CommandParamFieldProps, CommandParamFieldRenderer } from "./command-param-field";
 
 interface CommandParamsDialogProps {
+  workbench?: WorkbenchCore;
   request: CommandParamsRequest | null;
   renderParamField?: CommandParamFieldRenderer;
   executeOptionCommand?: ExecuteOptionCommand;
@@ -92,6 +94,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
   const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string | undefined>>({});
   const entries = listCommandParamEntries(request?.record.command.params);
   const contentRef = useRef<HTMLDivElement>(null);
+  const finalFocusEl = useCommandDialogFocus(props.workbench);
   const rename = request.record.command.resourceMutation;
   const titleParam = rename?.kind === "rename" ? rename.labelParam : undefined;
 
@@ -176,6 +179,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
 
   return (
     <Dialog.Root
+      finalFocusEl={finalFocusEl}
       initialFocusEl={
         titleParam
           ? () => contentRef.current?.querySelector<HTMLInputElement>("input:not(:disabled)") ?? null

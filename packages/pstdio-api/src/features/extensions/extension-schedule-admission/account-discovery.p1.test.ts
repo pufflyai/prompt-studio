@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { createTestCronDriver } from "pstdio-scheduler/testing";
 import { createNativeAccount } from "../../../services/account/native-account";
 import { createDeviceAutomationFixture } from "../device-automations.fixture";
 import { createExtensionScheduler } from "../extension-scheduler";
+import { createTestCronDriver } from "../scheduler/testing";
 
 for (const membership of ["local", "cloud", "unknown"] as const) {
   test(`account discovery and logout wake local schedules while ${membership} membership is observed`, async () => {

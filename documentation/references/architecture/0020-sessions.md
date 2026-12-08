@@ -323,18 +323,23 @@ The SDK opens the stream for the first subscription and closes it after the last
 
 Inactive streams use the same history loader as GET and send the readable snapshot and end. A waiting reader follows a replacement owner instead of publishing an obsolete initializer's result.
 
-The provider seeds native chat through scoped public conversation reads and follows
-`ctx.sessions.stream` for complete snapshots and patches. Run and queue clocks
-reject stale refresh results. Reconnect preserves displayed content; disposal
-closes subscriptions and retention claims without stopping execution. The native
-host keeps transient view state and independently guards draft hydration, action
-responses and unsent edits. The superseded dashboard history hook/cache no longer
+The provider follows `ctx.sessions.stream` with `follow: true` while a conversation is observed.
+The host sends a snapshot and patches on the shared command stream. It keeps the subscription
+through idle periods and follows the next run. A `/session_status` patch carries the run status and
+start time. A live local owner takes over delivery while an inactive history read is still pending.
+If an owner starts and exits before the observer can attach, the observer publishes its retained transcript.
+Native command and workspace reads can settle independently. For a remote
+conversation, the terminal status waits for the final durable message position. Index changes also
+refresh the remote queue when it syncs separately from the session row.
+Reconnect preserves displayed content. Disposal closes subscriptions and retention claims
+without stopping execution. The native host keeps transient view state and independently
+guards draft hydration, action responses and unsent edits. The superseded dashboard history hook/cache no longer
 owns conversation presentation. The shared host transport remains responsible
 for multiplexing session subscriptions.
 
-Queued prompts are a separate overlay loaded through GET /v1/sessions/:id/queued-messages. Queue edits, removals, reorders, and claims publish the owning session row. While a session stream is live, it carries those queue changes itself. After the stream ends, a session row event refreshes the queue; a changed inactive history version refreshes its transcript too. A changed run-start timestamp reconnects the stream, even before the previous stream ends. An active stream waits if the run status arrives before its owner is published.
+Queued prompts are a separate overlay loaded through GET /v1/sessions/:id/queued-messages. Queue edits, removals, reorders, and claims publish the owning session row. A live subscription carries those queue changes. Clients using a run-scoped stream can refresh the queue and inactive history after the stream ends and reconnect when a changed run-start timestamp signals a new run. An active stream waits if the run status arrives before its owner is published.
 
-The session stream publishes `queued_messages` before its first snapshot, before a newly confirmed user message, and after every session row event for that session. Because every queue change publishes its session row, the stream carries queue changes even while it waits for a run. Snapshots go out one at a time; changes during a send cause one more send. The payload identifies pending queue entries by queue position, so two identical prompts remain distinct. Queue GET responses and stream snapshots are both queue snapshots. A newer stream queue snapshot invalidates older queue GET responses. Queue read errors retain the last pending list and do not interrupt confirmed history.
+The finite session stream publishes `queued_messages` before its first snapshot and before a newly confirmed user message. A local conversation observer publishes queue snapshots independently of the transcript. Both publish queue changes after session row events. Snapshots go out one at a time. Changes during a send cause one more send. The payload identifies pending queue entries by queue position, so two identical prompts remain distinct. A newer stream queue snapshot invalidates older queue GET responses. Queue read errors retain the last pending list.
 
 A follow-up that the server queues does not reconnect the stream, because only the queue changed. The client keeps the sent message in the queue list until a queue snapshot shows the returned queue position. If the queue read started after the answer no longer lists that position, the message already left the queue, and the client drops its copy. A message that runs before any snapshot shows it stays until the conversation shows it and a new run has started.
 

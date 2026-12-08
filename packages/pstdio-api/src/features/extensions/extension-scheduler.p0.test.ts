@@ -3,12 +3,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createTestCronDriver } from "pstdio-scheduler/testing";
 import { createTestDocumentStorage } from "../../test-utils/create-test-document-storage";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import { createExtensionProbe } from "../../test-utils/extension-probe";
 import { createExtensionScheduler } from "./extension-scheduler";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
+import { createTestCronDriver } from "./scheduler/testing";
 
 const tempRoots: string[] = [];
 const processOwners: ReturnType<typeof createTestExtensionProcessOwners>[] = [];

@@ -5,6 +5,7 @@ import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { dashboardEditableTemplatesContextKey } from "@/shared/extensions/workbench-extension-contributions";
 import { AppearanceSettingsPanel } from "./components/appearance-settings-panel";
 import { BetaFeaturesPanel } from "./components/beta-features-panel";
+import { KeyboardShortcutsSettingsPanel } from "./components/keyboard-shortcuts-settings-panel";
 import { MachineTokensPanel } from "./components/machine-tokens-panel";
 import { ProjectDangerZone } from "./components/project-danger-zone";
 import { ProjectFolderPanel } from "./components/project-folder-panel";
@@ -23,6 +24,7 @@ export const dashboardSettingsDefaultPanel = { id: "runtime", title: "Runtime", 
 const settingsViewIds = {
   runtime: "dashboard.settings.runtime",
   appearance: "dashboard.settings.appearance",
+  keyboardShortcuts: "dashboard.settings.keyboard-shortcuts",
   projectFolder: "dashboard.settings.project-folder",
   template: "dashboard.settings.template",
   machineTokens: "dashboard.settings.machine-tokens",
@@ -80,6 +82,11 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
     id: settingsViewIds.appearance,
     title: "Appearance",
     body: { kind: "react", render: ({ workbench }) => <AppearanceSettingsPanel workbench={workbench} /> },
+  });
+  ctx.views.registerView({
+    id: settingsViewIds.keyboardShortcuts,
+    title: "Keyboard shortcuts",
+    body: { kind: "react", render: ({ workbench }) => <KeyboardShortcutsSettingsPanel workbench={workbench} /> },
   });
   ctx.views.registerView({
     id: settingsViewIds.projectFolder,
@@ -160,6 +167,17 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
     order: 20,
     icon: "Palette",
     viewId: settingsViewIds.appearance,
+  });
+
+  ctx.settings.registerPanel({
+    kind: "view",
+    id: "keyboard-shortcuts",
+    title: "Keyboard shortcuts",
+    section: "workbench",
+    scope: "global",
+    order: 25,
+    icon: "Keyboard",
+    viewId: settingsViewIds.keyboardShortcuts,
   });
 
   ctx.settings.registerPanel({

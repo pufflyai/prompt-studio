@@ -40,6 +40,7 @@ export const commandExecuteRequestSchema = z.object({
   attachment: extensionAttachmentInvocationSchema.optional(),
   slot: extensionSlotInvocationSchema.optional(),
   source: commandSourceSchema.optional(),
+  requireReadOnly: z.literal(true).optional(),
   metadata: jsonObjectSchema.optional(),
 });
 
@@ -50,6 +51,7 @@ export const commandExecuteBodySchema = z.object({
   attachment: extensionAttachmentInvocationSchema.optional(),
   slot: extensionSlotInvocationSchema.optional(),
   source: commandSourceSchema.optional(),
+  requireReadOnly: z.literal(true).optional(),
   metadata: jsonObjectSchema.optional(),
 });
 

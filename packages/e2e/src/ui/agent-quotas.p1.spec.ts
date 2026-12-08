@@ -1,7 +1,7 @@
 import { folderProjectInput } from "../helpers/folder-project";
 import { expect, test } from "../scripts/session-test";
 
-test("the quota popover starts with one harness and keeps its expanded list in a single viewport", async ({
+test("the quota popover refreshes automatically and keeps its expanded list in a single viewport", async ({
   page,
   request,
 }) => {
@@ -51,9 +51,11 @@ test("the quota popover starts with one harness and keeps its expanded list in a
     route.fulfill({ json: { outcome: { ok: true, value: { selected: providers[0], options: providers } } } }),
   );
 
+  await page.clock.install();
   await page.setViewportSize({ width: 1024, height: 640 });
   await page.goto(`/projects/${project.id}`);
-  await page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true }).click();
+  const trigger = page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true });
+  await trigger.click();
   const popover = page.getByRole("dialog", { name: "Agent quotas", exact: true });
   const frame = popover.frameLocator("iframe");
   const codex = frame.getByRole("listitem", { name: "Codex" });
@@ -62,6 +64,7 @@ test("the quota popover starts with one harness and keeps its expanded list in a
   const codexChart = frame.getByLabel(/Codex 5-hour window quota history/);
   const claudeChart = frame.getByLabel(/Claude Code 5-hour window quota history/);
   await expect(reading).toHaveAttribute("aria-valuenow", "18");
+  await expect(frame.getByRole("button", { name: "Refresh quotas" })).toHaveCount(0);
   await expect(codex.getByText("At risk", { exact: true })).toBeVisible();
   await expect(claude).toHaveCount(0);
 
@@ -100,6 +103,27 @@ test("the quota popover starts with one harness and keeps its expanded list in a
   await frame.getByRole("button", { name: "Show current" }).click();
   await expect(claude).toHaveCount(0);
   await expect(reading).toBeVisible();
+
+  await page.clock.fastForward(30_000);
+  providers[0]!.limits[0]!.remainingPercent = 24;
+  const selection = await request.post(
+    `/v1/projects/${project.id}/extensions/commands/pstdio.agent-quotas.command.select/execute`,
+    { data: { params: { provider: "harness-codex" } } },
+  );
+  expect(selection.ok()).toBe(true);
+  await expect(reading).toHaveAttribute("aria-valuenow", "24");
+
+  providers[0]!.limits[0]!.remainingPercent = 45;
+  await page.clock.fastForward(30_000);
+  await expect(reading).toHaveAttribute("aria-valuenow", "45");
+  const meter = page.locator('footer iframe[title="Agent quotas"]').contentFrame();
+  await expect(meter.getByText("5h 45%", { exact: true })).toBeVisible();
+
+  await trigger.click();
+  await expect(popover).toBeHidden();
+  providers[0]!.limits[0]!.remainingPercent = 50;
+  await trigger.click();
+  await expect(reading).toHaveAttribute("aria-valuenow", "50");
 });
 
 test("switching sessions keeps the last quota reading and a stable status widget while loading", async ({
@@ -150,6 +174,7 @@ test("switching sessions keeps the last quota reading and a stable status widget
   const meterFrame = page.locator('footer iframe[title="Agent quotas"]');
   const button = meterFrame.contentFrame().getByRole("button");
   await expect(button).toHaveAttribute("aria-label", /^Claude Code/);
+  await expect(button.locator("svg:visible")).toHaveCount(0);
   const initialFrame = await meterFrame.elementHandle();
   const width = (await button.boundingBox())!.width;
   try {

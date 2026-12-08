@@ -7,20 +7,21 @@ import { readMergeDestination } from "./workflow-statuses";
 export const markTicketsDone = async (
   ctx: Pick<ExtensionContextBase, "storage" | "settings" | "events" | "projectId" | "extensionId" | "resources">,
   ticketIds: string[],
+  beforeWrite?: () => Promise<unknown>,
 ) => {
   if ((await ctx.settings.get("tickets.markDoneOnMerge")) === false) return;
   const { status: done, reason } = await readMergeDestination(ctx);
   if (!done) return { reason };
+  const tickets = ticketsCollection(ctx);
   for (const id of new Set(ticketIds)) {
-    const ticket = await ticketsCollection(ctx).get(id);
-    if (!ticket || ticket.archived || ticket.statusId === done.id) continue;
-    await ticketsCollection(ctx).put(id, {
-      ...ticket,
-      statusId: done.id,
-      blockedReason: null,
-      updatedAt: new Date().toISOString(),
+    let changed = false;
+    await tickets.changeStored(id, async (ticket) => {
+      if (ticket.archived || ticket.statusId === done.id) return ticket;
+      await beforeWrite?.();
+      changed = true;
+      return { ...ticket, statusId: done.id, blockedReason: null, updatedAt: new Date().toISOString() };
     });
-    await emitPlannerTicketsChanged(ctx, { ticketId: id });
+    if (changed) await emitPlannerTicketsChanged(ctx, { ticketId: id });
   }
   await reconcileDependencyBlockers(ctx);
 };

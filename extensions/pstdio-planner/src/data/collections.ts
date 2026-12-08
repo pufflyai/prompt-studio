@@ -83,9 +83,10 @@ export const ticketsCollection = (ctx: TicketContext) => {
       changeStored(id, async (current) => change(await withTicketIdentity(ctx, current))),
     changeStored,
     // The ticket's blobs, file bodies and images alike, have no other owner.
-    delete: (id: string) =>
+    delete: (id: string, beforeCommit?: (recordId: string) => Promise<void>) =>
       queueTicketWrite(id, async () => {
-        await records.delete(id);
+        await records.delete(id, beforeCommit);
+        if (await records.get(id)) throw new Error(`Ticket ${id} is still present after deletion`);
         await deleteTicketBlobs(ctx.storage, id);
       }),
   };

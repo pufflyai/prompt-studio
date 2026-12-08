@@ -90,8 +90,14 @@ test.each([
     },
   });
   const catalogForCopy = () => catalog.catalogProjects(team ? copyLogin.accountId : undefined, login);
+  // Choosing a folder turns an automatic copy into one this device prepares a folder for.
   const download = () =>
-    catalog.downloadCloudProject(id, { accountId: copyLogin.accountId, managerOrigin: copyLogin.managerOrigin }, login);
+    catalog.downloadCloudProject(
+      id,
+      { accountId: copyLogin.accountId, managerOrigin: copyLogin.managerOrigin },
+      login,
+      "/work/project",
+    );
   const canDownload = async () => (await catalogForCopy()).projects[0]?.actions.download;
   const activeState = failedState === "needs-attention" ? "first-download-incomplete" : failedState;
   try {
@@ -110,7 +116,13 @@ test.each([
     expect(await download()).toEqual({ projectId: id, presence: "downloading" });
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect({ attempts, refreshes }).toEqual({ attempts: 0, refreshes: 1 });
-    if (storedCopy) expect((await copies.forAccount(copyLogin))[0]?.automatic).toBeUndefined();
+    if (storedCopy) {
+      const [stored] = await copies.forAccount(copyLogin);
+      expect({ automatic: stored?.automatic, folder: stored?.folder }).toEqual({
+        automatic: undefined,
+        folder: "/work/project",
+      });
+    }
     status = {
       ...status,
       state: failedState,

@@ -188,7 +188,9 @@ export const stop = defineCommand({
   cli: true,
   menus: ["in_progress", "awaiting_input", "queued"].map((status) => ({
     slot: sessionSlots.headerPrimary,
-    icon: "square",
+    ...(status === "in_progress"
+      ? { icon: "pause", label: l10n("actions.interruptResponse", "Interrupt response") }
+      : { icon: "square" }),
     when: { metadata: { status } },
   })),
   params: { sessionId: params.text({ required: true, resolvedFrom: "resource" }) },

@@ -2,6 +2,7 @@ import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import type { WorkbenchRegion, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
+import { isFixedMainTab } from "../../registries/pages/page-main";
 import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { getWorkbenchPanelLayout } from "../page-runtime/workbench-layout-context";
@@ -30,6 +31,10 @@ export const requirePanelOpen = (
           placementIdentityKey(placement.placementIdentity) === placementIdentityKey(options.identity!),
       );
   const destination = options.requestedRegion ?? existing?.region ?? region;
+  if (destination !== "main" && options.identity?.kind === "page") {
+    const page = (options.proposed?.pages ?? core.pages.store.getState().pages)[options.identity.pageId];
+    if (isFixedMainTab(page, options.identity)) throw new Error(`Fixed Main tab cannot open in ${destination}`);
+  }
   const receivesTab =
     !existing ||
     existing.region !== destination ||

@@ -1,6 +1,6 @@
 import { Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
-import { ChevronDown, ChevronUp, Hourglass, RefreshCw, X } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { QuotaList } from "./components/quota-list";
 import type { ProviderQuotas } from "./shared";
@@ -12,14 +12,12 @@ interface QuotaSurfaceProps {
   canShowAll?: boolean;
   pending?: boolean;
   error?: string;
-  refreshing?: boolean;
-  onRefresh(): void;
   onDismissError(): void;
   now: number;
 }
 
 export const QuotaSurface = (props: QuotaSurfaceProps) => {
-  const { providers, current, canShowAll, pending, error, refreshing, onRefresh, onDismissError, now } = props;
+  const { providers, current, canShowAll, pending, error, onDismissError, now } = props;
   const [showAll, setShowAll] = useState(false);
   const [detailedProvider, setDetailedProvider] = useState<string>();
   const header = useRef<HTMLDivElement>(null);
@@ -52,7 +50,6 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
     <Box minH={naturalHeight === undefined ? undefined : `${naturalHeight}px`}>
       <Stack gap="0" minH="0" maxH="100dvh" overflow="clip">
         <HStack ref={header} p="md" pb="xs" flexShrink="0" gap="xs">
-          <Hourglass size={16} aria-hidden="true" />
           <Text as="h2" textStyle="paragraph/M/medium" flex="1">
             {t("views.details", "Agent quotas")}
           </Text>
@@ -71,15 +68,6 @@ export const QuotaSurface = (props: QuotaSurfaceProps) => {
               {showAll ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </Button>
           )}
-          <Button
-            size="xs"
-            variant="ghost"
-            loading={refreshing}
-            onClick={onRefresh}
-            aria-label={t("details.refresh", "Refresh quotas")}
-          >
-            <RefreshCw size={14} />
-          </Button>
         </HStack>
         <ScrollArea minH="0" contentRef={content} viewportProps={{ overscrollBehaviorY: "contain" }}>
           <Stack id="quota-readings" gap="sm" px="md" aria-busy={reading && !error}>

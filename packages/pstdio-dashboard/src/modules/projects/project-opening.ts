@@ -7,16 +7,30 @@ import {
   subscribeToExtensionEventReset,
 } from "@/shared/extensions/extension-webview-broadcast";
 import type { ProjectSetupRequests } from "@/shared/projects/project-setup-requests";
-import { isProjectWorkspaceReady } from "@/shared/workspaces/workspace-state";
+import { isProjectWorkspaceAttached, isProjectWorkspaceReady } from "@/shared/workspaces/workspace-state";
 import { createProjectPreparation } from "./project-preparation";
 
 /** Cloud owns download progress. Preparing the local folder must not block navigation. */
-export const registerProjectOpening = (ctx: WorkbenchModuleContext, requests: ProjectSetupRequests) => {
+export const registerProjectOpening = (
+  ctx: WorkbenchModuleContext,
+  requests: ProjectSetupRequests,
+  /** Opens the Cloud project dialog; resolves false when it could not. */
+  chooseFolder?: (id: string) => Promise<boolean>,
+) => {
+  const asked = new Set<string>();
   const preparation = createProjectPreparation({
     selected: () => getDashboardSelectedProjectId(ctx),
     ready: isProjectWorkspaceReady,
     status: (id) => getApiClient().account.projectSyncStatus(id),
-    open: (id) => {
+    open: async (id, status) => {
+      // A Cloud copy without a folder here asks where its files go, once, instead of getting a managed folder.
+      if (chooseFolder && status.state !== "local" && !isProjectWorkspaceAttached(id)) {
+        if (asked.has(id)) return;
+        asked.add(id);
+        if (await chooseFolder(id)) return;
+        // Without the dialog, for example offline, the project still opens in a managed folder.
+        asked.delete(id);
+      }
       const projects = getApiClient().projects;
       return requests.run(id, () => projects.open(id));
     },

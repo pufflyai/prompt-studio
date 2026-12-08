@@ -2,7 +2,6 @@ import { strict as assert } from "node:assert";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createTestCronDriver } from "pstdio-scheduler/testing";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { createExtensionProbe } from "../../test-utils/extension-probe";
 import { provisionProjectWorkspaces } from "../workspaces/provision-coordinator";
@@ -11,6 +10,7 @@ import { replicateRecords } from "./device-automations.fixture";
 import { loadExtensionSource } from "./extension-runtime";
 import { openAutomationRuns } from "./extension-schedule-admission/runs";
 import { createExtensionScheduler } from "./extension-scheduler";
+import { createTestCronDriver } from "./scheduler/testing";
 import { createTestExtensionSource } from "./test-utils/create-test-extension-source";
 
 // Run inside bun run dev:isolated. These app owners use independent durable databases.

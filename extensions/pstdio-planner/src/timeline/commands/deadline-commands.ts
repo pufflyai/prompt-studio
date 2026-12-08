@@ -43,14 +43,16 @@ export const updateDeadlineCommand = defineCommand({
     deadline: deadlineParam,
     date: params.text({ label: "Date", description: "New date, YYYY-MM-DD." }),
     name: params.text({ label: "Name", description: "New name. none removes the name." }),
+    literalName: params.boolean(),
   },
-  async run(ctx, { deadline, date, name }) {
+  async run(ctx, { deadline, date, name, literalName }) {
     return withWriteGuard(ctx, "plan", async () => {
       const plan = { ...(await readPlanMetadata(ctx.storage)), order: [] };
       const deadlineId = findDeadlineId(plan, deadline);
+      const nextName = name === "none" && !literalName ? "" : name;
       const next = updateDeadline(plan, deadlineId, {
         ...(date ? { date } : {}),
-        ...(name === undefined ? {} : { name: name === "none" ? "" : name }),
+        name: nextName,
       });
       await savePlanMetadata(ctx, next);
       return next.deadlines.find(({ id }) => id === deadlineId);

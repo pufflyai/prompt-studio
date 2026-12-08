@@ -7,7 +7,7 @@ import type { WorkbenchCore } from "../../core";
 import type { ResourceActivityBinding } from "../../core/registries/resources/resource-activity";
 import { activityActor, activityChangeSummary, activityTime } from "./activity-presentation";
 import { revealActivityPassage } from "./markdown-activity";
-import { ResourceActivityComposer, ResourceActivityReplyComposer } from "./resource-activity-composer";
+import { ResourceActivityComposer, ResourceActivityReplyButton } from "./resource-activity-composer";
 import { useActivityHistory } from "./use-activity-history";
 import { useResourceActivity } from "./use-resource-activity";
 
@@ -186,9 +186,9 @@ const ActivityEntries = (props: {
                   <EntryBody entry={reply} controller={controller} workbench={workbench} />
                 </Activity.Reply>
               ))}
-              composer={
+              actions={
                 entry.kind === "comment" && !entry.replyToId && controller.capabilities.comments ? (
-                  <ResourceActivityReplyComposer
+                  <ResourceActivityReplyButton
                     workbench={workbench}
                     binding={binding}
                     resource={controller.resource}

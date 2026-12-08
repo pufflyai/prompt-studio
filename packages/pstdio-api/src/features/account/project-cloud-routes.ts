@@ -1,7 +1,9 @@
+import { isAbsolute } from "node:path";
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   cloudProjectDeletionSchema,
   deleteCloudProjectInputSchema,
+  downloadCloudProjectInputSchema,
   downloadCloudProjectResultSchema,
   localRemovalConflictSchema,
   localRemovalPreflightSchema,
@@ -9,11 +11,13 @@ import {
   removeLocalProjectInputSchema,
   removeLocalProjectResultSchema,
 } from "pstdio-api-contracts";
+import { expandHomePath } from "pstdio-paths";
 import { identitySchema } from "pstdio-sync-contracts";
 import { apiLogger } from "../../lib/logger";
 import { LocalRemovalPending } from "../../services/account/local-project-removal";
 import type { createNativeAccount } from "../../services/account/native-account";
 import type { AppBindings } from "../../types";
+import { chosenFolderExists } from "../projects/chosen-project-folder";
 import {
   expectedAccountQuery,
   expectedCopyDeviceQuery,
@@ -123,7 +127,11 @@ export const registerCloudProjectRoutes = (
       method: "post",
       path: "/account/projects/{id}/download",
       tags,
-      request: { params, query: copyOwnerQuery },
+      request: {
+        params,
+        query: copyOwnerQuery,
+        body: { required: false, content: { "application/json": { schema: downloadCloudProjectInputSchema } } },
+      },
       responses: {
         200: response("The cloud project is downloaded.", downloadCloudProjectResultSchema),
         202: response("Cloud project download accepted.", downloadCloudProjectResultSchema),
@@ -132,10 +140,16 @@ export const registerCloudProjectRoutes = (
     }),
     async (c) => {
       const query = c.req.valid("query");
+      const chosen = (c.req.valid("json") as { folder?: string } | undefined)?.folder;
+      const folder = chosen === undefined ? undefined : expandHomePath(chosen);
+      if (folder !== undefined && !isAbsolute(folder)) return c.json({ error: "Choose an absolute folder path." }, 400);
+      if (folder !== undefined && (await chosenFolderExists(folder)))
+        return c.json({ error: "This folder already exists. Choose a new folder." }, 400);
       const result = await account.downloadCloudProject(
         c.req.valid("param").id,
         readExpectedAccount(query),
         readExpectedCopyDevice(query),
+        folder,
       );
       return result.presence === "downloaded" ? c.json(result, 200) : c.json(result, 202);
     },

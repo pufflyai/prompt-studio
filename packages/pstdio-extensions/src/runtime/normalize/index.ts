@@ -48,7 +48,10 @@ const createOverrideDiagnostic = (source: LoadedExtensionSource, override: Loade
   message: `Extension "${source.manifest.id}" from ${source.sourcePath} is overridden by repo-local ${override.sourcePath}`,
   extensionId: source.manifest.id,
   sourcePath: source.sourcePath,
-  metadata: { override: { sourcePath: override.sourcePath, sourceKind: override.sourceKind } },
+  metadata: {
+    packagePath: source.originalPackagePath ?? source.packagePath,
+    override: { sourcePath: override.sourcePath, sourceKind: override.sourceKind },
+  },
 });
 
 const resolveSources = (

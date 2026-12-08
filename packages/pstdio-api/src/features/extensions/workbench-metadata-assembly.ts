@@ -61,21 +61,16 @@ const supplementalMetadata = (runtime: ExtensionRuntime) => ({
   })),
 });
 
-export const assembleAvailableExtensionMetadata = (
-  deps: ExtensionWebviewMetadataDeps,
+export const assembleReleaseExtensionMetadata = (
   runtime: ExtensionRuntime,
-  source: { extensionId: string; installName: string; installedExtensionId?: string },
+  source: { extensionId: string; installName: string },
 ) => {
   const webviewCacheRoot = join(resolvePstdioHome({ env: process.env }), "cache", "extension-webviews");
   return {
     ...buildWorkbenchExtensionMetadata({
-      installedExtensionIdsByExtensionId: source.installedExtensionId
-        ? new Map([[source.extensionId, source.installedExtensionId]])
-        : undefined,
       installNamesByExtensionId: new Map([[source.extensionId, source.installName]]),
       runtime,
       webviewCacheRoot,
-      webviewUrlIssuer: deps.extensionWebviewAccess,
     }),
     ...supplementalMetadata(runtime),
   };

@@ -1,11 +1,16 @@
+import { useContext } from "react";
 import { ChatMessageListResponse } from "./chat-message-list-items";
-import type { ChatMessageRow } from "./chat-message-rows";
+import type { ChatMessagePartRange, ChatMessageRow } from "./chat-message-rows";
+import { ChatUnreadRowContext } from "./chat-unread-marker";
+import { ChatUnreadSeparator } from "./chat-unread-separator";
 import type { SessionMessage } from "./message-types";
 import { StickyUserMessage } from "./sticky-user-message";
 
 interface ChatMessageRowLayoutProps {
   rowType: ChatMessageRow["type"];
   rowId: string;
+  continues: boolean;
+  partRange?: ChatMessagePartRange;
   occurrences: number;
   message: SessionMessage;
   index: number;
@@ -15,7 +20,7 @@ interface ChatMessageRowLayoutProps {
   measureElement: (element: HTMLDivElement | null) => void;
   expanded: boolean;
   animatedKeys: Set<string>;
-  onToggleStickyMessage: (messageId: string) => void;
+  onToggleStickyMessage: (rowKey: string) => void;
   streaming: boolean;
   hideQuestionForms: boolean;
   showAssistantActions: boolean;
@@ -28,6 +33,8 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
   const {
     rowType,
     rowId,
+    continues,
+    partRange,
     message,
     index,
     start,
@@ -43,6 +50,8 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
     onForkMessage,
     forkDisabledReason,
   } = props;
+  const newRowKey = useContext(ChatUnreadRowContext);
+  const unreadMarker = rowId === newRowKey ? <ChatUnreadSeparator /> : null;
   if (rowType === "user") {
     return (
       <div className="ps-chat-user-row-layout" style={{ top: start, height }}>
@@ -52,11 +61,14 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
           ref={measureElement}
           data-index={index}
           data-chat-message-list-item="user"
-          data-chat-message-id={rowId}
+          data-chat-message-id={message.id}
+          data-chat-row-key={rowId}
           data-chat-row-gap={hasGap ? "" : undefined}
         >
+          {unreadMarker}
           <StickyUserMessage
             message={message}
+            rowKey={rowId}
             occurrences={props.occurrences}
             expanded={expanded}
             animatedKeys={animatedKeys}
@@ -72,12 +84,18 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
       ref={measureElement}
       data-index={index}
       data-chat-message-list-item={rowType}
-      data-chat-message-id={rowId}
+      data-chat-message-id={continues ? undefined : message.id}
+      data-chat-row-key={rowId}
+      data-chat-row-continues={continues ? "" : undefined}
       data-chat-row-gap={hasGap ? "" : undefined}
       style={{ top: start }}
     >
+      {unreadMarker}
       <ChatMessageListResponse
         message={message}
+        animationKey={rowId}
+        continues={continues}
+        partRange={partRange}
         occurrences={props.occurrences}
         streaming={streaming}
         hideQuestionForms={hideQuestionForms}

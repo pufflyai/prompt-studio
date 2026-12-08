@@ -2,6 +2,7 @@ import { waitForControllerPoll } from "./connection";
 import { rememberEnvironmentCleanup } from "./environment-cleanup";
 import { releaseEnvironment } from "./environments";
 import { notifyRunChange } from "./events";
+import { runLogTail } from "./run-result";
 import { UnknownRunError } from "./run-store";
 import type { RunCollectionDeps, RunRecord, RunSummary } from "./runs";
 
@@ -26,7 +27,7 @@ async function checkpointSummary(deps: ResultDeps, record: RunRecord, known?: Ru
   if (known) return { ...metadata, tail: known.tail };
   if (!metadata.logPath) return { ...metadata, tail: "" };
   if (!deps.readSavedLog) throw new Error("The saved test log is unavailable for result recovery.");
-  const tail = (await deps.readSavedLog(record.runId)).split("\n").slice(-60).join("\n");
+  const tail = runLogTail(await deps.readSavedLog(record.runId));
   return { ...metadata, tail };
 }
 

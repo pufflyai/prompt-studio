@@ -9,9 +9,9 @@ The recipes use the public `@pstdio/sdk/extensions` API. If you have not built a
 
 ## Try the examples
 
-The examples come from [Extension Lab](../../../extensions/extension-lab/README.md), a set of complete tools with saved data, navigation, and custom modes. Its examples share files, so copy the whole `extensions/extension-lab` folder from the Prompt Studio repository.
+The examples come from [Extension Lab](../../../.pstdio/extensions/extension-lab/README.md), a set of complete tools with saved data, navigation, and custom modes. Its examples share files, so copy the whole `.pstdio/extensions/extension-lab` folder from the Prompt Studio repository.
 
-Before installing your copy, change `package.json`'s `name` and `publisher`. Replace the original owner ID, `pstdio.extension-lab`, throughout the copied source with your new `<publisher>.<name>`. The [public contracts](../../../extensions/extension-lab/src/contracts.ts), [state events](../../../extensions/extension-lab/src/state-commands.ts), and webview navigation use qualified IDs. Changing only the manifest leaves those calls pointing to Extension Lab instead of your copy.
+Before installing your copy, change `package.json`'s `name` and `publisher`. Replace the original owner ID, `pstdio.extension-lab`, throughout the copied source with your new `<publisher>.<name>`. The [public contracts](../../../.pstdio/extensions/extension-lab/src/contracts.ts), [state events](../../../.pstdio/extensions/extension-lab/src/state-commands.ts), and webview navigation use qualified IDs. Changing only the manifest leaves those calls pointing to Extension Lab instead of your copy.
 
 Run the watcher on your copy from a project folder, and check it:
 
@@ -40,13 +40,13 @@ Use a page target to change location. Use a panel target to open a panel and pre
 
 ## Editable resource pages
 
-[Scribble's declaration](../../../extensions/extension-lab/src/examples/scribble.ts) selects the document view and a custom mode. [Its shared page definitions](../../../extensions/extension-lab/src/definition.ts) show `resource`, `main`, and the parent page. [Its editor](../../../extensions/extension-lab/src/apps/scribble.tsx) edits Markdown through the public UI package.
+[Scribble's declaration](../../../.pstdio/extensions/extension-lab/src/examples/scribble.ts) selects the document view and a custom mode. [Its shared page definitions](../../../.pstdio/extensions/extension-lab/src/definition.ts) show `resource`, `main`, and the parent page. [Its editor](../../../.pstdio/extensions/extension-lab/src/apps/scribble.tsx) edits Markdown through the public UI package.
 
 For a native editor, choose a view body with `kind: "file"`. Its `load` callback returns `fileName` and `content`; `save` receives the same renderer resource and the edited content. For a form, choose `kind: "controls"`. Return typed `params` or `groups` and values from `query`; use `onValueChange` to save. Control values are serializable. React nodes and browser files belong in UI components, outside declarations.
 
 The [compiled controls example](../../../extensions/pstdio-skills/skills/create-pstdio-extension/references/examples/controls.ts) shows every required text and read-only field. Use `params.text(...)` for command parameters; renderer controls use their serializable control types.
 
-Use `ctx.storage` for extension-owned data. The [Lab state commands](../../../extensions/extension-lab/src/state-commands.ts) save changes, emit the declared `examplesChanged` event, and return the saved result. The [native Zipline board](../../../extensions/extension-lab/src/examples/zipline-board.ts) declares `refreshEvents` and queries that same saved data. Native views refresh after saves and matching events, so you do not keep a second copy of the data for the view.
+Use `ctx.storage` for extension-owned data. The [Lab state commands](../../../.pstdio/extensions/extension-lab/src/state-commands.ts) save changes, emit the declared `examplesChanged` event, and return the saved result. The [native Zipline board](../../../.pstdio/extensions/extension-lab/src/examples/zipline-board.ts) declares `refreshEvents` and queries that same saved data. Native views refresh after saves and matching events, so you do not keep a second copy of the data for the view.
 
 Open resource pages with `open: "preview"` for replaceable tabs or `open: "pin"` for retained tabs. Reopening the same resource reuses its instance. The default tab title is the resource label, falling back to the view title. A tab query can supply an explicit label, icon, or indicator.
 
@@ -56,7 +56,7 @@ For a callback that refers to a page defined later, give the callback its public
 
 ## Inspectors
 
-[Zipline](../../../extensions/extension-lab/src/examples/zipline.ts) declares a Side inspector. Its slot uses the same resource binding as a mode placement. `cardinality: "one"` rebinds one instance; `"many"` retains independent resource instances.
+[Zipline](../../../.pstdio/extensions/extension-lab/src/examples/zipline.ts) declares a Side inspector. Its slot uses the same resource binding as a mode placement. `cardinality: "one"` rebinds one instance; `"many"` retains independent resource instances.
 
 Set `openOn: "page-resource"` when the inspector should open on matching page navigation. To inspect a row while keeping the route, call `ctx.navigation.open()` with a panel target naming the page's generated panel reference and the row's resource. A panel target is valid while its page or mode owns the active location. To enter that owner and open its inspector together, use a compound page-and-panel target.
 
@@ -64,7 +64,7 @@ Explicit tab presentation wins over the resource label. Accessible close actions
 
 ## Shared mode panels and navigation
 
-[Boombox](../../../extensions/extension-lab/src/examples/boombox.ts) keeps its player in a mode placement. [Kiln](../../../extensions/extension-lab/src/examples/kiln.ts) does the same for its timeline. Page changes within the mode preserve the shared placement's identity. Visited registered views stay mounted while navigating between pages, tabs, and modes in the same project. Inactive views are hidden and cannot receive focus or pointer input. Returning reuses the live iframe and its local state. Retention ends when the view contribution is removed, the project changes, or the workbench closes. A full reload starts new views. `mountStrategy: "keep-mounted"` also mounts inactive panel placements before their first selection.
+[Boombox](../../../.pstdio/extensions/extension-lab/src/examples/boombox.ts) keeps its player in a mode placement. [Kiln](../../../.pstdio/extensions/extension-lab/src/examples/kiln.ts) does the same for its timeline. Page changes within the mode preserve the shared placement's identity. Visited registered views stay mounted while navigating between pages, tabs, and modes in the same project. Inactive views are hidden and cannot receive focus or pointer input. Returning reuses the live iframe and its local state. Retention ends when the view contribution is removed, the project changes, or the workbench closes. A full reload starts new views. `mountStrategy: "keep-mounted"` also mounts inactive panel placements before their first selection.
 
 `presence: "fixed"` keeps a static panel open and protects it from closing. `"open"` and `"closed"` set its first-visit state; saved user choices win on later visits. Hiding a whole region preserves its panels.
 
@@ -78,7 +78,7 @@ The page may still declare a routed resource such as a workspace. Its location a
 
 ## Cross-extension navigation
 
-[Lab's public contracts](../../../extensions/extension-lab/src/contracts.ts) export refs using `qualifyRef(owner, ref)`. The helper qualifies contribution refs and nested page-panel refs while preserving command parameter and result types. Register local definitions inside the provider. Export qualified refs from its contract module.
+[Lab's public contracts](../../../.pstdio/extensions/extension-lab/src/contracts.ts) export refs using `qualifyRef(owner, ref)`. The helper qualifies contribution refs and nested page-panel refs while preserving command parameter and result types. Register local definitions inside the provider. Export qualified refs from its contract module.
 
 A consumer imports `scribblePage` or `pigeonReader` from `extension-lab/contracts` and puts it in a page or panel target. Install the provider and consumer in the same project. Importing a provider's contract package does not enable its extension contributions. Let missing providers produce a navigation error; do not rewrite their ownership to the consumer.
 
@@ -86,9 +86,9 @@ Use a type-only import of your own extension's commands record when creating a t
 
 ## Webview lifecycle
 
-[View mounting](../../../extensions/extension-lab/src/create-view.tsx) uses `defineExtensionView`, the supplied mount, and a cleanup function. Subscribe to the supplied props store when a mounted view needs updated resource or page context. Dispose subscriptions and the React root on unmount.
+[View mounting](../../../.pstdio/extensions/extension-lab/src/create-view.tsx) uses `defineExtensionView`, the supplied mount, and a cleanup function. Subscribe to the supplied props store when a mounted view needs updated resource or page context. Dispose subscriptions and the React root on unmount.
 
-[Pigeon](../../../extensions/extension-lab/src/examples/pigeon.ts) declares `placement.close` for its reader. [The reader](../../../extensions/extension-lab/src/apps/pigeon.tsx) calls `host.call("placement.close", {})`. The host supplies the calling placement's identity. A webview cannot name a different tab. Fixed panels remain protected; closing the last routed resource returns to the page's declared parent.
+[Pigeon](../../../.pstdio/extensions/extension-lab/src/examples/pigeon.ts) declares `placement.close` for its reader. [The reader](../../../.pstdio/extensions/extension-lab/src/apps/pigeon.tsx) calls `host.call("placement.close", {})`. The host supplies the calling placement's identity. A webview cannot name a different tab. Fixed panels remain protected; closing the last routed resource returns to the page's declared parent.
 
 Declare every capability before calling it. `GuestHost.call` checks names, parameters, and results through its capability maps. Runtime validation checks the same boundary for JavaScript callers. Use `createWebviewClient<typeof commands>(host)` for command-specific results rather than casting bridge responses.
 

@@ -104,11 +104,12 @@ test("accepted steering uses its native delivery identity exactly once", () => {
 
 test("steering handoff keeps attachments until native confirmation includes them", () => {
   const file = { type: "file" as const, fileId: "A", filename: "A.txt", url: "/A" };
+  const sender = { type: "user" as const, id: "reader", name: "Reader", requestId: "steered" };
   const state = conversationState(
     "s",
     [
-      { id: "delivery", role: "user", parts: [{ type: "text", text: "next" }] },
-      { id: "queued-prompt-s-2", role: "user", parts: [{ type: "text", text: "next" }, file] },
+      { id: "delivery", role: "user", sender, parts: [{ type: "text", text: "next" }] },
+      { id: "queued-prompt-s-2", role: "user", sender, parts: [{ type: "text", text: "next" }, file] },
     ],
     {
       activeRunStartedAt: "run",
@@ -129,4 +130,29 @@ test("steering handoff keeps attachments until native confirmation includes them
   );
   expect(state.messages).toHaveLength(1);
   expect(state.messages[0].parts).toContainEqual(file);
+});
+
+test("a delayed queue snapshot skips the delivered request and keeps identical pending prompts", () => {
+  const prompt = {
+    role: "user" as const,
+    parts: [{ type: "text" as const, text: "Continue" }],
+    sender: { type: "user" as const, id: "reader", name: "Reader", requestId: "delivered" },
+  };
+  const state = conversationState("s", [
+    { ...prompt, id: "native-id" },
+    { ...prompt, id: "queued-prompt-s-1" },
+    { ...prompt, id: "queued-prompt-s-2", sender: { ...prompt.sender, requestId: "pending" } },
+  ]);
+  expect(state.messages.map(({ id }) => id)).toEqual(["native-id"]);
+  expect(state.queuedFollowUps.map(({ position }) => position)).toEqual([2]);
+});
+
+test("a senderless queue preview uses the same identity as its delivered request", () => {
+  const prompt = { role: "user" as const, parts: [{ type: "text" as const, text: "Continue" }] };
+  const state = conversationState("s", [
+    { ...prompt, id: "native-id", sender: { type: "user", id: "reader", name: "Reader", requestId: "s:1" } },
+    { ...prompt, id: "queued-prompt-s-1" },
+    { ...prompt, id: "queued-prompt-s-2" },
+  ]);
+  expect(state.queuedFollowUps.map(({ position }) => position)).toEqual([2]);
 });

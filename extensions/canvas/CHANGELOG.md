@@ -1,5 +1,13 @@
 # canvas
 
+## 0.1.4
+
+_2026-12-03_
+
+### Patch Changes
+
+- 9661489: Show a static Cloud sync indicator, reopen closed tabs from their panel, and group the Planner timeline by ordinary ticket tags while keeping milestone settings. Conversation errors fill the message width and remain visible without a dismiss action.
+
 ## 0.1.3
 
 _2026-11-30_

@@ -3,6 +3,7 @@ import { applyKanbanMove } from "@pstdio/ui/kanban-renderer";
 import { controlValueSchema } from "pstdio-api-contracts";
 import type { DataTableRendererRow, KanbanRendererRow } from "../../core";
 import { classifyApiWrite } from "../../core/registries/mutations/operation-failures";
+import { recoveryStatus } from "../../core/registries/mutations/operation-state";
 import type { OperationPreview } from "../../core/registries/mutations/operation-types";
 import { operationSubject, resourceOperationSubject } from "../../core/registries/mutations/operations";
 
@@ -31,6 +32,15 @@ export interface ArchiveColumnIntent {
   columnId: string;
   projectionKey: string;
 }
+
+/**
+ * Writes that can still settle on their own. A write left unknown or unconfirmed, and every write
+ * queued behind it on the same subject, waits for the user's Check instead.
+ */
+export const settlingOperations = (pending: readonly OperationPreview[]) => {
+  const held = new Set(pending.flatMap(({ status, subjects }) => (recoveryStatus(status) ? subjects : [])));
+  return pending.filter(({ status, subjects }) => !recoveryStatus(status) && !subjects.some((id) => held.has(id)));
+};
 
 export const pendingArchivedColumns = (pending: readonly OperationPreview[], projectionKey: string) =>
   pending.flatMap((operation) => {

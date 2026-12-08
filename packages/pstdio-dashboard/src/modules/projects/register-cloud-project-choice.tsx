@@ -1,6 +1,7 @@
 import { standardResourceIcons, type WorkbenchModuleContext } from "@pstdio/workbench";
 import { getApiClient } from "@/lib/api";
 import { createDashboardResource } from "@/shared/app/resources";
+import { isProjectWorkspaceAttached } from "@/shared/workspaces/workspace-state";
 import { CloudProjectChoice } from "./components/cloud-project-choice";
 import { findDashboardProject, mergeCloudProjectCatalog } from "./data/project-data";
 
@@ -18,8 +19,13 @@ export const registerCloudProjectChoice = (ctx: WorkbenchModuleContext) => {
     config: { placement: "center", size: "md", closeOnInteractOutside: false },
   });
 
-  return async (id: string, cloudCopyChoice?: boolean, name?: string) => {
-    if (!cloudCopyChoice && findDashboardProject(id)) return false;
+  /**
+   * `chooseFolder` asks where an open, downloaded Cloud project's files go on this device. Selecting a project never
+   * waits for its folder, so only project preparation asks.
+   */
+  return async (id: string, cloudCopyChoice?: boolean, name?: string, options: { chooseFolder?: boolean } = {}) => {
+    const chooseFolder = Boolean(options.chooseFolder && findDashboardProject(id) && !isProjectWorkspaceAttached(id));
+    if (!cloudCopyChoice && findDashboardProject(id) && !chooseFolder) return false;
     const client = getApiClient();
     const status = await client.account.status().catch(() => undefined);
     const accountId = status?.teamProjectOwners?.[id] ?? status?.teamProjects?.[id];
@@ -34,8 +40,11 @@ export const registerCloudProjectChoice = (ctx: WorkbenchModuleContext) => {
     ctx.overlays.openOverlay(choiceOverlay, {
       resource,
       title,
-      ...(accountId && {
-        pageContext: { page: { kind: "page", extensionId: "pstdio", id: choiceOverlay }, params: { accountId } },
+      ...((accountId || chooseFolder) && {
+        pageContext: {
+          page: { kind: "page", extensionId: "pstdio", id: choiceOverlay },
+          params: { ...(accountId && { accountId }), ...(chooseFolder && { chooseFolder }) },
+        },
       }),
     });
     return true;

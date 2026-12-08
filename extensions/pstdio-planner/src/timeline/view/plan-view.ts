@@ -35,9 +35,7 @@ export interface PlanViewProps {
   onDelete: (deadlineId: string) => void;
   onRenameDeadline: (deadlineId: string, name: string) => Promise<unknown>;
   onRedate: (deadlineId: string, date: string) => Promise<unknown>;
-  onRenameTrack: (trackId: string, name: string) => Promise<unknown>;
   // Open milestone requests, retaining a focus target if the attention bubble disappears.
   onReview: (deadlineId: string | null, trigger: HTMLButtonElement, fallback: HTMLButtonElement | null) => void;
-  onNewTrack: () => void;
   onCreateDeadline: (date: string) => void;
 }

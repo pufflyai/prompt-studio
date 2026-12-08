@@ -21,10 +21,11 @@ export default {
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof DataTable>;
-/** Statistics charts load when enabled, including after an initial render without them. */
+/** Drag the header to move a column or drag its highlighted divider to resize it. Select the active sort again to clear it. */
 const EnableStatistics: Story = {
   id: "components-data-display-data-table-display--enable-statistics",
   args: {
+    fullWidth: true,
     toolbarStorageKey: "preview-enable-table-statistics",
     defaultSettings: { showStats: false },
     columnStats: { Amount: { type: "histogram", bins: 4 } },

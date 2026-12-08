@@ -7,6 +7,7 @@ import {
 } from "pstdio-sync-contracts";
 import { type QueryIdentities, recordQueryIdentity } from "./memory-query-identities";
 import { compareQueryValues } from "./record-query";
+import { indexedRecordMatches, indexedRecordValue } from "./record-query-collection";
 import { queryField, typedFieldValue } from "./record-query-field";
 
 export const recordQueryValue = (
@@ -32,7 +33,7 @@ export const recordQueryValue = (
   if (index.identity?.aliasesField === name) return recordQueryIdentity(index, record, identities)?.aliases ?? [];
   if (index.hierarchy?.breadcrumbField === name)
     return breadcrumbValue(index, record, name, identities, records, resolve, matches);
-  return typedFieldValue(record.value, queryField(index, name), record.recordId, (field) =>
+  return typedFieldValue(indexedRecordValue(index, record), queryField(index, name), record.recordId, (field) =>
     recordQueryValue(index, record, field, identities, records, resolve, matches),
   );
 };
@@ -49,7 +50,7 @@ const lookupValue = (
     .filter(
       (candidate) =>
         !candidate.deleted &&
-        (target.prefix === undefined || candidate.recordId.startsWith(target.prefix)) &&
+        indexedRecordMatches(target, candidate, records) &&
         (!target.identity || Boolean(recordQueryIdentity(target, candidate, identities))) &&
         lookup.on.every((join) => {
           const left = recordQueryValue(index, record, join.sourceField, identities, records, resolve, matches);
@@ -82,7 +83,7 @@ const breadcrumbValue = (
       .filter(
         (candidate) =>
           !candidate.deleted &&
-          (index.prefix === undefined || candidate.recordId.startsWith(index.prefix)) &&
+          indexedRecordMatches(index, candidate, records) &&
           (!index.identity || Boolean(recordQueryIdentity(index, candidate, identities))) &&
           recordQueryValue(index, candidate, index.hierarchy!.idField, identities, records, resolve, matches) ===
             parent,

@@ -15,3 +15,26 @@ test("a keep-open tab action runs immediately and dismissal does not replay it",
   await expect(action).toHaveCount(0);
   await expect(preview.getByText("No action run → next", { exact: true })).toBeVisible();
 });
+
+test("the keyboard tab menu reopens the latest closed tab in its own panel", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/pstdio-workbench/src/react/region/region-tabs.canvas.tsx#MultipleItems",
+  );
+  const firstSideTab = preview.getByRole("tab", { name: "side first" });
+  const secondSideTab = preview.getByRole("tab", { name: "side second" });
+  await secondSideTab.click();
+  await secondSideTab.getByRole("button", { name: "Close side second" }).click();
+  await expect(secondSideTab).toHaveCount(0);
+
+  await firstSideTab.focus();
+  await firstSideTab.press("Shift+F10");
+  const reopen = preview.getByRole("menuitem", { name: "Reopen closed tab" });
+  await expect(reopen).toBeVisible();
+  const menu = preview.getByRole("menu", { name: "side first context menu" });
+  await menu.press("End");
+  await menu.press("ArrowUp");
+  await expect(menu).toHaveAttribute("aria-activedescendant", (await reopen.getAttribute("id")) as string);
+  await menu.press("Enter");
+  await expect(secondSideTab).toHaveAttribute("aria-selected", "true");
+});

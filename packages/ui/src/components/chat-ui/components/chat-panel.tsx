@@ -12,19 +12,15 @@ import { AutoScroll } from "./auto-scroll";
 import { getRecentUserPrompts } from "./chat-input-history";
 import type { ChatInputQuestionPrompt, ChatInputQuestionResponse } from "./chat-input-question-prompt";
 import { ChatMessageList } from "./chat-message-list";
+import { buildChatTranscript } from "./chat-message-rows";
 import { ChatOutlineHost } from "./chat-outline";
 import { ChatPanelComposer, useQueuedFollowUpComposer } from "./chat-panel-composer";
 import { ChatQuestionNavigationContext, useChatQuestionNavigation } from "./chat-question-navigation";
 import type { ComposerDecision } from "./composer-decision";
-import {
-  groupMessagesByTurn,
-  normalizeChatMessagesForDisplay,
-  type QueuedFollowUp,
-  type SessionMessage,
-} from "./message-types";
+import type { QueuedFollowUp, SessionMessage } from "./message-types";
 import type { QueuedFollowUpMoveDirection } from "./queued-follow-up-list-state";
 import { useChatVisibility } from "./use-chat-visibility";
-import { WorkingIndicator } from "./working-indicator";
+import { ChatTurnActivity } from "./working-indicator";
 
 /** Full conversation shell for agent sessions, including messages, input, attachments, and host-provided slots. */
 export interface ChatPanelProps extends ChatLinkProps {
@@ -79,6 +75,8 @@ export interface ChatPanelProps extends ChatLinkProps {
   onClearAttachments?: () => void;
   attachmentList?: ReactNode;
   approvalPrompt?: ReactNode;
+  /** Whether the approval slot is currently showing an active prompt. */
+  approvalActive?: boolean;
   /** Problems shown at the end of the conversation, such as a failed load or a message that was not sent. Without messages, they appear above the empty state. */
   conversationNotices?: ReactNode;
   /** Optional workspace status/control surface rendered above the conversation viewport. */
@@ -166,6 +164,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
     onClearAttachments,
     attachmentList,
     approvalPrompt,
+    approvalActive = false,
     conversationNotices,
     workspaceHub,
     workspaceInitializing = false,
@@ -196,13 +195,13 @@ export const ChatPanel = (props: ChatPanelProps) => {
   } = props;
 
   const [outlineHost, setOutlineHost] = useState<HTMLDivElement | null>(null);
+  const [workspaceActivityHost, setWorkspaceActivityHost] = useState<HTMLDivElement | null>(null);
   const panelStyles = useRecipe({ recipe: chatPanelRecipe })();
-  const merged = useMemo(() => normalizeChatMessagesForDisplay(messages, { streaming }), [messages, streaming]);
+  const { messages: merged, rows } = useMemo(() => buildChatTranscript(messages, streaming), [messages, streaming]);
   const hasMessages = merged.length > 0;
   const messageListKey = conversationKey ?? merged[0]?.id;
   const messageListIdentity = hasMessages ? (messageListKey ?? "active-conversation") : null;
-  const { groups, leadingResponses } = groupMessagesByTurn(merged);
-  const [expandedStickyMessageIds, setExpandedStickyMessageIds] = useState(() => new Set<string>());
+  const [expandedStickyMessageKeys, setExpandedStickyMessageKeys] = useState(() => new Set<string>());
   const [readyMessageListKey, setReadyMessageListKey] = useState<string | null>(null);
   const showLoadingState = !hasMessages && loading;
   const defaultEmptyContent = (
@@ -227,13 +226,13 @@ export const ChatPanel = (props: ChatPanelProps) => {
     agentQuestionSubmitDisabled,
   );
   const hideActiveQuestionForms = Boolean(activeQuestionPrompt);
-  const showThinkingIndicator = streaming && hasMessages && !workspaceInitializing && !activeQuestionPrompt;
+  const showWorkingIndicator = streaming && !workspaceInitializing && !activeQuestionPrompt && !approvalActive;
   const isMessageViewportReady = !messageListIdentity || readyMessageListKey === messageListIdentity;
   const onVisibleMessageIdsChange = useChatVisibility(
     props,
     isMessageViewportReady,
     activeQuestionPrompt?.callId,
-    merged,
+    rows,
   );
   const queuedComposer = useQueuedFollowUpComposer({
     queuedFollowUps,
@@ -248,10 +247,10 @@ export const ChatPanel = (props: ChatPanelProps) => {
     onSelect: onQueuedFollowUpSelect,
     onDiscard: onQueuedFollowUpDiscard,
   });
-  const toggleStickyMessageExpanded = (messageId: string) =>
-    setExpandedStickyMessageIds((current) => {
+  const toggleStickyMessageExpanded = (rowKey: string) =>
+    setExpandedStickyMessageKeys((current) => {
       const next = new Set(current);
-      if (!next.delete(messageId)) next.add(messageId);
+      if (!next.delete(rowKey)) next.add(rowKey);
       return next;
     });
   return (
@@ -263,30 +262,39 @@ export const ChatPanel = (props: ChatPanelProps) => {
               <ChatOutlineHost enabled={merged.length > 2} onAvailable={setOutlineHost} />
               <AutoScroll conversationKey={messageListKey ?? null} messages={merged} reading={props.reading} />
               <ChatPrimitives.Viewport visibility={isMessageViewportReady ? "visible" : "hidden"}>
-                {hasMessages ? (
-                  <>
-                    <ChatMessageList
-                      key={messageListIdentity}
-                      outlineHost={outlineHost}
-                      leadingResponses={leadingResponses}
-                      groups={groups}
-                      streaming={streaming}
-                      hideActiveQuestionForms={hideActiveQuestionForms}
-                      expandedStickyMessageIds={expandedStickyMessageIds}
-                      onToggleStickyMessage={toggleStickyMessageExpanded}
-                      onReady={() => setReadyMessageListKey(messageListIdentity)}
-                      onVisibleMessageIdsChange={onVisibleMessageIdsChange}
-                      onForkMessage={onForkMessage}
-                      forkDisabledReason={forkDisabledReason}
-                    />
-                    {conversationNotices}
-                  </>
-                ) : (
-                  <>
-                    {conversationNotices}
-                    {emptyContent}
-                  </>
-                )}
+                <ChatTurnActivity
+                  reading={props.reading}
+                  ready={isMessageViewportReady}
+                  running={streaming}
+                  visible={showWorkingIndicator}
+                  workspaceActivityHost={workspaceActivityHost}
+                  startedAt={streamingStartedAt}
+                  rows={rows}
+                  messages={messages}
+                >
+                  {hasMessages ? (
+                    <>
+                      <ChatMessageList
+                        key={messageListIdentity}
+                        outlineHost={outlineHost}
+                        rows={rows}
+                        hideActiveQuestionForms={hideActiveQuestionForms}
+                        expandedStickyMessageKeys={expandedStickyMessageKeys}
+                        onToggleStickyMessage={toggleStickyMessageExpanded}
+                        onReady={() => setReadyMessageListKey(messageListIdentity)}
+                        onVisibleMessageIdsChange={onVisibleMessageIdsChange}
+                        onForkMessage={onForkMessage}
+                        forkDisabledReason={forkDisabledReason}
+                      />
+                      {conversationNotices}
+                    </>
+                  ) : (
+                    <>
+                      {conversationNotices}
+                      {emptyContent}
+                    </>
+                  )}
+                </ChatTurnActivity>
               </ChatPrimitives.Viewport>
               {isMessageViewportReady ? <ChatPrimitives.ScrollToBottom aria-label="Scroll to latest message" /> : null}
             </ChatPrimitives.Root>
@@ -330,15 +338,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                   queuedFollowUps={queuedFollowUps}
                   streaming={streaming}
                   workspaceHub={workspaceHub}
-                  activity={
-                    streaming ? (
-                      <WorkingIndicator
-                        key={messageListKey}
-                        startedAt={streamingStartedAt}
-                        hidden={!showThinkingIndicator}
-                      />
-                    ) : undefined
-                  }
+                  workspaceActivityRef={setWorkspaceActivityHost}
                 />
               </Box>
             )}

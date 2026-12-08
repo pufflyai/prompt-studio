@@ -6,7 +6,7 @@ import {
   renderDesiredPlacements,
 } from "../../registries/layout/owned-placement-layout";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
-import { isPageContent, isSingleViewPage } from "../../registries/pages/page-main";
+import { isFixedMainTab, isPageContent, isSingleViewPage } from "../../registries/pages/page-main";
 import type { WorkbenchPageContribution } from "../../registries/pages/page-registry-types";
 import { layoutScopeIdentity } from "./layout-scope-identity";
 
@@ -103,6 +103,53 @@ export const prunePageContentLayout = (
       ? undefined
       : layout.activeLocationWidgetId,
     activeResourceKey: resourceKey(active?.resource),
+  };
+};
+
+export const prepareFixedPageTabs = (input: ReconcileOwnedWidgetLayoutInput, page: WorkbenchPageContribution) => ({
+  ...input,
+  destinations: [
+    ...(input.destinations ?? []),
+    ...input.placements
+      .filter(({ identity }) => isFixedMainTab(page, identity))
+      .map(({ identity }) => ({ identity, region: "main" as const })),
+  ],
+});
+
+export const pruneFixedPageTabs = (layout: WorkbenchLayout, page: WorkbenchPageContribution) => {
+  const main = layout.regions.main;
+  const bySlot = new Map(
+    main.widgets.flatMap((widget) => {
+      const identity = widget.placementIdentity;
+      return identity?.kind === "page" && isFixedMainTab(page, identity) ? [[identity.slotId, widget]] : [];
+    }),
+  );
+  const widgets = [...page.slots]
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .flatMap((slot) => bySlot.get(slot.id) ?? []);
+  if (widgets.length === main.widgets.length && widgets.every((widget, index) => widget === main.widgets[index]))
+    return layout;
+  const ids = new Set(widgets.map((widget) => widget.widgetId));
+  const active = widgets.find((widget) => widget.widgetId === main.activeWidgetId) ?? widgets[0];
+  const activeWasRemoved = main.widgets.some(
+    (widget) => widget.widgetId === layout.activeWidgetId && !ids.has(widget.widgetId),
+  );
+  return {
+    ...layout,
+    regions: {
+      ...layout.regions,
+      main: {
+        ...main,
+        widgets,
+        activeWidgetId: active?.widgetId,
+        savedWidgetOrder: main.savedWidgetOrder?.filter((id) => ids.has(id)),
+      },
+    },
+    activeWidgetId: activeWasRemoved ? active?.widgetId : layout.activeWidgetId,
+    activeResourceKey: activeWasRemoved ? active?.resourceKey : layout.activeResourceKey,
+    activeLocationWidgetId: main.widgets.some((widget) => widget.widgetId === layout.activeLocationWidgetId)
+      ? undefined
+      : layout.activeLocationWidgetId,
   };
 };
 

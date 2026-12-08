@@ -717,3 +717,31 @@ test("an indexed boolean keeps a small ordered page bounded with a competing equ
   const rows = [...json.matchAll(/"(?:Actual Rows|Rows Removed by Filter)":(\d+)/g)].map((match) => Number(match[1]));
   expect(Math.max(...rows)).toBeLessThan(10);
 });
+
+test("transitional indexes page legacy and moved values and hide a shadowed destination", async () => {
+  const { records } = await fixture();
+  const index: StorageRecordIndex = {
+    name: "board",
+    prefix: "new:",
+    legacyRecordPrefix: "old:",
+    fields: {
+      title: { path: ["title"], type: "string" },
+      rank: { path: ["rank"], type: "number", derive: { kind: "expression", expression: { variable: "value" } } },
+    },
+    orderBy: [{ field: "rank", direction: "asc" }],
+  };
+  await records.defineIndexes([index]);
+  await records.commit({
+    operationId: "prepare",
+    edits: [
+      { recordId: "old:a", replace: { value: { title: "Old", rank: 2 } } },
+      { recordId: "new:a", replace: { title: "Shadowed", rank: 0 } },
+      { recordId: "new:b", replace: { title: "New", rank: 1 } },
+    ],
+  });
+  const first = await records.query({ index: "board", fields: ["title", "rank"], limit: 1 });
+  expect(first.records[0]?.fields).toEqual({ title: "New", rank: 1 });
+  const last = await records.query({ index: "board", fields: ["title", "rank"], limit: 1, cursor: first.cursor! });
+  expect(last.records[0]?.fields).toEqual({ title: "Old", rank: 2 });
+  expect(last.cursor).toBeNull();
+});

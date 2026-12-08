@@ -1,5 +1,31 @@
 # @pstdio/sdk
 
+## 0.51.0
+
+_2026-12-08_
+
+### Patch Changes
+
+- dcb9205: Let conversation observers receive transcript and run updates across turns on the shared stream.
+- fc6277e: Remove Cloud folder copies, `.pstignore` and the `pst projects folder` commands. Cloud syncs project data and `.pstdio` files only, and leaves `node_modules`, `.git`, `.DS_Store` and `Thumbs.db` on each device. Opening a Cloud project on another computer now clones its git remote or starts an empty folder, which also works on Windows. If you relied on a folder copy, restore it with your current version before you update: this version can no longer read it and deletes its local cache. The SDK folder copy methods are deprecated and always reject.
+- c2384ff: Allow retained extension webviews to finish loading in the background when navigating to another page.
+- 46de84d: Keep the workbench responsive when sessions change by invalidating scoped queries without scanning the whole query cache.
+- 7bba403: Report the exact commit when merging a workspace and keep cleanup and merge hook failures separate. The workspace provider removes verified merged checkouts without forcing deletion.
+
+## 0.50.1
+
+_2026-12-03_
+
+### Patch Changes
+
+- 7ea57b8: Opening a Cloud project on another device asks where its files go. Download (or Open, for a project that already downloaded) creates that folder, suggested as `~/Projects/<name>`, and restores another device's folder copy there, or clones the project's git remote, or starts it empty. `account.downloadCloudProject(id, { folder })` takes the same choice.
+- d646745: Preserve offline edits when another device moves a collection. Collection indexes can include both record addresses during a migration.
+- b27556e: The shared session stream now notices when its connection stops responding. If no event or heartbeat arrives for 30 seconds, subscribers receive an error and can reconnect instead of waiting silently.
+- 9810508: Let status-bar widgets and their popovers follow the active mode, page, and content view through the optional `statusBarContext` host prop.
+- 1f1f959: Show the page breadcrumb above a separate tab tray on tabbed pages.
+
+  Allow a page to keep Main limited to its declared static tabs.
+
 ## 0.50.0
 
 _2026-11-30_

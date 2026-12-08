@@ -1,3 +1,4 @@
+import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createRegistryClient, parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import type { ExtensionCatalogEntry } from "../features/extensions/extension-catalog";
@@ -43,7 +44,10 @@ export const createRegistryExtensionSource = (
     const recorded = registryFor(source);
     const target =
       recorded ??
-      (deps.release?.source === "registry" && catalogEntry?.extensionId && source.version
+      (deps.release?.source === "registry" &&
+      catalogEntry?.origin.ref === "{hostRelease}" &&
+      catalogEntry.extensionId &&
+      source.version
         ? { registry: deps.release.ref.slice(4), id: catalogEntry.extensionId, version: source.version }
         : undefined);
     if (!target) return;
@@ -52,7 +56,22 @@ export const createRegistryExtensionSource = (
       throw new ExtensionUpgradeUnavailableError("This extension is already up to date.");
     return { url: target.registry, id: target.id, release };
   };
+  // Historical records have no selection flag. Require both the host registry and its canonical extension identity.
+  const fromHostRegistry = (source: RegistryUpgradeSource & { extension_id?: string }) => {
+    const recorded = registryFor(source);
+    return Boolean(
+      deps.release?.source === "registry" &&
+        source.source_kind === "registry" &&
+        recorded &&
+        source.extension_id &&
+        canonicalExtensionId(recorded.id) === canonicalExtensionId(source.extension_id) &&
+        recorded.registry === deps.release.ref.slice(4).replace(/\/$/, ""),
+    );
+  };
   return {
+    fromHostRegistry,
+    isCustom: (source: RegistryUpgradeSource & { extension_id?: string }) =>
+      Boolean(registryFor(source)) && !fromHostRegistry(source),
     upgradeTarget,
     matches: (source: RegistryUpgradeSource) => registryFor(source) !== null,
     canUpgrade: async (source: RegistryUpgradeSource) => {
@@ -61,11 +80,13 @@ export const createRegistryExtensionSource = (
       return hasNewerRelease(recorded.registry, recorded.id, source.version ?? recorded.version);
     },
     canUpgradeCatalog: async (entry: ExtensionCatalogEntry, installedVersion: string) => {
-      if (deps.release?.source !== "registry" || !entry.extensionId) return false;
+      if (deps.release?.source !== "registry" || entry.origin.ref !== "{hostRelease}" || !entry.extensionId)
+        return false;
       return hasNewerRelease(deps.release.ref.slice(4), entry.extensionId, installedVersion);
     },
     installCatalog: (entry: ExtensionCatalogEntry, options: Omit<InstallExtensionSourceInput, "source">) => {
-      if (deps.release?.source !== "registry" || !entry.extensionId) throw new Error("No registry catalog source");
+      if (deps.release?.source !== "registry" || entry.origin.ref !== "{hostRelease}" || !entry.extensionId)
+        throw new Error("No registry catalog source");
       return installRelease(entry.extensionId, deps.release.ref.slice(4), options);
     },
   };

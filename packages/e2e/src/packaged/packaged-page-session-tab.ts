@@ -9,11 +9,11 @@ export const verifyPageSessionTab = async (page: Page, sideTab: Locator) => {
   const id = await sideTab.locator("xpath=ancestor::*[@data-workbench-tab]").getAttribute("data-workbench-tab");
   expect(id).toBeTruthy();
   const tab = page.locator(`[data-workbench-tab=${JSON.stringify(id)}]`).getByRole("tab");
-  const header = page.locator('[data-workbench-panel-header="main"]');
+  const header = page.locator('[data-workbench-tab-tray="main"]');
   await expect(header.getByRole("tab", { name: "Files", exact: true })).toBeVisible();
   await sideTab.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to Main", exact: true }).click();
-  await expect(page.locator('[data-workbench-panel-header="main"]').getByRole("tab", { selected: true })).toContainText(
+  await expect(page.locator('[data-workbench-tab-tray="main"]').getByRole("tab", { selected: true })).toContainText(
     "Packaged created session",
   );
   await navigatePackagedPage(page, listUrl.href);

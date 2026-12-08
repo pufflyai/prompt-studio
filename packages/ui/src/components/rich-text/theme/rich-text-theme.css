@@ -362,7 +362,8 @@ li.rich-text__listItemChecked::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 3px;
+  /* Center on the first line at any font scale or line height. */
+  top: calc((1lh - 16px) / 2);
   width: 16px;
   height: 16px;
   border-radius: var(--chakra-radii-xs, 4px);
@@ -382,7 +383,8 @@ li.rich-text__listItemChecked::after {
   content: "";
   position: absolute;
   left: 0;
-  top: 3px;
+  /* Center on the first line at any font scale or line height. */
+  top: calc((1lh - 16px) / 2);
   width: 16px;
   height: 16px;
   cursor: pointer;

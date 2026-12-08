@@ -14,7 +14,7 @@ const expectOpenNote = async (page: import("@playwright/test").Page, title: stri
   const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
   await expect(breadcrumb.getByRole("link", { name: title, exact: true })).toBeVisible();
   await expect(nativePublicTextEditor(page)).toBeVisible();
-  await expect(page.locator('[data-workbench-panel-header="main"]').getByRole("tab")).toHaveCount(0);
+  await expect(page.locator('[data-workbench-tab-tray="main"]')).toHaveCount(0);
 };
 
 const executeNoteCommand = async (
@@ -161,12 +161,16 @@ test("opens notes in the project Sidenav tree and follows the active note throug
     // Deleting the open note returns to its Notes page, which selects no note and still offers a new one.
     await expect(page).toHaveURL(/\/extensions\/pstdio\.notes\/notes(?:\?.*)?$/);
     await expect(firstRow).toHaveAttribute("aria-selected", "false");
-    await page
+    const pageActions = page
       .locator('[data-workbench-panel-header="main"]')
-      .getByRole("button", { name: "Page actions", exact: true })
-      .click();
+      .getByRole("button", { name: "Page actions", exact: true });
+    await pageActions.click();
     await page.getByRole("menuitem", { name: "New note", exact: true }).click();
     const form = page.getByRole("dialog", { name: "New note", exact: true });
+    await form.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(pageActions).toBeFocused();
+    await pageActions.click();
+    await page.getByRole("menuitem", { name: "New note", exact: true }).click();
     await form.getByRole("textbox", { name: "Title", exact: true }).fill("Page action note");
     await form.getByRole("button", { name: "Run", exact: true }).click();
     await expectOpenNote(page, "Page action note");

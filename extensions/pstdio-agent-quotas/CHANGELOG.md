@@ -1,5 +1,25 @@
 # agent-quotas
 
+## 0.3.1
+
+_2026-12-08_
+
+### Patch Changes
+
+- db81f06: Refresh visible quota readings every minute and remove the popover refresh button and leading icons from the status bar and popover header.
+
+## 0.3.0
+
+_2026-12-03_
+
+### Minor Changes
+
+- 6a283e3: Move quota readings and history from Sessions into an expandable Agent Quotas status-bar popover. The readout follows the harness of the active session and stays stable as harnesses switch. The popover opens on the current harness and can show all harnesses with the current one first, or chart one harness at a time.
+
+### Patch Changes
+
+- c8e795e: Keep quota history in Agent Quotas only. Agent Quotas no longer imports quota samples from Home, and Home no longer offers a quota history command.
+
 ## 0.2.0
 
 _2026-11-30_

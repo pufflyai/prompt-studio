@@ -20,13 +20,23 @@ export type {
 } from "./bridge/extension-webview-host-adapters";
 export { createExtensionWebviewHostCapabilities } from "./bridge/extension-webview-host-capabilities";
 export { createTerminalSessionCapability } from "./bridge/terminal-session-capability";
+export { useBridgeWebviewFrame } from "./bridge/use-bridge-webview-frame";
 export { useStatusBarContext } from "./bridge/use-status-bar-context";
+export {
+  captureWebviewPresentation,
+  isWebviewViewerPresented,
+  type WebviewFrameVisibility,
+  waitForWebviewViewer,
+} from "./bridge/wait-for-webview-viewer";
 export { WebviewHostCapabilityError } from "./bridge/webview-capability-params";
 export type {
   ExtensionWebviewArtifactCapabilities,
   ExtensionWebviewFileCapabilities,
 } from "./bridge/webview-command-capabilities";
-export { runWorkbenchWebviewCommandOperation } from "./bridge/webview-command-operations";
+export {
+  isWorkbenchWebviewReadCommand,
+  runWorkbenchWebviewCommandOperation,
+} from "./bridge/webview-command-operations";
 export { createWebviewCommandQueryAdapter } from "./bridge/webview-command-queries";
 export { withFrameSignal } from "./bridge/webview-command-streams";
 export {

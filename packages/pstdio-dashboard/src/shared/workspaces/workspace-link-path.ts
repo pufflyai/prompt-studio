@@ -10,23 +10,37 @@ const cleanSegments = (path: string) => {
   return result;
 };
 
-export const workspaceLinkPath = (path: string, root: string | null) => {
-  const windows = /^[a-z]:\//i.test(path);
-  const rooted = windows || path.startsWith("/");
-  if (!rooted) {
-    const relative = cleanSegments(path).join("/");
-    if (!relative) throw new Error("Select a file inside the session workspace.");
-    return relative;
-  }
-  if (!root) throw new Error("The session workspace has no local file root.");
-  const normalizedRoot = root.replaceAll("\\", "/").replace(/\/+$/, "");
-  const rootWindows = /^[a-z]:\//i.test(normalizedRoot);
-  if (windows !== rootWindows) throw new Error("This path is outside the session workspace.");
+const isWindowsPath = (path: string) => /^[a-z]:\//i.test(path);
+
+const absoluteWorkspaceRelativePath = (path: string, normalizedRoot: string) => {
+  const windows = isWindowsPath(path);
+  if (windows !== isWindowsPath(normalizedRoot)) return null;
   const source = cleanSegments(path);
   const base = cleanSegments(normalizedRoot);
   const matches = base.every((part, index) =>
     windows ? part.toLowerCase() === source[index]?.toLowerCase() : part === source[index],
   );
-  if (!matches || source.length <= base.length) throw new Error("This path is outside the session workspace.");
-  return source.slice(base.length).join("/");
+  return matches ? source.slice(base.length).join("/") : null;
+};
+
+export const isAbsolutePathOutsideWorkspace = (path: string, root: string) => {
+  const normalizedRoot = root.replaceAll("\\", "/");
+  const windowsRoot = isWindowsPath(normalizedRoot) || normalizedRoot.startsWith("//");
+  return (
+    /^(?:[a-z]:)?\/(?!\/)/i.test(path) &&
+    isWindowsPath(path) === windowsRoot &&
+    absoluteWorkspaceRelativePath(path, normalizedRoot) === null
+  );
+};
+
+export const workspaceLinkPath = (path: string, root: string | null) => {
+  if (!isWindowsPath(path) && !path.startsWith("/")) {
+    const relative = cleanSegments(path).join("/");
+    if (!relative) throw new Error("Select a file inside the session workspace.");
+    return relative;
+  }
+  if (!root) throw new Error("The session workspace has no local file root.");
+  const relative = absoluteWorkspaceRelativePath(path, root.replaceAll("\\", "/"));
+  if (!relative) throw new Error("This path is outside the session workspace.");
+  return relative;
 };

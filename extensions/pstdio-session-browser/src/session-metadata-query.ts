@@ -1,4 +1,9 @@
-import { type CommandContext, createScopedQueryClient, type SessionMetadataChange } from "@pstdio/sdk/extensions";
+import {
+  type ChatRendererSnapshot,
+  type CommandContext,
+  createScopedQueryClient,
+  type SessionMetadataChange,
+} from "@pstdio/sdk/extensions";
 import { nativeSubmissionObservationId } from "./native-submission";
 import { readSessionSnapshot } from "./snapshot";
 
@@ -78,4 +83,25 @@ export const createSessionMetadataQuery = (
     },
     dispose: root.dispose,
   };
+};
+
+export type SessionMetadata = NonNullable<
+  ReturnType<ReturnType<typeof createSessionMetadataQuery>["query"]["getSnapshot"]>["data"]
+>;
+
+export const retainCurrentMetadata = (
+  snapshot: ChatRendererSnapshot,
+  result: SessionMetadata,
+  followsConversation: boolean,
+  runClock: number,
+) => {
+  if (followsConversation || !result.sessionRead || runClock !== result.readAt.run) {
+    delete snapshot.streaming;
+    delete snapshot.streamingStartedAt;
+  }
+  // Reused native controls must not overwrite a newer finite read while a harness hint is pending.
+  if (!result.sessionRead && !result.marks.some(([field]) => field === "harness")) {
+    delete snapshot.harness;
+    delete snapshot.decisions;
+  }
 };

@@ -160,6 +160,7 @@ test.each([
         const watcher = openWatch(input);
         recovered++;
         return {
+          ...watcher,
           close: () => {
             watcher.close();
             closed++;

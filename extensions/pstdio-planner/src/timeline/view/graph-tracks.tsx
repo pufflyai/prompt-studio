@@ -1,49 +1,22 @@
-// Name each track above the graph with an editable name and a collapse toggle, offer a new track,
-// and draw track separators and collapsed track columns.
-import { Box, Button, Flex, IconButton, Text } from "@chakra-ui/react";
+// Label tag groups above the graph and draw their separators and collapsed columns.
+import { Box, Flex, IconButton, Text } from "@chakra-ui/react";
 import { Tooltip } from "@pstdio/ui";
-import { ChevronsLeftRight, ChevronsRightLeft, Plus } from "lucide-react";
+import { ChevronsLeftRight, ChevronsRightLeft } from "lucide-react";
 import type { Track } from "../model/tracks";
 import { gutterWidth, padding, type TrackBox, trackGap, trackHeaderHeight } from "./graph-geometry";
 import { graphLayers } from "./graph-layers";
-import { InlineText } from "./inline-edit";
 
 interface TrackHeaderProps {
   tracks: Track[];
   boxes: TrackBox[];
   width: number;
-  contentLeft: number;
   collapsed: ReadonlySet<string>;
   onToggle: (trackId: string) => void;
-  onRename: (trackId: string, name: string) => Promise<unknown>;
-  onNewTrack: () => void;
-}
-
-function TrackName(props: { track: Track } & Pick<TrackHeaderProps, "onRename">) {
-  const { track, onRename } = props;
-  // Unassigned is not a Track value, so it cannot be renamed.
-  if (track.id === "unassigned") {
-    return (
-      <Text textStyle="label/S/medium" color="fg.muted" truncate minW="0" px="2xs">
-        {track.label}
-      </Text>
-    );
-  }
-
-  return (
-    <InlineText
-      value={track.label}
-      label={`${track.label} track name`}
-      color="fg.muted"
-      onSave={(name) => onRename(track.id, name)}
-    />
-  );
 }
 
 // Each name stays at the visible edge of its track until the next track reaches it.
 export function TrackHeader(props: TrackHeaderProps) {
-  const { tracks, boxes, width, contentLeft, collapsed, onToggle, onRename, onNewTrack } = props;
-  const right = Math.max(contentLeft, ...boxes.map((box) => box.x + box.width));
+  const { tracks, boxes, width, collapsed, onToggle } = props;
   return (
     <Box position="sticky" top="0" zIndex={graphLayers.tracks} w={`${width}px`} h={`${trackHeaderHeight}px`} bg="bg">
       <Box position="sticky" left="0" zIndex="1" w={`${gutterWidth}px`} h="full" bg="bg" />
@@ -87,7 +60,9 @@ export function TrackHeader(props: TrackHeaderProps) {
             aria-label={`${track.label} track header`}
           >
             <Flex position="sticky" left={`${gutterWidth}px`} align="center" gap="2xs" minW="0" maxW="full">
-              <TrackName track={track} onRename={onRename} />
+              <Text textStyle="label/S/medium" color="fg.muted" truncate minW="0" px="2xs">
+                {track.label}
+              </Text>
               <Tooltip content={`Collapse ${track.label}`}>
                 <IconButton
                   size="2xs"
@@ -104,18 +79,6 @@ export function TrackHeader(props: TrackHeaderProps) {
           </Flex>
         );
       })}
-      <Button
-        position="absolute"
-        left={`${right + trackGap}px`}
-        top="4px"
-        size="2xs"
-        variant="ghost"
-        color="fg.subtle"
-        onClick={onNewTrack}
-      >
-        <Plus size={12} />
-        New track
-      </Button>
     </Box>
   );
 }

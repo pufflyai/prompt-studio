@@ -1,17 +1,12 @@
 import { Box, Center, Stack, Text } from "@chakra-ui/react";
 import type { LocalizableString } from "@pstdio/sdk/api";
-import { useUiScope } from "@pstdio/ui";
 import type { WorkbenchCore } from "@pstdio/workbench";
-import { useWebviewKeyboardShortcuts, useWebviewObservation } from "@pstdio/workbench/react";
+import { useBridgeWebviewFrame } from "@pstdio/workbench/extensions";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
-import {
-  createWebviewDiagnostics,
-  ExtensionFrame,
-  type ExtensionFrameProps,
-  extensionIframeAllow,
-} from "pstdio-extensions/bridge/host";
-import { useState } from "react";
+import { ExtensionFrame, type ExtensionFrameProps, extensionIframeAllow } from "pstdio-extensions/bridge/host";
+import { useEffect, useState } from "react";
 import { buildApiUrl } from "@/lib/api";
+import { subscribeWebviewExtensionEvents } from "../extension-webview-events";
 import { WebviewLoading, type WebviewLoadingKind } from "./webview-loading";
 
 export type WebviewDescriptor = {
@@ -77,29 +72,30 @@ export const StaticWebviewSurface = (props: {
   );
 };
 
-export const BridgedWebviewSurface = (props: {
+interface BridgedWebviewSurfaceProps {
   visible?: boolean;
   workbench?: WorkbenchCore;
   sizing?: ExtensionFrameProps["sizing"];
   loading: WebviewLoadingKind;
   capabilities: ExtensionFrameProps["capabilities"];
   extensionProps: ExtensionFrameProps["props"];
-  hostEvents?: ExtensionFrameProps["hostEvents"];
+  hostEvents: NonNullable<ExtensionFrameProps["hostEvents"]>;
   theme: "dark" | "light";
   view: ExtensionFrameProps["view"];
-}) => {
+}
+
+export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
   const { capabilities, extensionProps, hostEvents, theme, view } = props;
-  const surface = useUiScope();
-  const keyboard = useWebviewKeyboardShortcuts(props.workbench);
-  const [error, setError] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
-  const observed = useWebviewObservation(
-    props.workbench,
-    extensionProps.resource,
+  const { projectId } = extensionProps;
+  useEffect(() => subscribeWebviewExtensionEvents(hostEvents, projectId), [hostEvents, projectId]);
+  const { ready, error, frame, restart } = useBridgeWebviewFrame({
+    workbench: props.workbench,
+    resource: extensionProps.resource,
     capabilities,
-    props.visible !== false && ready && !error,
-  );
-  const diagnostics = createWebviewDiagnostics(view);
+    visible: props.visible,
+    view,
+    observeAfterReady: true,
+  });
 
   return (
     <Box
@@ -115,29 +111,14 @@ export const BridgedWebviewSurface = (props: {
       {!error && !ready ? <WebviewLoading kind={props.loading} background={webviewSurfaceBackground} /> : null}
       <ExtensionFrame
         visible={props.visible}
-        {...keyboard}
-        themeRoot={() => surface?.root.current ?? null}
-        onKeyboardEvent={(event) => {
-          if (props.workbench && !props.workbench.activation.isActive()) return;
-          document.dispatchEvent(new KeyboardEvent("keydown", { ...event, bubbles: true, cancelable: true }));
-        }}
+        {...frame}
         sizing={props.sizing}
         view={view}
         props={extensionProps}
         theme={theme}
-        capabilities={observed}
         hostEvents={hostEvents}
         title={view.label}
-        onReady={() => {
-          diagnostics.onReady();
-          setError(null);
-          setReady(true);
-        }}
-        onDiagnostics={diagnostics.onDiagnostics}
-        onError={(err) => {
-          diagnostics.onError(err);
-          setError(err.message);
-        }}
+        onRestart={restart}
       />
     </Box>
   );

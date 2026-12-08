@@ -1,5 +1,28 @@
 # pstdio-planner
 
+## 0.49.3
+
+_2026-12-08_
+
+### Patch Changes
+
+- 8528434: Preserve the accessible name of the Auto Build activity popover.
+- e33cb73: List only the sessions Auto Build started in its activity popover, and show that its slot count includes manual implementations.
+- 561fb15: Remove one image attachment from a ticket with `pst pstdio.planner detach-ticket-file --id <ticket> --file <name>`.
+- 32a6d06: Associate replayed workspace merges with the revision Git actually merged so a newer attempt does not move to Done.
+- 8649898: Add `record-delivery` so a dependency that was rebased and merged locally counts as delivered, and dependent stacks stop replaying its old branch.
+- 414a16e: Follow repository rules that require an independent review or a ready PR before handing off a ticket.
+
+## 0.49.2
+
+_2026-12-03_
+
+### Patch Changes
+
+- ff68389: Create feature tracks and milestones with Mod+Enter.
+- 9661489: Show a static Cloud sync indicator, reopen closed tabs from their panel, and group the Planner timeline by ordinary ticket tags while keeping milestone settings. Conversation errors fill the message width and remain visible without a dismiss action.
+- 1af0a8f: Keep existing tickets visible and editable while their owning device migrates them to record storage.
+
 ## 0.49.1
 
 _2026-11-30_

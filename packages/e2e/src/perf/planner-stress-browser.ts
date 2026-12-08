@@ -40,10 +40,9 @@ async function selectView(page: Page, timeline: FrameLocator, title: string, tot
 }
 
 async function checkDeferredViews(timeline: FrameLocator) {
-  await timeline.getByRole("button", { name: "New track", exact: true }).click();
-  const track = timeline.getByRole("dialog", { name: "New feature track", exact: true });
-  await expect(track.getByRole("textbox", { name: "Feature track name", exact: true })).toBeVisible();
-  await track.press("Escape");
+  await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
+  await expect(timeline.getByRole("group", { name: "Group by tag" })).toBeVisible();
+  await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
   await timeline.getByRole("button", { name: "Auto Build", exact: true }).click();
   const autoBuild = timeline.getByRole("dialog", { name: "Auto Build", exact: true });
   await expect(autoBuild.locator('[contenteditable="true"]')).toBeVisible();

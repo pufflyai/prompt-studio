@@ -8,6 +8,11 @@ Open it for sync progress, project data and devices, then choose the **Cloud set
 or make this project local. Making a project local stops syncing on every device;
 each keeps its copy. Syncing again merges those copies.
 
+Cloud syncs a project's `.pstdio` folder: notes, boards and other extension data.
+Other files in the project folder, such as source code, stay on each device and are
+never uploaded. `node_modules`, `.git`, `.DS_Store` and `Thumbs.db` never sync, even
+inside `.pstdio`.
+
 See the [Cloud sync guide](../../documentation/guides/concepts/0007-cloud-sync.md) for sign-in, status and project controls.
 
 Accounts without early access stay signed in and see **Coming soon**. **Offline**
