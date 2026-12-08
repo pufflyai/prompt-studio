@@ -16,8 +16,8 @@ test("dragging into Pinned saves sessions across reloads", async ({ page, reques
   await page.goto(`/projects/${project.id}/extensions/pstdio.session-browser/conversations`);
   const nav = page.locator('[data-workbench-region="sidenav"]');
   const row = (title: string) => nav.getByRole("option", { name: title, exact: true });
-  const menuItem = (name: string) =>
-    page.locator("[role=menu][data-state=open]").getByRole("menuitem", { name, exact: true });
+  const openMenu = page.locator("[role=menu][data-state=open]");
+  const menuItem = (name: string) => openMenu.getByRole("menuitem", { name, exact: true });
   await expect(row(first)).toBeVisible();
   await row(first).click();
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText(first);
@@ -26,10 +26,17 @@ test("dragging into Pinned saves sessions across reloads", async ({ page, reques
   const drag = async (source: string, target: string) => {
     const from = (await row(source).boundingBox())!;
     const to = (await row(target).boundingBox())!;
+    const moved = page.waitForResponse("**/pstdio.session-browser.view.list.tree.onMove/execute");
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
     await page.mouse.up();
+    const response = await moved;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON().params).toMatchObject({
+      source: { label: source },
+      target: { label: target },
+    });
   };
 
   const openRowMenu = async (title: string) => {
@@ -39,8 +46,12 @@ test("dragging into Pinned saves sessions across reloads", async ({ page, reques
     expect
       .poll(async () => {
         await openRowMenu(title);
+        const menuId = await openMenu.getAttribute("id");
+        expect(menuId).toBeTruthy();
         const visible = await menuItem(action).isVisible();
         await page.keyboard.press("Escape");
+        // A closing row menu can still overlap the next drag until its exit animation ends.
+        await page.locator(`[id="${menuId}"]`).waitFor({ state: "detached" });
         return visible;
       })
       .toBe(true);
