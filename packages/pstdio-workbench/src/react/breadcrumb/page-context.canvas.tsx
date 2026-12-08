@@ -62,7 +62,7 @@ const createPageContextWorkbench = (routed = false, contextView = false) => {
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Breadcrumbs/Page context",
+  title: "UI V1/Product/Workbench/Navigation/Breadcrumbs/Page context",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

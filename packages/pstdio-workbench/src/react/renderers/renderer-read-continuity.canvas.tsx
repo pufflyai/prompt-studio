@@ -55,7 +55,7 @@ const ProgressiveRead = () => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Views/Progressive read continuity",
+  title: "UI V1/Product/Workbench/Views/Progressive read continuity",
   component: ProgressiveRead,
   fullscreen: true,
 } satisfies CanvasMeta<typeof ProgressiveRead>;

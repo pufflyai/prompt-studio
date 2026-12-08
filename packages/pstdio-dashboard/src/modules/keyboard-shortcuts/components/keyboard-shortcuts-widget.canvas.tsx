@@ -21,7 +21,7 @@ workbench.keybindings.registerKeybinding({
   action: { kind: "command", commandId: "sessions.open" },
 });
 const meta = {
-  title: "Product/Help/Keyboard shortcuts",
+  title: "UI V1/Product/Help/Keyboard shortcuts",
   component: WorkbenchKeyboardShortcutsPanel,
   args: { workbench },
   decorators: [

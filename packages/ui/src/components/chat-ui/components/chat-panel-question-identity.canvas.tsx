@@ -5,7 +5,7 @@ import type { ChatInputQuestionResponse } from "./chat-input-question-prompt";
 import { ChatPanel } from "./chat-panel";
 
 const meta: CanvasMeta<typeof ChatPanel> = {
-  title: "Design system/Patterns/Chat/Chat panel/Question identity",
+  title: "UI V1/Design system/Patterns/Chat/Chat panel/Question identity",
   component: ChatPanel,
 };
 export default meta;

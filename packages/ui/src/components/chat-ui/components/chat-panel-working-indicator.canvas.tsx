@@ -5,7 +5,7 @@ import { ChatPanel, type ChatPanelProps } from "./chat-panel";
 import type { SessionMessage } from "./message-types";
 
 const meta: CanvasMeta<typeof ChatPanel> = {
-  title: "Design system/Patterns/Chat/Chat panel/Working indicator",
+  title: "UI V1/Design system/Patterns/Chat/Chat panel/Working indicator",
   component: ChatPanel,
   render: (args) => (
     <Box w="xl" h="xl">

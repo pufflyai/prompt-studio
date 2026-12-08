@@ -66,7 +66,7 @@ const createHeaderWorkbench = () => {
   return workbench;
 };
 const meta = {
-  title: "Product/Workbench/Header/Header actions",
+  title: "UI V1/Product/Workbench/Header/Header actions",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

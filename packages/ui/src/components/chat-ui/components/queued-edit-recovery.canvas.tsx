@@ -74,7 +74,7 @@ const RecoveryHost = (props: RecoveryHostProps) => {
   );
 };
 const meta = {
-  title: "Design system/Patterns/Chat/Queued edit recovery",
+  title: "UI V1/Design system/Patterns/Chat/Queued edit recovery",
   component: RecoveryHost,
 } satisfies CanvasMeta<typeof RecoveryHost>;
 export default meta;

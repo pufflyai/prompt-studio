@@ -51,7 +51,7 @@ const WorkspaceSelection = () => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Tree/Workspace selection",
+  title: "UI V1/Product/Workbench/Navigation/Tree/Workspace selection",
   component: WorkspaceSelection,
   decorators: [
     (Story) => (

@@ -6,7 +6,7 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
 });
 const meta: CanvasMeta<typeof ProjectDefaultsCard> = {
-  title: "Product/Settings/Project defaults",
+  title: "UI V1/Product/Settings/Project defaults",
   component: ProjectDefaultsCard,
   decorators: [
     (Story) => (

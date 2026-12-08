@@ -9,11 +9,11 @@ import { reorderDataTableColumns, toggleHiddenDataTableColumn } from "./data-tab
 import type { DataTableSettings } from "./types";
 
 const meta: CanvasMeta<typeof DataTableDisplayMenu> = {
-  title: "Design system/Patterns/Data table/Display menu",
+  title: "UI V1/Design system/Patterns/Data table/Display menu",
   component: DataTableDisplayMenu,
 };
 export default {
-  title: "Design system/Patterns/Data table/Display menu",
+  title: "UI V1/Design system/Patterns/Data table/Display menu",
   fullscreen: true,
 };
 type Story = CanvasFrame;

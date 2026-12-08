@@ -37,7 +37,7 @@ const PanelCard = (props: PanelCardProps) => {
   );
 };
 const meta = {
-  title: "Design system/Components/Layout/Resizable split layout/Overview",
+  title: "UI V1/Design system/Components/Layout/Resizable split layout/Overview",
   component: ResizableSplitLayout,
   fullscreen: true,
   args: {

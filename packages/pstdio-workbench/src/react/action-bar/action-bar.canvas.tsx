@@ -10,7 +10,7 @@ import { WorkbenchActionBar } from "./action-bar";
 import { ActionBarMenuButton } from "./action-bar-menu";
 
 export default {
-  title: "Product/Workbench/Views/Action bar",
+  title: "UI V1/Product/Workbench/Views/Action bar",
   description:
     "Drag tools and menu buttons by their surface to the insertion line. Dock the bar on any edge and use Alt plus the arrow keys along that edge to reorder a focused tool. Clicking still selects a tool or opens its menu.",
 } satisfies CanvasMeta;

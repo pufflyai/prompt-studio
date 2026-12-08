@@ -7,7 +7,7 @@ import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 type StoryFn = () => ReactNode;
 type IntegrationCardArgs = ComponentProps<typeof IntegrationCard>;
 const meta = {
-  title: "Design system/Components/Data display/Integration card",
+  title: "UI V1/Design system/Components/Data display/Integration card",
   component: IntegrationCard,
   decorators: [
     (Story: StoryFn) => (
@@ -26,7 +26,7 @@ const meta = {
   },
 };
 export default {
-  title: "Design system/Components/Data display/Integration card",
+  title: "UI V1/Design system/Components/Data display/Integration card",
   fullscreen: true,
 };
 const Default = {

@@ -77,7 +77,7 @@ const InstantMoves = () => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Tree/Instant resource moves",
+  title: "UI V1/Product/Workbench/Navigation/Tree/Instant resource moves",
   component: InstantMoves,
   decorators: [
     (Story) => (

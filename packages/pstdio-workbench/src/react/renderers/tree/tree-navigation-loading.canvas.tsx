@@ -107,7 +107,7 @@ const TreeNavigationLoading = (props: { pageOwned: boolean; composed?: boolean }
   return <WorkbenchStory workbench={workbench} />;
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Tree/Tree navigation loading",
+  title: "UI V1/Product/Workbench/Navigation/Tree/Tree navigation loading",
   component: TreeNavigationLoading,
   args: { pageOwned: false },
   fullscreen: true,

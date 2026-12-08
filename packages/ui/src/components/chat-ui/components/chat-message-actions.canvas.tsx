@@ -83,7 +83,7 @@ const incompleteTurnMessages: SessionMessage[] = [
   },
 ];
 const meta: CanvasMeta<typeof ChatPanel> = {
-  title: "Design system/Patterns/Chat/Message actions",
+  title: "UI V1/Design system/Patterns/Chat/Message actions",
   component: ChatPanel,
 };
 export default meta;

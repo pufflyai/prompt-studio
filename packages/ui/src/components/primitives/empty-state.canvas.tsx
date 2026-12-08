@@ -7,7 +7,7 @@ import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 
 type StoryFn = () => ReactNode;
 const meta: CanvasMeta<typeof EmptyState> = {
-  title: "Design system/Components/Feedback/Empty state",
+  title: "UI V1/Design system/Components/Feedback/Empty state",
   component: EmptyState,
   decorators: [
     (Story: StoryFn) => (
@@ -22,7 +22,7 @@ const meta: CanvasMeta<typeof EmptyState> = {
   },
 };
 export default {
-  title: "Design system/Components/Feedback/Empty state",
+  title: "UI V1/Design system/Components/Feedback/Empty state",
   fullscreen: true,
 };
 const Default = {

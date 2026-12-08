@@ -47,7 +47,7 @@ const StreamingComposer = (props: { fail?: boolean; slow?: boolean; question?: b
   );
 };
 const meta = {
-  title: "Design system/Patterns/Chat/Follow-up submission",
+  title: "UI V1/Design system/Patterns/Chat/Follow-up submission",
   component: StreamingComposer,
 } satisfies CanvasMeta<typeof StreamingComposer>;
 export default meta;

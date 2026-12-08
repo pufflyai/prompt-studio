@@ -114,7 +114,7 @@ const createHeaderWorkbench = (renderHeader = (_input: WorkbenchPanelRenderInput
   return workbench;
 };
 export default {
-  title: "Product/Workbench/Header/Menu header",
+  title: "UI V1/Product/Workbench/Header/Menu header",
   description:
     "Pages put view controls and menus in their page header. Tabs alone have a movable menu header, hidden when empty. Built-in menus start on the right; different edges may stay open together. Narrow menus float at the parent content edge, hugging their content up to the parent height. Drag a tab menu header to dock it and its buttons to reorder.",
   fullscreen: true,

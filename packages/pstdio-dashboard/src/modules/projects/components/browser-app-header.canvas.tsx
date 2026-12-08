@@ -11,7 +11,7 @@ import { createProjectsModule } from "../module";
 import { BrowserAppHeader } from "./browser-app-header";
 
 export default {
-  title: "Product/Projects/Web app header",
+  title: "UI V1/Product/Projects/Web app header",
   description:
     "Project selection and panel controls stay above all workbench panels, matching the desktop shell. Page history and breadcrumbs stay with Main.",
   fullscreen: true,

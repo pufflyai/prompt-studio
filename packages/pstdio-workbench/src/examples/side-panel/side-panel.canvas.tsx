@@ -68,7 +68,7 @@ const SidePanelStory = (props: SidePanelStoryProps) => {
   return <WorkbenchStory workbench={workbench} sidePanelBubbleIcon={bubbleIcon} />;
 };
 const meta = {
-  title: "Product/Reference/Core API/Side panel",
+  title: "UI V1/Product/Reference/Core API/Side panel",
   fullscreen: true,
 } satisfies CanvasMeta;
 export default meta;

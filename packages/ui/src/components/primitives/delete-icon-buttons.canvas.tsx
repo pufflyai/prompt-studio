@@ -5,7 +5,7 @@ import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 import { getThemePreferenceClassNames } from "@/utils/apply-theme-preference";
 
 const meta = {
-  title: "Design system/Components/Forms/Delete icon buttons",
+  title: "UI V1/Design system/Components/Forms/Delete icon buttons",
   args: { mode: "light" as "light" | "dark" },
   render: ({ mode }) => (
     <Stack
@@ -43,7 +43,7 @@ const meta = {
   mode: "light" | "dark";
 }>;
 export default {
-  title: "Design system/Components/Forms/Delete icon buttons",
+  title: "UI V1/Design system/Components/Forms/Delete icon buttons",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

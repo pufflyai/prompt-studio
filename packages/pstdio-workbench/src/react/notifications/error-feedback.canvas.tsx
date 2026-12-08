@@ -160,7 +160,7 @@ const ErrorFeedback = (props: {
   );
 };
 const meta = {
-  title: "Product/Workbench/Feedback/Error feedback",
+  title: "UI V1/Product/Workbench/Feedback/Error feedback",
   component: ErrorFeedback,
   description:
     "Local failures stay near their action without moving content. System activity appears only while notices exist. Move and align it like other status widgets, open its details, then dismiss the last notice to hide it.",

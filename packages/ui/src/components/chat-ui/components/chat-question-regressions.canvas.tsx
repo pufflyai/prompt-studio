@@ -7,7 +7,7 @@ import { ChatPanel } from "./chat-panel";
 import type { QueuedFollowUp } from "./message-types";
 
 const meta: CanvasMeta<typeof ChatPanel> = {
-  title: "Design system/Patterns/Chat/Question interruptions",
+  title: "UI V1/Design system/Patterns/Chat/Question interruptions",
   component: ChatPanel,
 };
 export default meta;

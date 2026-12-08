@@ -14,7 +14,7 @@ type StoryFn = () => ReactNode;
  * truth for codepoints. `@pstdio/ui` declares the `@font-face` itself with woff2 only.
  */
 const meta = {
-  title: "Design system/Foundations/Icons/Prompt Studio glyphs",
+  title: "UI V1/Design system/Foundations/Icons/Prompt Studio glyphs",
   decorators: [
     (Story: StoryFn) => (
       <Box padding="lg" background="bg">
@@ -24,7 +24,7 @@ const meta = {
   ],
 };
 export default {
-  title: "Design system/Foundations/Icons/Prompt Studio glyphs",
+  title: "UI V1/Design system/Foundations/Icons/Prompt Studio glyphs",
   fullscreen: true,
 };
 const STATUS_GLYPHS = [

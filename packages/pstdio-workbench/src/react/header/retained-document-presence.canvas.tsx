@@ -132,7 +132,7 @@ const RetainedDocumentPresence = () => {
 };
 
 const meta = {
-  title: "Product/Workbench/Header/Retained views",
+  title: "UI V1/Product/Workbench/Header/Retained views",
   component: RetainedDocumentPresence,
   fullscreen: true,
 } satisfies CanvasMeta<typeof RetainedDocumentPresence>;

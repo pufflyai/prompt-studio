@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ExtensionTreeWorkspaceDiffStatus } from "./extension-tree-workspace-diff-status";
 
 export default {
-  title: "Product/Workbench/Trees/Workspace changes",
+  title: "UI V1/Product/Workbench/Trees/Workspace changes",
   description: "Synthetic native row loading, accepted totals, empty values, failed refresh and retry.",
 } satisfies CanvasMeta;
 

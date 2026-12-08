@@ -18,11 +18,11 @@ const statusRows: RowData[] = [
   { Project: "Partner rollout", Owner: "Mia", Status: "On track" },
 ];
 const meta = {
-  title: "Design system/Components/Data display/Data table/Color scales",
+  title: "UI V1/Design system/Components/Data display/Data table/Color scales",
   component: DataTable,
 };
 export default {
-  title: "Design system/Components/Data display/Data table/Color scales",
+  title: "UI V1/Design system/Components/Data display/Data table/Color scales",
   fullscreen: true,
 };
 const themedColor = (light: string, dark: string) => ({ light, dark });

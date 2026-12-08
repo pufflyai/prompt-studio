@@ -31,7 +31,7 @@ const { w } = createFullscreenWorkbench("attached", true, {
     ) : null,
 });
 const meta = {
-  title: "Product/Workbench/Main fullscreen iframe",
+  title: "UI V1/Product/Workbench/Main fullscreen iframe",
   component: WorkbenchStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkbenchStory>;

@@ -95,7 +95,7 @@ const WorkspaceParamPreview = (props: WorkspaceParamPreviewProps) => {
   );
 };
 const meta = {
-  title: "Product/Commands/Workspace parameters",
+  title: "UI V1/Product/Commands/Workspace parameters",
   component: WorkspaceParamPreview,
   fullscreen: true,
 } satisfies CanvasMeta<typeof WorkspaceParamPreview>;

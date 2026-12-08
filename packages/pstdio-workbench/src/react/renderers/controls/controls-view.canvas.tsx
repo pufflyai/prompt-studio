@@ -38,7 +38,7 @@ function ApplyControlsPreview() {
   );
 }
 const meta: CanvasMeta<typeof ApplyControlsPreview> = {
-  title: "Product/Workbench/Views/Controls/Apply drafts",
+  title: "UI V1/Product/Workbench/Views/Controls/Apply drafts",
   component: ApplyControlsPreview,
   decorators: [
     (Story) => (

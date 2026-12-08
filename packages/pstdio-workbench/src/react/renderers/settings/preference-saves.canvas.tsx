@@ -4,7 +4,7 @@ import { PreferenceSavePreview } from "./preference-save-preview";
 
 const themeStorage = { getItem: () => null, setItem: () => {} };
 export default {
-  title: "Product/Workbench/Settings/Preference saves",
+  title: "UI V1/Product/Workbench/Settings/Preference saves",
   component: PreferenceSavePreview,
   description:
     "PS-157: existing SettingsActions keep a visible draft while saving, show a failed save beside its recovery control, and preserve the draft when another source changes the accepted value.",

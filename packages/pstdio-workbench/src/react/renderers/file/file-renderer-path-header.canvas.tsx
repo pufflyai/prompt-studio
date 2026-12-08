@@ -3,7 +3,7 @@ import { WorkbenchThemeProvider } from "../../theme/workbench-theme-provider";
 import { FileRendererPathHeader } from "./file-renderer-path-header";
 
 const meta = {
-  title: "Product/Workbench/File editor/Save status",
+  title: "UI V1/Product/Workbench/File editor/Save status",
   component: FileRendererPathHeader,
   decorators: [
     (Story) => (

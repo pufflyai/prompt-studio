@@ -34,7 +34,7 @@ const NavigableBranch = () => {
   );
 };
 const meta = {
-  title: "Design system/Components/Data display/Tree list/Branch navigation",
+  title: "UI V1/Design system/Components/Data display/Tree list/Branch navigation",
   component: NavigableBranch,
 } satisfies CanvasMeta<typeof NavigableBranch>;
 export default meta;

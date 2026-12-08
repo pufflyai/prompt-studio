@@ -59,7 +59,7 @@ const ResearchAgent = (props: { readOnly?: boolean }) => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Views/Controls/Research agent",
+  title: "UI V1/Product/Workbench/Views/Controls/Research agent",
   component: ResearchAgent,
 } satisfies CanvasMeta<typeof ResearchAgent>;
 export default meta;

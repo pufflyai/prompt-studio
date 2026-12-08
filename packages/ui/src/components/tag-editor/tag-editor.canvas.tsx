@@ -23,7 +23,7 @@ const customIcons = [
   { value: "square", label: "square", icon: Square },
 ];
 const meta = {
-  title: "Design system/Components/Forms/Tag editor",
+  title: "UI V1/Design system/Components/Forms/Tag editor",
   component: TagEditor,
   decorators: [
     (Story: StoryFn) => (

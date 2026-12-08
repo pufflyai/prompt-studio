@@ -5,7 +5,7 @@ import { ChatPanel } from "./chat-panel";
 import { ChatWorkspaceHub } from "./workspace-hub";
 
 const meta = {
-  title: "Design system/Patterns/Chat/Activity layout",
+  title: "UI V1/Design system/Patterns/Chat/Activity layout",
   component: ChatPanel,
   args: {
     conversationKey: "activity-layout",

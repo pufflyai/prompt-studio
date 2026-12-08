@@ -10,11 +10,11 @@ const participants: DocumentParticipant[] = [
   { id: "sam-desktop-tab", label: "Sam", color: "purple" },
 ];
 const meta = {
-  title: "Design system/Components/Data display/Document participants",
+  title: "UI V1/Design system/Components/Data display/Document participants",
   component: DocumentParticipants,
 } satisfies CanvasMeta<typeof DocumentParticipants>;
 export default {
-  title: "Design system/Components/Data display/Document participants",
+  title: "UI V1/Design system/Components/Data display/Document participants",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

@@ -69,7 +69,7 @@ const WindowControlsOverlayStory = () => {
   );
 };
 const meta = {
-  title: "Product/Projects/Tabs",
+  title: "UI V1/Product/Projects/Tabs",
   component: ProjectTabsStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof ProjectTabsStory>;

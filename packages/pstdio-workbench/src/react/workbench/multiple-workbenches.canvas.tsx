@@ -221,7 +221,7 @@ const MultipleWorkbenches = (props: { richText?: boolean; height?: "full" | "100
 };
 
 const meta = {
-  title: "Product/Workbench/Multiple workbenches",
+  title: "UI V1/Product/Workbench/Multiple workbenches",
   component: MultipleWorkbenches,
   fullscreen: true,
   description: "Switch projects while a popover is open; its unfinished input stays intact when the project returns.",

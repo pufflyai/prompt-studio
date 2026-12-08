@@ -209,7 +209,7 @@ const NoteBreadcrumb = (props: { optimistic?: boolean }) => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Navigation/Breadcrumbs/Breadcrumb resource actions",
+  title: "UI V1/Product/Workbench/Navigation/Breadcrumbs/Breadcrumb resource actions",
   component: NoteBreadcrumb,
   decorators: [
     (Story) => (

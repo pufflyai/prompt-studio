@@ -51,7 +51,7 @@ const createStorySession = (offline = false): NativeDocumentSession => {
   };
 };
 const meta = {
-  title: "Product/Workbench/File editor/Native Markdown editor",
+  title: "UI V1/Product/Workbench/File editor/Native Markdown editor",
   component: NativeMarkdownFileEditor,
   args: { presence: createWorkbenchPresence(), open: true },
   decorators: [

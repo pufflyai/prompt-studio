@@ -252,7 +252,7 @@ const openTicketPage = (workbench: WorkbenchCore) => {
 const openStartPage = (workbench: WorkbenchCore) =>
   void workbench.navigation.openTarget({ kind: "page", page: dashboardHomePage });
 const meta = {
-  title: "Product/Workbench/Navigation/Sidebar",
+  title: "UI V1/Product/Workbench/Navigation/Sidebar",
   fullscreen: true,
   decorators: [
     (Story) => (

@@ -26,7 +26,7 @@ const messages = (oneMessage: boolean): SessionMessage[] => [
 ];
 
 export default {
-  title: "Design system/Patterns/Chat/Chat panel long activity",
+  title: "UI V1/Design system/Patterns/Chat/Chat panel long activity",
   fullscreen: true,
 };
 

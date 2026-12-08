@@ -9,7 +9,7 @@ import { createCanvasExampleNavigator } from "@/docs/canvas-example-navigator";
 // radius lives in packages/ui/src/theme/recipes/switch.ts, restated in the solid
 // variant because Chakra's default variant would otherwise pin "full".
 const meta = {
-  title: "Design system/Components/Forms/Switch",
+  title: "UI V1/Design system/Components/Forms/Switch",
   component: Switch,
   decorators: [
     (Story: () => ReactNode) => (
@@ -20,7 +20,7 @@ const meta = {
   ],
 } satisfies CanvasMeta<typeof Switch>;
 export default {
-  title: "Design system/Components/Forms/Switch",
+  title: "UI V1/Design system/Components/Forms/Switch",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

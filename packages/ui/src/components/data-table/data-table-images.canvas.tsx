@@ -2,7 +2,7 @@ import { Box } from "@chakra-ui/react";
 import { DataTable, type DataTableProps, type RowData } from ".";
 
 export default {
-  title: "Design system/Components/Data display/Data table/Image columns",
+  title: "UI V1/Design system/Components/Data display/Data table/Image columns",
   fullscreen: true,
   description: "Image cells with single photos, galleries, round logos and a broken image. Synthetic data only.",
 };

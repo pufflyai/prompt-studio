@@ -9,7 +9,7 @@ import { boomboxTheme, kilnTheme, pigeonTheme, scribbleTheme, ziplineTheme } fro
 import { createZiplineWorkbench } from "./zipline";
 
 const meta = {
-  title: "Product/Workbench/Showcases",
+  title: "UI V1/Product/Workbench/Showcases",
   description:
     "These host examples use direct Workbench registries and React bodies. For complete public extension examples, see .pstdio/extensions/extension-lab/src/examples.",
   fullscreen: true,

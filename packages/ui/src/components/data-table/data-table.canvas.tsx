@@ -20,7 +20,7 @@ import {
 } from "./edit-mode-story";
 
 const meta = {
-  title: "Design system/Components/Data display/Data table/Overview",
+  title: "UI V1/Design system/Components/Data display/Data table/Overview",
   component: DataTable,
   args: {
     data: tableRows,
@@ -30,7 +30,7 @@ const meta = {
   },
 };
 export default {
-  title: "Design system/Components/Data display/Data table/Overview",
+  title: "UI V1/Design system/Components/Data display/Data table/Overview",
   fullscreen: true,
 };
 const Default = {

@@ -83,7 +83,7 @@ const PanelMenuStory = (props: PanelMenuStoryProps) => {
   );
 };
 const meta = {
-  title: "Product/Workbench/Panels/Panel menus",
+  title: "UI V1/Product/Workbench/Panels/Panel menus",
   component: PanelMenuStory,
   fullscreen: true,
 } satisfies CanvasMeta<typeof PanelMenuStory>;

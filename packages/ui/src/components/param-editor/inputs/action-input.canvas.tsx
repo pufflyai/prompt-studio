@@ -4,7 +4,7 @@ import { ActionInput } from "./action-input";
 
 const run = { id: "run", name: "Run" };
 const meta = {
-  title: "Design system/Patterns/Parameter editor/Actions",
+  title: "UI V1/Design system/Patterns/Parameter editor/Actions",
   component: ActionInput,
   args: {
     id: "action",
@@ -16,7 +16,7 @@ const meta = {
   },
 } satisfies CanvasMeta<typeof ActionInput>;
 export default {
-  title: "Design system/Patterns/Parameter editor/Actions",
+  title: "UI V1/Design system/Patterns/Parameter editor/Actions",
   fullscreen: true,
 };
 type Story = CanvasFrame<typeof meta>;

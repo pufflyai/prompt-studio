@@ -33,7 +33,7 @@ workbench.registerModule({
   },
 });
 const meta = {
-  title: "Product/Reference/Core API/Native data table scrolling",
+  title: "UI V1/Product/Reference/Core API/Native data table scrolling",
   component: WorkbenchStory,
   args: { workbench },
   fullscreen: true,

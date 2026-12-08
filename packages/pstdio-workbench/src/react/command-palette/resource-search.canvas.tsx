@@ -5,7 +5,7 @@ import { WorkbenchResourceSearch } from "./resource-search";
 
 const workbench = createWorkbench();
 const meta = {
-  title: "Product/Workbench/Commands/Resource search",
+  title: "UI V1/Product/Workbench/Commands/Resource search",
   component: WorkbenchResourceSearch,
   decorators: [
     (Story) => (

@@ -86,7 +86,7 @@ const claudeToolInvocations: ToolPart[] = [
   },
 ];
 const meta: CanvasMeta<typeof ToolInvocationTimeline> = {
-  title: "Design system/Patterns/Chat/Tool invocation timeline",
+  title: "UI V1/Design system/Patterns/Chat/Tool invocation timeline",
   component: ToolInvocationTimeline,
 };
 export default meta;

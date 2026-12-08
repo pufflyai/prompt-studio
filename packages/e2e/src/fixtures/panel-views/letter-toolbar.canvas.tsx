@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LetterToolbarControls } from "./letter-toolbar-controls";
 
 export default {
-  title: "Extensions/Fixtures/Mailbox header",
+  title: "UI V1/Product/Workbench/Panels/Mailbox header",
   description: "Custom webview controls use the shared components in both page and short tab headers.",
 };
 export const PageAndTabHeaders = () => {
