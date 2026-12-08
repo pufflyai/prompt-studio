@@ -8,7 +8,8 @@ import {
   ScrollAreaThumb,
   ScrollAreaViewport,
 } from "@ui-sdk/react/scroll-area";
-import { type ComponentType, useLayoutEffect, useRef, useState } from "react";
+import { type ComponentType, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChatOutline } from "./chat-outline";
 import { type ChatMessage, TranscriptItem } from "./chat-transcript";
 
 interface ChatMessageListProps {
@@ -17,6 +18,7 @@ interface ChatMessageListProps {
   label?: string;
   pendingLabel?: string;
   MessageContent?: ComponentType<{ message: ChatMessage }>;
+  outline?: boolean;
   getMessageKey?: (message: ChatMessage, index: number) => string | number;
 }
 
@@ -26,11 +28,22 @@ export function ChatMessageList({
   label = "Conversation messages",
   pendingLabel = "Preparing a response…",
   MessageContent,
+  outline = true,
   getMessageKey,
 }: ChatMessageListProps) {
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const [expanded, setExpanded] = useState(() => new Set<string | number | bigint>());
   const pinned = useRef(true);
+  const [activeTurn, setActiveTurn] = useState<number>();
+  const entries = useMemo(() => {
+    if (!outline) return [];
+    return messages.flatMap((message, index) => {
+      if (message.kind !== "user") return [];
+      const prompt = message.text.trim().replace(/\s+/g, " ");
+      const label = prompt.length > 100 ? `${prompt.slice(0, 100)}…` : prompt;
+      return [{ id: index, label: label || `Message ${index + 1}` }];
+    });
+  }, [messages, outline]);
   // The transcript is append-only. A pending row becomes the next assistant message at the same index.
   const count = messages.length + Number(pending);
   const list = useVirtualizer<HTMLDivElement, HTMLLIElement>({
@@ -68,77 +81,107 @@ export function ChatMessageList({
     if (reply && viewport && pinned.current) list.scrollToEnd();
   }, [reply, list, viewport]);
   return (
-    <ScrollArea css={{ border: 0, borderRadius: 0, minBlockSize: 0 }}>
-      <ScrollAreaViewport
-        ref={setViewport}
-        aria-label={label}
-        css={{ blockSize: "100%" }}
-        onScroll={(event) => {
-          const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
-          pinned.current = scrollHeight - scrollTop - clientHeight <= 8;
+    <div css={{ display: "grid", minBlockSize: 0, minInlineSize: 0, containerType: "inline-size" }}>
+      <div
+        css={{
+          display: "grid",
+          minBlockSize: 0,
+          gridTemplateColumns: "minmax(0, 1fr)",
+          "@container (min-width: 22rem)": {
+            "&:has([data-chat-outline])": { gridTemplateColumns: "minmax(0, 1fr) auto" },
+            "& [data-chat-outline]": { display: "block" },
+          },
         }}
       >
-        <ScrollAreaContent css={{ padding: "var(--pstdio-space-md) 0 0" }}>
-          <ol
-            aria-label="Messages"
-            ref={list.containerRef}
-            css={{
-              listStyle: "none",
-              margin: "0 auto",
-              padding: 0,
-              position: "relative",
-              inlineSize: "100%",
-              maxInlineSize: "var(--pstdio-content-width)",
+        <ScrollArea css={{ border: 0, borderRadius: 0, minBlockSize: 0 }}>
+          <ScrollAreaViewport
+            ref={setViewport}
+            aria-label={label}
+            css={{ blockSize: "100%" }}
+            onScroll={(event) => {
+              const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+              pinned.current = scrollHeight - scrollTop - clientHeight <= 8;
+              if (!entries.length) return;
+              const index = pinned.current ? messages.length - 1 : list.getVirtualItemForOffset(scrollTop + 1)?.index;
+              setActiveTurn(entries.findLast(({ id }) => id <= (index ?? 0))?.id ?? entries[0].id);
             }}
           >
-            {list.getVirtualItems().map((item) => {
-              const message = messages[item.index];
-              return (
-                <li
-                  key={item.key}
-                  data-index={item.index}
-                  aria-setsize={count}
-                  aria-posinset={item.index + 1}
-                  ref={list.measureElement}
-                  css={{
-                    position: "absolute",
-                    insetInline: 0,
-                    insetBlockStart: 0,
-                    boxSizing: "border-box",
-                    paddingInline: "var(--pstdio-space-md)",
-                    paddingBlockEnd: message?.kind === "user" ? "var(--pstdio-space-xl)" : "var(--pstdio-space-md)",
-                    minInlineSize: 0,
-                    overflowWrap: "anywhere",
-                  }}
-                >
-                  {message && MessageContent && <MessageContent message={message} />}
-                  {message && !MessageContent && (
-                    <TranscriptItem
-                      message={message}
-                      expanded={expanded.has(item.key)}
-                      onExpand={(open) =>
-                        setExpanded((current) => {
-                          const next = new Set(current);
-                          if (open) next.add(item.key);
-                          else next.delete(item.key);
-                          return next;
-                        })
-                      }
-                    />
-                  )}
-                  {!message && <span css={{ color: "var(--ui-muted-foreground)" }}>{pendingLabel}</span>}
-                </li>
-              );
-            })}
-          </ol>
-        </ScrollAreaContent>
-      </ScrollAreaViewport>
-      <ScrollAreaScrollbar>
-        <ScrollAreaThumb />
-      </ScrollAreaScrollbar>
-      <span role="status" data-slot="visually-hidden">
-        {pending ? pendingLabel : reply}
-      </span>
-    </ScrollArea>
+            <ScrollAreaContent css={{ padding: "var(--pstdio-space-md) 0 0" }}>
+              <ol
+                aria-label="Messages"
+                ref={list.containerRef}
+                css={{
+                  listStyle: "none",
+                  margin: "0 auto",
+                  padding: 0,
+                  position: "relative",
+                  inlineSize: "100%",
+                  maxInlineSize: "var(--pstdio-content-width)",
+                }}
+              >
+                {list.getVirtualItems().map((item) => {
+                  const message = messages[item.index];
+                  return (
+                    <li
+                      key={item.key}
+                      data-index={item.index}
+                      aria-setsize={count}
+                      aria-posinset={item.index + 1}
+                      ref={list.measureElement}
+                      css={{
+                        position: "absolute",
+                        insetInline: 0,
+                        insetBlockStart: 0,
+                        boxSizing: "border-box",
+                        paddingInline: "var(--pstdio-space-md)",
+                        paddingBlockEnd: message?.kind === "user" ? "var(--pstdio-space-xl)" : "var(--pstdio-space-md)",
+                        minInlineSize: 0,
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {message && MessageContent && <MessageContent message={message} />}
+                      {message && !MessageContent && (
+                        <TranscriptItem
+                          message={message}
+                          expanded={expanded.has(item.key)}
+                          onExpand={(open) =>
+                            setExpanded((current) => {
+                              const next = new Set(current);
+                              if (open) next.add(item.key);
+                              else next.delete(item.key);
+                              return next;
+                            })
+                          }
+                        />
+                      )}
+                      {!message && <span css={{ color: "var(--ui-muted-foreground)" }}>{pendingLabel}</span>}
+                    </li>
+                  );
+                })}
+              </ol>
+            </ScrollAreaContent>
+          </ScrollAreaViewport>
+          <ScrollAreaScrollbar>
+            <ScrollAreaThumb />
+          </ScrollAreaScrollbar>
+          <span role="status" data-slot="visually-hidden">
+            {pending ? pendingLabel : reply}
+          </span>
+        </ScrollArea>
+        {entries.length > 1 && (
+          <div data-chat-outline="" css={{ display: "none", paddingBlock: "var(--pstdio-space-md)", minBlockSize: 0 }}>
+            <ChatOutline
+              entries={entries}
+              active={activeTurn ?? entries.at(-1)?.id}
+              onJump={({ id }) => {
+                if (typeof id !== "number") return;
+                list.scrollToIndex(id, { align: "start" });
+                setActiveTurn(id);
+              }}
+            />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

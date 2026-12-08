@@ -1,5 +1,6 @@
 /** @jsxImportSource @emotion/react */
 import { Button } from "@ui-sdk/react/button";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import {
   ScrollArea,
   ScrollAreaContent,
@@ -7,11 +8,11 @@ import {
   ScrollAreaThumb,
   ScrollAreaViewport,
 } from "@ui-sdk/react/scroll-area";
-import { X } from "lucide-react";
-import { useState } from "react";
+import { Archive, Ellipsis, Search } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Alert, EmptyState } from "./feedback";
-import { IconButton } from "./icon-button";
-import { Badge, muted, row, stack } from "./layout";
+import { IconButton, IconButtonTooltip } from "./icon-button";
+import { muted, row, stack } from "./layout";
 import { ListRowButton } from "./list-row-button";
 import { SearchField } from "./search-field";
 
@@ -45,6 +46,7 @@ export interface NotificationInboxProps {
   onRetry?: () => void;
   onOpen?: (item: NotificationInboxItem) => void;
   onAction?: (item: NotificationInboxItem, action: NotificationInboxAction) => void;
+  onUnreadChange?: (item: NotificationInboxItem, unread: boolean) => void;
   onDismiss?: (item: NotificationInboxItem) => void;
 }
 
@@ -53,72 +55,100 @@ const matches = (item: NotificationInboxItem, search: string) =>
     (value) => value?.toLocaleLowerCase().includes(search),
   );
 
+type RowActions = Pick<NotificationInboxProps, "onOpen" | "onAction" | "onUnreadChange" | "onDismiss">;
+
 const NotificationRow = ({
   item,
   onOpen,
   onAction,
+  onUnreadChange,
   onDismiss,
-}: Pick<NotificationInboxProps, "onOpen" | "onAction" | "onDismiss"> & { item: NotificationInboxItem }) => {
+}: RowActions & { item: NotificationInboxItem }) => {
+  const hasActions = (onAction && item.actions?.length) || onUnreadChange || onDismiss;
   const details = (
-    <span css={[stack, { minInlineSize: 0, overflowWrap: "anywhere", textAlign: "start" }]}>
-      <strong>{item.title}</strong>
-      {item.description && <span>{item.description}</span>}
+    <span
+      css={[stack, { gap: "var(--pstdio-space-2xs)", minInlineSize: 0, overflowWrap: "anywhere", textAlign: "start" }]}
+    >
+      <span css={{ fontWeight: item.unread ? "var(--pstdio-font-medium)" : "var(--pstdio-font-normal)" }}>
+        {item.title}
+      </span>
+      {item.description && <span css={muted}>{item.description}</span>}
       {(item.context || item.time) && <span css={muted}>{[item.context, item.time].filter(Boolean).join(" · ")}</span>}
     </span>
   );
   return (
     <li
-      css={[
-        row,
-        {
-          minInlineSize: 0,
-          flexWrap: "wrap",
-          alignItems: "start",
-          borderBlockEnd: "var(--pstdio-border-width) solid var(--pstdio-border-subtle)",
-        },
-      ]}
+      data-inbox-row
+      css={{
+        display: "grid",
+        gridTemplateColumns: "auto minmax(0, 1fr) auto",
+        alignItems: "start",
+        borderRadius: "var(--ui-radius)",
+        "&:hover, &:focus-within": { background: "var(--pstdio-surface-hover)" },
+      }}
     >
+      <span
+        aria-hidden="true"
+        css={{
+          inlineSize: "var(--pstdio-space-xs)",
+          blockSize: "var(--pstdio-space-xs)",
+          borderRadius: "50%",
+          marginBlockStart: "var(--pstdio-space-md)",
+          marginInlineStart: "var(--pstdio-space-sm)",
+          background: item.unread ? "var(--pstdio-fg-info)" : "transparent",
+        }}
+      />
       {onOpen ? (
-        <ListRowButton css={{ flex: "1 1 var(--pstdio-board-column-width)" }} onClick={() => onOpen(item)}>
+        <ListRowButton
+          data-notification-focus=""
+          aria-label={item.unread ? `${item.title}, unread` : item.title}
+          css={{ padding: "var(--pstdio-space-xs) var(--pstdio-space-sm)", "&:hover": { background: "transparent" } }}
+          onClick={() => {
+            if (item.unread) onUnreadChange?.(item, false);
+            onOpen(item);
+          }}
+        >
           {details}
         </ListRowButton>
       ) : (
-        <div css={{ flex: "1 1 var(--pstdio-board-column-width)", padding: "var(--pstdio-space-md)" }}>{details}</div>
+        <div css={{ padding: "var(--pstdio-space-xs) var(--pstdio-space-sm)" }}>
+          {item.unread && <span data-slot="visually-hidden">Unread</span>}
+          {details}
+        </div>
       )}
-      <div css={[row, { flexWrap: "wrap", padding: "var(--pstdio-space-xs)" }]}>
-        {item.priority && <Badge tone="outline">{item.priority}</Badge>}
-        {item.unread && <Badge tone="outline">New</Badge>}
-        {item.actions?.map(
-          (action) =>
-            onAction && (
-              <Button
-                type="button"
-                key={action.id}
-                data-size="xs"
-                data-variant={action.destructive ? "destructive" : "outline"}
-                onClick={() => onAction(item, action)}
-              >
-                {action.label}
-              </Button>
-            ),
-        )}
-        {onDismiss && (
-          <IconButton
-            data-size="xs"
-            className="pstdio-action-quiet"
-            aria-label={`Dismiss ${item.title}`}
-            onClick={(event) => {
-              const listItem = event.currentTarget.closest("li");
-              const next = listItem?.nextElementSibling ?? listItem?.previousElementSibling;
-              const search = listItem?.closest("section")?.querySelector("input");
-              (next?.querySelector("button") ?? search)?.focus();
-              onDismiss(item);
-            }}
-          >
-            <X aria-hidden="true" />
-          </IconButton>
-        )}
-      </div>
+      {hasActions && (
+        <Menu>
+          <IconButtonTooltip label={`Actions for ${item.title}`}>
+            <MenuTrigger data-notification-focus={onOpen ? undefined : ""} data-variant="ghost" data-size="xs">
+              <Ellipsis aria-hidden="true" />
+            </MenuTrigger>
+          </IconButtonTooltip>
+          <MenuContent>
+            {onAction &&
+              item.actions?.map((action) => (
+                <MenuItem
+                  key={action.id}
+                  value={`action:${action.id}`}
+                  data-destructive={action.destructive || undefined}
+                  onSelect={() => onAction(item, action)}
+                >
+                  {action.label}
+                </MenuItem>
+              ))}
+            {onUnreadChange && (
+              <MenuItem value="read" onSelect={() => onUnreadChange(item, !item.unread)}>
+                {item.unread ? "Mark as read" : "Mark as unread"}
+              </MenuItem>
+            )}
+            {onDismiss && (
+              <MenuItem value="archive" onSelect={() => onDismiss(item)}>
+                <Archive aria-hidden="true" />
+                Archive
+              </MenuItem>
+            )}
+          </MenuContent>
+        </Menu>
+      )}
     </li>
   );
 };
@@ -130,16 +160,94 @@ export const NotificationInbox = ({
   onRetry,
   onOpen,
   onAction,
+  onUnreadChange,
   onDismiss,
 }: NotificationInboxProps) => {
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [unread, setUnread] = useState(false);
+  const shell = useRef<HTMLElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const refocusSearch = useRef(false);
+  const pendingFocus = useRef<number | null>(null);
   const search = query.trim().toLocaleLowerCase();
   const visible = groups
-    .map((group) => ({ ...group, items: group.items.filter((item) => matches(item, search)) }))
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => (!unread || item.unread) && matches(item, search)),
+    }))
     .filter((group) => group.items.length > 0);
+  const emptyInbox = unread ? "No unread notifications" : "You're all caught up";
+  const rowSelector = "[data-notification-focus]";
+  useLayoutEffect(() => {
+    if (searchOpen) input.current?.focus();
+    else if (refocusSearch.current) trigger.current?.focus();
+    refocusSearch.current = false;
+  }, [searchOpen]);
+  useLayoutEffect(() => {
+    const index = pendingFocus.current;
+    if (index === null) return;
+    pendingFocus.current = null;
+    const rows = shell.current?.querySelectorAll<HTMLButtonElement>(rowSelector);
+    const target = rows?.[Math.min(index, rows.length - 1)] ?? input.current ?? trigger.current;
+    target?.focus({ preventScroll: true });
+  });
+  const preserveFocus = (index: number) => {
+    pendingFocus.current = index;
+  };
+
   return (
-    <section aria-label="Notification inbox" css={stack}>
-      <SearchField label="Search notifications" value={query} onChange={setQuery} />
+    <section ref={shell} aria-label="Notification inbox" css={stack}>
+      <div
+        css={[row, { justifyContent: "space-between", flexWrap: "nowrap", "& > .pstdio-inbox-search": { flex: 1 } }]}
+      >
+        {searchOpen ? (
+          <SearchField
+            className="pstdio-inbox-search"
+            label="Search notifications"
+            inputRef={input}
+            value={query}
+            onChange={setQuery}
+            onClose={() => {
+              refocusSearch.current = true;
+              setQuery("");
+              setSearchOpen(false);
+            }}
+          />
+        ) : (
+          <>
+            <fieldset
+              aria-label="Filter notifications"
+              css={[
+                row,
+                {
+                  border: 0,
+                  margin: 0,
+                  padding: 0,
+                  gap: "var(--pstdio-space-2xs)",
+                  "& > [aria-pressed=true]": { background: "var(--pstdio-surface-selected)" },
+                },
+              ]}
+            >
+              <Button data-size="xs" data-variant="ghost" aria-pressed={!unread} onClick={() => setUnread(false)}>
+                All
+              </Button>
+              <Button data-size="xs" data-variant="ghost" aria-pressed={unread} onClick={() => setUnread(true)}>
+                Unread
+              </Button>
+            </fieldset>
+            <IconButton
+              ref={trigger}
+              aria-label="Search notifications"
+              data-variant="ghost"
+              onClick={() => setSearchOpen(true)}
+            >
+              <Search aria-hidden="true" />
+            </IconButton>
+          </>
+        )}
+      </div>
       {error && (
         <Alert role="alert" tone="error" end={onRetry && <Button onClick={onRetry}>Retry</Button>}>
           {error}
@@ -147,30 +255,52 @@ export const NotificationInbox = ({
       )}
       {loading && <div role="status">Loading notifications…</div>}
       {!loading && !error && !visible.length && (
-        <EmptyState>{search ? "No matching notifications" : "No pending notifications"}</EmptyState>
+        <EmptyState>{search ? "No matching notifications" : emptyInbox}</EmptyState>
       )}
       {visible.length > 0 && (
-        <ScrollArea>
+        <ScrollArea css={{ border: 0, background: "transparent" }}>
           <ScrollAreaViewport css={{ maxBlockSize: "var(--pstdio-list-max-height)" }}>
             <ScrollAreaContent>
-              {visible.map((group) => (
-                <div key={group.id}>
-                  <h3 css={[row, { margin: 0 }]}>
-                    {group.label} <Badge tone="outline">{group.items.length}</Badge>
-                  </h3>
-                  <ul aria-label={group.label} css={{ padding: 0, margin: 0, listStyle: "none" }}>
-                    {group.items.map((item) => (
-                      <NotificationRow
-                        key={item.id}
-                        item={item}
-                        onOpen={onOpen}
-                        onAction={onAction}
-                        onDismiss={onDismiss}
-                      />
-                    ))}
-                  </ul>
-                </div>
-              ))}
+              {visible.map((group, groupIndex) => {
+                const earlier = visible.slice(0, groupIndex).reduce((count, entry) => count + entry.items.length, 0);
+                return (
+                  <div key={group.id} css={{ paddingBlockEnd: "var(--pstdio-space-md)" }}>
+                    <h3 css={[muted, { margin: 0, padding: "var(--pstdio-space-xs) var(--pstdio-space-sm)" }]}>
+                      {group.label}
+                    </h3>
+                    <ul aria-label={group.label} css={{ padding: 0, margin: 0, listStyle: "none" }}>
+                      {group.items.map((item, index) => (
+                        <NotificationRow
+                          key={item.id}
+                          item={item}
+                          onOpen={onOpen}
+                          onAction={
+                            onAction &&
+                            ((entry, action) => {
+                              preserveFocus(earlier + index);
+                              onAction(entry, action);
+                            })
+                          }
+                          onUnreadChange={
+                            onUnreadChange &&
+                            ((entry, next) => {
+                              if (unread && !next) preserveFocus(earlier + index);
+                              onUnreadChange(entry, next);
+                            })
+                          }
+                          onDismiss={
+                            onDismiss &&
+                            ((entry) => {
+                              preserveFocus(earlier + index);
+                              onDismiss(entry);
+                            })
+                          }
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
             </ScrollAreaContent>
           </ScrollAreaViewport>
           <ScrollAreaScrollbar>

@@ -4,7 +4,7 @@ import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui
 import { ChevronDown } from "lucide-react";
 import { type ComponentProps, cloneElement, type ReactNode } from "react";
 import { TreeRowMenu } from "../../components/tree-row-menu";
-import { useTreeFlow } from "./use-tree-flow";
+import { type TreeFlowOptions, useTreeFlow } from "./use-tree-flow";
 
 export interface NavigationItem {
   value: string;
@@ -19,6 +19,8 @@ interface LevelProps {
   items: readonly NavigationItem[];
   reorderable: boolean;
   groupStarts?: readonly number[];
+  onReorder?: (order: readonly string[], parent?: string) => void;
+  onDropItem?: TreeFlowOptions["onDropItem"];
 }
 
 const treeStyle = css({
@@ -28,7 +30,14 @@ const treeStyle = css({
   "& [data-navigation-trailing]": { marginInlineStart: "auto" },
 });
 
-const TreeRows = ({ items, reorderable, groupStarts, flow }: LevelProps & { flow: ReturnType<typeof useTreeFlow> }) => {
+const TreeRows = ({
+  items,
+  reorderable,
+  groupStarts,
+  flow,
+  onReorder,
+  onDropItem,
+}: LevelProps & { flow: ReturnType<typeof useTreeFlow> }) => {
   const entries = new Map(items.map((item) => [item.value, item]));
   return flow.order.map((value, index) => {
     const item = entries.get(value);
@@ -62,7 +71,15 @@ const TreeRows = ({ items, reorderable, groupStarts, flow }: LevelProps & { flow
           <span>{label}</span>
           {trailing && <span data-navigation-trailing="">{trailing}</span>}
         </TreeItemLabel>
-        {children && <NavigationBranch items={children} reorderable={reorderable} />}
+        {children && (
+          <NavigationBranch
+            parent={value}
+            items={children}
+            reorderable={reorderable}
+            onReorder={onReorder}
+            onDropItem={onDropItem}
+          />
+        )}
       </>
     );
     return actions?.length ? (
@@ -75,21 +92,25 @@ const TreeRows = ({ items, reorderable, groupStarts, flow }: LevelProps & { flow
   });
 };
 
-const useLevel = (items: readonly NavigationItem[], reorderable: boolean) =>
+const useLevel = (items: readonly NavigationItem[], reorderable: boolean, options: TreeFlowOptions) =>
   useTreeFlow(
     items.map(({ value }) => value),
     (value) => items.find((item) => item.value === value)?.label ?? value,
     reorderable,
+    options,
   );
 
 const hasItem = (items: readonly NavigationItem[], value: string): boolean =>
   items.some((item) => item.value === value || (item.children && hasItem(item.children, value)));
 
-const NavigationBranch = ({ items, reorderable }: LevelProps) => {
-  const flow = useLevel(items, reorderable);
+const NavigationBranch = ({ items, reorderable, parent, onReorder, onDropItem }: LevelProps & { parent: string }) => {
+  const flow = useLevel(items, reorderable, {
+    onReorder: onReorder && ((order) => onReorder(order, parent)),
+    onDropItem,
+  });
   return (
     <TreeGroup ref={flow.list}>
-      <TreeRows items={items} reorderable={reorderable} flow={flow} />
+      <TreeRows items={items} reorderable={reorderable} flow={flow} onReorder={onReorder} onDropItem={onDropItem} />
       <span role="status" data-slot="visually-hidden">
         {flow.announcement}
       </span>
@@ -117,8 +138,10 @@ export const NavigationTree = ({
   reorderable = false,
   flat,
   groupStarts,
+  onReorder,
+  onDropItem,
 }: NavigationTreeProps) => {
-  const flow = useLevel(items, reorderable);
+  const flow = useLevel(items, reorderable, { onReorder, onDropItem });
   return (
     <>
       <Tree
@@ -133,7 +156,14 @@ export const NavigationTree = ({
         onExpandedChange={onExpandedChange}
         onAction={onSelect}
       >
-        <TreeRows items={items} reorderable={reorderable} flow={flow} groupStarts={groupStarts} />
+        <TreeRows
+          items={items}
+          reorderable={reorderable}
+          flow={flow}
+          groupStarts={groupStarts}
+          onReorder={onReorder}
+          onDropItem={onDropItem}
+        />
       </Tree>
       <span role="status" data-slot="visually-hidden">
         {flow.announcement}

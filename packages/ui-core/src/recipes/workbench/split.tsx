@@ -63,16 +63,7 @@ export const WorkbenchResizeHandle = ({
     data-position={position}
     css={separator}
   >
-    {!disabled && !hidden && (
-      <>
-        <span aria-hidden="true" data-part="grip">
-          <i />
-          <i />
-          <i />
-        </span>
-        <span aria-hidden="true" data-part="bar" />
-      </>
-    )}
+    {!disabled && !hidden && <span aria-hidden="true" data-part="bar" />}
   </ResizableHandle>
 );
 

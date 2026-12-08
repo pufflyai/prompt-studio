@@ -12,6 +12,18 @@ import { useState } from "react";
 import { fixtureFiles } from "../chat-transcript";
 
 export const reviewMessages = (now: number): ChatMessage[] => [
+  { kind: "user", createdAt: now - 240_000, text: "Which pieces are part of the dashboard release?" },
+  {
+    kind: "assistant",
+    createdAt: now - 180_000,
+    text: "The dashboard includes the project navigator, the files panel, and the session conversation.",
+  },
+  { kind: "user", createdAt: now - 120_000, text: "Where should I check the new interactions?" },
+  {
+    kind: "assistant",
+    createdAt: now - 90_000,
+    text: "Open the Workbench Canvas and try a keyboard pass through the navigation and panel controls.",
+  },
   {
     kind: "user",
     createdAt: now - 60_000,
@@ -80,7 +92,8 @@ export const ProjectChat = (props: ProjectChatProps) => {
           onDraftChange={onDraftChange}
           workspaceControls={<WorkspaceControls />}
           sessionControls={<ModelControls />}
-          onSend={onSend}
+          allowLocalFiles
+          onSend={(text, attachments, uploads) => onSend(text, [...attachments, ...uploads.map((file) => file.name)])}
         />
       }
     >

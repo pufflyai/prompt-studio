@@ -44,6 +44,9 @@ const resolveControlColors = (tokens: Readonly<Record<string, string>>) => ({
 export const resolveTheme = (theme: UiCoreTheme = {}, preferredMode?: ThemeMode) => {
   const mode = inferThemeMode(theme, preferredMode);
   const tokens = createThemeTokens(mode, theme);
+  const editorBackground = tokens["colors.vscode.editor.background"] ?? tokens["colors.bg"];
+  const panelBackground =
+    tokens["colors.bg.panel"] === editorBackground ? tokens["colors.bg.subtle"] : tokens["colors.bg.panel"];
   return {
     mode,
     tokens,
@@ -68,7 +71,8 @@ export const resolveTheme = (theme: UiCoreTheme = {}, preferredMode?: ThemeMode)
       "--pstdio-tab-edge-light": tokens["colors.border.tab.light"] ?? tokens["colors.bg.elevated"],
       "--pstdio-tab-edge-dark": tokens["colors.border.tab.dark"] ?? tokens["colors.border"],
       "--pstdio-editor-foreground": tokens["colors.vscode.editor.foreground"] ?? tokens["colors.fg"],
-      "--pstdio-editor-background": tokens["colors.vscode.editor.background"] ?? tokens["colors.bg"],
+      "--pstdio-editor-background": editorBackground,
+      "--pstdio-panel-background": panelBackground,
       "--pstdio-sidebar-background": tokens["colors.vscode.sideBar.background"] ?? tokens["colors.bg.subtle"],
       "--pstdio-surface-subtle": tokens["colors.bg.subtle"],
       "--pstdio-surface-elevated": tokens["colors.bg.elevated"],

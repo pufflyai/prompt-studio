@@ -1,6 +1,5 @@
 /** @jsxImportSource @emotion/react */
 import { css } from "@emotion/react";
-import { Input } from "@ui-sdk/react/input";
 import { Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/react/resizable";
 import {
   Tree,
@@ -11,9 +10,10 @@ import {
   TreeItemLabel,
   treeFromPaths,
 } from "@ui-sdk/react/tree";
-import { ChevronDown, FileText, Folder, Search } from "lucide-react";
+import { ChevronDown, FileText, Folder } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { EmptyState } from "../../components/feedback";
+import { SearchField } from "../../components/search-field";
 
 import { WorkbenchScroll, WorkbenchToolbar } from "../workbench/surfaces";
 
@@ -74,6 +74,7 @@ const browserShape = css({
   minInlineSize: 0,
   minBlockSize: 0,
   background: "var(--pstdio-sidebar-background)",
+  "& .pstdio-search-field": { flex: 1, minInlineSize: 0 },
   '& [data-slot="tree"]': { background: "transparent", border: 0, borderRadius: 0 },
   '& [data-slot="tree-label"]': { minInlineSize: 0, display: "flex", alignItems: "center" },
 });
@@ -123,19 +124,7 @@ export const FileBrowserTree = (props: FileBrowserTreeProps) => {
   return (
     <section aria-label={`${label} browser`} css={browserShape}>
       <WorkbenchToolbar bordered>
-        <Search aria-hidden="true" />
-        <Input
-          type="search"
-          aria-label={searchLabel}
-          placeholder={searchLabel}
-          value={query}
-          onChange={(event) => {
-            const value = event.target.value;
-            onQueryChange(value);
-            if (value.trim()) setExpanded(folders(treeFromPaths(paths)));
-          }}
-          css={{ flex: 1, minInlineSize: 0 }}
-        />
+        <SearchField label={searchLabel} value={query} onChange={onQueryChange} />
       </WorkbenchToolbar>
       <WorkbenchScroll label={label}>
         {items.length > 0 ? (
@@ -145,8 +134,10 @@ export const FileBrowserTree = (props: FileBrowserTreeProps) => {
             data-flat
             items={items}
             value={selected}
-            expanded={expanded}
-            onExpandedChange={setExpanded}
+            expanded={query.trim() ? folders(items) : expanded}
+            onExpandedChange={(next) => {
+              if (!query.trim()) setExpanded(next);
+            }}
             onValueChange={(path) => {
               if (path && matches.includes(path)) onSelect(path);
             }}

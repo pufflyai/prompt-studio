@@ -38,6 +38,7 @@ const fields: ParameterDefinition[] = [
     ],
   },
   { id: "parallel", label: "Parallel runs", kind: "number", min: 1, max: 8 },
+  { id: "token", label: "Access token", kind: "password" },
   { id: "review", label: "Require review", kind: "boolean" },
   { id: "context", label: "Context files", kind: "files", multiple: true },
   { id: "prompt", label: "Instructions", kind: "multiline" },

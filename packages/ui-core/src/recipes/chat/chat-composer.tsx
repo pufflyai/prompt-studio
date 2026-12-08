@@ -1,23 +1,13 @@
 /** @jsxImportSource @emotion/react */
 import { css } from "@emotion/react";
-import {
-  FileInput,
-  FileInputDropzone,
-  FileInputItem,
-  FileInputItemRemove,
-  FileInputList,
-  FileInputTrigger,
-} from "@ui-sdk/react/file-input";
-import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "@ui-sdk/react/menu";
 import { Textarea } from "@ui-sdk/react/textarea";
-import { ArrowUp, FileText, Paperclip, Pause, Upload, X } from "lucide-react";
+import { ArrowUp, Pause, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { Alert } from "../../components/feedback";
-import { IconButton, IconButtonTooltip } from "../../components/icon-button";
+import { IconButton } from "../../components/icon-button";
 import { row } from "../../components/layout";
-import { fileName } from "./chat-transcript";
+import { FileSelector } from "../file-browser/file-selector";
 
-const separator = "var(--pstdio-border-width) solid var(--pstdio-border-subtle)";
 const chatContent = css({
   boxSizing: "border-box",
   inlineSize: "100%",
@@ -155,139 +145,66 @@ export const ChatComposer = ({
               {error}
             </Alert>
           )}
-          {!!files.length && (
-            <ul aria-label="Draft attachments" css={[row, { padding: 0, margin: 0, listStyle: "none" }]}>
-              {files.map((file) => (
-                <li
-                  key={file}
-                  title={file}
-                  css={[
-                    row,
-                    {
-                      border: separator,
-                      borderRadius: "var(--ui-radius)",
-                      paddingInlineStart: "var(--ui-spacing)",
-                    },
-                  ]}
-                >
-                  <FileText data-pstdio-icon="base" aria-hidden="true" />
-                  {fileName(file)}
-                  <IconButton
-                    type="button"
-                    aria-label={`Remove ${fileName(file)}`}
-                    className="pstdio-action-quiet"
-                    css={iconAction}
-                    onClick={() => setFiles((items) => items.filter((item) => item !== file))}
-                  >
-                    <X aria-hidden="true" />
-                  </IconButton>
-                </li>
-              ))}
-            </ul>
-          )}
-          {allowLocalFiles ? (
-            <FileInput value={uploads} onValueChange={setUploads} multiple>
-              <FileInputDropzone css={{ display: "grid", gap: "var(--ui-spacing)" }}>
+          <FileSelector
+            label="Attach a file"
+            compact
+            local={allowLocalFiles ? { value: uploads, onChange: setUploads, multiple: true } : undefined}
+            workspace={
+              availableFiles.length || files.length
+                ? { paths: availableFiles, value: files, onChange: setFiles }
+                : undefined
+            }
+          >
+            {({ trigger, selection }) => (
+              <>
+                {selection}
                 {messageField}
-                <div css={row}>
-                  <IconButtonTooltip label="Upload files">
-                    <FileInputTrigger type="button" aria-label="Upload files" className="pstdio-action-quiet">
-                      <Upload aria-hidden="true" />
-                    </FileInputTrigger>
-                  </IconButtonTooltip>
-                  <FileInputList css={row}>
-                    <FileInputItem
-                      css={row}
-                      render={(props, { file }) => (
-                        <div {...props}>
-                          {file.name}
-                          <IconButtonTooltip label={`Remove ${file.name}`}>
-                            <FileInputItemRemove className="pstdio-action-quiet">
-                              <X aria-hidden="true" />
-                            </FileInputItemRemove>
-                          </IconButtonTooltip>
-                        </div>
-                      )}
-                    />
-                  </FileInputList>
-                </div>
-              </FileInputDropzone>
-            </FileInput>
-          ) : (
-            messageField
-          )}
-          <div css={[row, { flexWrap: "nowrap", justifyContent: "space-between" }]}>
-            <div css={[row, { flexWrap: "nowrap", gap: "var(--ui-spacing)", minInlineSize: 0, overflowX: "auto" }]}>
-              {availableFiles.length > 0 && (
-                <Menu>
-                  <IconButtonTooltip label="Attach a file">
-                    <MenuTrigger className="pstdio-action-quiet" css={iconAction}>
-                      <Paperclip aria-hidden="true" />
-                    </MenuTrigger>
-                  </IconButtonTooltip>
-                  <MenuContent>
-                    {availableFiles
-                      .filter((file) => !files.includes(file))
-                      .map((file) => (
-                        <AttachmentChoice
-                          key={file}
-                          file={file}
-                          onChoose={() => setFiles((items) => [...items, file])}
-                        />
-                      ))}
-                    {files.length === availableFiles.length && (
-                      <span css={{ display: "block", padding: "var(--ui-spacing)" }}>No more files to attach</span>
+                <div css={[row, { flexWrap: "nowrap", justifyContent: "space-between" }]}>
+                  <div
+                    css={[row, { flexWrap: "nowrap", gap: "var(--ui-spacing)", minInlineSize: 0, overflowX: "auto" }]}
+                  >
+                    {trigger}
+                    {sessionControls}
+                  </div>
+                  <div css={row}>
+                    {pending && onStop && (
+                      <IconButton
+                        type="button"
+                        aria-label="Stop"
+                        className="pstdio-action-quiet"
+                        css={iconAction}
+                        onClick={onStop}
+                      >
+                        <Pause data-pstdio-icon="base" fill="currentColor" aria-hidden="true" />
+                      </IconButton>
                     )}
-                  </MenuContent>
-                </Menu>
-              )}
-              {sessionControls}
-            </div>
-            <div css={row}>
-              {pending && onStop && (
-                <IconButton
-                  type="button"
-                  aria-label="Stop"
-                  className="pstdio-action-quiet"
-                  css={iconAction}
-                  onClick={onStop}
-                >
-                  <Pause data-pstdio-icon="base" fill="currentColor" aria-hidden="true" />
-                </IconButton>
-              )}
-              {(!pending || allowQueue) && (
-                <IconButton
-                  type="submit"
-                  data-variant="solid"
-                  aria-label={pending ? "Queue message" : "Send"}
-                  css={{
-                    minInlineSize: "var(--pstdio-space-2xl)",
-                    blockSize: "var(--pstdio-space-2xl)",
-                    padding: 0,
-                    flexShrink: 0,
-                    "&:disabled": { backgroundColor: "var(--ui-muted)", color: "var(--pstdio-fg-disabled)" },
-                  }}
-                  disabled={!canSend || submitting}
-                >
-                  <ArrowUp data-pstdio-icon="base" aria-hidden="true" />
-                </IconButton>
-              )}
-            </div>
-          </div>
+                    {(!pending || allowQueue) && (
+                      <IconButton
+                        type="submit"
+                        data-variant="solid"
+                        aria-label={pending ? "Queue message" : "Send"}
+                        css={{
+                          minInlineSize: "var(--pstdio-space-2xl)",
+                          blockSize: "var(--pstdio-space-2xl)",
+                          padding: 0,
+                          flexShrink: 0,
+                          "&:disabled": { backgroundColor: "var(--ui-muted)", color: "var(--pstdio-fg-disabled)" },
+                        }}
+                        disabled={!canSend || submitting}
+                      >
+                        <ArrowUp data-pstdio-icon="base" aria-hidden="true" />
+                      </IconButton>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </FileSelector>
         </form>
       </div>
     </div>
   );
 };
-
-const AttachmentChoice = ({ file, onChoose }: { file: string; onChoose: () => void }) => (
-  <MenuItem value={file} onSelect={onChoose}>
-    <MenuItemIcon>
-      <FileText aria-hidden="true" />
-    </MenuItemIcon>
-    {fileName(file)}
-  </MenuItem>
-);
 
 export const ComposerToolbar = ({ children }: { children: ReactNode }) => (
   <div css={[row, { gap: "var(--ui-spacing)", paddingInline: "var(--ui-spacing)" }]}>{children}</div>

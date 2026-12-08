@@ -50,7 +50,14 @@
     align-items: center;
   }
 
-  & > :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="color-picker"]) {
+  &
+    > :is(
+      [data-slot="input"],
+      [data-slot="select-trigger"],
+      [data-slot="color-picker"],
+      [data-slot="number-input"],
+      [data-slot="password-input"]
+    ) {
     inline-size: 100%;
     min-inline-size: 0;
   }

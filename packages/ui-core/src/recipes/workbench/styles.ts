@@ -37,9 +37,6 @@ export const separator = css({
   },
   "&::before": { content: '""', position: "absolute", inset: "0 -4px" },
   "&[aria-orientation=horizontal]::before": { inset: "-4px 0" },
-  "& [data-part=grip]": { display: "flex", gap: 2, pointerEvents: "none" },
-  "&[aria-orientation=vertical] [data-part=grip]": { flexDirection: "column" },
-  "& [data-part=grip] i": { width: 2, height: 2, borderRadius: "50%", background: "var(--ui-muted-foreground)" },
   "& [data-part=bar]": {
     position: "absolute",
     borderRadius: 2,
@@ -50,9 +47,7 @@ export const separator = css({
   "&[aria-orientation=vertical] [data-part=bar]": { width: 2, height: "100%" },
   "&[aria-orientation=horizontal] [data-part=bar]": { width: "100%", height: 2 },
   "&:hover [data-part=bar]": { opacity: 1, transition: "opacity 120ms ease 250ms" },
-  "&:hover [data-part=grip]": { opacity: 0, transition: "opacity 120ms ease 250ms" },
   "&:is(:focus-visible,[data-dragging]) [data-part=bar]": { opacity: 1, transition: "none" },
-  "&:is(:focus-visible,[data-dragging]) [data-part=grip]": { opacity: 0, transition: "none" },
   "&[data-disabled]::before": { pointerEvents: "none" },
 });
 
@@ -68,6 +63,9 @@ export const split = css({
 });
 
 export const panel = css(frame, {
+  "&:where([data-workbench-pane=side], [data-workbench-pane=bottom])": {
+    backgroundColor: "var(--pstdio-panel-background)",
+  },
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   gridTemplateRows: "minmax(0, 1fr)",

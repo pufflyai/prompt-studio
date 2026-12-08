@@ -41,7 +41,8 @@ const ownTarget = (target: EventTarget, root: HTMLElement | null) =>
 const panelMenuTarget = (event: MouseEvent | KeyboardEvent, root: HTMLElement | null) => {
   const target = ownTarget(event.target, root);
   if (event.defaultPrevented || !target) return;
-  const anchor = panelDragHandle(target);
+  const keyboardPanel = "key" in event && target.matches("[data-move-panel]");
+  const anchor = keyboardPanel ? target : panelDragHandle(target);
   if (!anchor) return;
   const region = anchor.closest<HTMLElement>("[data-dock-region]")?.dataset.dockRegion;
   const id = (region ?? (anchor.matches("[data-floating-panel-header]") ? "side" : undefined)) as
@@ -225,7 +226,7 @@ export const Workbench = ({
     setVisible("side", true);
     setPosition("side", "floating");
     requestAnimationFrame(() =>
-      placement.panel.current?.querySelector<HTMLButtonElement>("[data-move-panel]")?.focus({ preventScroll: true }),
+      placement.panel.current?.querySelector<HTMLElement>("[data-move-panel]")?.focus({ preventScroll: true }),
     );
   };
   const floating = isFloating && visible("side");
@@ -238,7 +239,7 @@ export const Workbench = ({
   const attachSide = (edge: Exclude<DockPosition, "floating">) => {
     setPosition("side", edge);
     requestAnimationFrame(() =>
-      sideHost?.querySelector<HTMLButtonElement>("[data-move-panel]")?.focus({ preventScroll: true }),
+      sideHost?.querySelector<HTMLElement>("[data-move-panel]")?.focus({ preventScroll: true }),
     );
   };
   const reattach = attachEdge ? () => attachSide(attachEdge) : undefined;

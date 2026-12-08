@@ -9,6 +9,9 @@ test("long conversations keep mounted messages bounded while reading and sending
   await expect(messages.getByText("Done. The handoff", { exact: false })).toBeInViewport();
   const rows = messages.locator("ol > li");
   expect(await rows.count()).toBeLessThan(40);
+  const outline = frame.getByRole("listbox", { name: "Conversation outline" });
+  await expect(outline).toBeVisible();
+  expect(await outline.getByRole("option").count()).toBeLessThan(40);
   await messages.evaluate((element) => {
     element.scrollTop = 0;
   });

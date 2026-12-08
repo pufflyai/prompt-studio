@@ -1,6 +1,5 @@
 /** @jsxImportSource @emotion/react */
 import { bindDrag } from "@ui-sdk/core";
-import { GripHorizontal } from "lucide-react";
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -28,8 +27,6 @@ const arrows: Record<string, DockPosition> = {
 };
 
 export const panelDragHandle = (target: Element) => {
-  const grip = target.closest<HTMLElement>("[data-move-panel]");
-  if (grip) return grip;
   if (target.closest(controls)) return null;
   return target.closest<HTMLElement>(panelHandles);
 };
@@ -106,7 +103,7 @@ export const usePanelDocking = (options: DockingOptions) => {
 
   const focusGrip = (id: WorkbenchRegionId) =>
     requestAnimationFrame(() => {
-      root.current?.querySelector<HTMLButtonElement>(`[data-move-panel="${id}"]`)?.focus({ preventScroll: true });
+      root.current?.querySelector<HTMLElement>(`[data-move-panel="${id}"]`)?.focus({ preventScroll: true });
     });
   const finish = (id: WorkbenchRegionId, target?: DockPosition, point?: DockPoint) => {
     if (target && latest.current.destinations(id).includes(target)) {
@@ -194,7 +191,8 @@ export const usePanelDocking = (options: DockingOptions) => {
     });
   };
 
-  const keyboard = (id: WorkbenchRegionId, event: KeyboardEvent<HTMLButtonElement>) => {
+  const keyboard = (id: WorkbenchRegionId, event: KeyboardEvent<HTMLFieldSetElement>) => {
+    if (event.target !== event.currentTarget) return;
     const active = move?.id === id && !move.pointer;
     if (event.key === "Tab" && active) {
       setMove(undefined);
@@ -226,8 +224,13 @@ export const usePanelDocking = (options: DockingOptions) => {
     const moving = move?.id === id;
     const movable = destinations(id).length > 0;
     return (
-      <div
+      <fieldset
         data-dock-region={id}
+        data-move-panel={movable || moving ? id : undefined}
+        tabIndex={movable || moving ? 0 : undefined}
+        aria-label={movable || moving ? `Move ${label}` : undefined}
+        aria-keyshortcuts={movable || moving ? "Space ArrowUp ArrowDown ArrowLeft ArrowRight F Enter" : undefined}
+        onKeyDown={movable || moving ? (event) => keyboard(id, event) : undefined}
         data-accepts-tabs={mode?.regionSettings?.[id]?.acceptsTabs}
         data-panel-draggable={movable || undefined}
         css={regionStyle}
@@ -235,23 +238,7 @@ export const usePanelDocking = (options: DockingOptions) => {
         <RegionSettingsContext.Provider value={mode?.regionSettings?.[id] ?? {}}>
           {content}
         </RegionSettingsContext.Provider>
-        {(movable || moving) && (
-          <button
-            type="button"
-            data-move-panel={id}
-            aria-label={`Move ${label}`}
-            aria-pressed={moving}
-            title={`Move ${label}. Drag, or press Space, an arrow key or F to float, then Enter.`}
-            onClick={(event) => {
-              event.currentTarget.focus({ preventScroll: true });
-              begin(id);
-            }}
-            onKeyDown={(event) => keyboard(id, event)}
-          >
-            <GripHorizontal aria-hidden="true" size={14} />
-          </button>
-        )}
-      </div>
+      </fieldset>
     );
   };
 
@@ -269,29 +256,14 @@ export const usePanelDocking = (options: DockingOptions) => {
 };
 
 const regionStyle = {
+  border: 0,
+  margin: 0,
+  padding: 0,
   position: "relative",
   blockSize: "100%",
   minBlockSize: 0,
   minInlineSize: 0,
-  "& > [data-move-panel]": {
-    position: "absolute",
-    insetBlockStart: 0,
-    insetInlineStart: "50%",
-    transform: "translateX(-50%)",
-    zIndex: 3,
-    display: "grid",
-    placeItems: "center",
-    opacity: 0,
-    border: 0,
-    padding: "0 var(--pstdio-space-xs)",
-    borderRadius: "var(--ui-radius)",
-    background: "var(--pstdio-surface-subtle)",
-    color: "var(--ui-muted-foreground)",
-    cursor: "grab",
-    touchAction: "none",
-    "&::before": { content: '""', position: "absolute", inset: "-3px -6px 0" },
-  },
-  "& > [data-move-panel]:is(:hover, :focus-visible, :active, [aria-pressed=true])": { opacity: 1 },
+  "&[data-move-panel]:focus-visible": { outline: "var(--pstdio-border-width) solid var(--ui-ring)", outlineOffset: -1 },
   [`&[data-panel-draggable] :is(${panelHandles})`]: {
     cursor: "grab",
     touchAction: "none",

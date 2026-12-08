@@ -12,15 +12,15 @@ import {
   ComboboxStatus,
 } from "@ui-sdk/react/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
-import {
-  FileInput,
-  FileInputItem,
-  FileInputItemRemove,
-  FileInputList,
-  FileInputTrigger,
-} from "@ui-sdk/react/file-input";
 import { Input } from "@ui-sdk/react/input";
-import { NumberInput, NumberInputControl } from "@ui-sdk/react/number-input";
+import {
+  NumberInput,
+  NumberInputControl,
+  NumberInputDecrement,
+  NumberInputGroup,
+  NumberInputIncrement,
+} from "@ui-sdk/react/number-input";
+import { PasswordInput, PasswordInputControl, PasswordInputToggle } from "@ui-sdk/react/password-input";
 import {
   Select,
   SelectContent,
@@ -31,10 +31,11 @@ import {
 } from "@ui-sdk/react/select";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { Textarea } from "@ui-sdk/react/textarea";
-import { Check, X } from "lucide-react";
+import { Check, Eye, Minus, Plus } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { IconButtonTooltip } from "./components/icon-button";
 import { row, stack } from "./components/layout";
+import { FileSelector } from "./recipes/file-browser/file-selector";
 import { ParamEditor } from "./recipes/param-editor/param-editor";
 
 const optionLabel = {
@@ -184,9 +185,17 @@ const ParameterControl = ({
   const common = { id, disabled, required: field.required };
   switch (field.kind) {
     case "text":
+      return <Input {...common} value={text} onChange={(event) => onChange(event.currentTarget.value)} />;
     case "password":
       return (
-        <Input {...common} type={field.kind} value={text} onChange={(event) => onChange(event.currentTarget.value)} />
+        <PasswordInput value={text} disabled={disabled} required={field.required} onValueChange={onChange}>
+          <PasswordInputControl id={id} />
+          <IconButtonTooltip label={`Show ${field.label}`}>
+            <PasswordInputToggle>
+              <Eye aria-hidden="true" />
+            </PasswordInputToggle>
+          </IconButtonTooltip>
+        </PasswordInput>
       );
     case "multiline":
       return <Textarea {...common} value={text} onChange={(event) => onChange(event.currentTarget.value)} />;
@@ -201,7 +210,19 @@ const ParameterControl = ({
           step={field.step}
           onValueChange={onChange}
         >
-          <NumberInputControl id={id} />
+          <NumberInputGroup>
+            <IconButtonTooltip label={`Decrease ${field.label}`}>
+              <NumberInputDecrement>
+                <Minus aria-hidden="true" />
+              </NumberInputDecrement>
+            </IconButtonTooltip>
+            <NumberInputControl id={id} />
+            <IconButtonTooltip label={`Increase ${field.label}`}>
+              <NumberInputIncrement>
+                <Plus aria-hidden="true" />
+              </NumberInputIncrement>
+            </IconButtonTooltip>
+          </NumberInputGroup>
         </NumberInput>
       );
     case "boolean":
@@ -234,32 +255,17 @@ const ParameterControl = ({
       return <LookupControl field={field} control={{ id, value, disabled, onChange }} />;
     case "files":
       return (
-        <FileInput
-          css={stack}
-          value={Array.isArray(value) ? value : []}
-          onValueChange={onChange}
-          accept={field.accept}
-          multiple={field.multiple}
+        <FileSelector
+          id={id}
           disabled={disabled}
-          required={field.required}
-        >
-          <FileInputTrigger id={id}>Choose files</FileInputTrigger>
-          <FileInputList>
-            <FileInputItem
-              css={row}
-              render={(props, { file }) => (
-                <div {...props}>
-                  {file.name}
-                  <IconButtonTooltip label={`Remove ${file.name}`}>
-                    <FileInputItemRemove>
-                      <X aria-hidden="true" />
-                    </FileInputItemRemove>
-                  </IconButtonTooltip>
-                </div>
-              )}
-            />
-          </FileInputList>
-        </FileInput>
+          local={{
+            value: Array.isArray(value) ? value : [],
+            onChange,
+            accept: field.accept,
+            multiple: field.multiple,
+            required: field.required,
+          }}
+        />
       );
     case "readonly":
       return <output id={id}>{text}</output>;

@@ -18,7 +18,17 @@ interface Draft {
   order: readonly string[];
 }
 
-export const useTreeFlow = (items: readonly string[], label: (id: string) => string, enabled: boolean) => {
+export interface TreeFlowOptions {
+  onReorder?: (order: readonly string[]) => void;
+  onDropItem?: (value: string, point: { x: number; y: number }) => boolean;
+}
+
+export const useTreeFlow = (
+  items: readonly string[],
+  label: (id: string) => string,
+  enabled: boolean,
+  { onReorder, onDropItem }: TreeFlowOptions = {},
+) => {
   const [saved, setSaved] = useState(items);
   const [draft, setDraft] = useState<Draft>();
   const [announcement, announce] = useState("");
@@ -28,7 +38,7 @@ export const useTreeFlow = (items: readonly string[], label: (id: string) => str
   const snapshot = useRef<Map<HTMLElement, number>>(null);
   const animations = useRef(new Map<HTMLElement, Animation>());
   const known = new Set(items);
-  const lastOrder = draft?.order ?? saved;
+  const lastOrder = draft?.order ?? (onReorder ? items : saved);
   const previous = new Set(lastOrder);
   const order = [...lastOrder.filter((id) => known.has(id)), ...items.filter((id) => !previous.has(id))];
 
@@ -75,7 +85,8 @@ export const useTreeFlow = (items: readonly string[], label: (id: string) => str
   };
 
   const commit = (next: readonly string[], key: string) => {
-    setSaved(next);
+    if (onReorder) onReorder(next);
+    else setSaved(next);
     announce(`${label(key)} moved to position ${next.indexOf(key) + 1} of ${next.length}.`);
   };
 
@@ -102,10 +113,11 @@ export const useTreeFlow = (items: readonly string[], label: (id: string) => str
       },
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
         const host = list.current;
-        if (!host || !event.isPrimary || event.button !== 0 || order.length < 2) return;
+        if (!host || !event.isPrimary || event.button !== 0 || (order.length < 2 && !onDropItem)) return;
         const item = event.currentTarget;
         const row = rowFor(item);
         if (!(event.target instanceof Node) || !row.contains(event.target)) return;
+        event.stopPropagation();
         stop.current?.();
         const origin = { x: event.clientX, y: event.clientY };
         let next: readonly string[] = order;
@@ -127,7 +139,7 @@ export const useTreeFlow = (items: readonly string[], label: (id: string) => str
             const nodes = nodeList(host, order);
             const index = nodes.filter((node) => {
               if (keyOf(node) === key) return false;
-              const bounds = node.getBoundingClientRect();
+              const bounds = rowFor(node).getBoundingClientRect();
               return y > bounds.top - shift(node) + bounds.height / 2;
             }).length;
             const reordered = moveTo(next, key, index);
@@ -140,8 +152,9 @@ export const useTreeFlow = (items: readonly string[], label: (id: string) => str
             stop.current = null;
             if (!preview) return;
             preview.remove();
+            const moved = !canceled && onDropItem?.(key, { x: pointer.clientX, y: pointer.clientY });
             if (next !== order) {
-              if (!canceled && inside(pointer.clientX, pointer.clientY)) commit(next, key);
+              if (!moved && !canceled && inside(pointer.clientX, pointer.clientY)) commit(next, key);
               else remember(nodeList(host, order), key);
             }
             setDraft(undefined);

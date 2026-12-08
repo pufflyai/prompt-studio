@@ -46,13 +46,14 @@ test("dropping a tab on a closed dock edge opens it there and updates its toggle
   await expect(frame.locator('[data-panel-toggle="bottom"] svg')).toHaveClass(/panel-top/);
 });
 
-test("only the vicinity of a panel grip reveals it on hover", async ({ page }) => {
+test("panel headers can be dragged without a dedicated grip", async ({ page }) => {
   const frame = await openWorkbenchNotes(page);
-  const grip = frame.getByRole("button", { name: "Move Side panel", exact: true });
-  await frame.getByRole("textbox", { name: "Message", exact: true }).hover();
-  await expect(grip).toHaveCSS("opacity", "0");
-  await grip.hover();
-  await expect(grip).toHaveCSS("opacity", "1");
+  const move = frame.getByRole("group", { name: "Move Side panel", exact: true });
+  const tray = move.locator("[data-tab-tray]");
+  await expect(move.getByRole("button", { name: "Move Side panel" })).toHaveCount(0);
+  await expect(tray).toHaveCSS("cursor", "grab");
+  await move.focus();
+  await expect(move).toBeFocused();
 });
 
 test("Scribble moves a document tab into a closed Side dock", async ({ page }) => {
@@ -112,7 +113,7 @@ test("moving Bottom into closed Side preserves both trays and the session draft"
   await side.getByRole("textbox", { name: "Message", exact: true }).fill("Check the output");
   await frame.getByRole("button", { name: "Hide Side panel" }).click();
   await frame.getByRole("button", { name: "Show Bottom panel" }).click();
-  const grip = frame.getByRole("button", { name: "Move Bottom panel", exact: true });
+  const grip = frame.getByRole("group", { name: "Move Bottom panel", exact: true });
   await grip.press("Space");
   await grip.press("ArrowRight");
   await grip.press("Enter");
@@ -122,7 +123,7 @@ test("moving Bottom into closed Side preserves both trays and the session draft"
   const input = bottom.getByRole("textbox", { name: "Message", exact: true });
   await expect(input).toHaveValue("Check the output");
   await bottom.getByRole("button", { name: "Attach a file" }).click();
-  await frame.getByRole("menuitem", { name: "release-notes.md" }).click();
+  await frame.getByRole("option", { name: "release-notes.md" }).click();
   await input.press("Enter");
   await expect(bottom.getByText("release-notes.md", { exact: true })).toContainText("release-notes.md");
   await expect(input).toHaveValue("");

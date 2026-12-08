@@ -16,7 +16,6 @@ test("docked panels move during the drag and Escape restores the original arrang
   const side = frame.getByRole("region", { name: "Side panel", exact: true });
   const main = frame.getByRole("region", { name: "Main panel", exact: true });
   const draft = side.getByRole("textbox", { name: "Message", exact: true });
-  const grip = frame.getByRole("button", { name: "Move Side panel", exact: true });
   const boundary = frame.locator('[data-dock-boundary="side"]');
   const begin = async (target: Locator, fraction: number, edge: "left" | "right") => {
     const source = (await target.boundingBox())!;
@@ -30,7 +29,7 @@ test("docked panels move during the drag and Escape restores the original arrang
   const rect = (el: Locator) => el.evaluate((e) => e.getBoundingClientRect().toJSON());
   const sideIsLeft = async () => (await rect(side)).right <= (await rect(main)).left;
   await draft.fill("Keep this draft");
-  await begin(grip, 0.5, "left");
+  await begin(side.locator("[data-tab-tray]"), 0.8, "left");
   await expect.poll(sideIsLeft).toBe(true);
   await expect(draft).toHaveValue("Keep this draft");
   await page.mouse.up();
@@ -46,15 +45,14 @@ test("docked panels move during the drag and Escape restores the original arrang
 
 test("a docked Side panel previews floating and re-docking in one gesture", async ({ page }) => {
   const frame = await openWorkbenchNotes(page);
-  const grip = frame.getByRole("button", { name: "Move Side panel", exact: true });
   const side = frame.getByRole("region", { name: "Side panel", exact: true });
   const main = frame.getByRole("region", { name: "Main panel", exact: true });
   const draft = side.getByRole("textbox", { name: "Message", exact: true });
   await draft.fill("Preview stays live");
-  const gripBox = (await grip.boundingBox())!;
+  const gripBox = (await side.locator("[data-tab-tray]").boundingBox())!;
   const layout = (await frame.locator('[data-dock-boundary="side"]').boundingBox())!;
   const y = layout.y + layout.height / 2;
-  await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+  await page.mouse.move(gripBox.x + gripBox.width * 0.8, gripBox.y + gripBox.height / 2);
   await page.mouse.down();
   await page.mouse.move(layout.x + layout.width / 2, y, { steps: 10 });
   const floating = frame.locator("[data-floating-panel]");
@@ -68,7 +66,7 @@ test("a docked Side panel previews floating and re-docking in one gesture", asyn
 
 test("keyboard docking and floating preserve the live Side panel", async ({ page }) => {
   const frame = await openWorkbenchNotes(page);
-  const grip = frame.getByRole("button", { name: "Move Side panel", exact: true });
+  const grip = frame.getByRole("group", { name: "Move Side panel", exact: true });
   const draft = frame.getByRole("textbox", { name: "Message", exact: true });
   await draft.fill("Ready for review");
   await grip.press("Space");
@@ -96,7 +94,7 @@ test("keyboard placement previews the Bottom panel above Main and restores it on
   await frame.getByRole("button", { name: "Show Bottom panel", exact: true }).click();
   const bottom = frame.getByRole("region", { name: "Bottom panel", exact: true });
   const main = frame.getByRole("region", { name: "Main panel", exact: true });
-  const grip = frame.getByRole("button", { name: "Move Bottom panel", exact: true });
+  const grip = frame.getByRole("group", { name: "Move Bottom panel", exact: true });
   const isAbove = async () => (await bottom.boundingBox())!.y < (await main.boundingBox())!.y;
   await grip.press("Space");
   await grip.press("ArrowUp");
@@ -382,7 +380,7 @@ test("Default workspace opens its Side panel from the bubble, snaps, moves freel
   const header = frame.locator('[data-workbench-pane="main"] > [data-panel-handle]');
   await expect(header.getByRole("button", { name: "Browse resources" })).toHaveCount(0);
   await expect(header.getByRole("button", { name: "Add panel" })).toHaveCount(0);
-  await expect(frame.getByRole("separator", { name: "Resize Side panel" }).locator("[data-part=grip]")).toBeVisible();
+  await expect(frame.getByRole("separator", { name: "Resize Side panel" }).locator("[data-part=grip]")).toHaveCount(0);
   const draft = frame.getByRole("textbox", { name: "Message", exact: true });
   await draft.fill("Keep the review draft");
   const side = frame.getByRole("region", { name: "Side panel", exact: true });
@@ -434,7 +432,7 @@ test("Default workspace opens its Side panel from the bubble, snaps, moves freel
   await expect(draft).toHaveValue("Keep the review draft");
   const main = frame.getByRole("region", { name: "Main panel", exact: true });
   expect((await side.boundingBox())!.x).toBeLessThan((await main.boundingBox())!.x);
-  await expect(frame.getByRole("button", { name: "Move Side panel", exact: true })).toBeFocused();
+  await expect(frame.getByRole("group", { name: "Move Side panel", exact: true })).toBeFocused();
 });
 
 for (const edge of ["left", "right"] as const) {
@@ -489,7 +487,7 @@ for (const edge of ["left", "right"] as const) {
     const mainX = (await main.boundingBox())!.x;
     expect(sideX < mainX).toBe(edge === "left");
     await expect(draft).toHaveValue("Keep this draft when attaching");
-    await expect(frame.getByRole("button", { name: "Move Side panel", exact: true })).toBeFocused();
+    await expect(frame.getByRole("group", { name: "Move Side panel", exact: true })).toBeFocused();
   });
 }
 
@@ -512,16 +510,16 @@ test("bubble and panel drags share snap positions and Escape restores the previo
   await bubble.click();
   const panel = frame.locator("[data-floating-panel]");
   await expect(panel).toHaveAttribute("data-alignment", "left");
-  const handle = panel.getByRole("button", { name: "Move Side panel" });
-  await begin(handle, 0.5, workspace.x + workspace.width * 0.9);
+  const handle = panel.locator("[data-tab-tray]");
+  await begin(handle, 0.65, workspace.x + workspace.width * 0.9);
   await expect(panel).toHaveAttribute("data-alignment", "right");
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect(panel).toHaveAttribute("data-alignment", "left");
-  await begin(handle, 0.5, workspace.x + workspace.width * 0.9);
+  await begin(handle, 0.65, workspace.x + workspace.width * 0.9);
   await page.mouse.up();
   await expect(panel).toHaveAttribute("data-alignment", "right");
-  await panel.getByRole("button", { name: "Move Side panel" }).press("Shift+F10");
+  await panel.getByRole("group", { name: "Move Side panel" }).press("Shift+F10");
   await frame.getByRole("menuitem", { name: "Close panel", exact: true }).click();
   await expect(bubble).toHaveAttribute("data-alignment", "right");
   await expect(bubble).toBeFocused();

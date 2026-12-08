@@ -22,6 +22,13 @@ const initial: NotificationInboxItem[] = [
     time: "15 minutes ago",
     actions: [{ id: "open", label: "Open preview" }],
   },
+  {
+    id: "handoff",
+    title: "Keyboard pass finished",
+    context: "Accessibility",
+    time: "Yesterday",
+    unread: false,
+  },
 ];
 
 const Example = ({ theme }: { theme: CanvasTheme }) => {
@@ -32,7 +39,7 @@ const Example = ({ theme }: { theme: CanvasTheme }) => {
     <Gallery canvasTheme={theme}>
       <Dialog defaultOpen>
         <DialogTrigger>Notifications</DialogTrigger>
-        <DialogContent>
+        <DialogContent style={{ inlineSize: "min(25rem, calc(100vw - 2rem))" }}>
           <DialogTitle>Notifications</DialogTitle>
           <NotificationInbox
             groups={[
@@ -41,6 +48,9 @@ const Example = ({ theme }: { theme: CanvasTheme }) => {
             ]}
             onOpen={(item) => setStatus(item.title)}
             onDismiss={dismiss}
+            onUnreadChange={({ id }, unread) =>
+              setItems((current) => current.map((item) => (item.id === id ? { ...item, unread } : item)))
+            }
             onAction={(item, action) => {
               setStatus(action.label);
               dismiss(item);

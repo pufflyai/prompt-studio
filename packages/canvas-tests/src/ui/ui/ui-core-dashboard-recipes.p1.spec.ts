@@ -31,7 +31,7 @@ test("parameter lookup stays keyboard accessible while async options arrive", as
   await expect(frame.getByRole("listbox")).not.toHaveAttribute("aria-busy", "true");
   await model.press("Enter");
   await expect(model).toHaveValue("Reasoning");
-  await frame.getByRole("button", { name: "Run" }).click();
+  await frame.getByRole("button", { name: "Run", exact: true }).click();
   await expect(frame.getByText("Running Review changes")).toBeVisible();
 });
 
@@ -127,13 +127,70 @@ test("Monaco starts its packaged worker and reveals a source position", async ({
 
 test("notifications can be searched and dismissed with focus returned to search", async ({ page }) => {
   const frame = await openCanvasPreview(page, preview("notification-inbox", "Inbox"));
+  const trigger = frame.getByRole("button", { name: "Search notifications" });
   const search = frame.getByRole("searchbox", { name: "Search notifications" });
+  await expect(search).toHaveCount(0);
+  await trigger.click();
+  await expect(search).toBeFocused();
   await search.fill("changes");
-  await expect(frame.getByRole("button", { name: "Build complete", exact: false })).toHaveCount(0);
-  await frame.getByRole("button", { name: "Dismiss Changes need review" }).click();
+  await expect(frame.getByRole("button", { name: "Build complete", exact: true })).toHaveCount(0);
+  await frame.getByRole("button", { name: "Actions for Changes need review" }).click();
+  await frame.getByRole("menuitem", { name: "Archive" }).click();
   await expect(search).toBeFocused();
   await expect(frame.getByText("No matching notifications")).toBeVisible();
   await search.press("Escape");
-  await expect(search).toHaveValue("");
-  await expect(frame.getByRole("button", { name: "Open preview" })).toBeVisible();
+  await expect(trigger).toBeFocused();
+  await expect(frame.getByRole("button", { name: "Build complete", exact: true })).toBeVisible();
+});
+
+test("parameter numbers step within bounds and passwords can be revealed", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview("parameter-form", "Form"));
+  const value = frame.getByRole("textbox", { name: "Parallel runs", exact: true });
+  const decrease = frame.getByRole("button", { name: "Decrease Parallel runs" });
+  await decrease.click();
+  await expect(value).toHaveValue("1");
+  await expect(decrease).toBeDisabled();
+  await frame.getByRole("button", { name: "Increase Parallel runs" }).click();
+  await expect(value).toHaveValue("2");
+  await value.press("ArrowUp");
+  await expect(value).toHaveValue("3");
+  const password = frame.getByLabel("Access token", { exact: true });
+  await password.fill("canvas-example");
+  await expect(password).toHaveAttribute("type", "password");
+  await frame.getByRole("button", { name: "Show Access token" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+});
+
+test("the chat outline jumps back to an older prompt from the keyboard", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview("chat-outline", "Conversation"));
+  const outline = frame.getByRole("listbox", { name: "Conversation outline" });
+  const first = outline.getByRole("option", { name: "What is changing in the dashboard?" });
+  const last = outline.getByRole("option", { name: "What should I check next?" });
+  await expect(last).toHaveAttribute("aria-current", "location");
+  await outline.press("Home");
+  await outline.press("Enter");
+  await expect(first).toHaveAttribute("aria-current", "location");
+  await expect(frame.getByText("What is changing in the dashboard?", { exact: true }).first()).toBeInViewport();
+  await outline.press("ArrowDown");
+  const next = outline.getByRole("option", { name: "Check how the navigator behaves." });
+  await expect(outline).toHaveAttribute("aria-activedescendant", (await next.getAttribute("id"))!);
+});
+
+test("the file selector finds workspace files by path and accepts local files", async ({ page }) => {
+  const frame = await openCanvasPreview(page, preview("file-selector", "Attachments"));
+  const trigger = frame.getByRole("button", { name: "Attach a file" });
+  await trigger.click();
+  const search = frame.getByRole("combobox", { name: "Search workspace files" });
+  await expect(search).toBeFocused();
+  await search.fill("packages/ui-core");
+  await frame.getByRole("option", { name: "theme.ts" }).click();
+  await expect(trigger).toBeFocused();
+  await expect(frame.getByRole("button", { name: "Remove theme.ts" })).toBeVisible();
+  await trigger.click();
+  const chooser = page.waitForEvent("filechooser");
+  await frame.getByRole("option", { name: "Choose files from this device" }).click();
+  await (await chooser).setFiles({ name: "guide.txt", mimeType: "text/plain", buffer: Buffer.from("Guide") });
+  const remove = frame.getByRole("button", { name: "Remove guide.txt" });
+  await remove.click();
+  await expect(remove).toHaveCount(0);
 });

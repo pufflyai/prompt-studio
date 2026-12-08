@@ -1,21 +1,60 @@
 import { type NavigationItem, NavigationTree } from "@pstdio/ui-core/components";
 import { WorkbenchNavigation } from "@pstdio/ui-core/workbench";
-import { CircleHelp, Files, Home, MessageSquare, NotebookPen, PanelsTopLeft, Settings } from "lucide-react";
-import type { ReactNode } from "react";
+import { Button } from "@ui-sdk/react/button";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
+import { Input } from "@ui-sdk/react/input";
+import {
+  ArrowDown,
+  ArrowUp,
+  CircleHelp,
+  Files,
+  FolderInput,
+  FolderPlus,
+  Home,
+  MessageSquare,
+  NotebookPen,
+  PanelsTopLeft,
+  Settings,
+  Ungroup,
+} from "lucide-react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  findPage,
+  itemsAt,
+  movePage,
+  type NavigationLayout,
+  type NavigationSection,
+  sections,
+  updateOrder,
+} from "./navigation-layout";
 
-const header: NavigationItem[] = [{ value: "home", label: "Home", icon: <Home aria-hidden="true" /> }];
+const pages: Record<string, NavigationItem> = {
+  home: { value: "home", label: "Home", icon: <Home aria-hidden="true" /> },
+  notes: { value: "notes", label: "Notes", icon: <NotebookPen aria-hidden="true" /> },
+  sessions: { value: "sessions", label: "Sessions", icon: <MessageSquare aria-hidden="true" /> },
+  files: { value: "files", label: "Files", icon: <Files aria-hidden="true" /> },
+  workspace: { value: "workspace", label: "Workspaces", icon: <PanelsTopLeft aria-hidden="true" /> },
+  help: { value: "help", label: "Help", icon: <CircleHelp aria-hidden="true" /> },
+  settings: { value: "settings", label: "Settings", icon: <Settings aria-hidden="true" /> },
+};
 
-const primary: NavigationItem[] = [
-  { value: "notes", label: "Notes", icon: <NotebookPen aria-hidden="true" /> },
-  { value: "sessions", label: "Sessions", icon: <MessageSquare aria-hidden="true" /> },
-  { value: "files", label: "Files", icon: <Files aria-hidden="true" /> },
-  { value: "workspace", label: "Workspaces", icon: <PanelsTopLeft aria-hidden="true" /> },
-];
+const initial: NavigationLayout = {
+  sections: { header: ["home"], middle: ["notes", "sessions", "files", "workspace"], footer: ["help", "settings"] },
+  groups: {},
+};
+const labels = { header: "Project shortcuts", middle: "Project pages", footer: "Project tools" };
 
-const footer: NavigationItem[] = [
-  { value: "help", label: "Help", icon: <CircleHelp aria-hidden="true" /> },
-  { value: "settings", label: "Settings", icon: <Settings aria-hidden="true" /> },
-];
+const navigationTarget = (x: number, y: number) => {
+  const hit = document.elementFromPoint(x, y);
+  const targetSection = hit?.closest<HTMLElement>("[data-navigation-section]");
+  if (targetSection?.dataset.subnavigation === "active") return;
+  const band = sections.find((candidate) => candidate === targetSection?.dataset.navigationSection);
+  if (!band) return;
+  const target = hit?.closest<HTMLElement>("[data-navigation-value]");
+  const label = target?.querySelector(':scope > [data-slot="tree-label"]')?.getBoundingClientRect();
+  const relative = label ? (y - label.top) / label.height : 1;
+  return { band, anchor: target?.dataset.navigationValue, relative };
+};
 
 export type ProjectSection = "home" | "resources" | "files" | "workspace" | "settings";
 interface ProjectNavigationProps {
@@ -42,34 +81,176 @@ export const ProjectNavigation = (props: ProjectNavigationProps) => {
     help: onHelp,
     settings: onSettings,
   };
-  const select = (value: string) => actions[value]?.();
+  const [layout, setLayout] = useState(initial);
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [grouping, setGrouping] = useState<string>();
+  const [name, setName] = useState("");
+  const focus = useRef<string>(null);
+  const groupId = useRef(0);
+  const nameId = useId();
+  useLayoutEffect(() => {
+    if (!focus.current || grouping) return;
+    document
+      .querySelector<HTMLElement>(
+        `[aria-label="Project navigation"] [data-navigation-value="${CSS.escape(focus.current)}"]`,
+      )
+      ?.focus({ preventScroll: true });
+    focus.current = null;
+  });
+
+  const openGroup = (key: string) => setExpanded((current) => (current.includes(key) ? current : [...current, key]));
+  const move = (key: string, band: NavigationSection, parent?: string, anchor?: string, after?: boolean) => {
+    focus.current = key;
+    if (parent) openGroup(parent);
+    setLayout((current) => movePage(current, key, { section: band, parent }, anchor, after));
+  };
+  const makeGroup = (key: string, label: string) => {
+    const source = findPage(layout, key);
+    if (!source) return;
+    const id = `group-${++groupId.current}`;
+    const removed = updateOrder(
+      layout,
+      source,
+      itemsAt(layout, source).filter((item) => item !== key),
+    );
+    const roots = layout.sections[source.section].map((item) => (item === key ? id : item));
+    if (source.parent) roots.splice(roots.indexOf(source.parent) + 1, 0, id);
+    setLayout(
+      updateOrder(
+        { ...removed, groups: { ...removed.groups, [id]: { label, items: [key] } } },
+        { section: source.section },
+        roots,
+      ),
+    );
+    focus.current = id;
+    openGroup(id);
+    setGrouping(undefined);
+  };
+  const ungroup = (key: string, band: NavigationSection) => {
+    const groups = { ...layout.groups };
+    const children = groups[key].items;
+    delete groups[key];
+    focus.current = children[0];
+    setLayout(
+      updateOrder(
+        { ...layout, groups },
+        { section: band },
+        layout.sections[band].flatMap((item) => (item === key ? children : [item])),
+      ),
+    );
+  };
+
+  const onDropItem = (key: string, { x, y }: { x: number; y: number }) => {
+    const target = navigationTarget(x, y);
+    const source = findPage(layout, key);
+    if (!target || !source || target.anchor === key) return false;
+    const { band, anchor, relative } = target;
+    const group = anchor && layout.groups[anchor];
+    if (group && !layout.groups[key] && relative > 0.25 && relative < 0.75) {
+      move(key, band, anchor);
+      return true;
+    }
+    const parent = anchor ? findPage(layout, anchor)?.parent : undefined;
+    if (source.section === band && source.parent === parent) return false;
+    if (parent && layout.groups[key]) return false;
+    move(key, band, parent, anchor, relative > 0.5);
+    return true;
+  };
+
+  const item = (key: string, band: NavigationSection): NavigationItem => {
+    const group = layout.groups[key];
+    const parent = findPage(layout, key)?.parent;
+    const menu: NonNullable<NavigationItem["actions"]> = sections
+      .filter((target) => target !== band || parent)
+      .map((target) => ({
+        label: target === "middle" ? "Move to pages" : `Move to ${target}`,
+        icon: target === "header" ? ArrowUp : ArrowDown,
+        run: () => move(key, target),
+      }));
+    if (group) {
+      menu.push({ label: "Ungroup", icon: Ungroup, run: () => ungroup(key, band) });
+      return { value: key, label: group.label, children: group.items.map((child) => item(child, band)), actions: menu };
+    }
+    for (const [id, destination] of Object.entries(layout.groups)) {
+      if (id === parent) continue;
+      const position = findPage(layout, id);
+      if (position)
+        menu.push({
+          label: `Move to ${destination.label}`,
+          icon: FolderInput,
+          run: () => move(key, position.section, id),
+        });
+    }
+    menu.push({
+      label: "New group",
+      icon: FolderPlus,
+      run: () => {
+        setName("");
+        setGrouping(key);
+      },
+    });
+    return { ...pages[key], actions: menu };
+  };
+
+  const tree = (band: NavigationSection) => (
+    <NavigationTree
+      label={labels[band]}
+      items={layout.sections[band].map((key) => item(key, band))}
+      value={section}
+      expanded={expanded}
+      onExpandedChange={(next) => {
+        const unrelated = expanded.filter((key) => findPage(layout, key)?.section !== band);
+        setExpanded([...unrelated, ...next]);
+      }}
+      onSelect={(key) => actions[key]?.()}
+      onReorder={(order, parent) => setLayout((current) => updateOrder(current, { section: band, parent }, order))}
+      onDropItem={onDropItem}
+      reorderable
+      flat
+    />
+  );
 
   return (
-    <WorkbenchNavigation
-      label="Project navigation"
-      searchLabel="Search"
-      backLabel="Back to project"
-      detailLabel="Resources navigation"
-      returnTo="notes"
-      detailOpen={section === "resources"}
-      onSearch={onBrowse}
-      onBack={onHome}
-      header={<NavigationTree label="Project shortcuts" items={header} value={section} onSelect={select} flat />}
-      primary={
-        <NavigationTree
-          label="Project pages"
-          items={primary}
-          value={section}
-          onSelect={select}
-          reorderable
-          flat
-          groupStarts={[2]}
-        />
-      }
-      detail={children}
-      footer={
-        <NavigationTree label="Project tools" items={footer} value={section} onSelect={select} reorderable flat />
-      }
-    />
+    <>
+      <WorkbenchNavigation
+        label="Project navigation"
+        searchLabel="Search"
+        backLabel="Back to project"
+        detailLabel="Resources navigation"
+        returnTo="notes"
+        detailOpen={section === "resources"}
+        onSearch={onBrowse}
+        onBack={onHome}
+        header={tree("header")}
+        primary={tree("middle")}
+        detail={children}
+        footer={tree("footer")}
+      />
+      <Dialog
+        open={Boolean(grouping)}
+        onOpenChange={(open) => {
+          if (open || !grouping) return;
+          focus.current = grouping;
+          setGrouping(undefined);
+        }}
+      >
+        <DialogContent>
+          <DialogTitle>New navigation group</DialogTitle>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (grouping && name.trim()) makeGroup(grouping, name.trim());
+            }}
+          >
+            <label htmlFor={nameId}>Group name</label>
+            <Input id={nameId} value={name} onChange={(event) => setName(event.currentTarget.value)} />
+            <DialogClose>Cancel</DialogClose>
+            <Button type="submit" disabled={!name.trim()}>
+              Create group
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };

@@ -1,0 +1,78 @@
+import { expect, test } from "@playwright/test";
+import { openCanvasPreview } from "../preview";
+import { workbench } from "./open-workbench-notes";
+
+test("project pages can be grouped and moved between all navigation sections", async ({ page }) => {
+  const frame = await openCanvasPreview(page, workbench);
+  const notes = frame.getByRole("treeitem", { name: "Notes", exact: true });
+  await notes.click({ button: "right" });
+  await frame.getByRole("menuitem", { name: "New group" }).click();
+  await frame.getByRole("textbox", { name: "Group name" }).fill("Planning");
+  await frame.getByRole("button", { name: "Create group" }).click();
+  const group = frame.getByRole("treeitem", { name: "Planning", exact: true });
+  await expect(group.getByRole("treeitem", { name: "Notes", exact: true })).toBeVisible();
+
+  const home = frame.getByRole("treeitem", { name: "Home", exact: true });
+  const start = (await home.boundingBox())!;
+  const end = (await frame.locator('[data-navigation-section="footer"]').boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height - 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(
+    frame.getByRole("tree", { name: "Project tools" }).getByRole("treeitem", { name: "Home" }),
+  ).toBeVisible();
+
+  await group.press("Shift+F10");
+  await frame.getByRole("menuitem", { name: "Move to header" }).click();
+  await expect(
+    frame.getByRole("tree", { name: "Project shortcuts" }).getByRole("treeitem", { name: "Planning" }),
+  ).toBeVisible();
+});
+
+test("the Reorderable Pages example moves rows as the pointer passes them", async ({ page }) => {
+  const frame = await openCanvasPreview(
+    page,
+    "packages/ui-core/examples/gallery/component-gallery.canvas.tsx#TreeNavigation",
+  );
+  const tree = frame.getByRole("tree", { name: "Pinned pages" });
+  const first = tree.getByRole("treeitem").first();
+  const source = tree.getByRole("treeitem", { name: "Changelog" });
+  const start = (await source.locator('[data-slot="tree-label"]').boundingBox())!;
+  const end = (await first.locator('[data-slot="tree-label"]').boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + 3, { steps: 10 });
+  await expect(first).toHaveAccessibleName("Changelog");
+  await page.mouse.up();
+  await source.press("Alt+ArrowDown");
+  await expect(source).toBeFocused();
+  await expect(first).toHaveAccessibleName("Overview");
+});
+
+test("Prompt Dark and Prompt Light apply the secondary panel surface and share the command border", async ({
+  page,
+}) => {
+  const frame = await openCanvasPreview(page, workbench);
+  await frame.getByRole("treeitem", { name: "Sessions", exact: true }).click();
+  const app = frame.locator("[data-core-workbench]");
+  const surface = frame.locator("[data-pstdio-theme]").filter({ has: app }).last();
+  const main = frame.getByRole("region", { name: "Main panel", exact: true });
+  const side = frame.getByRole("region", { name: "Side panel", exact: true });
+  const shell = page.frameLocator("[data-verification-host]");
+  const theme = shell.getByRole("button", { name: "Theme for Default workspace", exact: true });
+  const color = (node: Element) => getComputedStyle(node).backgroundColor;
+  for (const mode of ["Dark", "Light"]) {
+    await theme.click();
+    await shell.getByRole("menuitem", { name: `Prompt ${mode}`, exact: true }).click();
+    await expect(surface).toHaveCSS("color-scheme", mode.toLowerCase());
+    await expect(side).not.toHaveCSS("background-color", await main.evaluate(color));
+    await app.getByRole("button", { name: "Search", exact: true }).click();
+    const browser = frame.getByRole("dialog", { name: "Browse resources" });
+    await expect(browser).toHaveCSS(
+      "border-top-color",
+      await main.evaluate((node) => getComputedStyle(node).borderTopColor),
+    );
+    await browser.getByRole("combobox").press("Escape");
+  }
+});

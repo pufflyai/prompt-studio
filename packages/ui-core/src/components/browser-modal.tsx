@@ -12,7 +12,7 @@ import {
 } from "@ui-sdk/react/command";
 import { Dialog, DialogClose, DialogContent, DialogShortcut, DialogTitle, DialogTrigger } from "@ui-sdk/react/dialog";
 import { ArrowDown, ArrowUp, CornerDownLeft, Search, X } from "lucide-react";
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactElement, type ReactNode, useRef } from "react";
 import { IconButtonTooltip } from "./icon-button";
 
 type Shortcut = ComponentProps<typeof CommandShortcut>["shortcut"];
@@ -31,7 +31,11 @@ export interface BrowserModalProps {
   title: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  trigger?: { label: string; shortcut?: ComponentProps<typeof DialogTrigger>["shortcut"] };
+  trigger?: {
+    label: string;
+    shortcut?: ComponentProps<typeof DialogTrigger>["shortcut"];
+    render?: ReactElement<{ children?: ReactNode }>;
+  };
   searchLabel: string;
   placeholder?: string;
   emptyMessage?: string;
@@ -55,8 +59,13 @@ export const BrowserModal = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {trigger && (
-        <DialogTrigger shortcut={trigger.shortcut} className="pstdio-browser-trigger">
-          {trigger.label} {trigger.shortcut && <DialogShortcut />}
+        <DialogTrigger
+          render={trigger.render}
+          aria-label={trigger.label}
+          shortcut={trigger.shortcut}
+          className="pstdio-browser-trigger"
+        >
+          {trigger.render ? trigger.render.props.children : trigger.label} {trigger.shortcut && <DialogShortcut />}
         </DialogTrigger>
       )}
       <DialogContent className="pstdio-browser-modal" initialFocus={() => search.current}>
