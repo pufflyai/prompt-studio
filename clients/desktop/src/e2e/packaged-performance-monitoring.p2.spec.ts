@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
 import { readPerformanceEndpoint } from "pstdio/performance";
 import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
-import { resolvePstdioPerformanceEndpoint } from "pstdio-paths";
+import { readPerformanceEndpointDescriptor, resolvePstdioPerformanceEndpoint } from "pstdio-paths";
 import { test } from "../testing/packaged-fixture";
 import {
   createPackagedHome,
@@ -290,6 +290,13 @@ test("shares the performance snapshot with people and agents until monitoring st
     await expect
       .poll(
         async () => {
+          try {
+            if (!readPerformanceEndpointDescriptor(endpoint)) return;
+          } catch (error) {
+            // The desktop can still be writing the descriptor during the first poll.
+            if (error instanceof SyntaxError) return;
+            throw error;
+          }
           const snapshot = (await readPerformanceEndpoint(endpoint, 5_000)) as PerformanceSnapshot | null;
           return snapshot?.processes.map(({ role }) => role);
         },
