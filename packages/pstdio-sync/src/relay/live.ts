@@ -19,11 +19,12 @@ export type LiveEvent =
   | ({ type: "subscribed" } & LiveTopic);
 const keyOf = (topic: LiveTopic) => JSON.stringify([topic.spaceOwner, topic.topic]);
 
-// WebSocket errors hide HTTP bodies. Probe only failed handshakes to expose the R29 update message.
-const unsupportedHandshake = async (
+// WebSocket errors hide HTTP bodies. Probe only failed handshakes to expose the R29 update message and the status.
+const probeHandshake = async (
   input: { origin: string; projectId: string },
   token: string,
   signal: AbortSignal,
+  unsupported: () => void,
 ) => {
   const response = await fetch(
     serviceUrl(serviceAddress(input.origin), syncPath({ kind: "live", projectId: input.projectId })),
@@ -38,10 +39,11 @@ const unsupportedHandshake = async (
   );
   if (response.status !== 426) {
     await response.body?.cancel();
-    return false;
+    return response.status;
   }
   const error = syncErrorSchema.safeParse(await response.json());
-  return error.success && error.data.error === "protocol-unsupported";
+  if (error.success && error.data.error === "protocol-unsupported") unsupported();
+  return response.status;
 };
 
 /** One shared project socket. Desired subscriptions survive reconnect; payloads never do. */
@@ -70,7 +72,11 @@ interface LiveConnectionInput {
   signal: AbortSignal;
   /** Drop old team sync attempts and their keys when the socket lease expires. */
   restartSyncOnRenewal?: boolean;
-  onError?: () => void;
+  /** Receives each failed connection attempt and each unplanned disconnect. */
+  onError?: (error?: unknown) => void;
+  /** The relay refused an upgrade; the next access read must renew instead of reusing that token. */
+  discardAccess?: () => void;
+  timeouts?: { accessMs?: number; readyMs?: number; closeMs?: number; probeMs?: number; staleMs?: number };
   onStatusChange?: () => void;
 }
 
@@ -204,9 +210,7 @@ export const createLiveConnection = (input: LiveConnectionInput) => {
     },
     synchronize: async () => {},
     onDisconnected: disconnected,
-    async onHandshakeError(access, signal) {
-      if (await unsupportedHandshake(input, access.token, signal)) unsupported();
-    },
+    onHandshakeError: (access, signal) => probeHandshake(input, access.token, signal, unsupported),
   });
   const retain = controls.retain;
   return {

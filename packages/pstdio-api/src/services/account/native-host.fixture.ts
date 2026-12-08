@@ -42,7 +42,6 @@ export const createAccountHostFixture = async (
     },
     undefined,
     undefined,
-    undefined,
     extensionStorageService.cloudReturn,
   );
   await account.refresh();

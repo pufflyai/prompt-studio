@@ -1,5 +1,46 @@
 [
   {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/notification-status-feedback.p2.spec.ts",
+    "name": "dismissing a notification updates the inbox immediately and restores it on rejection",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1472",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48002806829/job/147271600768",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47978245166/job/147188523620"
+    ],
+    "removalCriteria": "Diagnose and repair the intermittent initial inbox-opening failure in PS-1472, then restore this unchanged case to stable execution with first-attempt Linux x64 Chromium evidence. Passing candidate c35c2c36adfe597778cc74869a73740e0bfa1f24 and failing candidate dd8eb7d7146783443687df6165679475c072b57f differ only in another case's quarantine registration and diagnostic message; this test, fixture and all covered product code are unchanged. Preserve optimistic dismissal, rejection recovery, persistence, every assertion, workload and original allowances. Remove the initial assertion diagnostic message when restoring stable execution. Execute the complete case once in quarantine; later assertions, setup, cleanup, differently failing cases, retries and missing or incomplete execution remain blocking.",
+    "failureMessageIncludes": [
+      "Initial notification inbox must display the pending notification",
+      "getByRole('dialog').filter({ has: getByRole('textbox', { name: 'Search notifications' }) }).getByText('Review pending work', { exact: true })",
+      "Timeout: 15000ms",
+      "element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright-ui",
+    "file": "packages/e2e/src/ui/remote-session-controls.p1.spec.ts",
+    "name": "remote primary controls keep commands, queues, questions and approvals on their online owner",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1470",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47978245166/job/147188523696",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47953356111/job/147106314552"
+    ],
+    "removalCriteria": "Repair the pending-presence interrupt-control race in PS-1470, then restore this unchanged workload to the stable lane with first-attempt Linux x64 Chromium evidence. Preserve the presence hold, commands, queue, questions, approvals and owner assertions with their original allowances. Remove the diagnostic assertion message when restoring the case. Until then execute the complete case once in quarantine; other assertions, setup, cleanup, missing execution and retries remain blocking.",
+    "failureMessageIncludes": [
+      "Pending remote owner presence must hide the interrupt control",
+      "toHaveCount",
+      "getByTestId('send-message-button')",
+      "name: 'Interrupt response', exact: true",
+      "Expected: 0",
+      "Received: 1",
+      "15000ms"
+    ]
+  },
+  {
     "runner": "playwright",
     "file": "packages/e2e/src/packaged/packaged-notes-page.p2.spec.ts",
     "name": "Notes creates dedicated pages and reclaims Side views into the current tabbed page",
@@ -655,5 +696,219 @@
     ],
     "removalCriteria": "Diagnose the slow database or record-stream phase on the cloud host and ensure in-flight work settles before fixture shutdown. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 35820.32 ms; cloud review ef464f8b of the same product code failed after 60022.28 ms. Preserve exact upgrade state, interruption/reopen behavior, record data, concurrency, workload size and the existing 60000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors. The quarantine fixture drains the original body before closing databases, with a separate finite 120000 ms functional cleanup-hook allowance under 0004.3.4; the original case allowance, stable hook default, assertions and workload are unchanged. Late body errors still fail teardown.",
     "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "packaged-harness-upgrade",
+    "file": "packages/e2e/src/packaged/packaged-harness-smoke.ts",
+    "name": "Codex and Claude Code are available on the first launch after upgrade",
+    "platforms": ["darwin"],
+    "arch": "x64",
+    "owner": "PS-1371",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46613152711/job/142523904666",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142379211111",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46617565186"
+    ],
+    "removalCriteria": "Diagnose why the unchanged first availability probe for Claude Code exceeded its 3000 ms deadline on hosted Intel macOS after passing candidate 84de163ca912756a95ff4f8bec6532671f7029a5 against pstdio@0.49.0; the failing run used the newly published pstdio@0.50.0 baseline. The smoke, harness packages and CLI versions, detection and extension host code are unchanged in candidate ba720d4c4230a7e0da929abdcc1950af48fe9276. Restore the original assertion after a cause repair and first-attempt native Intel macOS proof, preserving the probe deadline, upgrade profile, model discovery, first reply and same-session follow-up. Every other availability signature, missing observation, setup failure, skipped case, retry or incomplete execution remains blocking. The original immutable candidate and pstdio@0.50.0 baseline also passed all four native targets in diagnostic 46617565186.",
+    "failureMessageIncludes": [
+      "pstdio.harness-claude-code.harness.claude-code: The availability check failed or took longer than 3 seconds. Run pst logs for details."
+    ]
+  },
+  {
+    "runner": "bun",
+    "file": "extensions/pstdio-planner/src/commands/auto-build-dispatch-readback.p0.test.ts",
+    "name": "a later-page wake refresh failure preserves the successful dispatch and receipt",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1331",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627948",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142385946771",
+      "https://github.com/pufflyai/prompt-studio/pull/2693#issuecomment-7309053259"
+    ],
+    "removalCriteria": "Diagnose why the later-page wake refresh did not settle on the cloud host and ensure fixture teardown drains the in-flight gate before the next case. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3709.14 ms; cloud review ef464f8b of the same product code failed after 10003.97 ms. Preserve successful dispatch, receipt and wake-refresh assertions and the existing 10000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors. The same unchanged case also failed on Darwin arm64 in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401, while both cases passed the previous dry run 46570131273. Restore this target only after a cause repair and first-attempt Darwin arm64 evidence preserving all original assertions and allowances; retain the PS-1331 owner and restore the two readback cases together.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "extensions/pstdio-planner/src/commands/auto-build-dispatch-readback.p0.test.ts",
+    "name": "pausing during the wake refresh does not stamp the old mode snapshot",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1331",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627948",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142385946771",
+      "https://github.com/pufflyai/prompt-studio/pull/2693#issuecomment-7309053259"
+    ],
+    "removalCriteria": "Diagnose the Planner gate left busy after the preceding wake-refresh case timed out, then restore both readback cases together. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 207.19 ms; cloud review ef464f8b of the same product code failed after 118.54 ms. Preserve the dispatch receipt, wake paging, current-mode snapshot and pause assertions and the existing execution allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors. The same unchanged case also failed on Darwin arm64 in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401, while both cases passed the previous dry run 46570131273. Restore this target only after a cause repair and first-attempt Darwin arm64 evidence preserving all original assertions and allowances; retain the PS-1331 owner and restore the two readback cases together.",
+    "failureMessageIncludes": [
+      "Another Planner write is running. Retry when it finishes.",
+      "auto-build-dispatch-readback.p0.test.ts:61:41"
+    ]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-extensions/src/runtime/prepared-host-compatibility.p0.test.ts",
+    "name": "a restarted host reuses prepared bundles but a replaced executable rejects their acceptance",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1438",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142387250450",
+      "https://github.com/pufflyai/prompt-studio/pull/2693#issuecomment-7309277148"
+    ],
+    "removalCriteria": "Diagnose the unchanged five-second contract variance on Darwin arm64. Both cases passed dry-run candidate 84de163ca912756a95ff4f8bec6532671f7029a5 (3054.62 ms prepared host, 2316.62 ms in-flight versions), then exceeded 5000 ms in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401 without changes to these tests or covered runtime/bundler code. Restore stable execution after a cause repair and first-attempt native Darwin arm64 evidence, preserving every assertion, the original 5000 ms case allowance and main-thread scenario. The quarantine-only Worker supervisor keeps the original scenario in an ordinary Bun main-thread subprocess and drains it before teardown, with a separate finite 120000 ms functional cleanup allowance under 0004.3.4. Remove this isolation when restoring the case. Late assertions, child failures, missing or incomplete execution, retries, setup failures and unknown or cleanup errors remain blocking; quarantine never waives Extension preparation is stopping or an unexpected exit 143.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-extensions/src/runtime/runtime-cache.p0.test.ts",
+    "name": "loading a newer version never removes a version that is still loading",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1438",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142387250450",
+      "https://github.com/pufflyai/prompt-studio/pull/2693#issuecomment-7309277148"
+    ],
+    "removalCriteria": "Diagnose the unchanged five-second contract variance on Darwin arm64. Both cases passed dry-run candidate 84de163ca912756a95ff4f8bec6532671f7029a5 (3054.62 ms prepared host, 2316.62 ms in-flight versions), then exceeded 5000 ms in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401 without changes to these tests or covered runtime/bundler code. Restore stable execution after a cause repair and first-attempt native Darwin arm64 evidence, preserving every assertion, the original 5000 ms case allowance and main-thread scenario. The quarantine-only Worker supervisor keeps the original scenario in an ordinary Bun main-thread subprocess and drains it before teardown, with a separate finite 120000 ms functional cleanup allowance under 0004.3.4. Remove this isolation when restoring the case. Late assertions, child failures, missing or incomplete execution, retries, setup failures and unknown or cleanup errors remain blocking; quarantine never waives Extension preparation is stopping or an unexpected exit 143.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/catalog-selection.p1.test.ts",
+    "name": "catalog selection enables its configured identity while unrelated discovery is blocked",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1438",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142387250591",
+      "https://github.com/pufflyai/prompt-studio/pull/2693#issuecomment-7309446914"
+    ],
+    "removalCriteria": "Diagnose why unrelated source discovery or the selected catalog job did not settle on Darwin arm64. The unchanged test and covered catalog installation, source discovery, application fixture and runtime code passed dry-run candidate 84de163ca912756a95ff4f8bec6532671f7029a5 in 2699.04 ms, then timed out after 30001.25 ms in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401. The changed Relay record-stream reference acknowledgement methods are not called by this standalone local-project fixture. Restore stable execution after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving the configured extension identity, blocked unrelated discovery, enablement assertions, workload and original 30000 ms case allowance. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/extension-connections.p1.test.ts",
+    "name": "selects one same-origin sign-in after an extension is disabled",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1438",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142387250697",
+      "https://github.com/pufflyai/prompt-studio/pull/2693#issuecomment-7309446914"
+    ],
+    "removalCriteria": "Diagnose why a successful reload briefly lost the declared control-plane connection on Darwin arm64. The unchanged disabled-case test and covered connection, reload, source discovery and runtime code passed dry-run candidate 84de163ca912756a95ff4f8bec6532671f7029a5 in 2404.80 ms, then returned Connection is not declared: control-plane instead of configured:true after reload returned 200 in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401 (6846.52 ms). Restore this parameterized case after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving shared/global/private sign-in selection, all assertions, workload and original 30000 ms case allowance. The uninstalled variant remains in the stable lane. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
+    "failureMessageIncludes": ["Connection is not declared: control-plane", "extension-connections.p1.test.ts:147:24"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/features/extensions/extension-root-watcher-ownership.p1.test.ts",
+    "name": "root watching preserves a removed project during initial attachment while watching the live home",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1438",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142387250777",
+      "https://github.com/pufflyai/prompt-studio/pull/2693#issuecomment-7309564569"
+    ],
+    "removalCriteria": "Diagnose why the live home root notification or preparation worker did not settle during initial attachment on Darwin arm64. The unchanged filesystem/Worker test and covered root-watcher, installed-runtime and preparation code passed dry-run candidate 84de163ca912756a95ff4f8bec6532671f7029a5 in 419.03 ms, then timed out after 30014.62 ms in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401. Restore this parameterized case after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving removed-project ownership, live-home notification and disposal assertions, the original workload and 30000 ms case allowance. The worker-replacement variant remains in the stable lane. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "bun",
+    "file": "packages/pstdio-api/src/services/relay/extension-owner.p1.test.ts",
+    "name": "access renewal skips unchanged mounts with full watch coverage",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1460",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47190699611/job/144571478423",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47424849453/job/145373819792",
+      "https://github.com/pufflyai/prompt-studio/pull/2751#issuecomment-7425971332"
+    ],
+    "removalCriteria": "Diagnose the extra mount refresh across complete-watch access renewal on Darwin arm64. The unchanged test and covered Relay, mount, watcher and extension runtime code passed dry-run candidates bb4a390275f05e75611aab5f0ee9e08dd81b2f17 in 3697.29 ms and 6e67a6734aa6db183f81109e3d65f4599d237694 in 4107.72 ms, then expected 2 refreshes but received 3 after 2156.65 ms in local review run-RMsDLg at source 4cedf916497b27a98c6a15880a339b419c1434fd. Restore this exact case after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving full watch coverage, zero renewal rescans, continued live file publication, the original workload and 15000 ms case allowance. Other platforms and the incomplete-watch variant remain stable. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
+    "failureMessageIncludes": ["expect(received).toBe(expected)", "Expected: 2", "Received: 3"]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "packaged extension smoke reports forged-diagnostic outside the checkout",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1461",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47190699611/job/144569519329",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47424849453/job/145372378350",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47443814050/job/145428315180",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47445571747/job/145434392645"
+    ],
+    "removalCriteria": "Diagnose the owned Chromium 1223 launch crash inside the packaged extensions test command on Linux x64. This unchanged case passed dry-run candidates bb4a390275f05e75611aab5f0ee9e08dd81b2f17 in 4304.14 ms and 6e67a6734aa6db183f81109e3d65f4599d237694 in 4570.10 ms, and PR source 469ba4d3c81cfe8e191e4343d3658e926ca489a9 in 4524.71 ms. The identical Git tree failed queue source abf5cc35f6cd3db28b105a8764fc526d1aafe317 after 2880.66 ms: the product command exited 3 during browser-setup after Chromium received signal 11 SI_KERNEL (SIGSEGV). Global Bun fixture setup and browser installation succeeded; this is a completed case failure inside the exercised product operation. Restore this exact case after a cause repair and first-attempt native Linux x64 proof through its owning packaged CLI runner, preserving forged-diagnostic handling, original assertions, workload and 30000 ms allowance. Other cases and platforms remain stable. Global fixture setup, missing browsers, different crashes, other product failures, cleanup failures, skipped cases and missing or incomplete reports remain blocking. The report truncates errors to 4000 characters, so match the observed signal-11/General Protection Fault fragments retained there; the full job log also records signal=SIGSEGV.",
+    "failureMessageIncludes": [
+      "Test command exited with code 3",
+      "\"phase\":\"browser-setup\"",
+      "Received signal 11 SI_KERNEL",
+      "Possibly a General Protection Fault"
+    ]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/runtime-lifecycle.p1.test.ts",
+    "name": "packaged runtime lifecycle > shows readable automation activity and protects it until quit is confirmed",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1438",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47502273164/job/145623774936",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47450800739/job/145459182167",
+      "https://github.com/pufflyai/prompt-studio/pull/2752#issuecomment-7437110978"
+    ],
+    "removalCriteria": "Diagnose the Darwin arm64 lifecycle workflow variance during local extension enable. The unchanged test and covered runtime, scheduler and extension code passed dry-run candidate 78dd2c61089cf0e3b7f496609d1fac9b0e2bc615 in 9133.88 ms, then exceeded its 30000 ms case allowance in local review run-sKqota at source 84bed9b6b73c5f621daa948e64f0321a2467864c after 33484.24 ms. Prior dry-run candidate 8dec8befdb937796f2213d2cb9c15f07a4a22278 also passed in 8561.79 ms. Restore this exact case after a cause repair and first-attempt native Darwin arm64 evidence through its owning packaged CLI runner, preserving the original 30000 ms allowance, annual schedule catch-up workload, readable activity labels, quit confirmation, forced shutdown and descriptor cleanup assertions. The quarantine-only Worker supervisor keeps the original scenario in an ordinary Bun main-thread subprocess and drains it before teardown, with a separate finite 120000 ms functional cleanup allowance under 0004.3.4. Remove this isolation when restoring stable coverage. Other cases and platforms remain stable. Late body errors, including ECONNRESET, child failures, setup or cleanup failures, differently failing cases, skipped cases, retries and missing or incomplete execution remain blocking.",
+    "failureMessageIncludes": ["test timed out"]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/runtime-lifecycle.p1.test.ts",
+    "name": "packaged runtime lifecycle > starts a detached port-zero runtime, reuses it, and closes it cleanly",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-1438",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47502273164/job/145623774936",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47450800739/job/145459182167",
+      "https://github.com/pufflyai/prompt-studio/pull/2752#issuecomment-7437236820"
+    ],
+    "removalCriteria": "Diagnose the first authenticated runtime readiness connection reset after detached port-zero startup on Darwin arm64. The unchanged test and covered runtime code passed dry-run candidate 78dd2c61089cf0e3b7f496609d1fac9b0e2bc615 in 1964.90 ms and local review run-sKqota at source 84bed9b6b73c5f621daa948e64f0321a2467864c in 15430.81 ms. Its first post-extraction attempt at the same product source rejected the original readiness request with ECONNRESET after 1412.18 ms; the extracted helper and case body preserve the original ASTs. Prior dry-run candidate 8dec8befdb937796f2213d2cb9c15f07a4a22278 also passed in 940.84 ms. Restore this exact case after a cause repair and first-attempt native Darwin arm64 proof through its owning packaged CLI runner, preserving the original 30000 ms allowance, cold detached port-zero launch, authenticated readiness, process identity reuse and clean close assertions. This case remains direct because its body rejects before the deadline. Match only ECONNRESET at the first assertAuthenticatedReady callsite, not later resets, timeouts, other failures or other platforms. Setup, cleanup, child errors, skipped cases, retries, incomplete or missing reports remain blocking.",
+    "failureMessageIncludes": [
+      "TypeError: ECONNRESET: The socket connection was closed unexpectedly.",
+      "at src/packaged/runtime-lifecycle-scenario.fixture.ts:114:26",
+      "at src/packaged/runtime-lifecycle.p1.test.ts:56:13"
+    ]
+  },
+  {
+    "runner": "packaged-desktop",
+    "file": "clients/desktop/src/e2e/packaged-performance-monitoring.p2.spec.ts",
+    "name": "keeps reporting slow frames after the workbench reloads",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-477",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47953356111/job/147105966533",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47918493636/job/146984958349",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/47960953634/job/147122909959"
+    ],
+    "removalCriteria": "Repair the intermittent initial Home readiness failure owned by PS-477, then restore this unchanged slow-frame reload case to the stable lane with first-attempt Darwin arm64 evidence. The test, packaged launch/project helpers, Home extension, monitoring implementation and extension loader are unchanged between passing candidate 14d2ef735939a10184b7d3fa6b3da5dc3ac59fa4 and failing candidate 1b22b770e3e2460a5efa7685814be14c72f9cbcb; the original failing candidate also passed diagnostic 47960953634. Preserve the cold project launch, pre/post-reload slow-frame observations, 5000 ms Home assertion, 120000 ms case allowance and cleanup. Only the initial Home assertion at launchProject qualifies; later reload failures, fixture/setup errors, cleanup errors, skipped cases, retries, incomplete or missing reports remain blocking.",
+    "failureMessageIncludes": [
+      "toBeVisible() failed",
+      "locator('iframe[title=\"Home\"]').contentFrame().getByTestId('start-page')",
+      "Timeout: 5000ms",
+      "Error: element(s) not found",
+      "packaged-performance-helpers.ts:54:36",
+      "packaged-performance-monitoring.p2.spec.ts:186:16"
+    ]
   }
 ]

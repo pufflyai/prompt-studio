@@ -17,13 +17,27 @@ export const FirstOpen = () => <ChatPanel {...composer} messages={[]} chatInputD
 export const DelayedTranscript = () => (
   <ChatPanel {...composer} messages={[]} loading chatInputDefaultValue="Typing while history loads" />
 );
-export const Streaming = () => (
-  <ChatPanel
-    {...composer}
-    streaming
-    messages={[{ id: "assistant", role: "assistant", parts: [{ type: "text", text: "Working on your request." }] }]}
-  />
-);
+export const Streaming = () => {
+  const [streaming, setStreaming] = useState(true);
+  const [messages, setMessages] = useState<SessionMessage[]>([
+    { id: "assistant", role: "assistant", parts: [{ type: "text", text: "Working on your request." }] },
+  ]);
+  return (
+    <ChatPanel
+      {...composer}
+      streaming={streaming}
+      messages={messages}
+      onInterrupt={() => setStreaming(false)}
+      onSubmitMessage={(text) => {
+        setMessages((current) => [
+          ...current,
+          { id: String(current.length), role: "user", parts: [{ type: "text", text }] },
+        ]);
+        setStreaming(true);
+      }}
+    />
+  );
+};
 export const OtherDevice = () => (
   <ChatPanel
     {...composer}
@@ -55,6 +69,34 @@ export const PendingSend = {
             conversationKey="pending-send"
             action={undefined}
           />
+        </Box>
+      </Stack>
+    );
+  },
+};
+
+export const PendingAttachment = {
+  description: "Paste an image or a long snippet, then keep typing while the attachment uploads.",
+  render: function PendingAttachmentPreview() {
+    const [{ session, upload }] = useState(() => {
+      const upload = Promise.withResolvers<void>();
+      const session = createChatSession({
+        query: async () => ({}),
+        action: async (action) => {
+          if (action.type !== "upload") return {};
+          await upload.promise;
+          return { attachment: { id: action.name, name: action.name, mediaType: action.mediaType } };
+        },
+      });
+      return { session, upload };
+    });
+    return (
+      <Stack h="full">
+        <Box>
+          <Button onClick={() => upload.resolve()}>Finish upload</Button>
+        </Box>
+        <Box flex="1" minH="0">
+          <NativeChatView session={session} conversationKey="pending-attachment" action={undefined} />
         </Box>
       </Stack>
     );

@@ -53,6 +53,24 @@ const prefix = join(root, "User Å Name Tools", "custom-prefix");
 let runtime: Awaited<ReturnType<typeof startPackagedServe>>;
 let project: { id: string };
 
+const projectHeaders = () => ({ ...runtimeAuthorization(runtime.descriptor), "content-type": "application/json" });
+const createProject = async (name: string, agents?: string[]) => {
+  const folder = join(root, name);
+  mkdirSync(folder);
+  const created = await fetch(`${runtime.baseUrl}/v1/projects`, {
+    method: "POST",
+    headers: projectHeaders(),
+    body: JSON.stringify(folderProjectInput({ name, ...(agents ? { agents } : {}) }, folder)),
+  });
+  expect(created.status).toBe(201);
+  return (await created.json()) as { id: string };
+};
+
+// The first project waits for the runtime to prepare all four harness extensions from source.
+// That CPU-bound preparation took 25 s of a 27.5 s setup on an idle 8-core Linux cloud
+// workspace and exceeded 30 s while other review suites shared the machine (PS-1446).
+const HARNESS_SETUP_ALLOWANCE = 120_000;
+
 beforeAll(async () => {
   logTestPhase("install healthy npm harness fixtures");
   await installFixtures(prefix, "healthy");
@@ -60,7 +78,9 @@ beforeAll(async () => {
     PATH: `${prefix}${delimiter}${process.env.PATH}`,
     PSTDIO_DEFAULT_EXTENSIONS: e2eExtensions(...harnesses.map((harness) => harness.extension)),
   });
-}, PACKAGED_TEST_TIMEOUT);
+  logTestPhase("create project with installed harness extensions");
+  project = await createProject("harnesses");
+}, HARNESS_SETUP_ALLOWANCE);
 
 afterAll(async () => {
   if (runtime) await stopProcess(runtime.child);
@@ -88,19 +108,7 @@ for (const broken of [false, true]) {
       logTestPhase("replace npm harness fixtures for discovery");
       await installFixtures(prefix, broken ? "broken" : "healthy");
       const started = runtime;
-      const headers = { ...runtimeAuthorization(started.descriptor), "content-type": "application/json" };
-      const createProject = async (name: string, agents?: string[]) => {
-        const folder = join(root, name);
-        mkdirSync(folder);
-        const created = await fetch(`${started.baseUrl}/v1/projects`, {
-          method: "POST",
-          headers,
-          body: JSON.stringify(folderProjectInput({ name, ...(agents ? { agents } : {}) }, folder)),
-        });
-        expect(created.status).toBe(201);
-        return (await created.json()) as { id: string };
-      };
-      if (!broken) project = await createProject("harnesses");
+      const headers = projectHeaders();
       // Reuse the same cache key and let the five-second availability TTL expire.
       if (broken) await Bun.sleep(5_001);
       logTestPhase("query harness availability");

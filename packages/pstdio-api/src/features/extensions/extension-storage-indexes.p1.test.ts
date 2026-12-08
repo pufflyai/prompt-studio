@@ -116,7 +116,7 @@ test("failed multi-extension index installation preserves every previous runtime
   }
 });
 
-test("an index candidate accepted before invalidation owns the fallback if the next load fails", async () => {
+test("a candidate superseded during index commit restores the last published indexes", async () => {
   const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -203,11 +203,12 @@ test("an index candidate accepted before invalidation owns the fallback if the n
     invalidateAccepted = true;
     const fallback = await catalog.get(project.id);
     expect(fallback.stale?.message).toBe("Next load failed");
-    expect(fallback.runtime.extensions[0].definition.storageIndexes?.[0].name).toBe("new");
-    expect(fallback.generation).toBe(original.generation + 1);
-    expect(published).toEqual([original.generation, fallback.generation]);
+    expect(fallback.runtime.extensions[0].definition.storageIndexes?.[0].name).toBe("old");
+    expect(fallback.generation).toBe(original.generation);
+    expect(published).toEqual([original.generation]);
     const storage = await service.open({ owner: { workbenchId: project.id, extensionId: "example.index-0" } });
-    expect((await storage.records.query({ index: "new" })).records).toEqual([]);
+    expect((await storage.records.query({ index: "old" })).records).toEqual([]);
+    await expect(storage.records.query({ index: "new" })).rejects.toThrow();
   } finally {
     await connection.close();
     await rm(root, { recursive: true, force: true });

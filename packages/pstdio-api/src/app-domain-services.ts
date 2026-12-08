@@ -10,6 +10,7 @@ import { createExtensionSettingsService } from "./features/extensions/extension-
 import { selectPublicationSource } from "./features/extensions/publication/prepare-activation";
 import { createPublicationStorageAccess } from "./features/extensions/publication/storage-access";
 import type { EventBus } from "./features/sync/event-bus";
+import { createWorkspaceMergeReceipts } from "./features/workspaces/workspace-merge-receipts";
 import { createAssetTransferService } from "./services/asset-transfer-service";
 import { createExtensionAutomationPreferencesService } from "./services/extension-automation-preferences-service";
 import { createExtensionFileService } from "./services/extension-file-service";
@@ -94,6 +95,7 @@ export const createCoreDomainServices = (input: {
       eventBus,
     }),
     fileService,
+    workspaceMergeReceipts: createWorkspaceMergeReceipts(storageRoot),
     assetTransferService,
     projectService,
     extensionFileService: createExtensionFileService({

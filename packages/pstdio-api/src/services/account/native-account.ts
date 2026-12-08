@@ -7,7 +7,6 @@ import type {
 } from "pstdio-api-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
-import type { startFolderRecovery } from "../relay/folder-recovery";
 import type { ProjectSyncRetry } from "../relay/project-sync-retry";
 import type { RelayWorkbench } from "../relay/runtime";
 import { AccountRequestError } from "./account-errors";
@@ -46,8 +45,6 @@ import {
 } from "./native-account-commands";
 import { createNativeAccountReader, createNativeProjectReaders } from "./native-account-readers";
 import { createNativeManagedExtensions } from "./native-managed-extensions";
-
-type FolderRecoveryOwners = (projectId: string) => ReturnType<typeof startFolderRecovery> | undefined;
 
 const RETRY_MS = 60_000;
 const retryFailedProjectSync = async (
@@ -129,7 +126,6 @@ export const createNativeAccount = (input: {
   const { projectsFor } = cloud;
   let update: (connections: RelayWorkbench[]) => Promise<void> = async () => {};
   let retryProject: ProjectSyncRetry = async () => {};
-  let folders: FolderRecoveryOwners = () => undefined;
   const away = createNativeCloudReturn();
   const admitTeams = createTeamSyncAdmission(copies, away);
   const commands = createDeviceCommandSender();
@@ -275,12 +271,10 @@ export const createNativeAccount = (input: {
       recoverProject: Parameters<typeof missing.start>[0],
       retrySync: typeof retryProject = async () => {},
       sendCommand?: SendDeviceCommand,
-      folderRecovery?: FolderRecoveryOwners,
       cloudReturn?: CloudReturn,
     ) {
       update = relay;
       away.connect(cloudReturn);
-      if (folderRecovery) folders = folderRecovery;
       retryProject = retrySync;
       if (sendCommand) commands.connect(sendCommand);
       projectStatus = status;
@@ -299,8 +293,6 @@ export const createNativeAccount = (input: {
       exists: (id) => input.projects.get(id),
       read: (id, login) => catalog.fenceLocalStatus(id, login, () => readProjectStatus(id, login)),
       away: (id) => away.status(id),
-      projectsFor,
-      folder: (id) => folders(id),
     }),
     resolveReturnedChanges: (id: string, action: ProjectReturnAction) =>
       away.resolve(id, action, input.projects, refresh),

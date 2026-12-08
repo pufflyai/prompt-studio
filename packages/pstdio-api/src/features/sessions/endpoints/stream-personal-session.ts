@@ -2,16 +2,45 @@ import type { SessionMessage } from "pstdio-api-contracts";
 import { sessionLogVersion } from "../../../services/personal-history/log-publication";
 import type { SessionsRouteDeps } from "../deps";
 import type { SessionEventSink } from "../session-stream-connections";
+import { createSessionStatusWriter, terminalSessionStatus } from "./session-stream-status";
 
-const finished = ["completed", "failed", "cancelled", "disconnected"];
+type PersonalHistory = SessionsRouteDeps["personalHistoryService"];
+
+const completeRemoteSnapshot = async (
+  history: PersonalHistory,
+  id: string,
+  projectId: string,
+  sink: SessionEventSink,
+  session: { status: string; updated_at?: string | null } | null,
+  completedVersion: string | undefined,
+  flush: () => Promise<void>,
+  replace: (messages: SessionMessage[]) => void,
+) => {
+  if (!session || !terminalSessionStatus(session.status)) return;
+  const version = sessionLogVersion(session);
+  if (version === completedVersion) return version;
+  if (!(await history.messagesReady(id, projectId, version))) return;
+  await flush();
+  // A page commits before its watcher runs; the final snapshot must use that committed page.
+  const final = await history.messages(id, projectId);
+  if (!final || sink.aborted) return;
+  replace(final);
+  await sink.write("patch", { op: "replace", path: "/messages", value: final });
+  if (await history.messagesReady(id, projectId, version)) return version;
+};
 
 /**
  * Reading a synced conversation never attaches a local harness to the source device's session. The reader gets
  * the saved conversation, arriving updates, and a final durable snapshot after completion catches up.
  */
-export const streamPersonalSession = async (id: string, deps: SessionsRouteDeps, sink: SessionEventSink) => {
+export const streamPersonalSession = async (
+  id: string,
+  deps: SessionsRouteDeps,
+  sink: SessionEventSink,
+  follow?: { projectId: string },
+) => {
   if (await deps.sessionService.get(id)) return false;
-  let session = await deps.personalHistoryService.getSession(id);
+  let session = await deps.personalHistoryService.getSession(id, follow?.projectId);
   if (!session?.project_id) return false;
   const projectId = session.project_id;
   type Update = { index: number; message: SessionMessage; live: boolean };
@@ -28,13 +57,25 @@ export const streamPersonalSession = async (id: string, deps: SessionsRouteDeps,
   // The session row changes whenever its device changes the queue, so a row event marks the queue
   // for another read. The flag also covers events that arrive while the reader is busy.
   let queueChanged = true;
-  const unsubscribe = deps.eventBus.subscribe((event) => {
-    if (event.table !== "sessions" || (event.data as { id?: string }).id !== id) return;
+  let rowChanged = false;
+  const refreshQueue = () => {
     queueChanged = true;
     wake?.();
+  };
+  const stopIndex = follow && deps.personalHistoryService.watchVisibleIndex(projectId, refreshQueue);
+  const unsubscribe = deps.eventBus.subscribe((event) => {
+    if (event.table !== "sessions" || (event.data as { id?: string }).id !== id) return;
+    rowChanged = true;
+    refreshQueue();
   });
+  const abort = () => wake?.();
+  sink.onAbort(abort);
+  const writeStatus = createSessionStatusWriter(sink);
+  let completedVersion: string | undefined;
   let sentQueue: string | undefined;
   let sentApprovals: string | undefined;
+  let queuePublication: Promise<void> | undefined;
+  let queueClosed = false;
   const sendApprovals = async () => {
     const current = await deps.personalHistoryService.getSession(id, projectId);
     if (!current || sink.aborted) return;
@@ -48,16 +89,44 @@ export const streamPersonalSession = async (id: string, deps: SessionsRouteDeps,
     if (!queueChanged) return;
     queueChanged = false;
     const shared = await deps.personalHistoryService.queuedMessages(id, projectId);
-    if (!shared || sink.aborted) return;
+    if (!shared || queueClosed || sink.aborted) return;
     const value = JSON.stringify(shared);
     if (value === sentQueue) return;
     sentQueue = value;
     await sink.write("queued_messages", shared);
   };
+  const publishQueue = () => {
+    if (!follow) return sendQueue();
+    if (!queueChanged || queuePublication) return;
+    queuePublication = sendQueue()
+      .catch(async () => {
+        sentQueue = undefined;
+        if (!queueClosed && !sink.aborted)
+          await sink.write("queued_messages", { error: "Could not refresh queued messages" });
+      })
+      .finally(() => {
+        queuePublication = undefined;
+        if (queueChanged) wake?.();
+      });
+    void queuePublication.catch(abort);
+  };
+  const settle = async (completed: boolean) => {
+    if (!follow) return completed;
+    if (session && (completed || !terminalSessionStatus(session.status))) await writeStatus(session);
+    return false;
+  };
+  const waitForChange = async (idle: boolean) => {
+    if (arrived.size || rowChanged || (queueChanged && !queuePublication) || sink.aborted) return;
+    const change = new Promise<boolean>((resolve) => (wake = () => resolve(false)));
+    // Queue records can arrive separately from their session row.
+    const timedOut = idle ? await change : await Promise.race([sink.sleep(2000).then(() => true), change]);
+    if (timedOut) queueChanged = true;
+    wake = undefined;
+  };
   try {
     let messages = (await deps.personalHistoryService.messages(id, projectId)) ?? [];
     await sink.write("patch", { op: "replace", path: "/messages", value: messages });
-    await sendQueue();
+    await publishQueue();
     await sendApprovals();
     let pendingLive: Update | undefined;
     const apply = async ({ index, message, live }: Update) => {
@@ -91,37 +160,34 @@ export const streamPersonalSession = async (id: string, deps: SessionsRouteDeps,
         }
       }
     };
-    const complete = async () => {
-      if (!session || !finished.includes(session.status)) return false;
-      const version = sessionLogVersion(session);
-      if (!(await deps.personalHistoryService.messagesReady(id, projectId, version))) return false;
-      await flush();
-      // A page commits before its watcher runs; the final snapshot must use that committed page.
-      const final = await deps.personalHistoryService.messages(id, projectId);
-      if (!final || sink.aborted) return sink.aborted;
-      messages = final;
-      await sink.write("patch", { op: "replace", path: "/messages", value: messages });
-      return await deps.personalHistoryService.messagesReady(id, projectId, version);
-    };
     while (!sink.aborted) {
-      if (!(await deps.personalHistoryService.getSession(id, projectId))) break;
+      rowChanged = false;
+      session = await deps.personalHistoryService.getSession(id, projectId);
+      if (!session) break;
       await flush();
-      await sendQueue();
+      await publishQueue();
       await sendApprovals();
       if (sink.aborted) break;
-      if (await complete()) break;
-      if (!arrived.size && !queueChanged) {
-        // The queue record can sync in a later round than its session row, so a quiet reader checks it again.
-        const timedOut = await Promise.race([
-          sink.sleep(2000).then(() => true),
-          new Promise<boolean>((resolve) => (wake = () => resolve(false))),
-        ]);
-        if (timedOut) queueChanged = true;
-      }
-      wake = undefined;
-      session = await deps.personalHistoryService.getSession(id, projectId);
+      completedVersion = await completeRemoteSnapshot(
+        deps.personalHistoryService,
+        id,
+        projectId,
+        sink,
+        session,
+        completedVersion,
+        flush,
+        (final) => {
+          messages = final;
+        },
+      );
+      const completed = completedVersion !== undefined;
+      if (await settle(completed)) break;
+      await waitForChange(Boolean(follow && completed));
     }
   } finally {
+    queueClosed = true;
+    sink.offAbort?.(abort);
+    stopIndex?.();
     stop();
     unsubscribe();
   }

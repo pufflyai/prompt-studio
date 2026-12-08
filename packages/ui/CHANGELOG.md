@@ -1,5 +1,31 @@
 # @pstdio/ui
 
+## 0.51.0
+
+_2026-12-08_
+
+### Patch Changes
+
+- 51a4e71: Show either the running command or thinking on the live activity line, display command counts with expandable results that omit commands already shown in their titles, and reveal timestamps and message actions on hover or keyboard focus. Show workspace activity while reading older messages and mark new arrivals in the transcript.
+- 51a4e71: Show whether the agent is thinking, running tools, or responding. Give Codex tool activity readable labels and icons, and display native collaboration events in live and restored conversations.
+- 7929c2b: Resize data table columns from their dividers, reorder them by dragging headers, and select the active sort again to clear it.
+- 8528434: Use upstream editor and menu fixes and keep focused Canvas controls in view while overlays open.
+- 15526bb: Restore document focus after command navigation and keep context menus usable after closing a dialog.
+
+## 0.50.1
+
+_2026-12-03_
+
+### Patch Changes
+
+- 02f468e: Center short tab labels and Markdown checklist checkboxes; Shift+Enter in a Markdown list item continues in a plain paragraph after the list, and items indented with Tab save nested under their parent. Activity: Enter sends and Shift+Enter starts a new line, replies open from a Reply button in a popover, placeholders start at the left edge, and comments from this device show an avatar.
+- 06966e0: Label the chat interrupt button consistently across conversations.
+- 9661489: Show a static Cloud sync indicator, reopen closed tabs from their panel, and group the Planner timeline by ordinary ticket tags while keeping milestone settings. Conversation errors fill the message width and remain visible without a dismiss action.
+- ff68389: The Divider slash command inserts a divider, the conversation outline fits the full height without a scrollbar and shows its tooltip at once, and Rename view and Insert image accept Mod+Enter.
+- cc3b4a9: Keep a terminal connected and showing its output after switching to another desktop project tab and back.
+- 9be4dd8: Tree lists keep long labels inside their container, so trailing counts stay visible instead of being pushed out by a wide row.
+- 1df3089: Open tool-heavy sessions without rendering off-screen reasoning and tool calls.
+
 ## 0.50.0
 
 _2026-11-30_

@@ -14,6 +14,11 @@ import {
 import { apiLogger } from "../../lib/logger";
 import { createCommandEnvironment } from "../extensions/command-environment";
 import { resolveEnabledSourceForRecord } from "../extensions/project-extension-runtime-snapshot";
+import {
+  authorizeRuntimeInvocation,
+  runtimeInvocationGuard,
+  runWithSelectedRuntimeSnapshot,
+} from "../extensions/project-runtime-execution";
 import type { WorkspacesRouteDeps } from "./deps";
 import { createWorkspaceProviderDirectory } from "./workspace-provider-directory";
 import { legacyGitProviderId, runtimeProviderId, worktreeProviderId } from "./workspace-provider-identity";
@@ -22,7 +27,8 @@ import { createWorkspaceProviderProcess } from "./workspace-provider-process";
 export interface WorkspaceProviderHandle {
   context: ExtensionContextBase;
   provider: WorkspaceTypeProvider;
-  contextForScope?(scope: InvocationScope): Promise<ExtensionContextBase>;
+  contextForScope?(scope: InvocationScope, processEnvironment?: Record<string, string>): Promise<ExtensionContextBase>;
+  runWithSnapshot?<T>(invoke: () => Promise<T>): Promise<T>;
   normalizeParams?(schema: ParamObjectSchema): ParamObjectSchema;
 }
 
@@ -34,14 +40,18 @@ export interface WorkspaceProviderRuntime {
 }
 
 // Provider callbacks are extension code, so their database work is scheduled as that extension's.
-const attributeProvider = (provider: WorkspaceTypeProvider, origin: { projectId: string; extensionId: string }) =>
+const attributeProvider = (
+  provider: WorkspaceTypeProvider,
+  origin: { projectId: string; extensionId: string },
+  authorize: ReturnType<typeof authorizeRuntimeInvocation>,
+) =>
   Object.fromEntries(
     Object.entries(provider).map(([key, value]) => [
       key,
       typeof value === "function"
         ? (...args: unknown[]) =>
             withRuntimeOperationOrigin({ kind: "command", name: `workspace-provider.${key}`, ...origin }, () =>
-              value.apply(provider, args),
+              authorize(origin.extensionId, () => value.apply(provider, args)),
             )
         : value,
     ]),
@@ -74,6 +84,8 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
     )?.installedSource;
 
     const runner = createCommandRunner(snapshot.runtime, {
+      guardInvocation: runtimeInvocationGuard(snapshot),
+      authorizeInvocation: authorizeRuntimeInvocation(snapshot),
       logger: providerLogger,
       buildEnvironment: (environmentInput) =>
         createCommandEnvironment(deps, snapshot.enabledSources, {
@@ -87,7 +99,7 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
           workspaceId: environmentInput.workspaceId,
         }),
     });
-    const buildContext = async (scope?: InvocationScope) => {
+    const buildContext = async (scope?: InvocationScope, processEnvironment?: Record<string, string>) => {
       // Register directory ownership first so it releases after child-process cleanup.
       const directory = input.workspaceId
         ? createWorkspaceProviderDirectory(
@@ -114,7 +126,7 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
       // Commands and hooks keep the runner's ordinary readiness checks.
       context.process = createWorkspaceProviderProcess(
         deps,
-        { ...input, extensionId: record.extensionId, installedSource },
+        { ...input, extensionId: record.extensionId, installedSource, processEnvironment },
         scope,
       );
       if (directory) context.localDirectory = directory;
@@ -123,7 +135,12 @@ export const defaultWorkspaceProviderRuntime: WorkspaceProviderRuntime = {
     return {
       context: await buildContext(),
       contextForScope: buildContext,
-      provider: attributeProvider(record.provider, { projectId: input.projectId, extensionId: record.extensionId }),
+      runWithSnapshot: (invoke) => runWithSelectedRuntimeSnapshot(snapshot, invoke),
+      provider: attributeProvider(
+        record.provider,
+        { projectId: input.projectId, extensionId: record.extensionId },
+        authorizeRuntimeInvocation(snapshot),
+      ),
       normalizeParams: (schema) => {
         const diagnostics: ExtensionRuntime["diagnostics"] = [];
         const params = normalizeParamOptions(schema, record, {
@@ -146,15 +163,16 @@ const PROVIDER_OPERATION_TIMEOUT_MS = 30_000;
 
 export const runWorkspaceProviderCall = async <T>(
   call: (signal: AbortSignal) => Promise<T> | T,
-  options: { signal?: AbortSignal; timeoutMs?: number } = {},
+  options: { signal?: AbortSignal; timeoutMs?: number | null } = {},
 ) => {
   if (options.signal?.aborted) throw new Error("Workspace provider operation aborted.");
 
   const controller = new AbortController();
-  const timeoutMs = options.timeoutMs ?? PROVIDER_OPERATION_TIMEOUT_MS;
+  const timeoutMs = options.timeoutMs === undefined ? PROVIDER_OPERATION_TIMEOUT_MS : options.timeoutMs;
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let removeAbortListener = () => {};
   const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    if (timeoutMs === null) return;
     timeout = setTimeout(() => {
       const error = new Error(`Workspace provider operation timed out after ${timeoutMs}ms.`);
       controller.abort(error);
@@ -186,23 +204,30 @@ export const runWorkspaceProviderOperation = async <T>(
   call: (context: ExtensionContextBase, signal: AbortSignal) => Promise<T> | T,
   options: {
     signal?: AbortSignal;
-    timeoutMs?: number;
+    /** Use null for verified Git cleanup, which must finish once Git starts changing backing. */
+    timeoutMs?: number | null;
+    processEnvironment?: Record<string, string>;
     /** Cancel resources while still accepting a late create reference for cleanup. */
     resourceSignal?: AbortSignal;
   } = {},
 ) => {
-  let scope: InvocationScope | undefined;
-  try {
-    return await runWorkspaceProviderCall(async (signal) => {
-      scope = createInvocationScope({
-        logger: providerLogger,
-        parent: options.resourceSignal ? AbortSignal.any([signal, options.resourceSignal]) : signal,
-      });
-      const context = handle.contextForScope ? await handle.contextForScope(scope) : handle.context;
-      scope.signal.throwIfAborted();
-      return call(context, scope.signal);
-    }, options);
-  } finally {
-    await scope?.close();
-  }
+  const invoke = async () => {
+    let scope: InvocationScope | undefined;
+    try {
+      return await runWorkspaceProviderCall(async (signal) => {
+        scope = createInvocationScope({
+          logger: providerLogger,
+          parent: options.resourceSignal ? AbortSignal.any([signal, options.resourceSignal]) : signal,
+        });
+        const context = handle.contextForScope
+          ? await handle.contextForScope(scope, options.processEnvironment)
+          : handle.context;
+        scope.signal.throwIfAborted();
+        return call(context, scope.signal);
+      }, options);
+    } finally {
+      await scope?.close();
+    }
+  };
+  return handle.runWithSnapshot ? handle.runWithSnapshot(invoke) : invoke();
 };

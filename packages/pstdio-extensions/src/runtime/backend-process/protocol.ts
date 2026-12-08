@@ -11,6 +11,22 @@ export class BackendUnavailableError extends Error {
   }
 }
 
+// Kept beside the error, so neither extension code nor a serialized error can claim a stop.
+const backendStops = new WeakMap<object, () => Promise<void>>();
+
+export const recordBackendStop = (error: BackendUnavailableError, stop: () => Promise<void>) => {
+  backendStops.set(error, stop);
+  return error;
+};
+
+/** Waits until the worker behind this error has stopped. Returns false when the error names no worker stop. */
+export const waitForBackendStop = async (error: unknown) => {
+  const stop = typeof error === "object" && error !== null ? backendStops.get(error) : undefined;
+  if (!stop) return false;
+  await stop();
+  return true;
+};
+
 /** Both sides reject messages of another version instead of guessing their meaning. */
 export const BACKEND_PROTOCOL_VERSION = 1;
 export const BACKEND_STOP_GRACE_MS = 2_000;

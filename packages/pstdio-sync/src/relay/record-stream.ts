@@ -104,6 +104,49 @@ const checkpointDue = (cursor: RecordStreamCursor, limits: typeof latestStateLim
 
 const isCompleteCopy = (cursor: RecordStreamCursor, incomplete: boolean) => !incomplete && !cursor.skipped;
 
+/** Uploads a snapshot as the next latest state. Null when the relay kept another state or saves wait first. */
+const uploadLatestState = async (
+  input: RecordStreamInput,
+  files: ReturnType<typeof recordFiles>,
+  cursor: RecordStreamCursor,
+  upload: AssetUploadMode,
+) => {
+  const { space, documentId, relay, store } = input;
+  const format = store.recordFormat;
+  const found = upload !== "reuse";
+  const snapshot = await store.snapshot({ found, relayEmpty: found });
+  if (!found && snapshot.outbox) return null;
+  const chunks = [];
+  const assetBlobs = new Set<string>();
+  for (const records of splitRecords(snapshot.records, chunkLimit)) {
+    const current = records.flatMap((record) => snapshot.assets.get(record.recordId) ?? []);
+    const assets = await files.upload(current, upload, recordAssetNames(records, format));
+    for (const reference of assets) assetBlobs.add(reference.blobId);
+    const sealed = await sealBlob(space, encodeRecordFrame({ records, assets, format }));
+    await relay.blobs!.put(sealed.blobId, sealed.bytes);
+    chunks.push({ blobId: sealed.blobId, byteLength: sealed.bytes.length });
+  }
+  const through = found ? 0 : cursor.after;
+  const { bytes, payload } = checkpointDescription(snapshot, format, chunks);
+  const state = await sealState(space, documentId, {
+    baseStateId: found ? null : cursor.stateId,
+    through,
+    ...payload,
+    blobIds: [...new Set([...chunks.map((chunk) => chunk.blobId), ...assetBlobs, ...(snapshot.blobIds ?? [])])],
+  });
+  if (!(await relay.replace(state).catch(files.missing))) return null;
+  const next = {
+    joined: true,
+    after: through,
+    stateId: state.stateId,
+    through,
+    pendingBytes: 0,
+    stateBytes: bytes,
+    skipped: false,
+  };
+  return { next, outbox: found ? snapshot.outbox : 0 };
+};
+
 /**
  * Syncs every record of one owner through one encrypted relay document (ADR 0102). Each relay
  * update is one local save. Every changed latest state is merged once, so retained local records
@@ -221,39 +264,14 @@ export const createRecordStreamSync = (input: RecordStreamInput) => {
    * A first founding resumes after the files an interrupted attempt finished; a lost stream sends all.
    */
   const publish = async (cursor: RecordStreamCursor, upload: AssetUploadMode) => {
-    const found = upload !== "reuse";
-    const snapshot = await store.snapshot({ found, relayEmpty: found });
-    if (!found && snapshot.outbox) return null;
-    const chunks = [];
-    const assetBlobs = new Set<string>();
-    for (const records of splitRecords(snapshot.records, chunkLimit)) {
-      const current = records.flatMap((record) => snapshot.assets.get(record.recordId) ?? []);
-      const assets = await files.upload(current, upload, recordAssetNames(records, format));
-      for (const reference of assets) assetBlobs.add(reference.blobId);
-      const sealed = await sealBlob(space, encodeRecordFrame({ records, assets, format }));
-      await relay.blobs!.put(sealed.blobId, sealed.bytes);
-      chunks.push({ blobId: sealed.blobId, byteLength: sealed.bytes.length });
-    }
-    const through = found ? 0 : cursor.after;
-    const { bytes, payload } = checkpointDescription(snapshot, format, chunks);
-    const state = await sealState(space, documentId, {
-      baseStateId: found ? null : cursor.stateId,
-      through,
-      ...payload,
-      blobIds: [...new Set([...chunks.map((chunk) => chunk.blobId), ...assetBlobs, ...(snapshot.blobIds ?? [])])],
+    const uploaded = await uploadLatestState(input, files, cursor, upload).catch(async (error: unknown) => {
+      // Releasing the staged state must never replace the upload error.
+      await Promise.resolve(store.discard?.()).catch(() => {});
+      throw error;
     });
-    if (!(await relay.replace(state).catch(files.missing))) return null;
-    const next = {
-      joined: true,
-      after: through,
-      stateId: state.stateId,
-      through,
-      pendingBytes: 0,
-      stateBytes: bytes,
-      skipped: false,
-    };
+    if (!uploaded) await store.discard?.();
     // Every device loads a founding state, so the saves it includes need no separate upload.
-    return (await store.published(next, found ? snapshot.outbox : 0)) ?? next;
+    return uploaded && ((await store.published(uploaded.next, uploaded.outbox)) ?? uploaded.next);
   };
 
   /** Sends the oldest saved local changes as one update. False when nothing was waiting. */

@@ -1,9 +1,12 @@
-import { Button, HStack, Spinner, Stack, Text } from "@chakra-ui/react";
+import { Button, Dialog, Field, HStack, Input, Spinner, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
 import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
+import { useState } from "react";
+import { FolderPicker } from "@/shared/filesystem/folder-picker";
 import { CloudProjectDeletionAction } from "./cloud-project-deletion";
 import { LocalProjectRemoval } from "./local-project-removal";
 import { useCloudProjectChoice } from "./use-cloud-project-choice";
+import { projectFolderName } from "./use-cloud-project-folder";
 
 export const CloudProjectChoice = ({ input }: { input: WorkbenchPanelRenderInput }) => {
   const {
@@ -27,6 +30,14 @@ export const CloudProjectChoice = ({ input }: { input: WorkbenchPanelRenderInput
     failure,
     showProgress,
     showDownload,
+    showFolder,
+    folder,
+    setFolder,
+    needsFolder,
+    openInFolder,
+    openingInFolder,
+    canOpenInFolder,
+    preparingFolder,
     invalidated,
     requestDownload,
     checkDownload,
@@ -43,9 +54,10 @@ export const CloudProjectChoice = ({ input }: { input: WorkbenchPanelRenderInput
       {showProgress && (
         <HStack role="status">
           <Spinner size="sm" />
-          <Text>{sync.data?.offlineReady ? "Preparing project folder" : "Downloading project"}</Text>
+          <Text>{preparingFolder || sync.data?.offlineReady ? "Preparing project folder" : "Downloading project"}</Text>
         </HStack>
       )}
+      {showFolder && <CloudProjectFolderField folder={folder} name={name} onChange={setFolder} />}
       {!downloading && entry?.presence === "cloud-only" && <Text>Cloud only</Text>}
       {entry?.presence === "removing" && <Text>Local removal needs attention.</Text>}
       {entry && !entry.online && <Text color="fg.muted">Connect to Cloud to download or delete this project.</Text>}
@@ -100,8 +112,67 @@ export const CloudProjectChoice = ({ input }: { input: WorkbenchPanelRenderInput
               {failure ? "Retry" : "Download"}
             </Button>
           )}
+          {needsFolder && (
+            <Button size="sm" disabled={!canOpenInFolder} loading={openingInFolder} onClick={openInFolder}>
+              Open
+            </Button>
+          )}
         </HStack>
       </HStack>
     </Stack>
+  );
+};
+
+/** Where the project's files go on this device. Prompt Studio creates the folder. */
+export const CloudProjectFolderField = (props: {
+  folder: string;
+  name: string;
+  disabled?: boolean;
+  onChange: (folder: string) => void;
+}) => {
+  const { folder, name, disabled, onChange } = props;
+  const [browsing, setBrowsing] = useState(false);
+  return (
+    <Field.Root>
+      <Field.Label>Project folder</Field.Label>
+      <HStack gap="xs" w="full">
+        <Input size="sm" value={folder} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+        <Button variant="outline" size="sm" disabled={disabled} onClick={() => setBrowsing(true)}>
+          Browse
+        </Button>
+      </HStack>
+      <Field.HelperText>
+        A new folder for the project's files. The project's git remote is cloned there, or it starts empty.
+      </Field.HelperText>
+      <Dialog.Root
+        open={browsing}
+        onOpenChange={(event) => {
+          if (!event.open) setBrowsing(false);
+        }}
+        closeOnInteractOutside={false}
+        lazyMount
+        unmountOnExit
+      >
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content>
+            <FolderPicker
+              onClose={() => setBrowsing(false)}
+              onSelect={async (path) => {
+                setBrowsing(false);
+                // Browsing picks where the new folder goes; the folder keeps its name.
+                const kept = folder
+                  .trim()
+                  .replace(/[/\\]+$/, "")
+                  .split(/[/\\]/)
+                  .pop();
+                const separator = path.includes("\\") && !path.includes("/") ? "\\" : "/";
+                onChange(`${path.replace(/[/\\]+$/, "")}${separator}${kept || projectFolderName(name)}`);
+              }}
+            />
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Dialog.Root>
+    </Field.Root>
   );
 };

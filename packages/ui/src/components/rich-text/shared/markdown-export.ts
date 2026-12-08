@@ -147,13 +147,24 @@ const createMarkdownExporter = (annotations?: MarkdownExportAnnotations) => {
     };
   };
 
-  const exportList = (node: ListNode) => ({
-    type: "list" as const,
-    ordered: node.getListType() === "number",
-    start: node.getListType() === "number" ? node.getStart() : null,
-    spread: false,
-    children: node.getChildren().filter($isListItemNode).map(exportListItem),
-  });
+  const exportList = (node: ListNode) => {
+    const items: ListItem[] = [];
+    for (const child of node.getChildren().filter($isListItemNode)) {
+      const item = exportListItem(child);
+      const previous = items.at(-1);
+      // Lexical indents by wrapping a nested list in an item of its own; Markdown nests it under the item above.
+      if (previous && child.getChildrenSize() > 0 && child.getChildren().every($isListNode))
+        previous.children.push(...item.children);
+      else items.push(item);
+    }
+    return {
+      type: "list" as const,
+      ordered: node.getListType() === "number",
+      start: node.getListType() === "number" ? node.getStart() : null,
+      spread: false,
+      children: items,
+    };
+  };
 
   const tableCell = (value: string): TableCell => ({
     type: "tableCell",

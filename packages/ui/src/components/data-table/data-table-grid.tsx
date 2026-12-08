@@ -3,6 +3,13 @@ import type { Table as TanStackTable } from "@tanstack/react-table";
 import { Fragment } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { dataTableRecipe } from "@/theme/recipes/data-table";
+import { DataTableColumnDrag } from "./data-table-column-drag";
+import {
+  type DataTableColumn,
+  DataTableColumnWidths,
+  resolveDataTableColumnLayout,
+  type useDataTableColumnWidths,
+} from "./data-table-column-layout";
 import { DataTableGroupRow } from "./data-table-group-row";
 import type { DataTablePageEntry } from "./data-table-grouping";
 import type { DataTableRendererRow } from "./data-table-state";
@@ -28,6 +35,11 @@ export interface DataTableGridProps
     | "page"
   > {
   table: TanStackTable<RowData>;
+  columns: DataTableColumn[];
+  columnIds: string[];
+  onMoveColumn: (active: string, over: string) => void;
+  /** Resized widths by column ID. Owned by the table so they survive the grid unmounting. */
+  columnWidths: ReturnType<typeof useDataTableColumnWidths>;
   /** The rows and group rows of the current page, in shown order. */
   entries: DataTablePageEntry<DataTableRendererRow>[];
   collapsed: Set<string>;
@@ -42,22 +54,15 @@ export interface DataTableGridProps
   selectedRecords: RowData[];
 }
 
-const resolveColumnSizeVars = (table: TanStackTable<RowData>) => {
-  const colSizes: Record<string, number> = {};
-  for (const header of table.getFlatHeaders()) {
-    colSizes[`--header-${header.id}-size`] = header.getSize();
-    colSizes[`--col-${header.column.id}-size`] = header.column.getSize();
-  }
-  return colSizes;
-};
-
 export const DataTableGrid = (props: DataTableGridProps) => {
   const { table, entries, collapsed, onToggleGroup, settings, data, fieldMenu, selectionActions } = props;
+  const { columns, columnIds, onMoveColumn, columnWidths } = props;
   const { noBorder, fullWidth, onRowClick, isRowInteractive, activeRowId, columnDescriptions, columnStats } = props;
   const { enableRowActivation = false, getCellContextMenuActions } = props;
   const styles = useSlotRecipe({ recipe: dataTableRecipe })({ rowHeight: settings.rowHeight ?? "compact" });
   const tableRowsById = new Map(table.getRowModel().rows.map((row) => [row.id, row]));
-  const columnSizeVars = resolveColumnSizeVars(table);
+  const { widths, setWidth } = columnWidths;
+  const layout = resolveDataTableColumnLayout(columns, widths, fullWidth ? "last" : undefined);
   const { selectedRecords } = props;
   const selected = new Set(selectedRecords);
   const shownSelected = data.filter((row) => selected.has(row)).length;
@@ -65,78 +70,76 @@ export const DataTableGrid = (props: DataTableGridProps) => {
   return (
     <Box position="relative" flex="1" minHeight="0">
       <ScrollArea height="100%" maxWidth="unset" showHorizontalScrollbar>
-        <Table.Root
-          css={styles.root}
-          className={`data-table${fullWidth ? " full-width" : ""}`}
-          style={{ ...columnSizeVars, width: fullWidth ? "100%" : table.getTotalSize() }}
-        >
-          <Table.Header>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <Fragment key={headerGroup.id}>
-                <Table.Row
-                  className="data-table-column-header-row"
-                  borderRight={noBorder ? "none" : "1px solid"}
-                  borderColor="border.subtle"
-                >
-                  {headerGroup.headers.map((header) => (
-                    <DataTableColumnHeader
-                      key={header.id}
-                      header={header}
+        <DataTableColumnDrag columnIds={columnIds} onMove={onMoveColumn}>
+          <Table.Root css={styles.root} className="data-table" tableLayout="fixed" style={{ width: layout.width }}>
+            <DataTableColumnWidths columns={layout.columns} />
+            <Table.Header>
+              {table.getHeaderGroups().map((headerGroup) => (
+                <Fragment key={headerGroup.id}>
+                  <Table.Row
+                    className="data-table-column-header-row"
+                    borderRight={noBorder ? "none" : "1px solid"}
+                    borderColor="border.subtle"
+                  >
+                    {headerGroup.headers.map((header) => (
+                      <DataTableColumnHeader
+                        key={header.id}
+                        header={header}
+                        canMove={columnIds.length > 1}
+                        columnWidth={widths.get(header.column.id)}
+                        onResize={(width) => setWidth(header.column.id, width)}
+                        hasDescription={Boolean(columnDescriptions?.[header.column.id])}
+                        fieldMenu={fieldMenu}
+                      />
+                    ))}
+                  </Table.Row>
+                  {columnStats && settings.showStats ? (
+                    <DataTableStatsRow
                       headerGroup={headerGroup}
-                      table={table}
-                      fullWidth={fullWidth}
-                      hasDescription={Boolean(columnDescriptions?.[header.column.id])}
-                      fieldMenu={fieldMenu}
+                      rows={data}
+                      columnStats={columnStats}
+                      columnRenderers={props.columnRenderers}
+                      summaries={props.page?.result?.statistics}
+                      noBorder={noBorder}
                     />
-                  ))}
-                </Table.Row>
-                {columnStats && settings.showStats ? (
-                  <DataTableStatsRow
-                    headerGroup={headerGroup}
-                    rows={data}
-                    columnStats={columnStats}
-                    columnRenderers={props.columnRenderers}
-                    summaries={props.page?.result?.statistics}
-                    noBorder={noBorder}
-                    fullWidth={fullWidth}
-                  />
-                ) : null}
-              </Fragment>
-            ))}
-          </Table.Header>
-          <Table.Body>
-            {entries.map((entry) => {
-              if (entry.kind === "group") {
-                const { key } = entry.group;
+                  ) : null}
+                </Fragment>
+              ))}
+            </Table.Header>
+            <Table.Body>
+              {entries.map((entry) => {
+                if (entry.kind === "group") {
+                  const { key } = entry.group;
+                  return (
+                    <DataTableGroupRow
+                      key={`group:${key}`}
+                      label={entry.group.label}
+                      count={entry.group.count ?? entry.group.rows.length}
+                      collapsed={collapsed.has(key)}
+                      columnCount={table.getVisibleLeafColumns().length}
+                      onToggle={() => onToggleGroup(key)}
+                    />
+                  );
+                }
+                const row = tableRowsById.get(entry.row.id);
+                if (!row) return null;
                 return (
-                  <DataTableGroupRow
-                    key={`group:${key}`}
-                    label={entry.group.label}
-                    count={entry.group.count ?? entry.group.rows.length}
-                    collapsed={collapsed.has(key)}
-                    columnCount={table.getVisibleLeafColumns().length}
-                    onToggle={() => onToggleGroup(key)}
+                  <DataTableBodyRow
+                    key={row.id}
+                    row={row}
+                    noBorder={noBorder}
+                    rowIsInteractive={onRowClick ? (isRowInteractive?.(row.original) ?? true) : false}
+                    rowIsActive={shouldHighlightActiveRow({ enableRowActivation, activeRowId, rowId: row.id })}
+                    rowIsSelected={row.getIsSelected()}
+                    wrapRows={settings.wrapRows}
+                    onRowClick={onRowClick}
+                    getCellContextMenuActions={getCellContextMenuActions}
                   />
                 );
-              }
-              const row = tableRowsById.get(entry.row.id);
-              if (!row) return null;
-              return (
-                <DataTableBodyRow
-                  key={row.id}
-                  row={row}
-                  noBorder={noBorder}
-                  rowIsInteractive={onRowClick ? (isRowInteractive?.(row.original) ?? true) : false}
-                  rowIsActive={shouldHighlightActiveRow({ enableRowActivation, activeRowId, rowId: row.id })}
-                  rowIsSelected={row.getIsSelected()}
-                  wrapRows={settings.wrapRows}
-                  onRowClick={onRowClick}
-                  getCellContextMenuActions={getCellContextMenuActions}
-                />
-              );
-            })}
-          </Table.Body>
-        </Table.Root>
+              })}
+            </Table.Body>
+          </Table.Root>
+        </DataTableColumnDrag>
       </ScrollArea>
       {selectionActions && selectedRecords.length > 0 ? (
         <SelectionToolbar

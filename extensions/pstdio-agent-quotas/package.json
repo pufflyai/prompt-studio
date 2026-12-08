@@ -1,6 +1,6 @@
 {
   "name": "agent-quotas",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "displayName": "Agent Quotas",
   "description": "Track usage, reset times, and forecasts for enabled agent harnesses.",
   "publisher": "pstdio",

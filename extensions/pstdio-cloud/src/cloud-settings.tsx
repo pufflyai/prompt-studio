@@ -143,6 +143,12 @@ const CloudProjectSettings = (props: {
               <CloudLabel data={shown} online={online} />
             </HStack>
             <Text color="fg.muted">{t("teams.projectOwner", "Owning account {{name}}", { name: projectOwner })}</Text>
+            <Text textStyle="paragraph/S/regular" color="fg.muted">
+              {t(
+                "project.scope",
+                "Cloud syncs the project's .pstdio folder: notes, boards and other extension data. Other files in the project folder, such as source code, stay on each device.",
+              )}
+            </Text>
             {local && canManageProject && (
               <>
                 <Text textStyle="paragraph/S/regular" color="fg.muted">

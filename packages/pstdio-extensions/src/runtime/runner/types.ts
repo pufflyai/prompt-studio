@@ -113,8 +113,14 @@ export interface BuildEnvironmentInput {
   workspaceId?: string;
 }
 
+export type ExtensionInvocationAuthorization = <T>(extensionId: string, invoke: () => T | Promise<T>) => Promise<T>;
+
 export interface CommandRunnerHostDeps {
   buildEnvironment: (input: BuildEnvironmentInput) => Promise<CommandRunnerEnvironment> | CommandRunnerEnvironment;
+  /** Pins host runtime state while a handler or its nested invocation uses it. */
+  guardInvocation?: <T>(signal: AbortSignal | undefined, invoke: (signal?: AbortSignal) => Promise<T>) => Promise<T>;
+  /** Rechecks the selected source at the point where its handler is invoked. */
+  authorizeInvocation?: ExtensionInvocationAuthorization;
   /** Receives each transient extension event before its hooks run. */
   onWillDispatchEvent?: (
     eventId: string,

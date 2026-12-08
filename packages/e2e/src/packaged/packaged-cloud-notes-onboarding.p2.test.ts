@@ -21,7 +21,19 @@ test(
           .getByRole("dialog", { name: "Projects", exact: true })
           .getByRole("option", { name: "Cloud notes", exact: true })
           .click();
-        await waitForCloud(async () => Boolean((await b.projects.folder(project.id)).path));
+        // With the data downloaded, device B asks where the project's files go.
+        const chosenFolder = `${sourceFolder}-device-b`;
+        const field = page.getByRole("textbox", { name: "Project folder", exact: true });
+        await browserExpect(field).toBeVisible();
+        await field.fill(chosenFolder);
+        await page
+          .getByRole("dialog")
+          .filter({ has: field })
+          .getByRole("button", { name: "Open", exact: true })
+          .click();
+        await waitForCloud(async () =>
+          Boolean((await b.projects.folder(project.id)).path?.endsWith("source-device-b")),
+        );
         phase("project folder opened; Notes navigation");
         const sidebar = page.locator('[data-workbench-region="sidenav"]');
         await sidebar.getByRole("option", { name: "Notes", exact: true }).click();

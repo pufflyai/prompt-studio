@@ -39,6 +39,8 @@ Extension commands can import `filterRowsByView` and `withTitleField` from `@pst
 
 Provide a `CollectionViewsSource` backed by `ctx.views` commands. Keep search and selection local. Keep the collection's saved settings, filters, and sorts in the project API. A custom presentation can share a native collection's filters while retaining its own display preferences.
 
+Dragging a table header updates the same column order as the Display menu. To reorder with the keyboard, focus a header, press Space, move it with the arrow keys, and press Space again. Save the view to share its column order. Drag the right edge of a header to resize it for the current table. Double-click the divider or press Home while it is focused to reset its width. Select the active sort again to restore the original row order.
+
 See [the collection header stories](../../../packages/ui/src/components/collection-view/collection-view-bar.canvas.tsx) for props and interactions, and [ADR 0060](../../adrs/0060-shared-project-board-views.md) for storage ownership.
 
 *Updated at: 2026-10-30*

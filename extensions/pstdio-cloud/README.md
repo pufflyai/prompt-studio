@@ -8,6 +8,11 @@ Open it for sync progress, project data and devices, then choose the **Cloud set
 or make this project local. Making a project local stops syncing on every device;
 each keeps its copy. Syncing again merges those copies.
 
+Cloud syncs a project's `.pstdio` folder: notes, boards and other extension data.
+Other files in the project folder, such as source code, stay on each device and are
+never uploaded. `node_modules`, `.git`, `.DS_Store` and `Thumbs.db` never sync, even
+inside `.pstdio`.
+
 Open **Settings → Team** to create or join a team, inspect its members, and invite
 someone with a single-use desktop code. Owners remove members through the row's
 trash action. Joining does not grant project access; assigned project members manage

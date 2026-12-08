@@ -70,5 +70,16 @@
     "switchBackNote": "切換回穩定版後，會保留目前版本，直到有更新的穩定版發布。",
     "currentVersion": "目前版本",
     "saveError": "無法變更更新通道。"
+  },
+  "keyboardShortcuts": {
+    "action": "動作",
+    "search": "搜尋動作…",
+    "select": "選擇動作",
+    "keys": "快速鍵",
+    "example": "輸入快速鍵，例如 Alt+F9。",
+    "restore": "還原預設值",
+    "unavailable": "此快速鍵已無法使用。",
+    "invalidChord": "請輸入一組快速鍵，例如 Alt+F9。",
+    "reserved": "此快速鍵用於開啟設定。"
   }
 }

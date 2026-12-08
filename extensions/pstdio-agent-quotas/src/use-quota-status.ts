@@ -3,6 +3,7 @@ import { useWebviewCommandQuery } from "@pstdio/sdk/extensions/react";
 import { useState, useSyncExternalStore } from "react";
 import type { commands } from "./commands";
 import { type QuotaStatus, quotasChanged } from "./shared";
+import { useAutoRefresh } from "./use-auto-refresh";
 
 // Older supported hosts omit this optional prop.
 export type StatusProps = WebviewHostProps & {
@@ -24,10 +25,9 @@ export const useQuotaStatus = (
   sessionId: string | undefined,
   visible: boolean,
 ) => {
-  const query = useWebviewCommandQuery(
-    client.commands.status.query({ sessionId }, { events: [quotasChanged] }),
-    visible,
-  );
+  const source = client.commands.status.query({ sessionId }, { events: [quotasChanged] });
+  const query = useWebviewCommandQuery(source, visible);
+  useAutoRefresh(source, visible);
   const [settled, setSettled] = useState<QuotaStatus>();
   const nextSettled = query.data ?? (query.error ? undefined : settled);
   if (nextSettled !== settled) setSettled(nextSettled);

@@ -1,5 +1,7 @@
 import type { WebviewCommandQuery } from "@pstdio/sdk/extensions";
 import { useEffect, useRef, useState } from "react";
+import { ticketTagAttributeId } from "../../data/mappers";
+import { isSingleSelectTicketTag } from "../../data/ticket-tags";
 import type { DropTarget } from "./drag";
 import { previewTimelineMove, type TimelineWindow } from "./timeline-move-preview";
 import type { PlanClient } from "./use-plan";
@@ -21,8 +23,10 @@ export function useTimelineMoves(
 ) {
   const [pending, setPending] = useState<PendingMove[]>([]);
   const writes = useRef(Promise.resolve());
-  const moveTicket = (ticketId: string, target: DropTarget) => {
+  const moveTicket = (ticketId: string, drop: DropTarget) => {
     if (!confirmed) return;
+    const tag = confirmed.trackProperty;
+    const target = tag && isSingleSelectTicketTag(tag) ? drop : { ...drop, trackId: undefined };
     const id = Symbol();
     setPending((current) => [
       ...current,
@@ -37,8 +41,13 @@ export function useTimelineMoves(
     // Keep command order for rapid drops while each card responds immediately.
     writes.current = writes.current.then(async () => {
       try {
-        if (target.trackId !== undefined) {
-          await client.commands["timeline.track.assign"]({ ticket: ticketId, track: target.trackId ?? "none" });
+        if (tag && target.trackId !== undefined) {
+          await client.commands["set-ticket-attribute"]({
+            rowId: ticketId,
+            attributeId: ticketTagAttributeId(tag),
+            value: target.trackId ?? "",
+            expectedTagType: "single_select",
+          });
         }
         await client.commands["timeline.plan.move"]({
           ticket: ticketId,
@@ -46,7 +55,7 @@ export function useTimelineMoves(
           before: target.beforeId,
         });
       } catch {
-        // The bridge shows the action error. Re-read in case the track change already saved.
+        // The bridge shows the action error. Re-read in case the tag change already saved.
         setPending((current) => current.map((item) => (item.id === id ? { ...item, rejected: true } : item)));
       }
       if (query.isDisposed()) {

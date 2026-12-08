@@ -25,6 +25,7 @@ export type RuntimeInvalidationInput = {
 // Set on a retained last-healthy snapshot when a replacement load failed as a whole.
 type SnapshotStaleMarker = {
   code: "extension_runtime_load_failed";
+  extensionId?: string;
   message: string;
 };
 
@@ -36,6 +37,16 @@ export type ProjectExtensionRuntimeSnapshot = {
   runtime: ExtensionRuntime;
   stale: SnapshotStaleMarker | null;
 };
+
+export const runtimeStaleDiagnostic = (snapshot: ProjectExtensionRuntimeSnapshot) =>
+  snapshot.stale
+    ? {
+        code: snapshot.stale.code,
+        severity: "warning" as const,
+        ...(snapshot.stale.extensionId ? { extensionId: snapshot.stale.extensionId } : {}),
+        message: "Extension contributions could not be refreshed. The last available version is still in use.",
+      }
+    : undefined;
 
 // Freezes only the levels the catalog itself creates. Nested loader and DB
 // records stay untouched so their owners keep their own mutation rules.

@@ -2,7 +2,7 @@
 
 Proposed: 2026-11-17
 
-Status: Accepted.
+Status: Superseded.
 
 ## Context
 
@@ -24,4 +24,4 @@ The patch is tied to Zag menu 1.35.3 and must be checked during dependency upgra
 
 ## Removal
 
-Remove these patch hunks when the pinned upstream release preserves the dismissal's focus flag through controlled closing. First validate outside host-input and iframe-input clicks, Escape focus return, repeated trigger toggling, command selection and inactive-scope cleanup. Keep the shared Canvas input example.
+Zag Menu 1.49.0 reads the close event’s focus flag from the preceding event when the controlled transition wraps it. Keep the host and webview focus regressions when upgrading.

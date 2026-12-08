@@ -9,7 +9,7 @@ const sourceStatus = (sync: ProjectSyncStatus) => {
     if (files.some((file) => file.direction === "upload"))
       return { key: "uploading", icon: "cloud-upload", active: true };
     if (sync.sources.some((source) => !source.connected)) return { key: "offline", icon: "wifi-off", warning: true };
-    if (sync.sources.some((source) => source.busy)) return { key: "checking", icon: "refresh-cw", active: true };
+    if (sync.sources.some((source) => source.busy)) return { key: "checking", icon: "cloud-upload", active: true };
     if (sync.state !== "synced") return { key: "waiting", icon: "clock", warning: true };
   }
 };

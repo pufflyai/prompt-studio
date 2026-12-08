@@ -1,23 +1,27 @@
 import { Box } from "@chakra-ui/react";
 import { defaultRangeExtractor, measureElement } from "@tanstack/react-virtual";
+import { useLayoutEffect, useState } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import { useMessageAnimationKeys } from "./chat-message-animation";
 import { ChatMessageRowLayout } from "./chat-message-row-layout";
-import { buildChatMessageRows, getChatStickyRowIndex, hasChatRowGap } from "./chat-message-rows";
+import {
+  type ChatMessageRow,
+  getChatStickyRowIndex,
+  hasChatRowGap,
+  isChatMessageContinuation,
+} from "./chat-message-rows";
 import { ChatOutline } from "./chat-outline";
-import type { MessageGroup, SessionMessage } from "./message-types";
+import { ChatToolExpansionContext } from "./chat-tool-expansion";
 import { useChatMessageVisibility } from "./use-chat-message-visibility";
 import { useTailReady } from "./use-chat-tail-ready";
 
 interface ChatMessageListProps {
   outlineHost?: HTMLElement | null;
-  leadingResponses: SessionMessage[];
-  groups: MessageGroup[];
-  streaming: boolean;
+  rows: ChatMessageRow[];
   hideActiveQuestionForms: boolean;
-  expandedStickyMessageIds: Set<string>;
-  onToggleStickyMessage: (messageId: string) => void;
+  expandedStickyMessageKeys: Set<string>;
+  onToggleStickyMessage: (rowKey: string) => void;
   onReady?: () => void;
   onVisibleMessageIdsChange?: (ids: string[]) => void;
   onForkMessage?: (messageId: string) => void | Promise<void>;
@@ -31,19 +35,18 @@ const retainTailOffset = () => false;
 
 export const ChatMessageList = (props: ChatMessageListProps) => {
   const {
-    leadingResponses,
-    groups,
-    streaming,
+    rows,
     hideActiveQuestionForms,
-    expandedStickyMessageIds,
+    expandedStickyMessageKeys,
     onToggleStickyMessage,
     onReady,
     onForkMessage,
     forkDisabledReason,
   } = props;
   const { scrollRef, state, stopScroll, isAtBottom } = useStickToBottomContext();
-  const rows = buildChatMessageRows(leadingResponses, groups, streaming);
-  const animatedKeys = useMessageAnimationKeys(rows.map((row) => row.message.animationKey ?? row.key));
+  const rowKeys = rows.map((row) => row.key);
+  const animatedKeys = useMessageAnimationKeys(rowKeys);
+  const [toolExpansion] = useState(() => new Map<string, Set<string>>());
   const initialHeight = scrollRef.current?.clientHeight || 1;
   const gapCount = rows.reduce((count, _row, index) => count + Number(hasChatRowGap(rows, index)), 0);
   const { virtualizer, virtualItems, totalSize, measurements } = useVirtualizer<HTMLDivElement, HTMLDivElement>({
@@ -56,7 +59,7 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
       instance.shouldAdjustScrollPositionOnItemSizeChange = state.isAtBottom ? retainTailOffset : undefined;
       return measureElement(element, entry, instance);
     },
-    getItemKey: (index) => rows[index].message.animationKey ?? rows[index].key,
+    getItemKey: (index) => rowKeys[index],
     overscan: VIRTUAL_LIST_OVERSCAN,
     initialRect: { width: 0, height: initialHeight },
     initialOffset: () =>
@@ -69,9 +72,27 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
     },
   });
 
+  useLayoutEffect(() => {
+    if (state.isAtBottom || !virtualizer.isScrolling) return;
+    // During scrolling the virtualizer waits for ResizeObserver. Measure newly mounted
+    // history before paint so its scroll correction and row positions appear together.
+    const sizes = [];
+    for (const item of virtualItems) {
+      if (virtualizer.itemSizeCache.has(item.key)) continue;
+      const element = virtualizer.elementsCache.get(item.key);
+      if (element) {
+        const size = virtualizer.options.measureElement(element, undefined, virtualizer);
+        if (size !== item.size) sizes.push({ index: item.index, size });
+      }
+    }
+    // Read all sizes before writing scroll offsets. Correct rows nearest the reader first
+    // so a shorter earlier row cannot move a later one across the anchor mid-batch.
+    for (const { index, size } of sizes.reverse()) virtualizer.resizeItem(index, size);
+  }, [state, virtualItems, virtualizer]);
+
   useTailReady({ onReady, scrollRef });
   const visibleRows = props.onVisibleMessageIdsChange
-    ? JSON.stringify(virtualItems.map((item) => rows[item.index].messageIds))
+    ? JSON.stringify(virtualItems.map((item) => rows[item.index].key))
     : "[]";
   const list = useChatMessageVisibility(scrollRef, visibleRows, props.onVisibleMessageIdsChange);
 
@@ -93,40 +114,44 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
           }}
         />
       )}
-      <Box position="relative" width="100%" style={{ height: totalSize }}>
-        {virtualItems.map((virtualItem) => {
-          const row = rows[virtualItem.index];
-          let height: number | undefined;
-          if (row.type === "user") {
-            const end =
-              (measurements[row.endIndex]?.end ?? totalSize) -
-              (hasChatRowGap(rows, row.endIndex) ? VIRTUAL_LIST_GAP : 0);
-            height = Math.max(virtualItem.size, end - virtualItem.start);
-          }
-          return (
-            <ChatMessageRowLayout
-              key={virtualItem.key}
-              rowType={row.type}
-              occurrences={row.messageIds.length}
-              rowId={row.key}
-              message={row.message}
-              index={virtualItem.index}
-              start={virtualItem.start}
-              height={height}
-              hasGap={hasChatRowGap(rows, virtualItem.index)}
-              measureElement={virtualizer.measureElement}
-              expanded={row.type === "user" && expandedStickyMessageIds.has(row.message.animationKey ?? row.key)}
-              animatedKeys={animatedKeys}
-              onToggleStickyMessage={onToggleStickyMessage}
-              streaming={row.type === "response" && streaming && row.isActiveTurn && row.showAssistantActions}
-              hideQuestionForms={row.type === "response" && (!row.isActiveTurn || hideActiveQuestionForms)}
-              showAssistantActions={row.type === "response" && row.showAssistantActions}
-              onForkMessage={onForkMessage}
-              forkDisabledReason={forkDisabledReason}
-            />
-          );
-        })}
-      </Box>
+      <ChatToolExpansionContext value={toolExpansion}>
+        <Box position="relative" width="100%" style={{ height: totalSize }}>
+          {virtualItems.map((virtualItem) => {
+            const row = rows[virtualItem.index];
+            let height: number | undefined;
+            if (row.type === "user") {
+              const end =
+                (measurements[row.endIndex]?.end ?? totalSize) -
+                (hasChatRowGap(rows, row.endIndex) ? VIRTUAL_LIST_GAP : 0);
+              height = Math.max(virtualItem.size, end - virtualItem.start);
+            }
+            return (
+              <ChatMessageRowLayout
+                key={virtualItem.key}
+                rowType={row.type}
+                occurrences={row.messageIds.length}
+                rowId={row.key}
+                continues={isChatMessageContinuation(row)}
+                partRange={row.type === "response" ? row.partRange : undefined}
+                message={row.message}
+                index={virtualItem.index}
+                start={virtualItem.start}
+                height={height}
+                hasGap={hasChatRowGap(rows, virtualItem.index)}
+                measureElement={virtualizer.measureElement}
+                expanded={row.type === "user" && expandedStickyMessageKeys.has(row.key)}
+                animatedKeys={animatedKeys}
+                onToggleStickyMessage={onToggleStickyMessage}
+                streaming={row.type === "response" && row.streaming}
+                hideQuestionForms={row.type === "response" && (!row.isActiveTurn || hideActiveQuestionForms)}
+                showAssistantActions={row.type === "response" && row.showAssistantActions}
+                onForkMessage={onForkMessage}
+                forkDisabledReason={forkDisabledReason}
+              />
+            );
+          })}
+        </Box>
+      </ChatToolExpansionContext>
     </Box>
   );
 };

@@ -72,8 +72,9 @@ const expectExistingRemoteRecovery = async (input: {
       status === "conflict" ? [{ path, kind: "incoming" }] : [],
     ),
   });
-  expect(applied.status).toBe(200);
-  expect(await applied.json()).toMatchObject({
+  const appliedBody = await applied.text();
+  expect(applied.status, appliedBody).toBe(200);
+  expect(JSON.parse(appliedBody)).toMatchObject({
     upgrade: {
       changed: true,
       extension: { extensionId: "pstdio.remote-workspaces", status: "loaded", canUpgrade: false },
@@ -102,6 +103,7 @@ export const expectPackagedGitFreeExtensions = async () => {
       PATH: isolatedPath,
       NPM_CONFIG_USERCONFIG: npmConfigPath,
       PSTDIO_EXTENSION_CATALOG: "",
+      PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT: "0".repeat(40),
       PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([{ source: "pstdio-skills" }]),
     });
     child = started.child;

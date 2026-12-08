@@ -137,6 +137,8 @@ record value, and the host resolves the prefix in the selected storage scope, so
 manifest can declare it without knowing the project ID. `keyPrefix` cannot be combined
 with `collection` or `prefix`. It requires extension API 0.5.0.
 
+During a collection migration, a collection index can also set `movedToKeyPrefix` to the migration’s destination prefix. The host pages both locations in the same order and reads a live collection item first when its destination is occupied. Older hosts read the collection portion of this declaration.
+
 `readCollectionRecords` reads up to 100 opaque addresses from a query page and
 returns collection values in request order, with `undefined` for missing or
 deleted rows. It requires an SDK build that exports this helper.

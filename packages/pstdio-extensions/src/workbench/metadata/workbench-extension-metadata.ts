@@ -53,6 +53,7 @@ const toCommandRecord = (command: ExtensionRuntime["commands"][number]) => ({
   examples: command.cli?.examples,
   automation: command.automation,
   mutating: command.mutating || undefined,
+  readOnly: command.readOnly,
   copyResultToClipboard: command.copyResultToClipboard,
   resourceMutation: command.resourceMutation,
   confirmation: command.confirmation,

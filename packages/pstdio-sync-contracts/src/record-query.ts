@@ -43,6 +43,10 @@ export interface StorageRecordIndex {
   collection?: string;
   /** Records whose `records.id` key in the selected scope starts with this prefix, such as moved collection items. */
   keyPrefix?: string;
+  /** Also index items moved from this collection to the given key prefix. A live legacy item wins a collision. */
+  movedToKeyPrefix?: string;
+  /** Complete address prefix of wrapped items, supplied by the host when resolving movedToKeyPrefix. */
+  legacyRecordPrefix?: string;
   /** Selectable fields. Declaring a field does not make it an equality key. */
   fields: Record<string, StorageIndexField>;
   /** Explicit equality keys preceding the sort keys. Defaults to no equality keys. */

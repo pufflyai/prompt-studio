@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { getMessageCopyText, getMessageTimestampLabel } from "./message-action-panel";
+import { getMessageCopyText } from "./message-action-panel";
+import { formatExactMessageTimestamp, getMessageTimestampLabel } from "./message-timestamp";
 import type { SessionMessage } from "./message-types";
 
 describe("message action panel", () => {
@@ -36,7 +37,7 @@ describe("message action panel", () => {
       delivery: "unsent",
     };
 
-    expect(getMessageTimestampLabel(message, "en-US", "UTC")).toBe("Not sent");
+    expect(getMessageTimestampLabel(message, Date.UTC(2026, 0, 1, 9, 41))).toBe("Not sent");
   });
 
   it("formats message timestamps when present", () => {
@@ -47,6 +48,8 @@ describe("message action panel", () => {
       parts: [{ type: "text", text: "Timestamped response." }],
     };
 
-    expect(getMessageTimestampLabel(message, "en-US", "UTC")).toBe("2:35 PM");
+    expect(getMessageTimestampLabel(message, Date.UTC(2026, 4, 10, 14, 35, 40))).toBe("Just now");
+    expect(getMessageTimestampLabel(message, Date.UTC(2026, 4, 10, 14, 45))).toBe("10 min ago");
+    expect(formatExactMessageTimestamp(message.createdAt!, "en-US", "UTC")).toMatch(/May 10, 2026.*2:35:00 PM UTC/);
   });
 });

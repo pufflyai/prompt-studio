@@ -55,7 +55,14 @@ const WindowControlsOverlayStory = () => {
           workbench={workbench}
           panelControlsPlacement="host"
           storage={undefined}
-          titleBar={<DesktopProjectTabs workbench={workbench} controller={controller} platform="linux" />}
+          titleBar={
+            <DesktopProjectTabs
+              workbench={workbench}
+              controller={controller}
+              platform="linux"
+              onOpenWindow={async () => {}}
+            />
+          }
         />
       </Box>
     </WorkbenchThemeProvider>
@@ -76,6 +83,7 @@ export const OpenProjectFocus: Story = {
 };
 export const WindowControlsOverlay: Story = {
   name: "Window controls overlay",
+  description: "Open in new window moves the project tab out of its source window.",
   render: () => <WindowControlsOverlayStory />,
 };
 

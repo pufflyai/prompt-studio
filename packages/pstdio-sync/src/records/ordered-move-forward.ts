@@ -1,7 +1,14 @@
-import { fingerprint, type Json } from "pstdio-sync-contracts";
-import { collectionMoveMarkerId, collectionRecordPrefix, storageRecordId } from "./namespaces";
+import { collectionItem, collectionMarker, keyPrefixes, live, writtenByMove } from "./ordered-move-catchup";
+
+export { planCatchUpMoves, prepareCatchUpMoves } from "./ordered-move-catchup";
+
+import type { Json } from "pstdio-sync-contracts";
+import { storageRecordId } from "./namespaces";
 import type { OrderedBase } from "./ordered-base";
-import { isOrderedMoveOperation, type OrderedRecordMove, prepareOrderedMove } from "./ordered-move";
+import { conditionForward, forwardIdentity, matchesForward, parts } from "./ordered-forward-base";
+import { isOrderedMoveOperation } from "./ordered-move";
+import type { StrandedOrigin } from "./ordered-move-lineage";
+import { movedBaseStamps, type ReadReceipt } from "./ordered-move-stamps";
 import {
   type OrderedEdit,
   type OrderedOperation,
@@ -13,52 +20,20 @@ import { orderedBody } from "./ordered-projection";
 type Reader = (ids: string[]) => Promise<ReadonlyMap<string, OrderedRecord>>;
 type Prepared = { operation: OrderedOperation; identity: string };
 
-const parts = (recordId: string) => {
-  try {
-    const value = JSON.parse(recordId) as unknown;
-    return Array.isArray(value) && value.every((part) => typeof part === "string") ? (value as string[]) : undefined;
-  } catch {
-    return undefined;
-  }
-};
-const collectionItem = (recordId: string) => {
-  const value = parts(recordId);
-  if (value?.length !== 5 || value[2] !== "collection") return undefined;
-  return { scopeType: value[0]!, scopeId: value[1]!, name: value[3]!, itemId: value[4]! };
-};
-const collectionMarker = (recordId: string) => {
-  const value = parts(recordId);
-  if (value?.length !== 4 || value[2] !== "collection-moved") return undefined;
-  return { scopeType: value[0]!, scopeId: value[1]!, name: value[3]! };
-};
-
-const live = (record: OrderedRecord | undefined): record is OrderedRecord => !!record && !record.deleted;
-
-/** Whether a lifetime stamp names a host collection move, either pending or in relay order. */
-const writtenByMove = (lifetime: string) => {
-  const stamp = parts(lifetime);
-  // Canonical stamps are ["canonical", epoch, operationId]; pending ones ["pending", operationId, fingerprint].
-  const operationId = stamp?.[0] === "pending" ? stamp[1] : stamp?.[2];
-  return stamp?.[0] !== "initial" && !!operationId && isOrderedMoveOperation({ operationId });
-};
-
-const keyPrefixes = async (canonical: Reader, collections: { scopeType: string; scopeId: string; name: string }[]) => {
-  const ids = [...new Set(collections.map((item) => collectionMoveMarkerId(item.scopeType, item.scopeId, item.name)))];
-  const markers = await canonical(ids);
-  return (scopeType: string, scopeId: string, name: string) => {
-    const marker = markers.get(collectionMoveMarkerId(scopeType, scopeId, name));
-    const keyPrefix = live(marker)
-      ? (orderedBody(marker).value as { keyPrefix?: unknown } | null)?.keyPrefix
-      : undefined;
-    return typeof keyPrefix === "string" ? keyPrefix : undefined;
-  };
-};
-
 /**
  * Old collection items that a move deleted, with the record each moved to. The base describes the
  * record as the move left it, so a forwarded write loses to any edit saved there after the move.
  */
-const displacedTargets = async (operation: OrderedOperation, canonical: Reader) => {
+type SourceHistory = { receipt: ReadReceipt; requestIdentity: (id: string) => Promise<string | undefined> };
+const sameTarget = async (
+  edit: OrderedOperation["edits"][number],
+  old: OrderedRecord,
+  target: OrderedRecord,
+  history: SourceHistory,
+) =>
+  old.lifetime === target.stamps[""] ||
+  (await matchesForward(edit.base?.lifetime ?? edit.condition?.lifetime, target.lifetime, history.requestIdentity));
+const displacedTargets = async (operation: OrderedOperation, canonical: Reader, history: SourceHistory) => {
   const items = operation.edits.flatMap((edit) => {
     const item = collectionItem(edit.recordId);
     return item ? [{ recordId: edit.recordId, ...item }] : [];
@@ -76,9 +51,15 @@ const displacedTargets = async (operation: OrderedOperation, canonical: Reader) 
   for (const [from, to] of moved) {
     const old = records.get(from);
     const target = records.get(to);
-    if (!old?.deleted || !writtenByMove(old.lifetime) || !live(target)) continue;
+    if (!old?.deleted || !writtenByMove(old.lifetime) || !target) continue;
     const base = { version: 1, exists: true, deleted: false, lifetime: target.lifetime, stamps: { "": old.lifetime } };
-    targets.set(from, { to, base: base as OrderedBase });
+    const edit = operation.edits.find((item) => item.recordId === from)!;
+    if (!(await sameTarget(edit, old, target, history))) continue;
+    const stamps = edit.base?.stamps ?? (edit.condition && "stamps" in edit.condition ? edit.condition.stamps : {});
+    targets.set(from, {
+      to,
+      base: { ...base, stamps: await movedBaseStamps(stamps, old, target, history.receipt) } as OrderedBase,
+    });
   }
   return targets;
 };
@@ -136,18 +117,26 @@ const movedTexts = (edit: OrderedOperation["edits"][number], prefix: string[]) =
  * catch-up move carries it; once the item has moved, it goes to the record with its post-move base.
  */
 // One stranded edit: to its live old item, or to the moved record once the old item is gone.
-const strandedEdit = (
+const strandedEdit = async (
   edit: OrderedOperation["edits"][number],
   from: string,
   old: OrderedRecord | undefined,
   record: OrderedRecord | undefined,
-): OrderedEdit | undefined => {
+  history: SourceHistory,
+  origin?: StrandedOrigin,
+): Promise<OrderedEdit | undefined> => {
   const deleted = edit.deleted === undefined ? {} : { deleted: edit.deleted };
   if (old && !old.deleted) {
     const texts = movedTexts(edit, ["value", "value"]);
     // Based on the item as it is now: a catch-up that lands first leaves it a move tombstone, so
     // this save is skipped and then forwarded to the moved record; newer edits there keep winning.
-    const base = { version: 1, exists: true, deleted: false, lifetime: old.lifetime, stamps: old.stamps };
+    const base = {
+      version: 1,
+      exists: true,
+      deleted: false,
+      lifetime: origin?.observed.lifetime ?? old.lifetime,
+      stamps: origin?.observed.stamps ?? old.stamps,
+    };
     return {
       recordId: from,
       changes: wrappedChanges(edit.changes),
@@ -156,17 +145,18 @@ const strandedEdit = (
       base: base as OrderedBase,
     };
   }
-  if (!old?.deleted || !writtenByMove(old.lifetime) || !record || record.deleted) return undefined;
+  if (!old?.deleted || !writtenByMove(old.lifetime) || !record) return undefined;
+  if (!(await sameTarget(edit, old, record, history))) return;
   const texts = movedTexts(edit, ["value"]);
   const base = {
     version: 1,
     exists: true,
     deleted: false,
     lifetime: record.lifetime,
-    stamps: { "": record.stamps[""]! },
+    stamps: await movedBaseStamps(origin?.observed.stamps ?? {}, old, record, history.receipt),
   };
   return {
-    recordId: edit.recordId,
+    recordId: record.recordId,
     changes: edit.changes,
     ...(texts.length ? { texts } : {}),
     ...deleted,
@@ -177,21 +167,29 @@ const strandedEdit = (
 // The moves an edit relied on: the one that created the record it saw, and ones its text follows.
 const reliedOnMoves = (edit: OrderedOperation["edits"][number]) => {
   const root = parts(edit.base?.stamps[""] ?? "");
+  const lifetime = parts(edit.condition?.lifetime ?? edit.base?.lifetime ?? "");
   const created = root?.[0] === "pending" && root[1] ? [root[1]] : [];
   const texts = (edit.texts ?? []).flatMap((text) => text.dependencies.map((dependency) => dependency.operationId));
-  return [...created, ...texts].filter((operationId) => isOrderedMoveOperation({ operationId }));
+  return [...created, ...(lifetime?.[0] === "pending" && lifetime[1] ? [lifetime[1]] : []), ...texts].filter(
+    (operationId) => isOrderedMoveOperation({ operationId }),
+  );
 };
 
 const strandedMoveEdits = async (
   operation: OrderedOperation,
-  input: {
+  input: SourceHistory & {
     canonical: Reader;
+    origins?: StrandedOrigin[];
     markers: () => Promise<OrderedRecord[]>;
     refusedMove: (operationId: string) => Promise<boolean>;
   },
 ) => {
   const candidates: OrderedOperation["edits"] = [];
   for (const edit of operation.edits) {
+    if (input.origins?.some((origin) => origin.to === edit.recordId)) {
+      candidates.push(edit);
+      continue;
+    }
     if (collectionItem(edit.recordId)) continue;
     // Only this device's own move that relay order refused strands its later edits.
     for (const operationId of reliedOnMoves(edit))
@@ -201,16 +199,53 @@ const strandedMoveEdits = async (
       }
   }
   if (!candidates.length) return [];
-  const current = await input.canonical(candidates.map((edit) => edit.recordId));
-  const known = await input.markers();
-  const edits: OrderedEdit[] = [];
-  for (const edit of candidates) {
-    const from = movedFromItem(edit.recordId, known);
-    const next =
-      from && strandedEdit(edit, from, (await input.canonical([from])).get(from), current.get(edit.recordId));
-    if (next) edits.push(next);
+  const known = candidates.every((edit) => input.origins?.some((origin) => origin.to === edit.recordId))
+    ? []
+    : await input.markers();
+  const sources = candidates.flatMap((edit) => {
+    const origin = input.origins?.find((item) => item.to === edit.recordId);
+    const from = origin?.from ?? movedFromItem(edit.recordId, known);
+    const item = from && collectionItem(from);
+    return from && item ? [{ edit, origin, from, item }] : [];
+  });
+  const prefixFor = await keyPrefixes(
+    input.canonical,
+    sources.map((source) => source.item),
+  );
+  const addresses = sources.map((source) => {
+    const { scopeType, scopeId, name, itemId } = source.item;
+    const prefix = prefixFor(scopeType, scopeId, name);
+    const to =
+      prefix === undefined ? source.edit.recordId : storageRecordId([scopeType, scopeId, "kv"], prefix + itemId);
+    return { ...source, to };
+  });
+  const current = await input.canonical(addresses.flatMap(({ from, to }) => [from, to]));
+  const edits: { originalId: string; edit: OrderedEdit }[] = [];
+  for (const { edit, origin, from, to } of addresses) {
+    const next = await strandedEdit(edit, from, current.get(from), current.get(to), input, origin);
+    if (next) edits.push({ originalId: edit.recordId, edit: next });
   }
   return edits;
+};
+
+const appendCompanions = (
+  edits: OrderedEdit[],
+  originals: OrderedOperation["edits"],
+  relocated: Set<string>,
+  partialText: boolean,
+) => {
+  // Atomic saves also lost their unaffected edits. Preserve their original conditions and bases.
+  for (const edit of originals) {
+    if (relocated.has(edit.recordId) || partialText) continue;
+    const condition = edit.condition && JSON.stringify(edit.condition);
+    edits.push({
+      ...edit,
+      base: edit.base ?? null,
+      ...(condition &&
+        edit.condition &&
+        ("stamps" in edit.condition ? { expectedRevision: condition } : { observedLifetime: edit.condition })),
+    });
+  }
 };
 
 /**
@@ -218,23 +253,27 @@ const strandedMoveEdits = async (
  * deleted its items, or because the move that created the record it edited lost to another move.
  * Other refusals, and moves themselves, are not forwarded.
  */
-export const forwardDisplacedSave = async (input: {
-  operation: OrderedOperation;
-  refused: boolean;
-  skipped: ReadonlySet<string>;
-  canonical: Reader;
-  views: Reader;
-  /** Live collection markers, to map a moved record back to its collection item. */
-  markers: () => Promise<OrderedRecord[]>;
-  /** Whether this device's own move with this operation ID was refused in relay order. */
-  refusedMove: (operationId: string) => Promise<boolean>;
-}): Promise<Prepared | undefined> => {
+export const forwardDisplacedSave = async (
+  input: SourceHistory & {
+    operation: OrderedOperation;
+    refused: boolean;
+    skipped: ReadonlySet<string>;
+    canonical: Reader;
+    views: Reader;
+    origins?: StrandedOrigin[];
+    requestIdentity: (operationId: string) => Promise<string | undefined>;
+    /** Live collection markers, to map a moved record back to its collection item. */
+    markers: () => Promise<OrderedRecord[]>;
+    /** Whether this device's own move with this operation ID was refused in relay order. */
+    refusedMove: (operationId: string) => Promise<boolean>;
+  },
+): Promise<Prepared | undefined> => {
   const { operation } = input;
   if (isOrderedMoveOperation(operation)) return undefined;
   const decided = input.refused
     ? operation
     : { ...operation, edits: operation.edits.filter((edit) => input.skipped.has(edit.recordId)) };
-  const targets = await displacedTargets(decided, input.canonical);
+  const targets = await displacedTargets(decided, input.canonical, input);
   const edits = decided.edits.flatMap((edit): OrderedEdit[] => {
     const target = targets.get(edit.recordId);
     if (!target) return [];
@@ -250,73 +289,54 @@ export const forwardDisplacedSave = async (input: {
         recordId: target.to,
         changes,
         ...(texts.length ? { texts } : {}),
-        ...(edit.deleted === true ? { deleted: true } : {}),
+        ...(edit.deleted === undefined ? {} : { deleted: edit.deleted }),
         base: target.base,
       },
     ];
   });
-  edits.push(...(await strandedMoveEdits(decided, input)));
+  const stranded = await strandedMoveEdits(decided, input);
+  edits.push(...stranded.map((item) => item.edit));
   if (!edits.length) return undefined;
-  const forwarded = await prepareOrderedOperation(
-    { operationId: crypto.randomUUID(), edits },
-    await input.views(edits.map((edit) => edit.recordId)),
+  appendCompanions(
+    edits,
+    decided.edits,
+    new Set([...targets.keys(), ...stranded.map((item) => item.originalId)]),
+    !input.refused && operation.edits.some((item) => item.texts?.length),
   );
-  return { operation: forwarded, identity: await fingerprint({ forward: forwarded as unknown as Json }) };
-};
-
-/**
- * Moves for old collection items that are still live although their collection moved: a refused or
- * skipped page, or an old-format create from a device that had not seen the marker. Every device
- * plans them for the records a sync changed; conditional moves make duplicates converge.
- */
-export const planCatchUpMoves = async (input: {
-  changed: Iterable<string>;
-  canonical: Reader;
-  list: (prefix: string) => Promise<string[]>;
-}) => {
-  const collections = new Map<string, { scopeType: string; scopeId: string; name: string; items: Set<string> }>();
-  const whole = new Set<string>();
-  const entry = (scopeType: string, scopeId: string, name: string) => {
-    const key = collectionMoveMarkerId(scopeType, scopeId, name);
-    const found = collections.get(key) ?? { scopeType, scopeId, name, items: new Set<string>() };
-    collections.set(key, found);
-    return { key, found };
-  };
-  for (const id of input.changed) {
-    const item = collectionItem(id);
-    if (item) entry(item.scopeType, item.scopeId, item.name).found.items.add(id);
-    const marker = collectionMarker(id);
-    if (marker) whole.add(entry(marker.scopeType, marker.scopeId, marker.name).key);
+  // An old and a new address in one atomic save may now denote the same record.
+  // Such a group cannot preserve both original writes. Keep the relay's atomic skip.
+  if (new Set(edits.map((edit) => edit.recordId)).size !== edits.length) return undefined;
+  const views = await input.views(edits.map((edit) => edit.recordId));
+  for (const edit of edits) {
+    const view = views.get(edit.recordId);
+    if (!view) continue;
+    // A previous forward may already be canonical, or still pending in this transaction.
+    // Accept its stamp only when this save actually observed the original operation.
+    const original = decided.edits.find(
+      (original) =>
+        (targets.get(original.recordId)?.to ??
+          stranded.find((item) => item.originalId === original.recordId)?.edit.recordId ??
+          original.recordId) === edit.recordId,
+    );
+    if (original)
+      await conditionForward(
+        edit,
+        original,
+        view,
+        targets.has(original.recordId),
+        !!collectionItem(edit.recordId),
+        input.requestIdentity,
+      );
+    if (
+      original &&
+      edit.base &&
+      (targets.has(original.recordId) || stranded.some((item) => item.originalId === original.recordId))
+    ) {
+      const { version, exists, deleted, lifetime } = edit.base;
+      edit.observedLifetime = { version, exists, deleted, lifetime };
+    }
   }
-  if (!collections.size) return [];
-  const prefixFor = await keyPrefixes(input.canonical, [...collections.values()]);
-  const moves: OrderedRecordMove[] = [];
-  for (const [key, { scopeType, scopeId, name, items }] of collections) {
-    const prefix = prefixFor(scopeType, scopeId, name);
-    if (prefix === undefined) continue;
-    // A listed projection can predate items created in the same sync, so keep the changed ones too.
-    const ids = whole.has(key)
-      ? [...new Set([...(await input.list(collectionRecordPrefix(scopeType, scopeId, name))), ...items])]
-      : [...items];
-    for (const from of ids)
-      moves.push({ from, to: storageRecordId([scopeType, scopeId, "kv"], prefix + collectionItem(from)!.itemId) });
-  }
-  return moves;
-};
-
-/** Prepare catch-up moves in bounded groups; an item whose target is taken stays where it is. */
-export const prepareCatchUpMoves = async (moves: OrderedRecordMove[], views: Reader) => {
-  const prepared: Prepared[] = [];
-  let pending = moves;
-  while (pending.length) {
-    const page = pending.slice(0, 100);
-    const result = await prepareOrderedMove(await views(page.flatMap(({ from, to }) => [from, to])), {
-      moves: page,
-      field: ["value"],
-      conflict: "skip",
-    });
-    if (result.operation) prepared.push({ operation: result.operation, identity: result.identity! });
-    pending = [...result.remaining, ...pending.slice(100)];
-  }
-  return prepared;
+  const operationId = `forward:${crypto.randomUUID()}:${operation.fingerprint}`;
+  const forwarded = await prepareOrderedOperation({ operationId, edits }, views);
+  return { operation: forwarded, identity: await forwardIdentity(operationId, operation.fingerprint) };
 };

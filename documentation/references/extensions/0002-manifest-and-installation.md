@@ -99,6 +99,11 @@ for this host.
 
 ## Installing And Updating
 
+First-party releases can publish a data-only Contributions preview alongside
+the package. The preview describes the compatible release and is tied to its
+package digest. The extension catalog card remains available when a release
+has no preview.
+
 Installs and updates are explicit. Source that appears in the extensions root is never adopted on its own.
 
 Team owners can require a frozen package through **Settings → Managed extensions**. The host installs
@@ -222,12 +227,19 @@ Explicit Git refs and other repository sources use the system Git executable. Wh
   written. The host checks `package.json` before it installs anything. It imports the entry to
   validate it only after the install.
 
-The host reads its packaged catalog unless `PSTDIO_EXTENSION_CATALOG` points to a local JSON file or
-an HTTPS URL. Remote catalogs are cached under `$PSTDIO_HOME/cache/extension-catalog`. The catalog is
-trusted configuration because every entry names code the host may run.
+Packaged hosts verify the commit of a release-managed Git extension before installing it. A stable build pins its release commit. A nightly pins the main commit selected for extension sources. Explicit custom Git installs and source-development workspaces retain their selected sources.
 
-The host records the commit it cloned, but it does not yet check that commit against an expected
-value, and it does not check a signature on remote catalogs. PS-528 adds both.
+The packaged catalog is the default. Operators can select a signed remote catalog with `PSTDIO_SIGNED_EXTENSION_CATALOG` and an absolute `PSTDIO_EXTENSION_CATALOG_TRUST_FILE` path. The deprecated `PSTDIO_EXTENSION_CATALOG` still accepts a trusted local file or a legacy HTTPS catalog during migration. Configure one selector at a time.
+
+### Publishing a signed catalog
+
+1. Run `bun scripts/release/sign-extension-catalog.ts keygen private.pem public.pem` on the publishing machine. Keep the private key there.
+2. Provision the trust file independently on clients. Its shape is `{"version":1,"catalogs":[{"url":"https://catalog.example/extensions.json","catalogId":"example","keys":[{"id":"release","publicKeyPem":"<SPKI public PEM>"}]}]}`.
+3. Prepare the payload with `version` 2, the matching `catalogId`, an increasing integer `sequence`, UTC `issuedAt` and `expiresAt`, and the usual `extensions` array. Use a full lowercase Git SHA for each entry.
+4. Run `bun scripts/release/sign-extension-catalog.ts sign release private.pem payload.json envelope.json`. Verify with `bun scripts/release/sign-extension-catalog.ts verify /absolute/trust.json https://catalog.example/extensions.json envelope.json`, then publish the envelope to that exact HTTPS URL.
+5. For rotation, distribute both public keys first, switch the publisher, then remove the retired key. Each load checks current trust, including when reading cached data.
+
+A connection failure or server error can use the last authenticated, unexpired envelope. Redirects, client errors, invalid signatures, expired or revoked keys, and lower sequences fail the load. Reusing a sequence requires identical payload bytes. Increase the sequence to change the expiry.
 
 ## Trust
 

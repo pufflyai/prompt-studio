@@ -7,7 +7,7 @@ import { preparationHostIdentity } from "../prepared-revision";
 import { createExtensionProcessEnvironment } from "../process-environment";
 import { closeBackendWorkers, loadBackendDefinition, restartBackendWorker } from "./backend-workers";
 import { createBackendWorkerPool } from "./pool";
-import { HANDLER_MARKER } from "./protocol";
+import { HANDLER_MARKER, waitForBackendStop } from "./protocol";
 import type { BackendWorker } from "./supervisor";
 
 const roots: string[] = [];
@@ -55,6 +55,8 @@ test("an unused candidate leaves the active worker running until a new generatio
   await oldWorker.exited;
   const stale = await active.acquire().catch((error) => error);
   expect(stale).toMatchObject({ code: "backend_unavailable" });
+  // Cleanup that arrives after the upgrade can tell that the replaced worker is gone.
+  expect(await waitForBackendStop(stale)).toBe(true);
 });
 
 test("a different folder keeps its shared worker when the first folder adopts a new generation", async () => {
@@ -69,6 +71,34 @@ test("a different folder keeps its shared worker when the first folder adopts a 
   expect(await next(second)).toBe(3);
   const stale = await first.acquire().catch((error) => error);
   expect(stale).toMatchObject({ code: "backend_unavailable" });
+  // The other folder still runs that worker, so this folder's cleanup is not proven.
+  expect(await waitForBackendStop(stale)).toBe(false);
+});
+
+test("each upgraded folder observes the shared worker stop after the last folder upgrades", async () => {
+  const { root, revision } = await fixture();
+  const shared = await revision("shared");
+  const firstPath = join(root, "first");
+  const secondPath = join(root, "second");
+  const first = await loadBackendDefinition(firstPath, shared);
+  const second = await loadBackendDefinition(secondPath, shared);
+  expect(await next(first)).toBe(1);
+  expect(await next(second)).toBe(2);
+  const oldWorker = await second.acquire();
+  const replacement = await revision("replacement");
+  const firstReplacement = await loadBackendDefinition(firstPath, replacement);
+  expect(await next(firstReplacement)).toBe(1);
+  const stillShared = await first.acquire().catch((error) => error);
+  expect(await waitForBackendStop(stillShared)).toBe(false);
+
+  const secondReplacement = await loadBackendDefinition(secondPath, replacement);
+  expect(await next(secondReplacement)).toBe(2);
+  await oldWorker.exited;
+  for (const previous of [first, second]) {
+    const stale = await previous.acquire().catch((error) => error);
+    expect(stale).toMatchObject({ code: "backend_unavailable" });
+    expect(await waitForBackendStop(stale)).toBe(true);
+  }
 });
 
 test("reloading unchanged source starts it fresh without restarting a worker another folder uses", async () => {
@@ -168,6 +198,36 @@ test("a restarted worker cannot answer for a different handler definition", asyn
 });
 
 const stopOutcomes = ["pending cleanup", "bounded rejection"] as const;
+test("a queued old acquisition cannot start a worker after its retirement was confirmed", async () => {
+  const { root, revision } = await fixture();
+  const marker = join(root, "old-worker-pid");
+  const original = await revision(
+    "old",
+    `import { writeFileSync } from "node:fs";
+     writeFileSync(${JSON.stringify(marker)}, String(process.pid));
+     export default { next: () => ++calls };`,
+  );
+  const active = await loadBackendDefinition(root, original);
+  expect(await next(active)).toBe(1);
+  await (await active.acquire()).stop();
+  await rm(marker);
+  const replacement = await loadBackendDefinition(root, await revision("replacement"));
+  const reload = restartBackendWorker(root, original);
+  const oldAcquisition = active.acquire().catch((error: unknown) => error);
+  const adopted = next(replacement);
+  await reload;
+  expect(await adopted).toBe(1);
+  const stale = await oldAcquisition;
+  expect(stale).toMatchObject({ code: "backend_unavailable" });
+  expect(await waitForBackendStop(stale)).toBe(true);
+  const pid = Number(
+    await Bun.file(marker)
+      .text()
+      .catch(() => ""),
+  );
+  expect(pid === 0 || !isProcessAlive(pid)).toBe(true);
+});
+
 test.skipIf(process.platform === "win32").each(stopOutcomes)("pool close sees %s after replacement", async (mode) => {
   const { revision } = await fixture();
   const { entryPath } = await revision(
@@ -225,5 +285,116 @@ test.skipIf(process.platform === "win32").each(stopOutcomes)("pool close sees %s
     holdCleanup.mockRestore();
     if (isProcessAlive(failedPid)) nativeKill(-failedPid, "SIGKILL");
     await Promise.allSettled([failed.exited, pool.close()]);
+  }
+});
+
+test.skipIf(process.platform === "win32").each(stopOutcomes)(
+  "retiring a forgotten worker preserves its %s outcome",
+  async (mode) => {
+    const { revision } = await fixture();
+    const { entryPath } = await revision(
+      "forgotten-watchdog",
+      "export default { pid: () => process.pid, hang() { while (true); } };",
+    );
+    const pool = createBackendWorkerPool(() => ({
+      entryPath,
+      env: createExtensionProcessEnvironment(),
+      watchdog: { heartbeatMs: 20, unresponsiveMs: 500 },
+    }));
+    const worker = await pool.acquire("same");
+    const invoke = (handler: "pid" | "hang") => {
+      const definition = worker.definition as Record<typeof handler, { [HANDLER_MARKER]: string }>;
+      return worker.invoke({
+        handlerId: definition[handler][HANDLER_MARKER],
+        context: {},
+        surface: { kind: "object", members: {} },
+        args: [],
+      });
+    };
+    const pid = (await invoke("pid")) as number;
+    const nativeKill = process.kill.bind(process);
+    const cleanupStarted = Promise.withResolvers<void>();
+    const holdCleanup = spyOn(process, "kill").mockImplementation((target, signal) => {
+      if (target === -pid && signal === "SIGKILL") {
+        cleanupStarted.resolve();
+        return true;
+      }
+      return nativeKill(target, signal);
+    });
+    try {
+      await expect(invoke("hang")).rejects.toThrow("did not respond");
+      await cleanupStarted.promise;
+      // The closed worker is no longer acquirable, but its process tree still needs cleanup.
+      const retirement = pool.retire("same").catch((error: unknown) => error);
+      if (mode === "bounded rejection") {
+        const failure = await worker.stop().catch((error: unknown) => error);
+        expect(failure).toBeInstanceOf(Error);
+        expect(await retirement).toBe(failure);
+        // A retry cannot turn a failed stop into a successful missing-entry result.
+        expect(await pool.retire("same").catch((error: unknown) => error)).toBe(failure);
+      } else {
+        expect(await Promise.race([retirement.then(() => "settled"), Bun.sleep(20).then(() => "pending")])).toBe(
+          "pending",
+        );
+        expect(isProcessAlive(pid)).toBe(true);
+        nativeKill(-pid, "SIGKILL");
+        await retirement;
+      }
+    } finally {
+      holdCleanup.mockRestore();
+      if (isProcessAlive(pid)) nativeKill(-pid, "SIGKILL");
+      await Promise.allSettled([worker.exited, pool.close()]);
+    }
+  },
+);
+
+test.skipIf(process.platform === "win32")("retirement preserves failed cleanup during startup", async () => {
+  const { root, revision } = await fixture();
+  const marker = join(root, "starting-pid");
+  const { entryPath } = await revision(
+    "hung-load",
+    `import { writeFileSync } from "node:fs";
+     writeFileSync(${JSON.stringify(marker)}, String(process.pid));
+     while (true);
+     export default {};`,
+  );
+  let stopStarting: (() => Promise<void>) | undefined;
+  const pool = createBackendWorkerPool(() => ({
+    entryPath,
+    env: createExtensionProcessEnvironment(),
+    onStarting(stop) {
+      stopStarting = stop;
+    },
+  }));
+  const starting = pool.acquire("same").catch((error: unknown) => error);
+  let pid = 0;
+  const nativeKill = process.kill.bind(process);
+  let holdCleanup: { mockRestore(): void } | undefined;
+  try {
+    for (let attempt = 0; attempt < 100 && !pid; attempt++) {
+      pid = Number(
+        await Bun.file(marker)
+          .text()
+          .catch(() => ""),
+      );
+      if (!pid) await Bun.sleep(10);
+    }
+    expect(pid).toBeGreaterThan(0);
+    holdCleanup = spyOn(process, "kill").mockImplementation((target, signal) => {
+      if (target === -pid && signal === "SIGKILL") return true;
+      return nativeKill(target, signal);
+    });
+    const forced = stopStarting!().catch((error: unknown) => error);
+    const retirement = pool.retire("same").catch((error: unknown) => error);
+    expect(await starting).toMatchObject({ code: "backend_unavailable" });
+    const failure = await forced;
+    expect(failure).toBeInstanceOf(Error);
+    expect(isProcessAlive(pid)).toBe(true);
+    expect(await retirement).toBe(failure);
+    expect(await pool.retire("same").catch((error: unknown) => error)).toBe(failure);
+  } finally {
+    holdCleanup?.mockRestore();
+    if (pid && isProcessAlive(pid)) nativeKill(-pid, "SIGKILL");
+    await Promise.allSettled([stopStarting?.(), starting, pool.close()]);
   }
 });

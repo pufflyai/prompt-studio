@@ -1,6 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
+import { readPerformanceEndpoint } from "pstdio/performance";
 import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
+import { readPerformanceEndpointDescriptor, resolvePstdioPerformanceEndpoint } from "pstdio-paths";
 import { test } from "../testing/packaged-fixture";
 import {
   createPackagedHome,
@@ -22,8 +24,6 @@ import {
   stopMonitoring,
 } from "./packaged-performance-helpers";
 import { createPackagedProject, openPackagedProject } from "./packaged-project-helpers";
-
-// Renderer CPU budgets are benchmarks in packaged-renderer.p3.bench.ts.
 
 // Whole-case allowance includes cold project/tool preparation and owned cleanup (PS-1232).
 test.setTimeout(120_000);
@@ -85,12 +85,12 @@ test("keeps performance measurements live when switching and closing project tab
 test("a local extension control highlights workbench renders and releases the canvas", async () => {
   let app: PackagedApp | null = null;
   try {
+    const source = fileURLToPath(new URL("../../../../packages/e2e/src/fixtures/render-highlights", import.meta.url));
     ({ app } = await launchProject("Workbench highlights", {
       monitoring: true,
-      extraExtension: {
-        installName: "render-highlights",
-        source: fileURLToPath(new URL("../../../../packages/e2e/src/fixtures/render-highlights", import.meta.url)),
-      },
+      extraExtension: { installName: "render-highlights", source },
+      // Cold fixture setup prepares the render-highlights guest alongside Home.
+      homeReadyTimeoutMs: 15_000,
     }));
     const toggle = app.page.frameLocator('iframe[title="Render highlight control"]').getByRole("button", {
       name: "Highlight workbench renders",
@@ -285,8 +285,26 @@ test("shares the performance snapshot with people and agents until monitoring st
   try {
     ({ app } = await launchProject("Shared snapshot", { monitoring: true }));
 
+    // Wait for the first live workbench sample without polling the browser bridge during startup.
+    const endpoint = resolvePstdioPerformanceEndpoint({ env: { PSTDIO_HOME: app.home } });
+    await expect
+      .poll(
+        async () => {
+          try {
+            if (!readPerformanceEndpointDescriptor(endpoint)) return;
+          } catch (error) {
+            // The desktop can still be writing the descriptor during the first poll.
+            if (error instanceof SyntaxError) return;
+            throw error;
+          }
+          const snapshot = (await readPerformanceEndpoint(endpoint, 5_000)) as PerformanceSnapshot | null;
+          return snapshot?.processes.map(({ role }) => role);
+        },
+        { message: "Waiting for the desktop to publish a live workbench sample", timeout: 10_000 },
+      )
+      .toContain("workbench");
+
     // A person and an agent read the same local snapshot through their own interface.
-    // The first snapshot has no processes until monitoring takes its first sample.
     await expect
       .poll(async () => (await readSnapshot(app!.page))?.processes.map((process) => process.role))
       .toContain("workbench");

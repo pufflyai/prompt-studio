@@ -18,6 +18,15 @@ Stable app and SDK releases share the same number. SDK and UI previews can be pu
 
 The host decides what loads. It compares its own extension API version with `engines.pstdio`. Updating `@pstdio/sdk` in your extension does not update the app. A newer SDK can compile code that calls APIs your app does not have yet.
 
+API 0.6.4 adds `follow: true` to `ctx.sessions.stream` for conversation observers.
+The host includes the observation identity in its `ready` event and sends run status
+through `/session_status` patches. The default stream still completes with the run.
+
+API 0.6.5, after 0.51.0, adds optional `availability.inconclusive` to agent
+information. It means the host received no availability result, such as when a
+backend is slow or restarting. Existing availability types remain supported.
+Publish the supporting SDK and host before independent consumers use this field.
+
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
 runtime capabilities. The host does not import its entry module or build its
@@ -608,8 +617,29 @@ Status-bar webviews and their popovers receive the optional `statusBarContext` h
 API 0.6.2 step. Existing contributions keep their placement and resource binding. Consumers can use the prop
 when present and fall back on older hosts. See [status bar widgets](0004-contribution-api.md#status-bar-widgets).
 
+## Indexed reads during collection moves on main
+
+A collection index may set `movedToKeyPrefix` to page remaining collection items and already moved records together. This additive option shares the unreleased API step on main. Older hosts index the original collection. See [storage indexes](../sdk/0004-storage.md).
+
 ## Fixed tabs in Main (API 0.6.3)
 
 Panel pages can set `main.fixedTabs` to keep their declared static slots open. Extensions that require this behavior should declare `engines.pstdio: "^0.6.3"`. See [Main panel tabs](0009-modes-and-layout.md).
 
-*Updated at: 2026-12-01*
+## Cloud project folder choice on main
+
+`client.account.downloadCloudProject(id, { folder })` takes the optional new folder for a Cloud project's files in
+the additive API 0.6.3 step, after the released API 0.6.2 in 0.50.0. Older hosts ignore the folder and give the
+project a managed folder.
+
+## Background command reads (API 0.6.4)
+
+Extensions can declare a command with `readOnly: true` to let a retained webview finish
+reading while another page is open. The host checks the active command declaration before
+execution. Older commands remain supported and wait for the viewer to return when they
+need its presentation. Extensions using the new declaration should require `^0.6.4`.
+
+## Folder copies deprecated (API 0.6.4)
+
+Cloud folder copies were removed. The six `/client` folder copy methods and their contract types are deprecated, and the methods now always reject because the host no longer serves them. No first-party extension, dashboard or client calls them. Artifact mounts no longer sync `node_modules`, `.git`, `.DS_Store` or `Thumbs.db` in any letter case: writes through those names throw, and records already synced under them are hidden. The change rules would count these as breaking. The product owner kept them in this additive step, because nothing calls the folder methods and the removed sync never worked on every platform. Existing `^0.6.0` ranges still load.
+
+*Updated at: 2026-12-07*

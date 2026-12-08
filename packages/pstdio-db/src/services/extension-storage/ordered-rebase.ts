@@ -132,7 +132,10 @@ export const rebaseOrderedProjection = async (
   // settled author group's confirmed state in the same row write as its projection.
   const canonical = owner.extensionId === coreOwnerId ? undefined : createOrderedCanonicalBatch(journal);
   const source = journal;
-  const local = await settleLocalOrderedSaves(journal, tx, owner, undefined, canonical, authored);
+  // A founding upload in flight keeps new saves pending until the relay accepts or refuses its state.
+  const local = journal.settlementHeld
+    ? undefined
+    : await settleLocalOrderedSaves(journal, tx, owner, undefined, canonical, authored);
   changed = [...new Set([...changed, ...(local?.changed ?? [])])];
   journal = canonical?.journal ?? journal;
   const hasPending = !canonical || (local?.pending ?? true);

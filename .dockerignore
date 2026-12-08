@@ -8,6 +8,14 @@
 !.pstdio/extensions/*/
 .pstdio/extensions/*/**
 !.pstdio/extensions/*/package.json
+# The landing page resolves links from published docs to Extension Lab files.
+!.pstdio/extensions/extension-lab/README.md
+!.pstdio/extensions/extension-lab/docs/
+!.pstdio/extensions/extension-lab/docs/**
+!.pstdio/extensions/extension-lab/src/
+!.pstdio/extensions/extension-lab/src/**
+!.pstdio/extensions/extension-lab/assets/
+!.pstdio/extensions/extension-lab/assets/great-wave.jpg
 .nx
 .vscode
 .idea

@@ -5,7 +5,8 @@ import {
   type KanbanRendererCreateSubmission,
 } from "@pstdio/ui/kanban-renderer";
 import { useRef, useState } from "react";
-import { buildTicketAttributes } from "../../data/mappers";
+import { buildTicketAttributes, ticketTagAttributeId } from "../../data/mappers";
+import { isSingleSelectTicketTag } from "../../data/ticket-tags";
 import { createTicketFormConfig, localizeTicketFormOption, localizeTicketFormValue } from "../../ticket-create-form";
 import type { Plan } from "../contracts";
 import { timelineTicketProperties } from "../model/ticket-properties";
@@ -157,13 +158,15 @@ export function TicketForm(props: TicketFormProps) {
     }
     onDone(result.ticket.id);
   };
-  const columnAttributeId = context.trackId ? plan.trackProperty?.id : "status";
+  const grouping = plan.trackProperty;
+  const groupValue = context.trackId && grouping && isSingleSelectTicketTag(grouping) ? context.trackId : undefined;
+  const columnAttributeId = groupValue && grouping ? ticketTagAttributeId(grouping) : "status";
   const defaultStatusId = plan.statuses.find((status) => status.isDefault)?.id ?? "";
   return (
     <KanbanRendererCreateDialog
       open
       draftKey={JSON.stringify(["timeline-create", projectId, kind, context.trackId, context.deadlineId])}
-      columnId={context.trackId ?? defaultStatusId}
+      columnId={groupValue ?? defaultStatusId}
       columnAttributeId={columnAttributeId}
       attributes={created ? [] : attributes}
       config={

@@ -47,8 +47,8 @@ test("invalid scope and stale mode revisions leave the saved work scope intact",
   const before = await readAutoBuildSupervisor(ctx);
   await expect(autoBuildScopeCommand.run(ctx, { revision: "old", queries: [{}] })).rejects.toThrow("stopped");
   await expect(autoBuildScopeCommand.run(ctx, { revision: "test", queries: [] })).rejects.toThrow("work query");
-  await expect(autoBuildScopeCommand.run(ctx, { revision: "test", queries: [{ track: "Unknown" }] })).rejects.toThrow(
-    "Unknown track",
+  await expect(autoBuildScopeCommand.run(ctx, { revision: "test", queries: [{ tags: ["Unknown"] }] })).rejects.toThrow(
+    "Unknown tag",
   );
   expect(await readAutoBuildSupervisor(ctx)).toEqual(before);
 });
@@ -107,4 +107,14 @@ test("a prerequisite change during evidence readback refreshes the dependency sn
     storage.records.query = query;
     ctx.sessions.query = sessions;
   }
+});
+
+test("a retired saved scope cannot widen the supervisor's work selection", async () => {
+  const { ctx, storage, ticket } = await fixture();
+  await ticket("Outside the old scope");
+  await storage.set("auto-build-supervisor", {
+    sessionId: "supervisor",
+    scope: { revision: "test", queries: [{ track: "Old selection" }] },
+  });
+  await expect(readNextTickets(ctx, await readAutoBuildMode(ctx))).rejects.toThrow("Save the work scope again");
 });

@@ -127,6 +127,9 @@ export const installFrameNavigation = (send: (message: Omit<FrameMessage, "proto
     requestAnimationFrame(() => {
       if (!target.isConnected || document.activeElement !== target) return;
       const rect = target.getBoundingClientRect();
+      // The canvas cannot reveal a control clipped by its own frame, including a popup awaiting placement.
+      if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= window.innerWidth || rect.top >= window.innerHeight)
+        return;
       send({ type: "focus", x: rect.left, y: rect.top, width: rect.width, height: rect.height });
     });
   });

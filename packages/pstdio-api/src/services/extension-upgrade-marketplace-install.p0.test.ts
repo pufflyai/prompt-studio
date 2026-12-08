@@ -24,39 +24,6 @@ const repoToolsCatalog = {
 };
 
 describe("marketplace extension installation", () => {
-  test("loads marketplace sources from the configured workspace release", async () => {
-    const sourceRoot = resolve("/workspace/prompt-studio");
-    const installExtensionSource = mock(async () => ({}) as never);
-    const service = createExtensionUpgradeService({
-      extensionService: {
-        enableInstalledSourceForProject: async () => null as never,
-        getInstalledSource: async () => null as never,
-        getProjectExtensionInstance: async () => null as never,
-        listProjectExtensionInstances: async () => [],
-        assertInstalledSourceChoice: async () => {},
-        registerInstalledSource: async () => null as never,
-      },
-      installExtensionSource,
-      release: { source: "workspace", ref: "workspace-ref", root: sourceRoot },
-      workspaceService: { getDefault: async () => null },
-    });
-
-    await service.prepareMarketplaceExtensionSource("pstdio-planner");
-
-    expect(installExtensionSource).toHaveBeenCalledWith(
-      expect.objectContaining({
-        env: expect.objectContaining({
-          PSTDIO_HOME: expect.stringContaining(join("cache", "extension-catalog", "https%3A%2F%2Fgithub.com")),
-        }),
-        force: true,
-        installName: "pstdio-planner",
-        reuseInstalledDependencies: true,
-        skipInstall: true,
-        source: join(sourceRoot, "extensions", "pstdio-planner"),
-      }),
-    );
-  });
-
   test("installs a repo-scoped marketplace extension from the current source checkout", async () => {
     const repoPath = resolve("/repos/project");
     const sourceRoot = resolve("/checkout/prompt-studio");

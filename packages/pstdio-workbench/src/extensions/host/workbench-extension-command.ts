@@ -32,7 +32,7 @@ export interface WorkbenchExtensionCommandContext {
   workbench: WorkbenchModuleContext;
 }
 export interface ExecuteWorkbenchExtensionCommandInput {
-  onViewerReplace?(resource: ResourceRef): void;
+  onViewerReplace?(resource: ResourceRef, value: unknown): void;
   onNavigationCommit?(): void;
   onAdmitted?(): void;
   createFeedback?: CreateOperationFeedback;
@@ -83,7 +83,6 @@ export const executeWorkbenchExtensionCommandResponse = async (
   const captured = context.workbench.viewers.captureContext(input.placement);
   const invocation = {
     ...captured,
-    onViewerReplace: input.onViewerReplace,
     onNavigationCommit: input.onNavigationCommit,
     removalVersion: input.removalVersion ?? captured.removalVersion,
     isViewerCurrent: input.isViewerCurrent ?? captured.isViewerCurrent,
@@ -126,6 +125,7 @@ export const executeWorkbenchExtensionCommandResponse = async (
           toWorkbenchNavigationTarget(navigationTarget, { region: input.region }),
           {
             ...invocation,
+            onViewerReplace: (resource) => input.onViewerReplace?.(resource, outcome.value),
             projectId: context.projectId,
           },
         );

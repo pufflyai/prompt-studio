@@ -4,11 +4,14 @@ import { useState } from "react";
 import { ChatPanel } from "./chat-panel";
 import type { SessionMessage } from "./message-types";
 
+const exampleTime = Date.now();
+
 const completedTurnMessages: SessionMessage[] = [
   {
     id: "completed-user-1",
     role: "user",
-    createdAt: Date.UTC(2026, 7, 6, 12),
+    createdAt: exampleTime - 10 * 60_000,
+    sender: { type: "user", id: "example-user", name: "Alex Morgan" },
     parts: [{ type: "text", text: "Make the change." }],
   },
   {
@@ -32,7 +35,7 @@ const completedTurnMessages: SessionMessage[] = [
   {
     id: "completed-user-2",
     role: "user",
-    createdAt: Date.UTC(2026, 7, 6, 12, 4),
+    createdAt: exampleTime,
     parts: [{ type: "text", text: "Thanks." }],
   },
 ];
@@ -93,6 +96,7 @@ const panelProps = {
 };
 export const TurnBoundaries: Story = {
   id: "patterns-chat-message-actions--turn-boundaries",
+  description: "User avatars and actions start at the left. Assistant actions appear after the final text in a turn.",
   render: () => (
     <HStack alignItems="flex-start" gap="md">
       <Box data-message-action-example="completed" width="480px">

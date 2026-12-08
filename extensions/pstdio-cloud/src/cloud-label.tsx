@@ -1,4 +1,4 @@
-import { HStack, Icon, Spinner, Text } from "@chakra-ui/react";
+import { HStack, Icon, Text } from "@chakra-ui/react";
 import { resolveIconComponent } from "@pstdio/ui";
 import { useCloudContext } from "./cloud-context";
 import { cloudStatus } from "./status";
@@ -17,12 +17,11 @@ export const CloudIcon = (props: { name: string; compact?: boolean; color?: stri
   return component ? <Icon as={component} boxSize={boxSize} color={color} aria-hidden="true" /> : null;
 };
 
-const CloudStatusIcon = (props: { status?: ReturnType<typeof cloudStatus>; active?: boolean; error?: string }) => {
-  const { status, active, error } = props;
-  if (active && status?.key !== "offline") return <Spinner size="xs" />;
-  let icon = status?.icon ?? "cloud";
+const CloudStatusIcon = (props: { status: ReturnType<typeof cloudStatus>; error?: string }) => {
+  const { status, error } = props;
+  let icon = status.icon;
   if (error) icon = "triangle-alert";
-  if (status?.key === "offline") icon = "wifi-off";
+  if (status.key === "offline") icon = "wifi-off";
   return <CloudIcon name={icon} compact />;
 };
 
@@ -66,17 +65,12 @@ export const CloudLabel = (props: { data: ReturnType<typeof useCloud>["data"]; o
       case "uploading":
         label = t("status.uploading", "Uploading");
         break;
-      case "checking":
-        label = t("status.checking", "Syncing project data");
-        break;
       case "waiting":
         label = t("status.waiting", "Waiting to sync");
         break;
+      case "checking":
       case "syncing":
-        label =
-          status.count === undefined
-            ? t("status.syncing", "Syncing")
-            : t("status.syncingCount", "Syncing {{count}}", { count: status.count });
+        label = t("status.syncing", "Syncing…");
         break;
       case "synced":
         label = t("status.synced", "Synced");
@@ -89,7 +83,7 @@ export const CloudLabel = (props: { data: ReturnType<typeof useCloud>["data"]; o
   if (warning) color = "fg.warning";
   return (
     <HStack gap="xs" color={color} title={error}>
-      <CloudStatusIcon status={status} active={data?.signingIn || status?.active} error={error} />
+      <CloudStatusIcon status={status} error={error} />
       <Text textStyle="label/XS" whiteSpace="nowrap">
         {label}
       </Text>

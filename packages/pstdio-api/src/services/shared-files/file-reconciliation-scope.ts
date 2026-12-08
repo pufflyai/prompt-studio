@@ -2,7 +2,7 @@ import type { ArtifactMount } from "pstdio-api-contracts/extension-kernel";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import type { createFileProjectionIO } from "./file-io";
 import type { fileProjection } from "./file-state";
-import { type createFileTree, fileRecordId, within } from "./file-tree";
+import { type createFileTree, fileRecordId, isLocalOnlyPath, within } from "./file-tree";
 
 type Storage = Awaited<ReturnType<ExtensionsRouteDeps["extensionStorageService"]["open"]>>;
 interface ScopeAddress {
@@ -17,7 +17,9 @@ export const createFileReconciliationScope = (input: {
   projection: ReturnType<typeof fileProjection>;
 }) => {
   const included = (path: string) =>
-    input.roots.some((root) => within(path, root) || within(root, path)) && !input.tree.implicit.has(path);
+    input.roots.some((root) => within(path, root) || within(root, path)) &&
+    !input.tree.implicit.has(path) &&
+    !isLocalOnlyPath(path);
   const records = async (storage: Storage, scope: ScopeAddress) => {
     if (!scope.paths) return storage.records.list('["artifact-file",');
     const points = await Promise.all(scope.paths.map((path) => storage.records.read(fileRecordId(path))));
@@ -33,6 +35,7 @@ export const createFileReconciliationScope = (input: {
     for (const path of points) await put(path);
     const directories = async (path: string) => {
       for (const child of await input.local.listDirs(path)) {
+        if (isLocalOnlyPath(child)) continue;
         await put(child);
         await directories(child);
       }

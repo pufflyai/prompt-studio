@@ -52,12 +52,6 @@ const createDraft = () => {
   };
 };
 /** Drafts and pending work survive remounts per resource/thread and retire with the workbench. */
-export const peekResourceActivityDraft = (workbench: WorkbenchCore, identity: string, replyToId?: string) =>
-  caches
-    .get(workbench)
-    ?.get(identity)
-    ?.get(replyToId ?? "");
-
 export const resourceActivityDraft = (workbench: WorkbenchCore, identity: string, replyToId?: string) => {
   let cache = caches.get(workbench);
   if (!cache) {

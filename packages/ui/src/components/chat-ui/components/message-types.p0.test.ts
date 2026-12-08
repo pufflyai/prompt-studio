@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  getAssistantMessageActionTargetId,
+  getAssistantMessageActionIndex,
   groupMessagesByTurn,
   normalizeChatMessagesForDisplay,
   type SessionMessage,
@@ -80,10 +80,8 @@ describe("chat message types", () => {
 
     expect(normalizeChatMessagesForDisplay(input)).toEqual(shown);
     expect(normalizeChatMessagesForDisplay([...input, next])).toEqual([...shown, next]);
-    expect(getAssistantMessageActionTargetId(normalizeChatMessagesForDisplay(input))).toBe("reply");
-    expect(
-      getAssistantMessageActionTargetId(normalizeChatMessagesForDisplay(input, { streaming: true }), true),
-    ).toBeNull();
+    expect(getAssistantMessageActionIndex(shown)).toBeNull();
+    expect(getAssistantMessageActionIndex(normalizeChatMessagesForDisplay(input, { streaming: true }))).toBeNull();
   });
 
   test("normalizes activity-only messages into the next assistant response", () => {
@@ -185,7 +183,8 @@ describe("chat message types", () => {
     );
     const { groups } = groupMessagesByTurn(normalized);
 
-    expect(getAssistantMessageActionTargetId(groups[0]?.responses ?? [])).toBe("final");
+    const responses = groups[0]?.responses ?? [];
+    expect(getAssistantMessageActionIndex(responses)).toBe(responses.findIndex((message) => message.id === "final"));
   });
 
   test("does not target message actions when a tool follows the last assistant response", () => {
@@ -203,6 +202,18 @@ describe("chat message types", () => {
     );
     const { groups } = groupMessagesByTurn(normalized);
 
-    expect(getAssistantMessageActionTargetId(groups[0]?.responses ?? [])).toBeNull();
+    expect(getAssistantMessageActionIndex(groups[0]?.responses ?? [])).toBeNull();
+  });
+
+  test("does not target message actions when a tool follows the text inside a reply", () => {
+    const reply: SessionMessage = {
+      id: "reply",
+      role: "assistant",
+      parts: [
+        { type: "text", text: "I will inspect it." },
+        { type: "tool", tool: "read", status: "completed" },
+      ],
+    };
+    expect(getAssistantMessageActionIndex([reply])).toBeNull();
   });
 });

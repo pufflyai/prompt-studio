@@ -1,8 +1,8 @@
 import { Box, IconButton } from "@chakra-ui/react";
 import { Tooltip, WindowTabs, WindowTitleBar } from "@pstdio/ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
+import { runUserAction, type WorkbenchCore } from "@pstdio/workbench";
 import { useWorkbenchStore, WorkbenchFullscreenToggle, WorkbenchPanelToggles } from "@pstdio/workbench/react";
-import { Folder, Plus } from "lucide-react";
+import { AppWindow, Folder, Plus } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
@@ -15,6 +15,7 @@ interface DesktopProjectTabsProps {
   workbench: WorkbenchCore;
   controller: DesktopProjectTabsController;
   platform: string;
+  onOpenWindow?: (projectId: string) => Promise<void>;
 }
 
 const resolveProjectTabs = (projectIds: readonly string[], _dataVersion: unknown) =>
@@ -40,7 +41,7 @@ export const openProjectTabSettings = async (controller: DesktopProjectTabsContr
 };
 
 export const DesktopProjectTabs = (props: DesktopProjectTabsProps) => {
-  const { workbench, controller, platform } = props;
+  const { workbench, controller, platform, onOpenWindow } = props;
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
   const projectIds = useSyncExternalStore(controller.subscribe, controller.getProjectIds, controller.getProjectIds);
   useProjectNameOperations();
@@ -53,6 +54,19 @@ export const DesktopProjectTabs = (props: DesktopProjectTabsProps) => {
     ...tab,
     closable: tab.id === selected,
     contextActions: [
+      ...(onOpenWindow
+        ? [
+            {
+              key: "open-new-window",
+              label: "Open in new window",
+              icon: <AppWindow aria-hidden="true" />,
+              onClick: () =>
+                runUserAction(workbench, "Move project to new window", () =>
+                  controller.moveToWindow(tab.id, onOpenWindow),
+                ),
+            },
+          ]
+        : []),
       {
         key: "project-settings",
         label: "Project settings",

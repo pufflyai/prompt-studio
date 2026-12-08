@@ -13,7 +13,12 @@ import { connectDesktopCommands } from "@/lib/desktop-commands";
 import { resolveDesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
 import { createDesktopProjectTabs } from "@/lib/desktop-project-tabs-bridge";
 import { connectDesktopUpdateNotices } from "@/lib/desktop-update-notices";
-import { createDesktopWorkbenchStorage } from "@/lib/desktop-workbench-storage";
+import { connectDesktopWindows, type DesktopWindowTab, restoreDesktopWindowTab } from "@/lib/desktop-windows-bridge";
+import {
+  captureProjectWindowState,
+  createDesktopWorkbenchStorage,
+  scopeDesktopWorkbenchStorage,
+} from "@/lib/desktop-workbench-storage";
 import { SyncProvider } from "@/lib/sync/sync-provider";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
 import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirmation";
@@ -30,6 +35,7 @@ import { createDashboardProjectSelectionPersistence } from "@/shared/app/project
 import { BrowserSignInRequired } from "@/shared/components/browser-sign-in-required";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
 import { DesktopProjectWorkbenches } from "./desktop-project-workbenches";
+import { DesktopTabWindow } from "./desktop-tab-window";
 import { createDashboardWorkbench } from "./workbench";
 import "./i18n";
 
@@ -89,19 +95,28 @@ const renderDashboard = async () => {
     return;
   }
 
-  const [storage, projectTabs] = await Promise.all([
-    createDesktopWorkbenchStorage(window.promptStudioDesktop),
+  const [windows, projectTabs, sharedStorage] = await Promise.all([
+    connectDesktopWindows(window.promptStudioDesktop),
     createDesktopProjectTabs(window.promptStudioDesktop),
+    createDesktopWorkbenchStorage(window.promptStudioDesktop),
   ]);
+  const launch = windows?.launch;
+  const storage =
+    launch && sharedStorage
+      ? scopeDesktopWorkbenchStorage(sharedStorage, window.sessionStorage, launch.projectState)
+      : sharedStorage;
   keepDashboardChatDraftsIn(storage);
   const desktopLifecycle = resolveDesktopLifecycleBridge(window.promptStudioDesktop);
-  const workbenches = projectTabs
-    ? startDesktopProjectWorkbenches(projectTabs.controller, storage)
-    : startBrowserWorkbench(storage);
-  const stopDesktopCommands = connectDesktopCommands(window.promptStudioDesktop, workbenches.getActive);
+  const desktopWorkbenches = projectTabs
+    ? startDesktopProjectWorkbenches(projectTabs.controller, storage, launch)
+    : undefined;
+  const workbenches = desktopWorkbenches ?? startBrowserWorkbench(storage);
+  const stopDesktopCommands = launch?.tab
+    ? undefined
+    : connectDesktopCommands(window.promptStudioDesktop, workbenches.getActive);
   const desktopUpgrade = createDesktopUpgrade(window.promptStudioDesktop);
   const stopDesktopUpdateNotices = connectDesktopUpdateNotices(
-    window.promptStudioDesktop,
+    launch ? undefined : window.promptStudioDesktop,
     workbenches.getActive,
     projectTabs?.controller.subscribeState,
     desktopUpgrade?.update,
@@ -116,40 +131,64 @@ const renderDashboard = async () => {
     root.unmount();
     workbenches.dispose();
   });
+  const renderWindow = () => {
+    if (projectTabs && launch?.tab)
+      return (
+        <DesktopTabWindow
+          workbench={desktopWorkbenches?.getActive()}
+          tab={desktopWorkbenches?.tab}
+          platform={projectTabs.platform}
+          storage={storage}
+        />
+      );
+    if (projectTabs)
+      return (
+        <DesktopProjectWorkbenches
+          controller={projectTabs.controller}
+          lifecycle={desktopLifecycle}
+          upgrade={desktopUpgrade}
+          platform={projectTabs.platform}
+          storage={storage}
+          onOpenProjectWindow={
+            windows
+              ? (projectId) => windows.openProject(projectId, captureProjectWindowState(storage, projectId))
+              : undefined
+          }
+          confirmProjectWindow={
+            launch?.projectState && windows?.confirmProjectWindow
+              ? { projectId: launch.projectId, confirm: windows.confirmProjectWindow }
+              : undefined
+          }
+          onOpenTabWindow={windows?.openTab}
+          additionalWindow={Boolean(launch)}
+        />
+      );
+    return (
+      <DashboardWorkbenchView
+        panelControlsPlacement="host"
+        workbench={workbenches.getActive()!}
+        storage={storage}
+        titleBar={
+          <>
+            <BrowserAppHeader workbench={workbenches.getActive()!} />
+            {desktopUpgrade && (
+              <DesktopUpgradeConfirmation workbench={workbenches.getActive()!} upgrade={desktopUpgrade} />
+            )}
+            {desktopLifecycle && (
+              <>
+                <DesktopStartupAppearance bridge={desktopLifecycle} />
+                <DesktopQuitConfirmation bridge={desktopLifecycle} />
+              </>
+            )}
+          </>
+        }
+      />
+    );
+  };
   root.render(
     <StrictMode>
       <HostStorageProvider storage={storage}>
-        <SyncProvider>
-          {projectTabs ? (
-            <DesktopProjectWorkbenches
-              controller={projectTabs.controller}
-              lifecycle={desktopLifecycle}
-              upgrade={desktopUpgrade}
-              platform={projectTabs.platform}
-              storage={storage}
-            />
-          ) : (
-            <DashboardWorkbenchView
-              panelControlsPlacement="host"
-              workbench={workbenches.getActive()!}
-              storage={storage}
-              titleBar={
-                <>
-                  <BrowserAppHeader workbench={workbenches.getActive()!} />
-                  {desktopUpgrade && (
-                    <DesktopUpgradeConfirmation workbench={workbenches.getActive()!} upgrade={desktopUpgrade} />
-                  )}
-                  {desktopLifecycle && (
-                    <>
-                      <DesktopStartupAppearance bridge={desktopLifecycle} />
-                      <DesktopQuitConfirmation bridge={desktopLifecycle} />
-                    </>
-                  )}
-                </>
-              }
-            />
-          )}
-        </SyncProvider>
+        <SyncProvider>{renderWindow()}</SyncProvider>
       </HostStorageProvider>
     </StrictMode>,
   );
@@ -166,6 +205,7 @@ const startBrowserWorkbench = (storage: WorkbenchStorageLike | undefined) => {
 const startDesktopProjectWorkbenches = (
   controller: DesktopProjectTabsController,
   storage: WorkbenchStorageLike | undefined,
+  launch?: { projectId: string; tab?: string } | null,
 ) => {
   const pageLocationBrowser = createDashboardPageLocationBrowser(window);
   const persistence = createDashboardProjectSelectionPersistence({
@@ -174,12 +214,18 @@ const startDesktopProjectWorkbenches = (
   });
   const performance = createPerformanceMonitoring();
   const setupHandoff = createProjectSetupHandoff();
+  const launchProject = launch && controller.getProjectIds().includes(launch.projectId) ? launch.projectId : undefined;
+  let tab: DesktopWindowTab | undefined;
   controller.start({
     persistence,
-    projectId: readPageUrlProjectId(pageLocationBrowser.current().url) ?? persistence.getSelectedProjectId(),
+    projectId: launch?.tab
+      ? launchProject
+      : (readPageUrlProjectId(pageLocationBrowser.current().url) ??
+        persistence.getSelectedProjectId() ??
+        launchProject),
     onWorkbenchError: (projectId, error) => reportWorkbenchError(error, projectId),
-    createWorkbench: (projectId, active, projectTabs) =>
-      createDashboardWorkbench({
+    createWorkbench: (projectId, active, projectTabs) => {
+      const workbench = createDashboardWorkbench({
         active,
         projectId,
         projectTabs,
@@ -189,10 +235,16 @@ const startDesktopProjectWorkbenches = (
         storage,
         // Send native layout writes before a following Quit request can close the renderer.
         layoutDebounceMs: 0,
-      }),
+      });
+      if (projectId && projectId === launchProject && launch?.tab && !tab) {
+        tab = restoreDesktopWindowTab(workbench, launch.tab, projectId);
+      }
+      return workbench;
+    },
   });
   const connection = controller.connect();
   return {
+    tab,
     getActive: controller.getActiveWorkbench,
     dispose: () => {
       connection.dispose();

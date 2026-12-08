@@ -41,15 +41,13 @@ The second line of each cloud project in the picker says where it is on this com
 | Cloud · needs attention | Some synced data could not be read. |
 | The folder path | The project has a folder on this computer. |
 
-When you select the project, Prompt Studio waits for its content to download, creates a local folder, and restores its notes and declared artifact files. The opening dialog shows progress and offers Retry if setup fails. Opening the project again uses the same folder and keeps your local edits. After its content is downloaded, the project can open offline.
+When you select a cloud project without a folder on this computer, the opening dialog asks where its files go, suggesting `~/Projects/<name>`. **Download**, or **Open** for a project whose data already downloaded, creates that new folder. The project's git remote is cloned there, or the folder starts empty. Nothing is restored from another computer's project folder. The dialog shows progress and offers Retry if setup fails. Opening the project again uses the same folder and keeps your local edits. After its content is downloaded, the project can open offline.
 
-This managed folder lives under `PSTDIO_HOME/projects/project-<project-id>`. It holds the project's synced extension content. Opening does not clone its Git remote or copy unrelated source files from another computer, and it works for projects without Git. Existing local folder bindings are preserved.
+`client.account.downloadCloudProject(projectId, { folder })` makes the same choice. Without a folder, the project gets a managed folder under `PSTDIO_HOME/projects/project-<project-id>`. It holds the project's synced extension content. Opening does not clone its Git remote or copy unrelated source files from another computer, and it works for projects without Git. Existing local folder bindings are preserved.
 
 Agents can use the same operation with `client.projects.open(projectId)`. This prepares the local folder and restores content already downloaded on the device. Read `client.account.projectSyncStatus(projectId)` to check download readiness before opening a recovered cloud project.
 
 If a download or extension activation failed, `client.account.retryProjectSync(projectId)` retries discovery and wakes the project's sync owners immediately. It also clears the extension activation retry delay. The opening dialog uses this operation for Retry while waiting for content.
-
-To get the whole project folder back from another of your computers, including uncommitted files and local Git history, restore its folder copy before opening the project. Opening first creates the managed folder, and a restored folder then stays beside it instead of becoming the project's folder. On macOS and Linux, run `pst projects folder sources PROJECT_ID`, then `pst projects folder restore PROJECT_ID --device DEVICE_ID --source SOURCE_ID --path /absolute/path/to/new-folder`, or use `client.projects.folderSources` and `client.projects.restoreFolder`. See [restore a project folder](../concepts/0007-cloud-sync.md#restore-a-project-folder-on-another-computer).
 
 To use a folder you already have instead, bind the project ID before opening it on the new machine:
 

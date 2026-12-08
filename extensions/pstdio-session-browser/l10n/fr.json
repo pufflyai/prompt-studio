@@ -16,6 +16,7 @@
   "commands.delete": "Supprimer la conversation",
   "commands.fork": "Créer une branche de la conversation",
   "actions.waitBeforeFork": "Attendez la fin du travail en cours avant de créer une branche de toute la conversation.",
+  "actions.interruptResponse": "Interrompre la réponse",
   "commands.stop": "Arrêter la conversation",
   "commands.switchOptions": "Rechercher des conversations",
   "actions.rename": "Renommer la conversation",

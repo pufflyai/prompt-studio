@@ -1,10 +1,11 @@
 import { defineView, packageAsset } from "@pstdio/sdk/extensions";
+import { deviceGroupAttribute } from "./device-groups";
 import { refreshEvents } from "./events";
 import { listSessions, queryWorkspaces, sessionRows } from "./query";
 import { workspaceCommands } from "./refs";
 
 const grouped = {
-  columnGrouping: "device",
+  columnGrouping: deviceGroupAttribute,
   displayProperties: ["id", "tickets", "type", "date"],
   showChildren: false,
 };

@@ -5,10 +5,11 @@ import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { isPreparationHost } from "pstdio-extensions";
 import { createRegistryClient } from "pstdio-extensions/distribution";
 import { requireGitExecutable } from "pstdio-wt";
-import { prepareBundledExtensionSource } from "./bundled-extension-source";
+import { prepareBundledExtensionSource, readBundledExtensionSources } from "./bundled-extension-source";
 import {
   findExtensionCatalogEntry,
   type GitExtensionOrigin,
+  getExtensionCatalog,
   packagedExtensionCatalog,
   selectExtensionCatalogEntry,
 } from "./extension-catalog";
@@ -16,6 +17,8 @@ import { runExtensionPreparation } from "./extension-preparation";
 import { type CommandOptions, type CommandResult, runCommand } from "./install-extension-dependencies";
 import type { PreparedNamedInstallSource } from "./install-extension-source-types";
 import { trackPreparationStage } from "./preparation-stages";
+
+import { expectedSourceCommit, verifySourceCommit } from "./release-source-commit";
 
 // Extension sources come from https remotes, or from local repositories that a catalog file names.
 // Every other transport is refused, including `ext::`, which runs commands.
@@ -30,6 +33,24 @@ export const extensionSourceGitConfig = [
 
 export const isExtensionSourceUrl = (url: string) => url.startsWith("https://") || url.startsWith("file://");
 
+// A hook or IDE can select its own repository through the environment. Keep transport and
+// credential settings, but make all object, ref and worktree access local to the checkout.
+const checkoutGitVariables = new Set([
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_COMMON_DIR",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_QUARANTINE_PATH",
+  "GIT_NAMESPACE",
+  "GIT_GRAFT_FILE",
+  "GIT_SHALLOW_FILE",
+  "GIT_REPLACE_REF_BASE",
+  "GIT_IMPLICIT_WORK_TREE",
+  "GIT_PREFIX",
+]);
+
 // Fetching a ref instead of `clone --branch` lets the ref be a branch, a tag, or a full commit SHA.
 const cloneRepoSparse = async (
   checkoutPath: string,
@@ -38,12 +59,16 @@ const cloneRepoSparse = async (
   repositoryUrl: string,
   ref?: string,
   signal?: AbortSignal,
+  expectedCommit?: string,
 ) => {
   const executable = requireGitExecutable();
+  const redirected = Object.keys(process.env).filter((name) => checkoutGitVariables.has(name.toUpperCase()));
+  const env = redirected.length ? { ...process.env } : undefined;
+  if (env) for (const name of redirected) delete env[name];
   const target = `${repositoryUrl}${ref ? ` at ${ref}` : ""}`;
   const git = async (args: string[], failure: string) => {
     signal?.throwIfAborted();
-    const result = await run(executable, args, { cwd: checkoutPath, ...(signal ? { signal } : {}) });
+    const result = await run(executable, args, { cwd: checkoutPath, env, ...(signal ? { signal } : {}) });
     signal?.throwIfAborted();
     if (result.exitCode !== 0) throw new Error(`${failure}: ${result.stderr.trim() || result.stdout.trim()}`);
     return result.stdout.trim();
@@ -58,9 +83,16 @@ const cloneRepoSparse = async (
     [...extensionSourceGitConfig, "fetch", "--depth", "1", "--filter=blob:none", "--", "origin", ref ?? "HEAD"],
     `Failed to fetch ${target}`,
   );
+  if (expectedCommit)
+    verifySourceCommit(
+      await git(["rev-parse", "FETCH_HEAD^{commit}"], "Failed to verify the fetched commit"),
+      expectedCommit,
+    );
   // A partial clone downloads file contents during checkout, so checkout also needs the transport limits.
   await git([...extensionSourceGitConfig, "checkout", "FETCH_HEAD"], `Failed to check out ${target}`);
-  return git(["rev-parse", "HEAD"], "Failed to resolve the installed commit");
+  const commit = await git(["rev-parse", "HEAD"], "Failed to resolve the installed commit");
+  verifySourceCommit(commit, expectedCommit);
+  return commit;
 };
 
 const packagedEntry = (installName: string) => selectExtensionCatalogEntry(packagedExtensionCatalog, installName);
@@ -84,10 +116,21 @@ export const prepareNamedSource = async (
   explicitRef?: string,
   signal?: AbortSignal,
   hostReleaseRef?: string,
+  preferBundled = false,
 ) => {
   const entry = await findExtensionCatalogEntry(name);
   if (!entry) throw new Error(`No catalog entry for extension: ${name}`);
-  if (!explicitRef && hostReleaseRef?.startsWith("psx:") && entry.extensionId) {
+  if (!explicitRef && hostReleaseRef?.startsWith("psx:") && entry.origin.ref === "{hostRelease}" && entry.extensionId) {
+    if (preferBundled) {
+      const bundled = await readBundledExtensionSources();
+      if (bundled) {
+        const source = await prepareBundledExtensionSource(entry.origin, tempDir, bundled.ref, {
+          signal,
+          expected: expectedSourceCommit(entry.origin),
+        });
+        if (source) return toPreparedBundledSource(source, entry.origin, bundled.ref);
+      }
+    }
     const registry = createRegistryClient(hostReleaseRef.slice(4));
     const release = await registry.latest(entry.extensionId, EXTENSION_API_VERSION, signal);
     return registry.prepare(release, join(tempDir, "extension-source"), signal);
@@ -102,10 +145,24 @@ export const prepareGitExtensionSource = async (
   tempDir: string,
   releaseRef: string,
   signal?: AbortSignal,
+  expectedCommit?: string,
 ) => {
   const checkoutPath = join(tempDir, "extension-source");
-  const commit = await cloneRepoSparse(checkoutPath, [origin.path], runCommand, origin.url, releaseRef, signal);
-  return { path: join(checkoutPath, origin.path), ref: namedSourceRef(commit, origin), gitRef: releaseRef };
+  try {
+    const commit = await cloneRepoSparse(
+      checkoutPath,
+      [origin.path],
+      runCommand,
+      origin.url,
+      releaseRef,
+      signal,
+      expectedCommit,
+    );
+    return { path: join(checkoutPath, origin.path), ref: namedSourceRef(commit, origin), gitRef: releaseRef };
+  } catch (error) {
+    rmSync(checkoutPath, { recursive: true, force: true });
+    throw error;
+  }
 };
 
 const toPreparedBundledSource = (
@@ -120,14 +177,16 @@ export const prepareReleaseExtensionSource = async (
   ref: string,
   signal?: AbortSignal,
 ) => {
-  const bundled = await prepareBundledExtensionSource(origin, tempDir, ref, { signal });
+  const expected = expectedSourceCommit(origin);
+  const bundled = await prepareBundledExtensionSource(origin, tempDir, ref, { signal, expected });
   if (bundled) return toPreparedBundledSource(bundled, origin, ref);
-  return prepareGitExtensionSource(origin, tempDir, ref, signal);
+  return prepareGitExtensionSource(origin, tempDir, ref, signal, expected);
 };
 
 type SharedCheckoutOptions = {
   leaseId?: string;
   hostReleaseRef?: string;
+  preferBundled?: boolean;
   ref?: string;
   runCommand?: (command: string, args: string[], opts: CommandOptions) => Promise<CommandResult>;
   signal?: AbortSignal;
@@ -155,6 +214,23 @@ const prepareSharedCheckoutInWorker = async (names: string[], options: SharedChe
 const isRegistryCheckout = (options: SharedCheckoutOptions) =>
   !options.ref && options.hostReleaseRef?.startsWith("psx:");
 
+const checkoutGroups = (
+  entries: NonNullable<Awaited<ReturnType<typeof findExtensionCatalogEntry>>>[],
+  options: SharedCheckoutOptions,
+) => {
+  const groups = new Map<string, { entries: typeof entries; ref: string; url: string; expected?: string }>();
+  for (const entry of entries) {
+    const ref = originRef(entry.origin, options.ref, options.hostReleaseRef);
+    const expected = options.ref ? undefined : expectedSourceCommit(entry.origin);
+    const key = JSON.stringify([entry.origin.url, ref, expected]);
+    const group = groups.get(key) ?? { entries: [], ref, url: entry.origin.url, expected };
+    group.entries.push(entry);
+    groups.set(key, group);
+  }
+
+  return groups;
+};
+
 export const createSharedNamedSourceCheckout = async (
   names: string[],
   options: SharedCheckoutOptions = {},
@@ -177,7 +253,14 @@ export const createSharedNamedSourceCheckout = async (
       prepareNamedSource: (name: string, _tempDir: string, ref?: string, signal?: AbortSignal) => {
         let source = prepared.get(name);
         if (!source) {
-          source = prepareNamedSource(name, join(tempDir, name), ref, signal, options.hostReleaseRef);
+          source = prepareNamedSource(
+            name,
+            join(tempDir, name),
+            ref,
+            signal,
+            options.hostReleaseRef,
+            options.preferBundled,
+          );
           prepared.set(name, source);
         }
         return source;
@@ -185,24 +268,16 @@ export const createSharedNamedSourceCheckout = async (
     };
   }
 
-  const entries = await Promise.all(
-    names.map(async (name) => {
-      const entry = await findExtensionCatalogEntry(name);
+  const preparedByName = new Map<string, PreparedNamedInstallSource>();
+  let entries: NonNullable<Awaited<ReturnType<typeof findExtensionCatalogEntry>>>[];
+  try {
+    const catalog = await getExtensionCatalog();
+    entries = names.map((name) => {
+      const entry = selectExtensionCatalogEntry(catalog, name);
       if (!entry) throw new Error(`No catalog entry for extension: ${name}`);
       return entry;
-    }),
-  );
-  const groups = new Map<string, { entries: typeof entries; ref: string; url: string }>();
-  for (const entry of entries) {
-    const ref = originRef(entry.origin, options.ref, options.hostReleaseRef);
-    const key = `${entry.origin.url}\0${ref}`;
-    const group = groups.get(key) ?? { entries: [], ref, url: entry.origin.url };
-    group.entries.push(entry);
-    groups.set(key, group);
-  }
-
-  const preparedByName = new Map<string, PreparedNamedInstallSource>();
-  try {
+    });
+    const groups = checkoutGroups(entries, options);
     let index = 0;
     for (const group of groups.values()) {
       const checkoutPath = join(tempDir, `extension-source-${index}`);
@@ -211,7 +286,10 @@ export const createSharedNamedSourceCheckout = async (
       for (const entry of group.entries) {
         const bundled = options.ref
           ? null
-          : await prepareBundledExtensionSource(entry.origin, checkoutPath, group.ref, options);
+          : await prepareBundledExtensionSource(entry.origin, checkoutPath, group.ref, {
+              ...options,
+              expected: group.expected,
+            });
         if (bundled) preparedByName.set(entry.installName, toPreparedBundledSource(bundled, entry.origin, group.ref));
         else remaining.push(entry);
       }
@@ -223,6 +301,7 @@ export const createSharedNamedSourceCheckout = async (
         group.url,
         group.ref,
         options.signal,
+        group.expected,
       );
       for (const entry of remaining) {
         preparedByName.set(entry.installName, {

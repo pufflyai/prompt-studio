@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ExtensionOAuthStatusResponse } from "pstdio-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
@@ -27,7 +28,7 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
   const current = () => getExtensionConnectionOperations(owner).authority() === authority;
   const queryClient = useQueryClient();
   const queryKey = ["extension-oauth-status", authority, ...address] as const;
-  const query = useQuery({
+  const query = useQuery<ExtensionOAuthStatusResponse>({
     queryKey,
     queryFn: () => api.connectionOAuthStatus(...address),
     refetchOnWindowFocus: "always",
@@ -73,6 +74,7 @@ export const ExtensionOAuthConnectionRow = (props: ExtensionOAuthConnectionRowPr
     <ExtensionOAuthConnectionControls
       label={resolveLocalizableString(definition.label, definition.extensionId, undefined, owner, projectId)}
       status={query.data?.status}
+      authorizationFailed={query.data && query.data.status !== "connected" && query.data.authorizationFailed}
       busy={busy}
       authorizationUrl={authorizationUrl}
       error={errorNotice}

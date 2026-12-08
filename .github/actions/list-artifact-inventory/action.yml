@@ -1,5 +1,5 @@
 name: List current run artifact identities
-description: Record readable workflow artifacts and their upload digests through Actions Results
+description: Record exact workflow artifact identities, expiry, and upload digests
 inputs:
   names:
     description: Comma-separated exact artifact names to record
@@ -7,6 +7,9 @@ inputs:
   path:
     description: Path for the artifact inventory JSON
     required: true
+  github-token:
+    description: GitHub token with actions:read for rerun artifact inventory
+    default: ${{ github.token }}
 runs:
   using: node24
   main: main.mts

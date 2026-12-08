@@ -2,7 +2,7 @@ import { lstat, mkdir, readFile, realpath, rename, rm, rmdir, writeFile } from "
 import { dirname, join } from "node:path";
 import { resolvePstdioHome } from "pstdio-paths";
 import { z } from "zod";
-import { acquireRecoveryJournalLease } from "../../services/project-recovery/journal";
+import { acquireFolderLease } from "./folder-lease";
 import {
   discardFolderCreation,
   hasPendingFolderCreation,
@@ -18,7 +18,7 @@ const marker = (id: string) =>
 const withManagedFolderLease = async <T>(id: string, action: () => Promise<T>) => {
   const record = marker(id);
   await mkdir(dirname(record), { recursive: true, mode: 0o700 });
-  const release = acquireRecoveryJournalLease(`${record}.removal.sqlite`);
+  const release = acquireFolderLease(`${record}.removal.sqlite`);
   if (!release) throw new Error("Another Prompt Studio process owns this managed folder. Retry cleanup later.");
   try {
     return await action();

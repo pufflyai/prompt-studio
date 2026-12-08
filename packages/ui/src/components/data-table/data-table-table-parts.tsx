@@ -1,13 +1,6 @@
 import { Icon as ChakraIcon, Flex, IconButton, Table, Text } from "@chakra-ui/react";
 import type { ViewSortDirection } from "@pstdio/sdk/extensions";
-import {
-  type Cell,
-  flexRender,
-  type Header,
-  type HeaderGroup,
-  type Row,
-  type Table as TanStackTable,
-} from "@tanstack/react-table";
+import { type Cell, flexRender, type Header, type Row } from "@tanstack/react-table";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronsUpDown, EyeOff, ListFilter } from "lucide-react";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import { Tooltip } from "@/components/primitives/tooltip";
@@ -15,9 +8,8 @@ import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
 import { ListRow } from "../list-row/list-row";
 import type { DataTableColumnMeta } from "./data-table-column-meta";
+import { DataTableManagedColumnHeader } from "./data-table-managed-column-header";
 import type { DataTableCellContext, DataTableProps, RowData } from "./types";
-
-const utilityColumnIds = new Set(["rowIndex", "rowSelection", "rowActions"]);
 
 /** The header field menu is a shortcut into the view: it never keeps a sort or filter of its own. */
 export interface DataTableFieldMenu {
@@ -29,9 +21,9 @@ export interface DataTableFieldMenu {
 
 interface DataTableColumnHeaderProps {
   header: Header<RowData, unknown>;
-  headerGroup: HeaderGroup<RowData>;
-  table: TanStackTable<RowData>;
-  fullWidth?: boolean;
+  canMove: boolean;
+  columnWidth?: number;
+  onResize: (width: number | undefined) => void;
   hasDescription?: boolean;
   fieldMenu?: DataTableFieldMenu;
 }
@@ -41,6 +33,8 @@ const sortIcon = (direction: ViewSortDirection | undefined) => {
   if (direction === "desc") return ArrowDownWideNarrow;
   return ChevronsUpDown;
 };
+
+const sortDirections = { asc: "ascending", desc: "descending" } as const;
 
 interface FieldMenuItemProps {
   value: string;
@@ -62,40 +56,41 @@ const FieldMenuItem = (props: FieldMenuItemProps) => (
 );
 
 export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
-  const { header, headerGroup, fullWidth, hasDescription, fieldMenu } = props;
+  const { header, canMove, columnWidth, onResize, hasDescription, fieldMenu } = props;
   const columnId = header.column.id;
   const sort = fieldMenu?.sortFor(columnId);
-  const showsFieldMenu = Boolean(fieldMenu) && !utilityColumnIds.has(columnId);
+  const isDataColumn = header.column.getCanResize();
+  const meta = header.column.columnDef.meta as DataTableColumnMeta | undefined;
   const tooltipContent =
     columnId === "rowSelection" ? "Select all" : flexRender(header.column.columnDef.header, header.getContext());
 
   return (
-    <Table.ColumnHeader
-      data-column-id={columnId}
+    <DataTableManagedColumnHeader
+      columnId={columnId}
+      label={meta?.headerLabel ?? columnId}
+      canMove={isDataColumn && canMove}
+      columnWidth={columnWidth}
+      onResize={isDataColumn ? onResize : undefined}
+      aria-sort={sort ? sortDirections[sort] : undefined}
       textTransform="none"
       borderRight="1px solid"
+      borderBottomWidth="1px"
       _last={{ borderRight: "none" }}
       borderColor="border.subtle"
-      paddingX="xs"
+      paddingInlineStart="xs"
+      paddingInlineEnd="xs"
       paddingY="xs"
       key={header.id}
       overflow="hidden"
-      position="relative"
       verticalAlign="middle"
       whiteSpace="nowrap"
-      style={{
-        width:
-          fullWidth && headerGroup.headers.indexOf(header) === headerGroup.headers.length - 1
-            ? undefined
-            : `calc(var(--header-${header.id}-size) * 1px)`,
-      }}
     >
       <Tooltip content={tooltipContent} disabled={hasDescription}>
         <Flex className="group" alignItems="center" justifyContent="space-between" gap="1" flex="1" minW="0">
           <Text as="div" textStyle="label/S/medium" lineHeight="1.2" truncate>
             {flexRender(header.column.columnDef.header, header.getContext())}
           </Text>
-          {showsFieldMenu && fieldMenu ? (
+          {isDataColumn && fieldMenu ? (
             <Menu.Root>
               <Menu.Trigger asChild>
                 <IconButton
@@ -143,19 +138,9 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
               </Portal>
             </Menu.Root>
           ) : null}
-          {header.column.getCanResize() && (
-            <span
-              {...{
-                onDoubleClick: () => header.column.resetSize(),
-                onMouseDown: header.getResizeHandler(),
-                onTouchStart: header.getResizeHandler(),
-                className: `resizer ${header.column.getIsResizing() ? "isResizing" : ""}`,
-              }}
-            />
-          )}
         </Flex>
       </Tooltip>
-    </Table.ColumnHeader>
+    </DataTableManagedColumnHeader>
   );
 };
 

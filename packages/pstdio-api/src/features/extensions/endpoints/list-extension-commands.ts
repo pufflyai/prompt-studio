@@ -5,6 +5,7 @@ import { ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppBindings, AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
 import { toCommandRecord } from "../extension-command-record";
+import { runtimeStaleDiagnostic } from "../project-extension-runtime-snapshot";
 
 const errorSchema = z.object({ error: z.string() });
 
@@ -36,12 +37,13 @@ export const listExtensionCommandsHandler = (
 
     try {
       const snapshot = await deps.extensionRuntimeCatalog.get(projectId);
+      const stale = runtimeStaleDiagnostic(snapshot);
       return c.json(
         {
           commands: snapshot.runtime.commands.map(toCommandRecord),
           extensionIds: snapshot.runtime.extensions.map((extension) => extension.id),
           translations: snapshot.runtime.translations,
-          diagnostics: snapshot.runtime.diagnostics,
+          diagnostics: stale ? [...snapshot.runtime.diagnostics, stale] : snapshot.runtime.diagnostics,
         },
         200,
       );

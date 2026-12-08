@@ -138,6 +138,7 @@ jobs:
       tag: ${{ steps.verify.outputs.tag || needs.prepare_patch.outputs.tag || steps.stable.outputs.tag || steps.nightly.outputs.tag }}
       commit: ${{ steps.verify.outputs.commit || needs.prepare_patch.outputs.commit || steps.stable.outputs.commit || steps.nightly.outputs.commit }}
       previous_tag: ${{ steps.verify.outputs.previous_tag || needs.prepare_patch.outputs.previous_tag || steps.stable.outputs.previous_tag }}
+      windows_previous_tag: ${{ steps.verify.outputs.windows_previous_tag }}
       harness_smoke: ${{ steps.harness_smoke.outputs.required }}
       harness_smoke_baseline: ${{ steps.harness_smoke.outputs.baseline }}
       source_sha: ${{ steps.verify.outputs.source_sha || (inputs.channel == 'patch' && inputs.source_sha || (steps.channel.outputs.channel == 'nightly' && github.sha || steps.stable.outputs.commit)) }}
@@ -184,6 +185,9 @@ jobs:
           test "$(git show -s --format=%s HEAD)" = "Version Packages"
           VERSION=$(bun -e 'console.log((await Bun.file("packages/pstdio/package.json").json()).version)')
           PREVIOUS_TAG=$(gh release view --json tagName --jq .tagName)
+          # Extension-only version PRs keep the host version, which may already be published.
+          # Only Squirrel needs an older host; other upgrade checks retain the latest stable.
+          WINDOWS_PREVIOUS_TAG=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName | bun scripts/release/select-verification-baseline.ts "$VERSION")
           {
             echo "release=true"
             echo "version=$VERSION"
@@ -191,6 +195,7 @@ jobs:
             echo "commit=$CANDIDATE_SHA"
             echo "source_sha=$(git rev-parse HEAD^)"
             echo "previous_tag=$PREVIOUS_TAG"
+            echo "windows_previous_tag=$WINDOWS_PREVIOUS_TAG"
           } >> "$GITHUB_OUTPUT"
 
       # Only an unpublished release reaches this step, so moving its tag affects nothing users see.
@@ -294,6 +299,7 @@ jobs:
       artifact_id: ${{ steps.archive.outputs.artifact-id }}
     env:
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       PSTDIO_PREBUILD_UPGRADE_TOOLS: "1"
     steps:
       - uses: actions/checkout@v5
@@ -320,17 +326,44 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.release_mac_cli.result == 'success' && needs.plan.outputs.release == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     outputs:
       artifact_attempt: ${{ steps.identity.outputs.attempt }}
       build_artifact_id: ${{ steps.archive.outputs.artifact-id }}
     env:
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       PSTDIO_PREBUILD_UPGRADE_TOOLS: "1"
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
+      - &release_artifact_actions
+        name: Check out the workflow's release actions for the older candidate rerun
+        if: github.run_attempt != '1' && needs.plan.outputs.commit != github.workflow_sha
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: __test-tmp__/workflow-actions
+          persist-credentials: false
+          sparse-checkout: |
+            /.github/actions/download-artifact-by-id/
+            !/.github/actions/download-artifact-by-id/*.test.ts
+            /.github/actions/list-artifact-inventory/
+            !/.github/actions/list-artifact-inventory/*.test.ts
+          sparse-checkout-cone-mode: false
+      - &local_release_artifact_actions
+        name: Stage the release actions from the existing checkout
+        if: ${{ !(github.run_attempt != '1' && needs.plan.outputs.commit != github.workflow_sha) }}
+        shell: bash
+        run: |
+          actions=__test-tmp__/workflow-actions/.github/actions
+          mkdir -p "$actions"
+          cp -R .github/actions/download-artifact-by-id "$actions"
+          rm -f "$actions"/download-artifact-by-id/*.test.ts
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
@@ -338,7 +371,7 @@ jobs:
         with:
           node-version: "26.7.0"
       - name: Download the native Apple Silicon CLI from this candidate
-        uses: ./.github/actions/download-artifact-by-id
+        uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
         with:
           artifact-ids: ${{ needs.release_mac_cli.outputs.artifact_id }}
           merge-multiple: true
@@ -347,6 +380,15 @@ jobs:
         uses: ./.github/actions/build-release
         env:
           PSTDIO_NATIVE_MAC_CLI: ${{ runner.temp }}/native-mac-cli/pstdio
+      - name: Verify the selected stable registry catalog before certification
+        if: env.PSTDIO_BUILD_RELEASE_CHANNEL == 'stable' && hashFiles('scripts/build/baked-extension-release.ts') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref=$(bun -e 'import {bakedExtensionReleaseRef} from "./scripts/build/baked-extension-release.ts"; console.log(bakedExtensionReleaseRef(""));')
+          if [[ "$ref" == psx:* ]]; then
+            bun scripts/release/verify-psx-catalog.ts "${ref#psx:}"
+          fi
       - name: Record source and build identity
         id: identity
         env:
@@ -396,6 +438,7 @@ jobs:
       ref: ${{ needs.plan.outputs.commit }}
       targets: ${{ needs.plan.outputs.targets }}
       extension_ref: ${{ needs.plan.outputs.extension_ref }}
+      release_channel: ${{ needs.plan.outputs.channel }}
       harness_smoke: ${{ needs.plan.outputs.harness_smoke == 'true' }}
       harness_smoke_baseline: ${{ needs.plan.outputs.harness_smoke_baseline }}
     secrets:
@@ -415,7 +458,7 @@ jobs:
       actions: read
     uses: ./.github/workflows/verify-windows-update.yml
     with:
-      previous-tag: ${{ needs.plan.outputs.previous_tag }}
+      previous-tag: ${{ needs.plan.outputs.windows_previous_tag || needs.plan.outputs.previous_tag }}
       candidate-ref: ${{ needs.plan.outputs.commit }}
 
   # Full production validation gates stable, patch and verify candidates. Nightlies publish after
@@ -462,6 +505,7 @@ jobs:
     env:
       NPM_CONFIG_PROVENANCE: true
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       DIST_TAG: ${{ needs.plan.outputs.channel == 'nightly' && 'nightly' || 'latest' }}
       PRERELEASE: ${{ needs.plan.outputs.channel == 'nightly' }}
       TAG: ${{ needs.plan.outputs.tag }}
@@ -472,10 +516,26 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
+      - *release_artifact_actions
+      - &publication_action
+        name: Stage the candidate's publication action
+        shell: bash
+        env:
+          PIN_ARTIFACT_TRANSPORT: ${{ github.run_attempt != '1' && needs.plan.outputs.commit != github.workflow_sha }}
+        run: |
+          actions=__test-tmp__/workflow-actions/.github/actions
+          mkdir -p "$actions/publish-release"
+          source=.github/actions/publish-release/action.yml
+          target="$actions/publish-release/action.yml"
+          if [[ "$PIN_ARTIFACT_TRANSPORT" == "true" ]]; then
+            sed -E 's#^(    - uses: |      uses: )\./\.github/actions/(download-artifact-by-id|list-artifact-inventory)$#\1./__test-tmp__/workflow-actions/.github/actions/\2#' "$source" > "$target"
+          else
+            cp "$source" "$target"
+          fi
       - uses: actions/download-artifact@v4
         with:
           name: release-build-attempt-${{ needs.release_build.outputs.artifact_attempt }}
-      - uses: ./.github/actions/publish-release
+      - uses: ./__test-tmp__/workflow-actions/.github/actions/publish-release
         with:
           certificate-name: ${{ needs.production.outputs.certificate_name }}
           artifact-attempt: ${{ needs.release_build.outputs.artifact_attempt }}
@@ -524,6 +584,7 @@ jobs:
     env:
       NPM_CONFIG_PROVENANCE: true
       PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       DIST_TAG: ${{ needs.plan.outputs.channel == 'nightly' && 'nightly' || 'latest' }}
       PRERELEASE: ${{ needs.plan.outputs.channel == 'nightly' }}
       TAG: ${{ needs.plan.outputs.tag }}
@@ -534,11 +595,14 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
-      - uses: ./.github/actions/download-artifact-by-id
+      - *release_artifact_actions
+      - *local_release_artifact_actions
+      - *publication_action
+      - uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
         with:
           artifact-ids: ${{ needs.release_build.outputs.build_artifact_id }}
           merge-multiple: true
-      - uses: ./.github/actions/publish-release
+      - uses: ./__test-tmp__/workflow-actions/.github/actions/publish-release
         with:
           artifact-attempt: ${{ needs.release_build.outputs.artifact_attempt }}
           commit: ${{ needs.plan.outputs.commit }}

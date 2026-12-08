@@ -4,21 +4,27 @@ import { saveTicketContent } from "./commands/save-ticket-content";
 import { ticketsCollection } from "./data/collections";
 import { selectedDocumentFromResource, TICKET_BODY_DOCUMENT } from "./data/document-selection";
 import { readTicketFileContent } from "./data/ticket-file-content";
-import { ticketRecordId } from "./data/ticket-record-address";
+import { TICKETS_COLLECTION, ticketRecordId } from "./data/ticket-record-address";
+import { ticketRecords } from "./data/ticket-records";
 
 export const ticketText = defineTextSource({
   id: "ticket-document",
   params: { ticketId: params.text({ required: true }), documentId: params.text({ required: true }) },
   async resolve(ctx, { params: { ticketId, documentId } }) {
-    const ticket = await ticketsCollection(ctx).get(ticketId);
-    if (!ticket) throw new Error("Ticket unavailable");
-    if (documentId === TICKET_BODY_DOCUMENT)
+    if (documentId === TICKET_BODY_DOCUMENT) {
+      const observed = await ticketRecords(ctx.storage).read(ticketId);
+      if (!observed) throw new Error("Ticket unavailable");
       return {
-        // A moved ticket keeps its text binding, so this declaration opens the same text document.
-        source: { kind: "record", recordId: ticketRecordId(ctx.storage, ticket.id), field: "/content" },
-        content: ticket.content,
+        // The host carries the original text binding across the collection move.
+        source: observed.legacy
+          ? { kind: "collection", collection: TICKETS_COLLECTION, id: ticketId, field: "/content" }
+          : { kind: "record", recordId: ticketRecordId(ctx.storage, ticketId), field: "/content" },
+        content: observed.value.content,
         editable: true,
       };
+    }
+    const ticket = await ticketsCollection(ctx).get(ticketId);
+    if (!ticket) throw new Error("Ticket unavailable");
     const file = ticket.files?.find(({ id }) => id === documentId);
     if (!file) throw new Error(`Document unavailable: ${documentId}`);
     return {

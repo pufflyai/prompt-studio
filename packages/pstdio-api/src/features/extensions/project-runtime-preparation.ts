@@ -1,0 +1,90 @@
+import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { type ExtensionRuntime, normalizeExtensionSources } from "pstdio-extensions";
+import type { createExtensionService } from "../../services/extension-service";
+import type { createProjectService } from "../../services/project-service";
+import type { createWorkspaceService } from "../../services/workspace-service";
+import { migrateRuntimeExtensionFiles } from "./migrate-runtime-extension-files";
+import {
+  bindAdoptedSourceRevisions,
+  type EnabledExtensionSource,
+  ExtensionRuntimeProjectMissingError,
+} from "./project-extension-runtime-snapshot";
+import type { createExtensionSourceCache } from "./project-extension-runtime-sources";
+
+type PreparationDeps = {
+  extensionService: ReturnType<typeof createExtensionService>;
+  projectService: ReturnType<typeof createProjectService>;
+  workspaceService: ReturnType<typeof createWorkspaceService>;
+};
+
+export const prepareProjectRuntime = async (
+  deps: PreparationDeps,
+  sources: ReturnType<typeof createExtensionSourceCache>,
+  projectId: string,
+  onEnabledSources: (sources: EnabledExtensionSource[]) => void,
+) => {
+  const project = await deps.projectService.get(projectId);
+  if (!project) throw new ExtensionRuntimeProjectMissingError(projectId);
+
+  const enabledSources = await deps.extensionService.listEnabledSourcesForProject(projectId);
+  onEnabledSources(enabledSources);
+  const workspace = await deps.workspaceService.getDefault(projectId);
+  const conflicts = await migrateRuntimeExtensionFiles(deps.workspaceService, projectId, enabledSources);
+  const cachedSources = await sources.collect(enabledSources);
+  const runtime = normalizeExtensionSources(
+    cachedSources
+      .filter((cached) => !conflicts.has(canonicalExtensionId(cached.source.manifest.id)))
+      .map((cached) => cached.source),
+    [
+      ...cachedSources.flatMap((cached) => cached.diagnostics),
+      ...[...conflicts].map(([extensionId, message]) => ({
+        code: "extension_file_migration_conflict",
+        severity: "error" as const,
+        extensionId,
+        message,
+      })),
+    ],
+    { projectFolder: workspace?.root_path ?? undefined },
+  );
+  return { enabledSources: bindAdoptedSourceRevisions(enabledSources, runtime, cachedSources), project, runtime };
+};
+
+export const runtimeIndexSignature = (runtime: ExtensionRuntime) =>
+  JSON.stringify({
+    extensions: runtime.extensions
+      .filter(({ definition }) => definition.storageIndexes?.length)
+      .map(({ id, definition }) => [id, definition.storageIndexes] as const)
+      .sort(([left], [right]) => left.localeCompare(right)),
+    activity: runtime.resourceKinds.some(({ contribution }) =>
+      Object.values(contribution.activity ?? {}).some(Boolean),
+    ),
+  });
+
+export const validateRuntimeReplacement = (
+  previous: ExtensionRuntime | undefined,
+  candidate: Awaited<ReturnType<typeof prepareProjectRuntime>>,
+) => {
+  if (!previous) return;
+  const healthyIds = new Set(previous.extensions.map(({ id }) => id));
+  const runtimeIds = new Set(candidate.runtime.extensions.map(({ id }) => id));
+  const affected = new Set<string>();
+  for (const { installedSource } of candidate.enabledSources) {
+    const id = canonicalExtensionId(installedSource.extension_id);
+    if (healthyIds.has(id) && !runtimeIds.has(id)) affected.add(id);
+  }
+  for (const { severity, extensionId, message, code } of candidate.runtime.diagnostics) {
+    if (severity !== "error" || !extensionId || !healthyIds.has(extensionId)) continue;
+    if (
+      !previous.diagnostics.some(
+        (old) =>
+          old.extensionId === extensionId && old.severity === severity && old.code === code && old.message === message,
+      )
+    )
+      affected.add(extensionId);
+  }
+  if (affected.size) {
+    throw Object.assign(new Error("An enabled extension could not be prepared for activation."), {
+      extensionId: affected.size === 1 ? [...affected][0] : undefined,
+    });
+  }
+};

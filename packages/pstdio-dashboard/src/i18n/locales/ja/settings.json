@@ -70,5 +70,16 @@
     "switchBackNote": "安定版に戻しても、より新しい安定版が出るまではこのバージョンのままです。",
     "currentVersion": "現在のバージョン",
     "saveError": "アップデートチャネルを変更できませんでした。"
+  },
+  "keyboardShortcuts": {
+    "action": "操作",
+    "search": "操作を検索…",
+    "select": "操作を選択",
+    "keys": "ショートカット",
+    "example": "ショートカットを入力してください（例：Alt+F9）。",
+    "restore": "既定値に戻す",
+    "unavailable": "このショートカットは利用できなくなりました。",
+    "invalidChord": "Alt+F9 のように、キーの組み合わせを 1 つ入力してください。",
+    "reserved": "このショートカットは設定を開きます。"
   }
 }

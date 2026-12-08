@@ -39,7 +39,7 @@ type SigningInput = {
 };
 
 export type DesktopSigningConfig = {
-  osxSign?: { identity: string };
+  osxSign?: { identity: string; continueOnError: false };
   macosNotarization?: { appleApiKey: string; appleApiKeyId: string; appleApiIssuer: string };
   windowsSign?: SignToolOptions;
   squirrelWindowsSign?: SignToolOptions;
@@ -64,6 +64,8 @@ export const resolveDesktopSigning = (input: SigningInput): DesktopSigningConfig
     return {
       osxSign: {
         identity: values.MACOS_SIGN_IDENTITY,
+        // Electron Packager otherwise continues after a signing failure.
+        continueOnError: false,
       },
       macosNotarization: {
         appleApiKey: values.APPLE_API_KEY,

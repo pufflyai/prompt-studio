@@ -1,9 +1,8 @@
 import { z } from "zod";
 
 /**
- * Folder recovery restores a project folder that another of your devices captured to Cloud.
- * Each device keeps its own copy; this device downloads every completed copy into its local
- * recovery store, so restoring works while the source device is offline.
+ * @deprecated Folder copies were removed. These types remain only so the deprecated SDK folder methods keep
+ * their signatures until the next breaking extension API release removes them.
  */
 export const projectFolderSourceRefSchema = z
   .object({
@@ -124,9 +123,15 @@ export const projectFolderRecoveryStatusSchema = z.object({
   }),
 });
 
+/** @deprecated Folder copies were removed. */
 export type ProjectFolderSourceRef = z.infer<typeof projectFolderSourceRefSchema>;
+/** @deprecated Folder copies were removed. */
 export type ProjectFolderSource = z.infer<typeof projectFolderSourceSchema>;
+/** @deprecated Folder copies were removed. */
 export type RestoreProjectFolderInput = z.infer<typeof restoreProjectFolderInputSchema>;
+/** @deprecated Folder copies were removed. */
 export type FolderRecoveryErrorCode = z.infer<typeof folderRecoveryErrorCodeSchema>;
+/** @deprecated Folder copies were removed. */
 export type FolderRecoveryError = z.infer<typeof folderRecoveryErrorSchema>;
+/** @deprecated Folder copies were removed. */
 export type ProjectFolderRecoveryStatus = z.infer<typeof projectFolderRecoveryStatusSchema>;

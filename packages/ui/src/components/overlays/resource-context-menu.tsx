@@ -162,11 +162,27 @@ const ResourceContextMenuMachine = (props: ResourceContextMenuMachineProps) => {
     restoreTriggerFocus,
   } = props;
   const { onSelect, onExitComplete } = useResourceMenuActions(closeOnSelect, restoreTriggerFocus);
+  // This trigger can share a Popover's anatomy; its DOM origin owns both gesture exclusions.
+  const isTriggerEvent = (event: Event) => {
+    const target = event.composedPath()[0] ?? event.target;
+    return target instanceof Node && document.getElementById(triggerId)?.contains(target);
+  };
   const menu = useMenu({
     ids: { contextTrigger: triggerId },
     positioning: { ...positioning, strategy: "fixed", getAnchorRect },
+    // Positioned menus restore focus through the keyboard and action handlers below.
+    finalFocusEl: () => {
+      const active = document.activeElement;
+      return active instanceof HTMLElement ? active : document.body;
+    },
     closeOnSelect,
     onEscapeKeyDown,
+    onFocusOutside: (event) => {
+      if (isTriggerEvent(event.detail.originalEvent)) event.preventDefault();
+    },
+    onPointerDownOutside: (event) => {
+      if (event.detail.contextmenu && isTriggerEvent(event.detail.originalEvent)) event.preventDefault();
+    },
   });
   const triggerProps = menu.api.getContextTriggerProps();
 

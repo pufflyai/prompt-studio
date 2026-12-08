@@ -7,6 +7,7 @@ export const extensionReleases = pgTable(
     version: text("version").notNull(),
     enginesPstdio: text("engines_pstdio").notNull(),
     sha256: text("sha256").notNull(),
+    previewSha256: text("preview_sha256"),
     withdrawn: boolean("withdrawn").notNull().default(false),
     publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
   },

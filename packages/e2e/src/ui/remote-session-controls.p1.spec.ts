@@ -35,7 +35,12 @@ test("remote primary controls keep commands, queues, questions and approvals on 
     await page.goto(sessionUrl());
     await expect(main.getByRole("button", { name: "Check connection", exact: true })).toBeVisible();
     await expect(main.getByText(/Laptop is offline/).filter({ visible: true })).toHaveCount(0);
-    await expect(main.getByRole("button", { name: "Stop Response", exact: true })).toHaveCount(0);
+    await expect(
+      main
+        .getByTestId("send-message-button")
+        .and(main.getByRole("button", { name: "Interrupt response", exact: true })),
+      "Pending remote owner presence must hide the interrupt control",
+    ).toHaveCount(0);
   } finally {
     await request.post(`${fixture.origin}/fixture/action`, { data: { action: "release-presence" } });
   }
@@ -94,7 +99,10 @@ test("remote primary controls keep commands, queues, questions and approvals on 
   await expect(main.getByRole("radio", { name: "Allow", exact: true })).toBeChecked();
   await send.click();
   await expect.poll(async () => (await state()).approvals).toEqual([{ id: "remote-approval", decision: "approve" }]);
-  await main.getByRole("button", { name: "Stop Response", exact: true }).click();
+  await main
+    .getByTestId("send-message-button")
+    .and(main.getByRole("button", { name: "Interrupt response", exact: true }))
+    .click();
   await expect.poll(async () => (await state()).stops).toEqual([fixture.sessionId]);
   const after = await state();
   expect(after.sourceSessions).toEqual([]);
@@ -113,7 +121,9 @@ test("remote primary controls keep commands, queues, questions and approvals on 
         (await state()).targetSessions.find((session: { id: string }) => session.id === fixture.sessionId).status,
     )
     .toBe("in_progress");
-  await expect(main.getByRole("button", { name: "Stop Response", exact: true })).toBeVisible();
+  await expect(
+    main.getByTestId("send-message-button").and(main.getByRole("button", { name: "Interrupt response", exact: true })),
+  ).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("online-owner.png") });
 });
 
@@ -201,7 +211,11 @@ test.describe(() => {
       .locator('[data-testid="content-editable"][contenteditable="true"]')
       .filter({ visible: true })
       .fill("Keep this draft while refreshing");
-    await expect(main.getByRole("button", { name: "Stop Response", exact: true })).toBeVisible();
+    await expect(
+      main
+        .getByTestId("send-message-button")
+        .and(main.getByRole("button", { name: "Interrupt response", exact: true })),
+    ).toBeVisible();
     await expect(main.getByRole("button", { name: "Open workspace", exact: true })).toBeVisible();
     await main.locator('[data-testid="content-editable"][contenteditable="true"]').filter({ visible: true }).fill("");
     await request.post(`${fixture.origin}/fixture/action`, { data: { action: "queue-available" } });
@@ -231,7 +245,11 @@ test.describe(() => {
       .filter({ visible: true });
     await offlineDraft.fill("Draft composed while disconnected");
     await expect(main.getByTestId("send-message-button").filter({ visible: true })).toBeDisabled();
-    await expect(main.getByRole("button", { name: "Stop Response", exact: true })).toHaveCount(0);
+    await expect(
+      main
+        .getByTestId("send-message-button")
+        .and(main.getByRole("button", { name: "Interrupt response", exact: true })),
+    ).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath("offline-readable.png") });
     // Preserve the reconnect/presence race at the actual server-side owner boundary.
     await request.post(`${fixture.origin}/fixture/action`, { data: { action: "hold-presence" } });

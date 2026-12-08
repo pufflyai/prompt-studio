@@ -25,16 +25,20 @@ import type {
   HarnessAuthenticationChannel,
   HarnessAuthenticationInput,
   HarnessContext,
-  HarnessDetectionResult,
   HarnessParamsSchema,
   HarnessSkillsLayout,
   Localizable,
   MaybePromise,
 } from "pstdio-api-contracts/extension-kernel";
-import { createProcessOwner, type ProcessOwner, type RuntimeHarnessRecord } from "pstdio-extensions";
+import {
+  createProcessOwner,
+  type ProcessOwner,
+  type RuntimeHarnessRecord,
+  waitForBackendStop,
+} from "pstdio-extensions";
 import { createHarnessAuthenticationLifetime } from "./harness-authentication";
 import { createHarnessCommandObservations } from "./harness-command-observation";
-import { detectHarness } from "./harness-detection";
+import { detectHarness, type HostHarnessDetection } from "./harness-detection";
 import { HarnessDisposedError } from "./harness-disposed-error";
 import { adaptSession, createHarnessOperationPreparation } from "./harness-prepared-operation";
 import { createHarnessCallOwnership } from "./harness-process-ownership";
@@ -84,7 +88,7 @@ export type HarnessHandle = {
     options?: HarnessCallOptions,
   ): Promise<() => void>;
   capabilities(options?: HarnessCallOptions): Promise<AgentCapability[]>;
-  detect(options?: HarnessCallOptions): Promise<HarnessDetectionResult>;
+  detect(options?: HarnessCallOptions): Promise<HostHarnessDetection>;
   getAuthentication?(options?: HarnessCallOptions): Promise<HarnessAuthentication>;
   authenticate?(
     input: HarnessAuthenticationInput,
@@ -121,6 +125,16 @@ export type HarnessRegistry = {
 const normalizeSkills = (skills: HarnessSkillsLayout | undefined) => {
   if (!skills || typeof skills.dir !== "string" || skills.dir.length === 0) return null;
   return { dir: skills.dir, globalDir: skills.globalDir || skills.dir };
+};
+
+// Another project can retire the shared worker while it still runs this cleanup. Once that worker
+// and its process tree have stopped, nothing is left to release. A failed stop still rejects.
+const disposeProvider = async (provider: RuntimeHarnessRecord["provider"], context: HarnessContext) => {
+  try {
+    await provider.dispose?.(context);
+  } catch (error) {
+    if (!(await waitForBackendStop(error))) throw error;
+  }
 };
 
 const toHandle = (
@@ -304,7 +318,7 @@ const toHandle = (
           const disposed = await Promise.allSettled(
             [...contexts.values()].map((context) =>
               context.then(
-                (value) => provider.dispose?.(value),
+                (value) => disposeProvider(provider, value),
                 () => undefined,
               ),
             ),

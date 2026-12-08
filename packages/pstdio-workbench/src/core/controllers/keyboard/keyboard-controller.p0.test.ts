@@ -330,9 +330,9 @@ test("user bindings persist through the preference adapter and reset removes the
     },
   };
   const first = createWorkbench({ preferencePersistence: persistence });
-  await first.keyboard.setAssignment("test", { keybinding: "Alt+Shift+U" });
+  await first.keyboard.setAssignment("test", { keybinding: "Alt+F12" });
   const second = createWorkbench({ preferencePersistence: persistence });
-  expect(second.keyboard.getAssignment("test")).toEqual({ keybinding: "Alt+Shift+U" });
+  expect(second.keyboard.getAssignment("test")).toEqual({ keybinding: "Alt+F12" });
   await second.keyboard.resetAssignment("test");
   expect(second.keyboard.getAssignment("test")).toBeUndefined();
 });
@@ -345,6 +345,144 @@ test("rebinding rejects direct collisions and prefix aliases without changing sa
   expect(core.keyboard.getAssignment("workbench.keyboard.tab.1")).toBeUndefined();
   await core.keyboard.setAlias("one", "P");
   await expect(core.keyboard.setAlias("two", "PL")).rejects.toThrow("prefix");
+});
+
+test("personal shortcuts reject a named key already assigned as a physical key", async () => {
+  const { core } = setup();
+  core.commands.registerCommand({ id: "physical-action", label: "Physical action" }, { execute() {} });
+  core.keybindings.registerKeybinding({
+    id: "physical",
+    action: { kind: "command", commandId: "physical-action" },
+    keybinding: "Alt+[F9]",
+  });
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Alt+F9" })).rejects.toThrow(
+    "Physical action",
+  );
+  core.keybindings.registerKeybinding({
+    id: "physical-letter",
+    action: { kind: "command", commandId: "physical-action" },
+    keybinding: "Alt+[KeyB]",
+  });
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Alt+B" })).rejects.toThrow(
+    "Physical action",
+  );
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.2", { keybinding: "Alt+!" })).rejects.toThrow(
+    "assigned",
+  );
+});
+
+test("German Shift+7 shares the Help event, while question mark and shifted slash remain distinct", async () => {
+  const { core } = setup();
+  for (const [id, keybinding] of [
+    ["help-symbol", "Mod+/"],
+    ["question-mark", "Alt+?"],
+  ] as const) {
+    core.commands.registerCommand({ id, label: id }, { execute() {} });
+    core.keybindings.registerKeybinding({ id, action: { kind: "command", commandId: id }, keybinding });
+  }
+  await expect(core.keyboard.setAssignment("custom-digit", { keybinding: "Mod+Shift+7" })).rejects.toThrow("assigned");
+  // The number-seven tab binding also legitimately owns shifted slash on German keyboards.
+  await core.keyboard.setAssignment("workbench.keyboard.tab.7", { disabled: true });
+  await core.keyboard.setAssignment("custom-slash", { keybinding: "Alt+Shift+/" });
+  expect(core.keyboard.getAssignment("custom-slash")?.keybinding).toBe("Alt+Shift+/");
+});
+
+test("logical punctuation cannot replace an occupied keypad operator", async () => {
+  const { core } = setup();
+  core.commands.registerCommand({ id: "keypad-add", label: "Keypad add" }, { execute() {} });
+  core.keybindings.registerKeybinding({
+    id: "keypad-add",
+    action: { kind: "command", commandId: "keypad-add" },
+    keybinding: "Alt+[NumpadAdd]",
+  });
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Alt++" })).rejects.toThrow(
+    "Keypad add",
+  );
+});
+
+test("physical presets at distinct key positions can restore their defaults", async () => {
+  const { core } = setup();
+  for (const [id, code] of [
+    ["keypad", "Numpad1"],
+    ["row", "Digit1"],
+  ] as const) {
+    core.commands.registerCommand({ id, label: id }, { execute() {} });
+    core.keybindings.registerKeybinding({
+      id,
+      action: { kind: "command", commandId: id },
+      keybinding: `Alt+[${code}]`,
+    });
+  }
+  await core.keyboard.setAssignment("keypad", { keybinding: "Alt+F9" });
+  await core.keyboard.resetAssignment("keypad");
+  expect(core.keyboard.getAssignment("keypad")).toBeUndefined();
+});
+
+test("personal shortcuts reject browser-owned keys", async () => {
+  const { core } = setup();
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Mod+W" })).rejects.toThrow(
+    "Close browser tab",
+  );
+  await expect(core.keyboard.setAssignment("workbench.keyboard.tab.1", { keybinding: "Mod++" })).rejects.toThrow(
+    "Zoom in",
+  );
+});
+
+test("concurrent saves preserve both shortcut assignments through async persistence", async () => {
+  const values = new Map<string, import("../../registries/preferences/preference-registry").PreferenceValue>();
+  const core = createWorkbench({
+    preferencePersistence: {
+      getValue: (key) => values.get(key),
+      setValue: async (key, value) => {
+        await Promise.resolve();
+        values.set(key, value);
+      },
+    },
+  });
+  const first = "workbench.keyboard.tab.1";
+  const second = "workbench.keyboard.tab.2";
+  const firstSave = core.keyboard.setAssignment(first, { keybinding: "Alt+F8" });
+  const secondSave = core.keyboard.setAssignment(second, { keybinding: "Alt+F9" });
+  const duplicate = core.keyboard.setAssignment("workbench.keyboard.tab.3", { keybinding: "Alt+F9" });
+  const rejected = expect(duplicate).rejects.toThrow("Already assigned");
+  await Promise.all([firstSave, secondSave, rejected, core.dispose()]);
+  const saved = createWorkbench({
+    preferencePersistence: { getValue: (key) => values.get(key), setValue() {} },
+  });
+  expect(saved.keyboard.getAssignment(first)).toEqual({ keybinding: "Alt+F8" });
+  expect(saved.keyboard.getAssignment(second)).toEqual({ keybinding: "Alt+F9" });
+  await saved.dispose();
+});
+
+test("personal shortcuts cannot claim keys used in another view or restore an occupied default", async () => {
+  const { core } = setup();
+  const tab = "workbench.keyboard.tab.1";
+  const other = "context-action";
+  core.commands.registerCommand({ id: other, label: "Context action" }, { execute() {} });
+  core.keybindings.registerKeybinding({
+    id: other,
+    action: { kind: "command", commandId: other },
+    keybinding: "Alt+F8",
+    when: "otherView",
+  });
+  await expect(core.keyboard.setAssignment(tab, { keybinding: "Alt+F8" })).rejects.toThrow("Context action");
+  await core.keyboard.setAssignment(tab, { keybinding: "Alt+F9" });
+  await core.keyboard.setAssignment(other, { keybinding: "Alt+Shift+1" });
+  await expect(core.keyboard.resetAssignment(tab)).rejects.toThrow("Context action");
+  expect(core.keyboard.getAssignment(tab)?.keybinding).toBe("Alt+F9");
+  await core.keyboard.resetAssignment(other);
+  const later = core.keybindings.registerKeybinding({
+    id: "later",
+    label: "Later extension",
+    action: { kind: "command", commandId: other },
+    keybinding: "Alt+Shift+1",
+  });
+  await expect(core.keyboard.resetAssignment(tab)).rejects.toThrow("Later extension");
+  later.dispose();
+  await expect(core.keyboard.setAssignment(tab, { keybinding: "Alt+Shift+space" })).rejects.toThrow("assigned");
+  await expect(core.keyboard.setAssignment(tab, { keybinding: "Alt+Shift+space K" })).rejects.toThrow("assigned");
+  await core.keyboard.resetAssignment(tab);
+  expect(core.keyboard.getAssignment(tab)).toBeUndefined();
 });
 
 test("move flow changes nothing until a destination is selected and preserves presentation identity", async () => {

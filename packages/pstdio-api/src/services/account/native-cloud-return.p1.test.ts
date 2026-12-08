@@ -62,7 +62,6 @@ const account = async (manager?: URL) => {
     async () => {},
     undefined,
     undefined,
-    undefined,
     cloud,
   );
   return {

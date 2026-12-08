@@ -1,18 +1,13 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { type loadExtensionSources, normalizeExtensionSources } from "pstdio-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createProjectService } from "../../services/project-service";
 import type { createWorkspaceService } from "../../services/workspace-service";
-import { type ExtensionStorageIndexService, installExtensionStorageIndexes } from "./extension-storage-indexes";
-import { migrateRuntimeExtensionFiles } from "./migrate-runtime-extension-files";
+import { type ExtensionStorageIndexService, installRuntimeCandidate } from "./extension-storage-indexes";
 import {
-  bindAdoptedSourceRevisions,
   ExtensionRuntimeGenerationStaleError,
-  ExtensionRuntimeLoadFailedError,
   ExtensionRuntimeProjectMissingError,
   freezeSnapshot,
-  type ProjectExtensionRuntimeSnapshot,
   type RuntimeInvalidationInput,
 } from "./project-extension-runtime-snapshot";
 import {
@@ -21,7 +16,14 @@ import {
   type LoadableExtensionSource,
 } from "./project-extension-runtime-sources";
 import { createProjectRuntimeActivation } from "./project-runtime-activation";
-import { markDirty, type ProjectState, projectRuntimeState } from "./project-runtime-state";
+import { registerRuntimeAdmission } from "./project-runtime-execution";
+import { authorizeRuntimeSource, ensureProjectRuntimeReady } from "./project-runtime-fallback";
+import {
+  prepareProjectRuntime,
+  runtimeIndexSignature,
+  validateRuntimeReplacement,
+} from "./project-runtime-preparation";
+import { markDirty, type ProjectState, projectRuntimeState, readReadyRuntimeSnapshot } from "./project-runtime-state";
 
 const assertResourcePrefixes = (
   loaded: Awaited<ReturnType<ReturnType<typeof createExtensionSourceCache>["collect"]>>,
@@ -40,6 +42,7 @@ type LoadContext = {
   startedAt: number;
   startRevision: number;
   startContributionRevision: number;
+  startEnablementRevision: number;
 };
 
 const isStale = (state: ProjectState, context: LoadContext) =>
@@ -48,7 +51,7 @@ const isStale = (state: ProjectState, context: LoadContext) =>
 // Test seam: reports catalog activity without exposing handlers or settings.
 export type ProjectExtensionRuntimeCatalogObserver = {
   onLoadStart?: (event: { projectId: string; reason: string; revision: number }) => void;
-  /** The accepted candidate owns installed indexes, even when a later invalidation immediately marks it dirty. */
+  /** Only accepted candidates can publish a generation. */
   onPublish?: (event: { projectId: string; generation: number; loadCount: number }) => void;
   onDiscard?: (event: { projectId: string; code: "extension_runtime_generation_stale" }) => void;
 };
@@ -89,39 +92,6 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
 
   const stateFor = (projectId: string) => projectRuntimeState(states, projectId);
 
-  const buildRuntime = async (projectId: string, state: ProjectState, validate: () => void) => {
-    const project = await deps.projectService.get(projectId);
-    if (!project) throw new ExtensionRuntimeProjectMissingError(projectId);
-
-    const enabledSources = await deps.extensionService.listEnabledSourcesForProject(projectId);
-    state.knownSourcePaths = new Set(
-      enabledSources.map((source) => canonicalSourcePath(source.installedSource.source_path)),
-    );
-    const workspace = await deps.workspaceService.getDefault(projectId);
-    const conflicts = await migrateRuntimeExtensionFiles(deps.workspaceService, projectId, enabledSources);
-    const cachedSources = await sources.collect(enabledSources);
-    const runtime = normalizeExtensionSources(
-      cachedSources
-        .filter((cached) => !conflicts.has(canonicalExtensionId(cached.source.manifest.id)))
-        .map((cached) => cached.source),
-      [
-        ...cachedSources.flatMap((cached) => cached.diagnostics),
-        ...[...conflicts].map(([extensionId, message]) => ({
-          code: "extension_file_migration_conflict",
-          severity: "error" as const,
-          extensionId,
-          message,
-        })),
-      ],
-      { projectFolder: workspace?.root_path ?? undefined },
-    );
-
-    await installExtensionStorageIndexes(deps.extensionStorageService, projectId, runtime, validate);
-
-    const sourcesWithAdoption = bindAdoptedSourceRevisions(enabledSources, runtime, cachedSources);
-    return { enabledSources: sourcesWithAdoption, project, runtime };
-  };
-
   const discardStaleLoad = (context: LoadContext) => {
     deps.observer?.onDiscard?.({ projectId: context.projectId, code: "extension_runtime_generation_stale" });
     apiLogger.info(
@@ -141,7 +111,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   const publishSnapshot = (
     state: ProjectState,
     context: LoadContext,
-    loaded: Awaited<ReturnType<typeof buildRuntime>>,
+    loaded: Awaited<ReturnType<typeof prepareProjectRuntime>>,
   ) => {
     generation += 1;
     const snapshot = freezeSnapshot({
@@ -151,9 +121,32 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       runtime: loaded.runtime,
       stale: null,
     });
+    if (
+      !state.current ||
+      state.loadedContributionRevision !== context.startContributionRevision ||
+      runtimeIndexSignature(state.current.runtime) !== runtimeIndexSignature(snapshot.runtime)
+    )
+      state.executionRevision += 1;
+    const executionRevision = state.executionRevision;
     state.current = snapshot;
     state.staleView = null;
     state.loadedRevision = context.startRevision;
+    state.loadedContributionRevision = context.startContributionRevision;
+    state.loadedEnablementRevision = context.startEnablementRevision;
+    registerRuntimeAdmission(
+      snapshot,
+      state.executions,
+      () =>
+        !state.indexesUntrusted &&
+        state.executionRevision === executionRevision &&
+        state.contributionRevision === context.startContributionRevision,
+      authorizeRuntimeSource(
+        snapshot,
+        state,
+        context.startEnablementRevision,
+        deps.extensionService.listEnabledSourcesForProject,
+      ),
+    );
     if (state.revision === context.startRevision) state.dirtyReason = null;
     deps.observer?.onPublish?.({ projectId: context.projectId, generation, loadCount: state.loadCount });
     apiLogger.info(
@@ -178,6 +171,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       startedAt: performance.now(),
       startRevision: state.revision,
       startContributionRevision: state.contributionRevision,
+      startEnablementRevision: state.enablementRevision,
     };
     state.loadCount += 1;
     deps.observer?.onLoadStart?.({ projectId, reason, revision: context.startRevision });
@@ -192,31 +186,30 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     );
 
     try {
-      const loaded = await buildRuntime(projectId, state, () => {
-        if (isStale(state, context)) throw discardStaleLoad(context);
+      const loaded = await prepareProjectRuntime(deps, sources, projectId, (enabled) => {
+        state.knownSourcePaths = new Set(
+          enabled.map((source) => canonicalSourcePath(source.installedSource.source_path)),
+        );
       });
-      // Committed indexes belong to this healthy candidate. If an invalidation
-      // arrived during COMMIT, retain it as the fallback while loading the newer
-      // source. Never pair the previous handlers with newly accepted definitions.
-      const snapshot = publishSnapshot(state, context, loaded);
       if (isStale(state, context)) throw discardStaleLoad(context);
-      return snapshot;
+      validateRuntimeReplacement(state.current?.runtime, loaded);
+      return await installRuntimeCandidate({
+        state,
+        storage: deps.extensionStorageService,
+        projectId,
+        runtime: loaded.runtime,
+        validate: () => {
+          if (isStale(state, context)) throw discardStaleLoad(context);
+        },
+        publish: () => publishSnapshot(state, context, loaded),
+      });
     } catch (error) {
+      if (isStale(state, context) && !(error instanceof ExtensionRuntimeGenerationStaleError))
+        throw discardStaleLoad(context);
       if (error instanceof ExtensionRuntimeProjectMissingError) states.delete(projectId);
       else if (!(error instanceof ExtensionRuntimeGenerationStaleError)) logLoadFailure(context, error);
       throw error;
     }
-  };
-
-  const staleViewFor = (state: ProjectState, error: unknown) => {
-    state.staleView ??= freezeSnapshot({
-      ...(state.current as ProjectExtensionRuntimeSnapshot),
-      stale: {
-        code: "extension_runtime_load_failed",
-        message: error instanceof Error ? error.message : String(error),
-      },
-    });
-    return state.staleView;
   };
 
   const startLoad = (projectId: string, state: ProjectState) => {
@@ -227,34 +220,13 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     return loading;
   };
 
-  // Whole-load infrastructure failure: nothing about the sources changed, so the
-  // last healthy snapshot stays valid. It is served marked stale and the project
-  // stays dirty, which retries the load on the next read.
-  const resolveReadFailure = (projectId: string, state: ProjectState, error: unknown) => {
-    if (error instanceof ExtensionRuntimeProjectMissingError) throw error;
-    if (state.current) return staleViewFor(state, error);
-    throw new ExtensionRuntimeLoadFailedError(projectId, error);
-  };
-
-  const get = async (projectId: string): Promise<ProjectExtensionRuntimeSnapshot> => {
-    const state = stateFor(projectId);
-    // A read reflects every invalidation made before it started. A later webview build only
-    // refreshes the next read, so builds finishing one after another cannot hold this read back.
-    let requested = state.revision;
-
-    for (;;) {
-      if (state.current && state.loadedRevision >= requested) return state.current;
-
-      try {
-        await (state.loading ?? startLoad(projectId, state));
-      } catch (error) {
-        if (!(error instanceof ExtensionRuntimeGenerationStaleError))
-          return resolveReadFailure(projectId, state, error);
-        // Changed contributions replaced the load in flight; read the latest revision.
-        requested = state.revision;
-      }
-    }
-  };
+  const ensureReady = (projectId: string) =>
+    ensureProjectRuntimeReady(
+      projectId,
+      stateFor(projectId),
+      startLoad,
+      deps.extensionService.listEnabledSourcesForProject,
+    );
 
   // Runs before an enable is persisted, so the candidate is described by its manifest
   // and source path rather than by a row.
@@ -318,10 +290,12 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   };
 
   return {
-    get,
+    get: ensureReady,
+    ensureReady,
+    readPublishedSnapshot: (projectId: string) => readReadyRuntimeSnapshot(states.get(projectId)),
     getSourcesRuntime: sources.loadRuntime,
     getSourceWebview: sources.readWebview,
-    ...createProjectRuntimeActivation(get),
+    ...createProjectRuntimeActivation(ensureReady),
     invalidate,
     validateResourcePrefixes,
     validateResourcePrefixSet,

@@ -147,6 +147,7 @@ const codexShellInvocations: ToolPart[] = [
       status: "completed",
       input: {
         command: "bun run --cwd packages/ui test tool-rendering && bun run test:canvas && bun run validate",
+        description: "Validate tool rendering and Canvas previews",
       },
       output:
         "26 [chromium] › src/ui/workspaces.p2.spec.ts:192:3 › Workspace diff › fork_point resolves\n27 [chromium] › src/ui/workspaces.p2.spec.ts:223:3 › Workspace diff › fork_point handles rebase\n28 [chromium] › src/ui/workspaces.p2.spec.ts:273:3 › Workspace rename › renames the branch\n\n3 skipped\n25 passed (34.1s)",
@@ -254,4 +255,23 @@ export const QuestionAndTodoWrite: Story = {
       <ToolInvocationTimeline invocations={questionAndTodoInvocations} />
     </Box>
   ),
+};
+
+export const CodexTools: CanvasFrame<typeof ToolInvocationTimeline> = {
+  args: {
+    invocations: [
+      { type: "tool", tool: "clock.sleep", status: "pending", state: { input: { durationMs: 60_000 } } },
+      {
+        type: "tool",
+        tool: "collaboration.started",
+        status: "completed",
+        state: { input: { agentPath: "/root/reviewer" } },
+      },
+      { type: "tool", tool: "collaboration.wait", status: "pending" },
+      { type: "tool", tool: "cua_repl.js", status: "completed" },
+      { type: "tool", tool: "view_image", status: "completed" },
+      { type: "tool", tool: "web_search", status: "completed", state: { input: { query: "Transit schedule" } } },
+      { type: "tool", tool: "codex_apps.github.search_prs", status: "completed" },
+    ],
+  },
 };

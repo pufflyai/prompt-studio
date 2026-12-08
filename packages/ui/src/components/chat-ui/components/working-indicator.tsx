@@ -1,46 +1,109 @@
-import { HStack, Spinner, Text } from "@chakra-ui/react";
-import { useEffect, useState } from "react";
+import { Box, HStack, Spinner, Text } from "@chakra-ui/react";
+import { type ReactNode, useContext, useEffect, useLayoutEffect, useState } from "react";
 
-// Compact, unit-dropping elapsed format: "4s", "48s", "10m 20s", "1h 04m".
-const formatElapsed = (totalSeconds: number) => {
-  const seconds = Math.max(0, Math.floor(totalSeconds));
-  if (seconds < 60) return `${seconds}s`;
+import { createPortal } from "react-dom";
+import { useStickToBottomContext } from "use-stick-to-bottom";
+import { formatElapsed } from "../utils/format-elapsed";
+import type { ChatMessageRow } from "./chat-message-rows";
+import { advanceChatUnreadMarker, ChatUnreadRowContext } from "./chat-unread-marker";
+import type { SessionMessage } from "./message-types";
+import { ChatViewportAtTailContext } from "./use-conversation-visibility";
+import {
+  advanceWorkingOutput,
+  getLatestWorkingOutput,
+  getTrailingToolActivity,
+  getWorkingActivityLabel,
+  ToolActivityContext,
+} from "./working-activity";
 
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
-
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h ${String(minutes % 60).padStart(2, "0")}m`;
-};
-
-interface WorkingIndicatorProps {
+export interface WorkingActivity {
   startedAt?: number;
-  hidden?: boolean;
+  announce?: boolean;
 }
 
-// Keep the elapsed clock in the workspace header for the active conversation.
-export const WorkingIndicator = (props: WorkingIndicatorProps) => {
-  const { startedAt, hidden = false } = props;
+export const getWorkingStatusProps = (activity?: WorkingActivity) => {
+  if (activity?.announce === false) return { "aria-live": "off" as const };
+  return activity ? { role: "status" } : undefined;
+};
+
+export const WorkingGlyph = () => <Spinner size="xs" color="fg.info" flexShrink="0" aria-hidden="true" />;
+
+export const WorkingElapsed = ({ startedAt }: WorkingActivity) => {
   const [mountedAt] = useState(Date.now);
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
-    if (hidden) return;
-
-    const updateElapsed = () => setNow(Date.now());
-    updateElapsed();
-    const timer = setInterval(updateElapsed, 1000);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [hidden]);
-
-  if (hidden) return null;
+  }, []);
 
   return (
-    <HStack role="status" aria-label="Agent working" aria-live="off" gap="2xs" px="xs" py="2xs" flexShrink="0">
-      <Spinner size="xs" color="fg.info" />
-      <Text fontFamily="mono" textStyle="mono/XS" color="fg.muted" letterSpacing="-0.2px">
-        {formatElapsed((now - (startedAt ?? mountedAt)) / 1000)}
-      </Text>
-    </HStack>
+    <Text as="span" aria-hidden="true" color="fg.muted" flexShrink="0" fontVariantNumeric="tabular-nums">
+      {formatElapsed((now - (startedAt ?? mountedAt)) / 1000)}
+    </Text>
+  );
+};
+
+interface WorkingIndicatorProps extends WorkingActivity {
+  activity: string;
+}
+
+const WorkingIndicator = ({ startedAt, activity }: WorkingIndicatorProps) => (
+  <HStack role="status" gap="xs" px="xs" py="2xs" flexShrink="0" textStyle="chat/body" color="fg.muted">
+    <WorkingGlyph />
+    <Text>{activity}</Text>
+    <WorkingElapsed startedAt={startedAt} />
+  </HStack>
+);
+
+interface ChatTurnActivityProps extends WorkingActivity {
+  rows: ChatMessageRow[];
+  messages: SessionMessage[];
+  running: boolean;
+  visible: boolean;
+  children: ReactNode;
+  ready: boolean;
+  reading?: boolean;
+  workspaceActivityHost: HTMLDivElement | null;
+}
+
+export const ChatTurnActivity = (props: ChatTurnActivityProps) => {
+  const { rows, messages, running, visible, children, startedAt, ready, reading = true, workspaceActivityHost } = props;
+  const atTail = useContext(ChatViewportAtTailContext);
+  const { escapedFromLock } = useStickToBottomContext();
+  const [unread, setUnread] = useState(() => advanceChatUnreadMarker({}, messages, rows, true));
+  useLayoutEffect(() => {
+    const caughtUp = !ready || (reading && atTail && !escapedFromLock);
+    setUnread((previous) => advanceChatUnreadMarker(previous, messages, rows, caughtUp));
+  }, [messages, rows, atTail, ready, reading, escapedFromLock]);
+  const [observedStart, setObservedStart] = useState(Date.now);
+  useEffect(() => {
+    if (running) setObservedStart(Date.now());
+  }, [running]);
+
+  const [previousOutput, setPreviousOutput] = useState(() => advanceWorkingOutput(undefined, messages));
+  const output = advanceWorkingOutput(previousOutput, messages, running ? startedAt : undefined);
+  if (output !== previousOutput) setPreviousOutput(output);
+  const latestOutput = visible ? getLatestWorkingOutput(messages, startedAt, output.updated) : undefined;
+  const trailingTools = visible ? getTrailingToolActivity(rows, startedAt, latestOutput) : undefined;
+  const elapsedStart = startedAt ?? observedStart;
+  const workspaceHost = visible && ready && !atTail ? workspaceActivityHost : null;
+  const activity =
+    visible && (!trailingTools || workspaceHost) ? getWorkingActivityLabel(latestOutput, trailingTools) : undefined;
+  const indicator = activity ? <WorkingIndicator startedAt={elapsedStart} activity={activity} /> : null;
+  return (
+    <ToolActivityContext
+      value={trailingTools ? { rowKey: trailingTools.rowKey, startedAt: elapsedStart, announce: !workspaceHost } : null}
+    >
+      <ChatUnreadRowContext value={unread.newRowKey}>{children}</ChatUnreadRowContext>
+      {!trailingTools && indicator && (
+        <Box px="xs" data-chat-activity="" aria-hidden={Boolean(workspaceHost) || undefined}>
+          {indicator}
+        </Box>
+      )}
+      {workspaceHost && indicator
+        ? createPortal(<Box data-workspace-chat-activity="">{indicator}</Box>, workspaceHost)
+        : null}
+    </ToolActivityContext>
   );
 };

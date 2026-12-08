@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { defineKeybinding } from "@pstdio/sdk/extensions";
 import { apiLogger } from "../../lib/logger";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { executeProjectExtensionCommand } from "./execute-project-extension-command";
@@ -30,6 +31,46 @@ test("resource-resolved parameters reach commands invoked directly through the A
     ok: true,
     value: { noteId: "explicit-note" },
   });
+});
+
+test("a read-only request checks the current handler and target project before running", async () => {
+  const snapshot = await fixture.deps.extensionRuntimeCatalog.get("project-1");
+  const command = snapshot.runtime.commands[0]!;
+  let invocations = 0;
+  command.run = async () => ++invocations;
+  command.readOnly = true;
+  const foreign = { type: "note", id: "another-note", projectId: "project-2" };
+  expect((await execute({ requireReadOnly: true, resource: foreign })).outcome).toMatchObject({
+    status: "rejected",
+    code: "command_resource_outside_project",
+  });
+  expect((await execute({ requireReadOnly: true })).outcome).toMatchObject({ status: "success", value: 1 });
+  const action = {
+    kind: "command",
+    target: { command: { kind: "command", extensionId: command.extensionId, id: command.localId } },
+  } as const;
+  snapshot.runtime.keybindings.push({
+    id: `${command.extensionId}.keybinding.create`,
+    localId: "create",
+    extensionId: command.extensionId,
+    name: command.name,
+    sourcePath: command.sourcePath,
+    action,
+    contribution: defineKeybinding({ id: "create", key: "C", layer: "create", action }),
+    canonicalChord: "C",
+    parsed: { key: "C", ctrl: false, shift: false, alt: false, meta: false, modifiers: [] },
+  });
+  expect((await execute({ requireReadOnly: true })).outcome).toMatchObject({
+    status: "rejected",
+    code: "command_read_required",
+  });
+  snapshot.runtime.keybindings.pop();
+  command.mutating = true;
+  expect((await execute({ requireReadOnly: true })).outcome).toMatchObject({
+    status: "rejected",
+    code: "command_read_required",
+  });
+  expect(invocations).toBe(1);
 });
 
 test("an omitted workspace uses the trusted default workspace in the command context", async () => {

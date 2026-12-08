@@ -3,6 +3,7 @@ import { access, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { startHarnessModelFixture } from "./packaged-harness-model.fixture";
+import { assertHarnessAvailability } from "./packaged-harness-upgrade-quarantine";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { removeTestDirectory } from "./remove-test-directory";
 
@@ -109,20 +110,22 @@ const getJson = async <T>(
   return response.json() as Promise<T>;
 };
 
-const checkAvailability = async (runtime: Runtime, selected = harnesses, projectId?: string) => {
+const readAvailability = async (runtime: Runtime, selected = harnesses, projectId?: string) => {
   const project = projectId ? `&projectId=${encodeURIComponent(projectId)}` : "";
-  const states = await Promise.all(
+  return Promise.all(
     selected.map(async (harness) => {
       const id = harnessId(harness);
       const result = await getJson<{ type: string; reason?: string }>(
         runtime,
         `/v1/agents/availability?agent=${encodeURIComponent(id)}${project}`,
       );
-      return result.type === "INSTALLED" ? [] : [`${id}: ${result.reason ?? result.type}`];
+      return { id, result };
     }),
   );
-  const unavailable = states.flat();
-  assert.ok(unavailable.length === 0, unavailable.join("\n"));
+};
+
+const checkAvailability = async (runtime: Runtime, selected = harnesses, projectId?: string) => {
+  assertHarnessAvailability(await readAvailability(runtime, selected, projectId));
 };
 
 const checkModels = async (runtime: Runtime, selected = harnesses, projectId?: string) => {
@@ -261,15 +264,15 @@ supports_websockets = false
             return { installName, canUpgrade, changed: result.changed };
           }),
         );
-        // The original changed=true assertions execute once in the separate quarantine lane.
-        // Keep the native availability, models and conversations blocking below.
-        await Bun.write(signalReport, JSON.stringify(signals));
+        // Record each observation once; the original assertions execute in the separate lane.
+        await Bun.write(signalReport, JSON.stringify({ upgrades: signals }));
         for (const { installName, version } of await projectHarnesses(runtime, projectId))
           console.log(`Candidate profile has ${installName} ${version}`);
         // A real workspace provision starts the upgraded harness workers before our first CLI request.
         // Workers are shared by source revision across projects on the same desktop runtime.
         await createProject(runtime, join(home, "project-to-provision"));
-        await checkAvailability(runtime, upgradeHarnesses, projectId);
+        const availability = await readAvailability(runtime, upgradeHarnesses, projectId);
+        await Bun.write(signalReport, JSON.stringify({ upgrades: signals, availability }));
         await checkModels(runtime, upgradeHarnesses, projectId);
         const conversations = await Promise.allSettled(
           upgradeHarnesses.map((harness) => checkConversation(runtime, projectId, harness, fixture)),

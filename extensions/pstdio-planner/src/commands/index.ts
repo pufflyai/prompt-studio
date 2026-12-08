@@ -24,6 +24,7 @@ import { checkMergedPullRequestsCommand } from "./check-merged-pull-requests";
 import { cleanupBoardCommand } from "./cleanup-board";
 import { createTicketCommand } from "./create-ticket";
 import { cleanupDeletedTicketCommand, deleteTicketCommand } from "./delete-ticket";
+import { detachTicketFileCliCommand } from "./detach-ticket-file";
 import { documentLinkCommand } from "./document-link";
 import { getTicketCommand } from "./get-ticket";
 import { getTicketContentCommand } from "./get-ticket-content";
@@ -43,6 +44,7 @@ import { queryTicketsCommand } from "./query-tickets";
 import { readTicketAttachmentCommand } from "./read-ticket-attachment";
 import { readTicketsCommand } from "./read-tickets";
 import { listAttemptsCommand, listVariantsCommand, reconcileAttemptCommand } from "./reconcile-attempt";
+import { recordDeliveryCommand } from "./record-delivery";
 import { refinementPolicyCommand } from "./refinement-policy";
 import { reorderTicketCommand } from "./reorder-ticket";
 import { repairAttemptCommand } from "./repair-attempt";
@@ -161,6 +163,7 @@ export const plannerCommands = [
   implementationTargetsCommand,
   setImplementationTargetCommand,
   attemptReadinessCommand,
+  recordDeliveryCommand,
   submitChangeRequestCommand,
   submitReviewCommand,
   addReviewCommentCommand,
@@ -217,6 +220,7 @@ export const plannerCommands = [
   saveTicketCommand,
   pullTicketCommand,
   listTicketFilesCommand,
+  detachTicketFileCliCommand,
   listTicketTemplatesCommand,
   implementTicketCommand,
   ticketWorkspacesCommand,

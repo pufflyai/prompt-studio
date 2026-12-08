@@ -1,5 +1,6 @@
 import { lstat, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { ExtensionEventDeps } from "../extensions/extension-event-runtime";
 
 type Config = Record<string, unknown> & { project_id: string; workspace_id?: string };
@@ -38,6 +39,8 @@ const readConfig = async (path: string) => {
     return null;
   }
 };
+const generatedConfigGitignore = "config.json\n";
+
 const ensureConfigGitignore = async (dir: string) => {
   const path = join(dir, ".pstdio", ".gitignore");
   let content = "";
@@ -47,7 +50,7 @@ const ensureConfigGitignore = async (dir: string) => {
     if (!missing(error)) throw error;
   }
   if (!content.split(/\r?\n/).includes("config.json"))
-    await writeFile(path, `${content}${content && !content.endsWith("\n") ? "\n" : ""}config.json\n`);
+    await writeFile(path, `${content}${content && !content.endsWith("\n") ? "\n" : ""}${generatedConfigGitignore}`);
 };
 const canReplaceConfig = async (deps: ConfigDeps, base: Config, dir: string, workspaceId: string) => {
   const previous = base.workspace_id
@@ -84,6 +87,8 @@ export const ensureWorkspaceConfig = async (
   workspaceId: string,
   projectId: string,
   deps: ConfigDeps,
+  /** The folder was just restored from another device's copy, so its config names that device's workspace. */
+  options: { restored?: boolean } = {},
 ) => {
   const dst = configPath(workspaceDir);
   await rejectSymlinks(dirname(dst), dst, join(workspaceDir, ".pstdio", ".gitignore"));
@@ -99,7 +104,8 @@ export const ensureWorkspaceConfig = async (
     const base = await readConfig(dst);
     const matches = base?.project_id === projectId && base.workspace_id === workspaceId;
     if (!matches) {
-      if (!base || !(await canReplaceConfig(deps, base, workspaceDir, workspaceId)))
+      const copied = options.restored && base?.project_id === projectId;
+      if (!base || !(copied || (await canReplaceConfig(deps, base, workspaceDir, workspaceId))))
         throw new Error(ownershipError(dst, base, projectId));
       await writeFile(dst, `${JSON.stringify({ ...base, ...identity }, null, 2)}\n`);
     }
@@ -114,4 +120,27 @@ export const removeWorkspaceConfig = async (workspaceDir: string, projectId: str
   if (config?.project_id !== projectId) return;
   if (config.workspace_id !== undefined && config.workspace_id !== workspaceId) return;
   await rm(path, { force: true });
+};
+
+export const isGeneratedWorkspaceConfig = async (
+  workspaceDir: string,
+  projectDir: string | null | undefined,
+  workspaceId: string,
+  projectId: string,
+) => {
+  const local = await readConfig(configPath(workspaceDir));
+  const project = projectDir ? await readConfig(configPath(projectDir)) : null;
+  const template = project?.project_id === projectId ? project : {};
+  return isDeepStrictEqual(local, { ...template, project_id: projectId, workspace_id: workspaceId });
+};
+
+export const isGeneratedWorkspaceGitignore = async (workspaceDir: string) => {
+  const path = join(workspaceDir, ".pstdio", ".gitignore");
+  if (await findSymlink(dirname(path), path)) return false;
+  try {
+    return (await readFile(path, "utf8")) === generatedConfigGitignore;
+  } catch (error) {
+    if (missing(error)) return false;
+    throw error;
+  }
 };
