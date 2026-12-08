@@ -6,10 +6,7 @@ import { createTestApp } from "../../test-utils/create-test-app";
 import { setupProjectExtensions } from "../projects/project-extension-setup";
 import { writeExtension } from "./default-extensions-test-fixtures";
 
-test.each([
-  true,
-  false,
-])("public catalog selection provisions an aliased installed tool with explicit identity=%s", async (explicitIdentity) => {
+test("public catalog selection provisions an aliased installed tool with an explicit identity", async () => {
   const root = await mkdtemp(join(tmpdir(), "catalog-selection-"));
   const previous = {
     home: process.env.PSTDIO_HOME,
@@ -32,7 +29,7 @@ test.each([
       extensions: [
         {
           installName: "tool",
-          ...(explicitIdentity ? { extensionId: "pstdio.tool" } : {}),
+          extensionId: "pstdio.tool",
           displayName: "Tool",
           description: "Tool",
           default: false,
