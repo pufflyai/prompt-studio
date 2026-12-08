@@ -1,8 +1,8 @@
 name: Download artifacts by ID
 description: >-
   Download workflow artifacts directly by their immutable IDs, keeping actions/download-artifact@v4's
-  path and merge-multiple layout. Use the runner's Results service for the current run and the
-  GitHub REST API for other runs or repositories.
+  path and merge-multiple layout. Use the runner's Results service for the first attempt of the
+  current run and the GitHub REST API for reruns, other runs or repositories.
 inputs:
   artifact-ids:
     description: Comma- or newline-separated artifact IDs
