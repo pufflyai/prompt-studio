@@ -29,11 +29,12 @@ test("the extension watcher uses the mounted checkout and binds external sources
 });
 
 test("an extension preview waits for the isolated stack to finish seeding", async () => {
-  const project = { id: "seeded-project", name: "project" };
+  const project = { id: "seeded-project", name: "Renamed preview project" };
+  const orphan = { id: "orphan-project", name: "project" };
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    fetch: () => Response.json([project]),
+    fetch: () => Response.json([orphan, project]),
   });
   const readinessMarkers = ["stale-project", project.id];
   const monitor = { isContainerRunning: () => true, readContainerLogs: () => "" };

@@ -81,10 +81,19 @@ services:
           '
         }
 
-        project_id="$$(read_project_id)"
-        if [ -z "$$project_id" ] || [ "$$PSTDIO_ISOLATED_EXTENSION_PREVIEW" = "1" ]; then
+        if [ "$$PSTDIO_ISOLATED_EXTENSION_PREVIEW" = "1" ]; then
           "$$pstdio_bin" projects create "$$(basename "$$PROJECT_ROOT")"
+          project_id="$$(bun --eval '
+            const { project_id } = await Bun.file(".pstdio/config.json").json();
+            if (typeof project_id !== "string" || !project_id) throw new Error("Missing isolated project ID");
+            console.log(project_id);
+          ')"
+        else
           project_id="$$(read_project_id)"
+          if [ -z "$$project_id" ]; then
+            "$$pstdio_bin" projects create "$$(basename "$$PROJECT_ROOT")"
+            project_id="$$(read_project_id)"
+          fi
         fi
 
         curl -fsS "$${auth_header[@]}" -X PATCH "$$api_url/v1/projects/$$project_id" \

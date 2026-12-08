@@ -5,7 +5,8 @@ const PROJECT_AFTER_API_MS = 5 * 60_000;
 const REJECTED_TOKEN_LIMIT = 30;
 const DOCKER_FAILURE_LIMIT = 5;
 
-type ProjectAnswer = { project?: { id: string; name: string }; status?: number };
+type Project = { id: string; name: string };
+type ProjectAnswer = { projects?: Project[]; status?: number };
 
 /** One request for the demo project; a container that is still booting answers nothing. */
 const askForProject = async (apiPort: number, token: string | undefined): Promise<ProjectAnswer> => {
@@ -15,11 +16,7 @@ const askForProject = async (apiPort: number, token: string | undefined): Promis
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) return { status: response.status };
-    const projects = (await response.json()) as Array<{ id: string; name: string }>;
-    return {
-      status: response.status,
-      project: projects.find((entry) => entry.name === SEEDED_PROJECT_NAME) ?? projects[0],
-    };
+    return { status: response.status, projects: (await response.json()) as Project[] };
   } catch {
     return {};
   }
@@ -52,10 +49,14 @@ export const waitForSeededProject = async (
     }
   };
   while (running()) {
-    const { project, status } = await askForProject(apiPort, token());
-    // A project is listed before its workspace and default extensions are initialized.
-    if (project && (!seededProjectId || (project.name === SEEDED_PROJECT_NAME && seededProjectId() === project.id))) {
-      return project;
+    const { projects, status } = await askForProject(apiPort, token());
+    if (projects?.length) {
+      // A project is listed before its workspace and default extensions are initialized.
+      const id = seededProjectId?.();
+      const project = seededProjectId
+        ? projects.find((entry) => entry.id === id)
+        : (projects.find((entry) => entry.name === SEEDED_PROJECT_NAME) ?? projects[0]);
+      if (project) return project;
     }
     rejected = status === 401 || status === 403 ? rejected + 1 : 0;
     if (rejected >= REJECTED_TOKEN_LIMIT)
