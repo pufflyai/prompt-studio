@@ -18,15 +18,12 @@ const test = playwrightTest.extend<{ canvasProject: CanvasProject }>({
     try {
       await use(fixture);
     } finally {
-      try {
-        // The host needs the folder to finish unlinking the project.
-        if (fixture.projectId) {
-          const deleted = await request.delete(`${baseURL}/v1/projects/${fixture.projectId}`);
-          expect(deleted.ok(), `Project cleanup returned ${deleted.status()} ${await deleted.text()}`).toBe(true);
-        }
-      } finally {
-        rmSync(fixture.root, { recursive: true, force: true });
+      // The launcher removes its run directory after host shutdown if unlinking fails here.
+      if (fixture.projectId) {
+        const deleted = await request.delete(`${baseURL}/v1/projects/${fixture.projectId}`);
+        expect(deleted.ok(), `Project cleanup returned ${deleted.status()} ${await deleted.text()}`).toBe(true);
       }
+      rmSync(fixture.root, { recursive: true, force: true });
     }
   },
 });
