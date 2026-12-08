@@ -201,16 +201,25 @@ test("keeps each activity anchor with its own occurrence of a reply", () => {
   expect(rows.map((row) => row.key)).toEqual(["first-tool", "second-tool"]);
 });
 
-test("keeps a replayed reply's row identity when recovery inserts and renumbers earlier history", () => {
-  const prompt = message("existing-prompt", "user");
+test("keeps a replayed reply's row identity when recovery inserts a turn and updates metadata", () => {
+  const prompt = { ...message("existing-prompt", "user"), createdAt: 8 };
   const saved = { ...message("reply"), createdAt: 10, index: 1 };
   const previous = buildChatTranscript([prompt, saved], false).rows[1];
   const { rows } = buildChatTranscript(
-    [message("recovered-prompt", "user"), saved, prompt, { ...saved, index: 3 }],
+    [message("recovered-prompt", "user"), saved, { ...prompt, createdAt: 9 }, { ...saved, createdAt: 11, index: 3 }],
     false,
   );
   expect(rows[1].key).not.toBe(previous.key);
   expect(rows[3].key).toBe(previous.key);
+});
+
+test("does not give a new same-turn copy the existing reply's measurement key", () => {
+  const prompt = message("prompt", "user");
+  const saved = { ...message("reply"), createdAt: 10 };
+  const previous = buildChatTranscript([prompt, saved], false).rows[1];
+  const { rows } = buildChatTranscript([prompt, { ...saved }, saved], false);
+  expect(rows.slice(1).map((row) => row.key)).not.toContain(previous.key);
+  expect(rows[1].key).not.toBe(rows[2].key);
 });
 
 test("keeps each continuation with its own reply when an earlier copy grows", () => {
