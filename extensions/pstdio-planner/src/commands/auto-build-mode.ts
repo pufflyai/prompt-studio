@@ -56,6 +56,7 @@ export const readAutoBuildCommand = defineCommand({
       mode.state === "stopped" ? undefined : state.sessionId,
       work?.requestSelection,
       input.requestOffset,
+      ownership,
     );
     const reviewRequests = await Promise.all(
       pendingRequests.requests.map(async (request) => {
