@@ -31,6 +31,14 @@ export type ChatMessageRow = {
 
 // Small response rows keep rich editors and tool views outside the viewport unmounted.
 const MAX_RESPONSE_PARTS_PER_ROW = 4;
+const ROW_KEY_PREFIX = "chat-row:";
+const SOURCE_KEY_PREFIX = "chat-source:";
+const CONTINUATION_KEY_PREFIX = "chat-continuation:";
+
+const sourceRowKey = (key: string, turnKey?: string) =>
+  turnKey !== undefined || key.startsWith(SOURCE_KEY_PREFIX) || key.startsWith(CONTINUATION_KEY_PREFIX)
+    ? SOURCE_KEY_PREFIX + JSON.stringify([key, turnKey])
+    : key;
 
 export const isChatMessageContinuation = (row: ChatMessageRow) =>
   row.type === "response" && row.partRange !== undefined && row.partRange.end < row.message.parts.length;
@@ -63,7 +71,7 @@ const appendResponseRows = (rows: ChatMessageRow[], response: Extract<ChatMessag
     rows.push({
       ...response,
       // The offset stays with the same content as later parts stream in.
-      key: start === 0 ? key : `chat-continuation:${key}:${start}`,
+      key: start === 0 ? key : `${CONTINUATION_KEY_PREFIX}${key}:${start}`,
       partRange: { start, end },
       showAssistantActions: isLast && response.showAssistantActions,
     });
@@ -75,13 +83,28 @@ export const buildChatMessageRows = (
   leadingResponses: SessionMessage[],
   groups: MessageGroup[],
   streaming = false,
-  activityAnchors?: ReadonlyMap<string, string>,
+  activityAnchors?: ReadonlyMap<SessionMessage, string>,
 ) => {
   const rows: ChatMessageRow[] = [];
+  const occurrences = new Map<string, number>();
+  const claimRowKey = (key: string, copies = 1) => {
+    // Replayed IDs must never share React state or measurements. Claim the parent key before splitting a reply.
+    const occurrence = occurrences.get(key) ?? 0;
+    occurrences.set(key, occurrence + 1);
+    return copies > 1 || occurrence > 0 || key.startsWith(ROW_KEY_PREFIX)
+      ? ROW_KEY_PREFIX + JSON.stringify([key, copies, occurrence])
+      : key;
+  };
 
   const appendResponses = (responses: SessionMessage[], userIndex: number | null, isActiveTurn: boolean) => {
     const actionId = getAssistantMessageActionTargetId(responses, streaming && isActiveTurn);
-    for (const message of responses) {
+    const turnKey = userIndex === null ? undefined : rows[userIndex].key;
+    const keys = responses.map((message) =>
+      sourceRowKey(activityAnchors?.get(message) ?? message.animationKey ?? message.id, turnKey),
+    );
+    const copyCounts = new Map<string, number>();
+    for (const key of keys) copyCounts.set(key, (copyCounts.get(key) ?? 0) + 1);
+    for (const [index, message] of responses.entries()) {
       const part = singlePart(message);
       const previous = rows.at(-1);
       const previousPart = previous && singlePart(previous.message);
@@ -101,7 +124,8 @@ export const buildChatMessageRows = (
       const isActionTarget = message.id === actionId;
       appendResponseRows(rows, {
         type: "response",
-        key: activityAnchors?.get(message.id) ?? message.animationKey ?? message.id,
+        // A newly ambiguous reply must not inherit measurements from the previously unambiguous row.
+        key: claimRowKey(keys[index], copyCounts.get(keys[index])),
         message,
         messageIds: [message.id],
         userIndex,
@@ -127,7 +151,7 @@ export const buildChatMessageRows = (
       last++;
     const userRow: ChatMessageRow = {
       type: "user",
-      key: group.userMessage.id,
+      key: claimRowKey(sourceRowKey(group.userMessage.animationKey ?? group.userMessage.id)),
       message: group.userMessage,
       messageIds: groups.slice(index, last + 1).map((turn) => turn.userMessage.id),
       endIndex: userIndex,
@@ -139,6 +163,7 @@ export const buildChatMessageRows = (
     userRow.endIndex = rows.length - 1;
     index = last;
   }
+
   return rows;
 };
 

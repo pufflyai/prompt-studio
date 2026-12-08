@@ -11,10 +11,11 @@ import type { SessionMessage } from "./message-types";
 
 interface StickyUserMessageProps {
   message: SessionMessage;
+  rowKey: string;
   expanded: boolean;
   occurrences?: number;
   animatedKeys: Set<string>;
-  onToggle: (messageId: string) => void;
+  onToggle: (rowKey: string) => void;
 }
 
 const handleWheel = (event: WheelEvent<HTMLElement>) => {
@@ -22,8 +23,8 @@ const handleWheel = (event: WheelEvent<HTMLElement>) => {
 };
 
 export function StickyUserMessage(props: StickyUserMessageProps) {
-  const { message, expanded, animatedKeys, onToggle } = props;
-  const fadeInProps = useMessageFadeIn(message.animationKey ?? message.id, animatedKeys);
+  const { message, rowKey, expanded, animatedKeys, onToggle } = props;
+  const fadeInProps = useMessageFadeIn(rowKey, animatedKeys);
   const viewportRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -74,7 +75,7 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
           <StickyMessageToggle
             expanded={isExpanded}
             label={isExpanded ? "Show less" : "Show more"}
-            onClick={() => onToggle(message.animationKey ?? message.id)}
+            onClick={() => onToggle(rowKey)}
             actionPanel={actions}
           />
         ) : null}

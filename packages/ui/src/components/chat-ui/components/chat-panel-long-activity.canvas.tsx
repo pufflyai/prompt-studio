@@ -50,3 +50,37 @@ export const LongActivity = () => {
     </Stack>
   );
 };
+
+const repeatedMessageHistory: SessionMessage[] = [
+  ...messages(false).slice(0, 40),
+  { id: "progress", role: "assistant", parts: [{ type: "text", text: "The workspace is ready." }] },
+  { id: "report", role: "assistant", parts: [{ type: "text", text: "The review is complete." }] },
+  { id: "restored-prompt", role: "user", parts: [{ type: "text", text: "Summarize the review." }] },
+  {
+    id: "progress",
+    role: "assistant",
+    parts: [{ type: "text", text: "The workspace is ready. Here is what I found." }],
+  },
+  {
+    id: "report",
+    role: "assistant",
+    parts: [
+      { type: "text", text: "The review is complete." },
+      { type: "text", text: Array.from({ length: 10 }, (_, index) => `- Finding ${index + 1} is ready.`).join("\n") },
+      { type: "text", text: "| Check | Result |\n| --- | --- |\n| Workspace | Ready |" },
+    ],
+  },
+];
+
+export const RepeatedMessageHistory = () => (
+  <Box display="flex" w="760px" maxW="full" h="720px">
+    <ChatPanel
+      conversationKey="repeated-message-history"
+      messages={repeatedMessageHistory}
+      hideComposer
+      emptyStateTitle="No messages"
+      emptyStateDescription="Send a message."
+      chatInputPlaceholder="Reply..."
+    />
+  </Box>
+);

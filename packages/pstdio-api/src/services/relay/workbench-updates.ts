@@ -1,5 +1,6 @@
 import { createLiveConnection, type LiveConnection } from "pstdio-sync/relay";
 import { canonicalJson } from "pstdio-sync-contracts";
+import { apiLogger } from "../../lib/logger";
 import type { RelayDeps } from "./deps";
 import type { startRelayExtension } from "./extension-owner";
 import { createNativeRelayAccess } from "./native-relay-access";
@@ -30,7 +31,7 @@ export const createWorkbenchAccess = (input: RelayWorkbench, runtime: AbortSigna
       throw new Error("Team Cloud connection is renewing");
     return socketLease;
   };
-  return Object.assign(access, { connect, close: () => owner.abort() });
+  return Object.assign(access, { connect, discard: renew.discard, close: () => owner.abort() });
 };
 
 const closeWorkbenchOwners = (
@@ -107,13 +108,26 @@ export const createWorkbenchUpdates = (input: WorkbenchUpdateInput) => {
         workbenches.set(id, connection);
         const workbenchAccess = createWorkbenchAccess(connection, signal, denied);
         access.set(id, workbenchAccess);
+        // The first failure after being connected logs at error, the default level; retries log at warn.
+        let failing = false;
         const channel = createLiveConnection({
           origin: connection.relayOrigin,
           projectId: id,
           access: workbenchAccess.connect,
+          discardAccess: workbenchAccess.discard,
           restartSyncOnRenewal: !!connection.userId,
           signal: signal,
-          onStatusChange: () => statusChanged(id),
+          onError: (error) => {
+            const entry = { err: error, event: "relay.live.disconnected", workbenchId: id };
+            if (failing) apiLogger.warn(entry, "Relay live connection is still reconnecting");
+            else apiLogger.error(entry, "Relay live connection failed; reconnecting");
+            failing = true;
+          },
+          // Never called while createLiveConnection runs: the first status change follows an awaited access read.
+          onStatusChange: () => {
+            if (channel.status().connected) failing = false;
+            statusChanged(id);
+          },
         });
         channel.discover(connection.userId ?? connection.accountId);
         live.set(id, channel);

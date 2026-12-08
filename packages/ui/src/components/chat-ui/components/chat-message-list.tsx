@@ -20,8 +20,8 @@ interface ChatMessageListProps {
   outlineHost?: HTMLElement | null;
   rows: ChatMessageRow[];
   hideActiveQuestionForms: boolean;
-  expandedStickyMessageIds: Set<string>;
-  onToggleStickyMessage: (messageId: string) => void;
+  expandedStickyMessageKeys: Set<string>;
+  onToggleStickyMessage: (rowKey: string) => void;
   onReady?: () => void;
   onVisibleMessageIdsChange?: (ids: string[]) => void;
   onForkMessage?: (messageId: string) => void | Promise<void>;
@@ -37,14 +37,14 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
   const {
     rows,
     hideActiveQuestionForms,
-    expandedStickyMessageIds,
+    expandedStickyMessageKeys,
     onToggleStickyMessage,
     onReady,
     onForkMessage,
     forkDisabledReason,
   } = props;
   const { scrollRef, state, stopScroll, isAtBottom } = useStickToBottomContext();
-  const rowKeys = rows.map((row) => (row.type === "user" ? (row.message.animationKey ?? row.key) : row.key));
+  const rowKeys = rows.map((row) => row.key);
   const animatedKeys = useMessageAnimationKeys(rowKeys);
   const [toolExpansion] = useState(() => new Map<string, Set<string>>());
   const initialHeight = scrollRef.current?.clientHeight || 1;
@@ -131,7 +131,6 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
                 rowType={row.type}
                 occurrences={row.messageIds.length}
                 rowId={row.key}
-                animationKey={rowKeys[virtualItem.index]}
                 continues={isChatMessageContinuation(row)}
                 partRange={row.type === "response" ? row.partRange : undefined}
                 message={row.message}
@@ -140,7 +139,7 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
                 height={height}
                 hasGap={hasChatRowGap(rows, virtualItem.index)}
                 measureElement={virtualizer.measureElement}
-                expanded={row.type === "user" && expandedStickyMessageIds.has(row.message.animationKey ?? row.key)}
+                expanded={row.type === "user" && expandedStickyMessageKeys.has(row.key)}
                 animatedKeys={animatedKeys}
                 onToggleStickyMessage={onToggleStickyMessage}
                 streaming={row.type === "response" && row.streaming}

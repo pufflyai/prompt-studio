@@ -47,13 +47,16 @@ test("marks arrivals when visible reasoning disappears or merges into a reply", 
   };
   const messages = [history, reasoning];
   const opening = advance({}, messages, true, true);
-  expect(advance(opening, [...messages, text("reply")], false, true).newRowKey).toBe("reasoning");
+  expect(advance(opening, [...messages, text("reply")], false, true).newRowKey).toBe(
+    buildChatTranscript(messages, true).rows[1].key,
+  );
   const command: SessionMessage = {
     id: "command",
     role: "assistant",
     parts: [{ type: "tool", tool: "shell", status: "completed" }],
   };
-  expect(advance(opening, [...messages, command], false).newRowKey).toBe("command");
+  const withCommand = [...messages, command];
+  expect(advance(opening, withCommand, false).newRowKey).toBe(buildChatTranscript(withCommand, false).rows[1].key);
 });
 
 test("marks a new continuation of an already-read response while the reader is away", () => {

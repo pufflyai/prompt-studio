@@ -51,3 +51,58 @@ test("a rejected device credential reports denial; an unavailable manager does n
     await manager.stop(true);
   }
 });
+
+test("discarded access is renewed on the next read", async () => {
+  let issued = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => Response.json({ token: `token-${++issued}`, expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+  });
+  const controller = new AbortController();
+  const access = createRelayAccess({
+    managerOrigin: server.url.origin,
+    workbenchId: "workbench",
+    renewalGrant: "grant",
+    signal: controller.signal,
+  });
+  try {
+    expect((await access()).token).toBe("token-1");
+    expect((await access()).token).toBe("token-1");
+    access.discard();
+    expect((await access()).token).toBe("token-2");
+  } finally {
+    controller.abort();
+    await server.stop(true);
+  }
+});
+
+test("access expiry follows the manager's clock when the device clock is hours off", async () => {
+  const ahead = 9 * 60 * 60 * 1000;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => {
+      const managerNow = Date.now() + ahead;
+      return Response.json(
+        { token: "token", expiresAt: new Date(managerNow + 300_000).toISOString() },
+        { headers: { date: new Date(managerNow).toUTCString() } },
+      );
+    },
+  });
+  const controller = new AbortController();
+  const access = createRelayAccess({
+    managerOrigin: server.url.origin,
+    workbenchId: "workbench",
+    renewalGrant: "grant",
+    signal: controller.signal,
+  });
+  try {
+    const remaining = Date.parse((await access()).expiresAt) - Date.now();
+    expect(remaining).toBeGreaterThan(295_000);
+    expect(remaining).toBeLessThanOrEqual(301_000);
+  } finally {
+    controller.abort();
+    await server.stop(true);
+  }
+});
