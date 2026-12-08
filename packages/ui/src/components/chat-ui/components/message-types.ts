@@ -243,7 +243,7 @@ export const mergeReasoningToolOnlyMessages = (messages: SessionMessage[]) => {
 
 export const projectChatMessages = (messages: SessionMessage[], options: { streaming?: boolean } = {}) => {
   const normalized: SessionMessage[] = [];
-  const activityAnchors = new Map<SessionMessage, string>();
+  const activityAnchors = new Map<SessionMessage, SessionMessage>();
   let activityBuffer: SessionMessage[] = [];
 
   const clearActivityBuffer = () => {
@@ -282,7 +282,7 @@ export const projectChatMessages = (messages: SessionMessage[], options: { strea
         ...displayMessage,
         parts: [...activityBuffer.flatMap((activity) => activity.parts), ...displayMessage.parts],
       };
-      activityAnchors.set(response, firstActivity.animationKey ?? firstActivity.id);
+      activityAnchors.set(response, firstActivity);
       normalized.push(response);
       clearActivityBuffer();
       continue;

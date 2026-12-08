@@ -32,6 +32,16 @@ export type ChatMessageRow = {
 // Small response rows keep rich editors and tool views outside the viewport unmounted.
 const MAX_RESPONSE_PARTS_PER_ROW = 4;
 const ROW_KEY_PREFIX = "chat-row:";
+const SOURCE_KEY_PREFIX = "chat-source:";
+
+const sourceRowKey = (message: SessionMessage) => {
+  const key = message.animationKey ?? message.id;
+  const index = message.animationKey === undefined ? message.index : undefined;
+  // Keep the saved occurrence's key if recovery inserts a copy before it.
+  return index !== undefined || key.startsWith(SOURCE_KEY_PREFIX)
+    ? SOURCE_KEY_PREFIX + JSON.stringify([key, index])
+    : key;
+};
 
 export const isChatMessageContinuation = (row: ChatMessageRow) =>
   row.type === "response" && row.partRange !== undefined && row.partRange.end < row.message.parts.length;
@@ -76,7 +86,7 @@ export const buildChatMessageRows = (
   leadingResponses: SessionMessage[],
   groups: MessageGroup[],
   streaming = false,
-  activityAnchors?: ReadonlyMap<SessionMessage, string>,
+  activityAnchors?: ReadonlyMap<SessionMessage, SessionMessage>,
 ) => {
   const rows: ChatMessageRow[] = [];
 
@@ -102,7 +112,7 @@ export const buildChatMessageRows = (
       const isActionTarget = message.id === actionId;
       appendResponseRows(rows, {
         type: "response",
-        key: activityAnchors?.get(message) ?? message.animationKey ?? message.id,
+        key: sourceRowKey(activityAnchors?.get(message) ?? message),
         message,
         messageIds: [message.id],
         userIndex,
@@ -128,7 +138,7 @@ export const buildChatMessageRows = (
       last++;
     const userRow: ChatMessageRow = {
       type: "user",
-      key: group.userMessage.animationKey ?? group.userMessage.id,
+      key: sourceRowKey(group.userMessage),
       message: group.userMessage,
       messageIds: groups.slice(index, last + 1).map((turn) => turn.userMessage.id),
       endIndex: userIndex,
