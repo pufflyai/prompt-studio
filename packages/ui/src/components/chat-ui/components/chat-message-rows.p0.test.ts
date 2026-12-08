@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildChatMessageRows, getChatStickyRowIndex, hasChatRowGap } from "./chat-message-rows";
+import { buildChatMessageRows, buildChatTranscript, getChatStickyRowIndex, hasChatRowGap } from "./chat-message-rows";
 import type { SessionMessage } from "./message-types";
 import { getToolGroupLabel } from "./tool-invocation-parts";
 
@@ -153,6 +153,40 @@ test("preserves existing virtual rows when streaming past part boundaries", () =
     buildChatMessageRows([{ ...message("reply"), parts: parts.slice(0, count) }], [], true).map((row) => row.key);
   expect(keys(5).slice(0, 1)).toEqual(keys(4));
   expect(keys(9).slice(0, 2)).toEqual(keys(8));
+});
+
+test("keeps separate row identities for repeated messages and their continuations", () => {
+  const prompt = message("prompt", "user");
+  const reply = {
+    ...message("reply"),
+    parts: Array.from({ length: 5 }, (_, index) => ({ type: "text" as const, text: `Part ${index + 1}` })),
+  };
+  const firstTurn = [prompt, reply];
+  const { rows } = buildChatTranscript([...firstTurn, { ...prompt }, { ...reply }], false);
+  const keys = rows.map((row) => row.key);
+  expect(keys).toHaveLength(6);
+  expect(new Set(keys).size).toBe(keys.length);
+  expect(keys.slice(0, 3)).toEqual(buildChatTranscript(firstTurn, false).rows.map((row) => row.key));
+  expect(rows.map((row) => row.messageIds)).toEqual([
+    ["prompt"],
+    ["reply"],
+    ["reply"],
+    ["prompt"],
+    ["reply"],
+    ["reply"],
+  ]);
+});
+
+test("keeps each activity anchor with its own occurrence of a reply", () => {
+  const tool = (id: string): SessionMessage => ({
+    ...message(id),
+    parts: [{ type: "tool", tool: "shell", status: "completed" }],
+  });
+  const { rows } = buildChatTranscript(
+    [tool("first-tool"), message("reply"), tool("second-tool"), message("reply")],
+    false,
+  );
+  expect(rows.map((row) => row.key)).toEqual(["first-tool", "second-tool"]);
 });
 
 test("keeps consecutive tool calls together across virtual row boundaries", () => {

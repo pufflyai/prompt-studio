@@ -47,3 +47,39 @@ test("long activity stays virtualized within one reply", async ({ page }) => {
   await preview.getByRole("button", { name: "Replay one message" }).click();
   await checkTranscript();
 });
+
+test("repeated saved message ids keep replies in separate rows when scrolling", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/src/components/chat-ui/components/chat-panel-long-activity.canvas.tsx#RepeatedMessageHistory",
+  );
+  const log = preview.getByRole("log");
+  const viewport = log.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  const replies = log.locator('[data-chat-message-list-item="response"]');
+  const first = log.getByText(/^Reasoning step 1\./);
+  const finalTable = log.getByRole("table").filter({ hasText: "Workspace" });
+
+  const checkRows = async () => {
+    await expect(finalTable).toBeInViewport();
+    await expect
+      .poll(() =>
+        replies.evaluateAll((elements) => {
+          const rows = elements.map((element) => ({
+            index: Number((element as HTMLElement).dataset.index),
+            rect: element.getBoundingClientRect(),
+          }));
+          return rows.slice(1).flatMap(({ index, rect }, position) => {
+            const previous = rows[position];
+            return index <= previous.index || rect.top < previous.rect.bottom - 1 ? [[previous.index, index]] : [];
+          });
+        }),
+      )
+      .toEqual([]);
+  };
+
+  await checkRows();
+  await viewport.press("Home");
+  await expect(first).toBeInViewport();
+  await log.getByRole("button", { name: "Scroll to latest message" }).click();
+  await checkRows();
+});
