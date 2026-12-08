@@ -92,7 +92,8 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     let stops = 0;
     const budget = await observeEventConnectionBudget(page);
     const stream = await observeSessionStream(page);
-    const ended = (id: string) => deleted.has(`${admitted.get(id)}/${id}`) || stream.wasRetired(id);
+    const unsubscribed = (id: string) => deleted.has(`${admitted.get(id)}/${id}`);
+    const ended = (id: string) => unsubscribed(id) || stream.wasRetired(id);
     const shareLiveConnection = (ids: string[]) => {
       const connection = admitted.get(ids[0]!);
       return (
@@ -105,7 +106,7 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
       expect(interests).toHaveLength(1);
       const id = interests[0]!;
       expect(stream.isOpen(admitted.get(id))).toBe(true);
-      expect(ended(id)).toBe(false);
+      expect(unsubscribed(id) || stream.hasEnded(id)).toBe(false);
     };
     page.on("request", (sent) => {
       const path = new URL(sent.url()).pathname;
@@ -234,8 +235,11 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     // The same held harness continues after presentation is restored, then exits normally.
     const sideSend = side.getByTestId("send-message-button").filter({ visible: true });
     await expect(sideSend).toHaveAttribute("aria-label", "Queue message");
+    const restoredSideWatch = watches.get(heldId)![1]!;
+    const idleSnapshots = stream.idleSnapshots(restoredSideWatch);
     writeFileSync(join(before.cwd, ".fake-hold-release"), "release");
     await expect.poll(async () => (await readSession()).status).toBe("completed");
+    await expect.poll(() => stream.idleSnapshots(restoredSideWatch)).toBeGreaterThan(idleSnapshots);
     await expect(sideSend).toHaveAttribute("aria-label", "Send message");
     expect((await readSession()).agent_session_id).toBe(before.agent_session_id);
     // Remove the completed test resources while this project/client are still active.
