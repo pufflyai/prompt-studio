@@ -5,14 +5,9 @@ import {
   ColorEditor,
   Field,
   FieldLabel,
-  IconButtonTooltip,
   Input,
   Label,
-  NumberInput,
-  NumberInputControl,
-  NumberInputDecrement,
-  NumberInputGroup,
-  NumberInputIncrement,
+  NumberStepper,
   ParamEditorField,
   Select,
   SelectContent,
@@ -32,7 +27,7 @@ import {
   SwitchThumb,
   Textarea,
 } from "@pstdio/ui-core/components";
-import { type LucideIcon, Minus, Plus } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { row, stack } from "./layout";
 
 interface NumericExampleProps {
@@ -47,21 +42,7 @@ interface NumericExampleProps {
 export const NumericExample = ({ label, initial = 50, min = 0, max = 100, step = 1, density }: NumericExampleProps) => (
   <Field data-pstdio-density={density}>
     <FieldLabel>{label}</FieldLabel>
-    <NumberInput defaultValue={initial} min={min} max={max} step={step}>
-      <NumberInputGroup>
-        <IconButtonTooltip label={`Decrease ${label}`}>
-          <NumberInputDecrement>
-            <Minus aria-hidden="true" />
-          </NumberInputDecrement>
-        </IconButtonTooltip>
-        <NumberInputControl />
-        <IconButtonTooltip label={`Increase ${label}`}>
-          <NumberInputIncrement>
-            <Plus aria-hidden="true" />
-          </NumberInputIncrement>
-        </IconButtonTooltip>
-      </NumberInputGroup>
-    </NumberInput>
+    <NumberStepper label={label} defaultValue={initial} min={min} max={max} step={step} />
   </Field>
 );
 

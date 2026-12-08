@@ -2,12 +2,11 @@
 import { css } from "@emotion/react";
 import { isComposing } from "@ui-sdk/core";
 import { Button } from "@ui-sdk/react/button";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import { Textarea } from "@ui-sdk/react/textarea";
-import { ArrowUp, History, Pause, X } from "lucide-react";
+import { ArrowUp, Pause, X } from "lucide-react";
 import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../components/feedback";
-import { IconButton, IconButtonTooltip } from "../../components/icon-button";
+import { IconButton } from "../../components/icon-button";
 import { row } from "../../components/layout";
 import { FileSelector } from "../file-browser/file-selector";
 
@@ -217,24 +216,6 @@ export const ChatComposer = ({
                     css={[row, { flexWrap: "nowrap", gap: "var(--ui-spacing)", minInlineSize: 0, overflowX: "auto" }]}
                   >
                     {trigger}
-                    {promptHistory.length > 0 && (
-                      <Menu>
-                        <IconButtonTooltip label="Recent prompts">
-                          <MenuTrigger className="pstdio-action-quiet">
-                            <History aria-hidden="true" />
-                          </MenuTrigger>
-                        </IconButtonTooltip>
-                        <MenuContent side="top" finalFocus={() => composer.current}>
-                          {promptHistory.map((prompt, index) => (
-                            <MenuItem key={index} label={prompt} onSelect={() => recallPrompt(index)}>
-                              <span css={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                {prompt}
-                              </span>
-                            </MenuItem>
-                          ))}
-                        </MenuContent>
-                      </Menu>
-                    )}
                     {typeof sessionControls === "function" ? sessionControls(editPending) : sessionControls}
                   </div>
                   <div css={row}>

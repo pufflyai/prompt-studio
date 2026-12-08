@@ -22,20 +22,31 @@ const gallery = css({
   "& h3": { fontSize: "var(--ui-font-size)" },
 });
 
+const filledGallery = css({
+  blockSize: "100dvh",
+  minBlockSize: 0,
+  maxInlineSize: "none",
+  padding: 0,
+  alignContent: "stretch",
+  overflow: "hidden",
+});
+
 export const Gallery = ({
   canvasTheme,
   title,
+  fill = false,
   children,
 }: {
   canvasTheme: CanvasTheme;
   title?: string;
+  fill?: boolean;
   children: ReactNode;
 }) => {
   const theme = resolveGalleryTheme(canvasTheme);
   useLayoutEffect(() => applyTheme(document.documentElement, theme), [theme]);
 
   return (
-    <main css={[gallery, stack]}>
+    <main css={[gallery, stack, fill && filledGallery]}>
       {title && <h1>{title}</h1>}
       {children}
     </main>

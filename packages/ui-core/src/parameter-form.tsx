@@ -13,13 +13,6 @@ import {
 } from "@ui-sdk/react/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
-import {
-  NumberInput,
-  NumberInputControl,
-  NumberInputDecrement,
-  NumberInputGroup,
-  NumberInputIncrement,
-} from "@ui-sdk/react/number-input";
 import { PasswordInput, PasswordInputControl, PasswordInputToggle } from "@ui-sdk/react/password-input";
 import {
   Select,
@@ -31,10 +24,11 @@ import {
 } from "@ui-sdk/react/select";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { Textarea } from "@ui-sdk/react/textarea";
-import { Check, Eye, Minus, Plus } from "lucide-react";
+import { Check, Eye } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { IconButtonTooltip } from "./components/icon-button";
 import { row, stack } from "./components/layout";
+import { NumberStepper } from "./components/number-stepper";
 import { FileSelector } from "./recipes/file-browser/file-selector";
 import { DatePickerControl } from "./recipes/param-editor/date-picker-control";
 import { ParamEditor } from "./recipes/param-editor/param-editor";
@@ -215,7 +209,9 @@ const ParameterControl = ({
       );
     case "number":
       return (
-        <NumberInput
+        <NumberStepper
+          label={field.label}
+          inputId={id}
           value={typeof value === "number" ? value : null}
           disabled={disabled}
           required={field.required}
@@ -223,21 +219,7 @@ const ParameterControl = ({
           max={field.max}
           step={field.step}
           onValueChange={onChange}
-        >
-          <NumberInputGroup>
-            <IconButtonTooltip label={`Decrease ${field.label}`}>
-              <NumberInputDecrement>
-                <Minus aria-hidden="true" />
-              </NumberInputDecrement>
-            </IconButtonTooltip>
-            <NumberInputControl id={id} />
-            <IconButtonTooltip label={`Increase ${field.label}`}>
-              <NumberInputIncrement>
-                <Plus aria-hidden="true" />
-              </NumberInputIncrement>
-            </IconButtonTooltip>
-          </NumberInputGroup>
-        </NumberInput>
+        />
       );
     case "boolean":
       return (

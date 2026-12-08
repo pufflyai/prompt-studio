@@ -72,6 +72,7 @@ export * from "./components/layout";
 export * from "./components/list-row-button";
 export * from "./components/nested-tree-navigation";
 export * from "./components/notification-inbox";
+export { NumberStepper } from "./components/number-stepper";
 export * from "./components/picker-search";
 export * from "./components/search-field";
 export * from "./components/status-label";

@@ -45,8 +45,17 @@
 }
 .kiln-values {
   display: grid;
+  container-type: inline-size;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
+}
+.kiln-values > [data-slot="field"] {
+  @container (max-width: 17rem) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
 }
 .kiln-values label {
   font: 11px monospace;

@@ -4,8 +4,8 @@ import {
   Field,
   FieldLabel,
   IconButton,
-  Input,
   ListRowButton,
+  NumberStepper,
   Separator,
   ValueSlider,
 } from "@pstdio/ui-core/components";
@@ -190,14 +190,16 @@ export const KilnApp = () => {
                       <span data-slot="visually-hidden">{selected} position </span>
                       {axis}
                     </FieldLabel>
-                    <Input
-                      type="number"
-                      step=".1"
-                      value={String(Number(pose[i].toFixed(2)))}
-                      onChange={(e) => {
-                        if (!Number.isFinite(e.target.valueAsNumber)) return;
+                    <NumberStepper
+                      key={selected}
+                      label={`${selected} position ${axis}`}
+                      step={0.01}
+                      largeStep={0.1}
+                      value={Number(pose[i].toFixed(2))}
+                      onValueChange={(value) => {
+                        if (value === null) return;
                         const next = [...pose] as Vec;
-                        next[i] = e.target.valueAsNumber;
+                        next[i] = value;
                         keyPose(next);
                       }}
                     />

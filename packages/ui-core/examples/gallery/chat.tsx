@@ -249,10 +249,10 @@ export const Chat = ({
         inlineSize: "100%",
         maxInlineSize: narrow ? "26rem" : undefined,
         minInlineSize: 0,
-        blockSize: "var(--pstdio-chat-height)",
+        minBlockSize: 0,
+        blockSize: "100%",
+        marginInline: narrow ? "auto" : undefined,
         overflow: "hidden",
-        borderRadius: "var(--ui-radius)",
-        border: "var(--pstdio-border-width) solid var(--pstdio-border-subtle)",
         backgroundColor: "var(--ui-background)",
       }}
     >

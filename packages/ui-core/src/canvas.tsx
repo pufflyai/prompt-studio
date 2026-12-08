@@ -1,7 +1,10 @@
 import { Button } from "@ui-sdk/react/button";
+import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { Circle, Square, Type } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import { NumberStepper } from "./components/number-stepper";
+import { ValueSlider } from "./components/value-slider";
 import { DrawingLayer } from "./recipes/canvas/drawing-layer";
 import { CanvasViewport, type CanvasViewportHandle, canvasBounds } from "./recipes/canvas/viewport";
 
@@ -120,20 +123,22 @@ export const DiagramCanvas = ({
             </label>
             <div className="pstdio-diagram-dimensions">
               {(["x", "y", "width", "height"] as const).map((dimension) => (
-                <label key={dimension} htmlFor={`${idPrefix}-${dimension}`}>
-                  {dimension}
-                  <Input
-                    type="number"
-                    id={`${idPrefix}-${dimension}`}
-                    value={String(current[dimension])}
-                    min={dimension === "width" || dimension === "height" ? "1" : undefined}
-                    onChange={(event) => {
-                      const value = event.currentTarget.valueAsNumber;
-                      if (Number.isFinite(value) && event.currentTarget.validity.valid)
-                        update(current.id, { [dimension]: value });
+                <Field key={dimension}>
+                  <FieldLabel>{dimension}</FieldLabel>
+                  <NumberStepper
+                    key={current.id}
+                    label={dimension}
+                    value={current[dimension]}
+                    min={dimension === "width" || dimension === "height" ? 1 : undefined}
+                    onValueChange={(value, details) => {
+                      if (value === null || !Number.isInteger(value) || details.reason === "input-commit") {
+                        details.cancel();
+                        return;
+                      }
+                      update(current.id, { [dimension]: value });
                     }}
                   />
-                </label>
+                </Field>
               ))}
             </div>
             {current.kind !== "text" && (
@@ -147,17 +152,16 @@ export const DiagramCanvas = ({
                 />
               </label>
             )}
-            <label htmlFor={`${idPrefix}-opacity`}>
-              Opacity {Math.round((current.opacity ?? 1) * 100)}%
-              <Input
-                type="range"
-                id={`${idPrefix}-opacity`}
+            <div>
+              <span>Opacity {Math.round((current.opacity ?? 1) * 100)}%</span>
+              <ValueSlider
+                label="Opacity"
                 min={0}
                 max={100}
-                value={String(Math.round((current.opacity ?? 1) * 100))}
-                onChange={(event) => update(current.id, { opacity: event.currentTarget.valueAsNumber / 100 })}
+                value={Math.round((current.opacity ?? 1) * 100)}
+                onChange={(value) => update(current.id, { opacity: value / 100 })}
               />
-            </label>
+            </div>
             <Button
               data-variant="destructive"
               onClick={() => {
