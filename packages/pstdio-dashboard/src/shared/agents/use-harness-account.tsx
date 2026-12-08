@@ -1,14 +1,14 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AgentInfo } from "pstdio-api-contracts";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
+import type { LoadedAgent } from "@/shared/agents/use-agents";
 import { useBrowserHarnessAccount } from "@/shared/agents/use-browser-harness-account";
 import { createHarnessAccountCommandHandler } from "@/shared/chat/harness-account-command";
 
 /** Account replies use a dedicated channel, outside commands and conversation history. */
 export const useHarnessAccount = (
-  agent: AgentInfo | undefined,
+  agent: LoadedAgent | undefined,
   options: { projectId?: string; model?: string } = {},
 ) => {
   const { projectId, model } = options;
@@ -17,7 +17,8 @@ export const useHarnessAccount = (
   const query = useQuery({
     queryKey: ["harness-authentication", projectId, agent?.id, model],
     queryFn: () => getApiClient().agents.authentication(agent!.id, { projectId, model }),
-    enabled: agent?.availability.type === "INSTALLED",
+    // While availability is unconfirmed, the server-side probe is unanswered too; keep the last result.
+    enabled: agent?.availability.type === "INSTALLED" && agent.unconfirmedSince === undefined,
     refetchInterval: 15_000,
   });
   const browser = useBrowserHarnessAccount(projectId, agent?.id, model);
@@ -56,11 +57,12 @@ export const useHarnessAccount = (
     authentication,
     checking:
       agent?.availability.type === "INSTALLED" && (query.isPending || (query.isFetching && query.data === undefined)),
-    authenticationError: query.isError,
+    // A failed refresh keeps the last result; the next refresh retries it.
+    authenticationError: query.isLoadingError,
     retryAuthentication: () => {
       void query.refetch();
     },
-    checked: query.isSuccess,
+    checked: query.isSuccess || query.isRefetchError,
     progress: browser.progress,
     commands,
     ...localCommands,

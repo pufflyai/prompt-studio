@@ -14,22 +14,26 @@ import i18n from "@/i18n/config";
 import { useNativeHarnessAccount } from "./use-native-harness-account";
 
 const renderAccount = async (
-  status: "signed_out" | "signed_in" | "checking" | "error",
+  status: "signed_out" | "signed_in" | "checking" | "error" | "refresh_failed",
   history = false,
   supportsModels = false,
 ) => {
-  const queries = new QueryClient();
+  // Render the failed check as the mounted chat sees it, not the retry a fresh mount starts.
+  const queries = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   queries.setQueryData(
     ["agents-info", "p"],
     [{ id: "agent", name: "Claude Code", availability: { type: "INSTALLED" }, supportsModels }],
   );
   const key = ["harness-authentication", "p", "agent", undefined];
-  if (status !== "checking") queries.setQueryData(key, { status: status === "error" ? "signed_out" : status });
-  if (status === "error")
+  if (status === "signed_out" || status === "signed_in" || status === "refresh_failed")
+    queries.setQueryData(key, { status: status === "refresh_failed" ? "signed_in" : status });
+  if (status === "error" || status === "refresh_failed") {
+    queries.getQueryCache().build(queries, { queryKey: key });
     queries
       .getQueryCache()
       .find({ queryKey: key })!
       .setState({ status: "error", error: new Error("Unavailable") });
+  }
   const workbench = createWorkbench();
   let session!: NativeChatHostProps["session"];
   let account!: ReturnType<typeof useNativeHarnessAccount>;
@@ -136,6 +140,13 @@ test("setup stays alongside existing history and errors keep Retry; signed-in em
   const ready = await renderAccount("signed_in");
   expect(ready.html.includes("No messages yet")).toBe(true);
   expect(ready.account?.blocked).toBe(false);
+});
+
+test("a failed authentication refresh keeps the last signed-in result without an alert", async () => {
+  const { html, account } = await renderAccount("refresh_failed");
+  expect(html.includes("Could not check harness authentication.")).toBe(false);
+  expect(html.includes("No messages yet")).toBe(true);
+  expect(account?.blocked).toBe(false);
 });
 
 test("a signed-in harness awaiting model selection keeps normal empty content while submission stays blocked", async () => {
