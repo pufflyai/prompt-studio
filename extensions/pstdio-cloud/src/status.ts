@@ -25,15 +25,15 @@ export const cloudProjectAccount = (account: AccountStatus | undefined, projectI
     : undefined;
   const owningTeam = account?.teamAccounts?.find((team) => team.accountId === owningTeamId);
   const projectRelay = owningTeam ? Boolean(owningTeam.features.relay) : account?.features?.relay;
+  const canManageProjectAccess =
+    owningTeam?.role === "owner" ||
+    Boolean(projectId && owningTeamId && account?.teamProjects?.[projectId] === owningTeamId);
   return {
     owningTeamId,
     owningTeamName: owningTeam?.name,
     projectRelay,
-    canManageProject:
-      projectRelay &&
-      (!owningTeamId ||
-        owningTeam?.role === "owner" ||
-        Boolean(projectId && account?.teamProjects?.[projectId] === owningTeamId)),
+    canManageProject: projectRelay && (!owningTeamId || canManageProjectAccess),
+    canManageProjectAccess,
   };
 };
 

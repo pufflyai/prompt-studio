@@ -180,7 +180,11 @@ export const ManagedExtensionRows = (props: {
                       disabled={!!busy || !ready}
                       onClick={() => change(row, true)}
                     >
-                      {t("managed.updateFromProject", "Update from this project")}
+                      {row.source.version
+                        ? t("managed.updateVersion", "Use version {{version}} from this project", {
+                            version: row.source.version,
+                          })
+                        : t("managed.updateFromProject", "Update from this project")}
                     </Button>
                   )}
                   {owner && !row.source && row.decision?.required && (

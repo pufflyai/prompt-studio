@@ -85,6 +85,14 @@ test("managed settings selects a verified source instance and releases its curre
     projectId: fixture.projectId,
     expectedSelection: null,
   });
+  const installed = await request.get(`/v1/projects/${fixture.projectId}/extensions`);
+  expect(installed.ok()).toBe(true);
+  const extensions: { extensionId: string; version?: string }[] = (await installed.json()).extensions;
+  const version = extensions.find(({ extensionId }) => extensionId === "pstdio.cloud")?.version;
+  expect(version).toBeTruthy();
+  await expect(
+    settings.getByRole("button", { name: `Use version ${version} from this project`, exact: true }),
+  ).toBeVisible();
   await checkbox.press("Space");
   await expect(checkbox).not.toBeChecked();
   expect(fixture.writes[1]).toEqual({
@@ -137,8 +145,8 @@ test("members see managed policy read-only and retain project access and ownersh
   });
 });
 
-test("an owner can manage another member's project access without a content grant", async ({ page, request }) => {
-  const fixture = await teamSettingsFixture(page, request, { ownerUnassigned: true });
+test("an owner can manage project access without relay or a content grant", async ({ page, request }) => {
+  const fixture = await teamSettingsFixture(page, request, { ownerUnassigned: true, teamRelay: false });
   const cloud = page.frameLocator('iframe[title="Cloud"]');
   const owner = cloud.getByRole("checkbox", { name: "Project access for Alex Morgan", exact: true });
   const member = cloud.getByRole("checkbox", { name: "Project access for Riley Chen", exact: true });
@@ -170,6 +178,26 @@ test("a lost invite acceptance response still selects the joined team", async ({
   await dialog.getByRole("textbox", { name: "Invite code", exact: true }).fill("a".repeat(43));
   await dialog.getByRole("button", { name: "Check code", exact: true }).click();
   await dialog.getByRole("button", { name: "Join team", exact: true }).click();
+  await expect(settings.getByRole("button", { name: "Choose team: New Team", exact: true })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+});
+
+test("an already accepted invite can reopen its team after recovery also loses its response", async ({
+  page,
+  request,
+}) => {
+  const fixture = await teamSettingsFixture(page, request, {
+    joinWithLostResponse: { accountId: "new-team", name: "New Team", role: "member", features: { relay: true } },
+    lostJoinResponses: 2,
+  });
+  const settings = await fixture.open("Team");
+  await settings.getByRole("button", { name: "Join team", exact: true }).click();
+  const dialog = settings.getByRole("dialog", { name: "Join team", exact: true });
+  await dialog.getByRole("textbox", { name: "Invite code", exact: true }).fill("a".repeat(43));
+  await dialog.getByRole("button", { name: "Check code", exact: true }).click();
+  await dialog.getByRole("button", { name: "Join team", exact: true }).click();
+  await expect(dialog.getByText("You already joined this team.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Open team", exact: true }).click();
   await expect(settings.getByRole("button", { name: "Choose team: New Team", exact: true })).toBeVisible();
   await expect(dialog).toHaveCount(0);
 });

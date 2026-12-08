@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Page, type Route } from "@playwright/test";
 import type {
   AccountStatus,
   TeamAccount,
@@ -15,8 +15,10 @@ interface TeamSettingsFixtureOptions {
   role?: "owner" | "member";
   hasTeam?: boolean;
   required?: boolean;
+  teamRelay?: boolean;
   ownerUnassigned?: boolean;
   joinWithLostResponse?: TeamAccount;
+  lostJoinResponses?: number;
   ownership?: TeamOwnershipOffer;
   inspect?: (code: string) => Promise<TeamInvitationView>;
 }
@@ -32,7 +34,12 @@ export const teamSettingsFixture = async (
   const { id: projectId } = await response.json();
   const role = options.role ?? "owner";
   const expected = { accountId: role === "owner" ? "alex" : "riley", managerOrigin: "https://accounts.example.test" };
-  const team: TeamAccount = { accountId: "studio", name: "Studio Team", role, features: { relay: true } };
+  const team: TeamAccount = {
+    accountId: "studio",
+    name: "Studio Team",
+    role,
+    features: { relay: options.teamRelay ?? true },
+  };
   const account: AccountStatus = {
     login: {
       ...expected,
@@ -67,6 +74,23 @@ export const teamSettingsFixture = async (
     : [];
   let syncState = options.ownerUnassigned ? "local" : "synced";
   let joined = false;
+  let lostJoinResponses = options.lostJoinResponses ?? 1;
+  const acceptInvite = (route: Route) => {
+    const newTeam = options.joinWithLostResponse;
+    if (!newTeam) {
+      account.teamAccounts = [team];
+      return route.fulfill({ json: { state: "joined", accountId: team.accountId } });
+    }
+    if (!joined) {
+      account.teamAccounts?.push(newTeam);
+      joined = true;
+    }
+    if (lostJoinResponses > 0) {
+      lostJoinResponses--;
+      return route.abort("connectionreset");
+    }
+    return route.fulfill({ json: { state: "joined", accountId: newTeam.accountId } });
+  };
   await page.route("**/v1/account", (route) => route.fulfill({ json: account }));
   await page.route("**/v1/account/devices*", (route) => route.fulfill({ json: [] }));
   await page.route(`**/v1/account/projects/${projectId}/sync*`, (route) => {
@@ -159,18 +183,7 @@ export const teamSettingsFixture = async (
         break;
       }
       case "acceptInviteCode":
-        if (options.joinWithLostResponse) {
-          if (!joined) {
-            account.teamAccounts?.push(options.joinWithLostResponse);
-            joined = true;
-            return route.abort("connectionreset");
-          }
-          result = { state: "joined", accountId: options.joinWithLostResponse.accountId };
-          break;
-        }
-        account.teamAccounts = [team];
-        result = { state: "joined", accountId: team.accountId };
-        break;
+        return acceptInvite(route);
       case "answerOwnership":
         expect(input.offerId).toBe(offer?.id);
         team.role = "owner";

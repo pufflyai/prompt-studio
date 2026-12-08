@@ -20,10 +20,11 @@ export const TeamJoin = (props: TeamJoinProps) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const view = inspection?.code === code.trim() ? inspection.view : undefined;
+  const canOpenTeam = view?.state === "pending" || view?.state === "joined";
   const identity = view?.signedInEmail ?? login.email;
   const inspect = (code: string) => client.account.readTeamMembership({ op: "inspectInviteCode", code }, expected);
   const run = async (accept = false) => {
-    if (busy || (accept && view?.state !== "pending")) return;
+    if (busy || (accept && !canOpenTeam)) return;
     const submitted = code.trim();
     setBusy(true);
     setError(undefined);
@@ -106,7 +107,7 @@ export const TeamJoin = (props: TeamJoinProps) => {
           <Text role="status" color="fg.muted">
             {states[view.state]}
           </Text>
-          {view.state === "pending" && (
+          {canOpenTeam && (
             <Button
               size="sm"
               variant="primary"
@@ -115,7 +116,7 @@ export const TeamJoin = (props: TeamJoinProps) => {
               disabled={busy}
               onClick={() => void run(true)}
             >
-              {t("join.accept", "Join team")}
+              {view.state === "joined" ? t("join.openTeam", "Open team") : t("join.accept", "Join team")}
             </Button>
           )}
         </Stack>
