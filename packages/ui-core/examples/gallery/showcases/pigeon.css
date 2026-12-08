@@ -1,0 +1,82 @@
+.mail-nav-header {
+  display: grid;
+  padding: 0 var(--pstdio-space-md) var(--pstdio-space-lg);
+}
+.mail-nav-header h2 {
+  font-size: var(--pstdio-font-label);
+}
+.mail-intro,
+.mail-letter {
+  padding: var(--pstdio-panel-padding);
+  display: grid;
+  gap: 14px;
+}
+.mail-intro h1,
+.mail-letter h1 {
+  font-family: Georgia, serif;
+  font-weight: 450;
+}
+.studio .mail-thread {
+  border-block-start: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+}
+.mail-lines {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.mail-lines > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mail-lines :is(time, small),
+.mail-letter small {
+  font-size: 11px;
+  color: var(--studio-muted);
+}
+.mail-lines b,
+.mail-lines small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mail-lines i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--studio-accent);
+  margin-right: 5px;
+}
+.mail-letter {
+  gap: 20px;
+  align-content: start;
+}
+.mail-letter small {
+  display: block;
+}
+.mail-letter p {
+  font:
+    16px / 1.7 Georgia,
+    serif;
+}
+.mail-letter footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.studio-compose form {
+  display: grid;
+  gap: 14px;
+}
+.studio-compose form label {
+  display: grid;
+  gap: 4px;
+}
+.studio-compose form .studio-row {
+  justify-content: space-between;
+}
+.studio-compose form > button {
+  justify-self: end;
+}

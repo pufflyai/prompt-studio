@@ -1,0 +1,30 @@
+@import "./fonts.css";
+@import "./tokens.css";
+@import "./recipes.css";
+@import "./workbench-dialog.css";
+@import "./settings-menu.css";
+@import "./param-editor.css";
+@import "./nested-tree-navigation.css";
+@import "./search-field.css";
+@import "./collection-action-bar.css";
+@import "./browser-modal.css";
+@import "./tag-editor.css";
+@import "./schedule-poster.css";
+@import "./timeline-calendar.css";
+@import "./media-timeline.css";
+@import "./icons.css";
+@import "./visualizations.css";
+@import "./rich-text.css";
+@import "./diagram-canvas.css";
+@import "./dashboard.css";
+@import "./themed-controls.css";
+@import "./beveled-scrollbars.css";
+
+.pstdio-code-editor {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: var(--pstdio-board-min-height);
+  border: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  font-family: var(--ui-font-mono);
+}

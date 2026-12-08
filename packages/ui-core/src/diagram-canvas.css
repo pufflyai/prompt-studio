@@ -1,0 +1,308 @@
+.pstdio-drawing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(30%, var(--pstdio-search-width));
+  border: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  border-radius: var(--ui-radius);
+  overflow: clip;
+}
+
+:where(.pstdio-drawing) > .pstdio-diagram-actions {
+  grid-column: 1 / -1;
+}
+
+.pstdio-diagram-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pstdio-space-xs);
+}
+
+fieldset.pstdio-diagram-actions {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.pstdio-drawing > fieldset.pstdio-diagram-actions {
+  padding: var(--pstdio-space-sm) var(--pstdio-panel-padding);
+  border-block-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+}
+
+.pstdio-diagram-viewport {
+  position: relative;
+  min-inline-size: 0;
+  border: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  border-radius: var(--ui-radius);
+  background-color: var(--pstdio-surface-subtle);
+  background-image: radial-gradient(
+    var(--pstdio-border-subtle) var(--pstdio-border-width),
+    transparent var(--pstdio-border-width)
+  );
+  background-size: var(--pstdio-diagram-grid) var(--pstdio-diagram-grid);
+
+  &[data-background="plain"] {
+    background-color: var(--pstdio-editor-background);
+    background-image: none;
+  }
+}
+
+.pstdio-drawing > .pstdio-diagram-viewport {
+  border: 0;
+  border-inline-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  border-radius: 0;
+}
+
+.pstdio-diagram-frame {
+  position: relative;
+  block-size: var(--pstdio-diagram-height);
+  overflow: clip;
+  touch-action: none;
+  cursor: grab;
+
+  &[data-panning] {
+    cursor: grabbing;
+  }
+  &:focus-visible {
+    outline: var(--pstdio-focus-width) solid var(--ui-ring);
+  }
+}
+
+.pstdio-diagram-viewport[data-fill] {
+  block-size: 100%;
+  min-block-size: 0;
+  border: 0;
+  border-radius: 0;
+
+  & > .pstdio-diagram-frame {
+    block-size: 100%;
+  }
+}
+
+.pstdio-diagram-world {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+
+  & :where(.pstdio-drawing-item, .pstdio-workflow-node) {
+    pointer-events: auto;
+  }
+}
+
+.pstdio-diagram-zoom {
+  position: absolute;
+  inset-inline-end: var(--pstdio-panel-padding);
+  inset-block-end: var(--pstdio-panel-padding);
+  max-inline-size: calc(100% - var(--pstdio-panel-padding) * 2);
+}
+
+.pstdio-drawing-item {
+  position: absolute;
+
+  &[data-selected] {
+    z-index: 1;
+  }
+}
+
+.pstdio-drawing-shape,
+.pstdio-drawing-inline-text[data-slot="input"] {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.pstdio-drawing-shape {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  touch-action: none;
+  cursor: grab;
+
+  &[data-kind="ellipse"] {
+    border-radius: 50%;
+  }
+  &[data-kind="text"] {
+    background: transparent;
+    color: var(--ui-foreground);
+  }
+  &[aria-pressed="true"],
+  &:focus-visible {
+    outline: var(--pstdio-focus-width) solid var(--ui-ring);
+  }
+}
+
+.pstdio-drawing-resize[data-resize-handle] {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  inline-size: var(--pstdio-icon-small);
+  block-size: var(--pstdio-icon-small);
+  padding: 0;
+  border: var(--pstdio-border-width) solid var(--ui-ring);
+  border-radius: 0;
+  background: var(--ui-background);
+  touch-action: none;
+
+  &:is(:hover, :focus-visible) {
+    background: var(--ui-primary);
+  }
+  &:is([data-resize-handle="nw"], [data-resize-handle="ne"]) {
+    top: calc(var(--pstdio-icon-small) / -2);
+  }
+  &:is([data-resize-handle="sw"], [data-resize-handle="se"]) {
+    bottom: calc(var(--pstdio-icon-small) / -2);
+  }
+  &:is([data-resize-handle="nw"], [data-resize-handle="sw"]) {
+    left: calc(var(--pstdio-icon-small) / -2);
+  }
+  &:is([data-resize-handle="ne"], [data-resize-handle="se"]) {
+    right: calc(var(--pstdio-icon-small) / -2);
+  }
+}
+
+.pstdio-drawing-item[data-moving] .pstdio-drawing-shape {
+  cursor: grabbing;
+}
+
+.pstdio-diagram-inspector,
+.pstdio-workflow {
+  display: grid;
+  align-content: start;
+  gap: var(--pstdio-space-sm);
+}
+
+.pstdio-diagram-inspector fieldset {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--pstdio-space-xs);
+  padding: var(--pstdio-space-xs);
+
+  & input {
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+}
+
+.pstdio-diagram-inspector {
+  min-inline-size: 0;
+  padding: var(--pstdio-panel-padding);
+  & li > button {
+    inline-size: 100%;
+    justify-content: start;
+  }
+
+  & li > button[aria-pressed="true"] {
+    background: var(--pstdio-surface-selected);
+  }
+}
+
+.pstdio-diagram-dimensions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pstdio-space-xs);
+}
+
+.pstdio-diagram-inspector ul,
+.pstdio-workflow ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.pstdio-workflow li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pstdio-space-sm);
+  padding-block: var(--pstdio-space-xs);
+}
+
+.pstdio-workflow-wires {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  inline-size: 1px;
+  block-size: 1px;
+  fill: none;
+  stroke: var(--ui-primary);
+  stroke-width: var(--pstdio-border-width);
+}
+
+.pstdio-workflow-node {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  gap: var(--pstdio-space-xs);
+  padding: var(--pstdio-control-padding);
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-background);
+  font-family: var(--pstdio-font-interface);
+  touch-action: none;
+
+  &[data-movable] {
+    cursor: grab;
+  }
+  &[data-moving] {
+    cursor: grabbing;
+    z-index: 1;
+  }
+
+  & > span {
+    color: var(--ui-muted-foreground);
+    font-size: var(--pstdio-font-caption);
+    text-transform: uppercase;
+  }
+
+  &[data-status="running"] {
+    border-color: var(--ui-primary);
+  }
+  &[data-status="done"] {
+    border-color: var(--pstdio-fg-success);
+  }
+
+  & > button {
+    position: absolute;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    inline-size: var(--pstdio-icon-size);
+    block-size: var(--pstdio-icon-size);
+    padding: 0;
+    border: var(--pstdio-border-width) solid var(--ui-primary);
+    border-radius: var(--pstdio-radius-full);
+    background: var(--ui-background);
+    touch-action: none;
+    cursor: crosshair;
+
+    &[data-connect] {
+      background: var(--ui-primary);
+    }
+    &:focus-visible {
+      outline: var(--pstdio-focus-width) solid var(--ui-ring);
+    }
+  }
+
+  & .pstdio-workflow-input {
+    inset-inline-start: calc(var(--pstdio-icon-size) / -2);
+  }
+  & .pstdio-workflow-output {
+    inset-inline-end: calc(var(--pstdio-icon-size) / -2);
+  }
+}
+
+.pstdio-diagram-hint {
+  color: var(--ui-muted-foreground);
+  font-size: var(--pstdio-font-small);
+}
+
+@media (width < 36rem) {
+  .pstdio-drawing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pstdio-drawing > .pstdio-diagram-viewport {
+    border-inline-end: 0;
+    border-block-end: var(--pstdio-border-width) solid var(--pstdio-border-subtle);
+  }
+}

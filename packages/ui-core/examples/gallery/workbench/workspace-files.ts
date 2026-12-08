@@ -1,0 +1,44 @@
+import { useState } from "react";
+import { initialResources, type Resource } from "./workbench-model";
+
+interface FileFixture {
+  path: string;
+  resourceId?: string;
+  baseline?: string;
+  text?: string;
+}
+
+const handoff = initialResources.find(({ id }) => id === "handoff")?.text;
+const readme = "# Prompt Studio\n\nSee notes/release-notes.md for the current release.";
+const files: FileFixture[] = [
+  { path: "README.md", baseline: readme, text: readme },
+  { path: "notes/release-notes.md", resourceId: "release", baseline: "# UI Core release\n\nDraft release notes." },
+  { path: "notes/release-checklist.md", resourceId: "checklist" },
+  { path: "notes/handoff.md", resourceId: "handoff", baseline: handoff },
+  { path: "notes/old-checklist.md", baseline: "# Old checklist\n\n- Review the previous release" },
+  {
+    path: "src/workbench.ts",
+    baseline: 'export const defaultPage = "notes";\n',
+    text: 'export const defaultPage = "home";\nexport const workspaceViews = ["files", "diff"];\n',
+  },
+];
+
+export const useWorkspaceFiles = (
+  resources: readonly Resource[],
+  onEditResource: (id: string, text: string) => void,
+) => {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  return {
+    entries: files.map(({ path, baseline, resourceId, text }) => ({
+      path,
+      language: path.endsWith(".ts") ? "typescript" : "markdown",
+      baseline,
+      text: resourceId ? resources.find(({ id }) => id === resourceId)?.text : (drafts[path] ?? text),
+    })),
+    onEdit: (path: string, text: string) => {
+      const fixture = files.find((file) => file.path === path);
+      if (fixture?.resourceId) onEditResource(fixture.resourceId, text);
+      else setDrafts((current) => ({ ...current, [path]: text }));
+    },
+  };
+};

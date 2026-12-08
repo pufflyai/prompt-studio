@@ -1,0 +1,164 @@
+.kiln-stage {
+  height: 100%;
+  position: relative;
+  background: #363c43;
+  color: #f4efe6;
+  min-height: 120px;
+}
+.kiln-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.kiln-stage canvas[hidden] {
+  display: none;
+}
+.kiln-camera,
+.kiln-view-tools,
+.kiln-axis {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 4px;
+  padding: 4px 8px;
+  background: #1f242aca;
+  color: #f4efe6;
+  font: 11px monospace;
+}
+.kiln-camera {
+  top: 12px;
+  left: 12px;
+}
+.kiln-view-tools {
+  top: 12px;
+  right: 12px;
+}
+.kiln-axis {
+  bottom: 12px;
+  left: 12px;
+  color: #edaa90;
+}
+.kiln-axis span {
+  color: #abd2a8;
+}
+.kiln-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.kiln-values label {
+  font: 11px monospace;
+  color: var(--studio-muted);
+}
+.kiln-values input {
+  width: 100%;
+  min-width: 0;
+}
+.kiln-material,
+.kiln-sequence header,
+.kiln-scrub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kiln-material {
+  justify-content: space-between;
+}
+.kiln-sequence {
+  padding: 5px 16px;
+}
+.kiln-sequence header > strong {
+  margin-right: auto;
+}
+.kiln-sequence output,
+.kiln-scrub {
+  font: 11px monospace;
+  color: var(--studio-muted);
+}
+.kiln-scrub > span,
+.kiln-lane > button {
+  width: 62px;
+  flex: none;
+}
+.kiln-lane {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 21px;
+}
+.studio .kiln-lane > button {
+  justify-content: start;
+  height: 100%;
+  padding: 0;
+  text-align: start;
+  color: var(--studio-muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.kiln-lane > button[aria-pressed="true"] {
+  color: var(--studio-accent);
+}
+.kiln-lane > div {
+  flex: 1;
+  height: 100%;
+  position: relative;
+  border-bottom: 1px solid var(--studio-rule);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--studio-rule) calc(10% - 1px) 10%);
+}
+.studio .kiln-keyframe {
+  position: absolute;
+  top: 50%;
+  min-width: var(--pstdio-control-height-xs);
+  width: var(--pstdio-control-height-xs);
+  height: var(--pstdio-control-height-xs);
+  padding: 0;
+  color: var(--studio-accent);
+  transform: translate(-50%, -50%);
+}
+.studio .kiln-keyframe > svg {
+  width: var(--pstdio-icon-small);
+  height: var(--pstdio-icon-small);
+  fill: currentColor;
+}
+.kiln-lane i {
+  position: absolute;
+  height: 100%;
+  border-left: 1px solid #e6a56c;
+  pointer-events: none;
+}
+.kiln-elevation {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: repeating-linear-gradient(0deg, #353c43 0 29px, #444c55 29px 30px);
+}
+.kiln-elevation button {
+  width: 76px;
+  height: 76px;
+  position: absolute;
+  border: 0;
+  box-shadow: inset -12px -10px 24px #0005;
+}
+.kiln-elevation [data-shape="1"] {
+  border-radius: 50%;
+}
+.kiln-elevation [data-shape="2"] {
+  border-radius: 50%;
+  mask-image: radial-gradient(circle, transparent 36%, black 38%);
+}
+
+@media (max-width: 856px) {
+  [data-studio="Kiln"] .studio-section {
+    padding: 8px 14px;
+    gap: 8px;
+  }
+  [data-studio="Kiln"] .kiln-object-list {
+    display: flex;
+  }
+}

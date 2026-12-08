@@ -1,0 +1,64 @@
+.pstdio-search-field {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--ui-spacing);
+  padding-inline: var(--pstdio-space-md);
+  border: var(--pstdio-border-width) solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background-color: var(--ui-muted);
+  color: var(--ui-muted-foreground);
+  font-family: var(--pstdio-font-interface);
+  font-size: var(--pstdio-font-label);
+
+  &:focus-within {
+    outline: var(--pstdio-focus-width) solid var(--ui-ring);
+    outline-offset: 0;
+  }
+
+  & > svg {
+    flex-shrink: 0;
+  }
+
+  & > span {
+    white-space: nowrap;
+  }
+
+  & > [data-slot="input"] {
+    box-sizing: border-box;
+    flex: 1;
+    min-inline-size: 0;
+    block-size: var(--pstdio-control-height-xs);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: inherit;
+
+    &::-webkit-search-cancel-button {
+      appearance: none;
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+}
+
+.pstdio-search-field-action[data-slot="button"] {
+  flex-shrink: 0;
+  inline-size: calc(var(--ui-spacing) * 5);
+  block-size: calc(var(--ui-spacing) * 5);
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+
+  &:hover {
+    color: var(--ui-foreground);
+  }
+
+  & > svg {
+    inline-size: var(--pstdio-icon-small);
+    block-size: var(--pstdio-icon-small);
+  }
+}

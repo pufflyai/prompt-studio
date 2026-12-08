@@ -1,0 +1,85 @@
+:where([data-pstdio-scrollbar-style="beveled"]) {
+  /* Let the ScrollArea viewport use native rails so arrow buttons, paging and dragging all use the same scroller. */
+  & [data-slot="scroll-area-viewport"] {
+    /* biome-ignore lint/complexity/noImportantStyles: The ScrollArea primitive sets scrollbar-width inline. */
+    scrollbar-width: auto !important;
+  }
+
+  & :is([data-slot="scroll-area-scrollbar"], [data-slot="scroll-area-corner"]) {
+    display: none;
+  }
+}
+
+:where([data-pstdio-scrollbar-style="beveled"], [data-pstdio-scrollbar-style="beveled"] *) {
+  @supports selector(::-webkit-scrollbar) {
+    &::-webkit-scrollbar {
+      width: var(--pstdio-scrollbar-size);
+      height: var(--pstdio-scrollbar-size);
+    }
+
+    &::-webkit-scrollbar-track,
+    &::-webkit-scrollbar-corner {
+      background: var(--pstdio-scrollbar-beveled-track);
+    }
+
+    &::-webkit-scrollbar-thumb,
+    &::-webkit-scrollbar-button {
+      border: var(--pstdio-border-width) solid var(--pstdio-bevel-dark);
+      border-top-color: var(--pstdio-bevel-light);
+      border-left-color: var(--pstdio-bevel-light);
+      border-radius: 0;
+      background: var(--pstdio-scrollbar-beveled-control);
+    }
+
+    &::-webkit-scrollbar-thumb:active,
+    &::-webkit-scrollbar-button:active {
+      border-color: var(--pstdio-bevel-light);
+      border-top-color: var(--pstdio-bevel-dark);
+      border-left-color: var(--pstdio-bevel-dark);
+    }
+
+    &::-webkit-scrollbar-button {
+      display: block;
+      width: var(--pstdio-scrollbar-size);
+      height: var(--pstdio-scrollbar-size);
+      background-image: conic-gradient(
+        from var(--pstdio-scrollbar-arrow-angle) at var(--pstdio-scrollbar-arrow-point),
+        var(--ui-foreground) 90deg,
+        transparent 0
+      );
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: var(--pstdio-icon-micro) var(--pstdio-icon-micro);
+    }
+
+    &::-webkit-scrollbar-button:start:increment,
+    &::-webkit-scrollbar-button:end:decrement {
+      display: none;
+    }
+
+    &::-webkit-scrollbar-button:vertical:decrement {
+      --pstdio-scrollbar-arrow-angle: 135deg;
+      --pstdio-scrollbar-arrow-point: 50% 20%;
+    }
+
+    &::-webkit-scrollbar-button:vertical:increment {
+      --pstdio-scrollbar-arrow-angle: 315deg;
+      --pstdio-scrollbar-arrow-point: 50% 80%;
+    }
+
+    &::-webkit-scrollbar-button:horizontal:decrement {
+      --pstdio-scrollbar-arrow-angle: 45deg;
+      --pstdio-scrollbar-arrow-point: 20% 50%;
+    }
+
+    &::-webkit-scrollbar-button:horizontal:increment {
+      --pstdio-scrollbar-arrow-angle: 225deg;
+      --pstdio-scrollbar-arrow-point: 80% 50%;
+    }
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: auto;
+    scrollbar-color: var(--pstdio-scrollbar-beveled-control) var(--pstdio-scrollbar-beveled-track);
+  }
+}

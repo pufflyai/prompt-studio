@@ -1,0 +1,133 @@
+.zip-collection {
+  padding: clamp(12px, 3cqw, 34px);
+}
+.zip-heading,
+.zip-inspector-id {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.zip-heading {
+  padding-block: 4px clamp(18px, 3cqw, 30px);
+  flex-wrap: wrap;
+}
+.zip-heading h1 {
+  font-size: clamp(34px, 6cqw, 68px);
+  font-weight: 740;
+  letter-spacing: -0.06em;
+}
+.zip-collection .pstdio-collection-action-bar {
+  padding: 0 0 10px;
+}
+.zip-collection .pstdio-collection-leading {
+  padding: 0;
+}
+.zip-collection [role="tab"] {
+  gap: 6px;
+}
+.zip-collection [role="tabpanel"] {
+  padding: 16px 0 0;
+}
+.zip-collection [aria-label="Kanban board"] {
+  --pstdio-board-column-width: 175px;
+}
+.zip-filters {
+  padding-block-start: 10px;
+}
+.zip-inspector-id {
+  color: var(--studio-muted);
+  font: 12px var(--ui-font-mono);
+}
+.zip-dashboard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.zip-dashboard section {
+  min-width: 0;
+  border: 1px solid var(--studio-rule);
+  border-radius: var(--ui-radius);
+  padding: clamp(16px, 2.4cqw, 28px);
+}
+.zip-dashboard h2 {
+  font-size: 16px;
+  font-weight: 650;
+}
+.zip-progress {
+  background: color-mix(in srgb, var(--studio-accent) 8%, var(--ui-background));
+}
+.zip-progress > strong {
+  display: block;
+  font-size: clamp(40px, 7cqw, 76px);
+  line-height: 1.2;
+  margin-block: 12px;
+  letter-spacing: -0.06em;
+}
+.zip-progress p,
+.zip-dashboard small,
+.zip-load p,
+.zip-priority p {
+  color: var(--studio-muted);
+}
+.zip-progress > strong small {
+  font-size: 0.48em;
+}
+.zip-dashboard [data-slot="progress-indicator"] {
+  background: var(--studio-accent);
+}
+.zip-progress dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-block-start: 22px;
+}
+.zip-progress dt {
+  color: var(--studio-muted);
+  font-size: 12px;
+}
+.zip-progress dd {
+  margin: 0;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.zip-load > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  margin-block-start: 12px;
+}
+.zip-load [data-slot="progress"] {
+  grid-column: 1 / -1;
+}
+.zip-priority {
+  grid-column: 1 / -1;
+}
+.zip-priority h2 {
+  margin-block-end: 12px;
+}
+.zip-priority button {
+  width: 100%;
+  min-height: 38px;
+  display: flex;
+  justify-content: flex-start;
+  text-align: start;
+  gap: 10px;
+}
+.zip-priority button span {
+  margin-inline-start: auto;
+  color: var(--studio-muted);
+}
+@container (max-width: 560px) {
+  .zip-dashboard {
+    grid-template-columns: 1fr;
+  }
+  .zip-priority button span {
+    display: none;
+  }
+  .zip-priority button svg {
+    flex: none;
+    margin-inline-start: auto;
+  }
+}

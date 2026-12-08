@@ -1,0 +1,229 @@
+{
+  "name": "@pstdio/ui-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared components, recipes, and themes for Prompt Studio UI.",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "import": "./dist/theme.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js"
+    },
+    "./collection-action-bar": {
+      "types": "./dist/collection-action-bar.d.ts",
+      "import": "./dist/collection-action-bar.js"
+    },
+    "./data-table": {
+      "types": "./dist/data-table.d.ts",
+      "import": "./dist/data-table.js"
+    },
+    "./dashboard-renderer": {
+      "types": "./dist/dashboard-renderer.d.ts",
+      "import": "./dist/dashboard-renderer.js"
+    },
+    "./kanban-renderer": {
+      "types": "./dist/kanban-renderer.d.ts",
+      "import": "./dist/kanban-renderer.js"
+    },
+    "./styles.css": {
+      "types": "./dist/styles.d.css.ts",
+      "default": "./dist/styles.css"
+    },
+    "./components": {
+      "types": "./dist/components.d.ts",
+      "import": "./dist/components.js"
+    },
+    "./timeline": {
+      "types": "./dist/timeline.d.ts",
+      "import": "./dist/timeline.js"
+    },
+    "./calendar": {
+      "types": "./dist/calendar.d.ts",
+      "import": "./dist/calendar.js"
+    },
+    "./icons": {
+      "types": "./dist/icons.d.ts",
+      "import": "./dist/icons.js"
+    },
+    "./visualizations": {
+      "types": "./dist/visualizations.d.ts",
+      "import": "./dist/visualizations.js"
+    },
+    "./rich-text": {
+      "types": "./dist/rich-text.d.ts",
+      "import": "./dist/rich-text.js"
+    },
+    "./rich-text-view": {
+      "types": "./dist/rich-text-view.d.ts",
+      "import": "./dist/rich-text-view.js"
+    },
+    "./canvas": {
+      "types": "./dist/canvas.d.ts",
+      "import": "./dist/canvas.js"
+    },
+    "./workflow": {
+      "types": "./dist/workflow.d.ts",
+      "import": "./dist/workflow.js"
+    },
+    "./mermaid": {
+      "types": "./dist/mermaid.d.ts",
+      "import": "./dist/mermaid.js"
+    },
+    "./base.css": {
+      "types": "./dist/styles.d.css.ts",
+      "default": "./dist/base.css"
+    },
+    "./fonts.css": {
+      "types": "./dist/styles.d.css.ts",
+      "default": "./dist/fonts.css"
+    },
+    "./examples/gallery-theme": {
+      "types": "./dist/gallery-theme.d.ts",
+      "import": "./dist/gallery-theme.js"
+    },
+    "./workbench": {
+      "types": "./dist/workbench.d.ts",
+      "import": "./dist/workbench.js"
+    },
+    "./code-editor": {
+      "types": "./dist/code-editor.d.ts",
+      "import": "./dist/code-editor.js"
+    }
+  },
+  "scripts": {
+    "build": "bun build.ts && rolldown -c rolldown.types.config.ts && bun ../../scripts/build/mark-dts-modules.ts dist && bun ../../scripts/release/stage-package.ts . && bun verify-package.ts",
+    "typecheck": "bun check",
+    "lint": "bun run typecheck && biome check .",
+    "test": "bun ../../scripts/test.ts --scope @pstdio/ui-core"
+  },
+  "peerDependencies": {
+    "@ui-sdk/react": "0.1.0-beta.24",
+    "lucide-react": "^0.564.0",
+    "react": ">=19.2.0",
+    "@emotion/react": "11.14.0",
+    "@tanstack/react-table": "^8.21.3",
+    "@lexical/code": "^0.40.0",
+    "@lexical/link": "^0.40.0",
+    "@lexical/list": "^0.40.0",
+    "@lexical/markdown": "^0.40.0",
+    "@lexical/react": "^0.40.0",
+    "@lexical/rich-text": "^0.40.0",
+    "@lexical/selection": "^0.40.0",
+    "lexical": "^0.40.0",
+    "@tanstack/charts": "1.2.1",
+    "mermaid": "11.16.1",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "react-dom": ">=19.2.0",
+    "monaco-editor": "^0.55.1"
+  },
+  "peerDependenciesMeta": {
+    "@ui-sdk/react": {
+      "optional": true
+    },
+    "lucide-react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "@emotion/react": {
+      "optional": true
+    },
+    "@tanstack/react-table": {
+      "optional": true
+    },
+    "@lexical/code": {
+      "optional": true
+    },
+    "@lexical/link": {
+      "optional": true
+    },
+    "@lexical/list": {
+      "optional": true
+    },
+    "@lexical/markdown": {
+      "optional": true
+    },
+    "@lexical/react": {
+      "optional": true
+    },
+    "@lexical/rich-text": {
+      "optional": true
+    },
+    "@lexical/selection": {
+      "optional": true
+    },
+    "lexical": {
+      "optional": true
+    },
+    "@tanstack/charts": {
+      "optional": true
+    },
+    "mermaid": {
+      "optional": true
+    },
+    "@ui-sdk/core": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "monaco-editor": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@emotion/react": "11.14.0",
+    "@fontsource/inter": "^5.2.8",
+    "@fontsource/onest": "^5.2.8",
+    "@pstdio/canvas": "workspace:*",
+    "@tanstack/react-table": "^8.21.3",
+    "@tanstack/react-virtual": "3.14.9",
+    "@types/bun": "1.4.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/react": "0.1.0-beta.24",
+    "base-themes": "workspace:*",
+    "lucide-react": "^0.564.0",
+    "mermaid": "11.16.1",
+    "pstdio-theme": "workspace:*",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "rolldown": "^1.2.11",
+    "rolldown-plugin-dts": "^0.28.6",
+    "typescript": "6.0.2",
+    "@lexical/code": "^0.40.0",
+    "@lexical/link": "^0.40.0",
+    "@lexical/list": "^0.40.0",
+    "@lexical/markdown": "^0.40.0",
+    "@lexical/react": "^0.40.0",
+    "@lexical/rich-text": "^0.40.0",
+    "@lexical/selection": "^0.40.0",
+    "lexical": "^0.40.0",
+    "@tanstack/charts": "1.2.1",
+    "monaco-editor": "^0.55.1",
+    "@types/three": "^0.185.4",
+    "three": "^0.185.1"
+  },
+  "dependencies": {
+    "diff": "8.0.3",
+    "mdast-util-from-markdown": "^2.0.3",
+    "mdast-util-gfm": "^3.1.0",
+    "micromark-extension-gfm": "^3.0.0"
+  }
+}
