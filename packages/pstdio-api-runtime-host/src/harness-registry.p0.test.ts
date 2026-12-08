@@ -121,7 +121,7 @@ describe("harness detection isolation", () => {
       buildContext,
     );
     expect(await Promise.all(registry.list().map((handle) => handle.detect()))).toEqual([
-      { available: false, reason: expect.stringMatching(/\S/) },
+      { available: false, inconclusive: true, reason: expect.stringMatching(/\S/) },
       { available: true },
     ]);
   });
@@ -135,7 +135,7 @@ describe("harness detection isolation", () => {
       buildContext,
     );
     expect(await Promise.all(registry.list().map((handle) => handle.detect()))).toEqual([
-      { available: false, reason: expect.stringMatching(/\S/) },
+      { available: false, inconclusive: true, reason: expect.stringMatching(/\S/) },
       { available: true },
     ]);
   });
