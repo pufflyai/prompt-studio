@@ -164,6 +164,11 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
           if (samePoint(lastPoint, point) && marker?.target.isConnected) return marker;
           return resolveDropItem?.(key, point);
         };
+        const document = item.ownerDocument;
+        const refreshDropAfterScroll = () => {
+          if (lastPoint && resolveDropItem) mark(resolveDropItem(key, lastPoint));
+        };
+        const stopWatchingScroll = () => document.removeEventListener("scroll", refreshDropAfterScroll, true);
         const inside = (x: number, y: number) => {
           const bounds = host.getBoundingClientRect();
           return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
@@ -173,6 +178,7 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
           cancelOnEscape: true,
           onStart: () => {
             preview = bindDragPreview(row, origin);
+            if (resolveDropItem) document.addEventListener("scroll", refreshDropAfterScroll, true);
             setDraft({ key, order });
           },
           onMove: ({ x, y }) => {
@@ -195,6 +201,7 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
           },
           onEnd: (pointer, canceled) => {
             stop.current = null;
+            stopWatchingScroll();
             if (!preview) return;
             preview.remove();
             const point = { x: pointer.clientX, y: pointer.clientY };
@@ -209,6 +216,7 @@ export const useTreeFlow = <Host extends HTMLElement = HTMLDivElement>(
           },
         });
         stop.current = () => {
+          stopWatchingScroll();
           release();
           preview?.remove();
           mark();

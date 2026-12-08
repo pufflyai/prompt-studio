@@ -214,3 +214,38 @@ test("Workbench status widgets open popovers and reorder by pointer and keyboard
   await page.mouse.up();
   await expect(buttons.first()).toHaveAccessibleName("Workspace: Offline");
 });
+
+test("scrolling during a drag refreshes the destination under a stationary pointer", async ({ page }) => {
+  const frame = await openCanvasPreview(page, workbench);
+  const pages = frame.getByRole("tree", { name: "Project pages" });
+  const notes = pages.getByRole("treeitem", { name: "Notes", exact: true });
+  await notes.press("Shift+F10");
+  await frame.getByRole("menuitem", { name: "New group" }).click();
+  const name = pages.getByRole("textbox", { name: "Group name" });
+  await name.fill("Planning");
+  await name.press("Enter");
+  await frame.locator('[data-navigation-section="middle"]').evaluate((node) => {
+    node.style.blockSize = "125px";
+  });
+  const sessions = pages.getByRole("treeitem", { name: "Sessions", exact: true });
+  const source = (await notes.locator('[data-slot="tree-label"]').boundingBox())!;
+  const end = (await sessions.locator('[data-slot="tree-label"]').boundingBox())!;
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + 3, { steps: 10 });
+  await expect(sessions).toHaveAttribute("data-navigation-drop", "before");
+  await page.mouse.wheel(0, 49);
+  const viewport = frame.locator('[data-navigation-section="middle"] [data-slot="scroll-area-viewport"]').first();
+  await expect.poll(() => viewport.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  await expect(sessions).not.toHaveAttribute("data-navigation-drop", "before");
+  const marker = pages.locator("[data-navigation-drop]");
+  await expect(marker).toHaveAttribute("data-navigation-value", /^(files|workspace)$/);
+  const target = await marker.getAttribute("data-navigation-value");
+  const edge = await marker.getAttribute("data-navigation-drop");
+  await page.mouse.up();
+  await expect(pages.locator("[data-navigation-drop]")).toHaveCount(0);
+  const rows = await pages
+    .locator(":scope > [data-navigation-value]")
+    .evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.navigationValue));
+  expect(rows.indexOf("notes")).toBe(rows.indexOf(target!) + (edge === "before" ? -1 : 1));
+});
