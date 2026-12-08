@@ -27,7 +27,7 @@ import {
   RELATIVE_ESCAPE_ALLOWLIST,
 } from "./boundary-rules";
 import { clientEventTransportViolations } from "./client-event-transport";
-import { dashboardWorkbenchViolation } from "./dashboard-workbench-boundaries";
+import { dashboardWorkbenchFileViolation, dashboardWorkbenchImportViolation } from "./dashboard-workbench-boundaries";
 import { checkExtensionRegistryResolution, type ExtensionPackageDependencies } from "./extension-registry-resolution";
 import { sourceImports } from "./source-imports";
 import { syncModuleViolation } from "./sync-module-boundaries";
@@ -249,6 +249,8 @@ const checkSourceImports = (pkg: WorkspacePackage, workspace: Workspace, errors:
   for (const file of collectFiles(pkgRoot, /\.(ts|tsx)$/)) {
     const relativeFile = path.relative(workspace.root, file).replaceAll("\\", "/");
     const source = readFileSync(file, "utf8");
+    const workbenchFileViolation = dashboardWorkbenchFileViolation(relativeFile);
+    if (workbenchFileViolation) errors.push(workbenchFileViolation);
     errors.push(...clientEventTransportViolations(relativeFile, source));
     if (
       (/^packages\/e2e\/src\/(?:ui|vite-terminal)\//.test(relativeFile) ||
@@ -267,7 +269,7 @@ const checkSourceImports = (pkg: WorkspacePackage, workspace: Workspace, errors:
     for (const specifier of sourceImports(importSource)) {
       const syncViolation = syncModuleViolation(relativeFile, specifier);
       if (syncViolation) errors.push(syncViolation);
-      const workbenchViolation = dashboardWorkbenchViolation(relativeFile, specifier);
+      const workbenchViolation = dashboardWorkbenchImportViolation(relativeFile, specifier);
       if (workbenchViolation) errors.push(workbenchViolation);
       checkSpecifier(specifier, { pkg, pkgRoot, file, relativeFile, workspace }, errors);
     }

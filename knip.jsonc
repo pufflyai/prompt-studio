@@ -256,6 +256,8 @@
       "entry": [
         "scripts/build-workbench-browser-fixtures.ts",
         "scripts/workbench-browser-fixtures.tsx",
+        // Dashboard product modules use these Workbench entry points.
+        "src/workbench/public/*.ts",
         "src/workbench/canvases/.canvas/**/*.{ts,tsx}",
         "src/workbench/canvases/react/settings/settings-lifetime*.fixture.{ts,tsx}",
         "src/workbench/**/*.typecheck.ts",

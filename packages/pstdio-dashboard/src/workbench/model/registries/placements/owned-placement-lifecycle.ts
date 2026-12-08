@@ -4,7 +4,6 @@ import { resourceMatchesConstraint } from "../../shared/contributions/reference-
 import { type WorkbenchRegion, workbenchPanelRegions } from "../layout/layout-types";
 import type { ResourceRef } from "../resources/resource-registry";
 import { SINGLE_RESOURCE_INSTANCE_KEY } from "./placement-instance-key";
-export type WorkbenchPlacementPresence = "fixed" | "open" | "closed";
 export type WorkbenchOwnedPlacementItem = PlacementItem;
 export const placementItemForRegion = (item: PlacementItem, region: WorkbenchRegion) => {
   if (item.kind === "view" && item.presence === "fixed" && workbenchPanelRegions.some((panel) => panel === region)) {

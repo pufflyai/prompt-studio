@@ -79,7 +79,6 @@ export {
 } from "../registries/layout/layout-model";
 export {
   getActiveWorkbenchLocationPanel,
-  getActiveWorkbenchSubPanel,
   isWorkbenchPanelPlacementVisible,
   matchesWorkbenchModeEligibility,
   matchesWorkbenchPanelMenuOwner,
@@ -101,8 +100,6 @@ export type { AnchorId, AnchorReadId, SurfaceDescriptor } from "../registries/la
 export {
   getSurface,
   listAnchorRegions,
-  listProjectionRegions,
-  listProjectionsReading,
   resolveAnchorRegion,
   surfaceMap,
 } from "../registries/layout/surface-map";
@@ -200,10 +197,7 @@ export type {
   WorkbenchPlaceholderRegistry,
 } from "../registries/placeholders/placeholder-registry";
 export { createWorkbenchPlaceholderRegistry } from "../registries/placeholders/placeholder-registry";
-export type {
-  WorkbenchOwnedPlacementItem,
-  WorkbenchPlacementPresence,
-} from "../registries/placements/owned-placement-lifecycle";
+export type { WorkbenchOwnedPlacementItem } from "../registries/placements/owned-placement-lifecycle";
 export type {
   OpenWorkbenchShellPlacementInput,
   WorkbenchShellPlacementContribution,

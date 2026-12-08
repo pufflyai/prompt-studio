@@ -88,15 +88,6 @@ export const getSurface = (region: WorkbenchRegion) => surfaceMap[region];
 export const listAnchorRegions = () =>
   workbenchRegions.filter((region): region is WorkbenchRegion => surfaceMap[region].role === "anchor");
 
-export const listProjectionRegions = () =>
-  workbenchRegions.filter((region): region is WorkbenchRegion => surfaceMap[region].role === "projection");
-
-export const listProjectionsReading = (anchorId: AnchorReadId) =>
-  workbenchRegions.filter((region) => {
-    const surface = surfaceMap[region];
-    return surface.role === "projection" && surface.reads.includes(anchorId);
-  });
-
 // Reverse lookup: which region currently hosts a given logical anchor.
 export const resolveAnchorRegion = (anchorId: AnchorId) => {
   const region = workbenchRegions.find((candidate) => {

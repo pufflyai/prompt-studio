@@ -5,7 +5,6 @@ import { getActiveLocationPlacement } from "./layout-operations";
 import type {
   RegisteredWidgetContribution,
   WorkbenchLayout,
-  WorkbenchPanelRegion,
   WorkbenchRegion,
   WorkbenchWidgetPlacement,
 } from "./layout-types";
@@ -14,24 +13,6 @@ const supportsResource = (widget: RegisteredWidgetContribution, resource: Resour
   if (widget.resourceKinds?.length && (!resource || !widget.resourceKinds.includes(resource.type))) return false;
   if (widget.canOpen && (!resource || !widget.canOpen(resource))) return false;
   return true;
-};
-export const getActiveWorkbenchSubPanel = (
-  layout: WorkbenchLayout,
-  region: WorkbenchPanelRegion,
-  resource: ResourceRef | undefined,
-  options: {
-    ignoreOwnerResourceKey?: boolean;
-  } = {},
-) => {
-  const panel = layout.regions[region];
-  return panel.widgets.find(
-    (placement) =>
-      placement.widgetId === panel.activeWidgetId &&
-      placement.role === "sub-panel" &&
-      (options.ignoreOwnerResourceKey ||
-        !placement.ownerResourceKey ||
-        placement.ownerResourceKey === resourceKey(resource)),
-  );
 };
 export const getActiveWorkbenchLocationPanel = (layout: WorkbenchLayout) => getActiveLocationPlacement(layout);
 const matchesLocationEligibility = (

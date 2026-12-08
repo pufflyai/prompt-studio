@@ -45,11 +45,19 @@ test("Workbench cannot depend on dashboard product modules, shared code, or libr
       'import "@/modules/sessions";',
       'export * from "../../shared/command-params";',
       'const load = () => import("@/lib/preferences");',
+      'import "../../../src/lib/preferences";',
+      'import "@/../src/shared/command-params";',
       'import "../model";',
     ].join("\n"),
   });
-  expect(errors).toHaveLength(3);
-  for (const specifier of ["@/modules/sessions", "../../shared/command-params", "@/lib/preferences"]) {
+  expect(errors).toHaveLength(5);
+  for (const specifier of [
+    "@/modules/sessions",
+    "../../shared/command-params",
+    "@/lib/preferences",
+    "../../../src/lib/preferences",
+    "@/../src/shared/command-params",
+  ]) {
     expect(errors).toContain(`${dashboard}/src/workbench/shell/view.ts: workbench must not import "${specifier}"`);
   }
 });
@@ -62,20 +70,41 @@ test("Workbench model cannot import UI packages or their subpaths", () => {
       'import "@chakra-ui/react";',
       'import "react/jsx-runtime";',
       'import type { Ref } from "react";',
+      'import "react-dom/server";',
     ].join("\n"),
   });
-  expect(errors).toHaveLength(5);
+  expect(errors).toHaveLength(6);
   for (const specifier of [
     "@pstdio/ui",
     "@pstdio/ui-core/geometry",
     "@chakra-ui/react",
     "react/jsx-runtime",
     "react",
+    "react-dom/server",
   ]) {
     expect(errors).toContain(
       `${dashboard}/src/workbench/model/selection.ts: workbench core must not import "${specifier}"`,
     );
   }
+});
+
+test("Workbench model implementation keeps presentation in the shell and renderers", () => {
+  const errors = checkDashboard({
+    "workbench/model/selection.ts": [
+      'import "../public/react";',
+      'export * from "@/workbench/renderers/tree/tree-navigator";',
+      'import "./workbench-core";',
+    ].join("\n"),
+    "workbench/model/selection.p0.test.ts": 'import "../shell/keybindings/webview-keyboard-shortcuts";',
+    "workbench/model/status.tsx": "export const Status = () => <span />;",
+  });
+  expect(errors).toHaveLength(3);
+  for (const specifier of ["../public/react", "@/workbench/renderers/tree/tree-navigator"]) {
+    expect(errors).toContain(
+      `${dashboard}/src/workbench/model/selection.ts: workbench core must not import "${specifier}"`,
+    );
+  }
+  expect(errors).toContain(`${dashboard}/src/workbench/model/status.tsx: place JSX in Workbench presentation code`);
 });
 
 test("dashboard modules reach Workbench through its public entry points", () => {
@@ -87,16 +116,31 @@ test("dashboard modules reach Workbench through its public entry points", () => 
       'import "@/workbench/model/operations";',
       'export * from "../../workbench/shell/layout";',
       'type Props = import("@/workbench/extension-host/views").Props;',
+      'import "../../../src/workbench/persistence/state";',
     ].join("\n"),
   });
-  expect(errors).toHaveLength(3);
+  expect(errors).toHaveLength(4);
   for (const specifier of [
     "@/workbench/model/operations",
     "../../workbench/shell/layout",
     "@/workbench/extension-host/views",
+    "../../../src/workbench/persistence/state",
   ]) {
     expect(errors).toContain(
       `${dashboard}/src/modules/sessions/view.ts: import Workbench through src/workbench/public/ ("${specifier}")`,
+    );
+  }
+});
+
+test("dashboard production source cannot depend on the cross-package test facade", () => {
+  const file = "workbench/model/selection.ts";
+  const errors = checkDashboard({
+    [file]: 'import "pstdio-dashboard/testing";\nimport "../../testing";',
+  });
+  expect(errors).toHaveLength(2);
+  for (const specifier of ["pstdio-dashboard/testing", "../../testing"]) {
+    expect(errors).toContain(
+      `${dashboard}/src/${file}: keep the dashboard test entry point out of source ("${specifier}")`,
     );
   }
 });

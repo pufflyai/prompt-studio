@@ -2,20 +2,44 @@ import { posix } from "node:path";
 
 const dashboardSrc = "packages/pstdio-dashboard/src/";
 const productCode = /^(modules|shared|lib)(\/|$)/;
+const presentationCode =
+  /^workbench\/(?:(?:shell|renderers)(?:\/|$)|public\/(?:react|extensions|webview-runtime)(?:\.|$))/;
+const testSupport = /\.(?:p\d\.test|(?:test-)?fixture)\.tsx?$/;
 
 const resolveDashboardImport = (file: string, specifier: string) => {
-  if (specifier.startsWith("@/")) return posix.normalize(specifier.slice(2));
-  if (specifier.startsWith(".")) return posix.join(posix.dirname(file), specifier);
+  const path = specifier.replaceAll("\\", "/");
+  if (path.startsWith("@/")) return posix.join(dashboardSrc, path.slice(2));
+  if (path.startsWith(".")) return posix.join(posix.dirname(file), path);
 };
 
-export const dashboardWorkbenchViolation = (file: string, specifier: string) => {
+const isWorkbenchModelImplementation = (source: string) =>
+  source.startsWith("workbench/model/") && !testSupport.test(source);
+
+export const dashboardWorkbenchFileViolation = (file: string) => {
+  // The dashboard compiler adds the React runtime for JSX even without an import.
+  if (
+    file.startsWith(dashboardSrc) &&
+    file.endsWith(".tsx") &&
+    isWorkbenchModelImplementation(file.slice(dashboardSrc.length))
+  ) {
+    return `${file}: place JSX in Workbench presentation code`;
+  }
+};
+
+export const dashboardWorkbenchImportViolation = (file: string, specifier: string) => {
   if (!file.startsWith(dashboardSrc)) return;
   const source = file.slice(dashboardSrc.length);
-  const target = resolveDashboardImport(source, specifier);
-  if (!target) return;
+  const resolved = resolveDashboardImport(file, specifier);
+  const target = resolved?.startsWith(dashboardSrc) ? resolved.slice(dashboardSrc.length) : "";
 
+  if (specifier === "pstdio-dashboard/testing" || /^testing(?:\.[jt]s)?$/.test(target)) {
+    return `${file}: keep the dashboard test entry point out of source ("${specifier}")`;
+  }
   if (source.startsWith("workbench/") && productCode.test(target)) {
     return `${file}: workbench must not import "${specifier}"`;
+  }
+  if (isWorkbenchModelImplementation(source) && presentationCode.test(target)) {
+    return `${file}: workbench core must not import "${specifier}"`;
   }
   if (
     source.startsWith("modules/") &&
