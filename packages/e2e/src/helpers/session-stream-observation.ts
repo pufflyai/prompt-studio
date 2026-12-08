@@ -1,11 +1,34 @@
 import type { Page } from "@playwright/test";
 
-// Read retirement frames from the existing Chromium connection without opening another stream.
-export const observeRuntimeRetirements = async (page: Page) => {
+// Observe command subscriptions on the existing Chromium connection without opening another stream.
+export const observeSessionStream = async (page: Page) => {
   const network = await page.context().newCDPSession(page);
   const readers = new Map<string, (chunk: string) => void>();
+  const delivering = new Map<string, string>();
   const retired = new Set<string>();
   let captureError: unknown;
+  const observeFrame = (frame: string, requestId: string) => {
+    const lines = frame.split("\n");
+    const event = lines.find((line) => line.startsWith("event: "))?.slice(7);
+    if (event !== "chunk" && event !== "end" && event !== "error") return;
+    const data = lines.find((line) => line.startsWith("data: "))?.slice(6);
+    if (!data) return;
+    const { subscription_id: id, data: payload } = JSON.parse(data) as {
+      subscription_id: string;
+      data?: { code?: string; message?: string };
+    };
+    if (event === "chunk") {
+      delivering.set(id, requestId);
+      return;
+    }
+    delivering.delete(id);
+    if (
+      event === "error" &&
+      payload?.code === "command_stream_failed" &&
+      payload.message?.endsWith("was invalidated before it could publish")
+    )
+      retired.add(id);
+  };
   network.on("Network.dataReceived", ({ requestId, data }) => {
     if (data) readers.get(requestId)?.(data);
   });
@@ -17,18 +40,7 @@ export const observeRuntimeRetirements = async (page: Page) => {
       buffer += decoder.decode(Buffer.from(chunk, "base64"), { stream: true });
       const frames = buffer.split("\n\n");
       buffer = frames.pop() ?? "";
-      for (const frame of frames) {
-        const lines = frame.split("\n");
-        if (!lines.includes("event: error")) continue;
-        const data = lines.find((line) => line.startsWith("data: "))?.slice(6);
-        if (!data) continue;
-        const message = JSON.parse(data) as { subscription_id: string; data: { code: string; message: string } };
-        if (
-          message.data.code === "command_stream_failed" &&
-          message.data.message.endsWith("was invalidated before it could publish")
-        )
-          retired.add(message.subscription_id);
-      }
+      for (const frame of frames) observeFrame(frame, requestId);
     };
     const pending: string[] = [];
     readers.set(requestId, (chunk) => pending.push(chunk));
@@ -47,8 +59,15 @@ export const observeRuntimeRetirements = async (page: Page) => {
   network.on("Network.loadingFinished", forgetReader);
   network.on("Network.loadingFailed", forgetReader);
   await network.send("Network.enable");
-  return (id: string) => {
-    if (captureError) throw captureError;
-    return retired.has(id);
+  return {
+    isDelivering(id: string) {
+      if (captureError) throw captureError;
+      const requestId = delivering.get(id);
+      return requestId !== undefined && readers.has(requestId);
+    },
+    wasRetired(id: string) {
+      if (captureError) throw captureError;
+      return retired.has(id);
+    },
   };
 };
