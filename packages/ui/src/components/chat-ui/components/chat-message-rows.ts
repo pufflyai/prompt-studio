@@ -34,12 +34,12 @@ const MAX_RESPONSE_PARTS_PER_ROW = 4;
 const ROW_KEY_PREFIX = "chat-row:";
 const SOURCE_KEY_PREFIX = "chat-source:";
 
-const sourceRowKey = (message: SessionMessage) => {
+const sourceRowKey = (message: SessionMessage, turnKey?: string) => {
   const key = message.animationKey ?? message.id;
-  const index = message.animationKey === undefined ? message.index : undefined;
-  // Keep the saved occurrence's key if recovery inserts a copy before it.
-  return index !== undefined || key.startsWith(SOURCE_KEY_PREFIX)
-    ? SOURCE_KEY_PREFIX + JSON.stringify([key, index])
+  const createdAt = message.animationKey === undefined ? message.createdAt : undefined;
+  // Recovery can renumber history. The reply's original time and prompt survive that move.
+  return createdAt !== undefined || key.startsWith(SOURCE_KEY_PREFIX)
+    ? SOURCE_KEY_PREFIX + JSON.stringify([key, createdAt, turnKey])
     : key;
 };
 
@@ -92,6 +92,7 @@ export const buildChatMessageRows = (
 
   const appendResponses = (responses: SessionMessage[], userIndex: number | null, isActiveTurn: boolean) => {
     const actionId = getAssistantMessageActionTargetId(responses, streaming && isActiveTurn);
+    const turnKey = userIndex === null ? undefined : rows[userIndex].key;
     for (const message of responses) {
       const part = singlePart(message);
       const previous = rows.at(-1);
@@ -112,7 +113,7 @@ export const buildChatMessageRows = (
       const isActionTarget = message.id === actionId;
       appendResponseRows(rows, {
         type: "response",
-        key: sourceRowKey(activityAnchors?.get(message) ?? message),
+        key: sourceRowKey(activityAnchors?.get(message) ?? message, turnKey),
         message,
         messageIds: [message.id],
         userIndex,

@@ -189,13 +189,16 @@ test("keeps each activity anchor with its own occurrence of a reply", () => {
   expect(rows.map((row) => row.key)).toEqual(["first-tool", "second-tool"]);
 });
 
-test("keeps a saved reply's row identity when history inserts an earlier copy", () => {
-  const saved = { ...message("reply"), index: 10 };
-  const earlier = { ...message("reply"), index: 9 };
-  const previous = buildChatTranscript([saved], false).rows[0];
-  const { rows } = buildChatTranscript([earlier, saved], false);
-  expect(rows[0].key).not.toBe(previous.key);
-  expect(rows[1].key).toBe(previous.key);
+test("keeps a replayed reply's row identity when recovery inserts and renumbers earlier history", () => {
+  const prompt = message("existing-prompt", "user");
+  const saved = { ...message("reply"), createdAt: 10, index: 1 };
+  const previous = buildChatTranscript([prompt, saved], false).rows[1];
+  const { rows } = buildChatTranscript(
+    [message("recovered-prompt", "user"), saved, prompt, { ...saved, index: 3 }],
+    false,
+  );
+  expect(rows[1].key).not.toBe(previous.key);
+  expect(rows[3].key).toBe(previous.key);
 });
 
 test("keeps consecutive tool calls together across virtual row boundaries", () => {
