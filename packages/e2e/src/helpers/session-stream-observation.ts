@@ -6,6 +6,8 @@ export const observeSessionStream = async (page: Page) => {
   const readers = new Map<string, (chunk: string) => void>();
   const connections = new Map<string, string>();
   const delivering = new Map<string, string>();
+  const idleSnapshots = new Map<string, number>();
+  const terminal = new Set<string>();
   const retired = new Set<string>();
   let captureError: unknown;
   const observeFrame = (frame: string, requestId: string) => {
@@ -21,15 +23,17 @@ export const observeSessionStream = async (page: Page) => {
     } = JSON.parse(data) as {
       connection_id?: string;
       subscription_id?: string;
-      data?: { code?: string; message?: string };
+      data?: { code?: string; message?: string; snapshot?: { streaming?: boolean } };
     };
     if (event === "connected" && connectionId) connections.set(connectionId, requestId);
     if (!id) return;
     if (event === "chunk") {
       delivering.set(id, requestId);
+      if (payload?.snapshot?.streaming === false) idleSnapshots.set(id, (idleSnapshots.get(id) ?? 0) + 1);
       return;
     }
     delivering.delete(id);
+    terminal.add(id);
     if (
       event === "error" &&
       payload?.code === "command_stream_failed" &&
@@ -76,8 +80,10 @@ export const observeSessionStream = async (page: Page) => {
     isOpen: (connectionId: string | undefined) => requestFor(connectionId) !== undefined,
     isDelivering(connectionId: string, id: string) {
       const requestId = requestFor(connectionId);
-      return requestId !== undefined && delivering.get(id) === requestId;
+      return requestId !== undefined && delivering.get(id) === requestId && !terminal.has(id);
     },
+    idleSnapshots: (id: string) => idleSnapshots.get(id) ?? 0,
+    hasEnded: (id: string) => terminal.has(id),
     wasRetired(id: string) {
       if (captureError) throw captureError;
       return retired.has(id);
