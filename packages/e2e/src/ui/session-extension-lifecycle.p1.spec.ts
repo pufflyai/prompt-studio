@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { defaultPageResourceCodec } from "@pstdio/sdk/extensions";
 import { observeEventConnectionBudget } from "../helpers/event-connection-budget";
+import { observeRuntimeRetirements } from "../helpers/session-stream-retirements";
 import { expect, test } from "../scripts/session-test";
 import {
   createResourceActionsProject,
@@ -89,6 +90,8 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     const deleted: string[] = [];
     let stops = 0;
     const budget = await observeEventConnectionBudget(page);
+    const retiredByHost = await observeRuntimeRetirements(page);
+    const ended = (id: string) => deleted.includes(id) || retiredByHost(id);
     page.on("request", (sent) => {
       const path = new URL(sent.url()).pathname;
       if (path.endsWith("/subscriptions") && sent.method() === "POST") {
@@ -141,12 +144,12 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     expect(disabled.ok()).toBe(true);
     await expect(page.getByRole("option", { name: "Sessions", exact: true })).toHaveCount(0);
     await expect(page.getByTestId("content-editable").filter({ visible: true })).toHaveCount(0);
-    // Disabling the provider releases every observer it owned, in Main and in Side.
-    await expect.poll(() => allWatches().every((id) => deleted.includes(id))).toBe(true);
+    // The host may retire a watcher before the view sends its unsubscribe.
+    await expect.poll(() => allWatches().every(ended)).toBe(true);
     // Core owns saved resource membership across inactive pages and provider disablement.
     // The held agent's one shared hold remains until its retained resource is explicitly removed.
     expect(holds.get(heldId)).toHaveLength(1);
-    expect(deleted).not.toContain(holds.get(heldId)![0]!);
+    expect(ended(holds.get(heldId)![0]!)).toBe(false);
     expect(stops).toBe(0);
     expect(await readSession()).toMatchObject({
       id: heldId,
@@ -194,7 +197,7 @@ test("Sessions can be disabled and restored without losing drafts or stopping it
     await expect.poll(() => watches.get(mainId!)!.length).toBe(2);
     expect(new Set(allWatches()).size).toBe(4);
     expect(holds.get(heldId)).toHaveLength(1);
-    expect(deleted).not.toContain(holds.get(heldId)![0]!);
+    expect(ended(holds.get(heldId)![0]!)).toBe(false);
     expect(stops).toBe(0);
     expect(await readSession()).toMatchObject({
       id: heldId,
