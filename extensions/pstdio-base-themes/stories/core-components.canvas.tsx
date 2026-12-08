@@ -2,7 +2,7 @@ import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { CoreComponents } from "./core-components";
 
 const meta = {
-  title: "Design system/Foundations/Themes/Single theme",
+  title: "UI V1/Design system/Foundations/Themes/Single theme",
   fullscreen: true,
   component: CoreComponents,
   args: { section: "all" },

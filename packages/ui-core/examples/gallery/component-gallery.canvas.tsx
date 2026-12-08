@@ -10,7 +10,7 @@ import { TreeNavigationExamples } from "./composites/tree-navigation";
 import { ControlsGallery, Gallery } from "./gallery-frame";
 
 export default {
-  title: "Core Components/Component gallery",
+  title: "Foundation (UI Core)/Component gallery",
   description: "Foundation controls and separate frames for composed workflows.",
   fullscreen: true,
 } satisfies CanvasMeta;

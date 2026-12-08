@@ -1,5 +1,5 @@
 /** @jsxImportSource @emotion/react */
-import { css } from "@emotion/react";
+import { css, keyframes } from "@emotion/react";
 import {
   Avatar,
   AvatarFallback,
@@ -25,6 +25,7 @@ import {
   FileText,
   FileX,
   GitBranch,
+  LoaderCircle,
   MessageSquare,
   Plus,
   Settings,
@@ -48,8 +49,23 @@ const sizes = [
   ["MD", "md", "var(--pstdio-control-height-lg)"],
   ["LG", "lg", "var(--pstdio-row-height)"],
 ] as const;
+const spin = keyframes({ to: { rotate: "1turn" } });
 const pendingAction = css({
-  '&:not([data-pending]) [data-show="pending"], &[data-pending] [data-show="idle"]': { display: "none" },
+  display: "inline-grid",
+  justifySelf: "start",
+  "& > [data-show]": {
+    gridArea: "1 / 1",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "var(--pstdio-space-xs)",
+  },
+  '&:not([data-pending]) [data-show="pending"], &[data-pending] [data-show="idle"]': {
+    visibility: "hidden",
+  },
+  "@media (prefers-reduced-motion: no-preference)": {
+    "&[data-pending] svg": { animation: `${spin} 800ms linear infinite` },
+  },
 });
 const Actions = () => (
   <GallerySection title="Buttons & actions">
@@ -72,17 +88,22 @@ const Actions = () => (
         ))}
       </div>
     </Sample>
+    <Sample title="Loading">
+      <Button
+        data-variant="solid"
+        pendingAnnouncement="Saving draft"
+        css={pendingAction}
+        onClick={() => new Promise<void>((done) => setTimeout(done, 1800))}
+      >
+        <span data-show="idle">Save draft</span>
+        <span data-show="pending">
+          <LoaderCircle aria-hidden="true" />
+          Saving…
+        </span>
+      </Button>
+    </Sample>
     <Sample title="States">
       <div css={row}>
-        <Button
-          data-variant="solid"
-          pendingAnnouncement="Saving draft"
-          css={pendingAction}
-          onClick={() => new Promise<void>((done) => setTimeout(done, 1800))}
-        >
-          <span data-show="idle">Save draft</span>
-          <span data-show="pending">Saving…</span>
-        </Button>
         <Button disabled>
           <Settings aria-hidden="true" /> Disabled
         </Button>
