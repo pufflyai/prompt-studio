@@ -1,6 +1,6 @@
 # Supervisor with Hermes
 
-Open **Project Planning → Supervisor** in Prompt Studio. The extension is discovered from `.pstdio/extensions/harness-hermes` in this repository. Local mode uses a Hermes installation already present on the device running the Prompt Studio API. If you previously added the draft as a user extension, select the repository copy in Extensions. Its Activity threads, scheduled checks and new Hermes sessions use the instance you select. A session remembers its instance when you change the project selection. **Runs on** in the session composer overrides the project selection for that session.
+Open **Project Planning → Supervisor** in Prompt Studio. Prompt Studio discovers the extension from `.pstdio/extensions/harness-hermes` after the repository’s normal `bun install`. Local mode uses a Hermes installation already present on the device running the Prompt Studio API. If you previously added the draft as a user extension, select the repository copy in Extensions. Its Activity threads, scheduled checks and new Hermes sessions use the instance you select. A session remembers its instance when you change the project selection. **Runs on** in the session composer overrides the project selection for that session.
 
 | Instance | Project connection | Setup |
 | --- | --- | --- |
@@ -20,6 +20,8 @@ Without an explicit local connection, Supervisor looks for an existing local Her
 4. Return to **Supervisor** settings, enter the allowed member IDs and optional updates channel ID, then turn on **Connect Slack on save** and save. For a private channel, invite the app from Slack. You can DM the bot or mention it in a channel it belongs to.
 
 For a remote Hermes gateway, configure Slack on that server. The bundled Prompt Studio Cloud template only connects to its configured model endpoint. See [Hermes Slack setup](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/slack).
+
+If the earlier draft cloned a profile, review the profile’s memory, identity, skills and plugins before allowing Slack users to interact with it. To start with a clean profile, stop its gateway, back up the old profile directory outside Hermes’s `profiles` directory, then run `channels prepare` and repeat Slack setup. Saving **Connect Slack on save** installs the current Activity mirror hook.
 
 ## Cloud deployment
 

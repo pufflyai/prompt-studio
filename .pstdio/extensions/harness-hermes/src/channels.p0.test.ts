@@ -2,7 +2,8 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { profileHome, publishChannelInbox, removeSlackChannel, saveSlackChannel, updateEnvFile } from "./channels";
+import { publishChannelInbox } from "./channel-inbox";
+import { profileHome, removeSlackChannel, saveSlackChannel, updateEnvFile } from "./channels";
 
 import { ensureProfile } from "./profile";
 
@@ -95,4 +96,36 @@ test("preparing a Slack project creates a profile without copying the operator's
     home,
   );
   expect(commands).toEqual([["profile", "create", profile, "--no-alias"]]);
+});
+
+test("keeps exchanges written by the old mirror hook when switching to the repo-local extension", async () => {
+  const legacyInbox = join(profileHome(profile, home), "pstdio", "channel-inbox.jsonl");
+  const writeExchange = (message: string) => Bun.write(legacyInbox, `${JSON.stringify({ message })}\n`);
+  await writeExchange("before upgrade");
+  const attempts: Array<{ id: string; message: string }> = [];
+  await expect(
+    publishChannelInbox(
+      profile,
+      async ({ id, message }) => {
+        attempts.push({ id, message });
+        throw new Error("Activity temporarily unavailable");
+      },
+      home,
+    ),
+  ).rejects.toThrow("Activity temporarily unavailable");
+  await writeExchange("old hook still running");
+  expect(
+    await publishChannelInbox(
+      profile,
+      async ({ id, message }) => {
+        attempts.push({ id, message });
+      },
+      home,
+    ),
+  ).toBe(2);
+  expect(attempts.filter(({ message }) => message === "before upgrade").map(({ id }) => id)).toEqual([
+    attempts[0]!.id,
+    attempts[0]!.id,
+  ]);
+  expect(attempts.filter(({ message }) => message === "old hook still running")).toHaveLength(1);
 });

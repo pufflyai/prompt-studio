@@ -239,10 +239,10 @@ try {
   assert.equal(descriptor.pid, server.pid);
   apiKey = descriptor.token;
   env.PSTDIO_API_TOKEN = apiKey;
-  await cp(ext, join(project, ".pstdio/extensions/harness-hermes"), {
-    recursive: true,
-    filter: (path) => !path.endsWith("/node_modules"),
-  });
+  const repoExtension = join(project, ".pstdio/extensions/harness-hermes");
+  await cp(ext, repoExtension, { recursive: true, filter: (path) => !path.endsWith("/node_modules") });
+  // The scratch project has no monorepo dependency tree. Supply the same dependencies before discovery.
+  await command(["bun", "install", "--frozen-lockfile", "--ignore-scripts", "--production"], repoExtension);
   await pst("projects", "create", "Hermes connection test", "--path", project);
   projectId = (await Bun.file(join(project, ".pstdio/config.json")).json()).project_id;
   const plannerPath = join(ext, "../../../extensions/pstdio-planner");

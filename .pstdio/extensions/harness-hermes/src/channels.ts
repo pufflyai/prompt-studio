@@ -1,4 +1,4 @@
-import { access, chmod, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type HermesProcessOptions, startHermesProcess } from "./process";
 import { hermesHome, readEnvFile } from "./profile";
@@ -18,7 +18,8 @@ export const SLACK_KEYS = {
 export const profileHome = (profile: string, home = hermesHome()) => join(home, "profiles", profile);
 const envPath = (profile: string, home?: string) => join(profileHome(profile, home), ".env");
 const MIRROR_HOOK = "pstdio-channel-mirror";
-const inboxPath = (profile: string, home?: string) => join(profileHome(profile, home), "pstdio", "channel-inbox.jsonl");
+export const inboxPath = (profile: string, home?: string) =>
+  join(profileHome(profile, home), "pstdio", "channel-inbox.jsonl");
 
 /** Replace or remove `KEY=value` lines; other lines, comments and order stay as they are. */
 export async function updateEnvFile(path: string, changes: Record<string, string | undefined>) {
@@ -47,7 +48,7 @@ export interface SlackIdentity {
   botUserId?: string;
 }
 
-const slackCall = async (method: string, token: string, body?: Record<string, string>) => {
+export const slackCall = async (method: string, token: string, body?: Record<string, string>) => {
   const response = await fetch(`https://slack.com/api/${method}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
@@ -256,81 +257,6 @@ def handle(event_type, context):
     os.replace(temporary, os.path.join(pending, name + ".json"))
 `,
   );
-}
-
-/** Hermes prefixes channel messages with "[Name | Slack user <@U…>]" and keeps Slack's bold markers. */
-export const plainMessage = (text: string) =>
-  text
-    .replace(/^\[[^\]]*\|\s*\w+ user <@[A-Z0-9]+>\]\s*/, "")
-    .replace(/^\*\s*([\s\S]*?)\s*\*$/, "$1")
-    .trim();
-
-export interface ChannelMessage {
-  id: string;
-  platform: string;
-  userId: string;
-  userName: string;
-  chatId: string;
-  threadId?: string;
-  chatType?: string;
-  hermesSessionId: string;
-  message: string;
-  response: string;
-  at: string;
-}
-
-/** Acknowledge each local exchange after Activity accepts it. Concurrent retries use the same event id. */
-export async function publishChannelInbox(
-  profile: string,
-  publish: (message: ChannelMessage) => Promise<void>,
-  home = hermesHome(),
-) {
-  const path = inboxPath(profile, home);
-  const directory = `${path}.pending`;
-  const files = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") return [];
-    throw error;
-  });
-  const env = await readEnvFile(envPath(profile, home));
-  const botToken = env.get(SLACK_KEYS.botToken);
-  const names = new Map<string, string>();
-  const nameOf = async (platform: string, userId: string) => {
-    if (platform !== "slack" || !botToken || !userId) return userId || "Someone";
-    if (!names.has(userId)) {
-      const info = await slackCall("users.info", botToken, { user: userId }).catch(() => undefined);
-      const user = info?.ok
-        ? (info.user as { real_name?: string; name?: string; profile?: { display_name?: string } })
-        : undefined;
-      names.set(userId, user?.profile?.display_name || user?.real_name || user?.name || userId);
-    }
-    return names.get(userId)!;
-  };
-  let published = 0;
-  for (const name of files.filter((entry) => entry.endsWith(".json")).sort()) {
-    const pending = join(directory, name);
-    const text = await readFile(pending, "utf8").catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") return undefined;
-      throw error;
-    });
-    if (text === undefined) continue;
-    const record = JSON.parse(text) as Record<string, string>;
-    await publish({
-      id: name.slice(0, -5),
-      platform: record.platform ?? "",
-      userId: record.user_id ?? "",
-      userName: await nameOf(record.platform ?? "", record.user_id ?? ""),
-      chatId: record.chat_id ?? "",
-      ...(record.thread_id ? { threadId: record.thread_id } : {}),
-      ...(record.chat_type ? { chatType: record.chat_type } : {}),
-      hermesSessionId: record.session_id ?? "",
-      message: plainMessage(record.message ?? ""),
-      response: record.response ?? "",
-      at: record.at ?? "",
-    });
-    await rm(pending, { force: true });
-    published++;
-  }
-  return published;
 }
 
 export const SLACK_APP_MANIFEST = `display_information:

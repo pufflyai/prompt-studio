@@ -1,5 +1,5 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { type ChannelMessage, publishChannelInbox } from "./channels";
+import { type ChannelMessage, publishChannelInbox } from "./channel-inbox";
 import { hermesResource } from "./page/resource";
 import { hermesProfile } from "./profile";
 
