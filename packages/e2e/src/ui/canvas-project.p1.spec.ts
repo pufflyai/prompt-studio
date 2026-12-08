@@ -45,6 +45,7 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
   mkdirSync(parent, { recursive: true });
   const root = mkdtempSync(join(parent, "canvas-project-"));
   let watcher: ChildProcess | undefined;
+  let projectId: string | undefined;
   try {
     writeProject(root, "Version 1");
     mkdirSync(join(root, "node_modules"));
@@ -56,6 +57,7 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     });
     expect(created.ok(), await created.text()).toBe(true);
     const project = (await created.json()) as { id: string };
+    projectId = project.id;
     // Opened before any build exists, the navigation tree must fill in once the watcher writes one.
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${project.id}/extensions/pstdio.canvas/canvases`);
@@ -147,6 +149,9 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     expect(readValues("default.json")).toEqual({ label: "Save" });
   } finally {
     await stopChildProcess(watcher);
+    await page.close();
+    // Unlink the fixture while its folder still exists so the host can finish project teardown.
+    if (projectId) expect((await request.delete(`${baseURL}/v1/projects/${projectId}`)).ok()).toBe(true);
     rmSync(root, { recursive: true, force: true });
   }
 });
@@ -163,6 +168,7 @@ test("UI Canvas opens the last design or the first available canvas without a bl
   mkdirSync(parent, { recursive: true });
   const root = mkdtempSync(join(parent, "canvas-startup-"));
   let watcher: ChildProcess | undefined;
+  let projectId: string | undefined;
   try {
     writeProject(root, "Startup");
     writeFileSync(
@@ -183,6 +189,7 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     });
     expect(created.ok(), await created.text()).toBe(true);
     const project = (await created.json()) as { id: string };
+    projectId = project.id;
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${project.id}/extensions/pstdio.canvas/canvases`);
     const viewer = page.frameLocator('iframe[title="UI Canvas"]:visible');
@@ -304,6 +311,8 @@ export const Default = () => <label>Secondary canvas<input aria-label="Preview n
     await expect(frame.getByRole("button", { name: "Startup: Save" })).toBeVisible();
   } finally {
     await stopChildProcess(watcher);
+    await page.close();
+    if (projectId) expect((await request.delete(`${baseURL}/v1/projects/${projectId}`)).ok()).toBe(true);
     rmSync(root, { recursive: true, force: true });
   }
 });
