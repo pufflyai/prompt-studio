@@ -1,3 +1,4 @@
+/** @jsxImportSource @emotion/react */
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ChatComposer } from "@pstdio/ui-core/components";
 import { useState } from "react";
@@ -23,8 +24,10 @@ export const ModelSelector = {
   args: { loading: false, disabled: false },
   controls: { loading: { type: "boolean", label: "Loading models" }, disabled: { type: "boolean", label: "Disabled" } },
   render: ({ loading, disabled }, { theme }) => (
-    <Gallery canvasTheme={theme} title="Model selector">
-      <Composer loading={loading} disabled={disabled} />
+    <Gallery canvasTheme={theme} fill>
+      <div css={{ alignSelf: "end", padding: "var(--pstdio-panel-padding)" }}>
+        <Composer loading={loading} disabled={disabled} />
+      </div>
     </Gallery>
   ),
 } satisfies CanvasFrame;
