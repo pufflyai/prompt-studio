@@ -1,0 +1,3 @@
+{
+  "packages/pstdio-dashboard/src/workbench/canvases/": "packages/pstdio-workbench/src/"
+}

@@ -1,24 +1,14 @@
 # Overview
 
-`@pstdio/workbench` is for people who build a host app on the workbench, not for extension authors. Extensions use `@pstdio/sdk/extensions` instead.
-
-The package supplies the headless application model and the React shell that Prompt Studio itself runs on. Its registries and layout controllers are host APIs. Extension authors should read the [Extension API](../extensions/0001-api.md) reference, starting with [Workbench composition](../extensions/0008-contextual-workbench-composition.md) and [Modes and layout](../extensions/0009-modes-and-layout.md).
-
-## Install
-
-```sh
-bun add @pstdio/workbench
-```
-
-The React integration needs the peer dependencies `react` and `react-dom` (19), `@chakra-ui/react` (3), and `@emotion/react` (11). The root, `storage`, and `webview-runtime` entries load without React. The [package guide](../../../packages/pstdio-workbench/README.md) covers setup.
+The dashboard's Workbench module supplies the headless application model and the React shell for Prompt Studio. Its registries and layout controllers serve dashboard host code. Extension authors use [the Extension API](../extensions/0001-api.md), [Workbench composition](../extensions/0008-contextual-workbench-composition.md), and [Modes and layout](../extensions/0009-modes-and-layout.md).
 
 ## Pages
 
-- [API](0002-api.md) covers package entry points, core services, panel registration, composition queries, resources, modes, persistence, and extension placement.
+- [API](0002-api.md) covers module entry points, core services, panel registration, composition queries, resources, modes, persistence, and extension placement.
 - [Contribution ownership](0003-contribution-ownership.md) explains module and extension attribution, lifecycle, and instance ownership.
 - [Navigation](0004-navigation.md) explains explicit targets, canonical locations, breadcrumbs, and history.
 
-Runnable examples live in the workbench's Canvas stories under `packages/pstdio-workbench/src/examples`. Start with the [panels and pages stories](../../../packages/pstdio-workbench/src/examples/api/api.canvas.tsx).
+Runnable examples live in the workbench's Canvas stories under `packages/pstdio-dashboard/src/workbench/canvases/examples`. Start with the [panels and pages stories](../../../packages/pstdio-dashboard/src/workbench/canvases/examples/api/api.canvas.tsx).
 
 ## Tabs
 
@@ -138,6 +128,6 @@ available. Fullscreen uses its temporary Side overlay without changing the saved
 The hidden launcher is inert and outside the accessibility tree. Panel content stays
 mounted while closed, so minimizing and reopening preserves drafts. See the
 [menu selection story](../../../packages/ui/src/components/overlays/menu-selection.canvas.tsx)
-and [Side Panel stories](../../../packages/pstdio-workbench/src/examples/side-panel/side-panel.canvas.tsx).
+and [Side Panel stories](../../../packages/pstdio-dashboard/src/workbench/canvases/examples/side-panel/side-panel.canvas.tsx).
 
 *Updated at: 2026-11-23*

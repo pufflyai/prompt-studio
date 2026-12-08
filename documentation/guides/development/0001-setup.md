@@ -44,7 +44,15 @@ bun run dev:isolated -- --name my-feature --logs
 bun run dev:isolated -- --name my-feature --down
 ```
 
-The first start of a new name builds the image, installs every dependency into empty volumes, and builds the workbench. In three first starts on an Apple Silicon Mac, the container needed 57, 171, and 176 seconds from start to seeded project; the dependency install alone took 25 to 113 seconds. The launcher waits only 90 seconds for the seeded project, so a slow first start ends with `Timed out waiting for the isolated demo project.` while the container keeps working. Watch it with `--logs`. When the log shows `Initialized empty Git repository in /workspace/project/.git/`, run the same `bun run dev:isolated -- --name <name>` command again. The second start reuses the volumes and printed the URLs after 14 to 31 seconds. Use the URLs and token from the second start; the first start's token is not saved.
+To preview an extension in the real dashboard, pass its source folder:
+
+```sh
+bun run dev:isolated -- --name my-extension --extension ./path/to/extension
+```
+
+Open the printed project URL. The foreground watcher rebuilds the extension when its source changes. Stop the watcher with Ctrl+C and stop the isolated dashboard with `bun run dev:isolated -- --name my-extension --down`.
+
+The first start of a new name builds the image, installs every dependency into empty volumes, and builds the dashboard dependencies. In three first starts on an Apple Silicon Mac, the container needed 57, 171, and 176 seconds from start to seeded project; the dependency install alone took 25 to 113 seconds. The launcher waits only 90 seconds for the seeded project, so a slow first start ends with `Timed out waiting for the isolated demo project.` while the container keeps working. Watch it with `--logs`. When the log shows `Initialized empty Git repository in /workspace/project/.git/`, run the same `bun run dev:isolated -- --name <name>` command again. The second start reuses the volumes and printed the URLs after 14 to 31 seconds. Use the URLs and token from the second start; the first start's token is not saved.
 
 The API requires a token, created for each run. Open the dashboard URL; the dashboard dev server adds the token for you. To call the API from another tool, read `apiPort` and `apiToken` from `__test-tmp__/dev-isolated/<name>/connection.json` and send `Authorization: Bearer <apiToken>`.
 

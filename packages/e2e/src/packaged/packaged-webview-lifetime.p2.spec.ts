@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
@@ -11,10 +11,9 @@ test.use({ channel: PROVISIONED_CHROMIUM.channel });
 test("built settings frames own independent captures through replacement and disposal", async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), "webview-lifetime-"));
   try {
-    const fixture = join(import.meta.dirname, "../../../pstdio-workbench/src/react/settings");
-    // Ignore the package's development aliases so this consumes built exports.
-    const tsconfig = join(root, "tsconfig.json");
-    writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { jsx: "react-jsx" } }));
+    const fixture = join(import.meta.dirname, "../../../pstdio-dashboard/src/workbench/canvases/react/settings");
+    // The hosted fixture imports the same Workbench module as the dashboard.
+    const tsconfig = join(import.meta.dirname, "../../../pstdio-dashboard/tsconfig.app.json");
     const build = spawnSync(
       "bun",
       [

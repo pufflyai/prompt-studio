@@ -7,7 +7,7 @@ app, runtime, or packaging concerns. The source of truth for mechanical rules is
 layer-map change.
 
 Cross-package native editor integration tests live in `packages/e2e`. They may
-start the real `pstdio-api/app` host and use the public `@pstdio/workbench` session
+start the real `pstdio-api/app` host and use the dashboard Workbench session
 API. The workbench package itself does not depend on the API host.
 
 ## Bundled presentation ownership
@@ -102,8 +102,7 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 
 3. **Extension runtime**
    `pstdio-extensions` owns extension discovery, metadata normalization, bridge
-   contracts, and package artifacts. It must not depend on `@pstdio/workbench`;
-   workbench adapters for extension metadata belong in `@pstdio/workbench`.
+   contracts, and package artifacts. The dashboard Workbench module owns the adapters for extension metadata.
 
    [Accepted preparation ownership](../../adrs/0147-share-extension-preparation-and-retain-accepted-revisions.md)
    adds six private module contracts: `preparation-client` owns queue/lifecycle transport,
@@ -144,8 +143,7 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    declares it as a development dependency, without importing it. Pull request
    CI then runs those tests when the loaded package changes. `pstdio-api`
    declares `workspaces`, `pstdio-base-themes`, `pstdio-planner`,
-   `pstdio-skills` and `workbench-fixture`. `pstdio-extension-testbench` declares `pstdio-base-themes`
-   and `pstdio-planner`.
+   `pstdio-skills` and `workbench-fixture`.
 
 5. **Primitive UI**
    `@pstdio/ui` owns reusable React primitives, visual components, theme tokens,
@@ -160,14 +158,13 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    project/repo concepts, or host persistence policy.
 
 6. **Workbench**
-   `@pstdio/workbench` owns workbench core contracts, layout, renderers, storage
-   integration, and adapters from extension metadata into workbench modules. It is
-   published to npm as a self-contained bundle (its private workspace deps,
-   `pstdio-extensions`, `pstdio-api-contracts`, and `pstdio-sync-contracts`, are inlined at build time). Its
-   core API must not import `@pstdio/ui`, including type-only imports.
+   The private `pstdio-dashboard` Workbench module owns the core contracts, layout, renderers,
+   persistence, and adapters for extension metadata. Its model must not import `@pstdio/ui`,
+   including type-only imports. The private dashboard export `./workbench-source/*` serves
+   in-repository test fixtures.
 
 7. **Product apps and tests**
-   `pstdio-dashboard`, `pstdio-extension-testbench`, extensions, clients, and
+   `pstdio-dashboard`, extensions, clients, and
    `e2e` compose lower layers into product workflows. They must import workspace
    packages through declared package dependencies and package exports.
 
@@ -199,8 +196,8 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
 
    The private `canvas-tests` package owns component browser interactions and
    their Canvas servers. It builds this repository's canvases with `pstdio-canvas build`
-   and type-checks every canvas file with its owner's settings. It declares `@pstdio/ui`,
-   `@pstdio/workbench`, and `pstdio-dashboard` as development dependencies.
+   and type-checks every canvas file with its owner's settings. It declares `@pstdio/ui`
+   and `pstdio-dashboard` as development dependencies.
    Canvas sources stay with those owners. It does not depend on the API, database,
    CLI, or `e2e`. It uses `pstdio-benchmarks` for startup measurements and sample counts.
    App E2E never starts or builds Canvas.
@@ -295,7 +292,7 @@ access check must preserve that authority boundary. See the
   append-only logs API. New module contracts require an explicit architecture
   change; internal files do not receive separate exports. The check fails when
   a limit is above the current count.
-- `@pstdio/workbench` `src/core` imports no `@pstdio/ui` specifier, including
+- The dashboard's `src/workbench/model` imports no `@pstdio/ui` specifier, including
   subpaths and type-only imports.
 - Every workspace package import must be declared in the importer's
   `package.json`.

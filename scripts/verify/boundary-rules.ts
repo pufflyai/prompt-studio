@@ -73,15 +73,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-wt",
   ],
   "@pstdio/ui": ["@pstdio/canvas", "@pstdio/sdk", "pstdio-api-contracts", "pstdio-file-types", "pstdio-theme"],
-  "@pstdio/workbench": [
-    "@pstdio/canvas",
-    "@pstdio/sdk",
-    "@pstdio/ui",
-    "pstdio-api-contracts",
-    "pstdio-extensions",
-    "pstdio-sync-contracts",
-    "pstdio-dashboard",
-  ],
   "pstdio-dashboard": [
     "@pstdio/canvas",
     "@pstdio/sdk",
@@ -89,17 +80,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-api-contracts",
     "pstdio-extensions",
     "pstdio-sync",
-  ],
-  // The testbench also declares the extensions its tests load from source,
-  // so changing one marks the testbench as affected.
-  "pstdio-extension-testbench": [
-    "@pstdio/sdk",
-    "@pstdio/ui",
-    "pstdio-api-contracts",
-    "pstdio-extensions",
-    "@pstdio/workbench",
-    "base-themes",
-    "planner",
   ],
   // e2e also declares the extensions it installs at runtime and the dashboard it serves,
   // so changing one marks e2e as affected.
@@ -109,7 +89,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "workspaces",
     "@pstdio/ui",
     "@pstdio/sdk",
-    "@pstdio/workbench",
     "pstdio",
     "pstdio-api",
     "pstdio-api-contracts",
@@ -145,7 +124,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "storage-scale-fixture",
     "pstdio-scripts",
   ],
-  "canvas-tests": ["@pstdio/ui", "@pstdio/workbench", "pstdio-dashboard"],
+  "canvas-tests": ["@pstdio/ui", "pstdio-dashboard"],
   "pstdio-scripts": ["pstdio-api-contracts", "pstdio-extensions", "pstdio-benchmarks"],
   "@pstdio/desktop": [
     "@pstdio/canvas",

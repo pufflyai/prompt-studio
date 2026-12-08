@@ -58,7 +58,6 @@ const coreOwners = [
   "@pstdio/desktop",
   "pstdio-dashboard",
   "@pstdio/ui",
-  "@pstdio/workbench",
   "pstdio-api",
   "pstdio",
 ];

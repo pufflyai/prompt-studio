@@ -26,6 +26,8 @@ export interface CanvasFrameEntry {
 export interface CanvasEntry {
   /** The canvas file path relative to the project root. */
   id: string;
+  /** The prior project-relative identity used for saved layouts and links. */
+  previousId?: string;
   title: string;
   /** The title before its last `/`; empty for a title without one. */
   group: string;

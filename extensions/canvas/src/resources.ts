@@ -1,5 +1,6 @@
 import { defineCommandPaletteResource } from "@pstdio/sdk/extensions";
 import { buildChanged, buildFiles, readBuild } from "./build-mount";
+import { canvasIdentity } from "./canvas-model";
 import { canvasResource, canvasTarget } from "./navigation";
 
 export const canvasResources = defineCommandPaletteResource({
@@ -15,15 +16,15 @@ export const canvasResources = defineCommandPaletteResource({
       items: canvases
         .filter((canvas) => {
           const frames = canvas.frames.map((frame) => `${frame.name} ${frame.exportName}`).join(" ");
-          const text = `${canvas.title} ${canvas.id} ${frames}`.toLowerCase();
+          const text = `${canvas.title} ${canvas.id} ${canvas.previousId ?? ""} ${frames}`.toLowerCase();
           return words.every((word) => text.includes(word));
         })
         .slice(0, input.limit)
         .map((canvas) => ({
-          id: canvas.id,
+          id: canvasIdentity(canvas),
           label: canvas.name,
           icon: canvasResource.icon,
-          target: canvasTarget(canvas.id, canvas.name, ctx.projectId),
+          target: canvasTarget(canvasIdentity(canvas), canvas.name, ctx.projectId),
         })),
     };
   },

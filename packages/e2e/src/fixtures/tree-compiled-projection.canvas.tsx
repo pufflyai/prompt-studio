@@ -1,6 +1,6 @@
 import { Button, HStack, Stack } from "@chakra-ui/react";
-import { createWorkbench, type TreeViewSection } from "@pstdio/workbench";
-import { WorkbenchThemeProvider, WorkbenchTreeView } from "@pstdio/workbench/react";
+import { createWorkbench, type TreeViewSection } from "pstdio-dashboard/workbench-source/public/index.ts";
+import { WorkbenchThemeProvider, WorkbenchTreeView } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { type ComponentType, useEffect, useState } from "react";
 
 // Import the public build so this preview exercises the production React compiler.

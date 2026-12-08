@@ -13,7 +13,6 @@
   "devDependencies": {
     "@playwright/test": "^1.60.0",
     "@pstdio/ui": "workspace:*",
-    "@pstdio/workbench": "workspace:*",
     "pstdio-dashboard": "workspace:*"
   },
   "nx": {

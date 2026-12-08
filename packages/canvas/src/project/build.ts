@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { archiveBuild, metafileInputs } from "./archive";
 import { bundleCanvases } from "./bundle";
 import { createPreviewFinder, discoverCanvases, listCanvasFiles } from "./discover";
+import { preserveCanvasIdentities } from "./identities";
 import { collectInputs, inputsUnchanged, readInputs } from "./inputs";
 import { lockOutput } from "./lock";
 import { type CanvasBuildManifest, DEFAULT_OUT, MANIFEST_FORMAT } from "./manifest";
@@ -85,7 +86,7 @@ const build = async (root: string, out: string, previous: CanvasBuildManifest | 
     const manifest: CanvasBuildManifest = {
       format: MANIFEST_FORMAT,
       builtAt: new Date().toISOString(),
-      canvases,
+      canvases: await preserveCanvasIdentities(root, canvases),
       frames: await archiveBuild({ root, out, staging: join(workdir, "dist"), metafile, canvases }),
       inputs: await readInputs(root, collectInputs(root, read, canvases, failedFiles), startedAt),
     };

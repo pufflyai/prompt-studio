@@ -69,7 +69,7 @@ test("Auto Build opens configuration when it is off", async ({ page }) => {
 test("clicking a tab closes its right-click menu", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/pstdio-workbench/src/examples/api/api.canvas.tsx#ResourceTabs",
+    "packages/pstdio-dashboard/src/workbench/canvases/examples/api/api.canvas.tsx#ResourceTabs",
   );
   await preview.getByRole("button", { name: "Preview Beta", exact: true }).click();
   const tab = preview.getByRole("tab", { name: "Beta.md", exact: true });

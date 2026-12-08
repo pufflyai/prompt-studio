@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { IDENTITY_CONFIG } from "./identities";
 import type { CanvasEntry } from "./manifest";
 
 const PROJECT_FILES = ["package.json", "bun.lock", "bun.lockb", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"];
@@ -59,6 +60,7 @@ export const collectInputs = (root: string, read: string[], canvases: CanvasEntr
   ];
   const packages = read.filter(inNodeModules).map((file) => join(packageFolder(file), "package.json"));
   const projectFiles = PROJECT_FILES.map((name) => join(root, name)).filter((file) => existsSync(file));
+  projectFiles.push(join(root, IDENTITY_CONFIG));
   return new Set(
     [...sources, ...projectFiles, ...packages, ...resolutionFiles(root, sources), ...builderFiles()].map((file) =>
       resolve(file),

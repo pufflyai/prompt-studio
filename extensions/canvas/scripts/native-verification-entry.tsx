@@ -3,7 +3,7 @@ import type { CanvasBuildManifest } from "@pstdio/canvas";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { Component, type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { type CanvasDefinition, toCanvas } from "../src/canvas-model";
+import { type CanvasDefinition, findCanvasEntry, toCanvas } from "../src/canvas-model";
 import { createCanvasRuntime } from "../src/controller/runtime";
 import { createFrameAssetLoader } from "../src/frames/asset-loader";
 import { FrameLoaderContext } from "../src/frames/frame-loader";
@@ -66,7 +66,7 @@ const resolveCanvas = async (): Promise<CanvasDefinition | undefined> => {
   if (fixture) return fixture;
   const manifest = (await (await fetch("/manifest.json")).json()) as CanvasBuildManifest;
   const [source, exportName] = (query.get("frame") ?? "").split("#");
-  const entry = manifest.canvases.find((canvas) => canvas.id === (query.get("canvas") ?? source));
+  const entry = findCanvasEntry(manifest, query.get("canvas") ?? source);
   if (!entry) return undefined;
   const canvas = toCanvas(manifest, entry);
   if (!exportName) return canvas;

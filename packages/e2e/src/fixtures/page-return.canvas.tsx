@@ -1,6 +1,6 @@
 import { Box, Button, Input, Stack, Text } from "@chakra-ui/react";
-import { createWorkbench } from "@pstdio/workbench";
-import { Workbench, WorkbenchThemeProvider } from "@pstdio/workbench/react";
+import { createWorkbench } from "pstdio-dashboard/workbench-source/public/index.ts";
+import { Workbench, WorkbenchThemeProvider } from "pstdio-dashboard/workbench-source/public/react.ts";
 import { useEffect, useState } from "react";
 
 // Use public package exports so this exercises React Compiler's production output.

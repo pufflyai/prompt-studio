@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import type { WorkbenchCore } from "@pstdio/workbench";
+import type { WorkbenchCore } from "pstdio-dashboard/workbench-source/public/index.ts";
 import { folderProjectInput } from "../helpers/folder-project";
 
 type Project = { id: string; name: string };

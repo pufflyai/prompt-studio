@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { createNativeDocumentSession } from "@pstdio/workbench";
+import { createNativeDocumentSession } from "pstdio-dashboard/workbench-source/public/index.ts";
 import * as Y from "yjs";
 import { createNativeDocumentSessionFixture } from "./native-document-session.fixture";
 

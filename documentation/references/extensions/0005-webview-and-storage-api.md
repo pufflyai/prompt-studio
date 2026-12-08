@@ -459,7 +459,7 @@ IDs and acknowledged previews share one authoritative owner across views.
 See the [shared-state author guide](../../guides/extensions/0010-shared-state-and-project-lifetimes.md)
 for result envelopes, read coverage and required-write retirement.
 
-To try the API, run `bun run --cwd packages/pstdio-workbench canvas` and open
+To try the API, build the project with `bunx pstdio-canvas build` and open UI Canvas, then choose
 **Reference → Extension API → Shared editing sessions → Playground**. Hold and release saves,
 edit either shared view, preview or cancel a move, and fail a held save to test retrying.
 The story uses the real SDK and host session with in-memory transport and persistence.
