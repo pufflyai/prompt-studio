@@ -1,9 +1,20 @@
+import type { PlacementIdentity } from "@pstdio/sdk/extensions";
+import type { WorkbenchCore } from "../../core";
+import { presentedWidgetId } from "../../core/controllers/resource-viewers/presented-widget";
+import { currentViewerSource } from "../../core/controllers/resource-viewers/viewer-source";
+import { isPlacementEligibleForRegion } from "../../core/registries/layout/panel-widget-eligibility";
 import { isWorkbenchRetiring } from "../../core/workbench-required-work";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
 import type { ExtensionWebviewHostAdapters } from "./extension-webview-host-adapters";
 import { createExtensionWebviewHostCapabilities } from "./extension-webview-host-capabilities";
 import { updateOverlayPageParams } from "./overlay-page-params";
 import { updatePortablePageParams } from "./portable-page-params";
+import {
+  captureWebviewPresentation,
+  isWebviewViewerPresented,
+  type WebviewFrameVisibility,
+  waitForWebviewViewer,
+} from "./wait-for-webview-viewer";
 import { createWorkbenchEditingSessionAdapter } from "./webview-editing-adapter";
 import { createWebviewPreferenceQueries } from "./webview-preference-queries";
 import { createWebviewPreferencesAdapter, type WebviewOwnedPreferences } from "./webview-preferences-capability";
@@ -16,12 +27,28 @@ interface CreateWorkbenchWebviewHostAdaptersInput extends WorkbenchTextEditingIn
   ownedPreferences?: WebviewOwnedPreferences;
   queryAuthority?: { id: string; assertCurrent(): void };
   warn?: (message: string) => void;
+  isBackgroundRead?(commandId: string): boolean;
+  frameVisibility?: WebviewFrameVisibility;
   executeCommand?: ExtensionWebviewHostAdapters["executeCommand"];
 }
 
+const canReplaceInactiveViewer = (workbench: WorkbenchCore, identity?: PlacementIdentity) => {
+  const viewer = identity && currentViewerSource(workbench, identity);
+  if (!viewer || !isPlacementEligibleForRegion(workbench, viewer.region, viewer.widget)) return false;
+  const selected = workbench.layout.getActivePanel(viewer.region)?.instanceId;
+  return (
+    selected !== undefined &&
+    selected !== viewer.widget.widgetId &&
+    selected === presentedWidgetId(workbench, viewer.region)
+  );
+};
+
 export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebviewHostAdaptersInput) => {
-  const { workbench, placement, extensionId, projectId, hostEvents } = input;
-  const captured = workbench.viewers.captureContext(placement?.placementIdentity);
+  const { workbench, placement, extensionId, projectId, hostEvents, frameVisibility } = input;
+  const identity = placement?.placementIdentity;
+  const captured = workbench.viewers.captureContext(identity);
+  const invokingProjectId = projectId ?? captured.projectId;
+  const data = workbench.viewers.captureDataContext(identity);
   const overlayCurrent = placement && workbench.overlays.captureInvocation(placement.instanceId);
   const invocation = {
     ...captured,
@@ -36,10 +63,10 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
           }
         : undefined,
   };
-  const requireCurrentViewer = () => {
+  const requireCurrentViewer = (isCurrent = invocation.isViewerCurrent) => {
     if (projectId && projectId !== workbench.pages.store.getState().projectId)
       throw new Error("The calling view belongs to another project");
-    if (invocation.isViewerCurrent?.() === false) throw new Error("The calling viewer is no longer open");
+    if (!isCurrent()) throw new Error("The calling viewer is no longer open");
   };
   const isOverlay = () =>
     workbench.layout.getLayout().regions.overlay.widgets.some((widget) => widget.widgetId === placement?.instanceId);
@@ -52,7 +79,10 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
   ) => {
     // Accepted persistence keeps its captured project/resource; late UI navigation still checks the original viewer.
     if (input.executeCommand)
-      return input.executeCommand(request, signal, { ...context, isViewerCurrent: invocation.isViewerCurrent });
+      return input.executeCommand(request, signal, {
+        ...context,
+        isViewerCurrent: context.isViewerCurrent ?? invocation.isViewerCurrent,
+      });
     return {
       outcome: {
         ok: true,
@@ -99,8 +129,45 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
     executeEditingCommand: (request, signal) =>
       executeCaptured(request, signal, { ...invocation, isViewerCurrent: undefined }),
     executeCommand: async (request, signal) => {
-      requireCurrentViewer();
-      return executeCaptured(request, signal);
+      const isFrameCurrent = hostEvents?.captureConnection();
+      const isRetained = () =>
+        !isWorkbenchRetiring(workbench) &&
+        invokingProjectId === workbench.pages.store.getState().projectId &&
+        isFrameCurrent?.() !== false &&
+        data.isViewerCurrent?.() !== false &&
+        overlayCurrent?.() !== false;
+      if (input.isBackgroundRead?.(request.commandId)) {
+        requireCurrentViewer(isRetained);
+        return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isRetained });
+      }
+      const isInLayout = () => isRetained() && data.isViewerParked?.() !== true;
+      const isForegroundCurrent = () => invocation.isViewerCurrent() && (!input.isBackgroundRead || isInLayout());
+      if (input.isBackgroundRead && identity && signal && !isForegroundCurrent()) {
+        requireCurrentViewer(isRetained);
+        do {
+          await waitForWebviewViewer(workbench, identity, isRetained, signal, frameVisibility);
+          signal.throwIfAborted();
+        } while (!isWebviewViewerPresented(workbench, identity, frameVisibility));
+        const resumed = workbench.viewers.captureContext(identity);
+        const presentation = captureWebviewPresentation(workbench, identity);
+        const isFramePresented = frameVisibility?.capture();
+        const isCurrent = () =>
+          isInLayout() &&
+          resumed.isViewerCurrent?.() === true &&
+          presentation.isCurrent() &&
+          isFramePresented?.() !== false;
+        signal.addEventListener("abort", presentation.dispose, { once: true });
+        try {
+          signal.throwIfAborted();
+          requireCurrentViewer(isCurrent);
+          return await executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isCurrent });
+        } finally {
+          signal.removeEventListener("abort", presentation.dispose);
+          presentation.dispose();
+        }
+      }
+      requireCurrentViewer(isForegroundCurrent);
+      return executeCaptured(request, signal, { ...commandInvocation, isViewerCurrent: isForegroundCurrent });
     },
     placement:
       placement && (placement.placementIdentity || isOverlay())
@@ -129,8 +196,15 @@ export const createWorkbenchWebviewHostAdapters = (input: CreateWorkbenchWebview
     navigation: {
       open: (target) => {
         if (overlayCurrent?.() === false) throw new Error("The calling viewer is no longer open");
+        const replaceInPlace = target.kind === "viewer" && target.operation === "replace" && !target.page;
         return workbench.navigation.openTarget(toWorkbenchNavigationTarget(target, { extensionId, projectId }), {
           ...invocation,
+          isViewerCurrent: () =>
+            invocation.isViewerCurrent() &&
+            data.isViewerCurrent?.() !== false &&
+            workbench.activation.isActive() &&
+            ((replaceInPlace && canReplaceInactiveViewer(workbench, identity)) ||
+              (frameVisibility?.isVisible() !== false && (!identity || workbench.viewers.isViewerPresented(identity)))),
           projectId: projectId ?? invocation.projectId,
         });
       },

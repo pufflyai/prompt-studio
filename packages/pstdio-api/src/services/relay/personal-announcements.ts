@@ -31,6 +31,8 @@ export const createPersonalAnnouncements = (deps: ExtensionsRouteDeps, projectId
     announced.clear();
     for (const [key, value] of next) announced.set(key, value);
     revision = nextRevision;
+    // Queue records can change without altering a visible session row.
+    deps.personalHistoryService.visibleIndexChanged(projectId);
   };
 
   return {

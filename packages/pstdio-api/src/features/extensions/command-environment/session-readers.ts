@@ -100,33 +100,41 @@ export const createSessionReaders = (deps: ExtensionsRouteDeps, input: SessionAp
       const controller = new AbortController();
       const signal = AbortSignal.any([...signals, controller.signal]);
       signal.throwIfAborted();
-      await requireReadableSession(id);
+      const session = await requireReadableSession(id);
       signal.throwIfAborted();
       input.scope?.register(() => controller.abort());
       try {
-        await streamSession(id, deps, {
-          get aborted() {
-            return signal.aborted;
+        await streamSession(
+          id,
+          deps,
+          {
+            get aborted() {
+              return signal.aborted;
+            },
+            onAbort: (listener) => {
+              if (signal.aborted) listener();
+              else signal.addEventListener("abort", listener, { once: true });
+            },
+            offAbort: (listener) => signal.removeEventListener("abort", listener),
+            sleep: (ms) =>
+              new Promise<void>((resolve) => {
+                const finish = () => {
+                  clearTimeout(timer);
+                  signal.removeEventListener("abort", finish);
+                  resolve();
+                };
+                const timer = setTimeout(finish, ms);
+                if (signal.aborted) finish();
+                else signal.addEventListener("abort", finish, { once: true });
+              }),
+            write: async (event, data) => {
+              if (!signal.aborted) await onEvent({ event, data } as ExtensionSessionStreamEvent);
+            },
           },
-          onAbort: (listener) => {
-            if (signal.aborted) listener();
-            else signal.addEventListener("abort", listener, { once: true });
-          },
-          sleep: (ms) =>
-            new Promise<void>((resolve) => {
-              const finish = () => {
-                clearTimeout(timer);
-                signal.removeEventListener("abort", finish);
-                resolve();
-              };
-              const timer = setTimeout(finish, ms);
-              if (signal.aborted) finish();
-              else signal.addEventListener("abort", finish, { once: true });
-            }),
-          write: async (event, data) => {
-            if (!signal.aborted) await onEvent({ event, data } as ExtensionSessionStreamEvent);
-          },
-        });
+          options?.follow
+            ? { projectId: input.projectId, remote: "device" in session, harnessId: session.agent }
+            : undefined,
+        );
       } finally {
         controller.abort();
       }

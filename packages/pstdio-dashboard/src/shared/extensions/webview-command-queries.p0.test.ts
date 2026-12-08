@@ -28,6 +28,7 @@ const fixture = async () => {
   let account = status("first");
   let held: Promise<Response> | undefined;
   const entered = Promise.withResolvers<void>();
+  let nextCall: ReturnType<typeof Promise.withResolvers<void>> | undefined;
   const calls: { path: string; body: unknown }[] = [];
   const server = Bun.serve({
     port: 0,
@@ -36,6 +37,8 @@ const fixture = async () => {
       if (!path.includes("/commands/")) return Response.json(account);
       calls.push({ path, body: await request.json() });
       entered.resolve();
+      nextCall?.resolve();
+      nextCall = undefined;
       if (held) return held;
       return Response.json({
         commandId: "example.tool.command.read",
@@ -55,7 +58,10 @@ const fixture = async () => {
     cores.push(value);
     return value;
   };
-  const frame = (workbench = core()) => {
+  const frame = (
+    workbench = core(),
+    options: Pick<Parameters<typeof createDashboardWebviewCommandQueries>[0], "placement" | "isBackgroundRead"> = {},
+  ) => {
     const events = createHostEventPublisher();
     events.bind(() => {});
     publishers.push(events);
@@ -73,8 +79,9 @@ const fixture = async () => {
       webviewId: "home",
       source: ["/runtime.js", "/home.js"],
       resource: { extensionId: "example.tool", type: "note", id: "document" },
+      ...options,
     });
-    const request = (operation: "read" | "refresh" = "read", commandId = "example.tool.command.read") =>
+    const request = (operation: "observe" | "read" | "refresh" = "read", commandId = "example.tool.command.read") =>
       adapter.request({
         owner: adapter.seeds().owner,
         requestId: crypto.randomUUID(),
@@ -90,8 +97,12 @@ const fixture = async () => {
     core,
     frame,
     entered: entered.promise,
-    hold: (response: Promise<Response>) => {
+    hold: (response: Promise<Response> | undefined) => {
       held = response;
+    },
+    waitForNextCall() {
+      nextCall = Promise.withResolvers<void>();
+      return nextCall.promise;
     },
     changeAccount: async () => {
       account = status("second");
@@ -166,6 +177,136 @@ test("dashboard built-in queries use each actual core's command and retire its p
     expect((await second.request("refresh", workbenchCommands.recentResources.id))?.data).toBe("B recents");
     expect(f.calls).toHaveLength(0);
   } finally {
+    await f.dispose();
+  }
+});
+
+test.each([false, true])("a query keeps its admitted read while parked (invalidated: %s)", async (invalidated) => {
+  const f = await fixture();
+  const held = Promise.withResolvers<Response>();
+  const value = { title: "first" };
+  const workbench = f.core();
+  const page = (id: string) => ({ kind: "page" as const, extensionId: "example.tool", id });
+  const resource = { extensionId: "example.tool", type: "note", id: "document", projectId: "project" };
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  workbench.views.registerView({ id: "note", title: "Note", body: { kind: "react", render: () => null } });
+  workbench.pages.registerPage({
+    id: "home",
+    ref: page("home"),
+    path: "home",
+    modeId: "project",
+    main: { kind: "view", view: { kind: "view", id: "note" }, presentation: "page", cardinality: "one" },
+    slots: [],
+  });
+  workbench.pages.registerPage({
+    id: "notes",
+    ref: page("notes"),
+    path: "notes",
+    modeId: "project",
+    parentId: "home",
+    resource: { kinds: [{ kind: "resource-kind", extensionId: "example.tool", id: "note" }] },
+    main: { kind: "view", view: { kind: "view", id: "note" }, presentation: "tabs", cardinality: "many" },
+    slots: [],
+  });
+  const open = (id = resource.id) =>
+    workbench.pageLocations.navigate({ kind: "page", page: page("notes"), resource: { ...resource, id }, open: "pin" });
+  try {
+    expect(open().ok).toBe(true);
+    const placement = workbench.layout.getActivePanel("main")!;
+    const frame = f.frame(workbench, { placement });
+    expect(workbench.pageLocations.navigate({ kind: "page", page: page("home") }).ok).toBe(true);
+    expect(workbench.viewers.captureContext(placement.placementIdentity).isViewerCurrent?.()).toBe(true);
+    expect(workbench.viewers.isViewerPresented(placement.placementIdentity!)).toBe(false);
+    f.hold(held.promise);
+    const waiting = frame.request();
+    void waiting.catch(() => {});
+    await turn();
+    expect(f.calls).toHaveLength(0);
+    expect(open().ok).toBe(true);
+    expect(open("another-tab").ok).toBe(true);
+    expect(workbench.viewers.isViewerPresented(placement.placementIdentity!)).toBe(false);
+    await turn();
+    expect(f.calls).toHaveLength(0);
+    expect(open().ok).toBe(true);
+    await f.entered;
+    expect(workbench.pageLocations.navigate({ kind: "page", page: page("home") }).ok).toBe(true);
+    if (invalidated) publishExtensionEvent({ id: "example.tool.event.changed", projectId: "project" }, f.runtime);
+    held.resolve(
+      Response.json({
+        commandId: "example.tool.command.read",
+        extensionId: "example.tool",
+        eventIds: [],
+        outcome: { ok: true, status: "success", value },
+      }),
+    );
+    if (invalidated) {
+      await turn();
+      expect(f.calls).toHaveLength(1);
+      f.hold(undefined);
+      expect(open().ok).toBe(true);
+    }
+    expect((await waiting)?.data).toEqual(value);
+    const admittedCalls = invalidated ? 2 : 1;
+    expect(f.calls).toHaveLength(admittedCalls);
+
+    expect(open().ok).toBe(true);
+    f.hold(undefined);
+    expect((await frame.request("observe"))?.data).toEqual(value);
+    expect(workbench.pageLocations.navigate({ kind: "page", page: page("home") }).ok).toBe(true);
+    const refreshed = f.waitForNextCall();
+    publishExtensionEvent({ id: "example.tool.event.changed", projectId: "project" }, f.runtime);
+    await turn();
+    expect(f.calls).toHaveLength(admittedCalls);
+    expect(open().ok).toBe(true);
+    await refreshed;
+    expect(f.calls).toHaveLength(admittedCalls + 1);
+  } finally {
+    held.resolve(Response.json({}));
+    await f.dispose();
+  }
+});
+
+test("a declared read loses access when a deletion barrier retains its old tab", async () => {
+  const f = await fixture();
+  const workbench = f.core();
+  const resource = { extensionId: "example.tool", type: "note", id: "document", projectId: "project" };
+  const page = { kind: "page" as const, extensionId: "example.tool", id: "home" };
+  workbench.modes.registerMode({ id: "project", activate() {} });
+  workbench.pages.registerPage({
+    id: "home",
+    ref: page,
+    path: "",
+    modeId: "project",
+    main: { kind: "panels" },
+    slots: [],
+  });
+  workbench.views.registerView({ id: "note", title: "Note", body: { kind: "react", render: () => null } });
+  workbench.shellPlacements.registerPlacement({
+    id: "note",
+    region: "side",
+    item: {
+      kind: "binding",
+      binding: {
+        view: { kind: "view", id: "note" },
+        kinds: [{ kind: "resource-kind", extensionId: "example.tool", id: "note" }],
+        cardinality: "one",
+      },
+    },
+  });
+  workbench.pageLocations.navigate({ kind: "page", page });
+  const identity = workbench.shellPlacements.openPlacement({ placementId: "note", resource });
+  const placement = workbench.layout.getActivePanel("side")!;
+  const barrier = workbench.resources.onWillRemove(() => [identity]);
+  try {
+    const frame = f.frame(workbench, { placement, isBackgroundRead: () => true });
+    expect((await frame.request())?.data).toEqual({ title: "first" });
+    workbench.shell.setSidePanelPresentation("closed");
+    workbench.resources.removed(resource);
+    expect(workbench.viewers.captureContext(identity).isViewerCurrent?.()).toBe(true);
+    await expect(frame.request("refresh")).rejects.toThrow("no longer open");
+    expect(f.calls).toHaveLength(1);
+  } finally {
+    barrier.dispose();
     await f.dispose();
   }
 });

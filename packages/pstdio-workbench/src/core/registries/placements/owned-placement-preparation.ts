@@ -67,6 +67,7 @@ export const prepareOwnedPlacement = (input: {
   current: OwnedPlacementState;
   identityFor(instanceKey: string): PlacementIdentity;
   keyOfResource?(resource: ResourceRef): string;
+  authorizeResourceReopen?(resource: ResourceRef): ResourceRef;
 }) => {
   const state = {
     staticOverrides: new Map(input.current.staticOverrides),
@@ -75,6 +76,8 @@ export const prepareOwnedPlacement = (input: {
   };
   const operation = {
     ...input.target,
+    resource:
+      input.target.resource && (input.authorizeResourceReopen?.(input.target.resource) ?? input.target.resource),
     label: input.label,
     id: input.target.placementId,
     item: input.item,

@@ -7,14 +7,17 @@ const renderInvocation = (invocation: ToolPart) => {
 };
 
 describe("shell renderer", () => {
-  it("keeps the full command and output available in the disclosure", () => {
+  it.each([
+    undefined,
+    "bun run validate",
+  ])("shows only output when the title contains the command (%s)", (description) => {
     const item = renderInvocation({
       type: "tool",
       tool: "shell",
       status: "completed",
       state: {
         status: "completed",
-        input: { command: "bun run validate" },
+        input: { command: "bun run validate", description },
         output: "Validated 42 projects",
       },
     });
@@ -29,13 +32,10 @@ describe("shell renderer", () => {
         monospace: true,
       },
     ]);
-    expect(item.blocks).toEqual([
-      { type: "code", language: "shell", code: "bun run validate" },
-      { type: "code", language: "text", code: "Validated 42 projects" },
-    ]);
+    expect(item.blocks).toEqual([{ type: "code", language: "text", code: "Validated 42 projects" }]);
   });
 
-  it("keeps a pending command expandable before output exists", () => {
+  it("leaves no disclosure when a pending command is already in its title", () => {
     const item = renderInvocation({
       type: "tool",
       tool: "shell",
@@ -56,7 +56,7 @@ describe("shell renderer", () => {
         monospace: true,
       },
     ]);
-    expect(item.blocks).toEqual([{ type: "code", language: "shell", code: "bun run validate" }]);
+    expect(item.blocks).toEqual([]);
   });
 
   it("keeps a failed command visible with the existing error treatment", () => {
@@ -83,10 +83,7 @@ describe("shell renderer", () => {
       },
       { kind: "text", text: "failed", muted: true },
     ]);
-    expect(item.blocks).toEqual([
-      { type: "comment", text: "Validation failed" },
-      { type: "code", language: "shell", code: "bun run validate" },
-    ]);
+    expect(item.blocks).toEqual([{ type: "comment", text: "Validation failed" }]);
   });
 });
 

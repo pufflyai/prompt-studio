@@ -5,6 +5,7 @@ import { type AutoBuildMode, autoBuildChanged } from "../data/auto-build-mode";
 import { putTicket, ticketsCollection } from "../data/ticket-context.fixture";
 
 import { fixture } from "./auto-build.fixture";
+import { autoBuildDispatchCommand } from "./auto-build-dispatch";
 import { configureAutoBuildCommand, readAutoBuildCommand } from "./auto-build-mode";
 import { autoBuildScopeCommand } from "./auto-build-scope";
 import { runAttemptCommand } from "./run-attempt";
@@ -18,8 +19,10 @@ test.each([
   const { ctx, ticket } = await fixture();
   const task = await ticket("Waiting for input");
   const anchor = { type: "ticket", id: task.id };
+  const dispatched = await autoBuildDispatchCommand.run(ctx, { ticket: task.id, revision: "test" });
+  if (dispatched.decision !== "started") throw new Error("Expected a dispatched attempt");
   const worker = sessionRecord({
-    id: "worker",
+    id: dispatched.sessionId,
     title: "Ticket worker",
     status: "awaiting_input",
     anchors_json: owner === "session" ? [anchor] : [],
@@ -41,6 +44,46 @@ test.each([
 
   expect(mode.sessions.map(({ id }) => id)).toEqual([worker.id]);
   expect(mode.stuck).toBe(true);
+});
+
+test("Auto Build lists only sessions it dispatched, not manual work on ticket workspaces", async () => {
+  const { ctx, ticket } = await fixture();
+  const owned = await ticket("Dispatched work");
+  const manual = await ticket("Manual work");
+  const dispatched = await autoBuildDispatchCommand.run(ctx, { ticket: owned.id, revision: "test" });
+  if (dispatched.decision !== "started") throw new Error("Expected a dispatched attempt");
+  const worker = sessionRecord({
+    id: dispatched.sessionId,
+    title: "Auto Build worker",
+    status: "in_progress",
+    anchors_json: [{ type: "ticket", id: owned.id }],
+  });
+  const implementation = sessionRecord({
+    id: "manual-implementation",
+    title: "Manual implementation",
+    status: "awaiting_input",
+    anchors_json: [{ type: "ticket", id: manual.id }],
+  });
+  const review = sessionRecord({
+    id: "manual-review",
+    title: "Review in the ticket workspace",
+    status: "awaiting_input",
+    workspaceId: "manual-workspace",
+  });
+  const get = ctx.workspaces.get;
+  ctx.workspaces.get = async (id) => {
+    const workspace = await get(id);
+    return workspace && id === "manual-workspace"
+      ? { ...workspace, anchors_json: [{ type: "ticket", id: manual.id }] }
+      : workspace;
+  };
+  ctx.sessions.query = sessionQuery(async () => [worker, implementation, review]);
+
+  expect((await readAutoBuildCommand.run(ctx, {})).sessions.map(({ id }) => id)).toEqual([worker.id]);
+
+  // Only manual sessions wait for input: Auto Build's own work is not stuck.
+  ctx.sessions.query = sessionQuery(async () => [implementation, review]);
+  expect(await readAutoBuildCommand.run(ctx, {})).toMatchObject({ sessions: [], stuck: false });
 });
 
 const scope = async (ctx: Awaited<ReturnType<typeof fixture>>["ctx"]) => {

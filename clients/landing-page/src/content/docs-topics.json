@@ -127,7 +127,7 @@
     "section": "Extensions",
     "label": "Extension Lab",
     "path": "/docs/extensions/extension-lab/",
-    "pages": "extensions/extension-lab/docs",
-    "overview": "extensions/extension-lab/README.md"
+    "pages": ".pstdio/extensions/extension-lab/docs",
+    "overview": ".pstdio/extensions/extension-lab/README.md"
   }
 ]

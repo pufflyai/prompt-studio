@@ -1,45 +1,9 @@
 import type { ToolPart } from "../components/message-types";
 import type { Block, Item, TitleSegment } from "../components/timeline";
-import { toolTypeToIconName } from "../utils/get-icon";
-import { getToolNameLookupKeys, normalizeToolName } from "../utils/tool-name";
+import { getToolNameLookupKeys } from "../utils/tool-name";
 import { createDefaultToolRenderers } from "./default-renderers";
+import { buildBaseTitle, buildIndicator, getToolLabel, isErrorState } from "./shared";
 import type { ToolRenderersMap, ToolTimelineBuilderOptions } from "./types";
-
-const STATE_LABELS: Record<string, string> = {
-  error: "failed",
-  "output-error": "failed",
-  "input-streaming": "running",
-};
-
-const toTitleCase = (value: string) => {
-  return value
-    .split(" ")
-    .filter((token) => token.length > 0)
-    .map((token) => token[0].toUpperCase() + token.slice(1))
-    .join(" ");
-};
-
-const getToolLabel = (tool?: string) => {
-  const normalized = normalizeToolName(tool ?? "tool").replace(/_/g, " ");
-  return toTitleCase(normalized);
-};
-
-const isErrorState = (state?: string) => state === "error" || state === "output-error";
-
-const buildIndicator = (invocation: ToolPart) => {
-  if (isErrorState(invocation.state?.status)) {
-    return { type: "icon", icon: "danger" } as const;
-  }
-
-  return { type: "icon", icon: toolTypeToIconName(invocation.tool ?? "tool") } as const;
-};
-
-const getStateLabel = (state?: unknown) => {
-  if (!state || typeof state !== "string") return null;
-  if (STATE_LABELS[state]) return STATE_LABELS[state];
-  if (state.includes("stream")) return "running";
-  return null;
-};
 
 const stringifyValue = (value: unknown) => {
   if (typeof value === "string") return value;
@@ -199,9 +163,9 @@ const buildBlocksForValue = (value: unknown, alt: string): Block[] => {
 
 const buildGenericBlocks = (invocation: ToolPart): Block[] => {
   const blocks: Block[] = [];
-  const toolLabel = getToolLabel(invocation.tool);
+  const toolLabel = getToolLabel(invocation.tool ?? "tool");
 
-  if (isErrorState(invocation.state?.status) && invocation.state?.errorText) {
+  if (isErrorState(invocation) && invocation.state?.errorText) {
     blocks.push({ type: "comment", text: invocation.state.errorText });
   }
 
@@ -212,14 +176,10 @@ const buildGenericBlocks = (invocation: ToolPart): Block[] => {
 };
 
 const createGenericItem = (invocation: ToolPart) => {
-  const title: TitleSegment[] = [{ kind: "text", text: getToolLabel(invocation.tool), bold: true }];
+  const title = buildBaseTitle(invocation);
   const fileLikeOutput = getFileLikeOutput(invocation.state?.output);
   if (fileLikeOutput) {
     title.push({ kind: "link", text: fileLikeOutput.filePath, filePath: fileLikeOutput.filePath });
-  }
-  const stateLabel = getStateLabel(invocation.state?.status);
-  if (stateLabel) {
-    title.push({ kind: "text", text: stateLabel, muted: true });
   }
 
   return {

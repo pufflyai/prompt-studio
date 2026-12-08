@@ -6,6 +6,8 @@ import {
   type SessionMessage,
 } from "./message-types";
 
+import { isTimelineToolPart } from "./tool-invocation-parts";
+
 export interface ChatMessagePartRange {
   start: number;
   end: number;
@@ -53,8 +55,10 @@ const appendResponseRows = (rows: ChatMessageRow[], response: Extract<ChatMessag
     rows.push(response);
     return;
   }
-  for (let start = 0; start < partCount; start += MAX_RESPONSE_PARTS_PER_ROW) {
-    const end = Math.min(start + MAX_RESPONSE_PARTS_PER_ROW, partCount);
+  for (let start = 0; start < partCount; ) {
+    let end = Math.min(start + MAX_RESPONSE_PARTS_PER_ROW, partCount);
+    // A collapsed group stays in one row even if it has more than four tools.
+    while (isTimelineToolPart(message.parts[end - 1]) && isTimelineToolPart(message.parts[end])) end++;
     const isLast = end === partCount;
     rows.push({
       ...response,
@@ -63,6 +67,7 @@ const appendResponseRows = (rows: ChatMessageRow[], response: Extract<ChatMessag
       partRange: { start, end },
       showAssistantActions: isLast && response.showAssistantActions,
     });
+    start = end;
   }
 };
 

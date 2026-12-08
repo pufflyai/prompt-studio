@@ -1,5 +1,8 @@
+import { useContext } from "react";
 import { ChatMessageListResponse } from "./chat-message-list-items";
 import type { ChatMessagePartRange, ChatMessageRow } from "./chat-message-rows";
+import { ChatUnreadRowContext } from "./chat-unread-marker";
+import { ChatUnreadSeparator } from "./chat-unread-separator";
 import type { SessionMessage } from "./message-types";
 import { StickyUserMessage } from "./sticky-user-message";
 
@@ -49,6 +52,8 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
     onForkMessage,
     forkDisabledReason,
   } = props;
+  const newRowKey = useContext(ChatUnreadRowContext);
+  const unreadMarker = rowId === newRowKey ? <ChatUnreadSeparator /> : null;
   if (rowType === "user") {
     return (
       <div className="ps-chat-user-row-layout" style={{ top: start, height }}>
@@ -62,6 +67,7 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
           data-chat-row-key={rowId}
           data-chat-row-gap={hasGap ? "" : undefined}
         >
+          {unreadMarker}
           <StickyUserMessage
             message={message}
             occurrences={props.occurrences}
@@ -85,6 +91,7 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
       data-chat-row-gap={hasGap ? "" : undefined}
       style={{ top: start }}
     >
+      {unreadMarker}
       <ChatMessageListResponse
         message={message}
         animationKey={animationKey}

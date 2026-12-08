@@ -34,17 +34,20 @@ export const publishExtensionCommandEvent = (
   response: CommandExecutionResult,
   envelope: Omit<ExtensionRefreshEvent, "id"> & { projectId: string | undefined },
   owner = getRuntimeCollections(),
+  options?: { publishOutcome?: false },
 ) => {
   if (owner.isDisposed()) return;
-  const state = commandTicks(owner);
-  state.tick += 1;
-  const event: ExtensionCommandEvent = {
-    commandId: response.commandId,
-    extensionId: response.extensionId,
-    outcome: response.outcome,
-    tick: state.tick,
-  };
-  commandFeed.publish(event, owner);
+  if (options?.publishOutcome !== false) {
+    const state = commandTicks(owner);
+    state.tick += 1;
+    const event: ExtensionCommandEvent = {
+      commandId: response.commandId,
+      extensionId: response.extensionId,
+      outcome: response.outcome,
+      tick: state.tick,
+    };
+    commandFeed.publish(event, owner);
+  }
   const changes: (QueryChangeEnvelope & { id: string })[] =
     response.events ?? [...new Set(response.eventIds ?? [])].map((id) => ({ id }));
   for (const change of changes) {

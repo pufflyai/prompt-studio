@@ -24,6 +24,7 @@ export const extensionCommandRecordSchema = z.object({
   automation: z.boolean().optional(),
   copyResultToClipboard: z.boolean().optional(),
   mutating: z.boolean().optional(),
+  readOnly: z.literal(true).optional(),
   confirmation: z
     .object({
       kind: z.literal("delete"),

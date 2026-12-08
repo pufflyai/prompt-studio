@@ -45,5 +45,5 @@ export default {
 
 export const StartTyping: CanvasFrame = {
   description:
-    "Open a note and start typing when it appears. Focus the other field while the note opens to keep typing there.",
+    "A newly opened document receives focus from its active panel so typing can start immediately. Focus the other field while the note opens to keep typing there; later content updates must preserve that choice.",
 };

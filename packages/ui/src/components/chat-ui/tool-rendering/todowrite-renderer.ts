@@ -27,13 +27,13 @@ const parseTodoItem = (value: unknown): TodoItem | null => {
   const todo = getObjectValue(value);
   if (!todo) return null;
 
-  const content = getStringValue(todo.content) ?? getStringValue(todo.title);
+  const content = getStringValue(todo.content) ?? getStringValue(todo.title) ?? getStringValue(todo.text);
   if (!content) return null;
   const status = getStringValue(todo.status);
 
   return {
     label: content,
-    checked: status === "completed",
+    checked: status === "completed" || todo.completed === true,
   };
 };
 
@@ -43,8 +43,8 @@ const parseTodoItems = (value: unknown) => {
   const listSource = (() => {
     if (Array.isArray(value)) return value;
     const objectValue = getObjectValue(value);
-    if (!objectValue || !Array.isArray(objectValue.todos)) return null;
-    return objectValue.todos;
+    const entries = objectValue?.todos ?? objectValue?.items;
+    return Array.isArray(entries) ? entries : null;
   })();
 
   if (!listSource) return { items: [], explicit: false };
@@ -66,7 +66,7 @@ export const createTodowriteRenderer = (deps: TodowriteRendererDependencies): To
 
     const todos = todoState.items;
     const countLabel = `${todos.length} item${todos.length === 1 ? "" : "s"}`;
-    const title = buildBaseTitle(invocation, countLabel, "Update todos");
+    const title = buildBaseTitle(invocation, countLabel);
 
     if (todos.length === 0) {
       return {

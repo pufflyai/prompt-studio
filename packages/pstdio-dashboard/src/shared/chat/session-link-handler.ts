@@ -19,7 +19,7 @@ import { openProjectPageUrl } from "@/shared/workbench/open-project-page-url";
 import { resolveDashboardResourceOpening } from "@/shared/workbench/resource-openers";
 import { workspaceFileQueryOptions, workspaceFolderQueryOptions } from "@/shared/workspaces/workspace-file-query";
 import { workspaceFileResource } from "@/shared/workspaces/workspace-file-resource";
-import { workspaceLinkPath } from "@/shared/workspaces/workspace-link-path";
+import { isAbsolutePathOutsideWorkspace, workspaceLinkPath } from "@/shared/workspaces/workspace-link-path";
 import {
   createDashboardWorkspaceOptionResource,
   type DashboardWorkspaceOption,
@@ -34,6 +34,7 @@ interface SessionLinkHandlerInput {
   /** The panel showing the conversation; its links preview beside it. */
   sourceRegion?: () => ResourceLinkSource["region"];
   sourcePlacement?: PlacementIdentity;
+  revealInFileManager?(path: string): Promise<void>;
   onError(message: string, fallback?: { label: string; open(): Promise<void> }): void;
 }
 
@@ -73,6 +74,36 @@ const resolveWorkspaceFile = async (
   };
 };
 
+const fileManagerDestination = (input: SessionLinkHandlerInput, candidate: ChatLinkCandidate) => {
+  const { workspace, revealInFileManager } = input;
+  if (
+    !revealInFileManager ||
+    !workspace?.workspacePath ||
+    workspace.device ||
+    workspace.executionKind !== "local" ||
+    isGuessedChatLink(candidate)
+  )
+    return;
+  const parsed = parseChatLink(candidate, input.origin);
+  if (parsed?.kind === "file" && isAbsolutePathOutsideWorkspace(parsed.path, workspace.workspacePath))
+    return { kind: "file-manager" as const, href: null, open: () => revealInFileManager(parsed.path) };
+};
+
+const hasWorkspaceFile = async (input: SessionLinkHandlerInput, linkPath: string) => {
+  const workspace = sessionWorkspace(input);
+  const path = workspaceLinkPath(linkPath, workspace.workspacePath);
+  const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+  const queries = getDashboardQueryClient();
+  const listing = await queries.fetchQuery(workspaceFolderQueryOptions(workspace.id, folder));
+  if (listing.entries.some((entry) => entry.type === "file" && entry.path === path)) return true;
+  if (!listing.truncated) return false;
+  // Listings stop at 500 entries, so ask a large folder for the file itself.
+  return queries.fetchQuery(workspaceFileQueryOptions(workspace.id, path)).then(
+    () => true,
+    (error) => error instanceof PstdioApiError && (error.status === 413 || error.status === 415),
+  );
+};
+
 export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLinkHandler => {
   const resolveOwnedPath = async (candidate: ChatLinkCandidate, signal?: AbortSignal) => {
     const parsed = parseChatLink(candidate, input.origin);
@@ -100,20 +131,6 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
         return response.outcome.value;
       },
     });
-  };
-  const hasWorkspaceFile = async (linkPath: string) => {
-    const workspace = sessionWorkspace(input);
-    const path = workspaceLinkPath(linkPath, workspace.workspacePath);
-    const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-    const queries = getDashboardQueryClient();
-    const listing = await queries.fetchQuery(workspaceFolderQueryOptions(workspace.id, folder));
-    if (listing.entries.some((entry) => entry.type === "file" && entry.path === path)) return true;
-    if (!listing.truncated) return false;
-    // Listings stop at 500 entries, so ask a large folder for the file itself.
-    return queries.fetchQuery(workspaceFileQueryOptions(workspace.id, path)).then(
-      () => true,
-      (error) => error instanceof PstdioApiError && (error.status === 413 || error.status === 415),
-    );
   };
   const resolve = (candidate: ChatLinkCandidate) => {
     const parsed = parseChatLink(candidate, input.origin);
@@ -158,11 +175,16 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
       : undefined;
   };
   const resolveDestination = async (candidate: ChatLinkCandidate, signal: AbortSignal) => {
+    const fileManager = fileManagerDestination(input, candidate);
+    if (fileManager) return fileManager;
     const owned = await resolveOwnedPath(candidate, signal);
     if (owned) return { kind: "navigation" as const, target: owned.target, href: null };
     return resolve(candidate) ?? (await resolveFile(candidate, signal));
   };
-  type LinkedDestination = Exclude<NonNullable<Awaited<ReturnType<typeof resolveDestination>>>, { kind: "project" }>;
+  type LinkedDestination = Exclude<
+    NonNullable<Awaited<ReturnType<typeof resolveDestination>>>,
+    { kind: "project" | "file-manager" }
+  >;
   const linkedOpening = (
     target: LinkedDestination["target"],
     retry: () => Promise<void>,
@@ -191,14 +213,18 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
     try {
       const destination = await destinationFor(request.signal);
       if (!isCurrent() || !destination) return;
-      if (destination.kind === "project") {
-        await openProjectPageUrl({
-          workbench: input.workbench,
-          href: destination.href,
-          projectId: destination.projectId,
-          sourceProjectId: input.projectId!,
-        });
-        return;
+      switch (destination.kind) {
+        case "file-manager":
+          await destination.open();
+          return;
+        case "project":
+          await openProjectPageUrl({
+            workbench: input.workbench,
+            href: destination.href,
+            projectId: destination.projectId,
+            sourceProjectId: input.projectId!,
+          });
+          return;
       }
       const opening = linkedOpening(
         destination.target,
@@ -217,6 +243,7 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
   return {
     async resolveResource(candidate) {
       try {
+        if (fileManagerDestination(input, candidate)) return { href: null };
         const owned = await resolveOwnedPath(candidate);
         if (owned)
           return {
@@ -233,7 +260,7 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
                 : null,
           };
         const parsed = parseChatLink(candidate, input.origin);
-        if (parsed?.kind === "file" && isGuessedChatLink(candidate) && !(await hasWorkspaceFile(parsed.path)))
+        if (parsed?.kind === "file" && isGuessedChatLink(candidate) && !(await hasWorkspaceFile(input, parsed.path)))
           return null;
         const destination = resolve(candidate) ?? (await resolveFile(candidate));
         return destination ? { href: destination.href } : null;
@@ -269,6 +296,11 @@ export const createSessionLinkHandler = (input: SessionLinkHandlerInput): ChatLi
       });
     },
     describe(candidate) {
+      try {
+        if (fileManagerDestination(input, candidate)) return `Show ${candidate.source} in the file manager`;
+      } catch {
+        // Opening an invalid path reports the error through the chat link notice.
+      }
       return `Open ${candidate.source}${input.workspace ? ` in workspace ${input.workspace.title}` : ""}`;
     },
     resolveHref(candidate) {

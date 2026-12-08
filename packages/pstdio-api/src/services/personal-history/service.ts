@@ -21,6 +21,7 @@ export const createPersonalHistoryService = (input: {
 }) => {
   type MessageListener = (update: { index: number; message: SessionMessage; live: boolean }) => void;
   const messageListeners = new Map<string, Set<MessageListener>>();
+  const indexListeners = new Map<string, Set<() => void>>();
   const readerProjects = new Map<string, string>();
   const readerListeners = new Set<() => void>();
   const readersChanged = () => {
@@ -164,6 +165,18 @@ export const createPersonalHistoryService = (input: {
     },
     refreshIdentity: account.refresh,
     links,
+    watchVisibleIndex(projectId: string, listener: () => void) {
+      const listeners = indexListeners.get(projectId) ?? new Set();
+      indexListeners.set(projectId, listeners);
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+        if (!listeners.size && indexListeners.get(projectId) === listeners) indexListeners.delete(projectId);
+      };
+    },
+    visibleIndexChanged(projectId: string) {
+      for (const listener of indexListeners.get(projectId) ?? []) listener();
+    },
     async visibleRevision(projectId: string) {
       const current = await context(projectId);
       const identity = account.revision;

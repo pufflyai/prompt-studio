@@ -1,6 +1,6 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { matchesResourceWhen } from "@pstdio/sdk/extensions";
-import { text } from "pstdio-extensions/workbench";
+import { declaredCreateCommandIds, text } from "pstdio-extensions/workbench";
 import type { Disposable, WorkbenchCommandExecutionContext } from "../../core";
 import { workbenchCommandPaletteMenuPath } from "../../core";
 import { getWorkbenchOperations } from "../../core/registries/mutations/operations";
@@ -22,7 +22,6 @@ import { registerWorkbenchExtensionTerminalRenderers } from "../contributions/te
 import { registerWorkbenchExtensionTreeRenderers } from "../contributions/tree-renderer-contributions";
 import { registerResourceKinds } from "./resource-kind-contributions";
 import { registerResourcePageMenus } from "./resource-page-menus";
-import { declaredCreateCommandIds } from "./workbench-create-operation";
 import {
   createExtensionSlot,
   executeWorkbenchExtensionCommand,

@@ -1,6 +1,7 @@
 import { createToolOutputBuffer } from "@pstdio/sdk/extensions";
 import type { RpcMessage } from "./app-server-rpc";
 import { type AsyncUserInputQuestion, asyncQuestionItem } from "./async-question-items";
+import type { CommandAction } from "./protocol/v2/CommandAction";
 import type { CodexThreadItem, CodexUsage } from "./types";
 
 interface NativeItem {
@@ -9,6 +10,7 @@ interface NativeItem {
   text?: string;
   summary?: string[];
   command?: string;
+  commandActions?: CommandAction[];
   aggregatedOutput?: string | null;
   exitCode?: number | null;
   status?: string;
@@ -16,6 +18,11 @@ interface NativeItem {
   server?: string;
   tool?: string;
   query?: string;
+  prompt?: string | null;
+  model?: string | null;
+  reasoningEffort?: string | null;
+  receiverThreadIds?: string[];
+  agentsStates?: Record<string, unknown>;
   result?: unknown;
   arguments?: unknown;
   namespace?: string | null;
@@ -23,6 +30,9 @@ interface NativeItem {
   success?: boolean | null;
   name?: string;
   output?: unknown;
+  durationMs?: number | null;
+  kind?: string;
+  agentPath?: string;
   delivery?: string | null;
   questions?: AsyncUserInputQuestion[] | null;
   clientId?: string | null;
@@ -30,7 +40,15 @@ interface NativeItem {
   path?: string;
 }
 
-export const toThreadItem = (native: NativeItem) => {
+const nativeItemInput = (native: NativeItem) => {
+  if (native.type !== "commandExecution" || !native.commandActions?.length) return native.arguments;
+  return {
+    command: native.command,
+    commandActions: native.commandActions.map(({ command: _command, ...action }) => action),
+  };
+};
+
+const toStandardThreadItem = (native: NativeItem) => {
   if (native.type === "agentMessage" && native.delivery === "async" && native.questions?.length) {
     return asyncQuestionItem(native.id, native.questions);
   }
@@ -88,10 +106,51 @@ export const toThreadItem = (native: NativeItem) => {
     changes: native.changes?.map((change) => ({ path: change.path, kind: change.kind.type })),
     server: native.server ?? native.namespace ?? undefined,
     tool: native.tool ?? native.name,
-    input: native.arguments,
+    input: nativeItemInput(native),
     query: native.query,
     path: native.path,
   };
+};
+
+export const toThreadItem = (native: NativeItem, completed = true) => {
+  const base = { id: native.id, type: "mcp_tool_call" };
+  if (native.type === "sleep") {
+    return {
+      ...base,
+      server: "clock",
+      tool: "sleep",
+      input: { durationMs: native.durationMs },
+      status: completed ? "completed" : "in_progress",
+    };
+  }
+  if (native.type === "collabAgentToolCall") {
+    const input = {
+      prompt: native.prompt ?? undefined,
+      model: native.model ?? undefined,
+      reasoningEffort: native.reasoningEffort ?? undefined,
+      receiverThreadIds: native.receiverThreadIds?.length ? native.receiverThreadIds : undefined,
+    };
+    return toStandardThreadItem({
+      ...native,
+      type: "mcpToolCall",
+      server: "collaboration",
+      arguments: Object.values(input).some((value) => value !== undefined) ? input : undefined,
+      result: native.agentsStates && Object.keys(native.agentsStates).length ? native.agentsStates : undefined,
+    });
+  }
+  if (native.type === "subAgentActivity") {
+    return {
+      ...base,
+      server: "collaboration",
+      tool: native.kind,
+      input: { agentPath: native.agentPath },
+      status: "completed",
+    };
+  }
+  if (native.type === "webSearch" || native.type === "imageView") {
+    return toStandardThreadItem({ ...native, status: completed ? "completed" : "in_progress" });
+  }
+  return toStandardThreadItem(native);
 };
 
 const planItem = (params: Record<string, unknown>) => {
@@ -99,7 +158,7 @@ const planItem = (params: Record<string, unknown>) => {
   return {
     id: `plan-${params.turnId}`,
     type: "todo_list",
-    status: plan.every((step) => step.status === "completed") ? "completed" : "in_progress",
+    status: "completed",
     items: plan.map((step) => ({ text: step.step, completed: step.status === "completed" })),
   };
 };
@@ -156,10 +215,9 @@ export const createAppServerItems = (
     outputs.delete(item.id);
   };
   const publishNativeItem = (native: NativeItem, completed: boolean) => {
-    if (native.type === "imageView") native = { ...native, status: completed ? "completed" : "in_progress" };
     // The initial prompt already carries host attachments; only later native user messages are added.
     if (native.type === "userMessage" && initialUserMessageId && native.clientId === initialUserMessageId) return;
-    const item = toThreadItem(native);
+    const item = toThreadItem(native, completed);
     if (!item) return;
     retainCommandOutput(native, item, completed);
     items.set(item.id, item);
