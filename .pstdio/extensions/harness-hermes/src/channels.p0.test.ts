@@ -58,15 +58,21 @@ test("connects a Slack profile only after verifying credentials and preparing it
 test("retries an unacknowledged inbox exchange and distinguishes turns recorded in the same second", async () => {
   const inbox = join(profileHome(profile, home), "pstdio", "channel-inbox.jsonl.pending");
   await mkdir(inbox, { recursive: true });
-  const record = JSON.stringify({ platform: "slack", session_id: "session", at: "2026-12-08T10:00:00Z" });
+  const record = JSON.stringify({
+    platform: "slack",
+    session_id: "session",
+    at: "2026-12-08T10:00:00Z",
+    user_id: "U04ABC123",
+    message: "[Sam | Slack user <@U04ABC123>] What is next?",
+  });
   await Bun.write(join(inbox, "turn-1.json"), record);
   await Bun.write(join(inbox, "turn-2.json"), record);
-  const attempts: string[] = [];
+  const attempts: Array<{ id: string; userName: string }> = [];
   await expect(
     publishChannelInbox(
       profile,
-      async ({ id }) => {
-        attempts.push(id);
+      async ({ id, userName }) => {
+        attempts.push({ id, userName });
         if (id === "turn-2") throw new Error("Activity temporarily unavailable");
       },
       home,
@@ -75,13 +81,17 @@ test("retries an unacknowledged inbox exchange and distinguishes turns recorded 
   expect(
     await publishChannelInbox(
       profile,
-      async ({ id }) => {
-        attempts.push(id);
+      async ({ id, userName }) => {
+        attempts.push({ id, userName });
       },
       home,
     ),
   ).toBe(1);
-  expect(attempts).toEqual(["turn-1", "turn-2", "turn-2"]);
+  expect(attempts).toEqual([
+    { id: "turn-1", userName: "Sam" },
+    { id: "turn-2", userName: "Sam" },
+    { id: "turn-2", userName: "Sam" },
+  ]);
   expect(await publishChannelInbox(profile, async () => {}, home)).toBe(0);
 });
 

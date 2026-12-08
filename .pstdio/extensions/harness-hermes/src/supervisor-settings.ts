@@ -192,7 +192,7 @@ export async function querySupervisorSettings(ctx: ExtensionContextBase): Promis
                     `2. Run pst pstdio.harness-hermes channels prepare, then hermes -p ${profile} gateway setup. Enter the bot token (xoxb-) and app token (xapp-) in Hermes.`,
                     "3. Enter at least one member ID, turn on Connect Slack on save, and save. Invite the app to any private channel you use.",
                   ].join("\n\n"),
-                },
+                } satisfies ControlParam,
                 {
                   id: "manifest",
                   name: "App manifest",

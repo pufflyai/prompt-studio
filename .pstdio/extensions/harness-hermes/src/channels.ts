@@ -48,7 +48,7 @@ export interface SlackIdentity {
   botUserId?: string;
 }
 
-export const slackCall = async (method: string, token: string, body?: Record<string, string>) => {
+const slackCall = async (method: string, token: string, body?: Record<string, string>) => {
   const response = await fetch(`https://slack.com/api/${method}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },

@@ -1,8 +1,8 @@
 import { open, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { inboxPath, profileHome, SLACK_KEYS, slackCall } from "./channels";
-import { hermesHome, readEnvFile } from "./profile";
+import { inboxPath } from "./channels";
+import { hermesHome } from "./profile";
 
 /** Hermes prefixes channel messages with "[Name | Slack user <@U…>]" and keeps Slack's bold markers. */
 export const plainMessage = (text: string) =>
@@ -25,36 +25,19 @@ export interface ChannelMessage {
   at: string;
 }
 
-function slackNames(botToken?: string) {
-  const names = new Map<string, string>();
-  return async (platform: string, userId: string) => {
-    if (platform !== "slack" || !botToken || !userId) return userId || "Someone";
-    if (!names.has(userId)) {
-      const info = await slackCall("users.info", botToken, { user: userId }).catch(() => undefined);
-      const user = info?.ok
-        ? (info.user as { real_name?: string; name?: string; profile?: { display_name?: string } })
-        : undefined;
-      names.set(userId, user?.profile?.display_name || user?.real_name || user?.name || userId);
-    }
-    return names.get(userId)!;
-  };
-}
-
-async function channelMessage(
-  id: string,
-  record: Record<string, string>,
-  nameOf: (platform: string, id: string) => Promise<string>,
-): Promise<ChannelMessage> {
+function channelMessage(id: string, record: Record<string, string>): ChannelMessage {
+  const message = record.message ?? "";
+  const slackName = /^\[([^\]|]+)\s*\|\s*Slack user <@[A-Z0-9]+>\]/.exec(message)?.[1]?.trim();
   return {
     id,
     platform: record.platform ?? "",
     userId: record.user_id ?? "",
-    userName: await nameOf(record.platform ?? "", record.user_id ?? ""),
+    userName: slackName || record.user_id || "Someone",
     chatId: record.chat_id ?? "",
     ...(record.thread_id ? { threadId: record.thread_id } : {}),
     ...(record.chat_type ? { chatType: record.chat_type } : {}),
     hermesSessionId: record.session_id ?? "",
-    message: plainMessage(record.message ?? ""),
+    message: plainMessage(message),
     response: record.response ?? "",
     at: record.at ?? "",
   };
@@ -121,12 +104,9 @@ export async function publishChannelInbox(
     if (error.code === "ENOENT") return [];
     throw error;
   });
-  const env = await readEnvFile(join(profileHome(profile, home), ".env"));
-  const botToken = env.get(SLACK_KEYS.botToken);
-  const nameOf = slackNames(botToken);
   let published = 0;
   const deliver = async (id: string, record: Record<string, string>) => {
-    await publish(await channelMessage(id, record, nameOf));
+    await publish(channelMessage(id, record));
     published++;
   };
   await readLegacyInbox(path, deliver);
