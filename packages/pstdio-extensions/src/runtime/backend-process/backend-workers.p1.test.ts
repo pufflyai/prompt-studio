@@ -257,3 +257,63 @@ test.skipIf(process.platform === "win32").each(stopOutcomes)("pool close sees %s
     await Promise.allSettled([failed.exited, pool.close()]);
   }
 });
+
+test.skipIf(process.platform === "win32").each(stopOutcomes)(
+  "retiring a forgotten worker preserves its %s outcome",
+  async (mode) => {
+    const { revision } = await fixture();
+    const { entryPath } = await revision(
+      "forgotten-watchdog",
+      "export default { pid: () => process.pid, hang() { while (true); } };",
+    );
+    const pool = createBackendWorkerPool(() => ({
+      entryPath,
+      env: createExtensionProcessEnvironment(),
+      watchdog: { heartbeatMs: 20, unresponsiveMs: 500 },
+    }));
+    const worker = await pool.acquire("same");
+    const invoke = (handler: "pid" | "hang") => {
+      const definition = worker.definition as Record<typeof handler, { [HANDLER_MARKER]: string }>;
+      return worker.invoke({
+        handlerId: definition[handler][HANDLER_MARKER],
+        context: {},
+        surface: { kind: "object", members: {} },
+        args: [],
+      });
+    };
+    const pid = (await invoke("pid")) as number;
+    const nativeKill = process.kill.bind(process);
+    const cleanupStarted = Promise.withResolvers<void>();
+    const holdCleanup = spyOn(process, "kill").mockImplementation((target, signal) => {
+      if (target === -pid && signal === "SIGKILL") {
+        cleanupStarted.resolve();
+        return true;
+      }
+      return nativeKill(target, signal);
+    });
+    try {
+      await expect(invoke("hang")).rejects.toThrow("did not respond");
+      await cleanupStarted.promise;
+      // The closed worker is no longer acquirable, but its process tree still needs cleanup.
+      const retirement = pool.retire("same").catch((error: unknown) => error);
+      if (mode === "bounded rejection") {
+        const failure = await worker.stop().catch((error: unknown) => error);
+        expect(failure).toBeInstanceOf(Error);
+        expect(await retirement).toBe(failure);
+        // A retry cannot turn a failed stop into a successful missing-entry result.
+        expect(await pool.retire("same").catch((error: unknown) => error)).toBe(failure);
+      } else {
+        expect(await Promise.race([retirement.then(() => "settled"), Bun.sleep(20).then(() => "pending")])).toBe(
+          "pending",
+        );
+        expect(isProcessAlive(pid)).toBe(true);
+        nativeKill(-pid, "SIGKILL");
+        await retirement;
+      }
+    } finally {
+      holdCleanup.mockRestore();
+      if (isProcessAlive(pid)) nativeKill(-pid, "SIGKILL");
+      await Promise.allSettled([worker.exited, pool.close()]);
+    }
+  },
+);
