@@ -19,6 +19,10 @@ export const checkAgentAvailabilityQuerySchema = agentProjectQuerySchema.safeExt
 export const availabilitySchema = z.object({
   type: z.enum(agentAvailabilityTypeSchema.options).openapi({ description: "Whether the agent is installed" }),
   reason: z.string().optional().openapi({ description: "Why the agent cannot run, such as a missing or too-old CLI" }),
+  inconclusive: z
+    .boolean()
+    .optional()
+    .openapi({ description: "The availability probe got no answer, so NOT_FOUND is not confirmed" }),
 });
 
 export const agentInfoResponseSchema = agentInfoSchema;
